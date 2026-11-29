@@ -111,7 +111,7 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 .lights span:nth-child(5n+5) { background: #d0121a; color: #d0121a; }
 
 .hero { text-align: center; padding: 8px 0 8px; }
-.hero-top { display: flex; align-items: center; gap: 8px; }
+.hero-top { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .hero-top .eyebrow { flex: 1; text-align: center; }
 .gear-spacer, .gear { width: 44px; height: 44px; flex: 0 0 auto; }
 .gear {

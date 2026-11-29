@@ -1252,10 +1252,14 @@ function bindClose() {
 
 function mountRoom(root) {
   root.innerHTML = [
-    '<div class="phone-embed-bar">',
-    '<button type="button" class="host-btn" id="room-close">Leave</button>',
-    '<p class="kicker" id="room-bar-label">Lobby</p>',
-    "</div>",
+    '<header class="game-bar">',
+    '<div class="game-bar-start">',
+    '<button type="button" class="icon-btn" id="room-close" aria-label="Leave lobby">',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
+    "</button></div>",
+    '<h1 class="game-bar-title" id="room-bar-label">Lobby</h1>',
+    '<div class="game-bar-tools"><span class="icon-spacer" aria-hidden="true"></span></div>',
+    "</header>",
     '<div class="room phone-mount">',
     '<p class="connect" id="connect" role="status">Connecting…</p>',
     '<p class="error" id="error" role="alert"></p>',
@@ -1274,6 +1278,7 @@ function mountRoom(root) {
     '<section id="host" hidden>',
     '<p class="kicker" id="code-label">Room code</p>',
     '<p class="room-code" id="room-code" aria-labelledby="code-label"></p>',
+    '<p class="room-hint">Others tap Join on the home screen.</p>',
     '<p class="room-age" id="room-age"></p>',
     '<div id="lobby-view">',
     '<h2 class="section-label" id="lobby-players-label">Players</h2>',
