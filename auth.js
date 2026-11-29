@@ -30,9 +30,10 @@ import {
   signOut,
   updateProfile,
   GoogleAuthProvider,
-  OAuthProvider
+  OAuthProvider,
+  connectAuthEmulator
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getDatabase, ref, set, onValue, connectDatabaseEmulator } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 export const APPLE_SIGNIN_ENABLED = true;
 
@@ -55,6 +56,23 @@ let lastError = null;
 export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
+
+/* Test-only: ?emu=1 on localhost points this tab at the local Firebase
+   emulators. Ignored on any other host, so production never uses it. */
+export const EMULATOR = (function () {
+  try {
+    const host = location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    if (new URLSearchParams(location.search).get("emu") === "1") sessionStorage.setItem("gn-emu", "1");
+    return sessionStorage.getItem("gn-emu") === "1";
+  } catch (e) {
+    return false;
+  }
+})();
+if (EMULATOR) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectDatabaseEmulator(db, "127.0.0.1", 9000);
+}
 
 let signingOut = false;
 const listeners = [];

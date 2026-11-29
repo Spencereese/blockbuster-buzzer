@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.7.3",
+  version: "2.8.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -133,6 +133,35 @@ window.HUB = {
           "Scores are on a shared board. The host can add or subtract a point, and undo the last change.",
           "A room expires 12 hours after it was opened.",
           "The host can start, pause, or cancel a shared countdown. The last five seconds flash for everyone."
+        ]
+      }
+    },
+    {
+      id: "trivia",
+      title: "TV Trivia",
+      blurb: "TV questions, phone buzzers.",
+      href: "companions/trivia/index.html",
+      mark: "TV",
+      icon: "tv",
+      ready: true,
+      theme: {
+        scheme: "dark",
+        themeColor: "#17141f",
+        markFrom: "#ffb087",
+        markTo: "#7a3a9a",
+        markInk: "#fff8f0",
+        cardBg: "linear-gradient(160deg, #5c3d78 0%, #262233 55%, #1c1829 100%)"
+      },
+      rules: {
+        summary: [
+          "The host taps Host a room on their phone and picks a question pack.",
+          "On the TV's web browser, open the TV link shown on the host's phone and type the room code.",
+          "Everyone else scans the QR code on the TV, or taps Join and types the code.",
+          "The host shows each question. The first buzz answers out loud.",
+          "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
+          "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
+          "Add your own questions under My questions. They stay on the host's phone.",
+          "A room expires 12 hours after it was opened."
         ]
       }
     },

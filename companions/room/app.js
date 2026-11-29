@@ -1434,6 +1434,13 @@ async function redirectToGame(code, name) {
   if (!data) return false;
   const game = data.game;
   const here = document.body && document.body.getAttribute("data-companion");
+  if (game === "trivia" && here !== "trivia") {
+    const url = new URL("../trivia/index.html", location.href);
+    url.searchParams.set("room", code);
+    if (name) url.searchParams.set("name", name);
+    location.replace(url.href);
+    return true;
+  }
   if ((game === "buzzer" || game === "spontuneous") && here !== game) {
     const url = new URL("../" + game + "/index.html", location.href);
     url.searchParams.set("room", code);

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TV Trivia · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17141f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="trivia.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="trivia">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">TV Trivia</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play TV Trivia">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=trivia" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="lights game-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<main class="room trivia">
+  <p class="connect" id="connect" role="status">Connecting…</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section id="gate" hidden>
+    <button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>
+    <p class="or">or join</p>
+    <form id="join-form">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
+    </form>
+  </section>
+
+  <section id="host" hidden>
+    <p class="kicker" id="code-label">Room code</p>
+    <p class="room-code t-code" id="room-code" aria-labelledby="code-label"></p>
+    <p class="room-hint" id="tv-hint"></p>
+
+    <div id="setup">
+      <div class="t-final" id="final" hidden>
+        <p class="winner-kicker">Final scores</p>
+        <p class="winner-name" id="final-winner"></p>
+      </div>
+      <h2 class="section-label" id="lobby-label">Players</h2>
+      <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
+      <h2 class="section-label" id="mode-label">Mode</h2>
+      <div class="kinds" id="mode" role="radiogroup" aria-labelledby="mode-label">
+        <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
+        <button type="button" role="radio" data-mode="wedges">Category wheel</button>
+      </div>
+      <p class="fine t-left t-mode-note" id="mode-note"></p>
+      <div id="buzz-opts">
+      <h2 class="section-label" id="pack-label">Question pack</h2>
+      <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
+      <div class="t-opts">
+        <div class="t-opt">
+          <span class="t-opt-label" id="count-label">Questions</span>
+          <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
+            <button type="button" role="radio" data-count="10">10</button>
+            <button type="button" role="radio" data-count="20">20</button>
+            <button type="button" role="radio" data-count="0">All</button>
+          </div>
+        </div>
+        <div class="t-opt">
+          <span class="t-opt-label" id="pts-label">Points</span>
+          <div class="kinds" id="pts" role="radiogroup" aria-labelledby="pts-label">
+            <button type="button" role="radio" data-pts="1">1</button>
+            <button type="button" role="radio" data-pts="2">2</button>
+            <button type="button" role="radio" data-pts="3">3</button>
+          </div>
+        </div>
+      </div>
+      </div>
+      <button type="button" class="btn btn-gold" id="start">Start game</button>
+      <button type="button" class="btn btn-ghost t-gap" id="edit-custom">My questions</button>
+    </div>
+
+    <div id="custom" hidden>
+      <h2 class="section-label">My questions</h2>
+      <p class="fine t-left">Saved on this phone. The answer stays here until you reveal it.</p>
+      <form id="custom-form" class="t-custom-form">
+        <label class="field" for="custom-q">
+          <span id="custom-mode">New question</span>
+          <textarea id="custom-q" maxlength="300" rows="3" placeholder="Question"></textarea>
+        </label>
+        <label class="field" for="custom-a">
+          <span>Answer</span>
+          <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer">
+        </label>
+        <label class="field" for="custom-cat">
+          <span>Category (for Category wheel)</span>
+          <select id="custom-cat" class="t-select"></select>
+        </label>
+        <div class="row-actions">
+          <button type="submit" class="btn btn-gold" id="custom-save">Add</button>
+          <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
+        </div>
+      </form>
+      <ul class="score-list t-custom-list" id="custom-list"></ul>
+      <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
+    </div>
+
+    <div id="play" hidden>
+      <p class="phase" id="q-meta"></p>
+      <p class="t-question" id="h-question"></p>
+      <div class="t-cats" id="h-cats" hidden></div>
+      <p class="t-answer" id="h-answer"></p>
+      <div class="fair" id="fair">
+        <p class="fair-time" id="fair-time">0:20</p>
+        <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
+          <button type="button" data-sec="10">10s</button>
+          <button type="button" data-sec="20" aria-pressed="true">20s</button>
+          <button type="button" data-sec="30">30s</button>
+        </div>
+        <div class="fair-actions">
+          <button type="button" class="btn btn-gold" id="fair-go">Start</button>
+          <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
+        </div>
+      </div>
+      <p class="winner-kicker" id="first-kicker">First buzz</p>
+      <p class="winner-name is-empty" id="h-first" aria-live="assertive">—</p>
+      <div class="row-actions" id="judge" hidden>
+        <button type="button" class="btn btn-gold" id="right">Right</button>
+        <button type="button" class="btn btn-danger" id="wrong">Wrong</button>
+      </div>
+      <ol class="order" id="h-order" aria-label="Buzz order"></ol>
+      <button type="button" class="btn btn-gold" id="advance">Show question</button>
+      <button type="button" class="btn btn-ghost t-gap" id="reveal">Reveal answer</button>
+      <h2 class="section-label" id="scores-label">Scores</h2>
+      <ul class="score-list people" id="h-scores" aria-labelledby="scores-label"></ul>
+      <button type="button" class="text-btn t-end" id="end">End game</button>
+      <p class="new-confirm" id="end-confirm" hidden>
+        <span>End the game and show final scores?</span>
+        <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
+        <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
+      </p>
+    </div>
+    <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
+  </section>
+
+  <section id="player" hidden>
+    <p class="phase" id="p-meta"></p>
+    <p class="t-question t-small" id="p-question" hidden></p>
+    <p class="player-fair" id="p-clock" hidden></p>
+    <p class="player-place" id="place" aria-live="polite">Ready</p>
+    <p class="player-gap" id="gap"></p>
+    <div class="t-cats" id="p-cats" hidden></div>
+    <button type="button" class="room-buzz" id="buzz">Buzz</button>
+    <p class="t-answer" id="p-answer" hidden></p>
+    <h2 class="section-label">Scores</h2>
+    <ul class="score-list people" id="board" aria-label="Scores"></ul>
+    <button type="button" class="text-btn t-end" id="player-leave">Leave room</button>
+  </section>
+</main>
+<noscript>
+  <p style="padding:16px">TV Trivia needs JavaScript. <a href="../../feedback.html?companion=trivia">Feedback</a></p>
+</noscript>
+<script src="../../settings.js"></script>
+<script src="../../chrome.js"></script>
+<script src="../../stats.js"></script>
+<script src="categories.js"></script>
+<script src="packs.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

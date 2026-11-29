@@ -1,0 +1,114 @@
+/* TV Trivia phone layout. Builds on hub.css and ../room/room.css. */
+main.trivia { width: min(560px, 100%); }
+
+.t-code { font-size: clamp(56px, 16vw, 96px); }
+.room-hint b { color: var(--accent-hi); font-weight: 700; overflow-wrap: anywhere; }
+.t-gap { margin-top: 8px; }
+.t-left { text-align: left; margin-bottom: 10px; }
+
+.t-final { margin: 6px 0 4px; }
+
+.t-packs { display: flex; flex-direction: column; gap: 8px; }
+.t-pack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.t-pack[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px var(--glow), inset 0 0 0 1px var(--accent);
+}
+.t-pack-title { font-family: var(--display); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; font-size: 17px; }
+.t-pack[aria-checked="true"] .t-pack-title { color: var(--title); }
+.t-pack-count { color: var(--ink-dim); font-size: 13px; white-space: nowrap; }
+
+.t-opts { display: flex; gap: 10px; margin: 14px 0; }
+.t-opt { flex: 1; min-width: 0; }
+.t-opt-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+.t-question {
+  margin: 10px 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  text-align: center;
+}
+.t-question.t-small { font-size: 17px; font-weight: 600; margin: 6px 0 4px; max-width: 40ch; }
+.t-answer {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+  color: var(--accent-hi);
+  font-weight: 800;
+  text-align: center;
+}
+#player .t-answer { width: 100%; }
+
+#judge .btn { min-height: 56px; font-size: 17px; }
+#advance { margin-top: 6px; }
+.t-end { display: block; margin: 14px auto 0; padding: 0 18px; }
+
+.t-custom-form textarea { min-height: 84px; }
+.t-custom-item { align-items: flex-start; }
+.t-custom-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px; }
+.t-custom-q { font-weight: 700; overflow-wrap: anywhere; }
+.t-custom-a { color: var(--accent-hi); font-size: 14px; overflow-wrap: anywhere; }
+.t-custom-item .text-btn { width: auto; min-height: 40px; margin: 0; padding: 0 12px; flex: 0 0 auto; }
+.t-custom-item .t-del { color: var(--danger-hi); border-color: var(--danger); }
+.t-custom-list { margin: 12px 0; }
+
+.score.is-me { border-color: var(--accent); }
+#player .player-place { margin-top: 6px; }
+.t-custom-form textarea { font-family: var(--body); line-height: 1.35; }
+
+/* Category wheel */
+.t-mode-note { margin: 8px 0 4px; }
+.t-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin: 10px 0; }
+.t-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 2px solid var(--c);
+  background: var(--c);
+  color: var(--ci);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.t-cat small { font-family: var(--body); font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: 0.85; }
+.t-cat.is-won { background: var(--surface-2); color: var(--ink); }
+.t-cat:active { transform: scale(0.98); }
+.t-dots { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.t-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c); opacity: 0.55; }
+.t-dot.is-on { background: var(--c); opacity: 1; box-shadow: 0 0 6px var(--c); }
+.t-wrow .pts { min-width: 1.6ch; }
+.score.is-turn { border-color: var(--accent); box-shadow: 0 0 12px var(--glow); }
+.t-select { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 16px; }
+.t-custom-cat { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--c); color: var(--ink); font-size: 12px; font-weight: 700; }
