@@ -210,6 +210,7 @@
       state.rounds = [];
       save();
       render();
+      if (window.HubStats) window.HubStats.bump({ game: "take5", games: 1 });
     }
     if (t.id === "enter") {
       state.entry = !state.entry;
@@ -287,6 +288,14 @@
     state.rounds.push({ scores: scores });
     state.entry = false;
     save();
+    var info = status(totals());
+    var patch = { game: "take5", rounds: 1 };
+    if (info.over.length && info.leaders.length === 1 && window.HubStats) {
+      var winner = info.leaders[0];
+      var winnerName = label(winner, state.players.indexOf(winner));
+      if (window.HubStats.matchesMe(winnerName)) patch.wins = 1;
+    }
+    if (window.HubStats) window.HubStats.bump(patch);
     render();
   });
 

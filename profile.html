@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17141f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="stylesheet" href="hub.css">
+<script src="pwa.js"></script>
+</head>
+<body class="hub profile">
+<div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="wrap">
+  <p class="profile-nav"><a class="back" href="index.html">Home</a></p>
+  <h1 class="brand" id="screen-title">Profile</h1>
+  <section id="profile-view">
+    <div class="profile-card">
+      <div class="avatar" id="avatar" aria-hidden="true"></div>
+      <p class="account-state" id="account-state">Guest</p>
+      <label class="field" for="display-name">
+        <span>Display name</span>
+        <input id="display-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <p class="fine name-note">Used when you join a room.</p>
+    </div>
+    <button type="button" class="btn btn-gold" id="open-stats">Stats</button>
+    <button type="button" class="btn btn-ghost" id="sign-out" hidden>Sign out</button>
+  </section>
+  <section id="stats-view" hidden>
+    <button type="button" class="back stats-back" id="back-profile">Profile</button>
+    <div class="signin-card" id="signin-card" hidden>
+      <p>Sign in if you want these kept with your account.</p>
+      <button type="button" class="btn btn-ghost" id="sign-google">Sign in with Google</button>
+      <button type="button" class="btn btn-ghost" id="sign-apple" hidden>Sign in with Apple</button>
+      <button type="button" class="text-btn" id="not-now">Not now</button>
+      <p class="error" id="signin-error" role="alert"></p>
+    </div>
+    <button type="button" class="text-btn stats-reopen" id="signin-reopen" hidden>Sign in</button>
+    <p class="fine" id="stats-empty" hidden>Play a game and the numbers will show up here.</p>
+    <div class="stat-grid" id="stats-grid"></div>
+    <h2 class="section-label" id="stats-games-label" hidden>By game</h2>
+    <div id="stats-games"></div>
+  </section>
+</div>
+<div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<script src="stats.js"></script>
+<script src="profile.js"></script>
+</body>
+</html>

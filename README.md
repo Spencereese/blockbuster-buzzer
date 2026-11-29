@@ -45,11 +45,17 @@ Picker remembers the last list of names on the phone. Who goes first, Split into
 
 Dice is a general tray: d4, d6, d8, d10, d12, d20, and d100, several dice at once, a modifier, and typed notation such as `2d6` or `4d8+3`. A single d20 can use advantage or disadvantage. Each face uses `crypto.getRandomValues`. Recent rolls stay in `localStorage` until cleared. The roll sound follows the same volume and quiet setting as the buzzers.
 
+## Accounts and stats
+
+Everyone still opens the app as a guest. The round icon by the gear on the home screen opens Profile, where the display name is edited. That name is the one Join fills in. Stats live on the Profile page. Sign-in is offered only there, on the Stats screen, and it can be dismissed for the visit.
+
+Stats are stored on the phone first, then copied to the Firebase account when the phone is online. Google and Apple both link the guest account. Apple stays switched off until `APPLE_SIGNIN_ENABLED` in `auth.js` is `true`.
+
 ## Shipping an update
 
 Installed phones keep a cached copy. On every release:
 
-1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v9` → `blockbuster-hub-v10`). Do not reuse a name.
+1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v10` → `blockbuster-hub-v11`). Do not reuse a name.
 2. Add any new files to `ASSETS` in `sw.js`.
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 

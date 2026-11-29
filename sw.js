@@ -1,12 +1,12 @@
 /* Release cache.
    On every deploy that should reach installed phones:
-   1. Change CACHE to a new name (blockbuster-hub-v9 -> v10). Do not reuse a name.
+   1. Change CACHE to a new name (blockbuster-hub-v10 -> v11). Do not reuse a name.
    2. Add any new files to ASSETS.
    3. Bump version in registry.js so feedback mail shows it.
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v9";
+var CACHE = "blockbuster-hub-v10";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -18,6 +18,10 @@ var ASSETS = [
   "./pwa.js",
   "./settings.js",
   "./chrome.js",
+  "./auth.js",
+  "./stats.js",
+  "./profile.html",
+  "./profile.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
@@ -115,13 +119,18 @@ function isHtml(request) {
   return accept.indexOf("text/html") !== -1;
 }
 
-/* Firebase auth and Realtime Database must hit the network.
-   Never cache gstatic, googleapis, or firebaseio responses, including
-   the long-poll fallback. WebSockets are not fetch events. */
+/* Firebase, Google, and Apple auth traffic must hit the network.
+   Never cache gstatic, googleapis, firebaseio, accounts.google.com,
+   or Apple sign-in responses, including the long-poll fallback.
+   WebSockets are not fetch events. */
 function isFirebaseRequest(url) {
   var host = url.hostname;
   return host === "gstatic.com" || endsWith(host, ".gstatic.com") ||
     host === "googleapis.com" || endsWith(host, ".googleapis.com") ||
+    host === "google.com" || endsWith(host, ".google.com") ||
+    host === "googleusercontent.com" || endsWith(host, ".googleusercontent.com") ||
+    host === "apple.com" || endsWith(host, ".apple.com") ||
+    host === "icloud.com" || endsWith(host, ".icloud.com") ||
     host === "firebaseio.com" || endsWith(host, ".firebaseio.com") ||
     host === "firebaseapp.com" || endsWith(host, ".firebaseapp.com") ||
     host === "firebase.com" || endsWith(host, ".firebase.com") ||

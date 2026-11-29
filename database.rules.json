@@ -1,0 +1,75 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-Z]{4}$/)",
+        ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)"
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "stats": {
+          "devices": {
+            ".validate": "newData.numChildren() <= 8",
+            "$deviceId": {
+              ".validate": "$deviceId.matches(/^[a-z0-9]{16}$/) && newData.hasChildren(['v', 'hosted', 'buzzFirst', 'buzzStreak', 'buzzBest', 'fastestMs', 'dice', 'nat20', 'nat1', 'bestRoll', 'picked', 'games']) && newData.child('v').val() == 1 && newData.numChildren() <= 16",
+              "v": { ".validate": "newData.isNumber() && newData.val() == 1" },
+              "firstPlayed": { ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)" },
+              "nights": {
+                ".validate": "newData.numChildren() <= 2000 && newData.numChildren() > 0",
+                "$day": { ".validate": "$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.isNumber() && newData.val() == 1" }
+              },
+              "hosted": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "buzzFirst": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "buzzStreak": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "buzzBest": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "fastestMs": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && (newData.val() == 0 || (newData.val() >= 40 && newData.val() <= 60000))" },
+              "dice": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "nat20": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "nat1": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "bestRoll": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 99999" },
+              "picked": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "games": {
+                ".validate": "newData.hasChildren(['buzzer', 'spontuneous', 'take5', 'dice', 'picker', 'room']) && newData.numChildren() == 6",
+                "buzzer": {
+                  ".validate": "newData.hasChildren(['rounds', 'timeouts']) && newData.numChildren() == 2",
+                  "rounds": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+                  "timeouts": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" }
+                },
+                "spontuneous": {
+                  ".validate": "newData.hasChildren(['rounds', 'timeouts']) && newData.numChildren() == 2",
+                  "rounds": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+                  "timeouts": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" }
+                },
+                "take5": {
+                  ".validate": "newData.hasChildren(['games', 'rounds', 'wins']) && newData.numChildren() == 3",
+                  "games": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+                  "rounds": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+                  "wins": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" }
+                },
+                "dice": {
+                  ".validate": "newData.hasChildren(['rolls']) && newData.numChildren() == 1",
+                  "rolls": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" }
+                },
+                "picker": {
+                  ".validate": "newData.hasChildren(['picks']) && newData.numChildren() == 1",
+                  "picks": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" }
+                },
+                "room": {
+                  ".validate": "newData.hasChildren(['rounds']) && newData.numChildren() == 1",
+                  "rounds": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" }
+                },
+                "$other": { ".validate": false }
+              },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

@@ -254,6 +254,24 @@
     if (history.length > 20) history.length = 20;
     saveHistory();
     paintHistory();
+    if (window.HubStats) {
+      var faces = 0;
+      var nat20 = 0;
+      var nat1 = 0;
+      result.faces.forEach(function (face) {
+        faces += 1;
+        if (face.sides === 20 && face.value === 20) nat20 += 1;
+        if (face.sides === 20 && face.value === 1) nat1 += 1;
+      });
+      window.HubStats.bump({
+        game: "dice",
+        rolls: 1,
+        dice: faces,
+        nat20: nat20,
+        nat1: nat1,
+        bestRoll: result.total
+      });
+    }
   }
 
   function roll(spec, useMode) {
