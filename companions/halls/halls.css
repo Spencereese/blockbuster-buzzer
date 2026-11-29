@@ -185,6 +185,7 @@ button.crit { cursor: pointer; }
 .crit .crit-name { display: block; font-weight: 800; font-size: 1rem; margin: 0; }
 .crit-sub { display: block; font-size: 0.78rem; margin: 0.15rem 0 0.25rem; color: var(--ink-dim, #c4bba6); }
 .crit-sub .stat { margin-left: 0.3rem; }
+.crit-sub .stat, .crit-sub .lv, .crit-sub .role { white-space: nowrap; display: inline-block; }
 .hp { display: block; height: 0.5rem; border-radius: 999px; background: #0c0e0a; overflow: hidden; }
 .hp > span { display: block; height: 100%; background: #6ac85a; transition: width 0.6s ease-out; }
 .hp.is-low > span { background: #e04a3a; }
@@ -289,3 +290,37 @@ button.crit { cursor: pointer; }
 .dex-cell.is-caught { color: var(--ink, #f4efe2); background: var(--surface, #1e2618); }
 .dex-cell.is-seen svg { opacity: 0.55; }
 .dex-cell em { display: block; color: #fff3a0; font-style: normal; font-weight: 800; }
+
+/* ---------- v3: trainers, swarms, sightings, team care ---------- */
+.tdot { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; margin-right: 0.35rem; vertical-align: -0.05rem; border: 2px solid rgba(0, 0, 0, 0.35); }
+.role { display: inline-block; padding: 0 0.4rem; border-radius: 999px; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: middle; border: 1px solid currentColor; }
+.role-guardian { color: #7ac0ff; }
+.role-bruiser { color: #ff9a6a; }
+.role-swift { color: #8ae0a0; }
+.pt-star { color: #ffd25a; }
+.species { font-size: 0.72rem; font-weight: 600; opacity: 0.75; }
+.loan-tag { display: inline-block; padding: 0 0.4rem; border-radius: 999px; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; background: rgba(255, 255, 255, 0.14); vertical-align: middle; }
+.crit-wrap { margin-bottom: 0.4rem; }
+.crit-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.35rem 0 0.2rem 0.3rem; }
+.crit-tools .chip { font-size: 0.78rem; padding: 0.25rem 0.7rem; }
+.nick-form, .gift-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.4rem 0.3rem; }
+.nick-in { flex: 1 1 8rem; min-width: 0; padding: 0.4rem 0.7rem; border-radius: 0.7rem; border: 2px solid var(--line, rgba(232, 184, 74, 0.55)); background: var(--surface-2, #161c12); color: inherit; font: inherit; }
+.record { margin-top: 0.8rem; }
+.mod-card, .partner-card { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; margin: 0.6rem 0; border-radius: 0.9rem; border: 2px dashed var(--line, rgba(232, 184, 74, 0.55)); }
+.mod-card { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+.mod-card span, .partner-card small { font-size: 0.85rem; opacity: 0.85; display: block; }
+.partner-card .wh-art { width: 3.4rem; height: 3.4rem; flex: none; }
+.partner-card > span { flex: 1; }
+.sight-banner { margin: 0.2rem 0 0.2rem; text-align: center; font-size: 1.4rem; font-weight: 900; letter-spacing: 0.08em; color: #ffd25a; animation: whPulse 1.2s ease-in-out infinite; }
+@keyframes whPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.crit-hero.is-wanderer { border-width: 3px; box-shadow: 0 0 1.8rem rgba(255, 210, 90, 0.45); }
+.res-list { list-style: none; padding: 0; margin: 0.6rem 0; }
+.res-list li { padding: 0.35rem 0.2rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.92rem; }
+.res-list li.no { opacity: 0.7; }
+.hearts { font-size: 1.05rem; color: #ff8a9a; margin: 0 0 0.6rem; }
+.tip { margin: -0.4rem 0 0.7rem; font-size: 0.88rem; color: var(--accent, #e8b84a); }
+.opt.is-sight { border-color: #ffd25a; box-shadow: 0 0 1rem rgba(255, 210, 90, 0.35); }
+.rt-step.has-sight { color: #ffd25a; }
+.fame { list-style: none; padding: 0; margin: 0.4rem 0 1rem; }
+.fame li { padding: 0.4rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.fame small { display: block; opacity: 0.75; }

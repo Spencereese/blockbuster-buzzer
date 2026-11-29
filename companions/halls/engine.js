@@ -9,29 +9,36 @@
      now:      server time (ms)
      players:  [{ uid, name, joined, on }]   on=false means away
      inputs:   { uid: { a, k, v, s, q, x } } this attempt's player inputs
-     cfg:      { d: cozy|standard|wild, l: 4|6 }
+     cfg:      { d: cozy|standard|wild, l: 4|6, m: free|daily }
+     nicks:    { uid: { s, n, at } }       nickname for team slot s
+     partners: { uid: { id, sh, n } }      favorite carried in from last run
+     gifts:    { uid: { s, to, at } }      give team slot s to player "to"
      fast:     shorter timers (tests)
-     force:    { catch: bool, quality: n, shimmer: bool, bossMul: n }  tests only
+     force:    { catch: bool, quality: n, shimmer: bool, bossMul: n, sight: bool }  tests only
    }
 
    State S (JSON):
      v, stage, a (attempt; every input window bumps it), endsAt, seed, t0,
-     cfg, order [uid], P { uid: player }, map, cq (catch queue), wild,
-     result, node, boss, spirit, clash, win, dex { id: 1 seen | 2 caught |
-     3 shimmer caught }, log, runs.
-   Player: { n name, c coins, bag {item: count}, team [inst], st stats }
-   Creature inst: { id, lv, xp, hp, mx, pw, sp, sh, bl, cd, bu, fx } */
+     cfg, order [uid], P { uid: player }, map, cr (catch rounds), wm (each
+     player's wild this round), sight (the room's shared Wanderer), res /
+     sres (round results), node, boss, spirit, clash, win, dex { id: 1 seen |
+     2 caught | 3 shimmer caught }, log, runs, mod (run modifier), day (daily
+     trail date), fame (room hall of fame), ev (latest room event banner).
+   Player: { n name, col color index, c coins, bag {item: count}, team [inst],
+     hrt sideline hearts, st stats }
+   Creature inst: { id, lv, xp, hp, mx, pw, sp, sh, bl, cd, bu, fx, nk
+     nickname, pt partner, loan } */
 (function (root) {
   "use strict";
   var W = root.WILD_HALLS || {};
 
   var DUR = {
-    toss: 15000, result: 2800, vote: 15000, node: 5000, shop: 20000,
+    toss: 15000, sight: 16000, result: 3200, results: 4600, vote: 15000, node: 5000, shop: 20000,
     event: 15000, outcome: 5500, intro: 4200, pick: 25000, clash: 4600,
     hallwin: 6500, open: 4000
   };
   var FAST = {
-    toss: 6000, result: 900, vote: 5000, node: 900, shop: 5000,
+    toss: 6000, sight: 6000, result: 900, results: 1800, vote: 5000, node: 900, shop: 5000,
     event: 5000, outcome: 900, intro: 900, pick: 6000, clash: 1100,
     hallwin: 1100, open: 900
   };
@@ -86,8 +93,12 @@
     return c;
   }
   function label(c) {
+    if (c && c.nk) return c.nk;
     var b = creature(c.id);
     return (b ? b.name : c.id);
+  }
+  function cnick(v) {
+    return String(v || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").slice(0, 12);
   }
   function gainXp(c, amount, owner, lines) {
     var XP = W.XP_AT || [0, 3, 7, 12, 18, 25];
@@ -115,8 +126,19 @@
   function score(c) { return (c.mx || 0) + (c.pw || 0) * 4 + (c.lv || 1) * 3 + (c.sh ? 4 : 0); }
 
   /* ---------- players ---------- */
-  function newPlayer(name) {
-    return { n: cname(name), c: 5, bag: { berry: 1, tonic: 1 }, team: [], st: { dmg: 0, guard: 0, cheer: 0, heal: 0, cat: 0, ko: 0, sh: 0 } };
+  function newPlayer(name, col) {
+    return { n: cname(name), col: col || 0, c: 5, bag: { berry: 1, tonic: 1 }, team: [], hrt: 0,
+      st: { dmg: 0, guard: 0, cheer: 0, heal: 0, cat: 0, ko: 0, sh: 0, as: 0, cov: 0, wan: 0 } };
+  }
+  function partnerInst(S, ctx, uid) {
+    var pt = ctx.partners && ctx.partners[uid];
+    if (!pt || !creature(pt.id)) return null;
+    var c = makeInst(pt.id, 2, pt.sh ? 1 : 0);
+    c.pt = 1;
+    var nk = cnick(pt.n);
+    if (nk) c.nk = nk;
+    mark(S, pt.id, pt.sh ? 3 : 2);
+    return c;
   }
   function presentIds(S, ctx) {
     var out = [];
@@ -152,11 +174,19 @@
     var rows = (ctx.players || []).slice().sort(function (a, b) { return (a.joined || 0) - (b.joined || 0); });
     rows.forEach(function (p) {
       if (!S.P[p.uid]) {
-        S.P[p.uid] = newPlayer(p.name);
         if (S.order.indexOf(p.uid) === -1) S.order.push(p.uid);
+        S.P[p.uid] = newPlayer(p.name, (S.order.indexOf(p.uid)) % ((W.COLORS || [1]).length));
+        skipStale(S, ctx, p.uid);
         if (S.stage !== "lobby") {
-          loan(S, p.uid, r);
-          note(S, cname(p.name) + " joined the run with a loaner creature.");
+          var mate = partnerInst(S, ctx, p.uid);
+          if (mate) {
+            mate.lv = clamp(avgLevel(S), 2, W.MAX_LV || 6); recalc(mate); mate.hp = mate.mx;
+            S.P[p.uid].team.push(mate);
+            note(S, cname(p.name) + " joined the run with their partner " + label(mate) + ".");
+          } else {
+            loan(S, p.uid, r);
+            note(S, cname(p.name) + " joined the run with a loaner creature.");
+          }
         }
         changed = true;
       } else if (S.P[p.uid].n !== cname(p.name)) {
@@ -164,6 +194,48 @@
         changed = true;
       }
       if (S.order.indexOf(p.uid) === -1) { S.order.push(p.uid); changed = true; }
+    });
+    return changed;
+  }
+  var GIFT_STAGES = ["map", "node", "shop", "event", "hallwin"];
+  /* Nickname and gift requests stay in the database between runs; a new
+     player record only reacts to requests made after it exists. */
+  function skipStale(S, ctx, uid) {
+    var p = S.P[uid];
+    if (!p) return;
+    if (ctx.nicks && ctx.nicks[uid]) p.nka = ctx.nicks[uid].at;
+    if (ctx.gifts && ctx.gifts[uid]) p.gfa = ctx.gifts[uid].at;
+  }
+  function applyExtras(S, ctx) {
+    var changed = false;
+    Object.keys(ctx.nicks || {}).forEach(function (uid) {
+      var nk = ctx.nicks[uid], p = S.P[uid];
+      if (!p || !nk || nk.at === p.nka) return;
+      p.nka = nk.at;
+      var c = p.team[parseInt(nk.s, 10)];
+      if (!c) return;
+      var v = cnick(nk.n);
+      if (v) c.nk = v; else delete c.nk;
+      changed = true;
+    });
+    Object.keys(ctx.gifts || {}).forEach(function (uid) {
+      var g = ctx.gifts[uid], p = S.P[uid];
+      if (!p || !g || g.at === p.gfa) return;
+      p.gfa = g.at;
+      changed = true;
+      var to = S.P[g.to];
+      var s = parseInt(g.s, 10);
+      var c = p.team[s];
+      if (GIFT_STAGES.indexOf(S.stage) === -1 || !to || g.to === uid || !c || c.loan || p.team.length < 2 ||
+          to.team.length >= (W.ROSTER_MAX || 4)) return;
+      p.team.splice(s, 1);
+      delete c.pt;
+      c.fr = p.n;
+      to.team.push(c);
+      to.team = to.team.filter(function (t) { return !(t.loan && to.team.length > 1 && t !== c); });
+      var txt = p.n + " gave " + label(c) + " to " + to.n + "!";
+      S.ev = { t: "gift", txt: txt, at: ctx.now, u: uid, to: g.to, id: c.id };
+      note(S, txt);
     });
     return changed;
   }
@@ -182,7 +254,23 @@
     cfg = cfg || {};
     var d = W.DIFFS && W.DIFFS[cfg.d] ? cfg.d : "standard";
     var l = cfg.l === 4 ? 4 : 6;
-    return { d: d, l: l };
+    return { d: d, l: l, m: cfg.m === "daily" ? "daily" : "free" };
+  }
+  /* The daily trail: same seed and modifier for everyone on a given day
+     (America/Chicago-ish, a fixed UTC-6 so every device agrees). */
+  function dayKey(now) {
+    var d = new Date((now || 0) - 6 * 3600000);
+    var m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+    return d.getUTCFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd;
+  }
+  function dailyMod(now) {
+    var mods = W.MODS || [];
+    return mods.length ? mods[hashStr("mod-" + dayKey(now)) % mods.length].id : "";
+  }
+  function hashStr(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
   }
   function buildMap(S, r) {
     var halls = W.hallsFor(S.cfg.l);
@@ -215,37 +303,69 @@
       fl.push({ h: h });
     });
     void kinds;
+    /* Wanderer sightings: one per run (two with Wanderer Weather), never on
+       the first floor, always as an extra choice so the room votes for it. */
+    var spots = [];
+    for (var f = 1; f < fl.length; f++) if (!fl[f].h) spots.push(f);
+    var want = Math.min(spots.length, S.mod === "wander" ? 2 : 1);
+    for (var w = 0; w < want; w++) {
+      var at = spots.splice(Math.floor(r() * spots.length), 1)[0];
+      var o = fl[at].o;
+      if (o.length >= 3) {
+        var can = [];
+        for (var z = 0; z < o.length; z++) if (o[z].k === "patch" || o[z].k === "event") can.push(z);
+        o.splice(can.length ? can[Math.floor(r() * can.length)] : 0, 1, { k: "sight" });
+      } else o.splice(Math.floor(r() * (o.length + 1)), 0, { k: "sight" });
+    }
     return { f: 0, fl: fl };
   }
   function newRun(S0, ctx) {
     var old = S0 || {};
-    var seed = (ctx.seed != null ? ctx.seed : Math.floor(Math.random() * 2000000000)) >>> 0;
+    var cfg = normCfg(ctx.cfg);
+    var day = cfg.m === "daily" ? dayKey(ctx.now) : "";
+    var seed = (day ? hashStr("wild-halls-" + day) : ctx.seed != null ? ctx.seed : Math.floor(Math.random() * 2000000000)) >>> 0;
     var S = {
-      v: 2, stage: "open", a: (old.a || 0) + 1, seed: seed, t0: ctx.now, cfg: normCfg(ctx.cfg),
+      v: 3, stage: "open", a: (old.a || 0) + 1, seed: seed, t0: ctx.now, cfg: cfg, day: day,
       order: [], P: {}, dex: old.dex || {}, runs: (old.runs || 0) + 1, log: [], spirit: 0, win: 0,
-      turns: 0, endsAt: ctx.now + dur(ctx, "open")
+      turns: 0, combos: 0, fame: (old.fame || []).slice(-8), endsAt: ctx.now + dur(ctx, "open")
     };
+    var mods = W.MODS || [];
+    if (mods.length) S.mod = mods[(day ? hashStr("mod-" + day) : hashStr("m" + seed)) % mods.length].id;
     S.stage = "lobby";
     syncPlayers(S, ctx);
+    Object.keys(S.P).forEach(function (uid) {
+      var mate = partnerInst(S, ctx, uid);
+      if (mate) S.P[uid].team.push(mate);
+    });
     S.stage = "open";
     var r = rngFor(S, 3);
     S.map = buildMap(S, r);
     return S;
   }
 
-  /* ---------- catching ---------- */
+  /* ---------- catching ----------
+     Everyone catches at once. A swarm round hands each present player their
+     own wild creature (S.wm[uid]) and they all toss together. A sighting
+     round puts one rare Wanderer in front of the whole room (S.sight): the
+     best toss throws the charm, and everyone else who tossed well assists. */
   function depth(S) { return S.win || 0; }
-  function pickWild(S, bias, rare) {
-    var r = rngFor(S, 11);
+  function shimmerOdds(S) {
+    var diff = W.DIFFS[S.cfg.d] || W.DIFFS.standard;
+    return (S.mod === "shimmer" ? 3 : 1) / diff.shimmer;
+  }
+  function pickWild(S, bias, rare, salt, avoid) {
+    var r = rngFor(S, 11 + (salt || 0));
     var d = depth(S);
     var owned = {};
     Object.keys(S.P).forEach(function (uid) { S.P[uid].team.forEach(function (c) { owned[c.id] = 1; }); });
     var bag = [];
     W.CREATURES.forEach(function (c) {
+      if (c.rarity >= 3) return;
       var w = c.rarity === 0 ? 8 : c.rarity === 1 ? 3 + d : 1 + d * 0.9;
       if (rare) w = c.rarity === 0 ? 0.5 : c.rarity === 1 ? 3 : 6;
       if (bias && c.typ === bias) w *= 3;
       if (owned[c.id]) w *= 0.35;
+      if (avoid && avoid[c.id]) w *= 0.05;
       if (S.dex && S.dex[c.id] === 1) w *= 1.4;
       bag.push([c, w]);
     });
@@ -254,39 +374,72 @@
     var roll = r() * total;
     var info = bag[0][0];
     for (var i = 0; i < bag.length; i++) { roll -= bag[i][1]; if (roll <= 0) { info = bag[i][0]; break; } }
-    var diff = W.DIFFS[S.cfg.d] || W.DIFFS.standard;
-    var sh = r() < 1 / diff.shimmer ? 1 : 0;
-    var lv = clamp(1 + Math.floor(d * 0.9) + (r() < 0.35 ? 1 : 0), 1, 5);
-    var game = info.rarity === 2 ? pick(r, ["rhythm", "aim"]) : GAMES[(S.a + Math.floor(r() * 3)) % 3];
+    return wildOf(S, info, r);
+  }
+  function wildOf(S, info, r) {
+    var d = depth(S);
+    var sh = r() < shimmerOdds(S) ? 1 : 0;
+    var lv = clamp(1 + Math.floor(d * 0.9) + (r() < 0.35 ? 1 : 0) + (info.rarity >= 3 ? 1 : 0), 1, 5);
+    var game = info.rarity >= 2 ? pick(r, ["rhythm", "aim"]) : GAMES[(S.a + Math.floor(r() * 3)) % 3];
     return { id: info.id, sh: sh, lv: lv, g: game, tx: Math.round(20 + r() * 60), ty: Math.round(25 + r() * 45), sd: Math.floor(r() * 1e6) };
   }
-  function startCatchQueue(S, ctx, queue, why, bias, rare) {
-    S.cq = { q: queue.slice(), why: why, b: bias || "", rare: rare ? 1 : 0, n: queue.length };
-    return nextToss(S, ctx);
+  function pickSighting(S, wanderOnly) {
+    var r = rngFor(S, 13);
+    var wan = W.wanderers ? W.wanderers() : [];
+    var fresh = wan.filter(function (c) { return !(S.dex && S.dex[c.id] >= 2); });
+    var list = fresh.length ? fresh : wan;
+    var info;
+    if (list.length && (wanderOnly || r() < 0.7)) info = pick(r, list);
+    else {
+      var rares = W.CREATURES.filter(function (c) { return c.rarity === 2; });
+      info = pick(r, rares);
+    }
+    return wildOf(S, info, r);
   }
-  function nextToss(S, ctx) {
+  function startRound(S, ctx, why, bias, rounds, mode) {
+    S.cr = { why: why, b: bias || "", left: Math.max(1, rounds || 1), mode: mode || "swarm", n: 0 };
+    return nextRound(S, ctx);
+  }
+  function nextRound(S, ctx) {
     var pres = presentIds(S, ctx);
-    while (S.cq && S.cq.q.length && pres.indexOf(S.cq.q[0]) === -1) S.cq.q.shift();
-    if (!S.cq || !S.cq.q.length) return afterCatches(S, ctx);
+    if (!S.cr || S.cr.left <= 0 || !pres.length) return afterCatches(S, ctx);
     S.a++;
     S.stage = "catch";
-    S.turn = S.cq.q[0];
-    S.wild = pickWild(S, S.cq.b, S.cq.rare);
-    if (ctx.force && ctx.force.shimmer) S.wild.sh = 1;
-    mark(S, S.wild.id, 1);
-    S.result = null;
-    S.endsAt = ctx.now + dur(ctx, "toss");
+    S.turn = "";
+    S.wild = null;
+    S.res = null;
+    S.sres = null;
+    var sight = S.cr.mode === "sight" || (ctx.force && ctx.force.sight && S.cr.why === "open" && S.cr.n === 1);
+    if (sight) {
+      S.wm = null;
+      S.sight = pickSighting(S, S.cr.mode === "sight" && S.cr.why === "sight");
+      if (ctx.force && ctx.force.shimmer) S.sight.sh = 1;
+      mark(S, S.sight.id, 1);
+    } else {
+      S.sight = null;
+      S.wm = {};
+      var avoid = {};
+      pres.forEach(function (uid, i) {
+        var w = pickWild(S, S.cr.b, false, 200 + i * 17, avoid);
+        avoid[w.id] = 1;
+        if (ctx.force && ctx.force.shimmer) w.sh = 1;
+        mark(S, w.id, 1);
+        S.wm[uid] = w;
+      });
+    }
+    S.endsAt = ctx.now + dur(ctx, sight ? "sight" : "toss");
     return S;
   }
   function catchChance(S, q, wild, item) {
     var info = creature(wild.id) || { rarity: 0 };
     var diff = W.DIFFS[S.cfg.d] || W.DIFFS.standard;
-    var cap = info.rarity === 2 ? 0.56 : info.rarity === 1 ? 0.74 : 0.9;
+    var cap = info.rarity >= 3 ? 0.5 : info.rarity === 2 ? 0.56 : info.rarity === 1 ? 0.74 : 0.9;
     if (wild.sh) cap *= 0.85;
     var p = 0.08 + (clamp(q, 0, 100) / 100) * (cap - 0.08);
     if (item === "berry") p += 0.15;
     if (item === "gilded") p += 0.28;
     p += diff.catchBonus;
+    if (S.mod === "sharp") p += 0.08;
     return clamp(p, 0.03, 0.97);
   }
   function addToTeam(S, uid, inst, lines) {
@@ -296,9 +449,10 @@
     if (p.team.length < max) { p.team.push(inst); return "joined"; }
     var weakest = -1;
     for (var i = 0; i < p.team.length; i++) {
+      if (p.team[i].pt) continue;
       if (weakest === -1 || score(p.team[i]) < score(p.team[weakest]) || (p.team[i].loan && !p.team[weakest].loan)) weakest = i;
     }
-    if (p.team[weakest].loan || score(inst) > score(p.team[weakest])) {
+    if (weakest !== -1 && (p.team[weakest].loan || score(inst) > score(p.team[weakest]))) {
       var gone = label(p.team[weakest]);
       p.team[weakest] = inst;
       lines.push(nm + " took " + gone + "'s spot. " + gone + " heads home happy.");
@@ -308,45 +462,136 @@
     lines.push("The team is full, so " + nm + " waves and wanders off. +2 coins.");
     return "released";
   }
-  function resolveToss(S, ctx, inp) {
-    var uid = S.turn;
+  /* Funny one-liners the TV reads out over the results grid. # = name. */
+  var QUIPS = {
+    perfect: ["# threw a PERFECT toss. Show-off.", "# didn't even look. Perfect.", "The crowd goes wild for #!", "# has done this before."],
+    ok: ["# made it look easy.", "Got it! # does a little dance.", "# whispers 'welcome to the team'.", "Snack bribery works for #."],
+    close: ["SO close, #!", "It wriggled free from #'s charm at the last second.", "# nearly had it. Nearly.", "It winked at # and ran."],
+    whiff: ["# tossed the charm at a tree.", "Was that a toss, #?", "# hit themself with the charm.", "The wild creature laughed at #."],
+    none: ["# was busy with snacks.", "# forgot to toss. It got bored.", "# was still reading the rules.", "# blinked and it was gone."],
+    rebound: ["#'s perfect toss bounced over and helped!", "A lucky bounce off #'s charm!"]
+  };
+  function quip(r, key, name) { return pick(r, QUIPS[key]).replace("#", name); }
+  function tossOf(S, ctx, uid) {
+    var inp = ctx.inputs && ctx.inputs[uid];
+    if (!(inp && inp.a === S.a && inp.k === "toss")) return null;
+    var q = typeof inp.q === "number" ? clamp(Math.round(inp.q), 0, 100) : 0;
+    if (ctx.force && typeof ctx.force.quality === "number") q = ctx.force.quality;
+    return { q: q, x: inp.x === "berry" || inp.x === "gilded" ? inp.x : "" };
+  }
+  function useItem(p, x) {
+    if (!x || !p || !(p.bag[x] > 0)) return "";
+    p.bag[x]--;
+    return x;
+  }
+  function gotOne(S, uid, w, lines) {
     var p = S.P[uid];
-    var q = inp && typeof inp.q === "number" ? clamp(Math.round(inp.q), 0, 100) : 0;
-    if (ctx.force && typeof ctx.force.quality === "number" && inp) q = ctx.force.quality;
-    var item = inp && (inp.x === "berry" || inp.x === "gilded") && p && p.bag[inp.x] > 0 ? inp.x : "";
-    if (item) p.bag[item]--;
+    var inst = makeInst(w.id, w.lv, w.sh);
+    var how = addToTeam(S, uid, inst, lines);
+    p.c += 1;
+    p.st.cat++;
+    if (w.sh) p.st.sh++;
+    if ((creature(w.id) || {}).rarity >= 3) p.st.wan = (p.st.wan || 0) + 1;
+    mark(S, w.id, w.sh ? 3 : 2);
+    return how;
+  }
+  function resolveRound(S, ctx) {
     var r = rngFor(S, 21);
-    var chance = catchChance(S, q, S.wild, item);
-    var ok = r() < chance;
-    if (ctx.force && ctx.force.catch === true && inp) ok = true;
-    if (ctx.force && ctx.force.catch === false) ok = false;
-    if (!inp) ok = false;
-    var lines = [];
-    var res = { ok: ok ? 1 : 0, u: uid, id: S.wild.id, sh: S.wild.sh, q: q, x: item, miss: inp ? 0 : 1, lines: lines };
-    if (ok && p) {
-      var inst = makeInst(S.wild.id, S.wild.lv, S.wild.sh);
-      res.how = addToTeam(S, uid, inst, lines);
-      p.c += 1;
-      p.st.cat++;
-      if (S.wild.sh) p.st.sh++;
-      mark(S, S.wild.id, S.wild.sh ? 3 : 2);
-    }
-    S.result = res;
+    var forced = ctx.force && typeof ctx.force.catch === "boolean" ? ctx.force.catch : null;
+    if (S.sight) return resolveSighting(S, ctx, r, forced);
+    var res = {};
+    var ids = Object.keys(S.wm || {}).filter(function (uid) { return S.P[uid]; });
+    var perfect = "";
+    ids.forEach(function (uid) {
+      var t = tossOf(S, ctx, uid);
+      if (t && t.q >= 90 && !perfect) perfect = uid;
+    });
+    ids.forEach(function (uid) {
+      var p = S.P[uid], w = S.wm[uid];
+      var t = tossOf(S, ctx, uid);
+      var lines = [];
+      var o = { ok: 0, id: w.id, sh: w.sh, q: t ? t.q : 0, x: "", miss: t ? 0 : 1, lines: lines };
+      if (t) {
+        o.x = useItem(p, t.x);
+        var ok = r() < catchChance(S, t.q, w, o.x);
+        if (forced !== null) ok = forced;
+        if (!ok && forced === null && perfect && perfect !== uid && t.q >= 40 && r() < 0.5) {
+          ok = true;
+          o.rb = perfect;
+        }
+        if (ok) { o.ok = 1; o.how = gotOne(S, uid, w, lines); }
+      }
+      var key = !t ? "none" : o.rb ? "rebound" : o.ok ? (t.q >= 90 ? "perfect" : "ok") : t.q >= 60 ? "close" : t.q < 25 ? "whiff" : "close";
+      o.j = quip(r, key, key === "rebound" ? S.P[o.rb].n : p.n);
+      res[uid] = o;
+    });
+    S.res = res;
     S.stage = "result";
-    S.endsAt = ctx.now + dur(ctx, "result");
+    S.endsAt = ctx.now + dur(ctx, ids.length > 1 ? "results" : "result");
+    return S;
+  }
+  function resolveSighting(S, ctx, r, forced) {
+    var w = S.sight;
+    var info = creature(w.id) || { name: w.id, rarity: 2 };
+    var pres = presentIds(S, ctx);
+    var tosses = [];
+    pres.forEach(function (uid) {
+      var t = tossOf(S, ctx, uid);
+      if (t) tosses.push({ u: uid, q: t.q, x: useItem(S.P[uid], t.x) });
+    });
+    tosses.sort(function (a, b) { return b.q - a.q || S.order.indexOf(a.u) - S.order.indexOf(b.u); });
+    var lines = [];
+    var o = { ok: 0, u: "", id: w.id, sh: w.sh, q: 0, as: [], ch: 0, n: tosses.length, lines: lines, j: "" };
+    if (!tosses.length) {
+      o.j = info.name + " drifts away. Nobody tossed!";
+    } else {
+      var lead = tosses[0];
+      var helpers = tosses.slice(1).filter(function (t) { return t.q >= 50; });
+      var chance = catchChance(S, lead.q, w, lead.x) + 0.08 * helpers.length;
+      tosses.slice(1).forEach(function (t) { if (t.x) chance += 0.05; });
+      chance = clamp(chance, 0.03, 0.92);
+      var ok = r() < chance;
+      if (forced !== null) ok = forced;
+      o.u = lead.u; o.q = lead.q; o.ch = Math.round(chance * 100);
+      o.as = helpers.map(function (t) { return t.u; });
+      helpers.forEach(function (t) {
+        var hp = S.P[t.u];
+        hp.st.as = (hp.st.as || 0) + 1;
+        hp.c += ok ? 2 : 1;
+        var lead2 = hp.team[0];
+        if (lead2 && ok) gainXp(lead2, 2, hp.n, null);
+      });
+      if (ok) {
+        o.ok = 1;
+        o.how = gotOne(S, lead.u, w, lines);
+        o.j = helpers.length ? S.P[lead.u].n + " lands it with " + helpers.length + (helpers.length === 1 ? " assist" : " assists") + "! The room cheers." : S.P[lead.u].n + " catches " + info.name + " all alone!";
+        if (helpers.length) lines.push("Assists: +2 coins and +2 XP for each helper.");
+      } else {
+        tosses.forEach(function (t) { if (!helpers.some(function (h) { return h.u === t.u; })) S.P[t.u].c += 1; });
+        o.j = info.name + " slips into the mist... and leaves glittering coins behind.";
+        lines.push("Everyone who tossed picks up a coin or two.");
+      }
+    }
+    S.sres = o;
+    S.stage = "result";
+    S.endsAt = ctx.now + dur(ctx, "results");
     return S;
   }
   function afterCatches(S, ctx) {
-    var why = S.cq ? S.cq.why : "open";
-    S.cq = null;
+    var why = S.cr ? S.cr.why : "open";
+    S.cr = null;
     S.turn = "";
     S.wild = null;
+    S.wm = null;
+    S.sight = null;
+    S.res = null;
+    S.sres = null;
     if (why === "open") {
       var r = rngFor(S, 31);
       Object.keys(S.P).forEach(function (uid) { if (!S.P[uid].team.length) loan(S, uid, r); });
+      return enterFloor(S, ctx);
     }
-    if (why !== "open") return finishNode(S, ctx);
-    return enterFloor(S, ctx);
+    return finishNode(S, ctx);
   }
 
   /* ---------- route ---------- */
@@ -398,12 +643,11 @@
   }
   function enterNode(S, ctx, opt) {
     S.node = { k: opt.k, t: opt.t || "", e: opt.e || "", lines: [] };
-    if (opt.k === "patch") {
-      var pres = presentIds(S, ctx);
-      return startCatchQueue(S, ctx, pres, "patch", opt.t, false);
-    }
+    if (opt.k === "patch") return startRound(S, ctx, "patch", opt.t, S.mod === "swarm" ? 2 : 1, "swarm");
+    if (opt.k === "sight") return startRound(S, ctx, "sight", "", 1, "sight");
     if (opt.k === "grove") {
-      eachInst(S, function (c) { heal(c, 0.6, 0.5); c.fx = {}; });
+      var kind = S.mod === "kind";
+      eachInst(S, function (c) { heal(c, kind ? 1 : 0.6, kind ? 1 : 0.5); c.fx = {}; });
       eachInst(S, function (c, uid) { gainXp(c, 1, S.P[uid].n, null); });
       S.node.lines.push("The team rests under the old trees. Everyone heals, and resting creatures wake up.");
       S.stage = "node";
@@ -426,6 +670,11 @@
     S.map.f++;
     return enterFloor(S, ctx);
   }
+  function price(S, id) {
+    var it = W.ITEMS[id];
+    if (!it) return 99;
+    return Math.max(1, it.price - (S && S.mod === "bargain" ? 1 : 0));
+  }
   function resolveShop(S, ctx) {
     var pres = presentIds(S, ctx);
     var lines = [];
@@ -437,7 +686,8 @@
       if (!it) return;
       var qty = inp.q === 2 ? 2 : 1;
       var bought = 0;
-      while (bought < qty && p.c >= it.price) { p.c -= it.price; p.bag[it.id] = (p.bag[it.id] || 0) + 1; bought++; }
+      var cost = price(S, it.id);
+      while (bought < qty && p.c >= cost) { p.c -= cost; p.bag[it.id] = (p.bag[it.id] || 0) + 1; bought++; }
       if (bought) lines.push(p.n + " bought " + (bought > 1 ? bought + " " : "a ") + it.name + (bought > 1 ? "s" : "") + ".");
     });
     if (!lines.length) lines.push("The trader tips their hat. Maybe next time.");
@@ -478,10 +728,9 @@
       }
     } else if (ev === "tracks") {
       if (choice === 0) {
-        var fewest = pres.slice().sort(function (a, b) { return S.P[a].team.length - S.P[b].team.length; })[0];
-        if (fewest) {
-          S.node.lines = [S.P[fewest].n + " follows the tracks to something rare..."];
-          return startCatchQueue(S, ctx, [fewest], "event", "", true);
+        if (pres.length) {
+          S.node.lines = ["The whole team follows the tracks to something rare..."];
+          return startRound(S, ctx, "event", "", 1, "sight");
         }
       }
       each(function (p) { p.c += 2; });
@@ -516,9 +765,15 @@
     var r = rngFor(S, 51);
     pres.forEach(function (uid) { if (!S.P[uid].team.length) loan(S, uid, r); });
     var mul = (ctx.force && ctx.force.bossMul) || 1;
-    var hp = Math.round((hall.base + hall.per * np) * diff.hp * mul);
+    /* Groups catch more and land team combos, so group keepers are tougher;
+       solo trainers get a gentler keeper. Tuned with the balance sim. */
+    var T = W.GRP || { h0: 1.3, hn: 0.1, p0: 1.1, pn: 0.04 };
+    var G = { hp: T.h0 + T.hn * np, pw: T.p0 + T.pn * np };
+    var soloEase = np === 1 ? (S.cfg.d === "wild" ? 0.8 : S.cfg.d === "standard" ? 0.88 : 1) : G.hp;
+    var hp = Math.round((hall.base + hall.per * np) * diff.hp * mul * soloEase * (S.mod === "kind" ? 0.9 : 1));
     eachInst(S, function (c) { c.cd = 0; c.bu = 0; c.fx = {}; });
-    var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1));
+    Object.keys(S.P).forEach(function (uid) { S.P[uid].hrt = 0; });
+    var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1) * (np > 1 ? G.pw : 1) * (S.mod === "bold" ? 1.2 : 1) * (S.mod === "kind" ? 0.9 : 1));
     S.boss = { n: n, id: hall.id, name: hall.keeper, typ: hall.typ, hp: hp, mx: hp, pw: pw, ph: 0, fx: {}, chg: 0, tn: 0, tide: 0, np: np };
     S.spirit = 0;
     S.clash = null;
@@ -542,7 +797,7 @@
       k = pat[b.tn % pat.length];
       if (r() < 0.22) k = pick(r, pat);
       if (k === "mend" && b.hp > b.mx * 0.7) k = "sweep";
-      if (k === "charge" && b.tn === 0) k = "swipe";
+      if ((k === "charge" || k === "ward") && b.tn === 0) k = "swipe";
     }
     var pw = b.pw;
     var high = hall.id === "spray-house" && (b.tide || b.tn % 2 === 1);
@@ -562,6 +817,7 @@
     else if (k === "hex") { it.u = targetFor(S, ctx, r); it.n = Math.max(1, Math.round(pw * 0.7 * m)); it.t = b.typ; }
     else if (k === "mend") it.n = Math.round(b.mx * 0.12);
     else if (k === "drain") it.n = Math.max(1, Math.round(pw * 0.7 * m));
+    else if (k === "ward") it.n = Math.max(1, Math.round(pw * 0.5 * m));
     if (hall.id === "hollow-stair" && b.ph >= 1) {
       var tri = ["ember", "brine", "bramble"];
       it.nt = tri[(tri.indexOf(b.typ) + 1) % 3];
@@ -623,8 +879,13 @@
       var info = creature(c.id);
       if (act === "sig" && (c.cd > 0 || (c.fx && c.fx.hush > 0))) act = "strike";
       if (act === "bloom" && (!c.bl || c.bu || (c.fx && c.fx.hush > 0))) act = "strike";
-      acts.push({ uid: uid, p: p, act: act, c: c, s: s, info: info, item: item });
+      acts.push({ uid: uid, p: p, act: act, c: c, s: s, info: info, item: item, role: W.role ? W.role(c.id).id : "" });
     });
+    function attacking(a) {
+      return a.c && (a.act === "strike" || (a.act === "sig" && ["mend", "rally", "shield"].indexOf(a.info.move.kind) === -1) ||
+        (a.act === "bloom" && ["ember", "gloam"].indexOf(a.info.typ) !== -1));
+    }
+    function guarding(a) { return a.act === "guard" || (a.act === "sig" && a.info.move.kind === "shield"); }
 
     var guards = 0;
     acts.forEach(function (a) {
@@ -642,19 +903,42 @@
     if (wall) lines.push({ t: "wall", txt: "Shield wall! " + guards + " guards cover the team." });
 
     var strikeTypes = {};
+    var fieldedN = 0, attackN = 0;
     acts.forEach(function (a) {
-      if (a.c && (a.act === "strike" || (a.act === "sig" && ["mend", "rally", "shield"].indexOf(a.info.move.kind) === -1) || (a.act === "bloom" && ["ember", "gloam"].indexOf(a.info.typ) !== -1))) {
-        strikeTypes[a.info.typ] = (strikeTypes[a.info.typ] || 0) + 1;
-      }
+      if (a.c && a.act !== "snared") fieldedN++;
+      if (attacking(a)) { attackN++; strikeTypes[a.info.typ] = (strikeTypes[a.info.typ] || 0) + 1; }
     });
     var thorns = b.intent && b.intent.k === "thorns";
+    /* Ward: the keeper braces. Strikes of 2+ different types crack it. */
+    var ward = b.intent && b.intent.k === "ward" && !(b.fx.stun > 0);
+    var wardMul = 1;
+    if (ward) {
+      var kinds = Object.keys(strikeTypes).length;
+      if (kinds >= 2) lines.push({ t: "ward", txt: "Ward broken! " + kinds + " kinds of strikes crack it open." });
+      else { wardMul = 0.3; if (attackN) lines.push({ t: "ward", txt: "The ward holds! Hit it with 2 different types to break it." }); }
+    }
     var total = 0;
     var spiritMul = 1 + 0.1 * (S.spirit || 0);
     var comboShown = {};
     acts.forEach(function (a) {
       var p = a.p;
       if (a.act === "snared") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is snared and can't move." }); return; }
-      if (a.trainer) { p.st.cheer++; lines.push({ t: "cheer", u: a.uid, txt: p.n + " cheers from the sidelines." }); return; }
+      if (a.trainer) {
+        p.st.cheer++;
+        p.hrt = (p.hrt || 0) + 1;
+        if (p.hrt >= 2) {
+          var pickC = null;
+          p.team.forEach(function (t) { if (t.hp <= 0 && (!pickC || score(t) > score(pickC))) pickC = t; });
+          p.hrt = 0;
+          if (pickC) {
+            heal(pickC, 0, 0.3);
+            lines.push({ t: "revive", u: a.uid, txt: p.n + " cheers so loud that " + label(pickC) + " gets back up!" });
+            return;
+          }
+        }
+        lines.push({ t: "cheer", u: a.uid, txt: p.n + " cheers from the sidelines. Heart " + p.hrt + " of 2." });
+        return;
+      }
       var c = a.c, info = a.info;
       if (a.act === "guard") { p.st.guard++; lines.push({ t: "guard", u: a.uid, txt: p.n + "'s " + label(c) + " guards." }); return; }
       if (a.act === "cheer") { p.st.cheer++; lines.push({ t: "cheer", u: a.uid, txt: p.n + "'s " + label(c) + " cheers the team on." }); return; }
@@ -706,9 +990,10 @@
       if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazzled and misses." }); return; }
       var tm = W.typeMod(info.typ, b.typ);
       var combo = strikeTypes[info.typ] >= 2 ? 1.2 : 1;
-      var crit = r() < 0.04 + (c.sp || 1) * 0.025;
+      var crit = r() < 0.04 + (c.sp || 1) * 0.025 + (a.role === "swift" ? 0.05 : 0);
       var soak = b.fx.soak > 0 ? 1.25 : 1;
-      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak));
+      var wm = kind === "pierce" ? Math.max(wardMul, 0.7) : wardMul;
+      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * (a.role === "bruiser" ? 1.15 : 1)));
       total += dmg;
       p.st.dmg += dmg;
       c.dealt = (c.dealt || 0) + dmg;
@@ -731,6 +1016,14 @@
         if (c.hp <= 0) { p.st.ko++; lines.push({ t: "ko", u: a.uid, txt: label(c) + " is pricked by thorns and has to rest." }); }
       }
     });
+    /* Team combo: every fielded creature attacks together (2+ players). */
+    if (fieldedN >= 2 && attackN === fieldedN && total > 0) {
+      var bonus = Math.max(2, Math.round(total * 0.25));
+      total += bonus;
+      S.combos = (S.combos || 0) + 1;
+      lines.push({ t: "teamcombo", txt: "TEAM COMBO! Everyone hits at once for +" + bonus + " damage!" });
+      hits.push({ u: "", d: bonus, tc: 1 });
+    }
     b.hp = Math.max(0, b.hp - total);
 
     var phases = hall.ph || [];
@@ -755,7 +1048,7 @@
     function hurt(a, amount, why) {
       var c = a.c;
       var amt = amount;
-      if (a.act === "guard" || (a.act === "sig" && a.info.move.kind === "shield")) amt *= 0.5;
+      if (guarding(a)) amt *= a.role === "guardian" ? 0.35 : 0.5;
       if (wall) amt *= it.k === "blast" ? 0.3 : 0.6;
       if (c.fx && c.fx.soak > 0) amt *= 1.3;
       amt = Math.max(1, Math.round(amt));
@@ -786,6 +1079,19 @@
           var tgt = null;
           targets.forEach(function (a) { if (a.uid === aim) tgt = a; });
           if (!tgt && targets.length && ai === 0) tgt = targets[Math.floor(r() * targets.length)];
+          /* Cover: a guarding teammate jumps in front (Guardians first). */
+          if (tgt && !guarding(tgt)) {
+            var cover = null;
+            targets.forEach(function (a) {
+              if (a === tgt || !guarding(a) || a.c.hp <= 0) return;
+              if (!cover || (a.role === "guardian" && cover.role !== "guardian") || a.c.hp > cover.c.hp) cover = a;
+            });
+            if (cover) {
+              cover.p.st.cov = (cover.p.st.cov || 0) + 1;
+              lines.push({ t: "cover", u: cover.uid, txt: cover.p.n + "'s " + label(cover.c) + " jumps in front of " + tgt.p.n + "'s " + label(tgt.c) + "!" });
+              tgt = cover;
+            }
+          }
           if (tgt && tgt.c.hp > 0) {
             var dodge = r() < (tgt.c.sp || 1) * 0.03 || (b.fx.daze > 0 && r() < 0.4);
             if (dodge) lines.push({ t: "dodge", u: tgt.uid, txt: tgt.p.n + "'s " + label(tgt.c) + " dodges!" });
@@ -807,7 +1113,7 @@
             lines.push({ t: "boss", txt: b.name + " drains the team's spirit." });
           }
           targets.forEach(function (a) { hurt(a, it.n); });
-          if (targets.length) lines.push({ t: "boss", txt: b.name + (it.k === "blast" ? " unleashes a huge blast" : it.k === "thorns" ? " lashes out with thorns" : it.k === "drain" ? " drains everyone" : " sweeps the team") + " (" + it.n + " each" + (wall ? ", blocked by the wall" : "") + ")." });
+          if (targets.length) lines.push({ t: "boss", txt: b.name + (it.k === "blast" ? " unleashes a huge blast" : it.k === "thorns" ? " lashes out with thorns" : it.k === "drain" ? " drains everyone" : it.k === "ward" ? " pushes out from behind its ward" : " sweeps the team") + " (" + it.n + " each" + (wall ? ", blocked by the wall" : "") + ")." });
           if (it.k === "blast") b.chg = 0;
         }
       }
@@ -851,7 +1157,7 @@
     var hall = W.hallInfo(b.n);
     var lines = [];
     S.win = (S.win || 0) + 1;
-    var coins = 4 + S.win;
+    var coins = 4 + S.win + (S.mod === "bold" ? 3 : 0);
     Object.keys(S.P).forEach(function (uid) {
       var p = S.P[uid];
       p.c += coins;
@@ -878,6 +1184,16 @@
     S.t1 = ctx.now;
     S.a++;
     S.recap = recap(S);
+    if (how === "victory") {
+      S.fame = (S.fame || []).concat([{
+        at: ctx.now, day: S.day || "", d: S.cfg.d, l: S.cfg.l, mod: S.mod || "", turns: S.turns || 0,
+        names: S.order.filter(function (u) { return S.P[u]; }).map(function (u) { return S.P[u].n; }).slice(0, 6),
+        stars: S.order.filter(function (u) { return S.P[u] && S.P[u].team[0]; }).map(function (u) {
+          var t = S.P[u].team.slice().sort(function (x, y) { return score(y) - score(x); })[0];
+          return { id: t.id, sh: t.sh || 0, nk: t.nk || "" };
+        }).slice(0, 6)
+      }]).slice(-8);
+    }
     return S;
   }
   function recap(S) {
@@ -896,9 +1212,11 @@
     best("cheer", "Heart of the Team", "# cheers and rallies");
     best("heal", "Mender", "# HP healed");
     best("cat", "Charm Ace", "# creatures caught");
+    best("as", "Wingmate", "# sighting assists");
+    best("cov", "Bodyguard", "# times covering a teammate");
     var caught = 0, seen = 0;
     Object.keys(S.dex || {}).forEach(function (id) { seen++; if (S.dex[id] >= 2) caught++; });
-    return { awards: awards, halls: S.win || 0, turns: S.turns || 0, caught: caught, seen: seen, ms: Math.max(0, (S.t1 || 0) - (S.t0 || 0)) };
+    return { awards: awards, halls: S.win || 0, turns: S.turns || 0, caught: caught, seen: seen, combos: S.combos || 0, ms: Math.max(0, (S.t1 || 0) - (S.t0 || 0)) };
   }
 
   /* ---------- tick ---------- */
@@ -915,23 +1233,26 @@
     if (!S0 || !S0.stage || S0.stage === "lobby") return null;
     var S = clone(S0);
     var changed = syncPlayers(S, ctx);
+    if (applyExtras(S, ctx)) changed = true;
     var now = ctx.now;
     var timeUp = typeof S.endsAt === "number" && S.endsAt > 0 && now >= S.endsAt;
     var st = S.stage;
     var next = null;
     if (st === "open") {
       if (timeUp) {
-        var pres = presentIds(S, ctx);
-        var q = pres.concat(pres);
-        next = startCatchQueue(S, ctx, q, "open", "", false);
+        var np0 = presentIds(S, ctx).length;
+        next = startRound(S, ctx, "open", "", 2 + (S.mod === "swarm" ? 1 : 0) + (np0 === 1 ? 1 : 0), "swarm");
       }
     } else if (st === "catch") {
-      var inp = ctx.inputs && ctx.inputs[S.turn];
-      var turnAway = presentIds(S, ctx).indexOf(S.turn) === -1;
-      if (inp && inp.a === S.a && inp.k === "toss") next = resolveToss(S, ctx, inp);
-      else if (timeUp || turnAway) next = resolveToss(S, ctx, null);
+      var presC = presentIds(S, ctx);
+      var need = S.sight ? presC : Object.keys(S.wm || {}).filter(function (u) { return presC.indexOf(u) !== -1; });
+      var allIn = need.length > 0 && need.every(function (u) { var i = ctx.inputs && ctx.inputs[u]; return i && i.a === S.a && i.k === "toss"; });
+      if (allIn || timeUp || !need.length) next = resolveRound(S, ctx);
     } else if (st === "result") {
-      if (timeUp) { if (S.cq) S.cq.q.shift(); next = nextToss(S, ctx); }
+      if (timeUp) {
+        if (S.cr) { S.cr.left--; S.cr.n++; }
+        next = nextRound(S, ctx);
+      }
     } else if (st === "map") {
       var fl = S.map.fl[S.map.f];
       var t = tally(S, ctx, fl.o.length);
@@ -965,6 +1286,10 @@
     newRun: newRun,
     makeInst: makeInst,
     catchChance: catchChance,
+    price: price,
+    dayKey: dayKey,
+    dailyMod: dailyMod,
+    label: label,
     presentIds: presentIds,
     living: living,
     STAGES: STAGES,

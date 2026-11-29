@@ -519,3 +519,55 @@ body.tv {
 .tv-flash.is-shimmer span { border-color: #fff3a0; color: #fff3a0; }
 @-webkit-keyframes tvFlash { 0% { opacity: 0; -webkit-transform: scale(0.6); } 15% { opacity: 1; -webkit-transform: scale(1.08); } 25% { -webkit-transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes tvFlash { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.08); } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- v3: swarms, sightings, trainer colors ---------- */
+.tv-dot { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.02rem; border: 2px solid rgba(0, 0, 0, 0.4); }
+.tv-hearts { margin-left: 0.5rem; color: #ff8a9a; }
+.tv-swarm-title { font-size: 2.2rem; font-weight: 800; text-align: center; }
+.tv-swarm { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-justify-content: center; justify-content: center; }
+.tv-swc { width: 15rem; margin: 0.5rem; padding: 0.8rem 0.6rem; border-radius: 1.2rem; border: 4px solid #f2c14a; background: rgba(0, 0, 0, 0.28); text-align: center; -webkit-transition: opacity 0.3s; transition: opacity 0.3s; }
+.tv-swarm.is-many .tv-swc { width: 12.5rem; padding: 0.5rem; }
+.tv-swc-p { margin: 0; font-size: 1.35rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-swc-art { position: relative; width: 9rem; height: 9rem; margin: 0.3rem auto; }
+.tv-swarm.is-many .tv-swc-art { width: 7.5rem; height: 7.5rem; }
+.tv-swc-art .tv-svg, .tv-swc-art .tv-anim { display: block; width: 100%; height: 100%; }
+.tv-swc-art .tv-anim { -webkit-animation: tvBob 2.6s ease-in-out infinite; animation: tvBob 2.6s ease-in-out infinite; }
+.tv-swc-n { margin: 0.2rem 0; font-size: 1.3rem; font-weight: 800; }
+.tv-swc-t { margin: 0.2rem 0; }
+.tv-swc-s { margin: 0.3rem 0 0; font-size: 1.1rem; font-weight: 800; color: #c4bba6; }
+.tv-swc.is-done .tv-swc-s { color: #8ae0a0; }
+.tv-swc.is-shimmer { box-shadow: 0 0 2rem rgba(255, 243, 160, 0.6); }
+.tv-swc.is-miss .tv-swc-art { opacity: 0.45; }
+.tv-swc.is-caught .tv-swc-art .tv-anim { -webkit-animation: tvPop 0.7s ease-out; animation: tvPop 0.7s ease-out; }
+.tv-swc-ok { position: absolute; right: -0.3rem; top: -0.3rem; width: 2.6rem; height: 2.6rem; line-height: 2.6rem; border-radius: 50%; background: #6ac85a; color: #10200a; font-size: 1.6rem; font-weight: 900; }
+.tv-swc-j { margin: 0.3rem 0 0; font-size: 1.05rem; line-height: 1.3; color: #f4efe2; font-style: italic; }
+@-webkit-keyframes tvPop { 0% { -webkit-transform: scale(0.6); } 60% { -webkit-transform: scale(1.15); } 100% { -webkit-transform: scale(1); } }
+@keyframes tvPop { 0% { transform: scale(0.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.tv-sight .tv-spot-art { box-shadow: 0 0 5rem rgba(255, 210, 90, 0.7); }
+.tv-sight-k { color: #ffd25a; -webkit-animation: tvBlink 1.2s ease-in-out infinite; animation: tvBlink 1.2s ease-in-out infinite; }
+@-webkit-keyframes tvBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+@keyframes tvBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.tv-tossers { margin: 0.6rem 0 0; }
+.tv-tosser { display: inline-block; margin: 0 0.9rem 0.4rem 0; font-size: 1.3rem; color: #c4bba6; }
+.tv-tosser.is-done { color: #8ae0a0; font-weight: 800; }
+.tv-opt.is-sight { border-color: #ffd25a; box-shadow: 0 0 2rem rgba(255, 210, 90, 0.45); }
+.tv-rt.has-sight .tv-rt-name { color: #ffd25a; }
+.tv-mod { display: inline-block; margin: 1.2rem auto 0; padding: 0.7rem 1.4rem; border-radius: 1rem; border: 2px dashed rgba(232, 184, 74, 0.7); }
+.tv-mod-k { margin: 0; font-size: 1.5rem; font-weight: 800; color: #f2c14a; }
+.tv-mod-t { margin: 0.2rem 0 0; font-size: 1.2rem; }
+.tv-ln-teamcombo { border-color: #ffd25a; color: #fff3a0; font-weight: 800; font-size: 1.15em; }
+.tv-ln-cover, .tv-ln-ward { border-color: #7ac0ff; color: #cfe6ff; font-weight: 700; }
+.tv-ln-revive { border-color: #6ac85a; color: #d0ffc0; font-weight: 700; }
+.tv-flash.is-gift span { border-color: #6ad8a0; color: #c0ffe0; }
+.tv-fame { margin: 0.4rem auto 0.8rem; text-align: center; }
+.tv-fame-row { margin: 0.15rem 0; font-size: 1.15rem; }
+.tv-swarm.is-crowd { max-width: 44rem; margin: 0 auto; }
+.tv-swarm.is-crowd .tv-swc { width: 13rem; margin: 0.35rem; padding: 0.35rem 0.4rem; border-width: 3px; }
+.tv-swarm.is-crowd .tv-swc-art { width: 5.4rem; height: 5.4rem; margin: 0.1rem auto; }
+.tv-swarm.is-crowd .tv-swc-p, .tv-swarm.is-crowd .tv-swc-n { font-size: 1.15rem; }
+.tv-swarm.is-crowd .tv-swc-t .tv-rar { display: none; }
+.tv-swarm.is-crowd .tv-swc-s, .tv-swarm.is-crowd .tv-swc-j { font-size: 0.95rem; margin-top: 0.1rem; }
+.tv-scores.is-compact .tv-score { margin: 0 0 0.3rem; padding: 0.2rem 0.5rem; }
+.tv-scores.is-compact .tv-score-top { font-size: 1.1rem; margin: 0; }
+.tv-scores.is-compact .tv-mini { width: 2.5rem; height: 2.5rem; }
+.tv-scores.is-compact .tv-mini-lv { min-width: 1rem; height: 1rem; line-height: 1rem; font-size: 0.65rem; }

@@ -173,7 +173,25 @@
       "Dusts the windowsill with silver."),
     C("nightloom", "Nightloom", "gloam", 19, 5, 3, 2, "Loom of Night", "drain",
       { b: "wisp", f: "hood", t: "wisp", e: "mask", m: "flat", k: "stars", c: ["#2a2050", "#9a6aff", "#5a4a8a"] },
-      "Weaves the dark into blankets for the sleepy.")
+      "Weaves the dark into blankets for the sleepy."),
+
+    /* Wanderers (rarity 3): never in the tall grass. One turns up in a
+       sighting, and the whole room chases it together. */
+    C("cinderroost", "Cinderroost", "ember", 22, 6, 4, 3, "Ember Gale", "burn",
+      { b: "bird", f: "crest", t: "flame", e: "wide", m: "beak", k: "stripes", au: 1, c: ["#c8402a", "#ffcf4a", "#ffe0b0"] },
+      "Roosts on chimneys. The whole street sleeps warmer."),
+    C("mistcoil", "Mistcoil", "brine", 23, 5, 5, 3, "Fog Bank", "soak",
+      { b: "long", f: "fin", t: "curl", e: "sleepy", m: "smile", k: "rings", au: 1, c: ["#4a9ac8", "#e8f4ff", "#c8e4f8"] },
+      "Rolls in with the morning fog and leaves dew drawings."),
+    C("elderbark", "Elderbark", "bramble", 26, 5, 2, 3, "Old Growth", "shield",
+      { b: "block", f: "antlers", t: "leaf", e: "sleepy", m: "flat", k: "rings", au: 1, c: ["#6a5a3a", "#8ac85a", "#c8b890"] },
+      "Older than the trail. It remembers every footstep."),
+    C("lanternwhale", "Lanternwhale", "glimmer", 24, 5, 3, 3, "Lighthouse Song", "rally",
+      { b: "fish", f: "bulb", t: "fin", e: "big", m: "smile", k: "stars", au: 1, c: ["#f0d264", "#ffffff", "#fff6d0"] },
+      "Swims through the night sky, humming low."),
+    C("duskmantle", "Duskmantle", "gloam", 22, 6, 5, 3, "Long Night", "drain",
+      { b: "wisp", f: "hood", t: "wisp", e: "one", m: "fang", k: "stars", au: 1, c: ["#3a2a6a", "#ff9ae0", "#7a6aaa"] },
+      "Pulls the evening over the hills like a blanket.")
   ];
 
   /* Keepers. pat: intent pattern per phase. ph: phase thresholds (share of
@@ -188,31 +206,31 @@
     { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 3.75, base: 21, per: 27,
       line: "The floor is a shallow pool. Watch your step, and your toss.",
       trick: "Tides: high tide every other turn makes its hits 30% stronger.",
-      pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "hex", "charge", "swipe", "mend"]],
+      pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "ward", "hex", "charge", "swipe", "mend"]],
       ph: [{ at: 0.5, tide: 1, text: "The tide rushes in and stays high!" }],
       dna: { b: "tall", f: "crest", t: "fishtail", e: "mask", m: "flat", k: "stripes", c: ["#2a5a98", "#8ad0f0", "#c0e0f8"] } },
     { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5, base: 24, per: 30,
       line: "A loft full of lanterns that brighten when you hesitate.",
       trick: "Dazzle: dazzled creatures may miss. When the lamps blaze, Guard together.",
-      pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "sweep", "charge", "swipe"]],
+      pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "ward", "sweep", "charge", "swipe"]],
       ph: [{ at: 0.5, pw: 1, text: "Every lamp in the loft blazes at once!" }],
       dna: { b: "tall", f: "bulb", t: "wisp", e: "one", m: "smile", k: "stars", c: ["#e8c860", "#fff4c0", "#fff8e0"] } },
     { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5, base: 27, per: 33,
       line: "A warm, bright oven of a room with a stubborn keeper.",
       trick: "Burn: burned creatures lose HP each turn. Stoked, it charges huge blasts.",
-      pat: [["hex", "swipe", "sweep", "charge"], ["charge", "hex", "sweep", "swipe"]],
+      pat: [["hex", "swipe", "sweep", "charge"], ["charge", "ward", "hex", "sweep", "swipe"]],
       ph: [{ at: 0.5, pw: 2, text: "The Kilnkeeper stokes the fire! Its power rises." }],
       dna: { b: "block", f: "flame", t: "flame", e: "mask", m: "fang", k: "rings", c: ["#8a3020", "#ffa030", "#e09060"] } },
     { n: 5, id: "hollow-stair", name: "Hollow Stair", keeper: "The Hushmother", typ: "gloam", power: 6.25, base: 30, per: 36,
       line: "A stairway that goes down longer than it should.",
       trick: "Hush: she drains your spirit and silences moves. Later she changes type each turn.",
-      pat: [["drain", "hex", "swipe", "sweep"], ["drain", "swipe", "charge", "sweep", "hex"]],
+      pat: [["drain", "hex", "swipe", "sweep"], ["drain", "ward", "swipe", "charge", "sweep", "hex"]],
       ph: [{ at: 0.5, shift: 1, text: "The Hushmother flickers between shapes!" }],
       dna: { b: "wisp", f: "hood", t: "wisp", e: "sleepy", m: "flat", k: "stars", c: ["#3a2a6a", "#a07ae0", "#6a5a9a"] } },
     { n: 6, id: "wild-crown", name: "The Wild Crown", keeper: "The Wildheart", typ: "ember", power: 6.25, base: 40, per: 45, final: 1,
       line: "The top of the world, where every wild thing comes from.",
       trick: "Three forms: it changes type at two-thirds and one-third health.",
-      pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "swipe", "charge", "drain"], ["charge", "sweep", "thorns", "swipe", "mend"]],
+      pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "ward", "swipe", "charge", "drain"], ["charge", "ward", "sweep", "thorns", "swipe", "mend"]],
       ph: [{ at: 0.66, typ: "brine", heal: 0.1, text: "The Wildheart turns to the tide!" },
         { at: 0.33, typ: "bramble", pw: 1, text: "The Wildheart takes root for its last stand!" }],
       dna: { b: "round", f: "mane", t: "fluffy", e: "wide", m: "fang", k: "rings", c: ["#c84a6a", "#ffd25a", "#f0d0e0"] } }
@@ -229,7 +247,36 @@
     patch: { name: "Wild patch", text: "Everyone gets a toss at a wild creature." },
     grove: { name: "Rest grove", text: "Heal the whole team and wake resting creatures." },
     trader: { name: "Trader", text: "Spend coins on bait, charms, tonics and seeds." },
-    event: { name: "Mystery", text: "Something odd on the trail. The team decides." }
+    event: { name: "Mystery", text: "Something odd on the trail. The team decides." },
+    sight: { name: "Wanderer sighting", text: "A rare Wanderer was spotted. The whole room chases it together." }
+  };
+
+  /* Trainer colors, handed out in join order. */
+  var COLORS = [
+    { id: "gold", name: "Gold", hex: "#f2c14a" }, { id: "sky", name: "Sky", hex: "#5ab4f0" },
+    { id: "rose", name: "Rose", hex: "#f07a9a" }, { id: "mint", name: "Mint", hex: "#6ad8a0" },
+    { id: "plum", name: "Plum", hex: "#b48aff" }, { id: "coral", name: "Coral", hex: "#ff8a5a" }
+  ];
+
+  /* One run modifier per run (the daily trail always gets the same one). */
+  var MODS = [
+    { id: "swarm", name: "Swarm Season", text: "An extra catch round at the start, and wild patches swarm twice." },
+    { id: "shimmer", name: "Shimmer Moon", text: "Shimmering creatures turn up three times as often." },
+    { id: "bold", name: "Bold Keepers", text: "Keepers hit harder, but every hall pays 3 extra coins." },
+    { id: "kind", name: "Kind Trail", text: "Groves heal everything and keepers start a little weaker." },
+    { id: "sharp", name: "Sharp Charms", text: "Every toss catches more easily." },
+    { id: "bargain", name: "Bargain Cart", text: "The trader knocks 1 coin off everything." },
+    { id: "wander", name: "Wanderer Weather", text: "An extra Wanderer sighting on the trail." }
+  ];
+  var MOD_BY = {};
+  for (var mi = 0; mi < MODS.length; mi++) MOD_BY[MODS[mi].id] = MODS[mi];
+
+  /* Battle role from base stats: Guardian (tough, covers teammates when it
+     guards), Bruiser (hits hard), Swift (dodges and lands more crits). */
+  var ROLES = {
+    guardian: { id: "guardian", name: "Guardian", text: "Guarding covers your teammates" },
+    bruiser: { id: "bruiser", name: "Bruiser", text: "Strikes hit 15% harder" },
+    swift: { id: "swift", name: "Swift", text: "Dodges and crits more" }
   };
 
   /* Route events. Each has two choices; the engine applies the outcome. */
@@ -255,6 +302,20 @@
   };
 
   function typeInfo(id) { return TYPES[id] || TYPES.ember; }
+  function role(id) {
+    var c = byId[id];
+    if (!c) return ROLES.bruiser;
+    var g = c.hp / 15, b = c.pow / 3.6, w = c.spd / 4.2;
+    if (g >= b && g >= w) return ROLES.guardian;
+    if (w > b) return ROLES.swift;
+    return ROLES.bruiser;
+  }
+  function mod(id) { return MOD_BY[id] || null; }
+  function wanderers() {
+    var out = [];
+    for (var k = 0; k < CREATURES.length; k++) if (CREATURES[k].rarity === 3) out.push(CREATURES[k]);
+    return out;
+  }
 
   var byId = {};
   for (var i = 0; i < CREATURES.length; i++) byId[CREATURES[i].id] = CREATURES[i];
@@ -295,6 +356,12 @@
     NODES: NODES,
     EVENTS: EVENTS,
     DIFFS: DIFFS,
+    COLORS: COLORS,
+    MODS: MODS,
+    ROLES: ROLES,
+    role: role,
+    mod: mod,
+    wanderers: wanderers,
     typeInfo: typeInfo,
     creature: creature,
     hallInfo: hallInfo,
