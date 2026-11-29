@@ -38,7 +38,14 @@
        flags; tally, opts, ri, fauth, redo written by the host. Votes, fakes,
        authorship and the real answer live in secret/{CODE} (v, f, fv, own,
        real) until the reveal. See the Party modes section below.
-     Category wheel only:
+     Category mix (mix: true, the default question source for buzz/answer):
+       cvote/{uid}/{cat}: lobby picks (up to 3 per phone, own slot only)
+       cats/{cat}: categories in play; wedges/{uid}/{cat} earned by a
+       player's first right answer in that category; wedgewin: game ends
+       when someone holds every category in play (wwin = their uid).
+       Round cards: rkind "mix" (opening) or "mini" (themed mini-round,
+       rcat = its category).
+     Classic (board game) setting = Category wheel only:
        stage "pick": turn picks a category, then the host pushes a question
        turn:     uid whose turn it is
        pick:     { uid, cat } written by the turn player's phone
@@ -80,6 +87,10 @@ const CUSTOM_KEY = "gn-trivia-custom";
 const DECK_KEY = "gn-trivia-deck";
 const PREFS_KEY = "gn-trivia-prefs";
 const CUSTOM_ID = "custom";
+const MIX_ID = "mix";
+const MIX_RUN = 4;
+const MINI_SIZE = 3;
+const MAX_PICKS = 3;
 const AV_KEY = "gn-trivia-av";
 const ROUND_SIZE = 5;
 const REACT_GAP = 1600;
@@ -102,7 +113,8 @@ const els = {};
   "p-pad", "p-choices", "p-type", "p-type-input", "p-lock-note", "p-wager", "p-wager-range", "p-wager-num", "p-wager-max",
   "h-pad", "h-choices", "h-type", "h-type-input", "h-lock-note", "h-wager", "h-wager-range", "h-wager-num", "h-wager-max",
   "p-party", "p-vote", "p-fib", "p-fib-input", "p-party-note", "h-party", "h-vote", "h-fib", "h-fib-input", "h-party-note",
-  "pack-label", "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done"
+  "pack-label", "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
+  "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -124,10 +136,15 @@ let autoKey = "";
 let expiredKey = "";
 let lastBuzzKey = "";
 const prefs = readJson(PREFS_KEY, {}) || {};
-let packId = typeof prefs.pack === "string" ? prefs.pack : "movies";
+let packId = typeof prefs.pack === "string" ? prefs.pack : "mix";
 let countPref = typeof prefs.count === "number" ? prefs.count : 20;
 let ptsPref = typeof prefs.pts === "number" ? prefs.pts : 1;
-let modePref = ["wedges", "answer", "vote", "fib"].indexOf(prefs.mode) !== -1 ? prefs.mode : "buzz";
+let modePref = ["answer", "vote", "fib"].indexOf(prefs.mode) !== -1 ? prefs.mode : "buzz";
+/* Classic (board game) = the old Category wheel, now a setting (off by default). */
+let classicPref = prefs.classic === true || prefs.mode === "wedges";
+let wedgeWinPref = prefs.wedgewin === true;
+function effMode() { return classicPref ? "wedges" : modePref; }
+function mixOn() { return !classicPref && !isParty(modePref) && packId === MIX_ID; }
 let wagerPref = prefs.wager === true;
 let pickKey2 = "";
 let lockKey = "";
@@ -194,7 +211,18 @@ function friendlyError(error) {
   return "Couldn't connect. Try again.";
 }
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
-function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref }); }
+function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref, classic: classicPref, wedgewin: wedgeWinPref }); }
+
+/* Host phone: keep the lobby line on the TV in step with the setup. */
+function lobbySync() {
+  if (role !== "host" || (trivia().stage || "lobby") !== "lobby") return;
+  hostUpdate({
+    "trivia/mode": effMode(),
+    "trivia/pack": lobbyPackTitle(),
+    "trivia/wager": wagerPref && !classicPref && !isParty(modePref),
+    "trivia/mix": mixOn() ? true : null
+  });
+}
 function showCodeInUrl(value) {
   try {
     const url = new URL(location.href);
@@ -220,17 +248,20 @@ function readCustom() {
 }
 function writeCustom(list) { writeJson(CUSTOM_KEY, list.slice(0, 200)); }
 function allPacks() {
-  const list = builtInPacks().map((pack) => ({
+  const builtIn = builtInPacks();
+  const mixItems = [];
+  builtIn.forEach((pack) => pack.items.forEach((row) => mixItems.push({ q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null })));
+  const list = [{ id: MIX_ID, title: "Category mix", items: mixItems, shuffle: true, mix: true }].concat(builtIn.map((pack) => ({
     id: pack.id,
     title: pack.title,
     items: pack.items.map((row) => ({ q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null })),
     shuffle: true
-  }));
+  })));
   const mine = readCustom();
   list.push({ id: CUSTOM_ID, title: "My questions", items: mine, shuffle: false });
   return list;
 }
-function lobbyPackTitle() { return modePref === "wedges" ? "Category wheel" : isParty(modePref) ? partyTitle(modePref) : findPack(packId).title; }
+function lobbyPackTitle() { return classicPref ? "Classic · Category wheel" : isParty(modePref) ? partyTitle(modePref) : findPack(packId).title; }
 
 function findPack(id) {
   const list = allPacks();
@@ -376,7 +407,7 @@ function showRole() {
     showOnly("host");
     renderSetupControls();
     if ((trivia().stage || "lobby") === "lobby") {
-      hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerPref && modePref !== "wedges" });
+      hostUpdate({ "trivia/mode": effMode(), "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerPref && !classicPref && !isParty(modePref), "trivia/mix": mixOn() ? true : null });
     }
   } else {
     showOnly("player");
@@ -604,8 +635,10 @@ function roundPatch(deck, n) {
   return {
     "trivia/stage": "round",
     "trivia/n": n,
-    "trivia/rnd": r + 1,
+    "trivia/rnd": Array.isArray(deck.rnums) ? deck.rnums[r] : r + 1,
     "trivia/rtitle": cleanText(deck.rounds[r] || deck.pack || "Trivia", 40),
+    "trivia/rkind": Array.isArray(deck.kinds) ? deck.kinds[r] : null,
+    "trivia/rcat": Array.isArray(deck.rcats) && deck.rcats[r] ? deck.rcats[r] : null,
     "trivia/q": null,
     "trivia/cat": null,
     "trivia/answer": null,
@@ -632,7 +665,7 @@ function nextPatch(deck, n) {
   if (wagerDue(deck, n)) return wagerPatch(deck, n);
   const item = deck.items[n];
   const prev = n > 0 ? deck.items[n - 1] : null;
-  if (Array.isArray(deck.rounds) && typeof item.r === "number" && (!prev || prev.r !== item.r)) return roundPatch(deck, n);
+  if (Array.isArray(deck.rounds) && typeof item.r === "number" && (!prev || prev.r !== item.r) && (!Array.isArray(deck.cards) || deck.cards[item.r])) return roundPatch(deck, n);
   return questionPatch(deck, n);
 }
 
@@ -714,12 +747,16 @@ async function pushCategory(cat) {
 }
 
 async function startGame() {
-  if (isParty(modePref)) {
+  if (isParty(modePref) && !classicPref) {
     await startParty();
     return;
   }
-  if (modePref === "wedges") {
+  if (classicPref) {
     await startWedges();
+    return;
+  }
+  if (mixOn()) {
+    await startMix();
     return;
   }
   const pack = findPack(packId);
@@ -798,6 +835,11 @@ async function advance() {
     return;
   }
   if (t.stage === "reveal") {
+    const champ = mixWinner();
+    if (champ) {
+      await endGame({ "trivia/wwin": champ.pid });
+      return;
+    }
     const patch = nextPatch(deck, (typeof t.n === "number" ? t.n : 0) + 1);
     if (!patch) await endGame();
     else await hostUpdate(patch);
@@ -993,6 +1035,7 @@ async function revealPhone() {
       if (pick !== null) out.p = pick;
       results[row.pid] = out;
       if (pts) patch["players/" + row.pid + "/score"] = row.score + pts;
+      if (ok) addWedge(patch, row.pid, t.cat, n);
     });
     patch["trivia/results"] = results;
     await hostUpdate(patch);
@@ -1015,10 +1058,14 @@ async function flipResult(pid) {
   if (typeof r.p !== "undefined") next.p = r.p;
   if (typeof r.w === "number") next.w = r.w;
   const score = typeof player.score === "number" ? player.score : 0;
-  await hostUpdate({
+  const patch = {
     ["trivia/results/" + pid]: next,
     ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
-  });
+  };
+  const n = typeof t.n === "number" ? t.n : 0;
+  if (ok) addWedge(patch, pid, t.cat, n);
+  else dropWedge(patch, pid, t.cat, n);
+  await hostUpdate(patch);
 }
 
 /* ---------- Answer on phone: players ---------- */
@@ -1166,7 +1213,7 @@ async function judge(ok) {
     if (ok) {
       const player = room.players && room.players[first.pid];
       const score = player && typeof player.score === "number" ? player.score : 0;
-      await hostUpdate({
+      const patch = {
         ["players/" + first.pid + "/score"]: score + pts,
         "trivia/stage": "reveal",
         "trivia/answer": currentAnswer() || "—",
@@ -1174,7 +1221,9 @@ async function judge(ok) {
         "trivia/timer": null,
         "trivia/result": { uid: first.pid, name: first.name, ok: true, pts: pts, n: n },
         "trivia/paused": null
-      });
+      };
+      addWedge(patch, first.pid, t.cat, n);
+      await hostUpdate(patch);
       return;
     }
     if (first.pid === uid) {
@@ -1228,21 +1277,21 @@ async function judgeWedge(ok) {
   }
 }
 
-async function endGame() {
+async function endGame(extra) {
   els["end-confirm"].hidden = true;
-  await hostUpdate({
+  await hostUpdate(Object.assign({}, extra || {}, {
     "trivia/stage": "over",
     "trivia/open": false,
     "trivia/timer": null,
     "trivia/buzzes": null,
     "trivia/paused": null
-  });
+  }));
   remove(ref(db, "secret/" + code)).catch(() => {});
 }
 
 async function backToLobby() {
   await hostUpdate({
-    trivia: { mode: modePref, stage: "lobby", n: 0, attempt: (trivia().attempt || 0) + 1, open: false, pts: ptsPref, pack: lobbyPackTitle() }
+    trivia: Object.assign({ mode: effMode(), stage: "lobby", n: 0, attempt: (trivia().attempt || 0) + 1, open: false, pts: ptsPref, pack: lobbyPackTitle() }, mixOn() ? { mix: true } : {})
   });
 }
 
@@ -1402,10 +1451,11 @@ async function buzz() {
 
 /* ---------- render ---------- */
 
-function wedgeDots(pid) {
+function wedgeDots(pid, only) {
   const mine = (trivia().wedges || {})[pid] || {};
-  return '<span class="t-dots" aria-label="' + CATS.filter((c) => mine[c.id] === true).map((c) => c.name).join(", ") + '">' +
-    CATS.map((c) => '<span class="t-dot' + (mine[c.id] === true ? " is-on" : "") + '" style="--c:' + c.color + '" title="' + esc(c.name) + '"></span>').join("") +
+  const list = only ? CATS.filter((c) => only.indexOf(c.id) !== -1) : CATS;
+  return '<span class="t-dots" aria-label="' + list.filter((c) => mine[c.id] === true).map((c) => c.name).join(", ") + '">' +
+    list.map((c) => '<span class="t-dot' + (mine[c.id] === true ? " is-on" : "") + '" style="--c:' + c.color + '" title="' + esc(c.name) + '"></span>').join("") +
     "</span>";
 }
 
@@ -1423,13 +1473,14 @@ function scoresHtml(rows, withControls) {
     return rows.map((row) => '<li class="score t-wrow' + (row.pid === uid ? " is-me" : "") + (row.pid === turn ? " is-turn" : "") +
       '"><span class="who">' + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
   }
+  const mixDots = !!trivia().mix && (trivia().stage || "lobby") !== "lobby";
   return rows.map((row) => {
     const controls = withControls
       ? '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="-1" aria-label="Take a point from ' + esc(row.name) + '">−</button>' +
         '<span class="pts">' + row.score + "</span>" +
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="1" aria-label="Give a point to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
-    return '<li class="score' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + esc(row.name) + "</span>" + controls + "</li>";
+    return '<li class="score' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + esc(row.name) + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
   }).join("");
 }
 
@@ -1452,26 +1503,30 @@ function renderSetupControls() {
   els.mode.querySelectorAll("button").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.getAttribute("data-mode") === modePref));
   });
-  const party = isParty(modePref);
-  els["buzz-opts"].hidden = modePref === "wedges";
+  const party = isParty(modePref) && !classicPref;
+  els.mode.hidden = classicPref;
+  els["classic-opt"].checked = classicPref;
+  els["buzz-opts"].hidden = classicPref;
   els["pts-opt"].hidden = modePref === "answer" || party;
   els["pack-label"].hidden = party;
   els.packs.hidden = party;
-  els["wager-row"].hidden = modePref === "wedges" || party;
+  els["wager-row"].hidden = classicPref || party;
+  els["wedgewin-row"].hidden = !mixOn();
+  els["wedgewin-opt"].checked = wedgeWinPref;
   els["edit-custom"].hidden = party;
-  els["edit-prompts"].hidden = modePref !== "vote";
+  els["edit-prompts"].hidden = modePref !== "vote" || classicPref;
   const mine = readPrompts().length;
   setText(els["edit-prompts"], mine ? "My prompts (" + mine + ")" : "My prompts");
   els["wager-opt"].checked = wagerPref;
-  setText(els["mode-note"], modePref === "vote"
+  setText(els["mode-note"], classicPref
+    ? "Classic: take turns. On your turn, pick one of 6 colored categories and answer out loud. A right answer wins that color's wedge. First to collect all 6 wins."
+    : modePref === "vote"
     ? "The TV asks who is most likely to do something. Everyone votes on their phone, then the TV reveals the tally. +" + VOTE_PTS + " for voting with the room."
     : modePref === "fib"
     ? "The TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. +" + TRUTH_PTS + " for finding the truth, +" + FOOL_PTS + " for every player your fake fools."
-    : modePref === "answer"
+    : (modePref === "answer"
     ? "Everyone answers every question on their phone: pick from 4 choices (or type it for My questions). Right answers score 100, plus up to 50 for speed."
-    : modePref === "wedges"
-    ? "Take turns. On your turn, pick one of 6 colored categories and answer out loud. A right answer wins that color's wedge. First to collect all 6 wins."
-    : "Everyone races to buzz in. The first buzz answers.");
+    : "Everyone races to buzz in. The first buzz answers.") + (mixOn() ? " Your first right answer in each category earns its wedge." : ""));
   const myQs = readCustom().length;
   setText(els["edit-custom"], myQs ? "My questions (" + myQs + ")" : "My questions");
 }
@@ -1507,11 +1562,13 @@ function renderHost() {
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
     els.final.hidden = stage !== "over";
     if (stage === "over") {
-      const win = t.mode === "wedges" ? wedgeWinner() : null;
+      const champ = t.wwin && room.players && room.players[t.wwin] ? { name: showName(room.players[t.wwin].name) } : null;
+      const win = t.mode === "wedges" ? wedgeWinner() : champ;
       setText(els["final-winner"], win ? win.name + " wins" : winnerLine(playerRows(true)));
     }
     els["lobby-players"].innerHTML = scoresHtml(stage === "over" ? playerRows(true) : playerRows(false), stage === "over");
     setText(els.start, stage === "over" ? "Play again" : "Start game");
+    paintCvote("h", t, stage);
     return;
   }
   els.setup.hidden = true;
@@ -1596,7 +1653,7 @@ function renderHost() {
   els.advance.hidden = question;
   const deckLen = deck ? deck.items.length : total;
   const nextWager = stage === "reveal" && !!t.wager && n + 2 === deckLen;
-  setText(els.advance, stage === "wager" ? "Show final question" : stage === "intro" || stage === "round" ? "Show question " + (n + 1) : (n + 1 >= total ? "Final scores" : nextWager ? "Final wager" : "Next question"));
+  setText(els.advance, stage === "wager" ? "Show final question" : stage === "intro" || stage === "round" ? "Show question " + (n + 1) : (n + 1 >= total || mixWinner() ? "Final scores" : nextWager ? "Final wager" : "Next question"));
   els.reveal.hidden = !question;
   setText(els.reveal, phone ? "Reveal answers" : "Reveal answer");
   paintHostResults(t, stage);
@@ -1818,6 +1875,7 @@ function renderPlayer() {
     return;
   }
   els["p-cats"].hidden = true;
+  paintCvote("p", t, stage);
   paintPad("p", t, stage);
   if (stage === "wager" || (t.ask === "phone" && (stage === "question" || stage === "reveal"))) {
     renderPlayerPhone(t, stage);
@@ -1843,15 +1901,17 @@ function renderPlayer() {
     const hostRow = room.hostId && room.players && room.players[room.hostId];
     place = "You're in";
     gap = hostRow ? showName(hostRow.name) + " is hosting. The game starts from the TV or the host's phone." : "Waiting for a host. Tap I'm hosting to run the game.";
+    if (t.mix) gap = "Pick up to " + MAX_PICKS + " categories you like. " + gap;
   } else if (stage === "intro") {
     place = "Get ready";
     gap = "Buzz when you know the answer.";
   } else if (stage === "round") {
-    place = "Round " + (t.rnd || 1);
+    place = t.rkind === "mini" ? "Mini-round" : "Round " + (t.rnd || 1);
     gap = (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
   } else if (stage === "over") {
     place = "Game over";
-    gap = winnerLine(playerRows(true));
+    const champ = t.wwin && room.players && room.players[t.wwin];
+    gap = champ ? showName(champ.name) + " collected every wedge" : winnerLine(playerRows(true));
   } else if (stage === "reveal") {
     if (result && result.ok) {
       place = result.uid === uid ? "You got it!" : showName(result.name) + " got it";
@@ -2660,6 +2720,241 @@ function bindParty() {
   });
 }
 
+/* ---------- Category mix: lobby vote, auto-mixed deck, wedges ---------- */
+
+/* Categories the room picked in the lobby: votes per category from players
+   still in the room. */
+function cvoteTally(t) {
+  const out = {};
+  CAT_IDS.forEach((id) => { out[id] = 0; });
+  const votes = t.cvote || {};
+  const players = (room && room.players) || {};
+  Object.keys(votes).forEach((pid) => {
+    if (!players[pid]) return;
+    CAT_IDS.forEach((id) => { if (votes[pid] && votes[pid][id] === true) out[id] += 1; });
+  });
+  return out;
+}
+
+function randInt(max) {
+  const r = new Uint32Array(1);
+  crypto.getRandomValues(r);
+  return max > 0 ? r[0] % max : 0;
+}
+
+/* Deal the game: picked categories weigh more (1 + 3 per vote), every
+   category in the pool can still turn up. Then cut it into short mixed runs
+   with a themed mini-round after each, rotating through the room's favorites. */
+function buildMixDeck(pool, count, tally) {
+  const byCat = {};
+  CAT_IDS.forEach((id) => { byCat[id] = []; });
+  pool.forEach((item) => { (byCat[CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild"]).push(item); });
+  CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
+  const total = Math.min(count > 0 ? count : pool.length, pool.length);
+  const weight = (id) => 1 + 3 * (tally[id] || 0);
+  const alloc = {};
+  CAT_IDS.forEach((id) => { alloc[id] = []; });
+  for (let i = 0; i < total; i += 1) {
+    const open = CAT_IDS.filter((id) => byCat[id].length);
+    if (!open.length) break;
+    const sum = open.reduce((acc, id) => acc + weight(id), 0);
+    let roll = randInt(sum * 1000) / 1000;
+    let pick = open[open.length - 1];
+    for (const id of open) {
+      if (roll < weight(id)) { pick = id; break; }
+      roll -= weight(id);
+    }
+    alloc[pick].push(byCat[pick].pop());
+  }
+  const dealt = CAT_IDS.reduce((acc, id) => acc + alloc[id].length, 0);
+  /* Mini-rounds: one per MIX_RUN + MINI_SIZE questions, favorites first. */
+  const favs = CAT_IDS.slice().sort((a, b) => (weight(b) - weight(a)) || (alloc[b].length - alloc[a].length));
+  const minis = [];
+  let want = Math.floor(dealt / (MIX_RUN + MINI_SIZE));
+  let at = 0;
+  let guard = 0;
+  while (want > 0 && guard < favs.length * 3) {
+    const id = favs[at % favs.length];
+    at += 1;
+    guard += 1;
+    if (alloc[id].length >= MINI_SIZE + 1 || (alloc[id].length >= MINI_SIZE && tally[id])) {
+      minis.push({ cat: id, list: alloc[id].splice(0, MINI_SIZE) });
+      want -= 1;
+      guard = 0;
+    }
+  }
+  /* Mixed runs: never the same category twice in a row when avoidable. */
+  const mixed = [];
+  let prev = "";
+  for (;;) {
+    const open = CAT_IDS.filter((id) => alloc[id].length);
+    if (!open.length) break;
+    open.sort((a, b) => (alloc[b].length - alloc[a].length) || (randInt(3) - 1));
+    const pick = open.find((id) => id !== prev) || open[0];
+    mixed.push(alloc[pick].shift());
+    prev = pick;
+  }
+  const items = [];
+  const rounds = [];
+  const kinds = [];
+  const rcats = [];
+  const cards = [];
+  const rnums = [];
+  const runs = minis.length + 1;
+  const runLen = Math.max(1, Math.ceil(mixed.length / runs));
+  let m = 0;
+  let mini = 0;
+  for (let k = 0; k < runs; k += 1) {
+    const chunk = mixed.slice(m, m + runLen);
+    m += chunk.length;
+    if (chunk.length || k === 0) {
+      const r = rounds.length;
+      rounds.push("Category mix");
+      kinds.push("mix");
+      rcats.push(null);
+      cards.push(r === 0);
+      rnums.push(1);
+      chunk.forEach((item) => items.push(Object.assign({}, item, { r: r })));
+    }
+    if (k < minis.length) {
+      const r = rounds.length;
+      mini += 1;
+      rounds.push((catInfo(minis[k].cat) || { name: "Wild Card" }).name + " round");
+      kinds.push("mini");
+      rcats.push(minis[k].cat);
+      cards.push(true);
+      rnums.push(mini);
+      minis[k].list.forEach((item) => items.push(Object.assign({}, item, { r: r })));
+    }
+  }
+  while (m < mixed.length) items.push(Object.assign({}, mixed[m++], { r: rounds.length - 1 }));
+  /* An empty opening run (tiny games) would leave round 0 cardless items. */
+  if (items.length && items[0].r !== 0) cards[items[0].r] = true;
+  return { items: items, rounds: rounds, kinds: kinds, rcats: rcats, cards: cards, rnums: rnums };
+}
+
+async function startMix() {
+  const rows = playerRows(false);
+  if (!rows.length) {
+    setError("Wait for at least one player to join.");
+    return;
+  }
+  const t = trivia();
+  const tally = cvoteTally(t);
+  const pack = findPack(MIX_ID);
+  const built = buildMixDeck(pack.items, countPref, tally);
+  if (!built.items.length) {
+    setError("No questions to mix.");
+    return;
+  }
+  const cats = {};
+  built.items.forEach((item) => { if (CAT_IDS.indexOf(item.cat) !== -1) cats[item.cat] = true; });
+  const deck = { code: code, pack: pack.title, mix: true, items: built.items, rounds: built.rounds, kinds: built.kinds, rcats: built.rcats, cards: built.cards, rnums: built.rnums, wlog: {} };
+  writeJson(DECK_KEY, deck);
+  try { await remove(ref(db, "secret/" + code)); } catch (e) {}
+  const picked = CAT_IDS.filter((id) => tally[id] > 0).sort((a, b) => tally[b] - tally[a]).map((id) => catInfo(id).name);
+  const patch = {
+    trivia: {
+      mode: modePref === "answer" ? "answer" : "buzz",
+      mix: true,
+      cats: cats,
+      wedgewin: wedgeWinPref,
+      wager: wagerPref,
+      stage: "round",
+      rnd: 1,
+      rkind: "mix",
+      rtitle: cleanText(picked.length ? picked.slice(0, 3).join(" · ") : "Category mix", 40),
+      pack: pack.title,
+      total: built.items.length,
+      n: 0,
+      attempt: (typeof t.attempt === "number" ? t.attempt : 0) + 1,
+      open: false,
+      pts: ptsPref
+    }
+  };
+  rows.forEach((row) => { patch["players/" + row.pid + "/score"] = 0; });
+  setError("");
+  await hostUpdate(patch);
+}
+
+function inPlay() {
+  const cats = trivia().cats || {};
+  return CAT_IDS.filter((id) => cats[id] === true);
+}
+
+/* A player's first right answer in a category earns its wedge. */
+function addWedge(patch, pid, cat, n) {
+  const t = trivia();
+  if (!t.mix || !(t.cats || {})[cat]) return;
+  if (((t.wedges || {})[pid] || {})[cat] === true) return;
+  patch["trivia/wedges/" + pid + "/" + cat] = true;
+  const deck = readDeck();
+  if (deck) {
+    deck.wlog = deck.wlog || {};
+    const list = deck.wlog[n] || [];
+    if (list.indexOf(pid) === -1) list.push(pid);
+    deck.wlog[n] = list;
+    writeJson(DECK_KEY, deck);
+  }
+}
+
+/* Host flipped a right call to wrong: take back a wedge earned on it. */
+function dropWedge(patch, pid, cat, n) {
+  const t = trivia();
+  const deck = readDeck();
+  if (!t.mix || !deck || !deck.wlog || !(deck.wlog[n] || []).includes(pid)) return;
+  patch["trivia/wedges/" + pid + "/" + cat] = null;
+  deck.wlog[n] = deck.wlog[n].filter((x) => x !== pid);
+  writeJson(DECK_KEY, deck);
+}
+
+function mixWinner() {
+  const t = trivia();
+  if (!t.mix || !t.wedgewin || t.stage !== "reveal") return null;
+  const cats = inPlay();
+  if (!cats.length) return null;
+  return playerRows(true).find((row) => cats.every((id) => ((t.wedges || {})[row.pid] || {})[id] === true)) || null;
+}
+
+function myPicks(t) {
+  const mine = (t.cvote || {})[uid] || {};
+  return CAT_IDS.filter((id) => mine[id] === true);
+}
+
+function paintCvote(prefix, t, stage) {
+  const box = els[prefix + "-cvote"];
+  const on = stage === "lobby" && !!t.mix && !!(room && room.players && room.players[uid]);
+  box.hidden = !on;
+  if (!on) return;
+  const picks = myPicks(t);
+  const tally = cvoteTally(t);
+  const full = picks.length >= MAX_PICKS;
+  const html = '<p class="t-cvote-head">Your categories <small>' + picks.length + " of " + MAX_PICKS + " picked</small></p>" +
+    '<div class="t-cvote-list">' + CATS.map((c) => {
+      const mine = picks.indexOf(c.id) !== -1;
+      return '<button type="button" class="t-cat t-cv' + (mine ? " is-picked" : "") + '" data-cv="' + c.id + '" aria-pressed="' + mine + '"' +
+        (!mine && full ? " disabled" : "") + ' style="--c:' + c.color + ";--ci:" + c.ink + '"><span>' + esc(c.name) + "</span>" +
+        "<small>" + (tally[c.id] ? tally[c.id] + (tally[c.id] === 1 ? " vote" : " votes") : "&nbsp;") + "</small></button>";
+    }).join("") + "</div>";
+  if (box.getAttribute("data-html") !== html) {
+    box.innerHTML = html;
+    box.setAttribute("data-html", html);
+  }
+}
+
+async function toggleCvote(cat) {
+  const t = trivia();
+  syncUid();
+  if ((t.stage || "lobby") !== "lobby" || !t.mix || CAT_IDS.indexOf(cat) === -1) return;
+  const mine = myPicks(t).indexOf(cat) !== -1;
+  if (!mine && myPicks(t).length >= MAX_PICKS) return;
+  try {
+    await set(ref(db, roomPath("trivia/cvote/" + uid + "/" + cat)), mine ? null : true);
+  } catch (e) {
+    setError("Couldn't save that pick.");
+  }
+}
+
 /* ---------- UI wiring ---------- */
 
 function bind() {
@@ -2676,16 +2971,16 @@ function bind() {
     packId = btn.getAttribute("data-pack");
     savePrefs();
     renderSetupControls();
-    if (role === "host" && (trivia().stage || "lobby") === "lobby") hostUpdate({ "trivia/pack": lobbyPackTitle() });
+    lobbySync();
   });
   els.mode.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-mode]");
     if (!btn) return;
     const picked = btn.getAttribute("data-mode");
-    modePref = ["wedges", "answer", "vote", "fib"].indexOf(picked) !== -1 ? picked : "buzz";
+    modePref = ["answer", "vote", "fib"].indexOf(picked) !== -1 ? picked : "buzz";
     savePrefs();
     renderSetupControls();
-    if (role === "host" && (trivia().stage || "lobby") === "lobby") hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle(), "trivia/wager": wagerPref && modePref !== "wedges" && !isParty(modePref) });
+    lobbySync();
   });
   els["h-cats"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-hcat]");
@@ -2818,7 +3113,23 @@ function bind() {
   els["wager-opt"].addEventListener("change", () => {
     wagerPref = els["wager-opt"].checked;
     savePrefs();
-    if (role === "host" && (trivia().stage || "lobby") === "lobby") hostUpdate({ "trivia/wager": wagerPref && modePref !== "wedges" });
+    lobbySync();
+  });
+  els["classic-opt"].addEventListener("change", () => {
+    classicPref = els["classic-opt"].checked;
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  els["wedgewin-opt"].addEventListener("change", () => {
+    wedgeWinPref = els["wedgewin-opt"].checked;
+    savePrefs();
+  });
+  ["h", "p"].forEach((prefix) => {
+    els[prefix + "-cvote"].addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-cv]");
+      if (btn && !btn.disabled) toggleCvote(btn.getAttribute("data-cv"));
+    });
   });
   els["wager-toggle"].addEventListener("click", () => {
     const on = !trivia().wager;

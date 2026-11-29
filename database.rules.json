@@ -239,6 +239,33 @@
               ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 500"
             }
           },
+          "mix": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "wedgewin": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "rkind": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(mix|mini)$/)"
+          },
+          "rcat": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+          },
+          "wwin": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.parent().parent().child('players').child(newData.val()).exists()"
+          },
+          "cats": {
+            "$cat": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $cat.matches(/^(movies|geo|science|music|tv|wild)$/) && newData.val() === true"
+            }
+          },
+          "cvote": {
+            "$uid": {
+              "$cat": {
+                ".validate": "$uid === auth.uid && $cat.matches(/^(movies|geo|science|music|tv|wild)$/) && newData.val() === true && newData.parent().parent().parent().parent().child('players').child(auth.uid).exists() && newData.parent().parent().parent().child('mix').val() === true && (!newData.parent().parent().parent().child('stage').exists() || newData.parent().parent().parent().child('stage').val() === 'lobby')"
+              }
+            }
+          },
           "$other": {
             ".validate": false
           }

@@ -79,15 +79,19 @@
       <h2 class="section-label" id="mode-label">Mode</h2>
       <div class="kinds" id="mode" role="radiogroup" aria-labelledby="mode-label">
         <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
-        <button type="button" role="radio" data-mode="wedges">Category wheel</button>
         <button type="button" role="radio" data-mode="answer">Answer on phone</button>
         <button type="button" role="radio" data-mode="vote">Most likely to</button>
         <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
       </div>
       <p class="fine t-left t-mode-note" id="mode-note"></p>
+      <label class="t-check" for="classic-opt" id="classic-row">
+        <input id="classic-opt" type="checkbox">
+        <span>Classic (board game) <small>(take turns picking on the Category wheel, for playing next to the real board)</small></span>
+      </label>
       <div id="buzz-opts">
       <h2 class="section-label" id="pack-label">Question pack</h2>
       <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
+      <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-opts">
         <div class="t-opt">
           <span class="t-opt-label" id="count-label">Questions</span>
@@ -110,6 +114,10 @@
       <label class="t-check" for="wager-opt" id="wager-row">
         <input id="wager-opt" type="checkbox">
         <span>Final wager round <small>(before the last question, everyone secretly bets up to their score)</small></span>
+      </label>
+      <label class="t-check" for="wedgewin-opt" id="wedgewin-row" hidden>
+        <input id="wedgewin-opt" type="checkbox">
+        <span>Win with every wedge <small>(the game ends as soon as someone has a wedge in every category)</small></span>
       </label>
       <button type="button" class="btn btn-gold" id="start">Start game</button>
       <button type="button" class="btn btn-ghost t-gap" id="edit-custom">My questions</button>
@@ -145,7 +153,7 @@
           <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer">
         </label>
         <label class="field" for="custom-cat">
-          <span>Category (for Category wheel)</span>
+          <span>Category</span>
           <select id="custom-cat" class="t-select"></select>
         </label>
         <div class="row-actions">
@@ -235,6 +243,7 @@
     <p class="player-place" id="place" aria-live="polite">Ready</p>
     <p class="player-gap" id="gap"></p>
     <div class="t-cats" id="p-cats" hidden></div>
+    <div class="t-cvote" id="p-cvote" role="group" aria-label="Pick your categories" hidden></div>
     <button type="button" class="btn btn-ghost t-claim" id="claim-host" hidden>I'm hosting</button>
     <div class="t-pad" id="p-pad" hidden>
       <div class="t-choices" id="p-choices" role="group" aria-label="Answer choices" hidden></div>
