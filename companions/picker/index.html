@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Picker · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141821">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="picker">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Picker</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to use Picker">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=picker" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<main class="picker">
+  <form class="picker-add" id="add-form">
+    <input id="name" type="text" maxlength="80" autocomplete="off" placeholder="Name" aria-label="Name" enterkeyhint="done">
+    <button class="btn btn-gold" type="submit">Add</button>
+  </form>
+  <ul class="score-list" id="names"></ul>
+  <p class="error" id="error" role="alert"></p>
+  <button type="button" class="btn btn-gold" id="first">Who goes first</button>
+  <div class="limit-field team-field">
+    <span>Teams</span>
+    <div class="kinds" id="team-count" role="group" aria-label="How many teams">
+      <button type="button" data-teams="2" aria-pressed="true">2</button>
+      <button type="button" data-teams="3" aria-pressed="false">3</button>
+      <button type="button" data-teams="4" aria-pressed="false">4</button>
+    </div>
+  </div>
+  <button type="button" class="btn btn-ghost" id="split">Split into teams</button>
+  <button type="button" class="btn btn-ghost" id="tie">Tiebreak</button>
+  <p class="picker-result" id="result" role="status"></p>
+  <div class="picker-teams" id="teams"></div>
+  <button type="button" class="text-btn" id="clear">Clear names</button>
+</main>
+<noscript>
+  <p style="padding:16px">Picker needs JavaScript. <a href="../../feedback.html?companion=picker">Feedback</a></p>
+</noscript>
+<script src="../../chrome.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

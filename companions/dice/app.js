@@ -145,17 +145,9 @@
       buttons[i].disabled = !single && id !== "normal";
       buttons[i].setAttribute("aria-pressed", (single ? id === mode : id === "normal") ? "true" : "false");
     }
-    if (!spec || spec.error) {
-      modeNote.textContent = "Advantage and disadvantage are for a single d20.";
-    } else if (single) {
-      modeNote.textContent = mode === "advantage"
-        ? "Two d20s. Advantage keeps the higher one, then adds the modifier."
-        : mode === "disadvantage"
-          ? "Two d20s. Disadvantage keeps the lower one, then adds the modifier."
-          : "One d20. Advantage or disadvantage rolls two and keeps one.";
-    } else {
-      modeNote.textContent = "Advantage and disadvantage work with a single d20.";
-    }
+    if (single && mode === "advantage") modeNote.textContent = "Keeps the higher die.";
+    else if (single && mode === "disadvantage") modeNote.textContent = "Keeps the lower die.";
+    else modeNote.textContent = "";
     modReadout.textContent = spec && !spec.error ? formatMod(spec.modifier) : "+0";
   }
 

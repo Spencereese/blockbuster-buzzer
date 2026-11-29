@@ -1,7 +1,7 @@
 {
   "name": "Game Night",
   "short_name": "Game Night",
-  "description": "Blockbuster, Spontuneous, Take 5, and dice for the table.",
+  "description": "Blockbuster, Spontuneous, Take 5, dice, and a picker for the table.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
@@ -20,6 +20,7 @@
     { "name": "Buzzer", "url": "./companions/buzzer/index.html", "description": "Blockbuster buzzer and timer" },
     { "name": "Spontuneous", "url": "./companions/spontuneous/index.html", "description": "Song buzzer and countdown" },
     { "name": "Take 5", "url": "./companions/take5/index.html", "description": "6 nimmt! score pad" },
-    { "name": "Dice", "url": "./companions/dice/index.html", "description": "Dice tray for any game" }
+    { "name": "Dice", "url": "./companions/dice/index.html", "description": "Dice tray for any game" },
+    { "name": "Picker", "url": "./companions/picker/index.html", "description": "Who goes first, teams, and tiebreaks" }
   ]
 }

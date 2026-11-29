@@ -18,27 +18,27 @@
 </head>
 <body class="feedback">
 <div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Feedback</h1>
+  <div class="game-bar-tools"><span class="icon-spacer" aria-hidden="true"></span></div>
+</header>
 <div class="wrap">
-  <div class="page-head">
-    <a class="back" href="index.html">Menu</a>
-    <p class="kicker" id="feedback-about">Feedback</p>
-  </div>
-  <h1 class="game-title">Feedback</h1>
-  <p class="game-sub">Opens your email app with the note ready to send. Nothing is stored on a server.</p>
-  <div class="field">
-    <span id="kind-label">What is it?</span>
-    <div class="kinds" id="kinds" role="radiogroup" aria-labelledby="kind-label"></div>
-  </div>
+  <div class="kinds" id="kinds" role="radiogroup" aria-label="Kind"></div>
   <label class="field">
-    <span>Message</span>
+    <span class="sr-only">Message</span>
     <textarea id="message" maxlength="1000" placeholder="What happened, or what should we add?"></textarea>
   </label>
   <label class="field">
-    <span>Name, if you want</span>
+    <span>Name</span>
     <input id="name" type="text" maxlength="80" autocomplete="name" placeholder="Optional">
   </label>
   <p class="error" id="error" role="alert"></p>
-  <a class="btn btn-gold" id="send" href="#feedback">Email this</a>
+  <a class="btn btn-gold" id="send" href="#feedback">Send</a>
   <noscript>
     <p><a href="mailto:spencer-reese21-szdk6e+feedback@mail.grokbot.com?subject=%5BFeedback%5D">Email feedback</a></p>
   </noscript>

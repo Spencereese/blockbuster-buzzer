@@ -1,12 +1,12 @@
 /* Release cache.
    On every deploy that should reach installed phones:
-   1. Change CACHE to a new name (blockbuster-hub-v6 -> v7). Do not reuse a name.
+   1. Change CACHE to a new name (blockbuster-hub-v7 -> v8). Do not reuse a name.
    2. Add any new files to ASSETS.
    3. Bump version in registry.js so feedback mail shows it.
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v6";
+var CACHE = "blockbuster-hub-v7";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -17,6 +17,7 @@ var ASSETS = [
   "./feedback.js",
   "./pwa.js",
   "./settings.js",
+  "./chrome.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
@@ -34,7 +35,9 @@ var ASSETS = [
   "./companions/room/app.js",
   "./companions/dice/index.html",
   "./companions/dice/dice.css",
-  "./companions/dice/app.js"
+  "./companions/dice/app.js",
+  "./companions/picker/index.html",
+  "./companions/picker/app.js"
 ];
 
 self.addEventListener("install", function (event) {

@@ -21,15 +21,21 @@
 <body class="companion" data-companion="dice">
 <script src="../../registry.js"></script>
 <script src="../../theme.js"></script>
-<header class="app-bar">
-  <a href="../../index.html">Menu</a>
-  <button type="button" class="bar-help" id="open-rules" aria-haspopup="dialog" aria-label="How to use Dice">?</button>
-  <a href="../../feedback.html?companion=dice">Feedback</a>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Dice</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to use Dice">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=dice" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
 </header>
 <main class="dice">
-  <p class="kicker">Any game</p>
-  <h1 class="game-title">Dice</h1>
-  <p class="game-sub">Tap a die or type a roll, like 2d6, 4d8+3, or a single d20 with advantage.</p>
   <div class="die-keys" id="die-keys" role="group" aria-label="Add a die">
     <button type="button" data-sides="4">d4</button>
     <button type="button" data-sides="6">d6</button>
@@ -41,9 +47,8 @@
   </div>
   <label class="field" for="notation">
     <span>Roll</span>
-    <input id="notation" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" placeholder="2d6+3" aria-describedby="notation-hint">
+    <input id="notation" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" placeholder="2d6+3">
   </label>
-  <p class="fine" id="notation-hint">Type a roll like 2d6+1.</p>
   <div class="mod-row">
     <button type="button" class="step" id="mod-minus" aria-label="Decrease modifier">−</button>
     <span class="mod-readout" id="mod-readout">+0</span>
@@ -54,7 +59,7 @@
     <button type="button" data-mode="advantage" aria-pressed="false">Advantage</button>
     <button type="button" data-mode="disadvantage" aria-pressed="false">Disadvantage</button>
   </div>
-  <p class="fine" id="mode-note">Advantage and disadvantage are for a single d20.</p>
+  <p class="fine" id="mode-note"></p>
   <p class="error" id="error" role="alert"></p>
   <button type="button" class="btn btn-gold" id="roll">Roll</button>
   <p class="dice-total is-empty" id="dice-total" aria-live="polite">—</p>
@@ -78,42 +83,7 @@
   <p style="padding:16px">Dice needs JavaScript. <a href="../../feedback.html?companion=dice">Feedback</a></p>
 </noscript>
 <script src="../../settings.js"></script>
-<script>
-(function () {
-  var open = document.getElementById("open-rules");
-  var dialog = document.getElementById("rules-dialog");
-  var heading = document.getElementById("rules-heading");
-  var body = document.getElementById("rules-body");
-  var note = document.getElementById("rules-note");
-  if (!open || !dialog || !window.HUB) return;
-
-  function esc(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-    });
-  }
-
-  open.addEventListener("click", function () {
-    var game = window.HubTheme && window.HubTheme.find("dice");
-    if (!game) return;
-    var rules = game.rules || {};
-    heading.textContent = game.title;
-    var lines = rules.summary || ["No rules yet."];
-    body.innerHTML = lines.map(function (line) {
-      return "<li>" + esc(line) + "</li>";
-    }).join("");
-    if (rules.note) {
-      note.hidden = false;
-      note.textContent = rules.note;
-    } else {
-      note.hidden = true;
-      note.textContent = "";
-    }
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-  });
-})();
-</script>
+<script src="../../chrome.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

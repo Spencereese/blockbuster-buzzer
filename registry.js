@@ -10,8 +10,8 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", or "die" (otherwise the card shows mark text).
-      To add an icon, draw it in hub.js (clapper, note, bull, buzz, die).
+      "note", "bull", "buzz", "die", or "pick" (otherwise the card shows mark text).
+      To add an icon, draw it in hub.js (clapper, note, bull, buzz, die, pick).
       Set menu: false to keep a companion off the home list. Its route,
       theme, and feedback id still work.
    6. Add every new file to ASSETS in sw.js and bump CACHE
@@ -31,13 +31,13 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.3.1",
+  version: "2.4.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
       id: "buzzer",
       title: "Blockbuster Buzzer",
-      blurb: "Full-screen buzzer and timer for head-to-head and the movie round.",
+      blurb: "Buzzer and timer.",
       href: "companions/buzzer/index.html",
       mark: "Buzz",
       icon: "clapper",
@@ -81,8 +81,7 @@ window.HUB = {
           "The winner keeps three movie cards and hands three to the other player.",
           "Each card is guessed in 30 seconds by one word, a quote, or acting it out.",
           "First team to collect all eight genres wins."
-        ],
-        note: "Short summary for the table. Big Potato and Spin Master do not publish a Blockbuster rules page."
+        ]
       }
     },
     {
@@ -132,15 +131,15 @@ window.HUB = {
           "The host starts the round. Players hit the big button. The fastest buzz wins, timed to the millisecond.",
           "The host can lock the buzzers, then reset for the next round.",
           "Points are on a shared board. The host can add or subtract a point, and undo the last change.",
-          "A room expires 12 hours after it was opened."
-        ],
-        note: "The old Buzzer Room link still opens a room. The one-phone buzzers on Blockbuster and Spontuneous are unchanged."
+          "A room expires 12 hours after it was opened.",
+          "The host can start, pause, or cancel a shared countdown. The last five seconds flash on every phone."
+        ]
       }
     },
     {
       id: "spontuneous",
       title: "Spontuneous",
-      blurb: "Song-round buzzer, countdown, and team scores.",
+      blurb: "Buzzer, timer, and scores.",
       href: "companions/spontuneous/index.html",
       mark: "Sing",
       icon: "note",
@@ -185,14 +184,13 @@ window.HUB = {
           "If nobody does, the Tunesmith must sing five words with their own word. Success moves them forward. A miss moves them back.",
           "The turn passes to the left. A music-note space means draw a card and do the challenge.",
           "First player to reach the end and finish the final challenge wins."
-        ],
-        note: "Short summary for the table. Spontuneous Games does not publish a rules page."
+        ]
       }
     },
     {
       id: "take5",
       title: "Take 5",
-      blurb: "6 nimmt! Track bull heads. Lowest score wins.",
+      blurb: "Lowest score wins.",
       href: "companions/take5/index.html",
       mark: "66",
       icon: "bull",
@@ -236,7 +234,7 @@ window.HUB = {
     {
       id: "dice",
       title: "Dice",
-      blurb: "d4 through d100, modifiers, advantage, and a roll history on this phone.",
+      blurb: "Roll any dice.",
       href: "companions/dice/index.html",
       mark: "d20",
       icon: "die",
@@ -279,8 +277,54 @@ window.HUB = {
           "Roll shows every die and the total. Reroll throws that same roll again.",
           "On a single d20, Advantage keeps the higher of two dice and Disadvantage keeps the lower. The modifier is added after.",
           "Recent rolls stay on this phone until you clear them."
-        ],
-        note: "Rolls happen on this phone. Nothing is sent to a server."
+        ]
+      }
+    },
+    {
+      id: "picker",
+      title: "Picker",
+      blurb: "First, teams, or a tiebreak.",
+      href: "companions/picker/index.html",
+      mark: "Pick",
+      icon: "pick",
+      ready: true,
+      theme: {
+        bg: "#141821",
+        bgGlow: "#314863",
+        bgDeep: "#0c1016",
+        surface: "#1d2633",
+        surface2: "#17202c",
+        ink: "#f4f7fb",
+        inkDim: "#c9d4e0",
+        accent: "#8fd4ff",
+        accentHi: "#e5f6ff",
+        accentInk: "#062033",
+        line: "#7eb6d6",
+        danger: "#ff8f86",
+        dangerHi: "#ffd0cb",
+        bar: "#10151c",
+        barInk: "#8fd4ff",
+        glow: "rgba(143, 212, 255, 0.35)",
+        markFrom: "#e5f6ff",
+        markTo: "#6ec0e4",
+        markInk: "#062033",
+        title: "#dff3ff",
+        focus: "#e5f6ff",
+        hot: "#e5f6ff",
+        overBg: "#6e2430",
+        overInk: "#fff6f6",
+        bannerBg: "rgba(16, 21, 28, 0.92)",
+        themeColor: "#141821",
+        scheme: "dark",
+        cardBg: "linear-gradient(155deg, #2a4560 0%, #1d2633 55%, #15202c 100%)"
+      },
+      rules: {
+        summary: [
+          "Type a name and tap Add. A comma adds several at once. Names stay on this phone.",
+          "Who goes first picks one name.",
+          "Split deals everyone into 2, 3, or 4 teams.",
+          "Select two or more names, then Tiebreak picks one of them."
+        ]
       }
     }
   ]
