@@ -165,9 +165,11 @@
     alarmEl.hidden = false;
     document.body.classList.add("is-alarm");
     alarm();
+    if (window.HubStats) window.HubStats.bump({ game: "spontuneous", timeouts: 1 });
   }
 
   function start() {
+    var fresh = !(state.remainMs != null && state.remainMs < fullMs() - 40 && !state.ended);
     lastCue = 0;
     state.ended = false;
     alarmEl.hidden = true;
@@ -179,6 +181,7 @@
     timerId = setTimeout(finish, ms);
     tick();
     paintToggle();
+    if (fresh && window.HubStats) window.HubStats.bump({ game: "spontuneous", rounds: 1 });
   }
 
   function pause() {

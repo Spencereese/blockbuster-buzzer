@@ -211,6 +211,11 @@
       mark(pick.index);
       resultEl.textContent = pick.name;
       busy = false;
+      if (window.HubStats) window.HubStats.bump({
+        game: "picker",
+        picks: 1,
+        picked: window.HubStats.matchesMe(pick.name) ? 1 : 0
+      });
     });
   });
 
@@ -238,6 +243,7 @@
         return '<section class="picker-team"><b>Team ' + (i + 1) + "</b>" + esc(team.join(", ")) + "</section>";
       }).join("");
       busy = false;
+      if (window.HubStats) window.HubStats.bump({ game: "picker", picks: 1 });
     });
   });
 
@@ -261,6 +267,11 @@
       mark(pick.index);
       resultEl.textContent = pick.name;
       busy = false;
+      if (window.HubStats) window.HubStats.bump({
+        game: "picker",
+        picks: 1,
+        picked: window.HubStats.matchesMe(pick.name) ? 1 : 0
+      });
     }
     if (reduced()) {
       land();

@@ -91,6 +91,11 @@
   if (openJoin && joinDialog && joinForm && joinCode && joinName) {
     function showJoin() {
       if (joinError) joinError.textContent = "";
+      if (!joinName.value) {
+        var known = savedName();
+        if (window.HubAuth && window.HubAuth.displayName) known = window.HubAuth.displayName() || known;
+        if (known) joinName.value = known;
+      }
       if (typeof joinDialog.showModal === "function") joinDialog.showModal();
       else joinDialog.setAttribute("open", "");
       joinCode.focus();
@@ -121,4 +126,35 @@
       location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
     });
   }
+
+  function savedName() {
+    try {
+      return String(localStorage.getItem("gn-display-name") || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function initials(name) {
+    var parts = String(name || "").split(" ").filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  }
+
+  var person = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 12.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM5.2 19.2c.6-2.8 3.2-4.4 6.8-4.4s6.2 1.6 6.8 4.4c.1.6-.3 1-1 1H6.2c-.7 0-1.1-.4-1-1z"/></svg>';
+
+  function paintAccount(name) {
+    var mark = document.getElementById("account-mark");
+    if (!mark) return;
+    var letters = initials(name);
+    if (letters) mark.textContent = letters;
+    else mark.innerHTML = person;
+  }
+
+  paintAccount(savedName());
+  window.addEventListener("gn-auth", function (event) {
+    var detail = event.detail || {};
+    paintAccount(detail.displayName || savedName());
+  });
 })();

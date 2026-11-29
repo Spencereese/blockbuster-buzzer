@@ -29,10 +29,8 @@
    and the 12-hour expiry check). The host phone deletes rooms older
    than 12 hours when it creates a new one.
 */
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { db, ensureUser, displayName } from "../../auth.js";
 import {
-  getDatabase,
   ref,
   get,
   set,
@@ -48,15 +46,6 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
-  authDomain: "game-night-hub-sr.firebaseapp.com",
-  databaseURL: "https://game-night-hub-sr-default-rtdb.firebaseio.com",
-  projectId: "game-night-hub-sr",
-  appId: "1:364430667607:web:3ca3a4ee880d5a86519812",
-  messagingSenderId: "364430667607"
-};
-
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const UNDO_CAP = 20;
 let hostListKey = "gn-hosted-rooms";
@@ -67,10 +56,6 @@ let embeddedMode = "";
 let roomRoot = null;
 let statusHook = null;
 let started = false;
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
 
 const $ = (id) => document.getElementById(id);
 let connectEl = null;
@@ -174,6 +159,11 @@ let autoHost = false;
 let pendingCode = "";
 let pendingName = "";
 let liveCode = "";
+let readyRound = null;
+let readyAt = 0;
+let sawClosed = false;
+let pendingReaction = null;
+const SETTLED_KEY = "gn-settled-rounds";
 
 function esc(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -330,27 +320,34 @@ function watchOffset() {
   });
 }
 
-function ensureUser() {
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user || settled) return;
-      settled = true;
-      unsub();
-      resolve(user);
-    }, (error) => {
-      if (settled) return;
-      settled = true;
-      try { unsub(); } catch (e) {}
-      reject(error);
-    });
-    signInAnonymously(auth).catch((error) => {
-      if (settled) return;
-      settled = true;
-      try { unsub(); } catch (e) {}
-      reject(error);
-    });
-  });
+function statsBump(patch) {
+  const hub = window.HubStats;
+  if (!hub || !hub.bump) return;
+  try { hub.bump(patch); } catch (e) {}
+}
+
+function hasSettled(key) {
+  try {
+    const list = JSON.parse(localStorage.getItem(SETTLED_KEY) || "[]");
+    return Array.isArray(list) && list.indexOf(key) !== -1;
+  } catch (e) {
+    return false;
+  }
+}
+
+function markSettled(key) {
+  try {
+    const list = JSON.parse(localStorage.getItem(SETTLED_KEY) || "[]");
+    const next = (Array.isArray(list) ? list : []).filter((item) => item !== key);
+    next.push(key);
+    localStorage.setItem(SETTLED_KEY, JSON.stringify(next.slice(-40)));
+  } catch (e) {}
+}
+
+function prefillJoinName() {
+  if (!joinNameInput || joinNameInput.value) return;
+  const name = displayName();
+  if (name) joinNameInput.value = name;
 }
 
 function friendlyError(error) {
@@ -474,6 +471,7 @@ function showGate() {
   paintClose();
   setTitle("Buzzer Room · Game Night");
   emitStatus();
+  prefillJoinName();
 }
 
 function watchRoom(code) {
@@ -579,6 +577,7 @@ async function createRoom() {
       if (!after.exists() || !after.val() || after.val().hostId !== uid) continue;
       remember(code, serverNow());
       enterHost(code);
+      statsBump({ hosted: 1 });
       return;
     }
     setError("Couldn't open a room. Try again.");
@@ -696,6 +695,10 @@ async function buzz() {
   if (mine && mine.round === round && typeof mine.at === "number") return;
   buzzing = true;
   buzzedRound = round;
+  if (readyRound === round && readyAt) {
+    const ms = Math.round(performance.now() - readyAt);
+    if (ms >= 40 && ms <= 60000) pendingReaction = { round: round, ms: ms };
+  }
   renderPlayer();
   try {
     await set(ref(db, "rooms/" + activeCode + "/buzzes/" + uid), {
@@ -1048,6 +1051,77 @@ function renderHost() {
   setText(lockBtn, locked ? "Locked" : "Lock");
 }
 
+function alreadyBuzzed() {
+  const mine = room && room.buzzes && room.buzzes[uid];
+  return !!(room && mine && mine.round === room.round && typeof mine.at === "number");
+}
+
+function watchBuzzReady() {
+  if (role !== "player" || !room) {
+    sawClosed = true;
+    return;
+  }
+  const open = room.started === true && room.phase === "armed" && !alreadyBuzzed();
+  if (!open) {
+    sawClosed = true;
+    return;
+  }
+  if (sawClosed && readyRound !== room.round) {
+    readyRound = room.round;
+    readyAt = performance.now();
+    sawClosed = false;
+  }
+}
+
+let settleTimer = 0;
+let settleFor = "";
+
+function scheduleSettle() {
+  if (role !== "player" || !room || !activeCode) return;
+  const round = room.round;
+  const key = activeCode + ":" + round;
+  if (hasSettled(key) || hasSettled(key + ":miss")) return;
+  const mine = buzzRows(room).filter((row) => row.pid === uid)[0];
+  const missed = !mine && room.phase === "locked" && room.started === true;
+  if (!mine && !missed) return;
+  if (settleFor === key) return;
+  settleFor = key;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(function () {
+    settleTimer = 0;
+    if (!room || activeCode + ":" + room.round !== key) {
+      settleFor = "";
+      return;
+    }
+    settleRoomStats();
+  }, mine ? 450 : 0);
+}
+
+function settleRoomStats() {
+  if (role !== "player" || !room || !activeCode || !uid) return;
+  const round = room.round;
+  const key = activeCode + ":" + round;
+  const rows = buzzRows(room);
+  const mine = rows.filter((row) => row.pid === uid)[0];
+  if (mine) {
+    if (hasSettled(key)) return;
+    markSettled(key);
+    const patch = { game: "room", rounds: 1 };
+    if (mine.place === 1) {
+      patch.buzzFirst = 1;
+      if (pendingReaction && pendingReaction.round === round) patch.fastestMs = pendingReaction.ms;
+    } else patch.buzzBreak = 1;
+    statsBump(patch);
+    return;
+  }
+  if (room.phase === "locked" && room.started === true) {
+    const miss = key + ":miss";
+    if (hasSettled(miss) || hasSettled(key)) return;
+    markSettled(miss);
+    statsBump({ buzzBreak: 1 });
+  }
+}
+
 function renderPlayer() {
   if (role !== "player" || !room) return;
   const rows = buzzRows(room);
@@ -1087,6 +1161,8 @@ function renderPlayer() {
     boardSig = sig;
     renderPeople(boardEl, people, false);
   }
+  watchBuzzReady();
+  scheduleSettle();
 }
 
 function render() {
@@ -1164,9 +1240,11 @@ async function beginRound() {
   patch["rooms/" + activeCode + "/started"] = true;
   try {
     await update(ref(db), patch);
+    statsBump({ game: "room", rounds: 1 });
   } catch (e) {
     try {
       await set(ref(db, "rooms/" + activeCode + "/phase"), "armed");
+      statsBump({ game: "room", rounds: 1 });
     } catch (err) {
       if (liveCode === activeCode) liveCode = "";
       setError("Couldn't start the round. Try again.");
