@@ -29,7 +29,7 @@
 <main class="dice">
   <p class="kicker">Any game</p>
   <h1 class="game-title">Dice</h1>
-  <p class="game-sub">Tap a die or type a roll. 2d6, 4d8+3, and a single d20 with advantage.</p>
+  <p class="game-sub">Tap a die or type a roll, like 2d6, 4d8+3, or a single d20 with advantage.</p>
   <div class="die-keys" id="die-keys" role="group" aria-label="Add a die">
     <button type="button" data-sides="4">d4</button>
     <button type="button" data-sides="6">d6</button>
@@ -40,10 +40,10 @@
     <button type="button" data-sides="100">d100</button>
   </div>
   <label class="field" for="notation">
-    <span>Notation</span>
+    <span>Roll</span>
     <input id="notation" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" placeholder="2d6+3" aria-describedby="notation-hint">
   </label>
-  <p class="fine" id="notation-hint">Count, die, and a modifier. Example: 4d8+3.</p>
+  <p class="fine" id="notation-hint">Type a roll like 2d6+1.</p>
   <div class="mod-row">
     <button type="button" class="step" id="mod-minus" aria-label="Decrease modifier">−</button>
     <span class="mod-readout" id="mod-readout">+0</span>

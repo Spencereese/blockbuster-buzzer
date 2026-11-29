@@ -45,9 +45,9 @@
   function parseNotation(input) {
     var text = String(input || "").toLowerCase().replace(/\s+/g, "");
     if (!text) return { error: "Add dice, like 2d6 or d20." };
-    if (!/^[0-9d+-]+$/.test(text)) return { error: "Use notation like 2d6+3 or 4d8+3." };
+    if (!/^[0-9d+-]+$/.test(text)) return { error: "Type a roll like 2d6+3 or 4d8+3." };
     var parts = text.match(/[+-]?[^+-]+/g);
-    if (!parts || !parts.length) return { error: "Use notation like 2d6+3 or 4d8+3." };
+    if (!parts || !parts.length) return { error: "Type a roll like 2d6+3 or 4d8+3." };
     var groups = [];
     var modifier = 0;
     for (var i = 0; i < parts.length; i++) {
@@ -58,7 +58,7 @@
         sign = -1;
         body = body.slice(1);
       }
-      if (!body) return { error: "Use notation like 2d6+3 or 4d8+3." };
+      if (!body) return { error: "Type a roll like 2d6+3 or 4d8+3." };
       var die = body.match(/^(\d*)d(\d+)$/);
       if (die) {
         if (sign < 0) return { error: "Put the minus on the modifier, like 2d6-1." };
@@ -70,13 +70,13 @@
       } else if (/^\d+$/.test(body)) {
         modifier += sign * parseInt(body, 10);
       } else {
-        return { error: "Use notation like 2d6+3 or 4d8+3." };
+        return { error: "Type a roll like 2d6+3 or 4d8+3." };
       }
     }
     if (!groups.length) return { error: "Add at least one die." };
     var totalDice = 0;
     for (var g = 0; g < groups.length; g++) totalDice += groups[g].count;
-    if (totalDice > 40) return { error: "40 dice at a time." };
+    if (totalDice > 40) return { error: "Use up to 40 dice at a time." };
     if (Math.abs(modifier) > 999) return { error: "Keep the modifier between -999 and 999." };
     return { groups: groups, modifier: modifier };
   }
@@ -154,7 +154,7 @@
           ? "Two d20s. Disadvantage keeps the lower one, then adds the modifier."
           : "One d20. Advantage or disadvantage rolls two and keeps one.";
     } else {
-      modeNote.textContent = "Advantage and disadvantage turn on for a single d20.";
+      modeNote.textContent = "Advantage and disadvantage work with a single d20.";
     }
     modReadout.textContent = spec && !spec.error ? formatMod(spec.modifier) : "+0";
   }
@@ -333,7 +333,7 @@
     var dice = 0;
     spec.groups.forEach(function (group) { dice += group.count; });
     if (dice > 40) {
-      setError("40 dice at a time.");
+      setError("Use up to 40 dice at a time.");
       return;
     }
     if (!isSingleD20(spec)) mode = "normal";
