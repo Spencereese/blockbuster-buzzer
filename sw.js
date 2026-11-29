@@ -1,12 +1,12 @@
 /* Release cache.
    On every deploy that should reach installed phones:
-   1. Change CACHE to a new name (blockbuster-hub-v3 -> v4). Do not reuse a name.
+   1. Change CACHE to a new name (blockbuster-hub-v4 -> v5). Do not reuse a name.
    2. Add any new files to ASSETS.
    3. Bump version in registry.js so feedback mail shows it.
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v3";
+var CACHE = "blockbuster-hub-v4";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -28,7 +28,10 @@ var ASSETS = [
   "./companions/spontuneous/index.html",
   "./companions/spontuneous/app.js",
   "./companions/take5/index.html",
-  "./companions/take5/app.js"
+  "./companions/take5/app.js",
+  "./companions/room/index.html",
+  "./companions/room/room.css",
+  "./companions/room/app.js"
 ];
 
 self.addEventListener("install", function (event) {
@@ -106,10 +109,28 @@ function isHtml(request) {
   return accept.indexOf("text/html") !== -1;
 }
 
+/* Firebase auth and Realtime Database must hit the network.
+   Never cache gstatic, googleapis, or firebaseio responses, including
+   the long-poll fallback. WebSockets are not fetch events. */
+function isFirebaseRequest(url) {
+  var host = url.hostname;
+  return host === "gstatic.com" || endsWith(host, ".gstatic.com") ||
+    host === "googleapis.com" || endsWith(host, ".googleapis.com") ||
+    host === "firebaseio.com" || endsWith(host, ".firebaseio.com") ||
+    host === "firebaseapp.com" || endsWith(host, ".firebaseapp.com") ||
+    host === "firebase.com" || endsWith(host, ".firebase.com") ||
+    endsWith(host, ".cloudfunctions.net");
+}
+
+function endsWith(value, suffix) {
+  return value.length >= suffix.length && value.slice(value.length - suffix.length) === suffix;
+}
+
 self.addEventListener("fetch", function (event) {
   var request = event.request;
   if (request.method !== "GET") return;
   var url = new URL(request.url);
+  if (isFirebaseRequest(url)) return;
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith("/sw.js")) return;
 

@@ -10,8 +10,8 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", or "bull" (otherwise the card shows mark text).
-      To add an icon, draw it in hub.js ICONS.
+      "note", "bull", or "buzz" (otherwise the card shows mark text).
+      To add an icon, draw it in hub.js (clapper, note, bull, buzz).
    6. Add every new file to ASSETS in sw.js and bump CACHE
       (see the comment at the top of sw.js). Also bump version below.
    rules:
@@ -28,7 +28,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.1.0",
+  version: "2.2.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -80,6 +80,57 @@ window.HUB = {
           "First team to collect all eight genres wins."
         ],
         note: "Short summary for the table. Big Potato and Spin Master do not publish a Blockbuster rules page."
+      }
+    },
+    {
+      id: "room",
+      title: "Buzzer Room",
+      blurb: "Phones as buzzers. Host a room, share a 4-letter code, see who hit first.",
+      href: "companions/room/index.html",
+      mark: "Room",
+      icon: "buzz",
+      ready: true,
+      theme: {
+        bg: "#140814",
+        bgGlow: "#5a1848",
+        bgDeep: "#07030a",
+        surface: "#241028",
+        surface2: "#1a0c1c",
+        ink: "#fff6ea",
+        inkDim: "#e4cfc0",
+        accent: "#f5c518",
+        accentHi: "#ffe56a",
+        accentInk: "#1a1008",
+        line: "rgba(245, 197, 24, 0.75)",
+        danger: "#ff5d6c",
+        dangerHi: "#ffd0d4",
+        bar: "rgba(12, 6, 14, 0.94)",
+        barInk: "#f5c518",
+        glow: "rgba(245, 197, 24, 0.35)",
+        markFrom: "#6e1830",
+        markTo: "#1a0812",
+        markInk: "#fff6ea",
+        title: "#ffe56a",
+        focus: "#ffe56a",
+        hot: "#ffe56a",
+        overBg: "#4a1020",
+        overInk: "#fff6ea",
+        bannerBg: "rgba(28, 10, 24, 0.92)",
+        themeColor: "#140814",
+        scheme: "dark",
+        motif: "film",
+        cardBg: "linear-gradient(160deg, #5a1848 0%, #241028 55%, #140814 100%)"
+      },
+      rules: {
+        summary: [
+          "The host makes a room and reads the 4-letter code out loud.",
+          "Everyone else opens Buzzer Room, enters that code and a name, and joins on their own phone.",
+          "The host arms the round. Players hit the big button. The server clock decides who was first, in milliseconds.",
+          "The host can lock the buzzers, then reset for the next round.",
+          "Points live on a shared board. The host can add or subtract a point, and undo the last change.",
+          "A room drops off 12 hours after it was opened."
+        ],
+        note: "Works for any game that needs a buzzer. The Blockbuster buzzer card still stays on one phone."
       }
     },
     {

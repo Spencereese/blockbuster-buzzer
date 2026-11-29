@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buzzer Room · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140814">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="room.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="room">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="app-bar">
+  <a href="../../index.html">Menu</a>
+  <button type="button" class="bar-help" id="open-rules" aria-haspopup="dialog" aria-label="How to play Buzzer Room">?</button>
+  <a href="../../feedback.html?companion=room">Feedback</a>
+</header>
+<main class="room">
+  <p class="connect" id="connect" role="status">Connecting…</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section id="gate">
+    <p class="kicker">Phones as buzzers</p>
+    <h1 class="game-title">Buzzer Room</h1>
+    <p class="game-sub">One big screen for the room. One big button on every other phone.</p>
+    <button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>
+    <p class="or">or join</p>
+    <form id="join-form">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-describedby="join-hint">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <p class="fine" id="join-hint">Four letters from the host screen.</p>
+      <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
+    </form>
+  </section>
+
+  <section id="host" hidden>
+    <p class="kicker" id="code-label">Room code</p>
+    <p class="room-code" id="room-code" aria-labelledby="code-label"></p>
+    <p class="room-age" id="room-age"></p>
+    <p class="phase" id="phase">Round 1 · Armed</p>
+    <p class="winner-kicker" id="winner-kicker">First</p>
+    <p class="winner-name is-empty" id="winner-name" aria-live="assertive">—</p>
+    <ol class="order" id="order" aria-live="polite" aria-label="Buzz order"></ol>
+    <p class="fine clock-note">Gaps are the server clock.</p>
+    <div class="timer-actions">
+      <button type="button" class="btn btn-gold" id="arm">Reset round</button>
+      <button type="button" class="btn btn-ghost" id="lock">Lock</button>
+    </div>
+    <h2 class="section-label" id="players-label">Players</h2>
+    <ul class="score-list people" id="players" aria-labelledby="players-label"></ul>
+    <button type="button" class="btn btn-ghost" id="undo" disabled>Undo</button>
+    <button type="button" class="text-btn" id="new-room">New room</button>
+    <p class="new-confirm" id="new-confirm" hidden>
+      <span>Switch this screen to a new code?</span>
+      <button type="button" class="btn btn-gold" id="new-room-yes">Yes, new code</button>
+      <button type="button" class="btn btn-ghost" id="new-room-no">Stay</button>
+    </p>
+  </section>
+
+  <section id="player" hidden>
+    <p class="player-place" id="place" aria-live="polite">Ready</p>
+    <p class="player-gap" id="gap">First buzz wins.</p>
+    <button type="button" class="room-buzz" id="buzz">Buzz</button>
+    <p class="fine" id="player-meta"></p>
+    <h2 class="section-label">Scores</h2>
+    <ul class="score-list people" id="board" aria-label="Scores"></ul>
+  </section>
+</main>
+<dialog id="rules-dialog" aria-labelledby="rules-heading">
+  <form method="dialog">
+    <h2 id="rules-heading"></h2>
+    <ol id="rules-body"></ol>
+    <p id="rules-note" class="rules-note" hidden></p>
+    <button class="btn btn-gold" value="close">Close</button>
+  </form>
+</dialog>
+<noscript>
+  <p style="padding:16px">Buzzer Room needs JavaScript. <a href="../../feedback.html?companion=room">Feedback</a></p>
+</noscript>
+<script src="../../settings.js"></script>
+<script>
+(function () {
+  var open = document.getElementById("open-rules");
+  var dialog = document.getElementById("rules-dialog");
+  var heading = document.getElementById("rules-heading");
+  var body = document.getElementById("rules-body");
+  var note = document.getElementById("rules-note");
+  if (!open || !dialog || !window.HUB) return;
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  open.addEventListener("click", function () {
+    var game = window.HubTheme && window.HubTheme.find("room");
+    if (!game) {
+      var list = window.HUB.companions || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === "room") game = list[i];
+      }
+    }
+    if (!game) return;
+    var rules = game.rules || {};
+    if (rules.url) {
+      window.open(rules.url, "_blank", "noopener");
+      return;
+    }
+    heading.textContent = game.title;
+    var lines = rules.summary || ["No rules yet."];
+    body.innerHTML = lines.map(function (line) {
+      return "<li>" + esc(line) + "</li>";
+    }).join("");
+    if (rules.note) {
+      note.hidden = false;
+      note.textContent = rules.note;
+    } else {
+      note.hidden = true;
+      note.textContent = "";
+    }
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+  });
+})();
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 {
   "name": "Game Night",
   "short_name": "Game Night",
-  "description": "Buzzer, song timer, and Take 5 scores for the table. Everything stays on this phone.",
+  "description": "Buzzer room across phones, a song timer, and Take 5 scores.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
@@ -17,6 +17,7 @@
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Buzzer Room", "url": "./companions/room/index.html", "description": "Phones as buzzers" },
     { "name": "Buzzer", "url": "./companions/buzzer/index.html", "description": "Blockbuster buzzer and timer" },
     { "name": "Spontuneous", "url": "./companions/spontuneous/index.html", "description": "Song buzzer and countdown" },
     { "name": "Take 5", "url": "./companions/take5/index.html", "description": "6 nimmt! score pad" }
