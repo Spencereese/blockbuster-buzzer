@@ -1966,6 +1966,19 @@ let partySending = false;
 let partyNote = "";
 let myVote = "";
 const fibChecked = {};
+let fibRetry = 0;
+
+/* A fake can land in fdone before the host's read of secret/f sees it (the
+   host's own fake still in flight, or a check already running). No new room
+   event may follow, so look again shortly instead of stalling. */
+function retryFibSoon() {
+  if (fibRetry) return;
+  fibRetry = setTimeout(() => {
+    fibRetry = 0;
+    const t = trivia();
+    if (role === "host" && t.stage === "fwrite" && t.open) partyAuto(t, t.stage);
+  }, 700);
+}
 
 function isParty(mode) { return mode === "vote" || mode === "fib"; }
 function partyTitle(mode) { return mode === "fib" ? "Fib Hunt" : "Most Likely To"; }
@@ -2134,7 +2147,11 @@ async function revealVote() {
 async function openFibVote() {
   const t = trivia();
   const deck = readDeck();
-  if (t.stage !== "fwrite" || !deck || partyBusy) return;
+  if (t.stage !== "fwrite" || !deck) return;
+  if (partyBusy) {
+    setTimeout(() => { if (trivia().stage === "fwrite") openFibVote(); }, 700);
+    return;
+  }
   partyBusy = true;
   try {
     const n = typeof t.n === "number" ? t.n : 0;
@@ -2254,7 +2271,11 @@ function partyReveal() {
 async function fibCheck() {
   const t = trivia();
   const deck = readDeck();
-  if (t.stage !== "fwrite" || !deck || partyBusy) return;
+  if (t.stage !== "fwrite" || !deck) return;
+  if (partyBusy) {
+    retryFibSoon();
+    return;
+  }
   const n = typeof t.n === "number" ? t.n : 0;
   const item = deck.items[n];
   if (!item) return;
@@ -2266,7 +2287,10 @@ async function fibCheck() {
     const patch = {};
     done.forEach((pid) => {
       const f = fakes[pid];
-      if (!f || typeof f.t !== "string") return;
+      if (!f || typeof f.t !== "string") {
+        retryFibSoon();
+        return;
+      }
       fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt] = true;
       if (typedMatches(f.t, item.a)) {
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
