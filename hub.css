@@ -612,6 +612,34 @@ body.is-quiet-flash::after {
 .companion-bar a:last-child { text-align: right; }
 .companion-bar a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
+.companion-bar.has-phones {
+  height: auto;
+  min-height: calc(44px + env(safe-area-inset-top, 0px));
+  align-items: center;
+}
+
+.companion-bar .play-phones-launch {
+  flex: 1;
+  min-width: 0;
+  margin: 2px 6px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.companion-bar .play-phones-launch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.companion-bar .play-phones-launch:active { transform: scale(0.98); }
+
 html[data-motif="stage"] body.companion {
   background:
     radial-gradient(ellipse 46% 24% at 100% 0%, rgba(255, 196, 224, 0.75), transparent 72%),
@@ -676,4 +704,20 @@ html[data-motif="bull"] .history li {
 
 html[data-motif="film"] .companion-bar {
   box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+html[data-motif="table"] body.companion {
+  background:
+    radial-gradient(ellipse at 50% -12%, var(--bg-glow) 0%, var(--bg) 48%, var(--bg-deep) 100%);
+  box-shadow: inset 0 0 0 12px #4a2e18, inset 0 0 0 16px #6b3e22;
+}
+
+html[data-motif="table"] .app-bar {
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+
+html[data-motif="table"] body.companion main {
+  padding-left: 22px;
+  padding-right: 22px;
 }

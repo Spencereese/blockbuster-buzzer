@@ -21,6 +21,17 @@
 <body class="companion" data-companion="room">
 <script src="../../registry.js"></script>
 <script src="../../theme.js"></script>
+<script>
+(function () {
+  try {
+    var game = new URLSearchParams(location.search).get("game");
+    if ((game === "buzzer" || game === "spontuneous") && window.HubTheme) {
+      var found = window.HubTheme.find(game);
+      if (found) window.HubTheme.apply(found);
+    }
+  } catch (e) {}
+})();
+</script>
 <header class="app-bar">
   <a href="../../index.html">Menu</a>
   <button type="button" class="bar-help" id="open-rules" aria-haspopup="dialog" aria-label="How to play Buzzer Room">?</button>
@@ -31,9 +42,9 @@
   <p class="error" id="error" role="alert"></p>
 
   <section id="gate">
-    <p class="kicker">Phones as buzzers</p>
-    <h1 class="game-title">Buzzer Room</h1>
-    <p class="game-sub">One big screen for the room. One big button on every other phone.</p>
+    <p class="kicker" id="gate-kicker">Phones as buzzers</p>
+    <h1 class="game-title" id="gate-title">Buzzer Room</h1>
+    <p class="game-sub" id="gate-sub">One big screen for the room. One big button on every other phone.</p>
     <button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>
     <p class="or">or join</p>
     <form id="join-form">
@@ -77,7 +88,7 @@
   <section id="player" hidden>
     <p class="player-place" id="place" aria-live="polite">Ready</p>
     <p class="player-gap" id="gap">First buzz wins.</p>
-    <button type="button" class="room-buzz" id="buzz">Buzz</button>
+    <button type="button" class="room-buzz" id="room-buzz-btn">Buzz</button>
     <p class="fine" id="player-meta"></p>
     <h2 class="section-label">Scores</h2>
     <ul class="score-list people" id="board" aria-label="Scores"></ul>

@@ -1,0 +1,156 @@
+/* Dice tray. Colors come from the dice theme in registry.js. */
+
+.die-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.die-keys button {
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.die-keys button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.die-keys button:active { transform: scale(0.97); }
+
+.mod-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.mod-readout {
+  min-width: 4.2ch;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  color: var(--title);
+}
+
+.modes {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.modes button {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.modes button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.modes button:disabled { opacity: 0.45; cursor: default; }
+
+.dice-total {
+  margin: 8px 0 0;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(72px, 24vw, 140px);
+  line-height: 0.88;
+  letter-spacing: 0.02em;
+  color: var(--title);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-total.is-empty { color: var(--ink-dim); font-size: clamp(48px, 16vw, 84px); }
+
+.dice-break {
+  margin: 0 0 8px;
+  text-align: center;
+  color: var(--ink-dim);
+  font-size: 16px;
+  min-height: 1.3em;
+}
+
+.die-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 0 12px;
+}
+
+.die-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 72px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: #f6f1e6;
+  color: #1a1208;
+  border: 2px solid #e7d7b0;
+  box-shadow: 0 8px 0 #c4a36a;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.die-chip small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5c4630;
+}
+
+.die-chip.is-kept { outline: 3px solid var(--accent); }
+.die-chip.is-dropped { opacity: 0.45; }
+.die-chip.is-mod { background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: none; }
+
+.die-chip.is-rolling { animation: die-tumble 0.16s linear infinite; }
+
+@keyframes die-tumble {
+  0% { transform: rotate(-8deg) translateY(0); }
+  50% { transform: rotate(8deg) translateY(-4px); }
+  100% { transform: rotate(-8deg) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die-chip.is-rolling { animation: none; }
+}
+
+.history li { display: flex; justify-content: space-between; gap: 8px; }
+.history .roll-note { color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.history .roll-total { color: var(--title); font-family: var(--display); font-weight: 800; font-size: 22px; }

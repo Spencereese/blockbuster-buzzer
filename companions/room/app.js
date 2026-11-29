@@ -6,6 +6,7 @@
      hostId:     anonymous auth uid
      phase:      "armed" | "locked"
      round:      number
+     game:       "buzzer" | "spontuneous" | "room"
      players/{uid}
        name:     string, 1–16
        score:    number
@@ -53,43 +54,78 @@ const firebaseConfig = {
 };
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-const HOST_LIST = "gn-hosted-rooms";
-const HOST_CODE = "gn-host-code";
-const PLAYER_KEY = "gn-player";
 const UNDO_CAP = 20;
+let hostListKey = "gn-hosted-rooms";
+let hostCodeKey = "gn-host-code";
+let playerKey = "gn-player";
+let gameId = "room";
+let embeddedMode = "";
+let roomRoot = null;
+let statusHook = null;
+let started = false;
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
 const $ = (id) => document.getElementById(id);
-const connectEl = $("connect");
-const errorEl = $("error");
-const gateEl = $("gate");
-const hostEl = $("host");
-const playerEl = $("player");
-const hostCreateBtn = $("host-create");
-const joinForm = $("join-form");
-const joinCodeInput = $("join-code");
-const joinNameInput = $("join-name");
-const joinSubmitBtn = $("join-submit");
-const codeEl = $("room-code");
-const ageEl = $("room-age");
-const phaseEl = $("phase");
-const winnerEl = $("winner-name");
-const orderEl = $("order");
-const playersEl = $("players");
-const playersLabel = $("players-label");
-const armBtn = $("arm");
-const lockBtn = $("lock");
-const undoBtn = $("undo");
-const newRoomBtn = $("new-room");
-const newConfirm = $("new-confirm");
-const placeEl = $("place");
-const gapEl = $("gap");
-const buzzBtn = $("buzz");
-const metaEl = $("player-meta");
-const boardEl = $("board");
+let connectEl = null;
+let errorEl = null;
+let gateEl = null;
+let hostEl = null;
+let playerEl = null;
+let hostCreateBtn = null;
+let joinForm = null;
+let joinCodeInput = null;
+let joinNameInput = null;
+let joinSubmitBtn = null;
+let codeEl = null;
+let ageEl = null;
+let phaseEl = null;
+let winnerEl = null;
+let orderEl = null;
+let playersEl = null;
+let playersLabel = null;
+let armBtn = null;
+let lockBtn = null;
+let undoBtn = null;
+let newRoomBtn = null;
+let newConfirm = null;
+let placeEl = null;
+let gapEl = null;
+let buzzBtn = null;
+let metaEl = null;
+let boardEl = null;
+
+function grabEls() {
+  connectEl = $("connect");
+  errorEl = $("error");
+  gateEl = $("gate");
+  hostEl = $("host");
+  playerEl = $("player");
+  hostCreateBtn = $("host-create");
+  joinForm = $("join-form");
+  joinCodeInput = $("join-code");
+  joinNameInput = $("join-name");
+  joinSubmitBtn = $("join-submit");
+  codeEl = $("room-code");
+  ageEl = $("room-age");
+  phaseEl = $("phase");
+  winnerEl = $("winner-name");
+  orderEl = $("order");
+  playersEl = $("players");
+  playersLabel = $("players-label");
+  armBtn = $("arm");
+  lockBtn = $("lock");
+  undoBtn = $("undo");
+  newRoomBtn = $("new-room");
+  newConfirm = $("new-confirm");
+  placeEl = $("place");
+  gapEl = $("gap");
+  buzzBtn = $("room-buzz-btn");
+  metaEl = $("player-meta");
+  boardEl = $("board");
+}
 
 let uid = "";
 let role = "";
@@ -216,7 +252,7 @@ function playerRows(players) {
 
 function readKnown() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(HOST_LIST) || "[]");
+    const parsed = JSON.parse(localStorage.getItem(hostListKey) || "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item) => item && /^[A-Z]{4}$/.test(item.code));
   } catch (e) {
@@ -226,7 +262,7 @@ function readKnown() {
 
 function writeKnown(list) {
   try {
-    localStorage.setItem(HOST_LIST, JSON.stringify(list.slice(-40)));
+    localStorage.setItem(hostListKey, JSON.stringify(list.slice(-40)));
   } catch (e) {}
 }
 
@@ -245,7 +281,7 @@ function forget(code) {
 
 function readPlayer() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(PLAYER_KEY) || "null");
+    const parsed = JSON.parse(localStorage.getItem(playerKey) || "null");
     if (!parsed || !/^[A-Z]{4}$/.test(parsed.code)) return null;
     const name = cleanName(parsed.name);
     if (!name) return null;
@@ -347,6 +383,69 @@ function showCodeInUrl(code) {
   } catch (e) {}
 }
 
+function gameLabel(id) {
+  if (id === "buzzer") return "Blockbuster";
+  if (id === "spontuneous") return "Spontuneous";
+  return "";
+}
+
+function setTitle(text) {
+  if (embeddedMode) return;
+  document.title = text;
+}
+
+function paintGateCopy(game) {
+  const kicker = $("gate-kicker");
+  const title = $("gate-title");
+  const sub = $("gate-sub");
+  if (!kicker || !title || !sub) return;
+  const which = game === "buzzer" || game === "spontuneous" ? game : "room";
+  if (embeddedMode) {
+    kicker.textContent = "Phones";
+    title.textContent = "Play with phones";
+    sub.textContent = which === "spontuneous"
+      ? "Host or join. The countdown and team scores stay on this page."
+      : "Host or join. Other phones open this game and tap Play with phones.";
+    return;
+  }
+  if (which === "buzzer") {
+    kicker.textContent = "Blockbuster";
+    title.textContent = "Play with phones";
+    sub.textContent = "Host on this phone. Everyone else opens Blockbuster, taps Play with phones, and joins.";
+  } else if (which === "spontuneous") {
+    kicker.textContent = "Spontuneous";
+    title.textContent = "Play with phones";
+    sub.textContent = "Host on this phone. Everyone else opens Spontuneous, taps Play with phones, and joins.";
+  } else {
+    kicker.textContent = "Phones as buzzers";
+    title.textContent = "Buzzer Room";
+    sub.textContent = "One big screen for the room. One big button on every other phone.";
+  }
+}
+
+function applyRoomGame(game) {
+  const requested = game === "buzzer" || game === "spontuneous" ? game : "";
+  const onRoomPage = document.body && document.body.getAttribute("data-companion") === "room";
+  const target = requested || (onRoomPage ? "room" : (gameId === "buzzer" || gameId === "spontuneous" ? gameId : ""));
+  if (target && window.HubTheme && document.documentElement.getAttribute("data-theme") !== target) {
+    const found = window.HubTheme.find(target);
+    if (found) window.HubTheme.apply(found);
+  }
+  paintGateCopy(requested || gameId);
+}
+
+function emitStatus() {
+  if (typeof statusHook !== "function") return;
+  const rows = room ? buzzRows(room) : [];
+  statusHook({
+    role: role,
+    code: activeCode,
+    winner: rows.length ? rows[0].name : "",
+    phase: room && room.phase ? room.phase : "",
+    open: !(roomRoot && roomRoot.hidden)
+  });
+}
+
 function showGate() {
   role = "";
   activeCode = "";
@@ -354,7 +453,8 @@ function showGate() {
   gateEl.hidden = false;
   hostEl.hidden = true;
   playerEl.hidden = true;
-  document.title = "Buzzer Room · Game Night";
+  setTitle("Buzzer Room · Game Night");
+  emitStatus();
 }
 
 function watchRoom(code) {
@@ -377,6 +477,7 @@ function watchRoom(code) {
     }
     if (role === "host" && typeof room.createdAt === "number") remember(code, room.createdAt);
     if (role === "host") clearStaleBuzzes(code, room);
+    applyRoomGame(room.game || gameId);
     render();
   }, () => {
     setError("Lost the room connection. Check the network.");
@@ -387,8 +488,8 @@ function dropRoom(message) {
   const wasHost = role === "host";
   if (unwatch) unwatch();
   unwatch = null;
-  if (wasHost) localStorage.removeItem(HOST_CODE);
-  else localStorage.removeItem(PLAYER_KEY);
+  if (wasHost) localStorage.removeItem(hostCodeKey);
+  else localStorage.removeItem(playerKey);
   orderSig = null;
   playerSig = null;
   boardSig = null;
@@ -401,15 +502,16 @@ function dropRoom(message) {
 function enterHost(code) {
   role = "host";
   activeCode = code;
-  localStorage.setItem(HOST_CODE, code);
-  localStorage.removeItem(PLAYER_KEY);
+  localStorage.setItem(hostCodeKey, code);
+  localStorage.removeItem(playerKey);
   showCodeInUrl(code);
   setText(codeEl, code);
   gateEl.hidden = true;
   playerEl.hidden = true;
   hostEl.hidden = false;
   newConfirm.hidden = true;
-  document.title = code + " · Buzzer Room";
+  setTitle(code + " · Buzzer Room");
+  emitStatus();
   setError("");
   watchRoom(code);
 }
@@ -435,7 +537,8 @@ async function createRoom() {
         createdAt: serverTimestamp(),
         hostId: uid,
         phase: "armed",
-        round: 1
+        round: 1,
+        game: gameId
       });
       const after = await get(roomRef);
       if (!after.exists() || !after.val() || after.val().hostId !== uid) continue;
@@ -461,6 +564,7 @@ async function joinRoom(code, name) {
     return false;
   }
   const data = snap.val() || {};
+  applyRoomGame(data.game || gameId);
   if (isExpired(data.createdAt)) {
     setError("That room has expired. Ask for a new code.");
     return false;
@@ -477,13 +581,13 @@ async function joinRoom(code, name) {
   myName = name;
   role = "player";
   activeCode = code;
-  localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: code, name: name }));
-  localStorage.removeItem(HOST_CODE);
+  localStorage.setItem(playerKey, JSON.stringify({ code: code, name: name }));
+  localStorage.removeItem(hostCodeKey);
   showCodeInUrl(code);
   gateEl.hidden = true;
   hostEl.hidden = true;
   playerEl.hidden = false;
-  document.title = name + " · " + code;
+  setTitle(name + " · " + code);
   setError("");
   watchRoom(code);
   return true;
@@ -701,7 +805,8 @@ function renderHost() {
   const locked = room.phase === "locked";
   setText(codeEl, activeCode);
   renderAge();
-  setText(phaseEl, "Round " + (room.round || 1) + (locked ? " · Locked" : " · Armed"));
+  const label = gameLabel(room.game || gameId);
+  setText(phaseEl, (label ? label + " · " : "") + "Round " + (room.round || 1) + (locked ? " · Locked" : " · Armed"));
   if (rows.length) {
     setText(winnerEl, rows[0].name);
     winnerEl.classList.remove("is-empty");
@@ -754,7 +859,8 @@ function renderPlayer() {
     setText(placeEl, "Ready");
     setText(gapEl, "First buzz wins.");
   }
-  setText(metaEl, myName + " · " + activeCode);
+  const label = gameLabel(room.game || gameId);
+  setText(metaEl, myName + " · " + activeCode + (label ? " · " + label : ""));
   const sig = people.map((row) => row.pid + ":" + row.name + ":" + row.score).join("|");
   if (sig !== boardSig) {
     boardSig = sig;
@@ -765,6 +871,7 @@ function renderPlayer() {
 function render() {
   if (role === "host") renderHost();
   else if (role === "player") renderPlayer();
+  emitStatus();
 }
 
 function setGateBusy(busy) {
@@ -782,7 +889,7 @@ function prefillCode() {
 }
 
 async function resume() {
-  const hostCode = localStorage.getItem(HOST_CODE) || "";
+  const hostCode = localStorage.getItem(hostCodeKey) || "";
   if (/^[A-Z]{4}$/.test(hostCode)) {
     try {
       const snap = await get(ref(db, "rooms/" + hostCode));
@@ -791,7 +898,7 @@ async function resume() {
         return true;
       }
     } catch (e) {}
-    localStorage.removeItem(HOST_CODE);
+    localStorage.removeItem(hostCodeKey);
   }
   const saved = readPlayer();
   if (saved) {
@@ -799,7 +906,7 @@ async function resume() {
       const ok = await joinRoom(saved.code, saved.name);
       if (ok) return true;
     } catch (e) {}
-    localStorage.removeItem(PLAYER_KEY);
+    localStorage.removeItem(playerKey);
     setError("");
   }
   return false;
@@ -841,23 +948,116 @@ function bindUi() {
   setInterval(renderAge, 20000);
 }
 
-bindUi();
-prefillCode();
-watchOffset();
+function bindClose() {
+  const closeBtn = $("phone-close");
+  if (!closeBtn) return;
+  closeBtn.textContent = embeddedMode === "inline" ? "Hide" : "Back to buzzer";
+  closeBtn.addEventListener("click", () => {
+    if (roomRoot) roomRoot.hidden = true;
+    emitStatus();
+  });
+}
 
-ensureUser().then(async (user) => {
-  uid = user.uid;
-  await offsetReady;
-  connectEl.hidden = true;
-  const back = await resume();
-  if (!back) {
-    showGate();
-    setGateBusy(false);
+function mountRoom(root) {
+  root.innerHTML = [
+    '<div class="phone-embed-bar">',
+    '<button type="button" id="phone-close">Hide</button>',
+    '<p class="kicker" id="phone-bar-label">Play with phones</p>',
+    "</div>",
+    '<div class="room phone-mount">',
+    '<p class="connect" id="connect" role="status">Connecting…</p>',
+    '<p class="error" id="error" role="alert"></p>',
+    '<section id="gate">',
+    '<p class="kicker" id="gate-kicker">Phones</p>',
+    '<h2 class="game-title" id="gate-title">Play with phones</h2>',
+    '<p class="game-sub" id="gate-sub">Host or join.</p>',
+    '<button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>',
+    '<p class="or">or join</p>',
+    '<form id="join-form">',
+    '<label class="field" for="join-code"><span>Room code</span>',
+    '<input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-describedby="join-hint">',
+    "</label>",
+    '<label class="field" for="join-name"><span>Your name</span>',
+    '<input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">',
+    "</label>",
+    '<p class="fine" id="join-hint">Four letters from the host screen.</p>',
+    '<button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>',
+    "</form></section>",
+    '<section id="host" hidden>',
+    '<p class="kicker" id="code-label">Room code</p>',
+    '<p class="room-code" id="room-code" aria-labelledby="code-label"></p>',
+    '<p class="room-age" id="room-age"></p>',
+    '<p class="phase" id="phase">Round 1 · Armed</p>',
+    '<p class="winner-kicker" id="winner-kicker">First</p>',
+    '<p class="winner-name is-empty" id="winner-name" aria-live="assertive">—</p>',
+    '<ol class="order" id="order" aria-live="polite" aria-label="Buzz order"></ol>',
+    '<p class="fine clock-note">Gaps are the server clock.</p>',
+    '<div class="timer-actions">',
+    '<button type="button" class="btn btn-gold" id="arm">Reset round</button>',
+    '<button type="button" class="btn btn-ghost" id="lock">Lock</button>',
+    "</div>",
+    '<h2 class="section-label" id="players-label">Players</h2>',
+    '<ul class="score-list people" id="players" aria-labelledby="players-label"></ul>',
+    '<button type="button" class="btn btn-ghost" id="undo" disabled>Undo</button>',
+    '<button type="button" class="text-btn" id="new-room">New room</button>',
+    '<p class="new-confirm" id="new-confirm" hidden>',
+    "<span>Switch this screen to a new code?</span>",
+    '<button type="button" class="btn btn-gold" id="new-room-yes">Yes, new code</button>',
+    '<button type="button" class="btn btn-ghost" id="new-room-no">Stay</button>',
+    "</p></section>",
+    '<section id="player" hidden>',
+    '<p class="player-place" id="place" aria-live="polite">Ready</p>',
+    '<p class="player-gap" id="gap">First buzz wins.</p>',
+    '<button type="button" class="room-buzz" id="room-buzz-btn">Buzz</button>',
+    '<p class="fine" id="player-meta"></p>',
+    '<h2 class="section-label">Phone scores</h2>',
+    '<ul class="score-list people" id="board" aria-label="Scores"></ul>',
+    "</section></div>"
+  ].join("");
+}
+
+export function startBuzzerRoom(options) {
+  if (started) return;
+  options = options || {};
+  gameId = options.game === "buzzer" || options.game === "spontuneous" ? options.game : "room";
+  embeddedMode = options.embedded === "inline" || options.embedded === "overlay" ? options.embedded : "";
+  roomRoot = options.root || null;
+  statusHook = typeof options.onStatus === "function" ? options.onStatus : null;
+  if (gameId === "buzzer" || gameId === "spontuneous") {
+    hostListKey = "gn-hosted-rooms-" + gameId;
+    hostCodeKey = "gn-host-code-" + gameId;
+    playerKey = "gn-player-" + gameId;
   }
-}).catch((error) => {
-  connectEl.hidden = true;
-  setGateBusy(true);
-  hostCreateBtn.disabled = true;
-  joinSubmitBtn.disabled = true;
-  setError(friendlyError(error));
-});
+  if (roomRoot && !$("gate")) mountRoom(roomRoot);
+  grabEls();
+  if (!gateEl || !hostCreateBtn || !joinForm || !buzzBtn || !armBtn) return;
+  started = true;
+  applyRoomGame(gameId);
+  bindUi();
+  bindClose();
+  prefillCode();
+  watchOffset();
+  ensureUser().then(async (user) => {
+    uid = user.uid;
+    await offsetReady;
+    connectEl.hidden = true;
+    const back = await resume();
+    if (!back) {
+      showGate();
+      setGateBusy(false);
+    }
+  }).catch((error) => {
+    connectEl.hidden = true;
+    setGateBusy(true);
+    hostCreateBtn.disabled = true;
+    joinSubmitBtn.disabled = true;
+    setError(friendlyError(error));
+  });
+}
+
+if (document.body && document.body.getAttribute("data-companion") === "room") {
+  const requested = new URLSearchParams(location.search).get("game");
+  startBuzzerRoom({
+    game: requested === "buzzer" || requested === "spontuneous" ? requested : "room"
+  });
+}
