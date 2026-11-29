@@ -1,7 +1,7 @@
 {
-  "name": "Blockbuster Buzzer",
-  "short_name": "Buzzer",
-  "description": "Full-screen buzzer and timer for the Blockbuster / Hollywood party game.",
+  "name": "Blockbuster",
+  "short_name": "Blockbuster",
+  "description": "Buzzer, Spontuneous timer, and Take 5 scores for the Hollywood party table.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
@@ -15,5 +15,10 @@
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Buzzer", "url": "./companions/buzzer/index.html", "description": "Blockbuster buzzer and timer" },
+    { "name": "Spontuneous", "url": "./companions/spontuneous/index.html", "description": "Song buzzer and countdown" },
+    { "name": "Take 5", "url": "./companions/take5/index.html", "description": "6 nimmt! score pad" }
   ]
 }
