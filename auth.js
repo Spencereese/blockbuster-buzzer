@@ -1,7 +1,6 @@
 /* Firebase Auth for Game Night.
    Everyone still starts as an anonymous guest. Google and Apple link that
-   guest with linkWithPopup. Installed iOS (standalone / fullscreen) falls
-   back to redirect, because popups fail there. If the provider account
+   guest with linkWithPopup on desktop and Android. If the provider account
    already exists, we sign in to it and the stats module merges this
    phone's guest ledger into that account.
 
@@ -10,18 +9,21 @@
    Installed iOS apps can't use Firebase's redirect for Apple: the result is
    saved on game-night-hub-sr.firebaseapp.com, and Safari partitions that
    storage when getRedirectResult reads it back from github.io, so the
-   sign-in "works" at Apple but never lands here. In that mode we talk to
-   Apple directly (response_mode=fragment, no scopes), come back to
-   profile.html on our own origin, and hand the id_token to Firebase with
-   linkWithCredential. That return URL must be listed on the Apple
-   Services ID. */
+   sign-in "works" at Apple or Google but never lands here. So we talk to
+   the provider directly and come back to profile.html on our own origin
+   with an id_token in the URL fragment, then hand it to Firebase with
+   linkWithCredential:
+   - Apple, in the home-screen app: response_mode=fragment, no scopes,
+     hashed nonce. The return URL is listed on the Apple Services ID.
+   - Google, on any iPhone/iPad: OAuth id_token flow with the Firebase
+     Web client, nonce checked here. The return URL must be an authorized
+     redirect URI on that client in Google Cloud. */
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth,
   onAuthStateChanged,
   signInAnonymously,
   linkWithPopup,
-  linkWithRedirect,
   getRedirectResult,
   signInWithCredential,
   linkWithCredential,
@@ -164,9 +166,13 @@ export function ensureUser() {
   });
 }
 
-function preferRedirect() {
+function isIOS() {
   const ua = navigator.userAgent || "";
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function preferRedirect() {
+  const ios = isIOS();
   const standalone = navigator.standalone === true ||
     (window.matchMedia && (
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -217,60 +223,96 @@ async function sha256Hex(text) {
   return Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
 }
 
-/* Leave for Apple. Returns a promise that never settles: the page navigates. */
-async function startAppleDirect() {
+const GOOGLE_CLIENT_ID = "364430667607-io5pgvk0spe2nfab31bdrqjfde848i8m.apps.googleusercontent.com";
+
+function directError(which, code, message) {
+  const error = new Error(message);
+  error.code = "auth/" + which + "-" + code;
+  return error;
+}
+
+/* Leave for Apple or Google. Returns a promise that never settles: the page
+   navigates away and finishDirect() picks the answer up on profile.html. */
+async function startDirect(which) {
   const rawNonce = randomHex(32);
   const state = randomHex(16);
   try {
-    localStorage.setItem(APPLE_PENDING_KEY, JSON.stringify({ state: state, nonce: rawNonce, at: Date.now() }));
+    localStorage.setItem(APPLE_PENDING_KEY, JSON.stringify({ which: which, state: state, nonce: rawNonce, at: Date.now() }));
   } catch (e) {
     const error = new Error("Storage is blocked.");
     error.code = "auth/web-storage-unsupported";
     throw error;
   }
-  const params = new URLSearchParams({
-    client_id: APPLE_CLIENT_ID,
-    redirect_uri: APPLE_RETURN_URL,
-    response_type: "code id_token",
-    response_mode: "fragment",
-    state: state,
-    nonce: await sha256Hex(rawNonce)
-  });
-  location.assign("https://appleid.apple.com/auth/authorize?" + params.toString());
+  let url;
+  if (which === "google") {
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID,
+      redirect_uri: APPLE_RETURN_URL,
+      response_type: "id_token",
+      scope: "openid email profile",
+      prompt: "select_account",
+      state: state,
+      nonce: rawNonce
+    }).toString();
+  } else {
+    url = "https://appleid.apple.com/auth/authorize?" + new URLSearchParams({
+      client_id: APPLE_CLIENT_ID,
+      redirect_uri: APPLE_RETURN_URL,
+      response_type: "code id_token",
+      response_mode: "fragment",
+      state: state,
+      nonce: await sha256Hex(rawNonce)
+    }).toString();
+  }
+  location.assign(url);
   return new Promise(function () {});
 }
 
-function readApplePending() {
+function readPending() {
   try {
     const raw = localStorage.getItem(APPLE_PENDING_KEY);
     localStorage.removeItem(APPLE_PENDING_KEY);
     const data = raw ? JSON.parse(raw) : null;
     if (!data || Date.now() - data.at > 15 * 60 * 1000) return null;
+    if (!data.which) data.which = "apple";
     return data;
   } catch (e) { return null; }
 }
 
-/* Back from Apple: #code=...&id_token=...&state=... or #error=... */
-async function finishAppleDirect() {
+function tokenNonce(idToken) {
+  try {
+    const part = idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).nonce || "";
+  } catch (e) { return ""; }
+}
+
+function directCredential(which, idToken, rawNonce) {
+  if (which === "google") return GoogleAuthProvider.credential(idToken);
+  return new OAuthProvider("apple.com").credential({ idToken: idToken, rawNonce: rawNonce });
+}
+
+/* Back from Apple (#code=..&id_token=..&state=..) or Google
+   (#state=..&id_token=..), or #error=... from either. */
+async function finishDirect() {
   const hash = location.hash || "";
   if (!/[#&](id_token|error)=/.test(hash)) return false;
   const params = new URLSearchParams(hash.slice(1));
   try { history.replaceState(null, "", location.pathname + location.search + "#stats"); } catch (e) {}
-  const pending = readApplePending();
-  const appleError = params.get("error");
-  if (appleError) {
-    if (appleError === "user_cancelled_authorize") return true;
-    const error = new Error("Apple said: " + appleError);
-    error.code = "auth/apple-" + appleError;
-    throw error;
+  const pending = readPending();
+  const which = pending ? pending.which : "apple";
+  const providerError = params.get("error");
+  if (providerError) {
+    if (providerError === "user_cancelled_authorize" || providerError === "access_denied") return true;
+    throw directError(which, providerError, "Sign-in said: " + providerError);
   }
   const idToken = params.get("id_token");
   if (!pending || !idToken || params.get("state") !== pending.state) {
-    const error = new Error("Apple sign-in came back without a matching request.");
-    error.code = "auth/apple-state-mismatch";
-    throw error;
+    throw directError(which, "state-mismatch", "Sign-in came back without a matching request.");
   }
-  const credential = new OAuthProvider("apple.com").credential({ idToken: idToken, rawNonce: pending.nonce });
+  if (which === "google" && tokenNonce(idToken) !== pending.nonce) {
+    throw directError(which, "nonce-mismatch", "Google sign-in came back with the wrong nonce.");
+  }
+  const credential = directCredential(which, idToken, pending.nonce);
   await ensureUser();
   const user = auth.currentUser;
   if (user && user.isAnonymous) {
@@ -278,9 +320,10 @@ async function finishAppleDirect() {
       await linkWithCredential(user, credential);
     } catch (error) {
       if (!isExistingAccount(error)) throw error;
+      const again = (which === "google" ? GoogleAuthProvider : OAuthProvider).credentialFromError(error) ||
+        directCredential(which, idToken, pending.nonce);
       if (window.HubStats && window.HubStats.armMerge) window.HubStats.armMerge();
-      await signInWithCredential(auth, OAuthProvider.credentialFromError(error) ||
-        new OAuthProvider("apple.com").credential({ idToken: idToken, rawNonce: pending.nonce }));
+      await signInWithCredential(auth, again);
     }
   } else {
     await signInWithCredential(auth, credential);
@@ -325,21 +368,18 @@ export async function linkProvider(which) {
     notify();
     return snapshot();
   }
-  if (which === "apple" && preferRedirect()) return startAppleDirect();
+  /* Google goes direct on any iPhone/iPad (tab or home screen); Apple goes
+     direct in the home-screen app and uses the popup in a Safari tab. */
+  if (which === "google" && isIOS()) return startDirect("google");
+  if (which === "apple" && preferRedirect()) return startDirect("apple");
   const provider = which === "apple" ? appleProvider() : googleProvider();
   try {
-    if (preferRedirect()) {
-      try { sessionStorage.setItem(REDIRECT_PENDING_KEY, which); } catch (e) {}
-      await linkWithRedirect(user, provider);
-    }
-    else await linkWithPopup(user, provider);
+    await linkWithPopup(user, provider);
   } catch (error) {
     const code = error && error.code;
     if (isExistingAccount(error)) await adoptExisting(error);
     else if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-      if (which === "apple") return startAppleDirect();
-      try { sessionStorage.setItem(REDIRECT_PENDING_KEY, which); } catch (e) {}
-      await linkWithRedirect(auth.currentUser || user, provider);
+      return startDirect(which);
     } else throw error;
   }
   await keepLocalName();
@@ -382,7 +422,7 @@ function takeRedirectPending() {
 
 (async function settleReturn() {
   try {
-    if (await finishAppleDirect()) return;
+    if (await finishDirect()) return;
   } catch (error) {
     reportError(error);
     return;
