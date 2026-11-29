@@ -170,6 +170,10 @@ let fairDone = false;
 let fairBusy = false;
 let fairFlashTimer = 0;
 let fairSeconds = 30;
+let autoHost = false;
+let pendingCode = "";
+let pendingName = "";
+let liveCode = "";
 
 function esc(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -356,7 +360,7 @@ function friendlyError(error) {
     return "Can't open a room right now. Try again later.";
   }
   if (code === "auth/operation-not-allowed") return "Rooms aren't available right now.";
-  if (code === "auth/network-request-failed") return "Couldn't reach the buzzer room. Check your connection.";
+  if (code === "auth/network-request-failed") return "Couldn't reach the room. Check your connection.";
   if (code === "PERMISSION_DENIED") return "This room isn't allowing that.";
   return "Couldn't connect. Try again.";
 }
@@ -428,6 +432,21 @@ function applyRoomGame(game) {
     const found = window.HubTheme.find(target);
     if (found) window.HubTheme.apply(found);
   }
+  if (onRoomPage && (requested === "buzzer" || requested === "spontuneous")) {
+    const title = document.querySelector(".game-bar-title");
+    if (title) title.textContent = requested === "buzzer" ? "Blockbuster" : "Spontuneous";
+  }
+}
+
+function setBarLabel(text) {
+  setText($("room-bar-label"), text);
+  if (roomRoot) roomRoot.setAttribute("aria-label", text);
+}
+
+function paintClose() {
+  const closeBtn = $("room-close");
+  if (!closeBtn) return;
+  closeBtn.setAttribute("aria-label", role === "host" ? "Leave lobby" : "Leave");
 }
 
 function emitStatus() {
@@ -444,12 +463,15 @@ function emitStatus() {
 
 function showGate() {
   stopFairClock();
+  liveCode = "";
   role = "";
   activeCode = "";
   room = null;
   gateEl.hidden = false;
   hostEl.hidden = true;
   playerEl.hidden = true;
+  setBarLabel("Join");
+  paintClose();
   setTitle("Buzzer Room · Game Night");
   emitStatus();
 }
@@ -510,6 +532,7 @@ function dropRoom(message) {
 }
 
 function enterHost(code) {
+  if (liveCode && liveCode !== code) liveCode = "";
   role = "host";
   activeCode = code;
   localStorage.setItem(hostCodeKey, code);
@@ -520,7 +543,9 @@ function enterHost(code) {
   playerEl.hidden = true;
   hostEl.hidden = false;
   newConfirm.hidden = true;
-  setTitle(code + " · Buzzer Room");
+  setBarLabel("Lobby");
+  paintClose();
+  setTitle(code + " · Lobby");
   emitStatus();
   setError("");
   watchRoom(code);
@@ -546,7 +571,7 @@ async function createRoom() {
       await set(roomRef, {
         createdAt: serverTimestamp(),
         hostId: uid,
-        phase: "armed",
+        phase: embeddedMode ? "locked" : "armed",
         round: 1,
         game: gameId
       });
@@ -557,11 +582,13 @@ async function createRoom() {
       return;
     }
     setError("Couldn't open a room. Try again.");
+    if (autoHost) showGate();
   } catch (e) {
     setError(friendlyError(e));
+    if (autoHost && role !== "host") showGate();
   } finally {
     hostBusy = false;
-    setText(hostCreateBtn, "Host a room");
+    setText(hostCreateBtn, embeddedMode ? "Host" : "Host a room");
     setGateBusy(false);
   }
 }
@@ -597,6 +624,8 @@ async function joinRoom(code, name) {
   gateEl.hidden = true;
   hostEl.hidden = true;
   playerEl.hidden = false;
+  setBarLabel("Joined");
+  paintClose();
   setTitle(name + " · " + code);
   setError("");
   watchRoom(code);
@@ -992,12 +1021,26 @@ function renderHost() {
     winnerEl.classList.add("is-empty");
   }
   renderOrder(rows);
-  setText(playersLabel, people.length ? "Players · " + people.length : "Players");
+  if (playersLabel) {
+    const noun = $("round-panel") ? "Scores" : "Players";
+    setText(playersLabel, people.length ? noun + " · " + people.length : noun);
+  }
+  const lobbyLabel = $("lobby-players-label");
+  if (lobbyLabel) setText(lobbyLabel, people.length ? "Players · " + people.length : "Players");
   const sig = people.map((row) => row.pid + ":" + row.name + ":" + row.score).join("|");
   if (sig !== playerSig) {
     playerSig = sig;
-    renderPeople(playersEl, people, true);
+    if (playersEl) renderPeople(playersEl, people, true);
+    const lobbyList = $("lobby-people");
+    if (lobbyList) {
+      lobbyList.innerHTML = people.length
+        ? people.map((row) => '<li class="score"><span class="who">' + esc(row.name) + "</span></li>").join("")
+        : '<li class="score"><span class="who">Waiting for players.</span></li>';
+    }
   }
+  const lobbyStart = $("lobby-start");
+  if (lobbyStart) lobbyStart.disabled = hostBusy;
+  syncRoundPanel();
   const undoCount = room.undo ? Object.keys(room.undo).length : 0;
   undoBtn.disabled = hostBusy || undoCount === 0;
   armBtn.disabled = hostBusy;
@@ -1028,9 +1071,10 @@ function renderPlayer() {
     setText(placeEl, "Buzzing");
     setText(gapEl, "Checking who was first.");
   } else if (locked) {
-    setText(buzzBtn, "Locked");
-    setText(placeEl, "Buzzers locked");
-    setText(gapEl, "Wait for the host to start the next round.");
+    const waiting = !(room && room.started);
+    setText(buzzBtn, waiting ? "Wait" : "Locked");
+    setText(placeEl, waiting ? "In the lobby" : "Buzzers locked");
+    setText(gapEl, waiting ? "Wait for the host to start." : "Wait for the host to start the next round.");
   } else {
     setText(buzzBtn, "Buzz");
     setText(placeEl, "Ready");
@@ -1090,6 +1134,49 @@ async function resume() {
   return false;
 }
 
+function isLive(data) {
+  if (liveCode && liveCode === activeCode) return true;
+  if (!data) return false;
+  if (data.started === true) return true;
+  if (data.phase === "armed") return true;
+  if ((data.round || 1) > 1) return true;
+  if (data.timer) return true;
+  if (data.buzzes && Object.keys(data.buzzes).length) return true;
+  return false;
+}
+
+function syncRoundPanel() {
+  const panel = $("round-panel");
+  const lobby = $("lobby-view");
+  if (!panel || !lobby) return;
+  const live = isLive(room);
+  panel.hidden = !live;
+  lobby.hidden = live;
+}
+
+async function beginRound() {
+  if (role !== "host" || !activeCode || hostBusy) return;
+  hostBusy = true;
+  liveCode = activeCode;
+  syncRoundPanel();
+  const patch = {};
+  patch["rooms/" + activeCode + "/phase"] = "armed";
+  patch["rooms/" + activeCode + "/started"] = true;
+  try {
+    await update(ref(db), patch);
+  } catch (e) {
+    try {
+      await set(ref(db, "rooms/" + activeCode + "/phase"), "armed");
+    } catch (err) {
+      if (liveCode === activeCode) liveCode = "";
+      setError("Couldn't start the round. Try again.");
+    }
+  } finally {
+    hostBusy = false;
+    renderHost();
+  }
+}
+
 function bindUi() {
   hostCreateBtn.addEventListener("click", () => { createRoom(); });
   joinForm.addEventListener("submit", onJoin);
@@ -1113,6 +1200,8 @@ function bindUi() {
   buzzBtn.addEventListener("click", () => { buzz(); });
   if (fairGoBtn) fairGoBtn.addEventListener("click", () => { onFairGo(); });
   if (fairStopBtn) fairStopBtn.addEventListener("click", () => { onFairCancel(); });
+  const lobbyStart = $("lobby-start");
+  if (lobbyStart) lobbyStart.addEventListener("click", () => { beginRound(); });
   if (fairPresetsEl) {
     fairPresetsEl.addEventListener("click", (event) => {
       const button = event.target.closest("[data-sec]");
@@ -1150,11 +1239,13 @@ function bindUi() {
 }
 
 function bindClose() {
-  const closeBtn = $("phone-close");
+  const closeBtn = $("room-close");
   if (!closeBtn) return;
-  closeBtn.setAttribute("aria-label", embeddedMode === "inline" ? "Hide phone buzzers" : "Back to buzzer");
+  paintClose();
   closeBtn.addEventListener("click", () => {
     if (roomRoot) roomRoot.hidden = true;
+    const hostBtn = document.getElementById("host-room");
+    if (hostBtn) hostBtn.setAttribute("aria-expanded", "false");
     emitStatus();
   });
 }
@@ -1162,14 +1253,14 @@ function bindClose() {
 function mountRoom(root) {
   root.innerHTML = [
     '<div class="phone-embed-bar">',
-    '<button type="button" class="icon-btn" id="phone-close" aria-label="Hide">×</button>',
-    '<p class="kicker" id="phone-bar-label">Phones</p>',
+    '<button type="button" class="host-btn" id="room-close">Leave</button>',
+    '<p class="kicker" id="room-bar-label">Lobby</p>',
     "</div>",
     '<div class="room phone-mount">',
     '<p class="connect" id="connect" role="status">Connecting…</p>',
     '<p class="error" id="error" role="alert"></p>',
     '<section id="gate">',
-    '<button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>',
+    '<button type="button" class="btn btn-gold" id="host-create" disabled>Host</button>',
     '<p class="or">or join</p>',
     '<form id="join-form">',
     '<label class="field" for="join-code"><span>Room code</span>',
@@ -1184,6 +1275,12 @@ function mountRoom(root) {
     '<p class="kicker" id="code-label">Room code</p>',
     '<p class="room-code" id="room-code" aria-labelledby="code-label"></p>',
     '<p class="room-age" id="room-age"></p>',
+    '<div id="lobby-view">',
+    '<h2 class="section-label" id="lobby-players-label">Players</h2>',
+    '<ul class="score-list people" id="lobby-people" aria-labelledby="lobby-players-label"></ul>',
+    '<button type="button" class="btn btn-gold" id="lobby-start">Start</button>',
+    "</div>",
+    '<div id="round-panel" hidden>',
     '<p class="phase" id="phase">Round 1 · Ready</p>',
     '<div class="fair" id="fair">',
     '<p class="fair-time" id="fair-time">0:30</p>',
@@ -1204,7 +1301,7 @@ function mountRoom(root) {
     '<button type="button" class="btn btn-gold" id="arm">Reset round</button>',
     '<button type="button" class="btn btn-ghost" id="lock">Lock</button>',
     "</div>",
-    '<h2 class="section-label" id="players-label">Players</h2>',
+    '<h2 class="section-label" id="players-label">Scores</h2>',
     '<ul class="score-list people" id="players" aria-labelledby="players-label"></ul>',
     '<button type="button" class="btn btn-ghost" id="undo" disabled>Undo</button>',
     '<button type="button" class="text-btn" id="new-room">New room</button>',
@@ -1212,7 +1309,7 @@ function mountRoom(root) {
     "<span>Start a new room with a new code?</span>",
     '<button type="button" class="btn btn-gold" id="new-room-yes">Yes, new code</button>',
     '<button type="button" class="btn btn-ghost" id="new-room-no">Stay</button>',
-    "</p></section>",
+    "</p></div></section>",
     '<section id="player" hidden>',
     '<p class="player-fair" id="fair-readout" hidden></p>',
     '<p class="player-place" id="place" aria-live="polite">Ready</p>',
@@ -1225,6 +1322,67 @@ function mountRoom(root) {
   ].join("");
 }
 
+function queryJoin() {
+  try {
+    const params = new URLSearchParams(location.search);
+    return {
+      code: normalizeCode(params.get("room") || params.get("code") || ""),
+      name: cleanName(params.get("name") || "")
+    };
+  } catch (e) {
+    return { code: "", name: "" };
+  }
+}
+
+async function previewTheme(code) {
+  try {
+    const snap = await get(ref(db, "rooms/" + code));
+    if (!snap.exists()) return null;
+    const data = snap.val() || {};
+    applyRoomGame(data.game || "");
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function redirectToGame(code, name) {
+  const data = await previewTheme(code);
+  if (!data) return false;
+  const game = data.game;
+  const here = document.body && document.body.getAttribute("data-companion");
+  if ((game === "buzzer" || game === "spontuneous") && here !== game) {
+    const url = new URL("../" + game + "/index.html", location.href);
+    url.searchParams.set("room", code);
+    if (name) {
+      url.searchParams.set("join", "1");
+      url.searchParams.set("name", name);
+    }
+    location.replace(url.href);
+    return true;
+  }
+  if (data.hostId && data.hostId === uid && !isExpired(data.createdAt)) {
+    enterHost(code);
+    return true;
+  }
+  return false;
+}
+
+async function resumeHost() {
+  const hostCode = localStorage.getItem(hostCodeKey) || "";
+  if (!/^[A-Z]{4}$/.test(hostCode)) return false;
+  try {
+    const snap = await get(ref(db, "rooms/" + hostCode));
+    const data = snap.val();
+    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt)) {
+      enterHost(hostCode);
+      return true;
+    }
+  } catch (e) {}
+  localStorage.removeItem(hostCodeKey);
+  return false;
+}
+
 export function startBuzzerRoom(options) {
   if (started) return;
   options = options || {};
@@ -1232,6 +1390,18 @@ export function startBuzzerRoom(options) {
   embeddedMode = options.embedded === "inline" || options.embedded === "overlay" ? options.embedded : "";
   roomRoot = options.root || null;
   statusHook = typeof options.onStatus === "function" ? options.onStatus : null;
+  autoHost = options.autoHost === true;
+  if (options.joinCode) {
+    pendingCode = normalizeCode(options.joinCode);
+    pendingName = cleanName(options.joinName || "");
+  } else if (!autoHost) {
+    const query = queryJoin();
+    pendingCode = query.code;
+    pendingName = query.name;
+  } else {
+    pendingCode = "";
+    pendingName = "";
+  }
   if (gameId === "buzzer" || gameId === "spontuneous") {
     hostListKey = "gn-hosted-rooms-" + gameId;
     hostCodeKey = "gn-host-code-" + gameId;
@@ -1245,18 +1415,48 @@ export function startBuzzerRoom(options) {
   bindUi();
   bindClose();
   prefillCode();
+  if ((autoHost || pendingCode) && gateEl) gateEl.hidden = true;
   watchOffset();
   ensureUser().then(async (user) => {
     uid = user.uid;
     await offsetReady;
     connectEl.hidden = true;
+    if (pendingCode) {
+      const hop = await redirectToGame(pendingCode, pendingName);
+      if (hop) return;
+    }
+    if (pendingCode && pendingName) {
+      try {
+        if (await joinRoom(pendingCode, pendingName)) return;
+      } catch (e) {
+        setError(friendlyError(e));
+      }
+      showGate();
+      prefillCode();
+      if (joinNameInput) joinNameInput.value = pendingName;
+      setGateBusy(false);
+      return;
+    }
+    if (autoHost) {
+      const back = await resumeHost();
+      if (!back) await createRoom();
+      return;
+    }
+    if (pendingCode) {
+      showGate();
+      prefillCode();
+      setGateBusy(false);
+      return;
+    }
     const back = await resume();
     if (!back) {
       showGate();
+      prefillCode();
       setGateBusy(false);
     }
   }).catch((error) => {
     connectEl.hidden = true;
+    if (gateEl) gateEl.hidden = false;
     setGateBusy(true);
     hostCreateBtn.disabled = true;
     joinSubmitBtn.disabled = true;

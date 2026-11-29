@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.4.0",
+  version: "2.4.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -87,7 +87,7 @@ window.HUB = {
     {
       id: "room",
       title: "Buzzer Room",
-      blurb: "Phones as buzzers. Host a room, share a 4-letter code, see who hit first.",
+      blurb: "Host a room, share a 4-letter code, see who hit first.",
       href: "companions/room/index.html",
       mark: "Room",
       icon: "buzz",
@@ -126,13 +126,13 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On Blockbuster or Spontuneous, tap Play with phones. The host gets a 4-letter code in that game's colors.",
-          "Everyone else opens the same game, taps Play with phones, enters that code and a name, and joins.",
-          "The host starts the round. Players hit the big button. The fastest buzz wins, timed to the millisecond.",
+          "On Blockbuster or Spontuneous, tap Host. The lobby shows a 4-letter room code.",
+          "Everyone else taps Join on the home menu, enters that code and a name, and joins.",
+          "The host taps Start. Players hit the big button. The fastest buzz wins, timed to the millisecond.",
           "The host can lock the buzzers, then reset for the next round.",
-          "Points are on a shared board. The host can add or subtract a point, and undo the last change.",
+          "Scores are on a shared board. The host can add or subtract a point, and undo the last change.",
           "A room expires 12 hours after it was opened.",
-          "The host can start, pause, or cancel a shared countdown. The last five seconds flash on every phone."
+          "The host can start, pause, or cancel a shared countdown. The last five seconds flash for everyone."
         ]
       }
     },
