@@ -31,7 +31,7 @@
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
-    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally"
+    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -62,6 +62,11 @@
   var reactSeen = {};
   var reactRef = null;
   var reactLane = 0;
+  var flashShown = "";
+  var lastWedges = null;
+  var wedgeAt = {};
+  var wedgeNote = { n: -1, text: "" };
+  var wedgeBase = { n: -1, w: {} };
   function catInfo(id) {
     for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i];
     return null;
@@ -244,9 +249,75 @@
       var lead = row.score === top && top > 0;
       if (typeof lastScores[row.pid] === "number" && row.score > lastScores[row.pid]) bumpAt[row.pid] = Date.now();
       var up = Date.now() - (bumpAt[row.pid] || 0) < 900;
-      return '<li class="tv-score' + (lead ? " is-lead" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-        avatarHtml(row) + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
+      var trivia = (room && room.trivia) || {};
+      var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
+      return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
+        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
     }).join("");
+  }
+
+  /* Category mix: categories in play, in the TRIVIA_CATEGORIES order. */
+  function catsInPlay(trivia) {
+    var cats = trivia.cats || {};
+    return CATS.filter(function (c) { return cats[c.id] === true; });
+  }
+
+  /* Wedge ring: one arc per category in play around the avatar, lit once
+     that player has earned it. Plain SVG stroke dashes (fine on Tizen). */
+  function wedgeRingHtml(row, trivia) {
+    var cats = catsInPlay(trivia);
+    var mine = (trivia.wedges || {})[row.pid] || {};
+    var r = 17;
+    var c = 2 * Math.PI * r;
+    var k = cats.length || 1;
+    var gap = k > 1 ? 2.2 : 0;
+    var seg = c / k - gap;
+    var arcs = cats.map(function (cat, i) {
+      var on = mine[cat.id] === true;
+      var fresh = on && Date.now() - (wedgeAt[row.pid + ":" + cat.id] || 0) < 1600;
+      var off = c / 4 - i * (c / k) - gap / 2;
+      return '<circle class="tv-arc' + (on ? " is-on" : "") + (fresh ? " is-new" : "") + '" cx="20" cy="20" r="' + r + '" stroke="' + cat.color +
+        '" stroke-dasharray="' + seg.toFixed(2) + " " + (c - seg).toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '"></circle>';
+    }).join("");
+    var have = cats.filter(function (cat) { return mine[cat.id] === true; }).map(function (cat) { return cat.name; });
+    return '<span class="tv-ringwrap" aria-label="' + esc(have.length ? "Wedges: " + have.join(", ") : "No wedges yet") + '">' +
+      '<svg class="tv-wring" viewBox="0 0 40 40" aria-hidden="true">' + arcs + "</svg>" + avatarHtml(row, "tv-av-ring") + "</span>";
+  }
+
+  /* Remember when each wedge first appeared so the ring can pop it, and
+     note who earned one on this question for the reveal line. */
+  function trackWedges(trivia, players) {
+    var now = trivia.wedges || {};
+    if (lastWedges) {
+      for (var i = 0; i < players.length; i++) {
+        var pid = players[i].pid;
+        var had = lastWedges[pid] || {};
+        var mine = now[pid] || {};
+        for (var j = 0; j < CATS.length; j++) {
+          var id = CATS[j].id;
+          if (mine[id] === true && had[id] !== true) {
+            wedgeAt[pid + ":" + id] = Date.now();
+          }
+        }
+      }
+    }
+    lastWedges = JSON.parse(JSON.stringify(now));
+    /* The reveal line lists every wedge won on this question, measured
+       against the wedges held while it was being asked. */
+    if (trivia.stage !== "reveal") {
+      wedgeBase = { n: trivia.n, w: lastWedges };
+      return;
+    }
+    if (wedgeBase.n !== trivia.n) return;
+    var won = [];
+    for (var a = 0; a < players.length; a++) {
+      var before = wedgeBase.w[players[a].pid] || {};
+      var after = now[players[a].pid] || {};
+      for (var b = 0; b < CATS.length; b++) {
+        if (after[CATS[b].id] === true && before[CATS[b].id] !== true) won.push(players[a].name + " +" + CATS[b].name);
+      }
+    }
+    wedgeNote = { n: trivia.n, text: won.join("  \u00b7  ") };
   }
 
   /* Re-sort with animation (FLIP): remember where each row was, swap the
@@ -484,6 +555,20 @@
   /* ---------- Party modes: Most likely to (vote) and Fib Hunt (fib) ---------- */
   var OPT_LETTERS = "ABCDEFGHIJKL";
   function isParty(mode) { return mode === "vote" || mode === "fib"; }
+
+  /* Lobby: each category with the room's picks so far (avatars of who picked). */
+  function cvoteHtml(trivia, players) {
+    var votes = trivia.cvote || {};
+    var rows = CATS.map(function (c) {
+      var who = players.filter(function (row) { return votes[row.pid] && votes[row.pid][c.id] === true; });
+      return { c: c, who: who };
+    });
+    return rows.map(function (r) {
+      return '<li class="tv-cv' + (r.who.length ? " is-picked" : "") + '" style="border-color:' + r.c.color + (r.who.length ? ";background:" + r.c.color + ";color:" + r.c.ink : "") + '">' +
+        '<span class="tv-cv-name">' + esc(r.c.name) + "</span>" +
+        (r.who.length ? '<span class="tv-cv-n">' + r.who.length + "</span>" : "") + "</li>";
+    }).join("");
+  }
   function partyTitle(mode) { return mode === "fib" ? "Fib Hunt" : "Most Likely To"; }
 
   function namesLine(list, none) {
@@ -670,9 +755,30 @@
         var host = row.pid === room.hostId;
         return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Category wheel" : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
-      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
+      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
+      var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
+      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
+      paintHtml(els["tv-cvote"], mixing ? cvoteHtml(trivia, players) : "");
+      show(els["tv-cvote"], mixing);
+      var lobbyEl = els["tv-lobby"];
+      var lobbyCls = "tv-panel tv-lobby" + (mixing ? " has-cvote" : "");
+      if (lobbyEl.className !== lobbyCls) lobbyEl.className = lobbyCls;
       paintStart(players, els["tv-start"], els["tv-start-note"]);
+      return;
+    }
+
+    if (stage === "over" && trivia.wwin && room.players && room.players[trivia.wwin]) {
+      screen("tv-over");
+      var champRow = null;
+      for (var c2 = 0; c2 < players.length; c2++) if (players[c2].pid === trivia.wwin) champRow = players[c2];
+      setText(els["tv-winner"], champRow.name + " wins every wedge!");
+      els["tv-winner"].className = "tv-winner is-long";
+      var byWin = [champRow].concat(players.filter(function (row) { return row !== champRow; }));
+      els["tv-podium"].innerHTML = podiumHtml(byWin, function (row) { return row.score + (row.score === 1 ? " pt" : " pts"); });
+      els["tv-final"].innerHTML = byWin.length > 3 ? scoresHtml(byWin.slice(3), 7) : "";
+      show(els["tv-final"], byWin.length > 3);
+      confetti(true);
+      paintStart(players, els["tv-again"], null);
       return;
     }
 
@@ -681,6 +787,7 @@
       var champ = null;
       for (var w = 0; w < players.length; w++) if (wedgeCount(trivia, players[w].pid) >= CATS.length) champ = players[w];
       setText(els["tv-winner"], champ ? champ.name + " wins!" : "Thanks for playing");
+      els["tv-winner"].className = "tv-winner";
       var byWedges = players.slice().sort(function (a, b) { return (wedgeCount(trivia, b.pid) - wedgeCount(trivia, a.pid)) || (a.joined - b.joined); });
       els["tv-podium"].innerHTML = podiumHtml(byWedges, function (row) { return wedgeCount(trivia, row.pid) + (wedgeCount(trivia, row.pid) === 1 ? " wedge" : " wedges"); });
       els["tv-final"].innerHTML = wedgeHtml(byWedges.slice(3), trivia, 7);
@@ -698,6 +805,7 @@
         winners.length > 1 ? "Tie: " + winners.map(function (w) { return w.name; }).join(" & ") :
         winners[0].name + " wins!";
       setText(els["tv-winner"], line);
+      els["tv-winner"].className = "tv-winner";
       els["tv-podium"].innerHTML = podiumHtml(players, function (row) { return row.score + (row.score === 1 ? " pt" : " pts"); });
       els["tv-final"].innerHTML = players.length > 3 ? scoresHtml(players.slice(3), 7) : "";
       show(els["tv-final"], players.length > 3);
@@ -712,6 +820,7 @@
       var fcat = catInfo(trivia.cat);
       setText(els["tv-round-num"], "Final Wager");
       setText(els["tv-round-title"], fcat ? fcat.name : "Final question");
+      els["tv-round-title"].className = "tv-round-title";
       var nLocked = countLocked(players, trivia.wlocked);
       setText(els["tv-round-sub"], "Bet up to your score on your phone  \u00b7  " + nLocked + " of " + players.length + " bets locked");
       paintHtml(wl, lockedHtml(players, trivia.wlocked, "w" + trivia.attempt));
@@ -728,10 +837,20 @@
     if (stage === "round") {
       screen("tv-round");
       var rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
-      setText(els["tv-round-num"], "Round " + rnd);
-      setText(els["tv-round-title"], trivia.rtitle || trivia.pack || "Trivia");
+      var rcat = trivia.rkind === "mini" ? catInfo(trivia.rcat) : null;
+      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : "Round " + rnd);
+      var rtitle = trivia.rtitle || trivia.pack || "Trivia";
+      setText(els["tv-round-title"], rtitle);
+      /* Long titles (three picked categories, custom packs) drop a size so
+         they fit in two lines inside the safe area. */
+      els["tv-round-title"].className = "tv-round-title" + (rtitle.length > 22 ? " is-long" : rtitle.length > 14 ? " is-mid" : "");
+      var card = els["tv-round-card"];
+      card.style.borderColor = rcat ? rcat.color : "";
+      card.style.boxShadow = rcat ? "0 0 3rem " + rcat.color : "";
       var first = (typeof trivia.n === "number" ? trivia.n : 0) + 1;
       if (isParty(trivia.mode)) setText(els["tv-round-sub"], (trivia.total ? trivia.total + " prompts  \u00b7  " : "") + (trivia.mode === "fib" ? "Write a fake answer, then spot the truth" : "Vote on your phone"));
+      else if (trivia.rkind === "mini") setText(els["tv-round-sub"], "Three " + (rcat ? rcat.name : "") + " questions  \u00b7  Question " + first + " of " + trivia.total);
+      else if (trivia.rkind === "mix") setText(els["tv-round-sub"], (trivia.total ? trivia.total + " questions, all mixed up  \u00b7  " : "") + "Win a wedge in each category");
       else setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total + "  ·  " : "") + (trivia.mode === "answer" ? "Answer on your phone" : "Get your buzzers ready"));
       var key = rnd + ":" + first;
       if (roundShown !== key) {
@@ -751,6 +870,11 @@
       band.style.background = cat.color;
       band.style.color = cat.ink;
       show(band, true);
+      var flashKey = trivia.mode + ":" + trivia.n + ":" + trivia.cat;
+      if (stage === "question" && flashShown !== flashKey) {
+        flashShown = flashKey;
+        replay(band, "is-flash");
+      }
     } else {
       show(band, false);
     }
@@ -771,8 +895,10 @@
     var phone = trivia.ask === "phone";
     setText(els["tv-meta"], trivia.final ? "Final question  \u00b7  Wagers are in" : (trivia.pack && !phone ? trivia.pack + "  ·  " : "") +
       (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + (phone ? "  \u00b7  Answer on your phone" : ""));
+    if (trivia.mix) trackWedges(trivia, players); else lastWedges = null;
     flipHtml(board, scoresHtml(players, 8));
     rememberScores(players);
+    var wedgeLine = trivia.mix && stage === "reveal" && wedgeNote.n === n ? wedgeNote.text : "";
 
     var q = els["tv-question"];
     if (stage === "intro") {
@@ -834,10 +960,10 @@
       }
       show(lockList, true);
       show(els["tv-order"], false);
-      show(els["tv-buzz-rest"], false);
+      show(els["tv-buzz-rest"], !!wedgeLine);
       setText(els["tv-buzz-kicker"], kicker);
       setText(els["tv-buzz-name"], name);
-      setText(els["tv-buzz-rest"], "");
+      setText(els["tv-buzz-rest"], wedgeLine ? "Wedge: " + wedgeLine : "");
       els["tv-buzz-name"].className = "tv-buzz-name tv-lock-count";
       paintHtml(els["tv-order"], "");
       paintClock();
@@ -872,6 +998,7 @@
       kicker = "Buzzers closed";
       name = parts && parts.left <= 0 ? "Time's up" : "Hold on";
     }
+    if (wedgeLine) rest = "Wedge: " + wedgeLine;
     setText(els["tv-buzz-kicker"], kicker);
     setText(els["tv-buzz-name"], name);
     setText(els["tv-buzz-rest"], rest);

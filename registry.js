@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.13.1",
+  version: "2.14.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -166,14 +166,17 @@ window.HUB = {
           "The host shows each question. The first buzz answers out loud.",
           "The host's phone hides the answer until someone else buzzes. After seeing it, the host sits that question out.",
           "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
-          "Questions come in rounds of up to 5, and the TV shows a card before each round.",
+          "Category mix (the default): in the lobby everyone picks up to 3 favorite categories on their phone. Questions mix every category, with the room's picks showing up more, and each category flashes on the TV.",
+          "Every few questions there's a short themed mini-round (\"Movies round\") with its own card on the TV.",
+          "Wedges: your first right answer in a category earns you that wedge, shown as a ring around your avatar on the TV. Turn on Win with every wedge to end the game when someone has them all.",
+          "With a single pack, questions come in rounds of up to 5 and the TV shows a card before each round.",
           "The host's phone is the remote: Pause, Skip, Next, and + or − on any score.",
           "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
           "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
           "Most likely to: the TV asks who is most likely to do something and everyone votes on their phone (yourself counts). Voting with the room scores 50.",
           "Fib Hunt: the TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. Finding the truth scores 100, and each player your fake fools scores you 50.",
           "Pick a color when you join. Tap the emoji buttons on your phone to send reactions to the TV.",
-          "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
+          "Classic (board game) setting, off by default: take turns picking one of 6 colored categories on the Category wheel. Answer right to win that wedge. First to collect all 6 wins.",
           "Add your own questions under My questions. They stay on the host's phone.",
           "A room expires 12 hours after it was opened."
         ]

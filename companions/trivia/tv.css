@@ -563,6 +563,8 @@ body.tv {
   color: #ffd7c2;
   text-shadow: 0 0 3rem rgba(255, 138, 91, 0.5);
 }
+.tv-round-title.is-mid { font-size: 6.4rem; }
+.tv-round-title.is-long { font-size: 4.8rem; line-height: 1.1; }
 .tv-round-sub { margin: 1.6rem 0 0; font-size: 1.8rem; color: #cbbfae; }
 @-webkit-keyframes tv-card { 0% { opacity: 0; -webkit-transform: translateX(-30%) skewX(-12deg); } 60% { opacity: 1; -webkit-transform: translateX(3%) skewX(4deg); } 100% { -webkit-transform: none; } }
 @keyframes tv-card { 0% { opacity: 0; transform: translateX(-30%) skewX(-12deg); } 60% { opacity: 1; transform: translateX(3%) skewX(4deg); } 100% { transform: none; } }
@@ -678,7 +680,10 @@ body.tv {
 .tv-choice.is-right { background: #1f5b3a; border-color: #69db7c; box-shadow: 0 0 1.6rem rgba(105, 219, 124, 0.45); }
 .tv-choice.is-right .tv-choice-letter { background: #69db7c; color: #10301c; }
 .tv-choice.is-wrong { opacity: 0.45; }
-.tv-choices.is-revealing .tv-choice.is-right { -webkit-animation: tv-bump 0.8s ease-out; animation: tv-bump 0.8s ease-out; }
+/* Smaller bump for whole choice tiles so they stay inside the 5% safe area. */
+@-webkit-keyframes tv-bump-sm { 0% { -webkit-transform: translateY(0); } 40% { -webkit-transform: translateY(-0.4rem); box-shadow: 0 0 2.6rem rgba(105, 219, 124, 0.85); } 100% { -webkit-transform: translateY(0); } }
+@keyframes tv-bump-sm { 0% { transform: translateY(0); } 40% { transform: translateY(-0.4rem); box-shadow: 0 0 2.6rem rgba(105, 219, 124, 0.85); } 100% { transform: translateY(0); } }
+.tv-choices.is-revealing .tv-choice.is-right { -webkit-animation: tv-bump-sm 0.8s ease-out; animation: tv-bump-sm 0.8s ease-out; }
 
 .tv-locked { list-style: none; margin: 0.4rem 0 0; padding: 0.2rem 0; white-space: nowrap; overflow: hidden; }
 .tv-wlocked { margin-top: 2rem; text-align: center; white-space: normal; }
@@ -753,3 +758,84 @@ body.tv {
 .tv-tally-who { width: 12rem; white-space: nowrap; overflow: hidden; }
 @-webkit-keyframes tv-grow { 0% { -webkit-transform: scaleX(0); } 100% { -webkit-transform: scaleX(1); } }
 @keyframes tv-grow { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+
+/* Category mix: lobby picks */
+.tv-lobby.has-cvote .tv-code { font-size: 7.5rem; margin-bottom: 0.3rem; }
+.tv-lobby.has-cvote .tv-steps { font-size: 1.45rem; margin-bottom: 0.3rem; }
+.tv-lobby.has-cvote .tv-link { margin-bottom: 1rem; }
+.tv-lobby.has-cvote .tv-start-row { margin-top: 1.2rem; }
+.tv-lobby.has-cvote .tv-chips { max-height: 8.4rem; }
+.tv-lobby.has-cvote .tv-chip { margin: 0 0.5rem 0.5rem 0; padding: 0.3rem 0.9rem; font-size: 1.25rem; }
+.tv-lobby.has-cvote .tv-chip .tv-av { width: 2rem; height: 2rem; line-height: 2rem; font-size: 1rem; }
+.tv-cvote { list-style: none; margin: 0.7rem 0 0; padding: 0; }
+.tv-cv {
+  display: inline-block;
+  margin: 0 0.6rem 0.6rem 0;
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  border: 2px solid #888;
+  background: #262233;
+  color: #f7f2ea;
+  font-size: 1.25rem;
+  font-weight: 800;
+  opacity: 0.7;
+}
+.tv-cv.is-picked { opacity: 1; }
+.tv-cv-n {
+  display: inline-block;
+  min-width: 1.6rem;
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  text-align: center;
+}
+
+/* Category flash on each new question */
+@-webkit-keyframes tv-catflash {
+  0% { -webkit-transform: scale(0.6); opacity: 0; box-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+  35% { -webkit-transform: scale(1.25); opacity: 1; box-shadow: 0 0 2.4rem rgba(255, 255, 255, 0.6); }
+  100% { -webkit-transform: scale(1); opacity: 1; box-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+}
+@keyframes tv-catflash {
+  0% { transform: scale(0.6); opacity: 0; box-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+  35% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 2.4rem rgba(255, 255, 255, 0.6); }
+  100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+}
+.tv-catband.is-flash {
+  -webkit-transform-origin: left center;
+  transform-origin: left center;
+  -webkit-animation: tv-catflash 1.1s ease-out;
+  animation: tv-catflash 1.1s ease-out;
+}
+
+/* Wedge rings around scoreboard avatars */
+.tv-ringwrap {
+  position: relative;
+  display: inline-block;
+  width: 3.2rem;
+  height: 3.2rem;
+  margin: -0.3rem 0.6rem -0.3rem 0;
+  vertical-align: middle;
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+}
+.tv-wring { position: absolute; left: 0; top: 0; width: 3.2rem; height: 3.2rem; }
+.tv-arc { fill: none; stroke-width: 4; stroke-linecap: butt; opacity: 0.22; }
+.tv-arc.is-on { opacity: 1; }
+@-webkit-keyframes tv-arcpop { 0% { opacity: 0.2; stroke-width: 4; } 30% { opacity: 1; stroke-width: 7; } 60% { opacity: 0.5; } 100% { opacity: 1; stroke-width: 4; } }
+@keyframes tv-arcpop { 0% { opacity: 0.2; stroke-width: 4; } 30% { opacity: 1; stroke-width: 7; } 60% { opacity: 0.5; } 100% { opacity: 1; stroke-width: 4; } }
+.tv-arc.is-new { -webkit-animation: tv-arcpop 1.2s ease-out; animation: tv-arcpop 1.2s ease-out; }
+.tv-av-ring {
+  position: absolute;
+  left: 0.6rem;
+  top: 0.6rem;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  line-height: 2rem;
+  font-size: 1.1rem;
+}
+.tv-score.has-ring { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+.tv-over .tv-winner.is-long { font-size: 4.2rem; }

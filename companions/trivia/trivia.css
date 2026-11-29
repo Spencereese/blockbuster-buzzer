@@ -163,3 +163,13 @@ main.trivia { width: min(560px, 100%); }
 .t-choice.is-own, .t-choice:disabled { opacity: 0.45; cursor: default; }
 .t-choice.is-picked { border-color: var(--accent, #ff8a5b); }
 .t-vote .t-choice-letter { color: #1b1222; }
+
+/* Category mix: lobby category picks */
+.t-cvote { width: 100%; margin: 12px 0 6px; text-align: left; }
+.t-cvote-head { margin: 0 0 8px; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.t-cvote-head small { margin-left: 6px; font-family: var(--body); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted, #b9b0c9); }
+.t-cvote-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.t-cv { min-height: 54px; background: var(--surface-2); color: var(--ink); font-size: 15px; }
+.t-cv.is-picked { background: var(--c); color: var(--ci); box-shadow: 0 0 0 2px var(--c), 0 0 14px var(--c); }
+.t-cv[disabled] { opacity: 0.45; cursor: default; }
+.score .t-dots { margin: 0 8px 0 auto; }
