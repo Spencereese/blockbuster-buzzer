@@ -23,7 +23,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
-export const APPLE_SIGNIN_ENABLED = false;
+export const APPLE_SIGNIN_ENABLED = true;
 
 export const firebaseConfig = {
   apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
