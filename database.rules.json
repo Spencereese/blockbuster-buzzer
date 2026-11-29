@@ -12,10 +12,10 @@
           }
         },
         "hostId": {
-          ".validate": "(newData.parent().child('game').val() !== 'trivia' && data.parent().child('game').val() !== 'trivia') || (newData.isString() && (data.val() === newData.val() || (newData.val() === auth.uid && (!data.exists() || data.parent().child('trivia').child('stage').val() === 'lobby'))))"
+          ".validate": "(newData.parent().child('game').val() !== 'trivia' && data.parent().child('game').val() !== 'trivia' && newData.parent().child('game').val() !== 'halls' && data.parent().child('game').val() !== 'halls') || (newData.isString() && (data.val() === newData.val() || (newData.val() === auth.uid && (!data.exists() || data.parent().child('trivia').child('stage').val() === 'lobby' || data.parent().child('halls').child('stage').val() === 'lobby' || (data.parent().child('game').val() === 'halls' && data.parent().child('players').child(auth.uid).exists() && (!data.parent().child('players').child(data.val()).exists() || data.parent().child('halls').child('on').child(data.val()).val() === false || data.parent().child('halls').child('hb').val() < now - 10000))))))"
         },
         "tvId": {
-          ".validate": "(newData.parent().child('game').val() !== 'trivia' && data.parent().child('game').val() !== 'trivia') || (newData.isString() && (data.val() === newData.val() || (!data.exists() && newData.val() === auth.uid)))"
+          ".validate": "(newData.parent().child('game').val() !== 'trivia' && data.parent().child('game').val() !== 'trivia' && newData.parent().child('game').val() !== 'halls' && data.parent().child('game').val() !== 'halls') || (newData.isString() && (data.val() === newData.val() || (!data.exists() && newData.val() === auth.uid)))"
         },
         "trivia": {
           "stage": {
@@ -237,6 +237,75 @@
           "redo": {
             "$uid": {
               ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 500"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "halls": {
+          "stage": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || (newData.parent().parent().child('tvId').val() === auth.uid && newData.val() === 'lobby')) && newData.isString() && newData.val().matches(/^(lobby|open|catch|result|map|node|shop|event|intro|battle|clash|hallwin|victory|defeat)$/)"
+          },
+          "s": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().length <= 60000"
+          },
+          "a": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+          },
+          "turn": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().length <= 128"
+          },
+          "endsAt": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber()"
+          },
+          "hb": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.val() === now"
+          },
+          "start": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
+          },
+          "cfg": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.hasChildren(['d', 'l']) && (newData.parent().child('stage').val() === 'lobby' || newData.parent().child('stage').val() === 'victory' || newData.parent().child('stage').val() === 'defeat' || !newData.parent().child('stage').exists())",
+            "d": {
+              ".validate": "newData.isString() && newData.val().matches(/^(cozy|standard|wild)$/)"
+            },
+            "l": {
+              ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "in": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['a', 'k']) && newData.parent().parent().parent().child('players').child($uid).exists() && newData.child('a').val() === newData.parent().parent().child('a').val() && (newData.child('k').val() !== 'toss' || (newData.parent().parent().child('turn').val() === auth.uid && newData.parent().parent().child('stage').val() === 'catch' && (!data.exists() || data.child('a').val() !== newData.child('a').val())))",
+              "a": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+              },
+              "k": {
+                ".validate": "newData.isString() && newData.val().matches(/^(toss|vote|buy|act)$/)"
+              },
+              "v": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{1,8}$/)"
+              },
+              "s": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-3]$/)"
+              },
+              "q": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 100"
+              },
+              "x": {
+                ".validate": "newData.isString() && newData.val().matches(/^(berry|gilded|tonic|seed)$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "on": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.isBoolean()"
             }
           },
           "$other": {

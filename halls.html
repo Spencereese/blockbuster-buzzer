@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wild Halls · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141810">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="stylesheet" href="companions/halls/tv.css">
+</head>
+<!-- TV view for Wild Halls. Built for Samsung Tizen browsers (Chromium 56+):
+     ES5 script, Firebase 8 namespaced SDK (ES5), no CSS grid/gap/clamp,
+     remote-only navigation (arrow keys + OK), optional WebAudio sound. -->
+<body class="tv">
+<div class="tv-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Wild Halls</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-sound">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Change room</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-entry" hidden>
+    <h1 class="tv-title">Wild Halls</h1>
+    <p class="tv-lede">Start a new room, or type a room code to go back to it.</p>
+    <form id="tv-form" class="tv-form" autocomplete="off">
+      <input id="tv-code" class="tv-input tv-focus" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+      <button type="submit" class="tv-btn tv-focus" id="tv-go">Show room</button>
+    </form>
+    <button type="button" class="tv-btn tv-gold tv-focus tv-new" id="tv-new">New room</button>
+  </section>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-steps">Scan to join on your phone, or open <b>Game Night</b>, tap <b>Join</b> and type the code. The first phone in hosts, or tap <b>I'm hosting</b>.</p>
+      <p class="tv-link" id="tv-link"></p>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <div class="tv-cfg">
+        <div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>
+          <button type="button" class="tv-seg tv-focus" data-cfg="d:cozy">Cozy</button><button type="button" class="tv-seg tv-focus" data-cfg="d:standard">Standard</button><button type="button" class="tv-seg tv-focus" data-cfg="d:wild">Wild</button>
+        </div>
+        <div class="tv-cfg-row"><span class="tv-cfg-label">Length</span>
+          <button type="button" class="tv-seg tv-focus" data-cfg="l:4">Quick · 4 halls</button><button type="button" class="tv-seg tv-focus" data-cfg="l:6">Full · 6 halls</button>
+        </div>
+      </div>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start game</button>
+        <p class="tv-start-note" id="tv-start-note"></p>
+      </div>
+      <div class="tv-dexline" id="tv-dexline"></div>
+    </div>
+    <div class="tv-qr-box">
+      <canvas id="tv-qr" class="tv-qr" width="10" height="10" aria-label="QR code to join"></canvas>
+      <p class="tv-qr-cap">Scan with your phone camera</p>
+    </div>
+  </section>
+
+  <section class="tv-panel tv-game" id="tv-game" hidden>
+    <div class="tv-main">
+      <div class="tv-top">
+        <p class="tv-meta" id="tv-meta"></p>
+        <p class="tv-clock" id="tv-clock" hidden></p>
+      </div>
+      <div class="tv-view" id="tv-view"></div>
+    </div>
+    <aside class="tv-side" id="tv-side">
+      <p class="tv-kicker" id="tv-side-kicker">The team</p>
+      <ol class="tv-scores" id="tv-scores"></ol>
+      <p class="tv-join-small" id="tv-join-small"></p>
+    </aside>
+  </section>
+  <div class="tv-flash" id="tv-flash" hidden></div>
+</div>
+<noscript><p style="padding:5vh 5vw">Wild Halls needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="companions/halls/qrcode.min.js"></script>
+<script src="companions/halls/bestiary.js"></script>
+<script src="companions/halls/art.js"></script>
+<script src="companions/halls/engine.js"></script>
+<script src="companions/halls/tv.js"></script>
+</body>
+</html>
