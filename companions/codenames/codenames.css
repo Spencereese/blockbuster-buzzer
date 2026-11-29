@@ -1,0 +1,148 @@
+/* Codenames spymaster key. Team colors are fixed so the card reads like
+   the boxed key on any theme. */
+.cn {
+  --cn-red: #e0483e;
+  --cn-blue: #3a86e0;
+  --cn-tan: #e3d2a8;
+  --cn-ink: #0b0a10;
+}
+
+.cn-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: min(58dvh, 460px);
+  margin: 4px 0 14px;
+  padding: 24px 18px;
+  border: 1px dashed var(--line);
+  border-radius: 20px;
+  background: var(--surface-2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.cn-cover .game-sub { max-width: 26ch; margin: 8px auto 0; }
+.cn-lock {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 18px var(--glow);
+}
+.cn-lock svg { width: 30px; height: 30px; display: block; }
+.cn-cover-title {
+  margin: 6px 0 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 34px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--title);
+  line-height: 1;
+}
+.cn-code b { color: var(--ink); letter-spacing: 0.18em; font-family: var(--display); }
+
+.cn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 10px;
+}
+.cn-start {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.cn-start.is-red { background: var(--cn-red); }
+.cn-start.is-blue { background: var(--cn-blue); }
+.cn-code { color: var(--ink-dim); font-size: 13px; }
+
+.cn-card {
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--cn-ink);
+  border: 10px solid var(--cn-red);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.cn-card.is-blue { border-color: var(--cn-blue); }
+.cn-card.is-red { box-shadow: 0 0 22px rgba(224, 72, 62, 0.35); }
+.cn-card.is-blue { box-shadow: 0 0 22px rgba(58, 134, 224, 0.35); }
+.cn-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+.cn-cell {
+  aspect-ratio: 1;
+  border-radius: 7px;
+  background: var(--cn-tan);
+}
+.cn-cell.is-red { background: var(--cn-red); }
+.cn-cell.is-blue { background: var(--cn-blue); }
+.cn-cell.is-assassin {
+  position: relative;
+  background: #000;
+  box-shadow: inset 0 0 0 2px #f7f2ea;
+}
+.cn-cell.is-assassin::before,
+.cn-cell.is-assassin::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: #f7f2ea;
+  transform: rotate(45deg);
+}
+.cn-cell.is-assassin::after { transform: rotate(-45deg); }
+
+.cn-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 12px 0 6px;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.cn-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cn-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; background: var(--cn-tan); }
+.cn-legend i.is-red { background: var(--cn-red); }
+.cn-legend i.is-blue { background: var(--cn-blue); }
+.cn-legend i.is-assassin { background: #000; box-shadow: inset 0 0 0 1.5px #f7f2ea; }
+
+.cn-ask { text-align: center; margin: 10px 0 0; }
+.cn-code-form { display: flex; gap: 8px; margin-top: 10px; }
+.cn-code-form input {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  text-transform: uppercase;
+}
+.cn-code-form .btn { width: auto; flex: 0 0 auto; min-width: 92px; }
+.cn.is-peek { user-select: none; -webkit-user-select: none; }
+.cn-code-form input:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--accent); }

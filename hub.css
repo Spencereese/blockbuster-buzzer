@@ -1038,3 +1038,130 @@ html[data-motif="table"] body.companion main {
   font-size: 14px;
 }
 .game-stat span { color: var(--ink-dim); font-size: 13px; text-align: right; }
+
+/* Marquee strip under the game bar on the score sheets and key. */
+.game-lights { height: 22px; margin-top: 6px; padding: 0 max(18px, var(--safe-right)) 0 max(18px, var(--safe-left)); }
+.game-lights span { width: 10px; height: 10px; }
+
+/* Score sheet (7 Wonders, Wingspan). One column per player; the label
+   column stays put while wide tables scroll sideways. */
+.sheet-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.sheet {
+  width: 100%;
+  min-width: calc(108px + var(--cols, 3) * 58px);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sheet th, .sheet td {
+  padding: 4px 3px;
+  border-bottom: 1px solid rgba(255, 176, 140, 0.16);
+  text-align: center;
+  vertical-align: middle;
+}
+.sheet tbody tr:last-child th, .sheet tbody tr:last-child td { border-bottom-color: var(--line); }
+.sheet th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 108px;
+  min-width: 108px;
+  padding-left: 10px;
+  text-align: left;
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.sheet thead th { padding-top: 8px; padding-bottom: 6px; }
+.sheet-corner { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+.sheet-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.sheet-label { display: inline-block; vertical-align: middle; line-height: 1.1; }
+.sheet-label small {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sheet input[type="number"], .sheet .sheet-name {
+  width: 100%;
+  min-width: 50px;
+  height: 40px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 17px;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.sheet input::-webkit-outer-spin-button,
+.sheet input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sheet input[type="number"]:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--accent); }
+.sheet input[type="number"]::placeholder { color: var(--ink-dim); opacity: 0.45; }
+.sheet .sheet-name {
+  height: 36px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  color: var(--title);
+  background: transparent;
+  border-color: transparent;
+  border-bottom: 1px dashed var(--line);
+  border-radius: 6px;
+}
+.sheet .sheet-name:focus { background: var(--surface-2); border-color: var(--line); }
+.sheet-sub { display: block; min-height: 11px; margin-top: 2px; color: var(--ink-dim); font-size: 11px; line-height: 1; }
+.sheet tr.is-group th[scope="row"] { padding-left: 16px; font-weight: 600; }
+.sheet tr.is-calc th, .sheet tr.is-calc td { background: var(--surface-2); }
+.sheet tr.is-calc output {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--ink);
+}
+.sheet-total th, .sheet-total td { padding-top: 10px; padding-bottom: 10px; border-bottom: 0; }
+.sheet-total th[scope="row"] {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.sheet-total output {
+  display: inline-block;
+  min-width: 46px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ink);
+}
+.sheet-total td.is-win output { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 14px var(--glow); }
+.sheet thead th.is-win .sheet-name { color: var(--accent); border-bottom-color: var(--accent); }
+.sheet-tie th, .sheet-tie td { border-top: 1px solid rgba(255, 176, 140, 0.16); border-bottom: 0; }
+.sheet-tie th[scope="row"] { font-weight: 600; color: var(--ink-dim); }
+.sheet-banner { margin: 0 0 12px; }
+.sheet-ask { text-align: center; margin: 4px 0 0; }
