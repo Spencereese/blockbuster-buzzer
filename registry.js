@@ -14,6 +14,9 @@
       To add an icon, draw it in hub.js.
       Set menu: false to keep a companion off the home list. Its route,
       theme, and feedback id still work.
+      Set category to "game" for something that plays without a board,
+      or "companion" for a helper used with a physical game. The home
+      menu splits on this field.
    6. Add every new file to ASSETS in sw.js and bump CACHE
       (see the comment at the top of sw.js). Also bump version below.
    rules:
@@ -31,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.11.1",
+  version: "2.13.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -42,6 +45,7 @@ window.HUB = {
       mark: "Buzz",
       icon: "clapper",
       ready: true,
+      category: "companion",
       theme: {
         bg: "#050814",
         bgGlow: "#14306a",
@@ -93,6 +97,7 @@ window.HUB = {
       icon: "buzz",
       ready: true,
       menu: false,
+      category: "companion",
       theme: {
         bg: "#140814",
         bgGlow: "#5a1848",
@@ -144,6 +149,7 @@ window.HUB = {
       mark: "TV",
       icon: "tv",
       ready: true,
+      category: "game",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -181,6 +187,7 @@ window.HUB = {
       mark: "Sing",
       icon: "note",
       ready: true,
+      category: "companion",
       theme: {
         bg: "#ff8c14",
         bgGlow: "#ffe36b",
@@ -232,6 +239,7 @@ window.HUB = {
       mark: "66",
       icon: "bull",
       ready: true,
+      category: "companion",
       theme: {
         bg: "#f2c431",
         bgGlow: "#ffe98a",
@@ -276,6 +284,7 @@ window.HUB = {
       mark: "Key",
       icon: "grid",
       ready: true,
+      category: "companion",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -303,6 +312,7 @@ window.HUB = {
       mark: "7W",
       icon: "pyramid",
       ready: true,
+      category: "companion",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -329,6 +339,7 @@ window.HUB = {
       mark: "Wing",
       icon: "bird",
       ready: true,
+      category: "companion",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -357,6 +368,7 @@ window.HUB = {
       mark: "d20",
       icon: "die",
       ready: true,
+      category: "companion",
       theme: {
         bg: "#123d2e",
         bgGlow: "#1f7a52",
@@ -406,6 +418,7 @@ window.HUB = {
       mark: "Pick",
       icon: "pick",
       ready: true,
+      category: "companion",
       theme: {
         bg: "#141821",
         bgGlow: "#314863",
@@ -452,6 +465,7 @@ window.HUB = {
       href: "companions/sneak/index.html",
       mark: "Shh",
       ready: true,
+      category: "game",
       theme: {
         bg: "#17141f",
         bgGlow: "#5c3d78",
