@@ -31,11 +31,12 @@
 <body data-companion="buzzer">
 <script src="../../registry.js"></script>
 <script src="../../theme.js"></script>
-<header class="game-bar">
+<header class="game-bar has-host">
   <div class="game-bar-start">
     <a class="icon-btn" href="../../index.html" aria-label="Home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
     </a>
+    <button type="button" class="host-btn" id="host-room" aria-expanded="false" aria-controls="room-slot">Host</button>
   </div>
   <h1 class="game-bar-title">Blockbuster</h1>
   <div class="game-bar-tools">
@@ -45,13 +46,7 @@
     </a>
   </div>
 </header>
-<div class="phones-row">
-  <button type="button" class="phones-btn" id="play-phones" aria-expanded="false" aria-controls="phone-slot">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2.2h8A1.8 1.8 0 0 1 17.8 4v16a1.8 1.8 0 0 1-1.8 1.8H8A1.8 1.8 0 0 1 6.2 20V4A1.8 1.8 0 0 1 8 2.2zm.3 2v13.2h7.4V4.2H8.3zM11 18.2h2v1.1h-2z"/></svg>
-    <span class="phones-btn-label">Play with phones</span>
-  </button>
-</div>
-<div id="phone-slot" class="phone-overlay" hidden role="region" aria-label="Play with phones"></div>
+<div id="room-slot" class="phone-overlay" hidden role="region" aria-label="Lobby"></div>
 <div id="root"></div>
 <noscript style="color:#f7f0d4;font-family:sans-serif;padding:24px;display:block">Blockbuster Buzzer needs JavaScript.</noscript>
 <script>
@@ -67,44 +62,5 @@
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>
 <script src="app.js"></script>
-<script type="module">
-  var btn = document.getElementById("play-phones");
-  var slot = document.getElementById("phone-slot");
-  var starting = false;
-  var started = false;
-
-  function paint(status) {
-    var open = slot && !slot.hidden;
-    var label = btn.querySelector(".phones-btn-label");
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    var text = "Play with phones";
-    if (!open && status && status.code) text = status.winner || status.code;
-    if (label) label.textContent = text;
-  }
-
-  btn.addEventListener("click", async function () {
-    slot.hidden = false;
-    paint(null);
-    if (started || starting) return;
-    starting = true;
-    slot.innerHTML = '<p class="connect">Opening…</p>';
-    try {
-      var mod = await import("../room/app.js");
-      mod.startBuzzerRoom({
-        game: "buzzer",
-        embedded: "overlay",
-        root: slot,
-        onStatus: paint
-      });
-      started = true;
-      var back = document.getElementById("phone-close");
-      if (back) back.focus();
-    } catch (e) {
-      slot.innerHTML = '<p class="error">Couldn\'t open phone buzzers. Check your connection.</p>';
-    } finally {
-      starting = false;
-    }
-  });
-</script>
 </body>
 </html>

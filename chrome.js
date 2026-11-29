@@ -71,6 +71,70 @@
     button.addEventListener("click", open);
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
-  else bind();
+  function roomModuleUrl() {
+    var scripts = document.getElementsByTagName("script");
+    for (var i = 0; i < scripts.length; i++) {
+      var src = scripts[i].getAttribute("src") || "";
+      if (src.indexOf("chrome.js") !== -1) {
+        return new URL("companions/room/app.js", new URL(src, location.href)).href;
+      }
+    }
+    return new URL("companions/room/app.js", location.href).href;
+  }
+
+  function bindHost() {
+    var btn = document.getElementById("host-room");
+    var slot = document.getElementById("room-slot");
+    if (!btn || !slot || btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    var game = document.body.getAttribute("data-companion");
+    var starting = false;
+    var opened = false;
+
+    function paint(openRoom) {
+      btn.setAttribute("aria-expanded", openRoom ? "true" : "false");
+    }
+
+    function openRoom(extra) {
+      slot.hidden = false;
+      paint(true);
+      if (opened || starting) return;
+      starting = true;
+      slot.innerHTML = '<p class="connect">Opening…</p>';
+      import(roomModuleUrl()).then(function (mod) {
+        mod.startBuzzerRoom(Object.assign({
+          game: game,
+          embedded: "overlay",
+          root: slot
+        }, extra || {}));
+        opened = true;
+        var back = document.getElementById("room-close");
+        if (back) back.focus();
+      }).catch(function () {
+        slot.innerHTML = '<p class="error">Couldn\'t open the lobby. Check your connection.</p>';
+      }).then(function () {
+        starting = false;
+      });
+    }
+
+    btn.addEventListener("click", function () {
+      openRoom({ autoHost: true });
+    });
+
+    try {
+      var params = new URLSearchParams(location.search);
+      var code = String(params.get("room") || params.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      if (code.length === 4) {
+        openRoom({ joinCode: code, joinName: params.get("name") || "" });
+      }
+    } catch (e) {}
+  }
+
+  function boot() {
+    bind();
+    bindHost();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();

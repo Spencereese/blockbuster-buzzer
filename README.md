@@ -25,19 +25,17 @@ Feedback opens the phone's email app. The note goes to the address in `registry.
 
 The gear on the home screen sets buzzer, countdown, and dice volume, or quiet mode (vibration and a screen flash, no tone). That choice is saved on the phone. It does not turn down music playing through a speaker.
 
-## Play with phones
+## Host and join
 
-Blockbuster and Spontuneous each have **Play with phones**. That opens the buzzer-room host and join flow in the game's own colors: navy and gold for Blockbuster, orange and yellow with berry controls for Spontuneous. The room stores `game` as `buzzer` or `spontuneous`. A player who joins, including from the old room link, sees that theme.
+Blockbuster and Spontuneous have a **Host** button in the header. It opens a lobby with a 4-letter room code and the players who have joined. **Start** begins the round: buzz order, the shared countdown, and scores. Leaving the lobby returns to the one-phone screen.
 
-On Spontuneous the countdown and the team scores stay on the page with the phone controls. Hide collapses the phone panel to a one-line status so the timer is easy to reach. The one-phone buzz button on each game is unchanged.
+Other people tap **Join** on the home menu and enter that code and a name. They land in that game's colors. Older room links still work, including `companions/room/index.html?room=CODE`.
 
-The home menu no longer shows a Buzzer Room card. `companions/room/index.html` still opens for old links, including `?game=buzzer` or `?game=spontuneous`.
+Buzz order comes from Firebase Realtime Database server timestamps, not the device clock. The host can lock the buzzers and reset the next round. Scores are on a shared board (add, subtract, undo).
 
-Buzz order comes from Firebase Realtime Database server timestamps, not the phone's clock. The host screen shows who was first, the order, the millisecond gaps, the joined players, and a shared scoreboard (add, subtract, undo). Lock holds the buzzers. Reset arms the next round.
+The shared countdown is 10, 30, or 60 seconds, or a custom length. `endsAt` is the server clock (`Date.now` plus `.info/serverTimeOffset`). The last five seconds flash and vibrate, with a buzz at zero. Quiet mode skips the tone. The host can pause or cancel.
 
-The host can also start a shared countdown (10, 30, or 60 seconds, or a custom length). `endsAt` is the server clock (`Date.now` plus `.info/serverTimeOffset`). Every phone draws the time from that. The last five seconds flash and vibrate, with a buzz at zero. Quiet mode skips the tone. The host can pause or cancel.
-
-Room records store a `createdAt` and a `game`. When the host phone creates another room, it deletes rooms older than 12 hours. The web config for Anonymous Auth and Realtime Database lives in `companions/room/app.js`.
+Room records store a `createdAt` and a `game` (`buzzer` or `spontuneous`). When a host creates another room, rooms older than 12 hours are deleted. The web config for Anonymous Auth and Realtime Database lives in `companions/room/app.js`.
 
 ## Picker
 
@@ -51,7 +49,7 @@ Dice is a general tray: d4, d6, d8, d10, d12, d20, and d100, several dice at onc
 
 Installed phones keep a cached copy. On every release:
 
-1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v7` → `blockbuster-hub-v8`). Do not reuse a name.
+1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v8` → `blockbuster-hub-v9`). Do not reuse a name.
 2. Add any new files to `ASSETS` in `sw.js`.
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 

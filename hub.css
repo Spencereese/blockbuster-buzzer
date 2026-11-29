@@ -111,7 +111,7 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 .lights span:nth-child(5n+5) { background: #d0121a; color: #d0121a; }
 
 .hero { text-align: center; padding: 8px 0 8px; }
-.hero-top { display: flex; align-items: center; gap: 8px; }
+.hero-top { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .hero-top .eyebrow { flex: 1; text-align: center; }
 .gear-spacer, .gear { width: 44px; height: 44px; flex: 0 0 auto; }
 .gear {
@@ -313,7 +313,7 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; }
 
-#rules-dialog, #settings-dialog {
+#rules-dialog, #settings-dialog, #join-dialog {
   width: min(420px, calc(100vw - 28px));
   max-height: calc(100dvh - 48px);
   overflow: auto;
@@ -325,9 +325,9 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
   color: var(--ink);
 }
 
-#rules-dialog::backdrop, #settings-dialog::backdrop { background: rgba(8, 6, 12, 0.78); }
+#rules-dialog::backdrop, #settings-dialog::backdrop, #join-dialog::backdrop { background: rgba(8, 6, 12, 0.78); }
 
-#rules-dialog h2, #settings-dialog h2 {
+#rules-dialog h2, #settings-dialog h2, #join-dialog h2 {
   margin: 0 0 10px;
   font-family: var(--display);
   font-size: 26px;
@@ -339,7 +339,18 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 #rules-body { margin: 0; padding-left: 18px; }
 #rules-body li { margin: 0 0 8px; line-height: 1.4; }
 .rules-note { margin: 4px 0 14px; font-size: 12px; }
-#rules-dialog .btn, #settings-dialog .btn { width: 100%; }
+#rules-dialog .btn, #settings-dialog .btn, #join-dialog .btn { width: 100%; }
+#join-dialog .btn + .btn { margin-top: 8px; }
+#home-join-code {
+  letter-spacing: 0.42em;
+  text-align: center;
+  text-indent: 0.42em;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 28px;
+  text-transform: uppercase;
+}
+.join-home { margin: 2px 0 0; }
 #settings-dialog { text-align: left; }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -477,92 +488,63 @@ textarea { min-height: 140px; resize: vertical; }
 .icon-btn:active { transform: scale(0.96); }
 .icon-spacer { width: 40px; height: 40px; }
 
-.phones-row {
-  display: flex;
-  justify-content: center;
-  margin: 0 0 12px;
-}
-
-.phones-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 100%;
-  min-height: 40px;
-  padding: 0 16px;
+.host-btn {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1.5px solid var(--accent);
-  background: transparent;
+  background: var(--surface-2);
   color: var(--accent);
   font-family: var(--display);
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   line-height: 1;
   cursor: pointer;
-}
-
-.phones-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
-.phones-btn span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.phones-btn[aria-expanded="true"] {
+
+.host-btn[aria-expanded="true"] {
   background: var(--accent);
   color: var(--accent-ink);
 }
-.phones-btn:active { transform: scale(0.98); }
 
-.icon-btn:focus-visible, .phones-btn:focus-visible {
+.host-btn:active { transform: scale(0.96); }
+
+.icon-btn:focus-visible, .host-btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-body[data-companion="buzzer"] .game-bar,
-body[data-companion="buzzer"] .phones-row {
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: 30;
-  margin: 0;
+.game-bar.has-host {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+
+.game-bar.has-host .game-bar-start { gap: 6px; }
+
+@media (max-width: 520px) {
+  html[data-motif="stage"] .game-bar.has-host .game-bar-title::before,
+  html[data-motif="stage"] .game-bar.has-host .game-bar-title::after {
+    content: none;
+  }
 }
 
 body[data-companion="buzzer"] .game-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
   top: 0;
+  z-index: 30;
+  margin: 0;
   border-bottom: 0;
-}
-
-body[data-companion="buzzer"] .phones-row {
-  top: auto;
-  bottom: calc(112px + env(safe-area-inset-bottom));
-  height: auto;
-  padding: 0 12px;
-  background: transparent;
-  border: 0;
-  pointer-events: none;
-}
-
-body[data-companion="buzzer"] .phones-btn {
-  pointer-events: auto;
-  background: var(--bar);
 }
 
 body[data-companion="buzzer"] #root > div {
   top: calc(48px + env(safe-area-inset-top)) !important;
   height: calc(100dvh - 48px - env(safe-area-inset-top)) !important;
-}
-
-@media (orientation: landscape) {
-  body[data-companion="buzzer"] .phones-row {
-    bottom: calc(40px + env(safe-area-inset-bottom));
-    left: auto;
-    right: max(12px, env(safe-area-inset-right));
-    width: auto;
-  }
 }
 
 .companion main {

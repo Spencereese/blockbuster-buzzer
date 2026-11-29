@@ -80,4 +80,45 @@
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
   });
+
+  var openJoin = document.getElementById("open-join");
+  var joinDialog = document.getElementById("join-dialog");
+  var joinForm = document.getElementById("home-join");
+  var joinCode = document.getElementById("home-join-code");
+  var joinName = document.getElementById("home-join-name");
+  var joinError = document.getElementById("home-join-error");
+  var joinCancel = document.getElementById("join-cancel");
+  if (openJoin && joinDialog && joinForm && joinCode && joinName) {
+    function showJoin() {
+      if (joinError) joinError.textContent = "";
+      if (typeof joinDialog.showModal === "function") joinDialog.showModal();
+      else joinDialog.setAttribute("open", "");
+      joinCode.focus();
+    }
+    function hideJoin() {
+      if (joinDialog.close) joinDialog.close();
+      else joinDialog.removeAttribute("open");
+    }
+    openJoin.addEventListener("click", showJoin);
+    if (joinCancel) joinCancel.addEventListener("click", hideJoin);
+    joinCode.addEventListener("input", function () {
+      var next = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      if (joinCode.value !== next) joinCode.value = next;
+    });
+    joinForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var code = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      var name = joinName.value.replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
+      joinCode.value = code;
+      if (code.length !== 4) {
+        if (joinError) joinError.textContent = "Enter the 4-letter room code.";
+        return;
+      }
+      if (!name) {
+        if (joinError) joinError.textContent = "Add a name.";
+        return;
+      }
+      location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
+    });
+  }
 })();

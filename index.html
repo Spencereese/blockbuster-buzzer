@@ -22,8 +22,6 @@
 <div class="wrap">
   <header class="hero">
     <div class="hero-top">
-      <span class="gear-spacer" aria-hidden="true"></span>
-      <p class="eyebrow">Pass the phone</p>
       <button type="button" class="gear" id="open-settings" aria-label="Sound settings">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13.5a7.7 7.7 0 0 0 .1-1.5 7.7 7.7 0 0 0-.1-1.5l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5l-.4-2.5h-4l-.4 2.5a7.4 7.4 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5z"/></svg>
       </button>
@@ -31,6 +29,9 @@
     <h1 class="brand">Game Night</h1>
   </header>
   <main>
+    <div class="join-home">
+      <button type="button" class="btn btn-ghost" id="open-join">Join</button>
+    </div>
     <h2 class="section-label">Games</h2>
     <div id="companion-list"></div>
   </main>
@@ -52,6 +53,22 @@
       <span>Quiet mode <small>No tone. Flash and vibrate instead.</small></span>
     </label>
     <button class="btn btn-gold" value="close">Done</button>
+  </form>
+</dialog>
+<dialog id="join-dialog" aria-labelledby="join-heading">
+  <form id="home-join">
+    <h2 id="join-heading">Join</h2>
+    <label class="field" for="home-join-code">
+      <span>Room code</span>
+      <input id="home-join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+    </label>
+    <label class="field" for="home-join-name">
+      <span>Your name</span>
+      <input id="home-join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+    </label>
+    <p class="error" id="home-join-error" role="alert"></p>
+    <button class="btn btn-gold" type="submit">Join</button>
+    <button class="btn btn-ghost" type="button" id="join-cancel">Cancel</button>
   </form>
 </dialog>
 <dialog id="rules-dialog" aria-labelledby="rules-heading">
