@@ -967,6 +967,17 @@ html[data-motif="table"] body.companion main {
 .signin-card > p { margin: 0 0 10px; color: var(--ink-dim); font-size: 14px; line-height: 1.4; }
 .signin-card .btn + .btn { margin-top: 8px; }
 .signin-card .text-btn { margin-top: 2px; }
+.btn-apple {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+  font-family: -apple-system, "Helvetica Neue", var(--body), sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  gap: 8px;
+}
+.btn-apple svg { width: 16px; height: 18px; display: block; flex: 0 0 auto; }
 #signin-error:empty { min-height: 0; margin: 0; }
 .stats-reopen { margin: 0 0 8px; }
 .stat-grid {

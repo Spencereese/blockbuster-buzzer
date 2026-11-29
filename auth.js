@@ -5,8 +5,7 @@
    already exists, we sign in to it and the stats module merges this
    phone's guest ledger into that account.
 
-   Apple is fully wired and hidden until APPLE_SIGNIN_ENABLED is true.
-   The Apple Developer key and the Firebase Apple provider are not ready. */
+   Apple is gated by APPLE_SIGNIN_ENABLED. */
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth,

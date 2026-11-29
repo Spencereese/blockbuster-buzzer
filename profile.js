@@ -2,7 +2,7 @@
    small card the player can dismiss for this visit. */
 (function () {
   var preview = window.__GN_AUTH_PREVIEW || null;
-  var appleOn = false;
+  var appleOn = true;
   var live = {
     anonymous: true,
     displayName: "",
