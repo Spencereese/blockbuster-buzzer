@@ -12,7 +12,7 @@
         },
         "trivia": {
           "stage": {
-            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || (newData.parent().parent().child('tvId').val() === auth.uid && newData.val() === 'lobby')) && newData.isString() && newData.val().matches(/^(lobby|intro|pick|question|reveal|over)$/)"
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || (newData.parent().parent().child('tvId').val() === auth.uid && newData.val() === 'lobby')) && newData.isString() && newData.val().matches(/^(lobby|round|intro|pick|question|reveal|over)$/)"
           },
           "pack": {
             ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
@@ -127,11 +127,34 @@
               }
             }
           },
+          "rnd": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 200"
+          },
+          "rtitle": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+          },
+          "paused": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
           "start": {
             ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
           },
           "$other": {
             ".validate": false
+          }
+        },
+        "reactions": {
+          "$uid": {
+            ".validate": "$uid === auth.uid && newData.hasChildren(['e', 'at']) && newData.parent().parent().child('players').child($uid).exists() && (!data.exists() || newData.child('at').val() >= data.child('at').val() + 1500)",
+            "e": {
+              ".validate": "newData.isString() && newData.val().matches(/^(laugh|fire|clap|wow|heart|party)$/)"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

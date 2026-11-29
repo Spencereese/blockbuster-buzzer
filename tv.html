@@ -63,7 +63,10 @@
     <div class="tv-main">
       <div class="tv-top">
         <p class="tv-meta" id="tv-meta"></p>
-        <p class="tv-clock" id="tv-clock" hidden></p>
+        <div class="tv-clock" id="tv-clock" hidden>
+          <svg class="tv-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="tv-ring-bg" cx="60" cy="60" r="52"></circle><circle class="tv-ring-fg" id="tv-ring-fg" cx="60" cy="60" r="52"></circle></svg>
+          <span class="tv-clock-num" id="tv-clock-num"></span>
+        </div>
       </div>
       <p class="tv-catband" id="tv-catband" hidden></p>
       <p class="tv-question" id="tv-question"></p>
@@ -73,7 +76,9 @@
         <p class="tv-buzz-kicker" id="tv-buzz-kicker"></p>
         <p class="tv-buzz-name" id="tv-buzz-name"></p>
         <p class="tv-buzz-rest" id="tv-buzz-rest"></p>
+        <ol class="tv-order" id="tv-order" aria-label="Buzz order"></ol>
       </div>
+      <p class="tv-paused" id="tv-paused" hidden>Paused</p>
     </div>
     <aside class="tv-side">
       <p class="tv-kicker">Scores</p>
@@ -82,13 +87,24 @@
     </aside>
   </section>
 
+  <section class="tv-panel tv-round" id="tv-round" hidden>
+    <div class="tv-round-card" id="tv-round-card">
+      <p class="tv-round-num" id="tv-round-num"></p>
+      <p class="tv-round-title" id="tv-round-title"></p>
+      <p class="tv-round-sub" id="tv-round-sub"></p>
+    </div>
+  </section>
+
   <section class="tv-panel tv-over" id="tv-over" hidden>
     <p class="tv-kicker">Final scores</p>
     <p class="tv-winner" id="tv-winner"></p>
+    <ol class="tv-podium" id="tv-podium"></ol>
     <ol class="tv-scores tv-final" id="tv-final"></ol>
     <button type="button" class="tv-btn tv-gold tv-focus tv-again" id="tv-again">Play again</button>
   </section>
 </div>
+<div class="tv-confetti" id="tv-confetti" aria-hidden="true"></div>
+<div class="tv-react-layer" id="tv-react-layer" aria-hidden="true"></div>
 <noscript><p style="padding:5vh 5vw">TV Trivia needs JavaScript.</p></noscript>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>

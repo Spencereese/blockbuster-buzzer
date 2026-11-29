@@ -122,3 +122,17 @@ main.trivia { width: min(560px, 100%); }
 .t-hme { margin-bottom: 8px; }
 .t-answer.is-hidden-note { font-weight: 600; font-size: 14px; opacity: 0.9; border-style: dashed; }
 .t-claim { margin: 10px 0; }
+
+/* Avatar color picker */
+.t-avs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.t-av { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; cursor: pointer; }
+.t-av[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+
+/* Host remote */
+.t-remote { margin: 10px 0 4px; }
+
+/* Reactions */
+.t-reacts { display: flex; justify-content: center; gap: 8px; margin: 14px 0 6px; flex-wrap: wrap; }
+.t-react { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 24px; line-height: 1; cursor: pointer; }
+.t-react:active { transform: scale(0.92); }
+.t-react:disabled { opacity: 0.45; }
