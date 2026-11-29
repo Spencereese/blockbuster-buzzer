@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
 <link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
 <script src="../../pwa.js"></script>
 </head>
 <body class="companion" data-companion="spontuneous">
@@ -43,6 +44,8 @@
     <button type="button" class="btn btn-gold" id="toggle">Start</button>
     <button type="button" class="btn btn-ghost" id="reset">Reset</button>
   </div>
+  <button type="button" class="btn btn-gold" id="play-phones" aria-expanded="false" aria-controls="phone-slot">Play with phones</button>
+  <div id="phone-slot" class="phone-inline" hidden role="region" aria-label="Play with phones"></div>
   <button type="button" class="buzz" id="buzz" aria-label="Buzz">Buzz</button>
   <h2 class="section-label">Scores</h2>
   <ul class="score-list" id="scores"></ul>
@@ -51,5 +54,45 @@
 </main>
 <script src="../../settings.js"></script>
 <script src="app.js"></script>
+<script type="module">
+  var btn = document.getElementById("play-phones");
+  var slot = document.getElementById("phone-slot");
+  var starting = false;
+  var started = false;
+
+  function paint(status) {
+    var open = slot && !slot.hidden;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open || !status || !status.code) btn.textContent = "Play with phones";
+    else btn.textContent = status.winner ? "Phones · " + status.winner : "Phones · " + status.code;
+  }
+
+  btn.addEventListener("click", async function () {
+    slot.hidden = false;
+    paint(null);
+    if (started || starting) {
+      slot.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    starting = true;
+    slot.innerHTML = '<p class="connect">Opening…</p>';
+    try {
+      var mod = await import("../room/app.js");
+      mod.startBuzzerRoom({
+        game: "spontuneous",
+        embedded: "inline",
+        root: slot,
+        onStatus: paint
+      });
+      started = true;
+      var back = document.getElementById("phone-close");
+      if (back) back.focus();
+    } catch (e) {
+      slot.innerHTML = '<p class="error">Couldn\'t open phone buzzers. Check the connection.</p>';
+    } finally {
+      starting = false;
+    }
+  });
+</script>
 </body>
 </html>

@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
 <link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
 <script src="../../pwa.js"></script>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050814; overflow: hidden;
@@ -23,26 +24,69 @@
     -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #root { position: fixed; inset: 0; z-index: 1; }
   * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .phone-overlay, .phone-overlay input { -webkit-user-select: text; user-select: text; }
   img { -webkit-user-drag: none; }
 </style>
 </head>
 <body data-companion="buzzer">
 <script src="../../registry.js"></script>
 <script src="../../theme.js"></script>
-<nav class="companion-bar" aria-label="Companion">
+<nav class="companion-bar has-phones" aria-label="Companion">
   <a href="../../index.html">Menu</a>
+  <button type="button" class="play-phones-launch" id="play-phones" aria-expanded="false" aria-controls="phone-slot">Play with phones</button>
   <a href="../../feedback.html?companion=buzzer">Feedback</a>
 </nav>
+<div id="phone-slot" class="phone-overlay" hidden role="region" aria-label="Play with phones"></div>
 <div id="root"></div>
 <noscript style="color:#f7f0d4;font-family:sans-serif;padding:24px;display:block">Blockbuster Buzzer needs JavaScript.</noscript>
 <script>
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  document.addEventListener("selectstart", function (e) { e.preventDefault(); });
+  document.addEventListener("selectstart", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".phone-overlay")) return;
+    e.preventDefault();
+  });
   document.addEventListener("dblclick", function (e) { e.preventDefault(); });
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
 </script>
 <script src="../../settings.js"></script>
 <script src="app.js"></script>
+<script type="module">
+  var btn = document.getElementById("play-phones");
+  var slot = document.getElementById("phone-slot");
+  var starting = false;
+  var started = false;
+
+  function paint(status) {
+    var open = slot && !slot.hidden;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open || !status || !status.code) btn.textContent = "Play with phones";
+    else btn.textContent = status.winner ? "Phones · " + status.winner : "Phones · " + status.code;
+  }
+
+  btn.addEventListener("click", async function () {
+    slot.hidden = false;
+    paint(null);
+    if (started || starting) return;
+    starting = true;
+    slot.innerHTML = '<p class="connect">Opening…</p>';
+    try {
+      var mod = await import("../room/app.js");
+      mod.startBuzzerRoom({
+        game: "buzzer",
+        embedded: "overlay",
+        root: slot,
+        onStatus: paint
+      });
+      started = true;
+      var back = document.getElementById("phone-close");
+      if (back) back.focus();
+    } catch (e) {
+      slot.innerHTML = '<p class="error">Couldn\'t open phone buzzers. Check the connection.</p>';
+    } finally {
+      starting = false;
+    }
+  });
+</script>
 </body>
 </html>

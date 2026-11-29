@@ -10,8 +10,10 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", or "buzz" (otherwise the card shows mark text).
-      To add an icon, draw it in hub.js (clapper, note, bull, buzz).
+      "note", "bull", "buzz", or "die" (otherwise the card shows mark text).
+      To add an icon, draw it in hub.js (clapper, note, bull, buzz, die).
+      Set menu: false to keep a companion off the home list. Its route,
+      theme, and feedback id still work.
    6. Add every new file to ASSETS in sw.js and bump CACHE
       (see the comment at the top of sw.js). Also bump version below.
    rules:
@@ -24,11 +26,12 @@
    bar, barInk, glow, markFrom, markTo, markInk, title,
    focus, hot, overBg, overInk, bannerBg, themeColor,
    scheme ("dark" or "light"), motif, cardBg.
+   motif can be "film", "stage", "bull", or "table".
    Text on bg/surface needs 4.5:1. accentInk on accent needs 4.5:1.
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.2.0",
+  version: "2.3.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -90,6 +93,7 @@ window.HUB = {
       mark: "Room",
       icon: "buzz",
       ready: true,
+      menu: false,
       theme: {
         bg: "#140814",
         bgGlow: "#5a1848",
@@ -123,14 +127,14 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "The host makes a room and reads the 4-letter code out loud.",
-          "Everyone else opens Buzzer Room, enters that code and a name, and joins on their own phone.",
+          "On Blockbuster or Spontuneous, tap Play with phones. The host gets a 4-letter code in that game's colors.",
+          "Everyone else opens the same game, taps Play with phones, enters that code and a name, and joins.",
           "The host arms the round. Players hit the big button. The server clock decides who was first, in milliseconds.",
           "The host can lock the buzzers, then reset for the next round.",
           "Points live on a shared board. The host can add or subtract a point, and undo the last change.",
           "A room drops off 12 hours after it was opened."
         ],
-        note: "Works for any game that needs a buzzer. The Blockbuster buzzer card still stays on one phone."
+        note: "The old Buzzer Room link still opens a room. The one-phone buzzers on Blockbuster and Spontuneous are unchanged."
       }
     },
     {
@@ -227,6 +231,56 @@ window.HUB = {
       rules: {
         url: "https://blog.amigo-spiele.de/content/ap/rule/04910-GB-AmigoRule.pdf",
         source: "AMIGO"
+      }
+    },
+    {
+      id: "dice",
+      title: "Dice",
+      blurb: "d4 through d100, modifiers, advantage, and a roll history on this phone.",
+      href: "companions/dice/index.html",
+      mark: "d20",
+      icon: "die",
+      ready: true,
+      theme: {
+        bg: "#123d2e",
+        bgGlow: "#1f7a52",
+        bgDeep: "#08281c",
+        surface: "#1a5340",
+        surface2: "#0f3d2c",
+        ink: "#f6f1e6",
+        inkDim: "#d7e2d4",
+        accent: "#f2c14b",
+        accentHi: "#ffe7a8",
+        accentInk: "#24180a",
+        line: "#e7c98a",
+        danger: "#ff8f86",
+        dangerHi: "#ffd2cb",
+        bar: "#4a2e18",
+        barInk: "#f6e7c4",
+        glow: "rgba(242, 193, 75, 0.35)",
+        markFrom: "#f4e7c8",
+        markTo: "#d7b56a",
+        markInk: "#24180a",
+        title: "#ffe7a8",
+        focus: "#ffe7a8",
+        hot: "#ffe7a8",
+        overBg: "#6e1e24",
+        overInk: "#fff6f4",
+        bannerBg: "rgba(8, 40, 28, 0.9)",
+        themeColor: "#123d2e",
+        scheme: "dark",
+        motif: "table",
+        cardBg: "linear-gradient(160deg, #1f6a48 0%, #123d2e 58%, #3d2918 100%)"
+      },
+      rules: {
+        summary: [
+          "Tap d4, d6, d8, d10, d12, d20, or d100. Tap the same die again to add another, or tap a different one to add it.",
+          "Type notation too: 2d6, 4d8+3, or 2d6+1d4-1. The + and − buttons change the modifier.",
+          "Roll shows every die and the total. Reroll throws that same roll again.",
+          "On a single d20, Advantage keeps the higher of two dice and Disadvantage keeps the lower. The modifier is added after.",
+          "Recent rolls stay on this phone until you clear them."
+        ],
+        note: "Each face comes from this phone. Nothing about the roll is sent to a server."
       }
     }
   ]

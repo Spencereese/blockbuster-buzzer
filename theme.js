@@ -3,7 +3,7 @@
    this file, before the rest of the body so the first paint is themed.
    The hub menu calls HubTheme.cardStyle() so each card previews its game.
    A new game only needs a theme object in registry.js. Motifs (film, stage,
-   bull) are optional decorations in hub.css. Missing fields keep the
+   bull, table) are optional decorations in hub.css. Missing fields keep the
    game-night defaults from :root. */
 (function () {
   var FIELDS = {
