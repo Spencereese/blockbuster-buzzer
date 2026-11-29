@@ -1,0 +1,908 @@
+/* Wild Halls: the TV view.
+   Written in ES5 on purpose. Samsung Tizen TV browsers run old Chromium
+   (Tizen 4 is about Chromium 56), so: var/function only, no arrows,
+   template strings, optional chaining, or modules. Firebase is the
+   namespaced 8.x SDK, which is ES5. Data shape: see app.js and engine.js.
+   Opening halls.html with no room creates one (the TV is rooms/{code}/tvId).
+   Phones join; the first one in (or whoever taps I'm hosting) is the host.
+   The TV's Start button writes halls/start; the host's phone runs the game
+   engine and writes the whole state as one JSON string at halls/s, which
+   this view only reads and draws. */
+(function () {
+  "use strict";
+
+  /* Keep in sync with firebaseConfig in auth.js. */
+  var CONFIG = {
+    apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
+    authDomain: "game-night-hub-sr.firebaseapp.com",
+    databaseURL: "https://game-night-hub-sr-default-rtdb.firebaseio.com",
+    projectId: "game-night-hub-sr",
+    appId: "1:364430667607:web:3ca3a4ee880d5a86519812",
+    messagingSenderId: "364430667607"
+  };
+  var TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  var W = window.WILD_HALLS || {};
+  var E = window.WILD_HALLS_ENGINE || {};
+  var ROOM_KEY = "gn-halls-tv-room";
+  var SOUND_KEY = "gn-halls-tv-sound";
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  var TIMED = { catch: 1, map: 1, shop: 1, event: 1, battle: 1 };
+
+  function $(id) { return document.getElementById(id); }
+  var els = {};
+  ["tv-room", "tv-full", "tv-sound", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
+    "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-dexline",
+    "tv-game", "tv-meta", "tv-clock", "tv-view", "tv-side-kicker", "tv-scores", "tv-join-small",
+    "tv-new", "tv-start", "tv-start-note", "tv-flash"
+  ].forEach(function (id) { els[id] = $(id); });
+
+  var db = null;
+  var offset = 0;
+  var code = "";
+  var roomRef = null;
+  var room = null;
+  var S = null;
+  var sRaw = "";
+  var clockTimer = 0;
+  var qrFor = "";
+  var wakeLock = null;
+  var uid = "";
+  var creating = false;
+  var startAsked = 0;
+  var viewHtml = "";
+  var viewKey = "";
+  var flashKey = "";
+  var soundKey = "";
+  var flashTimer = 0;
+  var audio = null;
+  var soundOn = readSound();
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  function show(el, on) {
+    if (!el) return;
+    if (on) el.removeAttribute("hidden");
+    else el.setAttribute("hidden", "");
+  }
+
+  function param(name) {
+    var match = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
+    return match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "";
+  }
+
+  function normalizeCode(value) {
+    return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  }
+
+  function cleanName(value) {
+    var name = String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ");
+    name = name.replace(/^\s+|\s+$/g, "").slice(0, 16);
+    return name || "Player";
+  }
+
+  function useEmulator() {
+    var host = location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    try {
+      if (param("emu") === "1") sessionStorage.setItem("gn-emu", "1");
+      return sessionStorage.getItem("gn-emu") === "1";
+    } catch (e) {
+      return param("emu") === "1";
+    }
+  }
+  var EMU = useEmulator();
+
+  function baseDir() {
+    return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, "");
+  }
+
+  function joinUrl(roomCode) {
+    return baseDir() + "companions/halls/?room=" + roomCode + (EMU ? "&emu=1" : "");
+  }
+
+  function serverNow() { return Date.now() + offset; }
+  function typeInfo(id) { return (W.typeInfo && W.typeInfo(id)) || { id: id, name: id, color: "#e8b84a", ink: "#2a1e08" }; }
+  function creature(id) { return W.creature ? W.creature(id) : null; }
+  function hallInfo(n) { return (W.hallInfo && W.hallInfo(n)) || { name: "A hall", keeper: "The keeper", typ: "ember", ph: [], line: "", trick: "" }; }
+  function halls() { return (room && room.halls) || {}; }
+
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game"];
+  function screen(id) {
+    for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
+    show(els["tv-change"], id !== "tv-entry");
+    if (id === "tv-entry") setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
+  }
+  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+
+  /* ---------- sound: tiny WebAudio blips, off switch saved on the TV ---------- */
+  function readSound() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; } }
+  function paintSound() {
+    setText(els["tv-sound"], soundOn ? "Sound on" : "Sound off");
+    els["tv-sound"].setAttribute("aria-pressed", soundOn ? "true" : "false");
+  }
+  function toggleSound() {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    paintSound();
+    if (soundOn) tone([660, 990], 90);
+  }
+  function tone(freqs, ms, type, vol) {
+    if (!soundOn) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audio) audio = new Ctx();
+      if (audio.state === "suspended" && audio.resume) audio.resume();
+      var t = audio.currentTime;
+      for (var i = 0; i < freqs.length; i++) {
+        var o = audio.createOscillator();
+        var g = audio.createGain();
+        o.type = type || "triangle";
+        o.frequency.value = freqs[i];
+        var at = t + i * (ms / 1000);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.setValueAtTime(vol || 0.07, at);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + ms / 1000 + 0.05);
+        o.connect(g); g.connect(audio.destination);
+        o.start(at); o.stop(at + ms / 1000 + 0.08);
+      }
+    } catch (e) {}
+  }
+  function stageSound(st) {
+    var k = st && S ? st + ":" + S.a : "";
+    if (!k || k === soundKey) return;
+    var first = !soundKey;
+    soundKey = k;
+    if (first) return;
+    if (st === "catch") tone([520, 780], 70);
+    else if (st === "result") { if (S.result && S.result.ok) tone([660, 830, 990, 1320], 90); else tone([440, 330], 140, "sawtooth", 0.05); }
+    else if (st === "map" || st === "event") tone([392, 523], 90);
+    else if (st === "shop") tone([880, 1175], 70);
+    else if (st === "intro") tone([196, 147, 110], 220, "sawtooth", 0.06);
+    else if (st === "battle") tone([330], 90);
+    else if (st === "clash") tone([150, 120], 110, "square", 0.05);
+    else if (st === "hallwin") tone([523, 659, 784, 1047], 120);
+    else if (st === "victory") tone([523, 659, 784, 1047, 1319, 1568], 130);
+    else if (st === "defeat") tone([392, 330, 262, 196], 220, "sine", 0.06);
+  }
+
+  /* ---------- flash banner for big moments ---------- */
+  function flash(key, text, kind) {
+    if (!key || key === flashKey) return;
+    var first = !flashKey;
+    flashKey = key;
+    if (first) return;
+    var el = els["tv-flash"];
+    el.className = "tv-flash" + (kind ? " is-" + kind : "");
+    el.innerHTML = "<span>" + esc(text) + "</span>";
+    show(el, false);
+    void el.offsetWidth;
+    show(el, true);
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { show(el, false); }, 2300);
+  }
+  function maybeFlash() {
+    if (!S) return;
+    var st = S.stage;
+    if (st === "result" && S.result && S.result.ok && S.result.sh) flash("sh" + S.a, "Shimmering catch!", "shimmer");
+    else if (st === "intro" && S.boss) flash("in" + S.a, hallInfo(S.boss.n).final ? "Final keeper!" : "Keeper!", "boss");
+    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "bloom")) flash("bl" + S.a, "Bloom!", "bloom");
+    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "phase")) flash("ph" + S.a, "Phase shift!", "boss");
+    else if (st === "hallwin") flash("hw" + S.a, "Hall cleared!");
+    else if (st === "victory") flash("v" + S.a, "Victory!");
+    else if (st === "defeat") flash("d" + S.a, "The run ends", "boss");
+    else flashKey = flashKey || "start";
+  }
+  function hasLine(lines, t) {
+    for (var i = 0; i < (lines || []).length; i++) if (lines[i].t === t) return true;
+    return false;
+  }
+
+  /* ---------- players ---------- */
+  function playerRows(players) {
+    var on = halls().on || {};
+    var rows = [];
+    Object.keys(players || {}).forEach(function (pid) {
+      var row = players[pid] || {};
+      rows.push({ pid: pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0, on: on[pid] !== false });
+    });
+    rows.sort(function (a, b) { return (a.joined - b.joined) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+    return rows;
+  }
+  function nameOf(pid) {
+    if (S && S.P && S.P[pid]) return S.P[pid].n;
+    var p = room && room.players && room.players[pid];
+    return p ? cleanName(p.name) : "Someone";
+  }
+  function inputsNow() {
+    var out = {};
+    var all = halls().in || {};
+    if (!S) return out;
+    Object.keys(all).forEach(function (pid) { if (all[pid] && all[pid].a === S.a) out[pid] = all[pid]; });
+    return out;
+  }
+
+  /* ---------- pieces ---------- */
+  function art(id, opts) { return W.art ? '<span class="tv-svg">' + W.art(id, opts || {}) + "</span>" : ""; }
+  function typBadge(typ) {
+    var t = typeInfo(typ);
+    return '<span class="tv-typ" style="background:' + esc(t.color) + ";color:" + esc(t.ink) + '">' + (W.typeIcon ? W.typeIcon(typ) : "") + esc(t.name) + "</span>";
+  }
+  function rarityWord(r) { return r === 2 ? "Rare" : r === 1 ? "Uncommon" : "Common"; }
+  function bar(cur, max, cls) {
+    var pct = max ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0;
+    return '<span class="tv-bar' + (cls ? " " + cls : "") + (pct <= 25 ? " is-low" : "") + '"><span style="width:' + pct + '%"></span></span>';
+  }
+  function fxChips(fx) {
+    var out = "";
+    Object.keys(fx || {}).forEach(function (k) {
+      if (fx[k] > 0 && (E.STATUS_NAME || {})[k]) out += '<span class="tv-fx tv-fx-' + esc(k) + '">' + esc(E.STATUS_NAME[k]) + "</span>";
+    });
+    return out;
+  }
+  function gameName(g) { return g === "rhythm" ? "Rhythm toss: tap the beat" : g === "aim" ? "Aimed toss: lock the lines" : "Timing toss: stop in the gold"; }
+  function optLabel(o) {
+    if (o.k === "patch") return "Wild patch";
+    if (o.k === "event") return "Mystery";
+    return (W.NODES[o.k] || {}).name || o.k;
+  }
+  function optText(o) {
+    if (o.k === "patch") return "Everyone tosses again. Likely " + typeInfo(o.t).name + ".";
+    return (W.NODES[o.k] || {}).text || "";
+  }
+  function intentText(it) {
+    if (!it) return "";
+    var tgt = it.u ? "<b>" + esc(nameOf(it.u)) + "</b>" + (it.u2 ? " and <b>" + esc(nameOf(it.u2)) + "</b>" : "") : "";
+    var hi = it.hi ? " (high tide)" : "";
+    var n = "<b>" + esc(it.n) + "</b>";
+    switch (it.k) {
+      case "swipe": return "Swipe at " + tgt + ": " + n + " damage" + hi;
+      case "sweep": return "Sweep the whole team: " + n + " each" + hi;
+      case "charge": return "Gathering power. Next turn: a <b>huge blast</b>!";
+      case "blast": return "HUGE BLAST: " + n + " to everyone. Guard together!";
+      case "thorns": return "Thorns: " + n + " to all. Strikers get pricked.";
+      case "hex":
+        var st = { ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t];
+        return "Hex " + tgt + ": " + n + " damage and " + esc((E.STATUS_NAME || {})[st] || "a curse");
+      case "mend": return "Mend itself for " + n;
+      case "drain": return "Drain spirit: " + n + " to all";
+      default: return "";
+    }
+  }
+  function route() {
+    if (!S || !S.map) return "";
+    var out = "";
+    S.map.fl.forEach(function (fl, i) {
+      var cls = i < S.map.f ? " is-done" : i === S.map.f ? " is-now" : "";
+      if (fl.h) {
+        var h = hallInfo(fl.h);
+        out += '<li class="tv-rt' + cls + '"><span class="tv-rt-ico is-hall">' + (W.nodeIcon ? W.nodeIcon("hall") : "") + '</span><span class="tv-rt-name">' + esc(h.name) + "</span></li>";
+      } else {
+        var ch = fl.p >= 0 ? fl.o[fl.p] : null;
+        out += '<li class="tv-rt' + cls + '"><span class="tv-rt-ico">' + (ch && W.nodeIcon ? W.nodeIcon(ch.k) : '<span class="tv-rt-q">?</span>') + '</span><span class="tv-rt-name">' + (ch ? esc(optLabel(ch)) : "") + "</span></li>";
+      }
+    });
+    return '<ol class="tv-route">' + out + "</ol>";
+  }
+  function nextHall() {
+    if (!S || !S.map) return null;
+    for (var i = S.map.f; i < S.map.fl.length; i++) if (S.map.fl[i].h) return hallInfo(S.map.fl[i].h);
+    return null;
+  }
+  function voters(idx, kind) {
+    var ins = inputsNow();
+    var names = [];
+    Object.keys(ins).forEach(function (pid) { if (ins[pid].k === kind && String(ins[pid].v) === String(idx)) names.push(nameOf(pid)); });
+    return names;
+  }
+  function readyLine(kind) {
+    var ins = inputsNow();
+    var pres = presentIds();
+    var n = 0;
+    pres.forEach(function (pid) { if (ins[pid] && ins[pid].k === kind) n++; });
+    return '<p class="tv-ready">' + n + " of " + pres.length + " ready</p>";
+  }
+  function presentIds() {
+    var on = halls().on || {};
+    return ((S && S.order) || []).filter(function (pid) { return S.P[pid] && room.players && room.players[pid] && on[pid] !== false; });
+  }
+
+  /* ---------- views ---------- */
+  function viewOpen() {
+    return '<div class="tv-center"><p class="tv-kicker">Run ' + esc(S.runs || 1) + " · " + esc((W.DIFFS[S.cfg.d] || {}).name || "") + "</p>" +
+      '<h1 class="tv-title">Into the wild</h1><p class="tv-lede">Everyone gets two charm tosses to build a team. Each wild creature brings its own little game on your phone.</p></div>';
+  }
+  function viewCatch() {
+    var w = S.wild || {};
+    var info = creature(w.id) || { name: "?", typ: "ember", rarity: 0, blurb: "" };
+    return '<div class="tv-spot is-' + esc(info.typ) + (w.sh ? " is-shimmer" : "") + '">' +
+      '<div class="tv-spot-art"><span class="tv-anim">' + art(w.id, { shimmer: !!w.sh }) + '</span><span class="tv-charm-idle"></span></div>' +
+      '<div class="tv-spot-info"><p class="tv-kicker">' + (w.sh ? "A shimmering creature!" : "A wild creature") + "</p>" +
+      '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + info.rarity + '">' + rarityWord(info.rarity) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
+      '<p class="tv-blurb">' + esc(info.blurb) + "</p>" +
+      '<p class="tv-turn"><b>' + esc(nameOf(S.turn)) + "</b>, toss your charm!</p>" +
+      '<p class="tv-game-word">' + esc(gameName(w.g)) + "</p></div></div>";
+  }
+  function viewResult() {
+    var r = S.result || {};
+    var info = creature(r.id) || { name: "It", typ: "ember", rarity: 0 };
+    var who = nameOf(r.u);
+    var line = r.ok ? who + " caught " + info.name + "!" : r.miss ? who + " missed the moment." : "So close! " + info.name + " slipped away.";
+    return '<div class="tv-spot is-' + esc(info.typ) + (r.sh ? " is-shimmer" : "") + (r.ok ? " is-caught" : " is-miss") + '">' +
+      '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" +
+      (r.miss ? "" : '<span class="tv-charm-fly"></span>') + (r.ok && r.sh ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
+      '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? "Caught" : "Slipped away") + "</p>" +
+      '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) +
+      '<p class="tv-turn">' + esc(line) + "</p>" +
+      (r.q != null && !r.miss ? '<p class="tv-small-line">Toss quality ' + esc(r.q) + (r.x && W.ITEMS[r.x] ? " · used a " + esc(W.ITEMS[r.x].name) : "") + "</p>" : "") +
+      (r.lines || []).map(function (l) { return '<p class="tv-small-line">' + esc(l) + "</p>"; }).join("") + "</div></div>";
+  }
+  function viewMap() {
+    var fl = S.map.fl[S.map.f];
+    var nh = nextHall();
+    var html = route() + '<p class="tv-map-lede">Vote on your phones: where next?' + (nh ? " Then <b>" + esc(nh.name) + "</b> (" + esc(typeInfo(nh.typ).name) + ")." : "") + "</p><div class=\"tv-opts\">";
+    fl.o.forEach(function (o, i) {
+      var v = voters(i, "vote");
+      html += '<div class="tv-opt"><span class="tv-opt-ico">' + (W.nodeIcon ? W.nodeIcon(o.k) : "") + "</span>" +
+        '<p class="tv-opt-name">' + esc(optLabel(o)) + "</p>" + (o.k === "patch" ? typBadge(o.t) : "") + '<p class="tv-opt-text">' + esc(optText(o)) + "</p>" +
+        '<p class="tv-opt-votes">' + esc(v.join(", ")) + "</p></div>";
+    });
+    return html + "</div>";
+  }
+  function viewNode() {
+    var n = S.node || {};
+    var title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "The trader" : n.k === "event" ? "Mystery" : "On the trail";
+    return '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon(n.k || "event") : "") + "</span>" +
+      '<h1 class="tv-title">' + esc(title) + "</h1>" + (n.lines || []).map(function (l) { return '<p class="tv-lede tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
+  }
+  function viewShop() {
+    var html = route() + '<p class="tv-map-lede">The trader\'s cart. Everyone picks one thing on their phone, or skips.</p><div class="tv-opts">';
+    ((S.node && S.node.items) || []).forEach(function (k) {
+      var it = W.ITEMS[k] || { name: k, price: 0, text: "" };
+      html += '<div class="tv-opt"><p class="tv-opt-name">' + esc(it.name) + '</p><p class="tv-price">' + esc(it.price) + ' coins</p><p class="tv-opt-text">' + esc(it.text) + "</p>" +
+        '<p class="tv-opt-votes">' + esc(voters(k, "buy").join(", ")) + "</p></div>";
+    });
+    return html + "</div>" + readyLine("buy");
+  }
+  function viewEvent() {
+    var ev = null;
+    (W.EVENTS || []).forEach(function (e) { if (S.node && e.id === S.node.e) ev = e; });
+    ev = ev || { title: "Something odd", text: "", opts: ["Yes", "No"] };
+    var html = '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("event") : "") + '</span><h1 class="tv-title">' + esc(ev.title) + '</h1><p class="tv-lede">' + esc(ev.text) + '</p></div><div class="tv-opts">';
+    ev.opts.forEach(function (o, i) {
+      html += '<div class="tv-opt"><p class="tv-opt-name">' + esc(o) + '</p><p class="tv-opt-votes">' + esc(voters(i, "vote").join(", ")) + "</p></div>";
+    });
+    return html + "</div>";
+  }
+  function keeperPanel(withIntent, hit) {
+    var b = S.boss;
+    var hall = hallInfo(b.n);
+    var phases = (hall.ph || []).length + 1;
+    var pips = "";
+    for (var i = 0; i < phases; i++) pips += '<span class="tv-pip' + (i <= b.ph ? " on" : "") + '"></span>';
+    var sp = "";
+    for (var j = 0; j < 6; j++) sp += '<span class="tv-sp' + (j < (S.spirit || 0) ? " on" : "") + '"></span>';
+    var it = b.intent;
+    var big = it && (it.k === "blast" || it.k === "charge");
+    var dm = "";
+    if (hit && S.clash && S.clash.hits) {
+      S.clash.hits.forEach(function (h, k) {
+        dm += '<span class="tv-dmg' + (h.crit ? " is-crit" : h.eff > 0 ? " is-eff" : "") + '" style="left:' + (10 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18) + "s;animation-delay:" + (k * 0.18) + 's">' + esc(h.d) + "</span>";
+      });
+    }
+    return '<div class="tv-keeper' + (hit && S.clash && S.clash.dmg > 0 ? " is-hit" : "") + ' tv-clash-top">' +
+      '<div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") + (it && it.k === "charge" && withIntent ? '<span class="tv-charge"></span>' : "") + "</div>" +
+      (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") +
+      '<div class="tv-keeper-info"><p class="tv-kicker">' + esc(hall.name) + (hall.final ? " · the final keeper" : "") + "</p>" +
+      '<p class="tv-keeper-name">' + esc(b.name) + "</p>" +
+      '<p class="tv-keeper-tags">' + typBadge(b.typ) + '<span class="tv-pips">' + pips + "</span>" + fxChips(b.fx) + "</p>" +
+      bar(b.hp, b.mx, "tv-boss-bar") + '<p class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + "</p>" +
+      '<p class="tv-spirit"><span>Team spirit</span>' + sp + "</p></div></div>" +
+      (withIntent && it ? '<div class="tv-intent' + (big ? " is-big" : "") + '"><span class="tv-intent-k">Next move</span><span class="tv-intent-t">' + intentText(it) + "</span></div>" : "");
+  }
+  function viewIntro() {
+    var b = S.boss;
+    var hall = hallInfo(b.n);
+    return '<div class="tv-intro"><div class="tv-intro-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") + "</div>" +
+      '<div><p class="tv-kicker">' + esc(hall.name) + (hall.final ? " · the final keeper" : "") + '</p><p class="tv-big-name">' + esc(b.name) + "</p>" + typBadge(b.typ) +
+      '<p class="tv-blurb">' + esc(hall.line) + '</p><p class="tv-trick">' + esc(hall.trick) + "</p></div></div>";
+  }
+  function viewBattle() { return keeperPanel(true, false) + readyLine("act"); }
+  function viewClash() {
+    var c = S.clash || { lines: [] };
+    return keeperPanel(false, true) + '<ul class="tv-log">' + (c.lines || []).slice(0, 8).map(function (l, i) {
+      return '<li class="tv-ln tv-ln-' + esc(l.t) + '" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' + esc(l.txt) + "</li>";
+    }).join("") + "</ul>";
+  }
+  function viewHallwin() {
+    var hw = S.hw || { lines: [] };
+    return '<div class="tv-center tv-win"><span class="tv-node-big">' + (W.keeperArt && hw.n ? W.keeperArt(hw.n, hallInfo(hw.n).typ, { still: true }) : "") + "</span>" +
+      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "The keeper") + " steps aside!</h1>" +
+      '<p class="tv-lede">+' + esc(hw.coins || 0) + " coins each. Resting creatures wake up.</p>" +
+      (hw.lines || []).slice(0, 5).map(function (l) { return '<p class="tv-small-line tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
+  }
+  function starOf(p) {
+    var best = null;
+    (p.team || []).forEach(function (c) { if (!best || c.lv > best.lv || (c.lv === best.lv && c.mx > best.mx)) best = c; });
+    return best;
+  }
+  function viewOver() {
+    var won = S.stage === "victory";
+    var rc = S.recap || { awards: [] };
+    var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
+    var html = '<div class="tv-center' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (won ? "The Wild Crown" : "Not this time") + "</p>" +
+      '<h1 class="tv-title">' + (won ? "The halls are yours!" : "The keeper stands") + "</h1>" +
+      '<p class="tv-lede">' + esc(rc.halls) + " hall" + (rc.halls === 1 ? "" : "s") + " cleared · " + esc(rc.turns) + " turns · " + mins + " min · bestiary " + esc(rc.caught) + " caught</p></div>";
+    if (rc.awards && rc.awards.length) {
+      html += '<div class="tv-awards">' + rc.awards.map(function (a) {
+        return '<div class="tv-award"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n">' + esc(nameOf(a.u)) + '</p><p class="tv-award-s">' + esc(a.text) + "</p></div>";
+      }).join("") + "</div>";
+    }
+    var stars = "";
+    (S.order || []).forEach(function (pid) {
+      var p = S.P[pid];
+      var c = p && starOf(p);
+      if (!c) return;
+      var info = creature(c.id) || { name: c.id };
+      stars += '<div class="tv-star">' + art(c.id, { bloom: !!c.bl, shimmer: !!c.sh }) + '<p class="tv-star-p">' + esc(p.n) + '</p><p class="tv-star-c">' + esc(info.name) + " · Lv " + esc(c.lv) + "</p></div>";
+    });
+    if (stars) html += '<div class="tv-stars">' + stars + "</div>";
+    var cfg = halls().cfg || {};
+    var d = cfg.d || S.cfg.d || "standard";
+    var l = (cfg.l || S.cfg.l) === 4 ? 4 : 6;
+    html += '<div class="tv-center"><div class="tv-cfg"><div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>' +
+      ["cozy", "standard", "wild"].map(function (k) { return '<button type="button" class="tv-seg tv-focus' + (d === k ? " is-on" : "") + '" data-cfg="d:' + k + '">' + esc((W.DIFFS[k] || {}).name || k) + "</button>"; }).join("") +
+      '<span class="tv-cfg-label" style="margin-left:1.5rem">Length</span>' +
+      '<button type="button" class="tv-seg tv-focus' + (l === 4 ? " is-on" : "") + '" data-cfg="l:4">Quick</button><button type="button" class="tv-seg tv-focus' + (l === 6 ? " is-on" : "") + '" data-cfg="l:6">Full</button></div></div>' +
+      '<button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-again">Play again</button><p class="tv-start-note" id="tv-again-note"></p></div>';
+    return html;
+  }
+
+  function metaLine() {
+    if (!S) return "";
+    var diff = (W.DIFFS[S.cfg.d] || {}).name || "";
+    var total = S.cfg.l || 6;
+    var st = S.stage;
+    if (st === "open" || st === "catch" || st === "result") return (S.cq && S.cq.k === "patch" ? "Wild patch" : "Catching") + " · " + diff;
+    if (st === "victory" || st === "defeat") return "Run over · " + diff;
+    var hallNo = Math.min(total, (S.win || 0) + 1);
+    return "Hall " + hallNo + " of " + total + " · " + diff;
+  }
+
+  function sideHtml() {
+    var ins = inputsNow();
+    var on = halls().on || {};
+    var it = S.boss && S.stage === "battle" ? S.boss.intent : null;
+    return (S.order || []).map(function (pid) {
+      var p = S.P[pid];
+      if (!p) return "";
+      var gone = !(room.players && room.players[pid]);
+      var away = gone || on[pid] === false;
+      var turn = S.stage === "catch" && S.turn === pid;
+      var tgt = it && (it.u === pid || it.u2 === pid);
+      var tick = ins[pid] && (S.stage === "battle" || S.stage === "map" || S.stage === "event" || S.stage === "shop");
+      var team = (p.team || []).map(function (c) {
+        return '<span class="tv-mini' + (c.hp <= 0 ? " is-down" : "") + '">' + (W.art ? W.art(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) : "") +
+          '<span class="tv-mini-lv">' + esc(c.lv) + "</span>" + bar(c.hp, c.mx, "tv-mini-bar") + "</span>";
+      }).join("");
+      return '<li class="tv-score' + (turn ? " is-turn" : "") + (tgt ? " is-target" : "") + (away ? " is-away" : "") + '">' +
+        '<p class="tv-score-top"><span class="tv-coins">' + esc(p.c) + "c</span>" + esc(p.n) +
+        (pid === room.hostId ? '<span class="tv-host-tag">host</span>' : "") + (away ? '<span class="tv-away">away</span>' : "") + (tick ? '<span class="tv-tick">ready</span>' : "") + "</p>" +
+        '<p class="tv-team">' + (team || '<span class="tv-small-line">No creatures yet</span>') + "</p></li>";
+    }).join("");
+  }
+
+  function paintClock() {
+    var el = els["tv-clock"];
+    var ends = S && typeof S.endsAt === "number" ? S.endsAt : 0;
+    if (!S || !TIMED[S.stage] || !ends) { show(el, false); return; }
+    var left = ends - serverNow();
+    show(el, true);
+    setText(el, left <= 0 ? "!" : String(Math.max(0, Math.ceil(left / 1000))));
+    el.className = "tv-clock" + (left <= 3000 ? " is-urgent" : "");
+  }
+  function startClock() { if (!clockTimer) clockTimer = setInterval(paintClock, 200); }
+
+  function parseState() {
+    var raw = halls().s;
+    if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
+    if (raw === sRaw) return;
+    try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+    if (S && (typeof S.stage !== "string" || !S.cfg || !S.P)) { S = null; sRaw = ""; }
+  }
+
+  function cfgNow() {
+    var cfg = halls().cfg || {};
+    return { d: cfg.d === "cozy" || cfg.d === "wild" ? cfg.d : "standard", l: cfg.l === 4 ? 4 : 6 };
+  }
+  function paintCfg(scope) {
+    var cfg = cfgNow();
+    var btns = scope.querySelectorAll("[data-cfg]");
+    for (var i = 0; i < btns.length; i++) {
+      var v = btns[i].getAttribute("data-cfg");
+      var on = v === "d:" + cfg.d || v === "l:" + cfg.l;
+      btns[i].className = "tv-seg tv-focus" + (on ? " is-on" : "");
+    }
+  }
+  function writeCfg(v) {
+    if (!roomRef) return;
+    var cfg = cfgNow();
+    var parts = String(v).split(":");
+    if (parts[0] === "d") cfg.d = parts[1];
+    if (parts[0] === "l") cfg.l = parseInt(parts[1], 10) === 4 ? 4 : 6;
+    roomRef.child("halls/cfg").set(cfg).catch(function () {});
+    tone([700], 50);
+  }
+  function wireCfg(scope) {
+    scope.addEventListener("click", function (ev) {
+      var t = ev.target;
+      while (t && t !== scope && !(t.getAttribute && t.getAttribute("data-cfg"))) t = t.parentNode;
+      if (t && t !== scope && t.getAttribute) writeCfg(t.getAttribute("data-cfg"));
+    });
+  }
+
+  function render() {
+    if (!room) return;
+    var h = halls();
+    parseState();
+    var players = playerRows(room.players);
+    setText(els["tv-room"], "Room " + code);
+    setText(els["tv-join-small"], "Join with code " + code);
+    var stage = S ? S.stage : (h.stage || "lobby");
+
+    if (stage === "lobby" || !S) {
+      screen("tv-lobby");
+      setText(els["tv-code-big"], code);
+      var url = joinUrl(code);
+      setText(els["tv-link"], "Or open " + baseDir().replace(/^https?:\/\//, "").replace(/\/$/, "") + " and tap Join.");
+      drawQr(url);
+      setText(els["tv-count"], players.length ? players.length + " player" + (players.length === 1 ? "" : "s") + " in" : "Waiting for players");
+      els["tv-chips"].innerHTML = players.map(function (row) {
+        var host = row.pid === room.hostId;
+        return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
+      }).join("");
+      paintCfg(els["tv-lobby"]);
+      els["tv-dexline"].innerHTML = '<p class="tv-small-line">' + esc((W.CREATURES || []).length) + " creatures to find · 5 types · 6 halls</p>";
+      paintStart(players, els["tv-start"], els["tv-start-note"]);
+      return;
+    }
+
+    screen("tv-game");
+    stageSound(stage);
+    maybeFlash();
+    setText(els["tv-meta"], metaLine());
+    setText(els["tv-side-kicker"], S.stage === "battle" || S.stage === "clash" ? "The team · spirit " + (S.spirit || 0) : "The team");
+    var side = sideHtml();
+    if (els["tv-scores"].innerHTML !== side) els["tv-scores"].innerHTML = side;
+    paintClock();
+
+    var html = "";
+    try {
+      if (stage === "open") html = viewOpen();
+      else if (stage === "catch") html = viewCatch();
+      else if (stage === "result") html = viewResult();
+      else if (stage === "map") html = viewMap();
+      else if (stage === "node") html = viewNode();
+      else if (stage === "shop") html = viewShop();
+      else if (stage === "event") html = viewEvent();
+      else if (stage === "intro") html = viewIntro();
+      else if (stage === "battle") html = viewBattle();
+      else if (stage === "clash") html = viewClash();
+      else if (stage === "hallwin") html = viewHallwin();
+      else if (stage === "victory" || stage === "defeat") html = viewOver();
+    } catch (e) {
+      html = '<div class="tv-center"><p class="tv-lede">Loading…</p></div>';
+    }
+    var key = stage + ":" + S.a;
+    var view = els["tv-view"];
+    if (key !== viewKey) {
+      viewKey = key;
+      view.style.webkitAnimation = "none"; view.style.animation = "none";
+      void view.offsetWidth;
+      view.style.webkitAnimation = ""; view.style.animation = "";
+    }
+    if (html !== viewHtml) {
+      var hadFocus = document.activeElement && view.contains(document.activeElement) ? document.activeElement.getAttribute("data-cfg") || document.activeElement.id : "";
+      viewHtml = html;
+      view.innerHTML = html;
+      if (hadFocus) {
+        var back = view.querySelector('[data-cfg="' + hadFocus + '"]') || $(hadFocus);
+        if (back) try { back.focus(); } catch (e) {}
+      }
+    }
+    var again = $("tv-again");
+    if (again) {
+      if (!again.getAttribute("data-wired")) {
+        again.setAttribute("data-wired", "1");
+        again.addEventListener("click", askStart);
+        wireCfg(view.querySelector(".tv-cfg"));
+      }
+      paintStart(players, again, $("tv-again-note"));
+    }
+  }
+
+  function paintStart(players, btn, note) {
+    var h = halls();
+    var hostIn = !!(room && room.hostId && room.players && room.players[room.hostId]);
+    var pending = startAsked && h.start && h.start >= startAsked - 5000 && (!S || !(S.sk >= h.start));
+    var text = "";
+    if (!players.length) text = "Waiting for players to join";
+    else if (!hostIn) text = "Waiting for a host";
+    else if (pending) text = "Starting on the host's phone…";
+    btn.disabled = !players.length || !hostIn || !!pending;
+    if (note) setText(note, text);
+    if (btn.disabled && document.activeElement === btn) { try { btn.blur(); } catch (e) {} }
+    var active = document.activeElement;
+    if (!btn.disabled && (!active || active === document.body)) { try { btn.focus(); } catch (e2) {} }
+  }
+
+  function askStart() {
+    if (!roomRef || !room) return;
+    startAsked = serverNow();
+    tone([523, 784], 80);
+    roomRef.child("halls/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
+      startAsked = 0;
+      var note = $("tv-again-note") || els["tv-start-note"];
+      setText(note, "Couldn't start. Try again.");
+    });
+    render();
+  }
+
+  function drawQr(text) {
+    var canvas = els["tv-qr"];
+    if (!canvas || typeof window.qrcode !== "function") return;
+    if (qrFor === text + "|" + canvas.clientWidth) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var count = qr.getModuleCount();
+    var quiet = 4;
+    var total = count + quiet * 2;
+    var css = canvas.clientWidth || 480;
+    var ratio = window.devicePixelRatio || 1;
+    var cell = Math.max(2, Math.floor((css * ratio) / total));
+    var size = cell * total;
+    canvas.width = size;
+    canvas.height = size;
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#000000";
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+      }
+    }
+    canvas.setAttribute("data-url", text);
+    qrFor = text + "|" + canvas.clientWidth;
+  }
+
+  function randomCode() {
+    var out = "";
+    for (var i = 0; i < 4; i++) out += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length));
+    return out;
+  }
+
+  function savedRoom() {
+    try { return normalizeCode(localStorage.getItem(ROOM_KEY)); } catch (e) { return ""; }
+  }
+
+  function saveRoom(value) {
+    try { localStorage.setItem(ROOM_KEY, value); } catch (e) {}
+  }
+
+  function createRoom(tries) {
+    if (creating && !tries) return;
+    creating = true;
+    tries = tries || 0;
+    if (tries > 8) {
+      creating = false;
+      message("Couldn't open a room. Check the TV's internet, then reload.");
+      return;
+    }
+    message("Opening a room…");
+    var next = randomCode();
+    db.ref("rooms/" + next).transaction(function (current) {
+      if (current !== null) return undefined;
+      return {
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        tvId: uid,
+        phase: "locked",
+        round: 1,
+        game: "halls",
+        halls: { stage: "lobby" }
+      };
+    }, function (error, committed) {
+      if (error || !committed) {
+        createRoom(tries + 1);
+        return;
+      }
+      creating = false;
+      saveRoom(next);
+      watch(next);
+    }, false);
+  }
+
+  function openRoom() {
+    var last = savedRoom();
+    if (last.length !== 4) {
+      createRoom(0);
+      return;
+    }
+    message("Opening a room…");
+    db.ref("rooms/" + last).once("value", function (snap) {
+      var data = snap.val();
+      var alive = data && data.tvId === uid && data.game === "halls" &&
+        !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS);
+      if (alive) watch(last);
+      else createRoom(0);
+    }, function () {
+      createRoom(0);
+    });
+  }
+
+  function leave() {
+    if (roomRef) roomRef.off();
+    roomRef = null;
+    room = null;
+    code = "";
+    qrFor = "";
+    setText(els["tv-room"], "");
+    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
+    screen("tv-entry");
+    els["tv-code"].value = "";
+  }
+
+  function watch(next) {
+    if (roomRef) roomRef.off();
+    code = next;
+    room = null;
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + (EMU ? "&emu=1" : "")); } catch (e) {}
+    message("Finding room " + code + "…");
+    roomRef = db.ref("rooms/" + code);
+    roomRef.on("value", function (snap) {
+      if (!snap.exists()) {
+        room = null;
+        message("No room " + code + ". Press Change room to open a new one.");
+        return;
+      }
+      var data = snap.val() || {};
+      if (typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) {
+        message("Room " + code + " has expired. Press Change room to open a new one.");
+        return;
+      }
+      if (data.game !== "halls") {
+        message("Room " + code + " isn't a Wild Halls room.");
+        return;
+      }
+      room = data;
+      render();
+    }, function () {
+      message("Lost the connection. Check the TV's internet.");
+    });
+  }
+
+  function focusables() {
+    var list = document.querySelectorAll(".tv-focus");
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if ((el.offsetWidth || el.offsetHeight) && !el.disabled) out.push(el);
+    }
+    return out;
+  }
+
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    var back = key === "ArrowUp" || key === "ArrowLeft" || kc === 37 || kc === 38;
+    var fwd = key === "ArrowDown" || key === "ArrowRight" || kc === 39 || kc === 40;
+    if (!back && !fwd) return;
+    var active = document.activeElement;
+    if (active && active.tagName === "INPUT" && (kc === 37 || kc === 39) && active.value) return;
+    var list = focusables();
+    if (!list.length) return;
+    var at = list.indexOf(active);
+    var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
+    list[next].focus();
+    event.preventDefault();
+  });
+
+  els["tv-code"].addEventListener("input", function () {
+    var next = normalizeCode(els["tv-code"].value);
+    if (els["tv-code"].value !== next) els["tv-code"].value = next;
+  });
+
+  els["tv-form"].addEventListener("submit", function (event) {
+    event.preventDefault();
+    var next = normalizeCode(els["tv-code"].value);
+    if (next.length !== 4) {
+      els["tv-code"].focus();
+      return;
+    }
+    try { els["tv-code"].blur(); } catch (e) {}
+    watch(next);
+  });
+
+  els["tv-change"].addEventListener("click", leave);
+  els["tv-new"].addEventListener("click", function () { createRoom(0); });
+  els["tv-start"].addEventListener("click", askStart);
+  els["tv-sound"].addEventListener("click", toggleSound);
+  wireCfg(els["tv-lobby"]);
+
+  els["tv-full"].addEventListener("click", function () {
+    var root = document.documentElement;
+    var doc = document;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) doc.exitFullscreen();
+      else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      return;
+    }
+    try {
+      if (root.requestFullscreen) root.requestFullscreen();
+      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+    } catch (e) {}
+  });
+
+  function keepAwake() {
+    try {
+      if (!navigator.wakeLock || !navigator.wakeLock.request || wakeLock) return;
+      navigator.wakeLock.request("screen").then(function (lock) {
+        wakeLock = lock;
+        lock.addEventListener("release", function () { wakeLock = null; });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") keepAwake();
+  });
+
+  window.addEventListener("resize", function () {
+    qrFor = "";
+    if (room) render();
+  });
+
+  function boot() {
+    if (!window.firebase) {
+      message("Couldn't load. Check the TV's internet, then reload.");
+      return;
+    }
+    var app = firebase.initializeApp(CONFIG);
+    var auth = firebase.auth(app);
+    db = firebase.database(app);
+    if (EMU) {
+      auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true });
+      db.useEmulator("127.0.0.1", 9000);
+    }
+    db.ref(".info/serverTimeOffset").on("value", function (snap) {
+      var value = snap.val();
+      offset = typeof value === "number" ? value : 0;
+    });
+    keepAwake();
+    paintSound();
+    startClock();
+    var first = normalizeCode(param("room") || param("code"));
+    message(first.length === 4 ? "Connecting…" : "Opening a room…");
+    var started = false;
+    auth.onAuthStateChanged(function (user) {
+      if (!user || started) return;
+      started = true;
+      uid = user.uid;
+      if (first.length === 4) watch(first);
+      else openRoom();
+    });
+    auth.signInAnonymously().catch(function () {
+      if (!started) message("Couldn't connect. Check the TV's internet, then reload.");
+    });
+  }
+
+  boot();
+})();

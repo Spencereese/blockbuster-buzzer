@@ -51,6 +51,10 @@ Everyone still opens the app as a guest. The round icon by the gear on the home 
 
 Stats are stored on the phone first, then copied to the Firebase account when the phone is online. Google and Apple both link the guest account. Apple stays switched off until `APPLE_SIGNIN_ENABLED` in `auth.js` is `true`.
 
+## Wild Halls
+
+A co-op party game for 2 to 6 players. On the TV\'s browser, open `halls.html`. It opens a room with a code and a QR code. Phones join; the first one in hosts and also plays (if the host drops, another phone takes over). Catch 40 original creatures with phone minigames, vote on a branching route, and beat up to six hall keepers. The host phone runs the game engine (`companions/halls/engine.js`) and writes one state blob; the TV and other phones only show it. Creature art is drawn in code (`companions/halls/art.js`).
+
 ## Shipping an update
 
 Installed phones keep a cached copy. On every release:

@@ -10,7 +10,7 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", or "bird" (otherwise the card shows mark text).
+      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", or "hall" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
       Set menu: false to keep a companion off the home list. Its route,
       theme, and feedback id still work.
@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.13.0",
+  version: "2.13.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -176,6 +176,57 @@ window.HUB = {
           "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
           "Add your own questions under My questions. They stay on the host's phone.",
           "A room expires 12 hours after it was opened."
+        ]
+      }
+    },
+
+    {
+      id: "halls",
+      title: "Wild Halls",
+      blurb: "Catch creatures, pick a route, and beat the keepers together.",
+      href: "companions/halls/index.html",
+      mark: "Hall",
+      icon: "hall",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#141810",
+        bgGlow: "#3d5a28",
+        bgDeep: "#0c0e0a",
+        surface: "#1e2618",
+        surface2: "#161c12",
+        ink: "#f4efe2",
+        inkDim: "#c4bba6",
+        accent: "#e8b84a",
+        accentHi: "#ffe18a",
+        accentInk: "#2a1e08",
+        line: "rgba(232, 184, 74, 0.55)",
+        danger: "#e04a3a",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(12, 14, 10, 0.94)",
+        barInk: "#e8b84a",
+        glow: "rgba(232, 184, 74, 0.35)",
+        markFrom: "#e8b84a",
+        markTo: "#3d5a28",
+        markInk: "#2a1e08",
+        title: "#efe4c8",
+        focus: "#ffe18a",
+        hot: "#ffe18a",
+        overBg: "#5a1820",
+        overInk: "#f4efe2",
+        bannerBg: "rgba(20, 24, 16, 0.92)",
+        themeColor: "#141810",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #3d5a28 0%, #1e2618 55%, #141810 100%)"
+      },
+      rules: {
+        summary: [
+          "On the TV's web browser, open Game Night's halls.html. It opens a room with a code and a QR code.",
+          "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts and plays too. Pick Cozy, Standard, or Wild, and a Quick or Full run, then press Start.",
+          "Toss charms to catch creatures. Each wild creature brings a short game on your phone: stop the meter, tap the beat, or lock onto the target. Berries and gilded charms help.",
+          "Vote on the route: wild patches, rest groves, the trader, or a mystery. Then face each hall's keeper. Watch the keeper's next move on the TV.",
+          "On your turn, pick a creature, then Strike, use its signature move, Guard, Cheer, or use an item. Creatures level up and bloom at level 4. Ember beats Bramble, Bramble beats Brine, Brine beats Ember; Glimmer and Gloam beat each other.",
+          "Beat the final keeper to win. If every creature is down, the run ends. A room expires 12 hours after it was opened."
         ]
       }
     },

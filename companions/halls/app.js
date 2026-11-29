@@ -1,0 +1,1094 @@
+/* Wild Halls: host and player phones.
+   rooms/{CODE} with game: "halls". The game itself lives in one JSON string,
+   halls/s, written only by the host phone, which runs engine.js. Everyone
+   else (the TV and the other phones) just renders it.
+
+   rooms/{CODE}/halls
+     s        host: the whole game state (see engine.js)
+     stage    host: mirror of s.stage (rules use it for host handoff)
+     a        host: current input window; inputs must match it
+     turn     host: whose toss it is (rules check it)
+     endsAt   host: when the current window closes (server time)
+     hb       host: heartbeat (server time), every few seconds
+     start    TV or host: server time Start was pressed
+     cfg      TV or host: { d: cozy|standard|wild, l: 4|6 }
+     in/{uid} that player only: { a, k, v, s, q, x } toss, vote, buy or act
+     on/{uid} that player only: true while connected
+
+   tvId is the TV that opened the room. hostId is the first phone in, or
+   whoever taps I'm hosting in the lobby. If the host's phone disconnects or
+   stops its heartbeat mid-run, the earliest-joined phone that is still here
+   takes over and the run carries on from the saved state. */
+import { db, auth, ensureUser, onUser, displayName, cleanName as authClean, EMULATOR } from "../../auth.js";
+import {
+  ref,
+  get,
+  set,
+  update,
+  remove,
+  onValue,
+  onDisconnect,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const W = window.WILD_HALLS || {};
+const E = window.WILD_HALLS_ENGINE || {};
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const PLAYER_KEY = "gn-player-halls";
+const SOUND_KEY = "gn-halls-sound";
+
+const $ = (id) => document.getElementById(id);
+const els = {};
+[
+  "connect", "error", "gate", "join-form", "join-code", "join-name", "join-host", "join-submit",
+  "play", "code-label", "room-code", "hint", "meta", "me-bar", "clock", "view", "dex", "dex-toggle",
+  "sound-toggle", "leave"
+].forEach((id) => { els[id] = $(id); });
+
+let uid = "";
+let role = "";
+let code = "";
+let myName = "";
+let room = null;
+let S = null;
+let sRaw = "";
+let unwatch = null;
+let unConnected = null;
+let serverOffset = 0;
+let offsetKnown = false;
+let offsetResolve = null;
+const offsetReady = new Promise((resolve) => { offsetResolve = resolve; });
+let viewKey = "";
+let cleanup = null;
+let busy = false;
+let lastHb = 0;
+let staleSince = 0;
+let sel = -1;
+let tossItem = "";
+let sent = {};
+let dexOpen = false;
+let soundOn = readSound();
+let audio = null;
+
+/* ---------- small helpers ---------- */
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
+function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+function setError(message) { setText(els.error, message || ""); }
+function cleanName(value) { return authClean(value) || "Player"; }
+function rawName(value) { return authClean(value); }
+function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+function serverNow() { return Date.now() + serverOffset; }
+function isExpired(createdAt) { return typeof createdAt === "number" && createdAt < serverNow() - TWELVE_HOURS; }
+function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
+function halls() { return (room && room.halls) || {}; }
+function creature(id) { return W.creature ? W.creature(id) : null; }
+function typeInfo(id) { return W.typeInfo ? W.typeInfo(id) : { id, name: id, color: "#e8b84a", ink: "#2a1e08" }; }
+function fast() { return !!(window.__hallsFast && EMULATOR); }
+function readJson(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+}
+function readSound() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; } }
+function friendlyError(e) {
+  const text = String((e && (e.code || e.message)) || e || "");
+  if (/permission|PERMISSION/i.test(text)) return "That didn't go through. Try again.";
+  return "Something went wrong. Check your connection.";
+}
+function showOnly(id) { ["gate", "play"].forEach((key) => { if (els[key]) els[key].hidden = key !== id; }); }
+function me() { return S && S.P ? S.P[uid] : null; }
+function nameOf(pid) { return (S && S.P && S.P[pid] && S.P[pid].n) || (room && room.players && room.players[pid] && cleanName(room.players[pid].name)) || "Someone"; }
+function myInput() { const v = (halls().in || {})[uid]; return v && S && v.a === S.a ? v : null; }
+
+function playerRows() {
+  const rows = [];
+  const on = halls().on || {};
+  Object.keys((room && room.players) || {}).forEach((pid) => {
+    const row = room.players[pid] || {};
+    rows.push({ pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0, on: on[pid] !== false });
+  });
+  rows.sort((a, b) => (a.joined - b.joined) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return rows;
+}
+
+/* ---------- sound (tiny WebAudio blips; off switch saved on the phone) ---------- */
+function beep(freq, ms, type, vol) {
+  if (!soundOn) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audio) audio = new Ctx();
+    if (audio.state === "suspended") audio.resume();
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.type = type || "sine";
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + ms / 1000 + 0.02);
+  } catch (e) {}
+}
+function chime(ok) {
+  if (ok) { beep(660, 120); setTimeout(() => beep(880, 160), 110); setTimeout(() => beep(1320, 220), 230); }
+  else { beep(330, 160, "triangle"); setTimeout(() => beep(220, 240, "triangle"), 150); }
+}
+function paintSound() {
+  setText(els["sound-toggle"], soundOn ? "Sound on" : "Sound off");
+  els["sound-toggle"].setAttribute("aria-pressed", soundOn ? "true" : "false");
+}
+
+/* ---------- render pieces ---------- */
+function artHtml(id, opts) { return W.art ? `<span class="wh-art">${W.art(id, opts || {})}</span>` : ""; }
+function typBadge(typ) {
+  const t = typeInfo(typ);
+  return `<span class="typ-badge is-${esc(typ)}">${W.typeIcon ? W.typeIcon(typ) : ""}${esc(t.name)}</span>`;
+}
+function rarityWord(r) { return r === 2 ? "Rare" : r === 1 ? "Uncommon" : "Common"; }
+function hpBar(cur, max) {
+  const pct = max ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0;
+  return `<span class="hp${pct <= 25 ? " is-low" : ""}"><span style="width:${pct}%"></span></span>`;
+}
+function fxChips(fx) {
+  const out = [];
+  Object.keys(fx || {}).forEach((k) => { if (fx[k] > 0) out.push(`<span class="fx fx-${esc(k)}">${esc((E.STATUS_NAME || {})[k] || k)}</span>`); });
+  return out.join("");
+}
+function critCard(c, opts) {
+  const info = creature(c.id) || { name: c.id, typ: "ember", move: { name: "", kind: "" } };
+  const down = c.hp <= 0;
+  const o = opts || {};
+  const tag = o.button ? "button" : "div";
+  const attrs = o.button ? ` type="button" data-do="slot:${o.slot}"` : "";
+  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${o.picked ? " is-picked" : ""}"${attrs}>` +
+    artHtml(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) +
+    `<span class="crit-body"><span class="crit-name">${esc(info.name)}${c.bl ? ' <span class="bloom-tag">Bloomed</span>' : ""}${c.sh ? ' <span class="shim-tag">Shimmer</span>' : ""}</span>` +
+    `<span class="crit-sub">${typBadge(info.typ)} <span class="lv">Lv ${c.lv}</span> <span class="stat">Pow ${c.pw}</span> <span class="stat">Spd ${c.sp}</span></span>` +
+    hpBar(c.hp, c.mx) +
+    `<span class="hp-label">${down ? "Resting" : c.hp + " / " + c.mx}${fxChips(c.fx)}</span></span>` +
+    `</${tag}>`;
+}
+function teamHtml(p, opts) {
+  if (!p || !p.team || !p.team.length) return `<p class="fine">No creatures yet.</p>`;
+  return `<div class="roster">` + p.team.map((c, i) => critCard(c, Object.assign({ slot: i, picked: opts && opts.sel === i, button: opts && opts.pick }, {}))).join("") + `</div>`;
+}
+function bagLine(p) {
+  if (!p) return "";
+  const bits = [`<span class="coin">${p.c}</span> coins`];
+  Object.keys(W.ITEMS || {}).forEach((k) => { if (p.bag && p.bag[k] > 0) bits.push(`${esc(W.ITEMS[k].name)} ×${p.bag[k]}`); });
+  return bits.join(" · ");
+}
+
+function routeHtml() {
+  if (!S || !S.map) return "";
+  const out = [];
+  S.map.fl.forEach((fl, i) => {
+    const cls = i < S.map.f ? "done" : i === S.map.f ? "now" : "later";
+    if (fl.h) {
+      const h = W.hallInfo(fl.h);
+      out.push(`<li class="rt-step rt-hall is-${cls}"><span class="rt-ico">${W.nodeIcon("hall")}</span><span>${esc(h.name)}</span></li>`);
+    } else {
+      const chosen = fl.p >= 0 ? fl.o[fl.p] : null;
+      out.push(`<li class="rt-step is-${cls}"><span class="rt-ico">${W.nodeIcon(chosen ? chosen.k : "event")}</span><span>${chosen ? esc(W.NODES[chosen.k].name) : "?"}</span></li>`);
+    }
+  });
+  return `<ol class="route">${out.join("")}</ol>`;
+}
+function nextHall() {
+  if (!S || !S.map) return null;
+  for (let i = S.map.f; i < S.map.fl.length; i++) if (S.map.fl[i].h) return W.hallInfo(S.map.fl[i].h);
+  return null;
+}
+function optLabel(o) {
+  if (o.k === "patch") return "Wild patch: " + typeInfo(o.t).name;
+  if (o.k === "event") return "Mystery";
+  return W.NODES[o.k].name;
+}
+function optText(o) {
+  if (o.k === "patch") return "Everyone tosses at a wild creature, likely " + typeInfo(o.t).name + ".";
+  return W.NODES[o.k].text;
+}
+function intentText(it, b) {
+  if (!it) return "";
+  const who = (u) => (u === uid ? "YOU" : nameOf(u));
+  const tgt = it.u ? who(it.u) + (it.u2 ? " and " + who(it.u2) : "") : "";
+  const hi = it.hi ? " (high tide)" : "";
+  switch (it.k) {
+    case "swipe": return `Swipe at ${tgt}: ${it.n} damage${hi}`;
+    case "sweep": return `Sweep the whole team: ${it.n} each${hi}`;
+    case "charge": return "Gathering power. Next turn: a huge blast!";
+    case "blast": return `HUGE BLAST: ${it.n} to everyone. Guard together!`;
+    case "thorns": return `Thorns: ${it.n} to all, strikers get pricked`;
+    case "hex": return `Hex ${tgt}: ${it.n} damage and ${(E.STATUS_NAME || {})[{ ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t]] || "a curse"}`;
+    case "mend": return `Mend itself for ${it.n}`;
+    case "drain": return `Drain spirit, ${it.n} to all`;
+    default: return "";
+  }
+}
+function keeperCard() {
+  const b = S.boss;
+  if (!b) return "";
+  const hall = W.hallInfo(b.n);
+  const it = b.intent;
+  const aimed = it && (it.u === uid || it.u2 === uid);
+  const phases = (hall.ph || []).length + 1;
+  let pips = "";
+  for (let i = 0; i < phases; i++) pips += `<span class="pip${i <= b.ph ? " on" : ""}"></span>`;
+  return `<div class="boss-card is-${esc(b.typ)}">` +
+    `<div class="boss-top">${W.keeperArt ? `<span class="wh-art boss-art">${W.keeperArt(b.n, b.typ, { still: true })}</span>` : ""}` +
+    `<span class="boss-id"><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)} <span class="pips">${pips}</span>` +
+    hpBar(b.hp, b.mx) + `<span class="hp-label">${b.hp} / ${b.mx}${fxChips(b.fx)}</span></span></div>` +
+    (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" ? " is-big" : ""}">${esc(intentText(it, b))}</p>` : "") +
+    `<p class="spirit">Team spirit <b>${S.spirit || 0}</b> / 6</p></div>`;
+}
+
+/* ---------- views ---------- */
+function lobbyView() {
+  const isHost = role === "host";
+  const h = halls();
+  const cfg = h.cfg || {};
+  const d = cfg.d || "standard";
+  const l = cfg.l === 4 ? 4 : 6;
+  const players = playerRows();
+  const hostRow = room.hostId && room.players && room.players[room.hostId];
+  let html = `<h2 class="section-label">Players</h2><ul class="score-list people">` +
+    (players.map((row) => `<li>${esc(row.name)}${row.pid === room.hostId ? ' <span class="fine">host</span>' : ""}</li>`).join("") || "<li>No players yet</li>") + `</ul>`;
+  html += `<div class="wh-cfg"><p class="section-label">Difficulty</p><div class="seg">` +
+    ["cozy", "standard", "wild"].map((k) => `<button type="button" class="seg-btn${d === k ? " is-on" : ""}" data-do="cfgd:${k}"${isHost ? "" : " disabled"}>${esc(W.DIFFS[k].name)}</button>`).join("") +
+    `</div><p class="section-label">Length</p><div class="seg">` +
+    `<button type="button" class="seg-btn${l === 4 ? " is-on" : ""}" data-do="cfgl:4"${isHost ? "" : " disabled"}>Quick · 4 halls</button>` +
+    `<button type="button" class="seg-btn${l === 6 ? " is-on" : ""}" data-do="cfgl:6"${isHost ? "" : " disabled"}>Full · 6 halls</button></div></div>`;
+  if (isHost) html += `<button type="button" class="btn btn-gold" data-do="start" id="start">Start game</button>`;
+  else html += `<p class="fine">${hostRow ? esc(cleanName(hostRow.name)) + " is hosting. Start comes from the TV or the host's phone." : "No host yet."}</p>` +
+    `<button type="button" class="btn btn-ghost t-claim" data-do="claim" id="claim-host">I'm hosting</button>`;
+  return html;
+}
+
+function catchView(mine) {
+  const w = S.wild || {};
+  const info = creature(w.id) || { name: "?", typ: "ember", rarity: 0, blurb: "" };
+  const p = me();
+  let html = `<div class="crit-hero is-${esc(info.typ)}${w.sh ? " is-shimmer" : ""}">` + artHtml(w.id, { shimmer: !!w.sh }) +
+    `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)} <span class="rar r${info.rarity}">${rarityWord(info.rarity)}</span>` +
+    (w.sh ? ` <span class="shim-tag">Shimmering!</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` +
+    `<p class="fine">${esc(info.blurb)}</p></div>`;
+  if (!mine) {
+    html += `<p class="h-line">${esc(nameOf(S.turn))} is tossing a charm${S.wild ? " (" + gameName(w.g) + ")" : ""}.</p>`;
+    html += `<h2 class="section-label">Your team</h2>` + teamHtml(p);
+    return html;
+  }
+  const bag = (p && p.bag) || {};
+  html += `<div class="items">` +
+    ["berry", "gilded"].map((k) => `<button type="button" class="chip${tossItem === k ? " is-on" : ""}" data-do="titem:${k}"${bag[k] > 0 ? "" : " disabled"}>${esc(W.ITEMS[k].name)} ×${bag[k] || 0}</button>`).join("") +
+    `</div>`;
+  html += `<div class="mini" id="mini"></div>`;
+  return html;
+}
+function gameName(g) { return g === "rhythm" ? "rhythm toss" : g === "aim" ? "aimed toss" : "timing toss"; }
+
+function resultView() {
+  const r = S.result || {};
+  const info = creature(r.id) || { name: "It", typ: "ember" };
+  const mine = r.u === uid;
+  const who = nameOf(r.u);
+  let line;
+  if (r.ok) line = mine ? `Caught! ${info.name} joined your team.` : `${who} caught ${info.name}!`;
+  else if (r.miss) line = mine ? "Time ran out. It wandered off." : `${who} missed the moment.`;
+  else line = mine ? "So close! It slipped away." : `${who} almost had it.`;
+  return `<div class="crit-hero is-${esc(info.typ)} ${r.ok ? "is-caught" : "is-miss"}">` + artHtml(r.id, { shimmer: !!r.sh }) +
+    `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}</div>` +
+    `<p class="h-line big">${esc(line)}</p>` + (r.q != null && !r.miss ? `<p class="fine">Toss quality ${r.q}${r.x ? " · used " + esc(W.ITEMS[r.x].name) : ""}</p>` : "") +
+    (r.lines || []).map((l) => `<p class="fine">${esc(l)}</p>`).join("");
+}
+
+function mapView() {
+  const fl = S.map.fl[S.map.f];
+  const mine = myInput();
+  const nh = nextHall();
+  let html = routeHtml();
+  html += `<p class="h-line">Pick the next stop. Majority wins.${nh ? " Then: " + esc(nh.name) + " (" + esc(typeInfo(nh.typ).name) + ")." : ""}</p><div class="opts">`;
+  fl.o.forEach((o, i) => {
+    const on = mine && mine.k === "vote" && mine.v === String(i);
+    html += `<button type="button" class="opt${on ? " is-on" : ""}" data-do="vote:${i}"><span class="opt-ico">${W.nodeIcon(o.k)}</span>` +
+      `<span class="opt-body"><b>${esc(optLabel(o))}</b><span>${esc(optText(o))}</span></span><span class="opt-n" data-votes="${i}"></span></button>`;
+  });
+  return html + `</div>`;
+}
+function shopView() {
+  const p = me();
+  const mine = myInput();
+  let html = `<p class="h-line">The trader's cart. You have <b>${p ? p.c : 0}</b> coins. Pick one thing, or skip.</p><div class="opts">`;
+  (S.node.items || []).forEach((k) => {
+    const it = W.ITEMS[k];
+    const can = p && p.c >= it.price;
+    const on = mine && mine.v === k;
+    html += `<button type="button" class="opt${on ? " is-on" : ""}" data-do="buy:${k}"${can && !mine ? "" : " disabled"}><span class="opt-body"><b>${esc(it.name)} · ${it.price} coins</b><span>${esc(it.text)}</span></span></button>`;
+  });
+  html += `<button type="button" class="opt${mine && mine.v === "skip" ? " is-on" : ""}" data-do="buy:skip"${mine ? " disabled" : ""}><span class="opt-body"><b>Skip</b><span>Save your coins.</span></span></button>`;
+  return html + `</div>` + (mine ? `<p class="fine">Done. Waiting on the others.</p>` : "");
+}
+function eventView() {
+  const ev = (W.EVENTS || []).find((e) => e.id === S.node.e) || { title: "Something odd", text: "", opts: ["Yes", "No"] };
+  const mine = myInput();
+  let html = `<div class="event-card">${W.nodeIcon("event")}<h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div><div class="opts">`;
+  ev.opts.forEach((o, i) => {
+    const on = mine && mine.v === String(i);
+    html += `<button type="button" class="opt${on ? " is-on" : ""}" data-do="vote:${i}"><span class="opt-body"><b>${esc(o)}</b></span><span class="opt-n" data-votes="${i}"></span></button>`;
+  });
+  return html + `</div>`;
+}
+function nodeView() {
+  const n = S.node || {};
+  const title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "Trader" : n.k === "event" ? "Mystery" : "On the trail";
+  return `<div class="event-card">${W.nodeIcon(n.k || "event")}<h2>${esc(title)}</h2>` +
+    (n.lines || []).map((l) => `<p>${esc(l)}</p>`).join("") + `</div><h2 class="section-label">Your team</h2>` + teamHtml(me());
+}
+function introView() {
+  const b = S.boss;
+  const hall = W.hallInfo(b.n);
+  return `<div class="boss-card is-${esc(b.typ)} intro">${W.keeperArt ? `<span class="wh-art boss-art big">${W.keeperArt(b.n, b.typ, {})}</span>` : ""}` +
+    `<p class="kicker">${esc(hall.name)}${hall.final ? " · the final keeper" : ""}</p><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)}` +
+    `<p>${esc(hall.line)}</p><p class="trick">${esc(hall.trick)}</p></div>`;
+}
+function battleView() {
+  const p = me();
+  const mine = myInput();
+  let html = keeperCard();
+  if (!p) return html + `<p class="h-line">Watching this one. You'll join the next fight.</p>`;
+  const live = E.living ? E.living(p.team) : [];
+  if (sel < 0 || !p.team[sel] || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? live[0] : -1;
+  if (mine) {
+    const c = p.team[parseInt(mine.s, 10)];
+    html += `<p class="h-line">Locked in: ${esc(actName(mine, c))}. Waiting on the others.</p><p class="fine" id="ready"></p>` + teamHtml(p);
+    return html;
+  }
+  if (!live.length) {
+    html += `<p class="h-line">Your creatures are all resting. Cheer the team on${p.bag.seed > 0 ? ", or use a Revive seed" : ""}!</p>`;
+    html += `<div class="acts"><button type="button" class="btn btn-gold" data-do="act:cheer">Cheer</button>` +
+      (p.bag.seed > 0 ? `<button type="button" class="btn btn-ghost" data-do="act:item:seed">Revive seed ×${p.bag.seed}</button>` : "") + `</div>`;
+    html += teamHtml(p, { pick: true, sel });
+    return html;
+  }
+  const c = p.team[sel];
+  html += `<p class="h-line">Pick a creature, then a move.</p><p class="fine" id="ready"></p>`;
+  if (c) {
+    const info = creature(c.id);
+    const bm = W.BLOOM_MOVES[info.typ];
+    const hushed = c.fx && c.fx.hush > 0;
+    const down = c.hp <= 0;
+    html += `<div class="acts">`;
+    if (!down) {
+      const mod = W.typeMod(info.typ, S.boss.typ);
+      html += `<button type="button" class="btn btn-gold act" data-do="act:strike"><b>Strike</b><small>${mod > 1 ? "Super strong vs keeper" : mod < 1 ? "Resisted by keeper" : "Hit with " + info.name}</small></button>`;
+      html += `<button type="button" class="btn btn-gold act" data-do="act:sig"${c.cd > 0 || hushed ? " disabled" : ""}><b>${esc(info.move.name)}</b><small>${c.cd > 0 ? "Ready in " + c.cd : hushed ? "Hushed" : esc(W.MOVE_KINDS[info.move.kind])}</small></button>`;
+      if (c.bl) html += `<button type="button" class="btn btn-bloom act" data-do="act:bloom"${c.bu || hushed ? " disabled" : ""}><b>${esc(bm.name)}</b><small>${c.bu ? "Used this hall" : esc(bm.text)}</small></button>`;
+      html += `<button type="button" class="btn btn-ghost act" data-do="act:guard"><b>Guard</b><small>Half damage. 2+ guards = shield wall</small></button>`;
+      html += `<button type="button" class="btn btn-ghost act" data-do="act:cheer"><b>Cheer</b><small>+1 team spirit: everyone hits harder</small></button>`;
+      if (p.bag.tonic > 0) html += `<button type="button" class="btn btn-ghost act" data-do="act:item:tonic"><b>Tonic ×${p.bag.tonic}</b><small>Heal ${esc(info.name)}</small></button>`;
+    } else if (p.bag.seed > 0) {
+      html += `<button type="button" class="btn btn-gold act" data-do="act:item:seed"><b>Revive seed ×${p.bag.seed}</b><small>Wake ${esc(info.name)} up</small></button>`;
+    }
+    html += `</div>`;
+  }
+  html += teamHtml(p, { pick: true, sel });
+  return html;
+}
+function actName(inp, c) {
+  const info = c ? creature(c.id) : null;
+  const nm = info ? info.name : "";
+  if (inp.v === "sig") return (info ? info.move.name : "Signature") + " with " + nm;
+  if (inp.v === "bloom") return (info ? W.BLOOM_MOVES[info.typ].name : "Bloom move") + " with " + nm;
+  if (inp.v === "item") return (inp.x === "seed" ? "Revive seed" : "Tonic") + " on " + nm;
+  return inp.v.charAt(0).toUpperCase() + inp.v.slice(1) + (nm ? " with " + nm : "");
+}
+function clashView() {
+  const c = S.clash || { lines: [] };
+  return keeperCard() + `<ul class="clash-lines">` + c.lines.map((l) => `<li class="ln ln-${esc(l.t)}${l.u === uid ? " is-me" : ""}">${esc(l.txt)}</li>`).join("") + `</ul>` + teamHtml(me());
+}
+function hallwinView() {
+  const hw = S.hw || { lines: [] };
+  return `<div class="event-card win"><p class="kicker">${esc(hw.hall || "")}</p><h2>${esc(hw.name || "The keeper")} steps aside!</h2>` +
+    `<p>+${hw.coins || 0} coins each. Resting creatures wake up.</p>` + (hw.lines || []).map((l) => `<p class="fine">${esc(l)}</p>`).join("") + `</div>` + teamHtml(me());
+}
+function overView() {
+  const won = S.stage === "victory";
+  const rc = S.recap || { awards: [] };
+  const p = me();
+  let html = `<p class="winner-kicker">${won ? "The Wild Crown" : "Not this time"}</p><p class="winner-name">${won ? "The halls are yours!" : "The keeper stands"}</p>` +
+    `<p class="h-line">${rc.halls} hall${rc.halls === 1 ? "" : "s"} cleared · ${rc.turns} turns · bestiary ${rc.caught} caught, ${rc.seen} seen</p>`;
+  if (rc.awards.length) html += `<div class="awards">` + rc.awards.map((a) => `<div class="award${a.u === uid ? " is-me" : ""}"><b>${esc(a.title)}</b><span>${esc(nameOf(a.u))}</span><small>${esc(a.text)}</small></div>`).join("") + `</div>`;
+  if (p) html += `<p class="fine">You: ${p.st.dmg} damage · ${p.st.guard} guards · ${p.st.cheer} cheers · ${p.st.cat} caught</p>` + teamHtml(p);
+  if (role === "host") html += `<button type="button" class="btn btn-gold" data-do="again" id="again">Play again</button>`;
+  return html;
+}
+
+/* ---------- minigames ---------- */
+function stopMini() { if (cleanup) { try { cleanup(); } catch (e) {} } cleanup = null; }
+function startMini() {
+  const box = $("mini");
+  if (!box || !S || !S.wild) return;
+  const g = S.wild.g || "meter";
+  if (g === "rhythm") return rhythmGame(box);
+  if (g === "aim") return aimGame(box);
+  return meterGame(box);
+}
+function forcedQuality() {
+  const q = window.__hallsQuality;
+  return (EMULATOR && typeof q === "number" && q >= 0 && q <= 100) ? Math.round(q) : null;
+}
+async function sendToss(quality) {
+  if (!S || S.stage !== "catch" || S.turn !== uid || sent["toss:" + S.a]) return;
+  sent["toss:" + S.a] = 1;
+  const f = forcedQuality();
+  const q = Math.max(0, Math.min(100, Math.round(f != null ? f : quality)));
+  const payload = { a: S.a, k: "toss", q };
+  const p = me();
+  if (tossItem && p && p.bag[tossItem] > 0) payload.x = tossItem;
+  try {
+    await set(ref(db, roomPath("halls/in/" + uid)), payload);
+    setError("");
+  } catch (e) {
+    sent["toss:" + S.a] = 0;
+    setError(friendlyError(e));
+  }
+}
+function meterGame(box) {
+  box.innerHTML = `<p class="h-line">Timing toss: tap when the mark is in the gold.</p>` +
+    `<div class="meter-track" aria-hidden="true"><span class="meter-ok"></span><span class="meter-sweet"></span><span class="meter-perfect"></span><span class="meter-puck" id="puck"></span></div>` +
+    `<button type="button" class="btn btn-gold big-btn" id="toss">Toss the charm</button>`;
+  const puck = $("puck");
+  const start = performance.now() - 350;
+  let raf = 0;
+  const pos = (now) => { const t = (now - start) / 1300; return 6 + (1 - Math.abs(((t % 2) - 1))) * 88; };
+  const tick = () => { puck.style.left = pos(performance.now()) + "%"; raf = requestAnimationFrame(tick); };
+  tick();
+  $("toss").addEventListener("click", () => {
+    cancelAnimationFrame(raf);
+    const d = Math.abs(pos(performance.now()) - 50);
+    let q;
+    if (d <= 4) q = 100;
+    else if (d <= 12) q = Math.round(70 + ((12 - d) / 8) * 30);
+    else if (d <= 22) q = Math.round(40 + ((22 - d) / 10) * 29);
+    else q = Math.max(8, Math.round(30 - d));
+    $("toss").disabled = true;
+    beep(q >= 70 ? 880 : 440, 120);
+    sendToss(q);
+  });
+  return () => cancelAnimationFrame(raf);
+}
+function rhythmGame(box) {
+  box.innerHTML = `<p class="h-line">Rhythm toss: after two count-in beats, tap the drum on each of the next four beats.</p>` +
+    `<div class="drum-wrap"><button type="button" class="drum" id="drum" aria-label="Drum"><span class="drum-ring" id="ring"></span><span class="drum-label" id="drum-label">Start</span></button></div>` +
+    `<div class="beats" id="beats"><span></span><span></span><span></span><span></span></div>`;
+  const drum = $("drum");
+  const ring = $("ring");
+  const label = $("drum-label");
+  const beatEls = Array.prototype.slice.call($("beats").children);
+  const GAP = 640;
+  let t0 = 0;
+  let timers = [];
+  let hits = [null, null, null, null];
+  let done = false;
+  function grade(err) { return err <= 60 ? 100 : Math.max(0, Math.round(100 - (err - 60) * 0.5)); }
+  function finish() {
+    if (done) return;
+    done = true;
+    const q = Math.round(hits.reduce((s, h) => s + (h == null ? 0 : h), 0) / 4);
+    label.textContent = q >= 80 ? "Great!" : q >= 50 ? "Nice" : "Oops";
+    sendToss(q);
+  }
+  function begin() {
+    t0 = performance.now() + GAP;
+    label.textContent = "Ready";
+    for (let i = 0; i < 6; i++) {
+      timers.push(setTimeout(() => {
+        ring.className = "drum-ring";
+        void ring.offsetWidth;
+        ring.className = "drum-ring is-pulse" + (i >= 2 ? " is-beat" : "");
+        beep(i >= 2 ? 990 : 660, 70, "square", 0.05);
+        label.textContent = i < 2 ? String(2 - i) : "Tap!";
+      }, GAP + i * GAP));
+    }
+    timers.push(setTimeout(finish, GAP + 6 * GAP + 300));
+  }
+  function onTap(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (done) return;
+    if (!t0) { begin(); return; }
+    const now = performance.now();
+    let best = -1, bestErr = 1e9;
+    for (let i = 0; i < 4; i++) {
+      const at = t0 + (i + 2) * GAP;
+      const err = Math.abs(now - at);
+      if (hits[i] == null && err < bestErr) { best = i; bestErr = err; }
+    }
+    if (best < 0 || bestErr > 320) return;
+    hits[best] = grade(bestErr);
+    beatEls[best].className = hits[best] >= 80 ? "is-great" : hits[best] >= 40 ? "is-ok" : "is-miss";
+    if (hits.every((h) => h != null)) setTimeout(finish, 120);
+  }
+  const evName = window.PointerEvent ? "pointerdown" : "touchstart";
+  drum.addEventListener(evName, onTap);
+  if (evName !== "touchstart") drum.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") onTap(e); });
+  return () => { timers.forEach(clearTimeout); timers = []; };
+}
+function aimGame(box) {
+  const w = S.wild;
+  box.innerHTML = `<p class="h-line" id="aim-line">Aimed toss: tap to lock the line across, then tap again to lock it up and down.</p>` +
+    `<div class="aim" id="aim"><span class="aim-target" id="aim-t">${W.art ? W.art(w.id, { still: true, shimmer: !!w.sh }) : ""}</span>` +
+    `<span class="aim-x" id="aim-x"></span><span class="aim-y" id="aim-y"></span><span class="aim-hit" id="aim-hit" hidden></span></div>`;
+  const field = $("aim");
+  const tEl = $("aim-t"), xEl = $("aim-x"), yEl = $("aim-y");
+  const start = performance.now();
+  let lockX = null, lockY = null, raf = 0, done = false;
+  const tx = w.tx || 50, ty = w.ty || 50;
+  const target = (now) => {
+    const t = (now - start) / 1000;
+    return { x: tx + Math.sin(t * 1.3) * 9, y: ty + Math.cos(t * 0.9) * 6 };
+  };
+  const sweep = (now, period) => { const t = ((now - start) / period) % 2; return 4 + (1 - Math.abs(t - 1)) * 92; };
+  const tick = () => {
+    const now = performance.now();
+    const p = target(now);
+    tEl.style.left = p.x + "%"; tEl.style.top = p.y + "%";
+    if (lockX == null) xEl.style.left = sweep(now, 1100) + "%";
+    else if (lockY == null) yEl.style.top = sweep(now, 1000) + "%";
+    raf = requestAnimationFrame(tick);
+  };
+  yEl.style.display = "none";
+  tick();
+  function tap(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (done) return;
+    const now = performance.now();
+    if (lockX == null) {
+      lockX = sweep(now, 1100);
+      xEl.style.left = lockX + "%";
+      xEl.className = "aim-x is-locked";
+      yEl.style.display = "";
+      beep(700, 60);
+      return;
+    }
+    lockY = sweep(now, 1000);
+    yEl.style.top = lockY + "%";
+    yEl.className = "aim-y is-locked";
+    done = true;
+    cancelAnimationFrame(raf);
+    const p = target(now);
+    const rect = field.getBoundingClientRect();
+    const dx = (lockX - p.x) / 100 * rect.width;
+    const dy = (lockY - p.y) / 100 * rect.height;
+    const dist = Math.sqrt(dx * dx + dy * dy) / Math.max(1, rect.width) * 100;
+    const q = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, dist - 3) * 4.2)));
+    const hit = $("aim-hit");
+    hit.style.left = lockX + "%"; hit.style.top = lockY + "%"; hit.hidden = false;
+    setText($("aim-line"), q >= 80 ? "Bullseye!" : q >= 50 ? "Close!" : "Wide...");
+    beep(q >= 70 ? 990 : 420, 140);
+    sendToss(q);
+  }
+  field.addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", tap);
+  return () => cancelAnimationFrame(raf);
+}
+
+/* ---------- render ---------- */
+function parseState() {
+  const raw = halls().s;
+  if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
+  if (raw === sRaw) return;
+  try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+  if (S && (typeof S.stage !== "string" || !S.cfg || !S.P)) { S = null; sRaw = ""; }
+}
+function currentStage() {
+  const h = halls();
+  if (!S || h.stage === "lobby") return "lobby";
+  return S.stage || "lobby";
+}
+function computeKey(stage) {
+  const h = halls();
+  const mine = myInput();
+  const mineKey = mine ? mine.k + mine.v + (mine.s || "") : "";
+  if (stage === "lobby") return "lobby|" + role + "|" + JSON.stringify(h.cfg || {}) + "|" + playerRows().map((r) => r.pid + r.name).join(",") + "|" + room.hostId;
+  const base = stage + "|" + S.a + "|" + role;
+  if (stage === "catch") return base + "|" + (S.turn === uid ? "me" : "them") + "|" + tossItem + "|" + (S.turn === uid ? "" : sRaw.length);
+  if (stage === "battle") return base + "|" + sel + "|" + mineKey;
+  if (stage === "map" || stage === "event" || stage === "shop") return base + "|" + mineKey;
+  return base + "|" + sRaw.length;
+}
+function render() {
+  if (!room || !code) return;
+  parseState();
+  const stage = currentStage();
+  const isHost = role === "host";
+  document.body.setAttribute("data-stage", stage);
+  setText(els["room-code"], code);
+  const inLobby = stage === "lobby";
+  els["code-label"].hidden = !inLobby;
+  els["room-code"].hidden = !inLobby;
+  const p = me();
+  els["me-bar"].hidden = !p || inLobby;
+  if (p && !inLobby) els["me-bar"].innerHTML = bagLine(p);
+  setText(els.hint, inLobby ? (isHost ? "You're hosting and playing. Pick a difficulty and length, then Start here or on the TV." : "") : (isHost ? "You're running the game." : ""));
+  setText(els.meta, metaText(stage));
+  const key = computeKey(stage);
+  if (key !== viewKey) {
+    viewKey = key;
+    stopMini();
+    let html = "";
+    if (stage === "lobby") html = lobbyView();
+    else if (stage === "open") html = `<div class="event-card"><h2>Gather your team</h2><p>Everyone gets two tosses to start. Rare creatures are harder to catch. Shimmering ones are very rare!</p></div>`;
+    else if (stage === "catch") html = catchView(S.turn === uid);
+    else if (stage === "result") html = resultView();
+    else if (stage === "map") html = mapView();
+    else if (stage === "shop") html = shopView();
+    else if (stage === "event") html = eventView();
+    else if (stage === "node") html = nodeView();
+    else if (stage === "intro") html = introView();
+    else if (stage === "battle") html = battleView();
+    else if (stage === "clash") html = clashView();
+    else if (stage === "hallwin") html = hallwinView();
+    else if (stage === "victory" || stage === "defeat") html = overView();
+    els.view.innerHTML = html;
+    if (stage === "catch" && S.turn === uid && !sent["toss:" + S.a]) {
+      cleanup = startMini();
+      beep(523, 90); setTimeout(() => beep(784, 120), 100);
+    }
+    if (stage === "result" && S.result && S.result.u === uid) chime(!!S.result.ok);
+    if (stage === "battle" && S.boss && S.boss.intent && (S.boss.intent.u === uid || S.boss.intent.u2 === uid) && !myInput()) beep(300, 160, "sawtooth", 0.04);
+  }
+  paintLive(stage);
+  if (dexOpen) paintDex();
+}
+function metaText(stage) {
+  if (!S || stage === "lobby") return "Lobby";
+  const h = nextHall();
+  if (stage === "open" || stage === "catch" || stage === "result") {
+    const why = S.cq && S.cq.why;
+    return why === "patch" ? "Wild patch" : why === "event" ? "Something rare" : "Gather your team";
+  }
+  if (stage === "map") return "The trail · stop " + (S.map.f + 1) + " of " + S.map.fl.length;
+  if (stage === "shop") return "Trader";
+  if (stage === "event" || stage === "node") return "On the trail";
+  if (S.boss && (stage === "intro" || stage === "battle" || stage === "clash")) return W.hallInfo(S.boss.n).name + " · turn " + ((S.boss.tn || 0) + (stage === "clash" ? 0 : 1));
+  if (stage === "hallwin") return "Hall cleared";
+  void h;
+  return "";
+}
+function paintLive(stage) {
+  const h = halls();
+  const ends = S && typeof S.endsAt === "number" ? S.endsAt : 0;
+  const timed = ["catch", "map", "shop", "event", "battle"].indexOf(stage) !== -1 && ends;
+  els.clock.hidden = !timed;
+  if (timed) {
+    const left = Math.max(0, ends - serverNow());
+    setText(els.clock, left <= 0 ? "Time!" : Math.ceil(left / 1000) + "s");
+    els.clock.className = "wh-clock" + (left <= 4000 ? " is-urgent" : "");
+  }
+  if (!S) return;
+  const ins = h.in || {};
+  const pres = E.presentIds ? E.presentIds(S, ctxPlayers()) : [];
+  if (stage === "map" || stage === "event") {
+    const counts = {};
+    Object.keys(ins).forEach((pid) => { const v = ins[pid]; if (v && v.a === S.a && v.k === "vote") counts[v.v] = (counts[v.v] || 0) + 1; });
+    els.view.querySelectorAll("[data-votes]").forEach((el) => {
+      const n = counts[el.getAttribute("data-votes")] || 0;
+      setText(el, n ? n + (n === 1 ? " vote" : " votes") : "");
+    });
+  }
+  if (stage === "battle") {
+    const ready = pres.filter((pid) => ins[pid] && ins[pid].a === S.a && ins[pid].k === "act").length;
+    const el = $("ready");
+    if (el) setText(el, ready + " of " + pres.length + " ready");
+  }
+}
+function ctxPlayers() {
+  return { players: playerRows().map((r) => ({ uid: r.pid, name: r.name, joined: r.joined, on: r.on })) };
+}
+
+/* ---------- bestiary ---------- */
+function paintDex() {
+  const dex = (S && S.dex) || {};
+  let caught = 0, seen = 0;
+  const cells = (W.CREATURES || []).map((c) => {
+    const lv = dex[c.id] || 0;
+    if (lv >= 1) seen++;
+    if (lv >= 2) caught++;
+    return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
+      `<span>${lv ? esc(c.name) : "???"}</span>${lv === 3 ? '<em>Shimmer</em>' : ""}</div>`;
+  });
+  els.dex.innerHTML = `<p class="section-label">Room bestiary · ${caught} caught · ${seen} seen of ${(W.CREATURES || []).length}</p><div class="dex-grid">${cells.join("")}</div>`;
+}
+
+/* ---------- host loop ---------- */
+function hostCtx() {
+  const h = halls();
+  const force = {};
+  if (EMULATOR) {
+    if (window.__hallsCatch === true || window.__hallsCatch === false) force.catch = window.__hallsCatch;
+    if (typeof window.__hallsQuality === "number") force.quality = window.__hallsQuality;
+    if (window.__hallsShimmer) force.shimmer = true;
+    if (typeof window.__hallsBossMul === "number") force.bossMul = window.__hallsBossMul;
+  }
+  return {
+    now: serverNow(),
+    players: ctxPlayers().players,
+    inputs: h.in || {},
+    cfg: h.cfg || {},
+    fast: fast(),
+    force
+  };
+}
+async function hostWrite(next, extra) {
+  busy = true;
+  const raw = JSON.stringify(next);
+  const patch = Object.assign({
+    "halls/s": raw,
+    "halls/stage": next.stage,
+    "halls/a": next.a,
+    "halls/turn": next.turn || null,
+    "halls/endsAt": next.endsAt || null,
+    "halls/hb": serverTimestamp()
+  }, extra || {});
+  try {
+    await update(ref(db, roomPath()), patch);
+    lastHb = Date.now();
+    S = next; sRaw = raw;
+  } catch (e) {
+    setError(friendlyError(e));
+  } finally {
+    busy = false;
+  }
+}
+async function startRun() {
+  if (role !== "host") return;
+  const ctx = hostCtx();
+  if (!ctx.players.length) { setError("Wait for at least one player to join."); return; }
+  const next = E.newRun(S || {}, ctx);
+  next.sk = typeof halls().start === "number" ? halls().start : 0;
+  sent = {};
+  sel = -1;
+  tossItem = "";
+  await hostWrite(next);
+}
+function hostLoop() {
+  if (role !== "host" || !room || busy || !code) return;
+  const h = halls();
+  const stage = currentStage();
+  const startAt = typeof h.start === "number" ? h.start : 0;
+  if ((stage === "lobby" || stage === "victory" || stage === "defeat") && startAt && startAt > ((S && S.sk) || 0)) {
+    startRun();
+    return;
+  }
+  if (S && stage !== "lobby") {
+    let next = null;
+    try { next = E.tick(S, hostCtx()); } catch (e) { setError("The game hit a snag: " + (e && e.message)); }
+    if (next) { hostWrite(next); return; }
+  }
+  if (Date.now() - lastHb > 3000) {
+    lastHb = Date.now();
+    update(ref(db, roomPath("halls")), { hb: serverTimestamp() }).catch(() => {});
+  }
+}
+function maybeTakeOver() {
+  if (role === "host" || !room || !code || !S) return;
+  const stage = currentStage();
+  if (stage === "lobby") return;
+  const h = halls();
+  const hostId = room.hostId;
+  const on = h.on || {};
+  const hostHere = hostId && room.players && room.players[hostId] && on[hostId] !== false;
+  const hbOld = typeof h.hb === "number" && serverNow() - h.hb > 12000;
+  if (hostHere && !hbOld) { staleSince = 0; return; }
+  if (!staleSince) { staleSince = Date.now(); return; }
+  if (Date.now() - staleSince < 3000) return;
+  const present = playerRows().filter((r) => r.on && r.pid !== hostId);
+  if (!present.length || present[0].pid !== uid) return;
+  staleSince = Date.now() + 6000;
+  set(ref(db, roomPath("hostId")), uid).then(() => {
+    setError("");
+    lastHb = 0;
+  }).catch(() => {});
+}
+
+/* ---------- actions ---------- */
+async function writeInput(payload) {
+  if (!S) return;
+  try {
+    await set(ref(db, roomPath("halls/in/" + uid)), Object.assign({ a: S.a }, payload));
+    setError("");
+  } catch (e) {
+    setError(friendlyError(e));
+  }
+}
+function onView(event) {
+  const btn = event.target.closest && event.target.closest("[data-do]");
+  if (!btn || btn.disabled) return;
+  const parts = btn.getAttribute("data-do").split(":");
+  const what = parts[0];
+  if (what === "start") { if (role === "host") startRun(); return; }
+  if (what === "again") { if (role === "host") startRun(); return; }
+  if (what === "claim") { claimHost(); return; }
+  if (what === "cfgd" || what === "cfgl") {
+    if (role !== "host") return;
+    const cfg = Object.assign({ d: "standard", l: 6 }, halls().cfg || {});
+    if (what === "cfgd") cfg.d = parts[1]; else cfg.l = parts[1] === "4" ? 4 : 6;
+    set(ref(db, roomPath("halls/cfg")), cfg).catch((e) => setError(friendlyError(e)));
+    return;
+  }
+  if (what === "titem") { tossItem = tossItem === parts[1] ? "" : parts[1]; const box = $("mini"); render(); void box; return; }
+  if (what === "vote") { writeInput({ k: "vote", v: parts[1] }); beep(600, 60); return; }
+  if (what === "buy") { writeInput({ k: "buy", v: parts[1] }); beep(600, 60); return; }
+  if (what === "slot") { sel = parseInt(parts[1], 10); render(); return; }
+  if (what === "act") {
+    const p = me();
+    if (!p) return;
+    let s = sel;
+    const payload = { k: "act", v: parts[1], s: String(Math.max(0, s)) };
+    if (parts[1] === "item") {
+      payload.x = parts[2];
+      if (parts[2] === "seed" && !(p.team[s] && p.team[s].hp <= 0)) {
+        const d = p.team.findIndex((c) => c.hp <= 0);
+        if (d >= 0) payload.s = String(d);
+      }
+    }
+    writeInput(payload);
+    beep(520, 60);
+  }
+}
+
+/* ---------- join / roles ---------- */
+function showRole() {
+  const next = room && room.hostId === uid ? "host" : "player";
+  if (next === role) return;
+  role = next;
+  viewKey = "";
+  showOnly("play");
+}
+async function claimHost() {
+  if (!code) return;
+  syncUid();
+  try {
+    await set(ref(db, roomPath("hostId")), uid);
+    setError("");
+  } catch (e) {
+    setError("Someone is already hosting, and the game has started.");
+  }
+}
+async function leaveRoom() {
+  const was = code;
+  const wasHost = role === "host";
+  localStorage.removeItem(PLAYER_KEY);
+  showCodeInUrl("");
+  showGate("");
+  if (!was) return;
+  try {
+    await set(ref(db, "rooms/" + was + "/halls/on/" + uid), false);
+    if (wasHost) await remove(ref(db, "rooms/" + was + "/hostId"));
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
+}
+function showGate(message) {
+  role = "";
+  code = "";
+  room = null;
+  S = null; sRaw = ""; viewKey = "";
+  if (unwatch) { unwatch(); unwatch = null; }
+  if (unConnected) { unConnected(); unConnected = null; }
+  stopMini();
+  setError(message);
+  showOnly("gate");
+  els["join-submit"].disabled = !uid;
+  setText(els["join-submit"], "Join");
+}
+function showCodeInUrl(value) {
+  try {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set("room", value); else url.searchParams.delete("room");
+    history.replaceState(null, "", url);
+  } catch (e) {}
+}
+function markPresent() {
+  if (!code || !uid) return;
+  const onRef = ref(db, roomPath("halls/on/" + uid));
+  set(onRef, true).catch(() => {});
+  try { onDisconnect(onRef).set(false); } catch (e) {}
+}
+async function joinRoom(value, name, wantHost) {
+  syncUid();
+  const snap = await get(ref(db, "rooms/" + value));
+  if (!snap.exists()) { setError("No room with that code."); return false; }
+  const data = snap.val() || {};
+  if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
+  if (data.game !== "halls") {
+    const url = new URL("../room/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href);
+    if (EMULATOR) url.searchParams.set("emu", "1");
+    location.replace(url.href);
+    return true;
+  }
+  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
+  const mine = await get(mineRef);
+  const previous = mine.exists() ? mine.val() : null;
+  await set(mineRef, { name, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp() });
+  let hostId = data.hostId || "";
+  let note = "";
+  if (!hostId || (wantHost && hostId !== uid)) {
+    try {
+      await set(ref(db, "rooms/" + value + "/hostId"), uid);
+      hostId = uid;
+    } catch (e) {
+      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
+    }
+  }
+  role = "";
+  code = value;
+  myName = name;
+  room = Object.assign({}, data, { hostId });
+  localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
+  showCodeInUrl(value);
+  showRole();
+  document.title = name + " · " + value;
+  setError(note);
+  markPresent();
+  if (unConnected) unConnected();
+  unConnected = onValue(ref(db, ".info/connected"), (s) => { if (s.val() === true) markPresent(); });
+  watchRoom();
+  return true;
+}
+async function onJoin(event) {
+  event.preventDefault();
+  if (!uid) return;
+  const value = normalizeCode(els["join-code"].value);
+  const name = rawName(els["join-name"].value);
+  els["join-code"].value = value;
+  if (value.length !== 4) { setError("Enter the 4-letter room code."); return; }
+  if (!name) { setError("Add a name."); return; }
+  els["join-submit"].disabled = true;
+  setText(els["join-submit"], "Joining…");
+  try {
+    await joinRoom(value, name, els["join-host"].checked);
+  } catch (e) {
+    setError(friendlyError(e));
+  } finally {
+    setText(els["join-submit"], "Join");
+    els["join-submit"].disabled = !uid;
+  }
+}
+function watchRoom() {
+  if (unwatch) unwatch();
+  const watching = code;
+  unwatch = onValue(ref(db, roomPath()), (snap) => {
+    if (watching !== code) return;
+    if (!snap.exists()) { dropRoom("That room is gone."); return; }
+    room = snap.val() || {};
+    if (isExpired(room.createdAt)) { dropRoom("That room has expired."); return; }
+    if (room.players && !room.players[uid] && myName) {
+      set(ref(db, roomPath("players/" + uid)), { name: myName, joined: serverTimestamp() }).catch(() => {});
+    }
+    showRole();
+    render();
+    if (role === "host") hostLoop();
+  }, () => setError("Lost the room connection. Check your connection."));
+}
+function dropRoom(message) {
+  localStorage.removeItem(PLAYER_KEY);
+  showCodeInUrl("");
+  showGate(message);
+}
+
+function bind() {
+  els["join-form"].addEventListener("submit", onJoin);
+  els["join-code"].addEventListener("input", () => {
+    const next = normalizeCode(els["join-code"].value);
+    if (els["join-code"].value !== next) els["join-code"].value = next;
+  });
+  els.view.addEventListener("click", onView);
+  els.leave.addEventListener("click", () => { leaveRoom(); });
+  els["dex-toggle"].addEventListener("click", () => {
+    dexOpen = !dexOpen;
+    els.dex.hidden = !dexOpen;
+    setText(els["dex-toggle"], dexOpen ? "Hide bestiary" : "Bestiary");
+    if (dexOpen) { paintDex(); els.dex.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  els["sound-toggle"].addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    paintSound();
+    if (soundOn) beep(660, 80);
+  });
+  paintSound();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && code) { markPresent(); lastHb = 0; } });
+  setInterval(() => {
+    if (!room || !code) return;
+    const stage = currentStage();
+    paintLive(stage);
+    if (role === "host") hostLoop(); else maybeTakeOver();
+  }, 250);
+}
+
+function queryJoin() {
+  const params = new URLSearchParams(location.search);
+  return { code: normalizeCode(params.get("room") || params.get("code") || ""), name: rawName(params.get("name") || "") };
+}
+async function resume() {
+  const saved = readJson(PLAYER_KEY, null);
+  if (saved && /^[A-Z]{4}$/.test(saved.code) && cleanName(saved.name)) {
+    try { if (await joinRoom(saved.code, cleanName(saved.name))) return true; } catch (e) {}
+    localStorage.removeItem(PLAYER_KEY);
+  }
+  return false;
+}
+function settleAuth() {
+  if (typeof auth.authStateReady !== "function") return Promise.resolve();
+  return auth.authStateReady().then(() => new Promise((resolve) => setTimeout(resolve, 400))).catch(() => {});
+}
+function syncUid() {
+  const user = auth.currentUser;
+  if (user && user.uid) uid = user.uid;
+  return uid;
+}
+
+function boot() {
+  bind();
+  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; });
+  onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
+    serverOffset = typeof snap.val() === "number" ? snap.val() : 0;
+    if (!offsetKnown) { offsetKnown = true; offsetResolve(serverOffset); }
+  });
+  const query = queryJoin();
+  if (query.code) els["join-code"].value = query.code;
+  if (query.name) els["join-name"].value = query.name;
+  ensureUser().then(async (user) => {
+    uid = user.uid;
+    await offsetReady;
+    await settleAuth();
+    syncUid();
+    els.connect.hidden = true;
+    if (query.code) {
+      try {
+        const snap = await get(ref(db, "rooms/" + query.code));
+        const data = snap.val();
+        const saved = readJson(PLAYER_KEY, null);
+        const isHost = snap.exists() && data && data.hostId === uid;
+        const inRoom = snap.exists() && data && data.players && data.players[uid];
+        const name = query.name || (saved && saved.code === query.code ? cleanName(saved.name) : "") ||
+          (inRoom ? cleanName(data.players[uid].name) : "") || (isHost ? cleanName(displayName()) || "Host" : "");
+        if (name && await joinRoom(query.code, name)) return;
+      } catch (e) {
+        setError(friendlyError(e));
+      }
+      showGate(els.error.textContent);
+      els["join-code"].value = query.code;
+      if (query.name) els["join-name"].value = query.name;
+      else els["join-name"].focus();
+      return;
+    }
+    if (!(await resume())) showGate("");
+  }).catch((error) => {
+    els.connect.hidden = true;
+    showGate(friendlyError(error));
+    els["join-submit"].disabled = true;
+  });
+}
+
+boot();
