@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.6.0",
+  version: "2.7.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -404,6 +404,53 @@ window.HUB = {
           "Split deals everyone into 2, 3, or 4 teams.",
           "Select two or more names, then Tiebreak picks one of them."
         ]
+      }
+    },
+    {
+      id: "sneak",
+      title: "Sneak Preview",
+      blurb: "Pitch a movie, sneak in a secret word.",
+      href: "companions/sneak/index.html",
+      mark: "Shh",
+      ready: true,
+      theme: {
+        bg: "#17141f",
+        bgGlow: "#5c3d78",
+        bgDeep: "#0e0c14",
+        surface: "#262233",
+        surface2: "#1c1829",
+        ink: "#f7f2ea",
+        inkDim: "#cbbfae",
+        accent: "#ff8a5b",
+        accentHi: "#ffd0b0",
+        accentInk: "#2a140e",
+        line: "rgba(255, 176, 140, 0.58)",
+        danger: "#e23b3b",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(18, 14, 26, 0.94)",
+        barInk: "#ff8a5b",
+        glow: "rgba(255, 138, 91, 0.35)",
+        markFrom: "#ffb087",
+        markTo: "#d4522e",
+        markInk: "#2a140e",
+        title: "#ffd7c2",
+        focus: "#ffd0b0",
+        hot: "#ffd0b0",
+        overBg: "#5a1820",
+        overInk: "#f7f2ea",
+        bannerBg: "rgba(28, 22, 40, 0.9)",
+        themeColor: "#17141f",
+        scheme: "dark",
+        motif: "film",
+        cardBg: "linear-gradient(160deg, #4a2c62 0%, #262233 55%, #1c1829 100%)"
+      },
+      rules: {
+        summary: [
+          "Pass the phone around and pitch one movie together, one sentence each, starting from the premise on screen.",
+          "On your turn the phone shows you a secret word. You have 30 seconds to sneak it into your line.",
+          "Anyone can yell “Cut!” and guess the word. A right guess scores 2 for the guesser. A wrong guess, or getting it past the room, scores 1 for you."
+        ],
+        note: "3 to 10 players. A feature runs about 5 minutes. Most points wins."
       }
     }
   ]
