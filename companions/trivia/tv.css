@@ -406,3 +406,14 @@ body.tv {
 }
 .tv-dot.is-on { opacity: 1; }
 .tv-final .tv-dot { width: 1.7rem; height: 1.7rem; }
+
+/* TV-first lobby */
+.tv-new { margin-top: 2.4rem; height: 5rem; font-size: 1.6rem; padding: 0 2.4rem; }
+.tv-start-row { margin-top: 2rem; }
+.tv-start { height: 5.6rem; padding: 0 3.2rem; font-size: 2rem; }
+.tv-start[disabled] { background: transparent; color: #cbbfae; border-color: #5a4f68; box-shadow: none; }
+.tv-start-note { display: inline-block; margin: 0 0 0 1.6rem; font-size: 1.5rem; color: #cbbfae; vertical-align: middle; }
+.tv-chip.is-host { border-color: #ff8a5b; }
+.tv-host-tag { font-size: 0.9rem; letter-spacing: 0.1em; text-transform: uppercase; color: #ff8a5b; margin-left: 0.4rem; }
+.tv-again { margin-top: 2.4rem; height: 5.6rem; padding: 0 3.2rem; font-size: 2rem; }
+.tv-again[disabled] { opacity: 0.5; }

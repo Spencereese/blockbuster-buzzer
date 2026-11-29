@@ -23,9 +23,22 @@
        pick:     { uid, cat } written by the turn player's phone
        wedges/{uid}/{cat}: true for every category that player has won
 
+   Room setup (TV first):
+     tvId:   the TV that opened the room (tv.html creates it)
+     hostId: the first phone to join, or whoever taps I'm hosting in the
+             lobby. The host is also a player (players/{hostId}).
+     trivia/start: server time the TV's Start button was pressed; the
+             host phone, which holds the deck, sees it and starts.
+
    Answers live only on the host phone (localStorage deck) until revealed.
-   Rules: only the host can write trivia fields; a player can only write
-   their own buzz, once per attempt, while buzzers are open. */
+   Because the host also plays, the host phone hides the answer until
+   someone else buzzes in (buzzer race) or while it is the host's own turn
+   (category wheel). Once the host has seen an answer they sit that
+   question out (trivia/out/{hostId}). If the host buzzes first, Right or
+   Wrong reveals the answer on the TV so everyone can check.
+   Rules: only the host can write trivia fields (the TV can only set up
+   the lobby and ask to start); a player can only write their own buzz,
+   once per attempt, while buzzers are open. */
 import { db, auth, ensureUser, onUser, displayName } from "../../auth.js";
 import {
   ref,
@@ -38,9 +51,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-const HOST_KEY = "gn-host-code-trivia";
 const PLAYER_KEY = "gn-player-trivia";
-const KNOWN_KEY = "gn-hosted-rooms-trivia";
 const CUSTOM_KEY = "gn-trivia-custom";
 const DECK_KEY = "gn-trivia-deck";
 const PREFS_KEY = "gn-trivia-prefs";
@@ -49,7 +60,7 @@ const CUSTOM_ID = "custom";
 const $ = (id) => document.getElementById(id);
 const els = {};
 [
-  "connect", "error", "gate", "host", "player", "host-create", "join-form", "join-code", "join-name",
+  "connect", "error", "gate", "host", "player", "join-host", "tv-tip", "h-buzz", "h-me", "claim-host", "join-form", "join-code", "join-name",
   "join-submit", "room-code", "tv-hint", "setup", "final", "final-winner", "lobby-players", "packs",
   "count", "pts", "start", "edit-custom", "custom", "custom-form", "custom-mode", "custom-q", "custom-a",
   "custom-save", "custom-cancel", "custom-list", "custom-done", "play", "q-meta", "h-question", "h-answer",
@@ -83,6 +94,8 @@ let countPref = typeof prefs.count === "number" ? prefs.count : 20;
 let ptsPref = typeof prefs.pts === "number" ? prefs.pts : 1;
 let modePref = prefs.mode === "wedges" ? "wedges" : "buzz";
 let pickKey = "";
+let startKey = 0;
+let seenKey = "";
 const CATS = Array.isArray(window.TRIVIA_CATEGORIES) ? window.TRIVIA_CATEGORIES : [];
 const CAT_IDS = CATS.map((c) => c.id);
 function catInfo(id) { return CATS.find((c) => c.id === id) || null; }
@@ -259,12 +272,13 @@ function showGate(message) {
   showOnly("gate");
   document.title = "TV Trivia · Game Night";
   if (!els["join-name"].value) els["join-name"].value = displayName() || "";
+  els["tv-tip"].innerHTML = "On the TV's web browser, open <b>" + esc(tvUrl().replace(/^https?:\/\//, "").replace(/\?.*$/, "")) +
+    "</b>. It shows a room code and a QR code to scan.";
   setError(message || "");
   setGateBusy(false);
 }
 
 function setGateBusy(on) {
-  els["host-create"].disabled = on || !uid;
   els["join-submit"].disabled = on || !uid;
 }
 
@@ -282,6 +296,7 @@ function watchRoom() {
       dropRoom("That room has expired.");
       return;
     }
+    showRole();
     render();
     if (role === "host") hostAuto();
   }, () => setError("Lost the room connection. Check your connection."));
@@ -289,103 +304,64 @@ function watchRoom() {
 }
 
 function dropRoom(message) {
-  if (role === "host") localStorage.removeItem(HOST_KEY);
-  else localStorage.removeItem(PLAYER_KEY);
+  localStorage.removeItem(PLAYER_KEY);
   showCodeInUrl("");
   showGate(message);
 }
 
-/* ---------- host: rooms ---------- */
+/* ---------- roles ---------- */
 
-function rememberRoom(value) {
-  const list = (readJson(KNOWN_KEY, []) || []).filter((item) => item && item.code !== value);
-  list.push({ code: value, createdAt: serverNow() });
-  writeJson(KNOWN_KEY, list.slice(-20));
-}
+function hostPlays() { return !!(room && room.players && room.players[uid]); }
 
-async function sweepOwn() {
-  const cutoff = serverNow() - TWELVE_HOURS;
-  const list = readJson(KNOWN_KEY, []) || [];
-  const keep = [];
-  for (const item of list) {
-    if (!item || !/^[A-Z]{4}$/.test(item.code)) continue;
-    if (typeof item.createdAt === "number" && item.createdAt < cutoff) {
-      try {
-        const snap = await get(ref(db, "rooms/" + item.code));
-        const data = snap.val();
-        if (!snap.exists()) continue;
-        if (data && data.hostId === uid && typeof data.createdAt === "number" && data.createdAt < cutoff) {
-          await remove(ref(db, "rooms/" + item.code));
-          continue;
-        }
-      } catch (e) {}
+/* Everyone joins as a player; the phone whose uid is hostId also gets the
+   host controls. Re-checked on every room update, so a hand-off in the
+   lobby (I'm hosting) switches both phones. */
+function showRole() {
+  const next = room && room.hostId === uid ? "host" : "player";
+  if (next === role) return;
+  role = next;
+  if (role === "host") {
+    setText(els["room-code"], code);
+    setText(els["tv-hint"], "You're hosting and playing. Pick the mode and pack, then tap Start here or on the TV.");
+    els.setup.hidden = false;
+    els.custom.hidden = true;
+    showOnly("host");
+    renderSetupControls();
+    if ((trivia().stage || "lobby") === "lobby") {
+      hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref });
     }
-    keep.push(item);
+  } else {
+    showOnly("player");
   }
-  writeJson(KNOWN_KEY, keep);
 }
 
-async function createRoom() {
-  if (!syncUid() || busy) return;
-  busy = true;
-  setGateBusy(true);
-  setError("");
-  setText(els["host-create"], "Opening…");
+async function claimHost() {
+  if (!code) return;
+  syncUid();
   try {
-    await offsetReady;
-    await sweepOwn();
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const next = randomCode();
-      const roomRef = ref(db, "rooms/" + next);
-      const existing = await get(roomRef);
-      if (existing.exists()) {
-        if (!isExpired(existing.val() && existing.val().createdAt)) continue;
-        try { await remove(roomRef); } catch (e) { continue; }
-      }
-      await set(roomRef, {
-        createdAt: serverTimestamp(),
-        hostId: uid,
-        phase: "locked",
-        round: 1,
-        game: "trivia",
-        trivia: { mode: modePref, stage: "lobby", n: 0, attempt: 0, open: false, pts: ptsPref, pack: lobbyPackTitle() }
-      });
-      rememberRoom(next);
-      enterHost(next);
-      if (window.HubStats && window.HubStats.bump) {
-        try { window.HubStats.bump({ hosted: 1 }); } catch (e) {}
-      }
-      return;
-    }
-    setError("Couldn't open a room. Try again.");
+    await set(ref(db, roomPath("hostId")), uid);
+    setError("");
   } catch (e) {
-    setError(friendlyError(e));
-  } finally {
-    busy = false;
-    setText(els["host-create"], "Host a room");
-    setGateBusy(false);
+    setError("Someone is already hosting, and the game has started.");
   }
 }
 
-function enterHost(value) {
-  role = "host";
-  code = value;
-  localStorage.setItem(HOST_KEY, value);
+async function leaveRoom() {
+  const was = code;
+  const wasHost = role === "host";
   localStorage.removeItem(PLAYER_KEY);
-  showCodeInUrl(value);
-  setText(els["room-code"], value);
-  els["tv-hint"].innerHTML = 'On the TV, open <b>' + esc(tvUrl().replace(/^https?:\/\//, "").replace(/\?.*$/, "")) +
-    "</b> and type this code. Players scan the TV's QR code or tap Join.";
-  showOnly("host");
-  document.title = value + " · TV Trivia";
-  setError("");
-  renderSetupControls();
-  watchRoom();
+  showCodeInUrl("");
+  showGate("");
+  if (!was) return;
+  try {
+    if (wasHost) await remove(ref(db, "rooms/" + was + "/hostId"));
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
 }
 
 /* ---------- player: join ---------- */
 
-async function joinRoom(value, name) {
+async function joinRoom(value, name, wantHost) {
   syncUid();
   const snap = await get(ref(db, "rooms/" + value));
   if (!snap.exists()) {
@@ -401,10 +377,6 @@ async function joinRoom(value, name) {
     location.replace(new URL("../room/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;
   }
-  if (data.hostId === uid) {
-    enterHost(value);
-    return true;
-  }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
@@ -413,15 +385,27 @@ async function joinRoom(value, name) {
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp()
   });
-  role = "player";
+  /* First phone in hosts. I'm hosting takes over in the lobby; the rules
+     refuse a takeover once the game has started. */
+  let hostId = data.hostId || "";
+  let note = "";
+  if (!hostId || (wantHost && hostId !== uid)) {
+    try {
+      await set(ref(db, "rooms/" + value + "/hostId"), uid);
+      hostId = uid;
+    } catch (e) {
+      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
+    }
+  }
+  role = "";
   code = value;
   myName = name;
+  room = Object.assign({}, data, { hostId: hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name: name }));
-  localStorage.removeItem(HOST_KEY);
   showCodeInUrl(value);
-  showOnly("player");
+  showRole();
   document.title = name + " · " + value;
-  setError("");
+  setError(note);
   watchRoom();
   return true;
 }
@@ -437,7 +421,7 @@ async function onJoin(event) {
   setGateBusy(true);
   setText(els["join-submit"], "Joining…");
   try {
-    await joinRoom(value, name);
+    await joinRoom(value, name, els["join-host"].checked);
   } catch (e) {
     setError(friendlyError(e));
   } finally {
@@ -664,6 +648,11 @@ async function judge(ok) {
       });
       return;
     }
+    if (first.pid === uid) {
+      /* The host never saw the answer; revealing it lets the room check. */
+      await reveal({ uid: first.pid, name: first.name, ok: false, pts: 0, n: n });
+      return;
+    }
     const out = Object.assign({}, t.out || {});
     out[first.pid] = true;
     const left = playerRows(false).filter((row) => !out[row.pid]).length;
@@ -747,8 +736,31 @@ async function timerStop() {
 
 /* Host-side automation: the first buzz closes buzzing and pauses the clock;
    when the clock runs out, buzzing closes. Keyed so each fires once. */
+function hostSeesAnswer(t) {
+  if (!hostPlays()) return true;
+  if (t.stage !== "question") return true;
+  if (t.mode === "wedges") return t.turn !== uid;
+  if ((t.out || {})[uid]) return true;
+  const first = buzzRows()[0];
+  return !!(first && first.pid !== uid);
+}
+
 function hostAuto() {
   const t = trivia();
+  const stage = t.stage || "lobby";
+  if ((stage === "lobby" || stage === "over") && typeof t.start === "number" && t.start !== startKey) {
+    startKey = t.start;
+    startGame();
+    return;
+  }
+  /* Buzzer race: once the host can see the answer, they sit the question out. */
+  if (t.mode !== "wedges" && stage === "question" && hostPlays() && !(t.out || {})[uid] && hostSeesAnswer(t)) {
+    const key = t.n + ":" + t.attempt;
+    if (seenKey !== key) {
+      seenKey = key;
+      hostUpdate({ ["trivia/out/" + uid]: true });
+    }
+  }
   if (t.mode === "wedges") {
     if (t.stage === "pick" && t.pick && CAT_IDS.indexOf(t.pick.cat) !== -1 &&
         (t.pick.uid === t.turn || t.pick.uid === uid)) {
@@ -810,7 +822,7 @@ function buzzFeedback() {
 
 function canBuzz() {
   const t = trivia();
-  if (role !== "player" || t.stage !== "question" || !t.open) return false;
+  if (!(role === "player" || (role === "host" && hostPlays())) || t.stage !== "question" || !t.open) return false;
   if ((t.out || {})[uid]) return false;
   if (buzzRows().length) return false;
   return true;
@@ -822,16 +834,16 @@ async function buzz() {
   const t = trivia();
   buzzing = true;
   lastBuzzKey = t.n + ":" + t.attempt;
-  renderPlayer();
+  render();
   try {
     await set(ref(db, roomPath("trivia/buzzes/" + uid)), { at: serverTimestamp(), a: t.attempt, name: myName });
     buzzFeedback();
   } catch (e) {
     lastBuzzKey = "";
-    setText(els.gap, "Too late. Buzzers just closed.");
+    setText(role === "host" ? els["h-me"] : els.gap, "Too late. Buzzers just closed.");
   } finally {
     buzzing = false;
-    renderPlayer();
+    render();
   }
 }
 
@@ -917,6 +929,7 @@ function renderHost() {
   const t = trivia();
   const stage = t.stage || "lobby";
   const setup = stage === "lobby" || stage === "over";
+  els["tv-hint"].hidden = !setup;
   if (setup) {
     els.play.hidden = true;
     if (els.custom.hidden) els.setup.hidden = false;
@@ -950,11 +963,22 @@ function renderHost() {
   } else {
     setText(els["h-question"], t.q || "");
     const answer = deck && deck.items[n] ? deck.items[n].a : (t.answer || "");
-    setText(els["h-answer"], answer ? "Answer: " + answer : "");
-    els["h-answer"].hidden = !answer;
+    const first = buzzRows()[0];
+    if (!hostSeesAnswer(t)) {
+      setText(els["h-answer"], first && first.pid === uid
+        ? "You buzzed first. Say your answer, then tap Right or Wrong. The TV shows the answer so everyone can check."
+        : "Answer hidden, since you're playing too. It shows here once someone else buzzes in, and then you sit this question out.");
+      els["h-answer"].classList.add("is-hidden-note");
+      els["h-answer"].hidden = false;
+    } else {
+      setText(els["h-answer"], answer ? "Answer: " + answer : "");
+      els["h-answer"].classList.remove("is-hidden-note");
+      els["h-answer"].hidden = !answer;
+    }
   }
   const rows = buzzRows();
   const question = stage === "question";
+  paintHostBuzz(t, stage, rows);
   $("fair").hidden = !question;
   els["first-kicker"].hidden = !question;
   els["h-first"].hidden = !question;
@@ -978,6 +1002,24 @@ function renderHost() {
   paintClock();
 }
 
+function paintHostBuzz(t, stage, rows) {
+  const show = hostPlays() && stage === "question" && t.mode !== "wedges";
+  els["h-buzz"].hidden = !show;
+  els["h-me"].hidden = !show;
+  if (!show) return;
+  const mineFirst = rows[0] && rows[0].pid === uid;
+  const open = canBuzz() && !buzzing;
+  els["h-buzz"].disabled = !open;
+  els["h-buzz"].classList.toggle("is-locked", !open && !mineFirst);
+  els["h-buzz"].classList.toggle("is-first", !!mineFirst);
+  setText(els["h-buzz"], mineFirst ? "First!" : buzzing ? "Buzzing…" : open ? "Buzz" : "Locked");
+  let note = "You play too. Buzz when you know it.";
+  if (mineFirst) note = "You're first! Say your answer.";
+  else if ((t.out || {})[uid]) note = "You've seen the answer, so you sit this one out.";
+  else if (!t.open) note = "Buzzers are closed.";
+  setText(els["h-me"], note);
+}
+
 function turnName(t) {
   return showName(room && room.players && room.players[t.turn] && room.players[t.turn].name);
 }
@@ -988,15 +1030,24 @@ function renderHostWedges(t, stage) {
   setText(els["q-meta"], "Category wheel · " + who + "'s turn");
   els["h-order"].hidden = true;
   els["h-cats"].hidden = stage !== "pick";
+  els["h-buzz"].hidden = true;
+  els["h-me"].hidden = true;
   if (stage === "pick") {
-    setText(els["h-question"], who + " is picking a category. You can pick for them:");
+    setText(els["h-question"], t.turn === uid ? "Your turn! Pick a category:" : who + " is picking a category. You can pick for them:");
     els["h-cats"].innerHTML = catsHtml(t.turn, "data-hcat");
     els["h-answer"].hidden = true;
   } else {
     setText(els["h-question"], (cat ? cat.name + ": " : "") + (t.q || ""));
     const answer = currentAnswer() || t.answer || "";
-    setText(els["h-answer"], answer ? "Answer: " + answer : "");
-    els["h-answer"].hidden = !answer;
+    if (!hostSeesAnswer(t)) {
+      setText(els["h-answer"], "Your turn. Answer out loud, then tap Right or Wrong. The TV shows the answer so everyone can check.");
+      els["h-answer"].classList.add("is-hidden-note");
+      els["h-answer"].hidden = false;
+    } else {
+      setText(els["h-answer"], answer ? "Answer: " + answer : "");
+      els["h-answer"].classList.remove("is-hidden-note");
+      els["h-answer"].hidden = !answer;
+    }
   }
   const question = stage === "question";
   $("fair").hidden = !question;
@@ -1096,8 +1147,9 @@ function renderPlayer() {
   const mine = rows.find((row) => row.pid === uid);
   const result = t.result && t.result.n === n ? t.result : null;
   if (stage === "lobby") {
+    const hostRow = room.hostId && room.players && room.players[room.hostId];
     place = "You're in";
-    gap = "Watch the TV. The host starts the game.";
+    gap = hostRow ? showName(hostRow.name) + " is hosting. The game starts from the TV or the host's phone." : "Waiting for a host. Tap I'm hosting to run the game.";
   } else if (stage === "intro") {
     place = "Get ready";
     gap = "Buzz when you know the answer.";
@@ -1149,6 +1201,8 @@ function renderPlayer() {
 function render() {
   if (role === "host") renderHost();
   else if (role === "player") renderPlayer();
+  const stage = trivia().stage || "lobby";
+  els["claim-host"].hidden = role !== "player" || !(stage === "lobby" || !(room && room.hostId));
 }
 
 function paintClock() {
@@ -1185,7 +1239,8 @@ function stopClock() {
 /* ---------- UI wiring ---------- */
 
 function bind() {
-  els["host-create"].addEventListener("click", () => { createRoom(); });
+  els["claim-host"].addEventListener("click", () => { claimHost(); });
+  els["h-buzz"].addEventListener("click", () => { buzz(); });
   els["join-form"].addEventListener("submit", onJoin);
   els["join-code"].addEventListener("input", () => {
     const next = normalizeCode(els["join-code"].value);
@@ -1324,16 +1379,8 @@ function bind() {
     if (btn) changeScore(btn.getAttribute("data-pid"), Number(btn.getAttribute("data-d")));
   });
   els.buzz.addEventListener("click", () => { buzz(); });
-  els["host-leave"].addEventListener("click", () => {
-    localStorage.removeItem(HOST_KEY);
-    showCodeInUrl("");
-    showGate("");
-  });
-  els["player-leave"].addEventListener("click", () => {
-    localStorage.removeItem(PLAYER_KEY);
-    showCodeInUrl("");
-    showGate("");
-  });
+  els["host-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["player-leave"].addEventListener("click", () => { leaveRoom(); });
 }
 
 /* ---------- boot ---------- */
@@ -1347,18 +1394,6 @@ function queryJoin() {
 }
 
 async function resume() {
-  const hostCode = localStorage.getItem(HOST_KEY) || "";
-  if (/^[A-Z]{4}$/.test(hostCode)) {
-    try {
-      const snap = await get(ref(db, "rooms/" + hostCode));
-      const data = snap.val();
-      if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt)) {
-        enterHost(hostCode);
-        return true;
-      }
-    } catch (e) {}
-    localStorage.removeItem(HOST_KEY);
-  }
   const saved = readJson(PLAYER_KEY, null);
   if (saved && /^[A-Z]{4}$/.test(saved.code) && cleanName(saved.name)) {
     try {
@@ -1406,12 +1441,10 @@ function boot() {
       try {
         const snap = await get(ref(db, "rooms/" + query.code));
         const data = snap.val();
-        if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt)) {
-          enterHost(query.code);
-          return;
-        }
         const saved = readJson(PLAYER_KEY, null);
-        const name = query.name || (saved && saved.code === query.code ? cleanName(saved.name) : "");
+        const isHost = snap.exists() && data && data.hostId === uid;
+        const name = query.name || (saved && saved.code === query.code ? cleanName(saved.name) : "") ||
+          (isHost ? cleanName(displayName()) || "Host" : "");
         if (name && await joinRoom(query.code, name)) return;
       } catch (e) {
         setError(friendlyError(e));
@@ -1426,7 +1459,6 @@ function boot() {
   }).catch((error) => {
     els.connect.hidden = true;
     showGate(friendlyError(error));
-    els["host-create"].disabled = true;
     els["join-submit"].disabled = true;
   });
 }

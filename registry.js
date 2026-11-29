@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.8.0",
+  version: "2.8.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -154,10 +154,11 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "The host taps Host a room on their phone and picks a question pack.",
-          "On the TV's web browser, open the TV link shown on the host's phone and type the room code.",
-          "Everyone else scans the QR code on the TV, or taps Join and types the code.",
+          "On the TV's web browser, open Game Night's tv.html. It opens a room with a code and a QR code.",
+          "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts, or tap I'm hosting.",
+          "The host plays too. They pick the mode and pack, then anyone presses Start on the TV or the host taps Start.",
           "The host shows each question. The first buzz answers out loud.",
+          "The host's phone hides the answer until someone else buzzes. After seeing it, the host sits that question out.",
           "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
           "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
           "Add your own questions under My questions. They stay on the host's phone.",
