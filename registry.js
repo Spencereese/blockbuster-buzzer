@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.9.1",
+  version: "2.10.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -162,6 +162,8 @@ window.HUB = {
           "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
           "Questions come in rounds of up to 5, and the TV shows a card before each round.",
           "The host's phone is the remote: Pause, Skip, Next, and + or − on any score.",
+          "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
+          "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
           "Pick a color when you join. Tap the emoji buttons on your phone to send reactions to the TV.",
           "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
           "Add your own questions under My questions. They stay on the host's phone.",

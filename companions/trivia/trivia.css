@@ -136,3 +136,24 @@ main.trivia { width: min(560px, 100%); }
 .t-react { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 24px; line-height: 1; cursor: pointer; }
 .t-react:active { transform: scale(0.92); }
 .t-react:disabled { opacity: 0.45; }
+
+/* Answer on phone */
+.t-pad { margin: 10px 0 12px; }
+.t-choices { display: flex; flex-direction: column; gap: 10px; }
+.t-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 17px; font-weight: 700; text-align: left; cursor: pointer; }
+.t-choice:active { transform: scale(0.98); border-color: var(--accent); }
+.t-choice-letter { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #2a140e; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 800; }
+.t-type { display: flex; gap: 8px; }
+.t-type input { flex: 1; min-width: 0; min-height: 50px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 17px; }
+.t-type .btn { width: auto; }
+.t-wager-label { display: block; margin-bottom: 8px; font-weight: 700; color: var(--ink); }
+.t-wager-label small { color: var(--muted, #cbbfae); font-weight: 600; margin-left: 6px; }
+.t-wager-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.t-wager-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.t-wager-row input[type="number"] { width: 96px; min-height: 50px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 20px; font-weight: 800; text-align: center; }
+.t-lock-note { margin: 10px 0 0; color: var(--muted, #cbbfae); font-size: 15px; text-align: center; }
+.t-results { margin: 12px 0; }
+.t-res .who { display: flex; flex-direction: column; }
+.t-res-pick { font-size: 13px; font-weight: 600; color: var(--muted, #cbbfae); }
+.t-res.is-right { border-color: #69db7c; }
+.t-flip { font-weight: 800; }

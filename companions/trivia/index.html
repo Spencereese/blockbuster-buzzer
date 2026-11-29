@@ -80,6 +80,7 @@
       <div class="kinds" id="mode" role="radiogroup" aria-labelledby="mode-label">
         <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
         <button type="button" role="radio" data-mode="wedges">Category wheel</button>
+        <button type="button" role="radio" data-mode="answer">Answer on phone</button>
       </div>
       <p class="fine t-left t-mode-note" id="mode-note"></p>
       <div id="buzz-opts">
@@ -94,7 +95,7 @@
             <button type="button" role="radio" data-count="0">All</button>
           </div>
         </div>
-        <div class="t-opt">
+        <div class="t-opt" id="pts-opt">
           <span class="t-opt-label" id="pts-label">Points</span>
           <div class="kinds" id="pts" role="radiogroup" aria-labelledby="pts-label">
             <button type="button" role="radio" data-pts="1">1</button>
@@ -104,6 +105,10 @@
         </div>
       </div>
       </div>
+      <label class="t-check" for="wager-opt" id="wager-row">
+        <input id="wager-opt" type="checkbox">
+        <span>Final wager round <small>(before the last question, everyone secretly bets up to their score)</small></span>
+      </label>
       <button type="button" class="btn btn-gold" id="start">Start game</button>
       <button type="button" class="btn btn-ghost t-gap" id="edit-custom">My questions</button>
     </div>
@@ -150,6 +155,22 @@
           <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
         </div>
       </div>
+      <div class="t-pad" id="h-pad" hidden>
+        <div class="t-choices" id="h-choices" role="group" aria-label="Answer choices" hidden></div>
+        <form class="t-type" id="h-type" hidden>
+          <input id="h-type-input" type="text" maxlength="60" autocomplete="off" placeholder="Type your answer" aria-label="Your answer">
+          <button type="submit" class="btn btn-gold">Lock in</button>
+        </form>
+        <form class="t-wager" id="h-wager" hidden>
+          <label class="t-wager-label" for="h-wager-num">Your bet <small id="h-wager-max"></small></label>
+          <div class="t-wager-row">
+            <input id="h-wager-range" type="range" min="0" max="0" step="1" value="0" aria-label="Bet">
+            <input id="h-wager-num" type="number" inputmode="numeric" min="0" max="0" step="1" value="0">
+          </div>
+          <button type="submit" class="btn btn-gold">Lock bet</button>
+        </form>
+        <p class="t-lock-note" id="h-lock-note" aria-live="polite"></p>
+      </div>
       <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
       <p class="player-gap t-hme" id="h-me" hidden></p>
       <p class="winner-kicker" id="first-kicker">First buzz</p>
@@ -163,6 +184,8 @@
         <button type="button" class="btn btn-ghost" id="pause">Pause</button>
         <button type="button" class="btn btn-ghost" id="skip">Skip question</button>
       </div>
+      <button type="button" class="btn btn-ghost t-gap" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
+      <ul class="score-list t-results" id="h-results" aria-label="Answers (tap to flip right or wrong)" hidden></ul>
       <button type="button" class="btn btn-gold" id="advance">Show question</button>
       <button type="button" class="btn btn-ghost t-gap" id="reveal">Reveal answer</button>
       <h2 class="section-label" id="scores-label">Scores</h2>
@@ -186,6 +209,22 @@
     <p class="player-gap" id="gap"></p>
     <div class="t-cats" id="p-cats" hidden></div>
     <button type="button" class="btn btn-ghost t-claim" id="claim-host" hidden>I'm hosting</button>
+    <div class="t-pad" id="p-pad" hidden>
+      <div class="t-choices" id="p-choices" role="group" aria-label="Answer choices" hidden></div>
+      <form class="t-type" id="p-type" hidden>
+        <input id="p-type-input" type="text" maxlength="60" autocomplete="off" placeholder="Type your answer" aria-label="Your answer">
+        <button type="submit" class="btn btn-gold">Lock in</button>
+      </form>
+      <form class="t-wager" id="p-wager" hidden>
+        <label class="t-wager-label" for="p-wager-num">Your bet <small id="p-wager-max"></small></label>
+        <div class="t-wager-row">
+          <input id="p-wager-range" type="range" min="0" max="0" step="1" value="0" aria-label="Bet">
+          <input id="p-wager-num" type="number" inputmode="numeric" min="0" max="0" step="1" value="0">
+        </div>
+        <button type="submit" class="btn btn-gold">Lock bet</button>
+      </form>
+      <p class="t-lock-note" id="p-lock-note" aria-live="polite"></p>
+    </div>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
     <p class="t-answer" id="p-answer" hidden></p>
     <div class="t-reacts" id="p-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
