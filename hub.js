@@ -32,6 +32,7 @@
     grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h5v5H3zm6.5 0h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zm6.5 0h5v5h-5zm6.5 0h5v5h-5zM3 16h5v5H3zm6.5 0h5v5h-5zm6.5 0h5v5h-5z" opacity=".55"/><path fill="currentColor" d="M3 3h5v5H3zm13 6.5h5v5h-5zM9.5 16h5v5h-5z"/></svg>',
     pyramid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 22 20H2L12 3zm0 4.2L9.6 11.4h4.8L12 7.2zm-3.6 6.2-1.9 3.3h11l-1.9-3.3H8.4z"/></svg>',
     bird: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 4.5a3 3 0 0 1 3 2.6l2.6.9-2.6 1.1c-.3 4.6-3.6 8.4-8.5 8.9l-1.6 3.5H7l1.2-3.6C5.3 17.4 3 15.4 2 12.5c2.4 1.2 4.8 1.5 7 .9-2-1-3.3-2.7-3.8-4.9 2.2 1.6 4.4 2.4 6.6 2.3l.7-2.8a3 3 0 0 1 3-3.5zm.4 2.1a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z"/></svg>',
+    tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/><path fill="currentColor" d="M10.6 8.2h2.2c1.5 0 2.4.8 2.4 2 0 .9-.5 1.4-1.3 1.8l-.3.2v.8h-1.8v-1.6l.8-.4c.5-.2.7-.4.7-.7 0-.3-.3-.5-.7-.5h-2v-1.6zm1.2 5.4h1.8V15h-1.8z"/></svg>',
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 

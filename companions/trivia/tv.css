@@ -1,0 +1,360 @@
+/* TV Trivia, TV view. Samsung Tizen browsers run old Chromium (56+), so
+   this file avoids CSS grid, flex gap, clamp(), min(), aspect-ratio, :has,
+   inset and backdrop-filter. Sizes are in rem and the root font scales with
+   the viewport width: 20px at 1920 wide, 13.3px at 1280. 5% safe margins. */
+html {
+  font-size: 1.0417vw;
+  background: #17141f;
+  color-scheme: dark;
+}
+@media (min-aspect-ratio: 16/9) {
+  html { font-size: 1.8519vh; }
+}
+
+[hidden] { display: none !important; }
+
+* { box-sizing: border-box; }
+
+body.tv {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  background: #17141f;
+  background-image: radial-gradient(ellipse at 50% -8%, #5c3d78 0%, #17141f 52%, #0e0c14 100%);
+  color: #f7f2ea;
+  font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", "SamsungOne", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+.tv-lights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.2rem;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  -webkit-align-items: center;
+  align-items: center;
+  padding: 0 5vw;
+  background: linear-gradient(#cbbfae, #cbbfae) center / 100% 2px no-repeat;
+  opacity: 0.85;
+}
+.tv-lights span {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  box-shadow: inset -2px -3px 0 rgba(0, 0, 0, 0.2), 0 0 0.6rem currentColor;
+}
+.tv-lights span:nth-child(5n+1) { background: #ff8a5b; color: #ff8a5b; }
+.tv-lights span:nth-child(5n+2) { background: #f5c518; color: #f5c518; }
+.tv-lights span:nth-child(5n+3) { background: #ff8c14; color: #ff8c14; }
+.tv-lights span:nth-child(5n+4) { background: #e85aad; color: #e85aad; }
+.tv-lights span:nth-child(5n+5) { background: #d0121a; color: #d0121a; }
+
+.tv-safe {
+  position: absolute;
+  top: 5vh;
+  left: 5vw;
+  right: 5vw;
+  bottom: 5vh;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+}
+
+.tv-head {
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid rgba(255, 176, 140, 0.4);
+}
+
+.tv-brand, .tv-kicker, .tv-room, .tv-meta, .tv-buzz-kicker {
+  margin: 0;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.tv-brand { color: #ffd7c2; font-size: 1.3rem; -webkit-flex: 1; flex: 1; }
+.tv-brand span { color: #ff8a5b; margin-left: 0.6rem; }
+.tv-room { color: #ff8a5b; font-size: 1.3rem; margin: 0 1.2rem; }
+.tv-tools { display: -webkit-flex; display: flex; }
+.tv-tools .tv-btn { margin-left: 0.8rem; }
+
+.tv-btn {
+  min-height: 3.2rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 176, 140, 0.6);
+  background: #1c1829;
+  color: #ff8a5b;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.tv-small { min-height: 2.4rem; font-size: 0.9rem; padding: 0 1.1rem; }
+.tv-gold { background: #ff8a5b; color: #2a140e; border-color: #ff8a5b; box-shadow: 0 0 1rem rgba(255, 138, 91, 0.35); }
+
+.tv-focus:focus {
+  outline: 0.25rem solid #ffd0b0;
+  outline-offset: 0.3rem;
+  box-shadow: 0 0 1.4rem rgba(255, 208, 176, 0.6);
+}
+
+.tv-panel {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 2rem;
+}
+
+/* Entry and messages */
+#tv-entry, #tv-msg {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  text-align: center;
+}
+.tv-title {
+  margin: 0 0 1rem;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: 5rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffd7c2;
+  line-height: 1;
+}
+.tv-lede { margin: 0 0 2rem; font-size: 2.2rem; color: #f7f2ea; max-width: 60rem; line-height: 1.3; }
+.tv-note { margin: 2.4rem 0 0; font-size: 1.4rem; color: #cbbfae; }
+.tv-form { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.tv-input {
+  width: 18rem;
+  height: 5rem;
+  margin-right: 1.4rem;
+  border-radius: 1rem;
+  border: 2px solid rgba(255, 176, 140, 0.6);
+  background: #1c1829;
+  color: #f7f2ea;
+  text-align: center;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 3.4rem;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+}
+.tv-form .tv-btn { height: 5rem; font-size: 1.6rem; }
+
+/* Lobby */
+.tv-lobby:not([hidden]) {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.tv-lobby-copy { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 3rem; }
+.tv-kicker { color: #ff8a5b; font-size: 1.3rem; }
+.tv-code {
+  margin: 0.2rem 0 0.6rem;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 11rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  color: #ffd7c2;
+  text-shadow: 0 0 2rem rgba(255, 138, 91, 0.35);
+}
+.tv-steps { margin: 0 0 0.6rem; font-size: 1.7rem; line-height: 1.35; color: #f7f2ea; }
+.tv-steps b { color: #ffd0b0; }
+.tv-link { margin: 0 0 2rem; font-size: 1.15rem; color: #cbbfae; word-break: break-all; }
+.tv-count { margin-bottom: 0.8rem; }
+.tv-chips { list-style: none; margin: 0; padding: 0; max-height: 9.6rem; overflow: hidden; }
+.tv-chip {
+  display: inline-block;
+  margin: 0 0.7rem 0.7rem 0;
+  padding: 0.5rem 1.2rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 176, 140, 0.6);
+  background: #262233;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.tv-pack { margin: 1rem 0 0; font-size: 1.4rem; color: #cbbfae; }
+.tv-qr-box {
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  text-align: center;
+}
+.tv-qr {
+  display: block;
+  width: 28rem;
+  height: 28rem;
+  border-radius: 1rem;
+  border: 0.5rem solid #ffffff;
+  background: #ffffff;
+  box-shadow: 0 0 2.4rem rgba(255, 138, 91, 0.45);
+  image-rendering: pixelated;
+}
+.tv-qr-cap { margin: 1rem 0 0; font-size: 1.3rem; color: #cbbfae; }
+
+/* Game */
+.tv-game:not([hidden]) { display: -webkit-flex; display: flex; }
+.tv-main {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  padding-right: 2.6rem;
+}
+.tv-top {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  min-height: 6rem;
+}
+.tv-meta { color: #ff8a5b; font-size: 1.5rem; }
+.tv-clock {
+  margin: 0;
+  min-width: 10rem;
+  padding: 0.4rem 1.4rem;
+  border-radius: 999px;
+  border: 3px solid #ff8a5b;
+  background: #1c1829;
+  text-align: center;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 4rem;
+  line-height: 1.1;
+  color: #ffd7c2;
+}
+.tv-clock.is-urgent { color: #ff8a7a; border-color: #e23b3b; box-shadow: 0 0 1.6rem rgba(226, 59, 59, 0.55); }
+.tv-clock.is-paused { opacity: 0.75; }
+.tv-question {
+  margin: 1.4rem 0 0;
+  font-size: 3.4rem;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #f7f2ea;
+}
+.tv-question.is-mid { font-size: 3rem; }
+.tv-question.is-long { font-size: 2.4rem; }
+.tv-question.is-intro {
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: 6rem;
+  text-transform: uppercase;
+  color: #ffd7c2;
+}
+.tv-answer {
+  margin: 1.6rem 0 0;
+  padding: 1rem 1.6rem;
+  border-radius: 1rem;
+  border-left: 0.5rem solid #ff8a5b;
+  background: rgba(38, 34, 51, 0.9);
+  font-size: 3rem;
+  font-weight: 800;
+  color: #ffd0b0;
+}
+.tv-buzz { margin-top: auto; padding-top: 1.4rem; }
+.tv-buzz-kicker { color: #ff8a5b; font-size: 1.4rem; }
+.tv-buzz-name {
+  margin: 0.2rem 0 0;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 4.4rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: #cbbfae;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-buzz-name.is-first { color: #ffd7c2; font-size: 5.6rem; text-shadow: 0 0 2rem rgba(255, 138, 91, 0.5); }
+.tv-buzz-rest { margin: 0.3rem 0 0; font-size: 1.4rem; color: #cbbfae; min-height: 1.4em; }
+
+.tv-side {
+  -webkit-flex: 0 0 30%;
+  flex: 0 0 30%;
+  padding: 1.4rem 1.6rem;
+  border-radius: 1.4rem;
+  border: 2px solid rgba(255, 176, 140, 0.45);
+  background: rgba(28, 24, 41, 0.85);
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+}
+.tv-scores { list-style: none; margin: 1rem 0 0; padding: 0; }
+.tv-score {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  margin: 0 0 0.7rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0.9rem;
+  border: 2px solid rgba(255, 176, 140, 0.35);
+  background: #262233;
+}
+.tv-score.is-lead { border-color: #ff8a5b; box-shadow: 0 0 1rem rgba(255, 138, 91, 0.35); }
+.tv-rank { width: 2rem; font-weight: 800; font-size: 1.5rem; color: #ffd7c2; }
+.tv-who { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 1.7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-pts { margin-left: 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2.2rem; color: #f7f2ea; }
+.tv-empty { font-size: 1.5rem; color: #cbbfae; }
+.tv-join-small { margin: auto 0 0; font-size: 1.2rem; color: #cbbfae; }
+
+/* Final */
+.tv-over:not([hidden]) {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.tv-winner {
+  margin: 0.4rem 0 1.6rem;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: 6rem;
+  text-transform: uppercase;
+  color: #ffd7c2;
+  text-shadow: 0 0 2rem rgba(255, 138, 91, 0.45);
+  text-align: center;
+}
+.tv-final { width: 44rem; }
+.tv-final .tv-who { font-size: 2.2rem; }
+.tv-final .tv-pts { font-size: 2.8rem; }
