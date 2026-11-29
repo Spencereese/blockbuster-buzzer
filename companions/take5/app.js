@@ -126,7 +126,7 @@
         : joinNames(winners) + " tie with " + info.low + ".";
       banner = '<div class="banner is-over" role="status"><strong>Game over.</strong> ' + esc(win) + " " + esc(joinNames(info.over)) + " reached " + state.limit + ".</div>";
     } else if (info.close.length) {
-      banner = '<div class="banner" role="status"><strong>Close.</strong> ' + esc(joinNames(info.close)) + " " + (info.close.length === 1 ? "is" : "are") + " near " + state.limit + ".</div>";
+      banner = '<div class="banner" role="status"><strong>It\'s close.</strong> ' + esc(joinNames(info.close)) + " " + (info.close.length === 1 ? "is" : "are") + " near " + state.limit + ".</div>";
     }
 
     var board = state.players.map(function (p, i) {
@@ -285,7 +285,7 @@
       return;
     }
     if (!any) {
-      if (err) err.textContent = "Enter the bull heads someone took.";
+      if (err) err.textContent = "Enter the bull heads each player took.";
       return;
     }
     state.rounds.push({ scores: scores });

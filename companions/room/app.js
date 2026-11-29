@@ -202,11 +202,11 @@ function formatAge(createdAt) {
   const ms = Math.max(0, serverNow() - createdAt);
   const min = Math.floor(ms / 60000);
   if (min < 1) return "Opened just now";
-  if (min < 60) return "Open " + min + " min";
+  if (min < 60) return "Opened " + min + " min ago";
   const hr = Math.floor(min / 60);
   const rem = min % 60;
-  if (!rem) return "Open " + hr + " hr";
-  return "Open " + hr + " hr " + rem + " min";
+  if (!rem) return "Opened " + hr + " hr ago";
+  return "Opened " + hr + " hr " + rem + " min ago";
 }
 
 function formatGap(ms) {
@@ -328,10 +328,13 @@ function ensureUser() {
 
 function friendlyError(error) {
   const code = error && error.code;
-  if (code === "auth/configuration-not-found") return "Room sign-in isn't set up on this project yet.";
-  if (code === "auth/operation-not-allowed") return "Sign-in for rooms is turned off.";
-  if (code === "auth/network-request-failed") return "Couldn't reach the buzzer room. Check the connection.";
-  if (code === "PERMISSION_DENIED") return "The room turned that down.";
+  if (code === "auth/configuration-not-found") {
+    console.error(code, error && error.message);
+    return "Can't open a room right now. Try again later.";
+  }
+  if (code === "auth/operation-not-allowed") return "Rooms aren't available right now.";
+  if (code === "auth/network-request-failed") return "Couldn't reach the buzzer room. Check your connection.";
+  if (code === "PERMISSION_DENIED") return "This room isn't allowing that.";
   return "Couldn't connect. Try again.";
 }
 
@@ -480,7 +483,7 @@ function watchRoom(code) {
     applyRoomGame(room.game || gameId);
     render();
   }, () => {
-    setError("Lost the room connection. Check the network.");
+    setError("Lost the room connection. Check your connection.");
   });
 }
 
@@ -667,7 +670,7 @@ async function buzz() {
     buzzFeedback();
   } catch (e) {
     if (buzzedRound === round) buzzedRound = null;
-    setError("The buzz didn't land. Try again.");
+    setError("That buzz didn't go through. Try again.");
   } finally {
     buzzing = false;
     renderPlayer();
@@ -806,7 +809,7 @@ function renderHost() {
   setText(codeEl, activeCode);
   renderAge();
   const label = gameLabel(room.game || gameId);
-  setText(phaseEl, (label ? label + " · " : "") + "Round " + (room.round || 1) + (locked ? " · Locked" : " · Armed"));
+  setText(phaseEl, (label ? label + " · " : "") + "Round " + (room.round || 1) + (locked ? " · Locked" : " · Ready"));
   if (rows.length) {
     setText(winnerEl, rows[0].name);
     winnerEl.classList.remove("is-empty");
@@ -841,7 +844,7 @@ function renderPlayer() {
   if (mine && mine.place === 1) {
     setText(buzzBtn, "First");
     setText(placeEl, "You were first");
-    setText(gapEl, "Fastest on the server clock.");
+    setText(gapEl, "You had the fastest buzz.");
   } else if (mine) {
     setText(buzzBtn, "#" + mine.place);
     setText(placeEl, "You were #" + mine.place);
@@ -849,11 +852,11 @@ function renderPlayer() {
   } else if (pending) {
     setText(buzzBtn, "…");
     setText(placeEl, "Buzzing");
-    setText(gapEl, "Checking the server clock.");
+    setText(gapEl, "Checking who was first.");
   } else if (locked) {
     setText(buzzBtn, "Locked");
     setText(placeEl, "Buzzers locked");
-    setText(gapEl, "Wait for the host to arm the next round.");
+    setText(gapEl, "Wait for the host to start the next round.");
   } else {
     setText(buzzBtn, "Buzz");
     setText(placeEl, "Ready");
@@ -922,7 +925,7 @@ function bindUi() {
   armBtn.addEventListener("click", () => { resetRound(); });
   lockBtn.addEventListener("click", () => { lockBuzzers(); });
   undoBtn.addEventListener("click", () => {
-    enqueueScore(() => undoScore()).catch(() => setError("Couldn't undo that."));
+    enqueueScore(() => undoScore()).catch(() => setError("Couldn't undo that. Try again."));
   });
   playersEl.addEventListener("click", (event) => {
     const button = event.target.closest("[data-d]");
@@ -930,7 +933,7 @@ function bindUi() {
     const pid = button.getAttribute("data-pid");
     const delta = Number(button.getAttribute("data-d"));
     if (!pid) return;
-    enqueueScore(() => changeScore(pid, delta)).catch(() => setError("Couldn't update the score."));
+    enqueueScore(() => changeScore(pid, delta)).catch(() => setError("Couldn't update the score. Try again."));
   });
   buzzBtn.addEventListener("click", () => { buzz(); });
   newRoomBtn.addEventListener("click", () => { newConfirm.hidden = false; });
@@ -987,11 +990,11 @@ function mountRoom(root) {
     '<p class="kicker" id="code-label">Room code</p>',
     '<p class="room-code" id="room-code" aria-labelledby="code-label"></p>',
     '<p class="room-age" id="room-age"></p>',
-    '<p class="phase" id="phase">Round 1 · Armed</p>',
+    '<p class="phase" id="phase">Round 1 · Ready</p>',
     '<p class="winner-kicker" id="winner-kicker">First</p>',
     '<p class="winner-name is-empty" id="winner-name" aria-live="assertive">—</p>',
     '<ol class="order" id="order" aria-live="polite" aria-label="Buzz order"></ol>',
-    '<p class="fine clock-note">Gaps are the server clock.</p>',
+    '<p class="fine clock-note">Times are from the server, so they\'re fair.</p>',
     '<div class="timer-actions">',
     '<button type="button" class="btn btn-gold" id="arm">Reset round</button>',
     '<button type="button" class="btn btn-ghost" id="lock">Lock</button>',
@@ -1001,7 +1004,7 @@ function mountRoom(root) {
     '<button type="button" class="btn btn-ghost" id="undo" disabled>Undo</button>',
     '<button type="button" class="text-btn" id="new-room">New room</button>',
     '<p class="new-confirm" id="new-confirm" hidden>',
-    "<span>Switch this screen to a new code?</span>",
+    "<span>Start a new room with a new code?</span>",
     '<button type="button" class="btn btn-gold" id="new-room-yes">Yes, new code</button>',
     '<button type="button" class="btn btn-ghost" id="new-room-no">Stay</button>',
     "</p></section>",

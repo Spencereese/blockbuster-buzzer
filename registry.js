@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.3.0",
+  version: "2.3.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -129,10 +129,10 @@ window.HUB = {
         summary: [
           "On Blockbuster or Spontuneous, tap Play with phones. The host gets a 4-letter code in that game's colors.",
           "Everyone else opens the same game, taps Play with phones, enters that code and a name, and joins.",
-          "The host arms the round. Players hit the big button. The server clock decides who was first, in milliseconds.",
+          "The host starts the round. Players hit the big button. The fastest buzz wins, timed to the millisecond.",
           "The host can lock the buzzers, then reset for the next round.",
-          "Points live on a shared board. The host can add or subtract a point, and undo the last change.",
-          "A room drops off 12 hours after it was opened."
+          "Points are on a shared board. The host can add or subtract a point, and undo the last change.",
+          "A room expires 12 hours after it was opened."
         ],
         note: "The old Buzzer Room link still opens a room. The one-phone buzzers on Blockbuster and Spontuneous are unchanged."
       }
@@ -192,7 +192,7 @@ window.HUB = {
     {
       id: "take5",
       title: "Take 5",
-      blurb: "6 nimmt! bull-head totals. Lowest score wins.",
+      blurb: "6 nimmt! Track bull heads. Lowest score wins.",
       href: "companions/take5/index.html",
       mark: "66",
       icon: "bull",
@@ -275,12 +275,12 @@ window.HUB = {
       rules: {
         summary: [
           "Tap d4, d6, d8, d10, d12, d20, or d100. Tap the same die again to add another, or tap a different one to add it.",
-          "Type notation too: 2d6, 4d8+3, or 2d6+1d4-1. The + and − buttons change the modifier.",
+          "You can also type a roll: 2d6, 4d8+3, or 2d6+1d4-1. The + and − buttons change the modifier.",
           "Roll shows every die and the total. Reroll throws that same roll again.",
           "On a single d20, Advantage keeps the higher of two dice and Disadvantage keeps the lower. The modifier is added after.",
           "Recent rolls stay on this phone until you clear them."
         ],
-        note: "Each face comes from this phone. Nothing about the roll is sent to a server."
+        note: "Rolls happen on this phone. Nothing is sent to a server."
       }
     }
   ]
