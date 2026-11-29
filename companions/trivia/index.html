@@ -42,8 +42,7 @@
   <p class="error" id="error" role="alert"></p>
 
   <section id="gate" hidden>
-    <button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>
-    <p class="or">or join</p>
+    <p class="fine t-left t-tv-tip" id="tv-tip">Open Game Night's TV page on the TV. It shows a room code and a QR code to scan.</p>
     <form id="join-form">
       <label class="field" for="join-code">
         <span>Room code</span>
@@ -52,6 +51,10 @@
       <label class="field" for="join-name">
         <span>Your name</span>
         <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <label class="t-check" for="join-host">
+        <input id="join-host" type="checkbox">
+        <span>I'm hosting <small>(runs the game from this phone and still plays)</small></span>
       </label>
       <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
     </form>
@@ -143,6 +146,8 @@
           <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
         </div>
       </div>
+      <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
+      <p class="player-gap t-hme" id="h-me" hidden></p>
       <p class="winner-kicker" id="first-kicker">First buzz</p>
       <p class="winner-name is-empty" id="h-first" aria-live="assertive">—</p>
       <div class="row-actions" id="judge" hidden>
@@ -171,6 +176,7 @@
     <p class="player-place" id="place" aria-live="polite">Ready</p>
     <p class="player-gap" id="gap"></p>
     <div class="t-cats" id="p-cats" hidden></div>
+    <button type="button" class="btn btn-ghost t-claim" id="claim-host" hidden>I'm hosting</button>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
     <p class="t-answer" id="p-answer" hidden></p>
     <h2 class="section-label">Scores</h2>

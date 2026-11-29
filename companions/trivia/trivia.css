@@ -112,3 +112,13 @@ main.trivia { width: min(560px, 100%); }
 .score.is-turn { border-color: var(--accent); box-shadow: 0 0 12px var(--glow); }
 .t-select { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 16px; }
 .t-custom-cat { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--c); color: var(--ink); font-size: 12px; font-weight: 700; }
+
+/* Host plays too */
+.t-check { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 14px; color: var(--ink); font-size: 16px; text-align: left; }
+.t-check input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); flex: 0 0 auto; }
+.t-check small { display: block; color: var(--muted, #cbbfae); font-size: 13px; }
+.t-tv-tip { margin-bottom: 14px; }
+.t-hbuzz { margin: 14px auto 6px; }
+.t-hme { margin-bottom: 8px; }
+.t-answer.is-hidden-note { font-weight: 600; font-size: 14px; opacity: 0.9; border-style: dashed; }
+.t-claim { margin: 10px 0; }

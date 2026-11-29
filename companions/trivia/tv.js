@@ -2,7 +2,11 @@
    Written in ES5 on purpose. Samsung Tizen TV browsers run old Chromium
    (Tizen 4 is about Chromium 56), so: var/function only, no arrows,
    template strings, optional chaining, or modules. Firebase is the
-   namespaced 8.x SDK, which is ES5. Data shape: see app.js. */
+   namespaced 8.x SDK, which is ES5. Data shape: see app.js.
+   Opening tv.html with no room creates one (the TV is rooms/{code}/tvId).
+   Phones join; the first one in (or whoever taps I'm hosting) is the host.
+   The TV's Start button writes trivia/start; the host's phone, which holds
+   the questions and answers, sees it and starts the game. */
 (function () {
   "use strict";
 
@@ -24,7 +28,7 @@
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
-    "tv-catband", "tv-wheel"
+    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -35,6 +39,11 @@
   var clockTimer = 0;
   var qrFor = "";
   var wakeLock = null;
+  var uid = "";
+  var creating = false;
+  var startAsked = 0;
+  var ROOM_KEY = "gn-tv-room";
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
   var CATS = window.TRIVIA_CATEGORIES || [];
   function catInfo(id) {
@@ -258,9 +267,12 @@
       drawQr(url);
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
-        return '<li class="tv-chip">' + esc(row.name) + "</li>";
+        var host = row.pid === room.hostId;
+        return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      setText(els["tv-pack"], trivia.pack ? "Up next: " + trivia.pack : "");
+      var modeName = trivia.mode === "wedges" ? "Category wheel" : (trivia.pack || "");
+      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
+      paintStart(players, els["tv-start"], els["tv-start-note"]);
       return;
     }
 
@@ -270,6 +282,7 @@
       for (var w = 0; w < players.length; w++) if (wedgeCount(trivia, players[w].pid) >= CATS.length) champ = players[w];
       setText(els["tv-winner"], champ ? champ.name + " wins!" : "Thanks for playing");
       els["tv-final"].innerHTML = wedgeHtml(players, trivia, 10);
+      paintStart(players, els["tv-again"], null);
       return;
     }
 
@@ -282,6 +295,7 @@
         winners[0].name + " wins!";
       setText(els["tv-winner"], line);
       els["tv-final"].innerHTML = scoresHtml(players, 10);
+      paintStart(players, els["tv-again"], null);
       return;
     }
 
@@ -333,7 +347,7 @@
     var resultHere = result && result.n === n;
     if (stage === "intro") {
       kicker = "Grab your phones";
-      name = "Buzz in when you know it";
+      name = "Buzz when you know";
     } else if (stage === "reveal") {
       if (resultHere && result.ok) {
         kicker = "Correct";
@@ -422,7 +436,105 @@
     paintClock();
   }
 
+  /* Start lives on the TV too. It only asks: the host's phone holds the
+     deck, sees trivia/start and runs the game. */
+  function paintStart(players, btn, note) {
+    var trivia = (room && room.trivia) || {};
+    var hostIn = !!(room && room.hostId && room.players && room.players[room.hostId]);
+    var pending = startAsked && trivia.start && trivia.start >= startAsked - 5000;
+    var text = "";
+    if (!players.length) text = "Waiting for players to join";
+    else if (!hostIn) text = "Waiting for a host";
+    else if (pending) text = "Starting on the host's phone…";
+    btn.disabled = !players.length || !hostIn || !!pending;
+    if (note) setText(note, text);
+    if (btn.disabled && document.activeElement === btn) {
+      try { btn.blur(); } catch (e) {}
+    }
+    var active = document.activeElement;
+    if (!btn.disabled && (!active || active === document.body)) {
+      try { btn.focus(); } catch (e2) {}
+    }
+  }
+
+  function askStart() {
+    if (!roomRef || !room) return;
+    startAsked = serverNow();
+    roomRef.child("trivia/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
+      startAsked = 0;
+      setText(els["tv-start-note"], "Couldn't start. Try again.");
+    });
+    render();
+  }
+
   /* ---------- room ---------- */
+
+  function randomCode() {
+    var out = "";
+    for (var i = 0; i < 4; i++) out += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length));
+    return out;
+  }
+
+  function savedRoom() {
+    try { return normalizeCode(localStorage.getItem(ROOM_KEY)); } catch (e) { return ""; }
+  }
+
+  function saveRoom(value) {
+    try { localStorage.setItem(ROOM_KEY, value); } catch (e) {}
+  }
+
+  /* Make a fresh room owned by this TV. A transaction only claims a free
+     code, so two TVs can never end up in the same room. */
+  function createRoom(tries) {
+    if (creating && !tries) return;
+    creating = true;
+    tries = tries || 0;
+    if (tries > 8) {
+      creating = false;
+      message("Couldn't open a room. Check the TV's internet, then reload.");
+      return;
+    }
+    message("Opening a room…");
+    var next = randomCode();
+    db.ref("rooms/" + next).transaction(function (current) {
+      if (current !== null) return undefined;
+      return {
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        tvId: uid,
+        phase: "locked",
+        round: 1,
+        game: "trivia",
+        trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" }
+      };
+    }, function (error, committed) {
+      if (error || !committed) {
+        createRoom(tries + 1);
+        return;
+      }
+      creating = false;
+      saveRoom(next);
+      watch(next);
+    }, false);
+  }
+
+  /* Reopen this TV's last room if it is still alive, else make a new one. */
+  function openRoom() {
+    var last = savedRoom();
+    if (last.length !== 4) {
+      createRoom(0);
+      return;
+    }
+    message("Opening a room…");
+    db.ref("rooms/" + last).once("value", function (snap) {
+      var data = snap.val();
+      var alive = data && data.tvId === uid && data.game === "trivia" &&
+        !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS);
+      if (alive) watch(last);
+      else createRoom(0);
+    }, function () {
+      createRoom(0);
+    });
+  }
 
   function leave() {
     if (roomRef) roomRef.off();
@@ -433,6 +545,7 @@
     setText(els["tv-room"], "");
     try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
     screen("tv-entry");
+    els["tv-code"].value = "";
   }
 
   function watch(next) {
@@ -445,12 +558,12 @@
     roomRef.on("value", function (snap) {
       if (!snap.exists()) {
         room = null;
-        message("No room " + code + " yet. Check the code on the host's phone.");
+        message("No room " + code + ". Press Change room to open a new one.");
         return;
       }
       var data = snap.val() || {};
       if (typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) {
-        message("Room " + code + " has expired. Ask the host for a new one.");
+        message("Room " + code + " has expired. Press Change room to open a new one.");
         return;
       }
       if (data.game !== "trivia") {
@@ -471,7 +584,7 @@
     var out = [];
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
-      if (el.offsetWidth || el.offsetHeight) out.push(el);
+      if ((el.offsetWidth || el.offsetHeight) && !el.disabled) out.push(el);
     }
     return out;
   }
@@ -509,6 +622,9 @@
   });
 
   els["tv-change"].addEventListener("click", leave);
+  els["tv-new"].addEventListener("click", function () { createRoom(0); });
+  els["tv-start"].addEventListener("click", askStart);
+  els["tv-again"].addEventListener("click", askStart);
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
@@ -565,13 +681,14 @@
     keepAwake();
     startClock();
     var first = normalizeCode(param("room") || param("code"));
-    if (first.length === 4) message("Connecting…");
-    else screen("tv-entry");
+    message(first.length === 4 ? "Connecting…" : "Opening a room…");
     var started = false;
     auth.onAuthStateChanged(function (user) {
       if (!user || started) return;
       started = true;
+      uid = user.uid;
       if (first.length === 4) watch(first);
+      else openRoom();
     });
     auth.signInAnonymously().catch(function () {
       if (!started) message("Couldn't connect. Check the TV's internet, then reload.");
