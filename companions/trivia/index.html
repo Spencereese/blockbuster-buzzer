@@ -52,6 +52,10 @@
         <span>Your name</span>
         <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
       </label>
+      <div class="field">
+        <span id="av-label">Your color</span>
+        <div class="t-avs" id="join-av" role="radiogroup" aria-labelledby="av-label"></div>
+      </div>
       <label class="t-check" for="join-host">
         <input id="join-host" type="checkbox">
         <span>I'm hosting <small>(runs the game from this phone and still plays)</small></span>
@@ -155,6 +159,10 @@
         <button type="button" class="btn btn-danger" id="wrong">Wrong</button>
       </div>
       <ol class="order" id="h-order" aria-label="Buzz order"></ol>
+      <div class="row-actions t-remote" id="remote" hidden>
+        <button type="button" class="btn btn-ghost" id="pause">Pause</button>
+        <button type="button" class="btn btn-ghost" id="skip">Skip question</button>
+      </div>
       <button type="button" class="btn btn-gold" id="advance">Show question</button>
       <button type="button" class="btn btn-ghost t-gap" id="reveal">Reveal answer</button>
       <h2 class="section-label" id="scores-label">Scores</h2>
@@ -166,6 +174,7 @@
         <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
       </p>
     </div>
+    <div class="t-reacts" id="h-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
     <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
   </section>
 
@@ -179,6 +188,7 @@
     <button type="button" class="btn btn-ghost t-claim" id="claim-host" hidden>I'm hosting</button>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
     <p class="t-answer" id="p-answer" hidden></p>
+    <div class="t-reacts" id="p-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
     <h2 class="section-label">Scores</h2>
     <ul class="score-list people" id="board" aria-label="Scores"></ul>
     <button type="button" class="text-btn t-end" id="player-leave">Leave room</button>

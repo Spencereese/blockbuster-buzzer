@@ -28,7 +28,9 @@
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
-    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again"
+    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
+    "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
+    "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -46,6 +48,19 @@
   var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
   var CATS = window.TRIVIA_CATEGORIES || [];
+  var AVATARS = window.TRIVIA_AVATARS || ["#ff8a5b"];
+  var REACTIONS = window.TRIVIA_REACTIONS || [];
+  var RING = 2 * Math.PI * 52;
+  var lastScores = {};
+  var bumpAt = {};
+  var seenBuzz = {};
+  var answerShown = "";
+  var roundShown = "";
+  var confettiOn = false;
+  var reactSince = 0;
+  var reactSeen = {};
+  var reactRef = null;
+  var reactLane = 0;
   function catInfo(id) {
     for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i];
     return null;
@@ -107,7 +122,7 @@
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-over"];
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], id !== "tv-entry");
@@ -162,7 +177,8 @@
         pid: pid,
         name: cleanName(row.name),
         score: typeof row.score === "number" ? row.score : 0,
-        joined: typeof row.joined === "number" ? row.joined : 0
+        joined: typeof row.joined === "number" ? row.joined : 0,
+        av: typeof row.av === "number" && row.av >= 0 && row.av < AVATARS.length ? row.av : -1
       });
     });
     rows.sort(function (a, b) {
@@ -206,14 +222,157 @@
     }).join("");
   }
 
+  function avatarColor(row) {
+    if (row.av >= 0) return AVATARS[row.av];
+    var h = 0;
+    for (var i = 0; i < row.pid.length; i++) h = (h * 31 + row.pid.charCodeAt(i)) % 9973;
+    return AVATARS[h % AVATARS.length];
+  }
+
+  function avatarHtml(row, cls) {
+    var letter = (row.name || "?").charAt(0).toUpperCase();
+    return '<span class="tv-av' + (cls ? " " + cls : "") + '" style="background:' + avatarColor(row) + '">' + esc(letter) + "</span>";
+  }
+
+  var CROWN = '<svg class="tv-crown" viewBox="0 0 24 24" aria-label="Leader"><path d="M2 8.5l5.2 4L12 5l4.8 7.5L22 8.5 19.6 19H4.4z" fill="#ffc83d" stroke="#8a5a00" stroke-width="1"/></svg>';
+
   function scoresHtml(rows, limit) {
     if (!rows.length) return '<li class="tv-empty">No players yet</li>';
     var top = rows[0].score;
     return rows.slice(0, limit).map(function (row, i) {
-      var lead = row.score === top && top > 0 ? " is-lead" : "";
-      return '<li class="tv-score' + lead + '"><span class="tv-rank">' + (i + 1) + '</span><span class="tv-who">' +
-        esc(row.name) + '</span><span class="tv-pts">' + row.score + "</span></li>";
+      var lead = row.score === top && top > 0;
+      if (typeof lastScores[row.pid] === "number" && row.score > lastScores[row.pid]) bumpAt[row.pid] = Date.now();
+      var up = Date.now() - (bumpAt[row.pid] || 0) < 900;
+      return '<li class="tv-score' + (lead ? " is-lead" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
+        avatarHtml(row) + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
     }).join("");
+  }
+
+  /* Re-sort with animation (FLIP): remember where each row was, swap the
+     markup, then slide rows from their old spot to the new one. */
+  function flipHtml(list, html) {
+    if (list.getAttribute("data-html") === html) return;
+    var before = {};
+    var items = list.querySelectorAll("[data-pid]");
+    for (var i = 0; i < items.length; i++) before[items[i].getAttribute("data-pid")] = items[i].getBoundingClientRect().top;
+    list.innerHTML = html;
+    list.setAttribute("data-html", html);
+    var moved = [];
+    items = list.querySelectorAll("[data-pid]");
+    for (var j = 0; j < items.length; j++) {
+      var el = items[j];
+      var old = before[el.getAttribute("data-pid")];
+      if (typeof old !== "number") continue;
+      var dy = old - el.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1) continue;
+      el.style.webkitTransition = "none";
+      el.style.transition = "none";
+      el.style.webkitTransform = "translateY(" + dy + "px)";
+      el.style.transform = "translateY(" + dy + "px)";
+      moved.push(el);
+    }
+    if (!moved.length) return;
+    void list.offsetHeight;
+    for (var k = 0; k < moved.length; k++) {
+      moved[k].style.webkitTransition = "";
+      moved[k].style.transition = "";
+      moved[k].style.webkitTransform = "";
+      moved[k].style.transform = "";
+      moved[k].className += " is-moving";
+    }
+  }
+
+  function rememberScores(rows) {
+    lastScores = {};
+    for (var i = 0; i < rows.length; i++) lastScores[rows[i].pid] = rows[i].score;
+  }
+
+  function orderHtml(rows, attempt) {
+    return rows.slice(0, 6).map(function (row, i) {
+      /* Keep the light-up class for the length of its animation so a quick
+         re-render (the host closing buzzers) doesn't cut it off. */
+      var key = attempt + ":" + row.pid;
+      if (!seenBuzz[key]) seenBuzz[key] = Date.now();
+      var fresh = Date.now() - seenBuzz[key] < 900;
+      var player = room && room.players && room.players[row.pid];
+      var av = { pid: row.pid, name: row.name, av: player && typeof player.av === "number" && player.av >= 0 && player.av < AVATARS.length ? player.av : -1 };
+      return '<li class="tv-order-row' + (i === 0 ? " is-first" : "") + (fresh ? " is-new" : "") + '"><span class="tv-order-place">' + (i + 1) +
+        "</span>" + avatarHtml(av, "tv-av-order") + '<span class="tv-order-name">' + esc(row.name) + "</span>" +
+        (i ? '<span class="tv-order-gap">+' + Math.max(0, Math.round(row.at - rows[0].at)) + " ms</span>" : "") + "</li>";
+    }).join("");
+  }
+
+  /* Restart a CSS animation by toggling its class. */
+  function replay(el, cls) {
+    el.className = el.className.replace(new RegExp("\\s*" + cls, "g"), "");
+    void el.offsetWidth;
+    el.className += " " + cls;
+  }
+
+  function podiumHtml(rows, scoreOf) {
+    var top = rows.slice(0, 3);
+    var order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
+    return order.map(function (row) {
+      var place = top.indexOf(row) + 1;
+      return '<li class="tv-step tv-step-' + place + '">' + avatarHtml(row, "tv-av-big") +
+        '<span class="tv-step-name">' + esc(row.name) + (place === 1 ? CROWN : "") + "</span>" +
+        '<span class="tv-step-block"><span class="tv-step-place">' + place + '</span><span class="tv-step-pts">' + scoreOf(row) + "</span></span></li>";
+    }).join("");
+  }
+
+  function confetti(on) {
+    var box = els["tv-confetti"];
+    if (on === confettiOn) return;
+    confettiOn = on;
+    if (!on) {
+      box.innerHTML = "";
+      return;
+    }
+    var colors = ["#ff8a5b", "#ffd43b", "#69db7c", "#4dabf7", "#9775fa", "#f783ac", "#ffffff"];
+    var html = "";
+    for (var i = 0; i < 70; i++) {
+      html += '<i style="left:' + (Math.random() * 100).toFixed(1) + "%;background:" + colors[i % colors.length] +
+        ";-webkit-animation-delay:" + (Math.random() * 3).toFixed(2) + "s;animation-delay:" + (Math.random() * 3).toFixed(2) +
+        "s;-webkit-animation-duration:" + (3 + Math.random() * 3).toFixed(2) + "s;animation-duration:" + (3 + Math.random() * 3).toFixed(2) + 's"></i>';
+    }
+    box.innerHTML = html;
+  }
+
+  /* ---------- reactions ---------- */
+
+  function reactionInfo(id) {
+    for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].id === id) return REACTIONS[i];
+    return null;
+  }
+
+  function floatReaction(snap) {
+    var value = snap.val();
+    if (!value || typeof value.at !== "number") return;
+    var key = snap.key + ":" + value.at;
+    if (reactSeen[key] || value.at < reactSince) return;
+    reactSeen[key] = true;
+    var info = reactionInfo(value.e);
+    if (!info) return;
+    var layer = els["tv-react-layer"];
+    if (layer.childNodes.length >= 14) return;
+    var who = room && room.players && room.players[snap.key];
+    if (!who) return;
+    /* Spread reactions across 10 lanes so bursts don't stack on each other. */
+    reactLane = (reactLane + 3 + Math.floor(Math.random() * 4)) % 10;
+    var el = document.createElement("div");
+    el.className = "tv-react";
+    el.style.left = (3 + reactLane * 9 + Math.random() * 3).toFixed(1) + "%";
+    el.innerHTML = '<span class="tv-react-emoji">' + info.emoji + '</span><span class="tv-react-name">' + esc(cleanName(who && who.name)) + "</span>";
+    layer.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3600);
+  }
+
+  function watchReactions(ref) {
+    if (reactRef) reactRef.off();
+    reactSince = serverNow() - 1500;
+    reactRef = ref.child("reactions");
+    reactRef.on("child_added", floatReaction);
+    reactRef.on("child_changed", floatReaction);
   }
 
   function clockParts(timer) {
@@ -239,8 +398,12 @@
       return;
     }
     show(el, true);
-    var text = parts.left <= 0 ? "Time!" : formatClock(parts.left);
-    setText(el, text);
+    var text = parts.left <= 0 ? "Time" : String(Math.ceil(parts.left / 1000));
+    setText(els["tv-clock-num"], text);
+    var len = trivia.timer.len || parts.left || 1;
+    var frac = Math.max(0, Math.min(1, parts.left / len));
+    els["tv-ring-fg"].setAttribute("stroke-dasharray", RING.toFixed(1));
+    els["tv-ring-fg"].setAttribute("stroke-dashoffset", (RING * (1 - frac)).toFixed(1));
     el.className = "tv-clock" + (parts.left <= 5000 ? " is-urgent" : "") + (parts.running ? "" : " is-paused");
   }
 
@@ -258,6 +421,8 @@
     var players = playerRows(room.players);
     setText(els["tv-room"], "Room " + code);
     setText(els["tv-join-small"], "Join with code " + code);
+    if (stage !== "over") confetti(false);
+    if (stage !== "question" && stage !== "reveal") answerShown = "";
 
     if (stage === "lobby") {
       screen("tv-lobby");
@@ -268,7 +433,7 @@
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
         var host = row.pid === room.hostId;
-        return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
+        return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
       var modeName = trivia.mode === "wedges" ? "Category wheel" : (trivia.pack || "");
       setText(els["tv-pack"], modeName ? "Up next: " + modeName + (room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
@@ -281,7 +446,11 @@
       var champ = null;
       for (var w = 0; w < players.length; w++) if (wedgeCount(trivia, players[w].pid) >= CATS.length) champ = players[w];
       setText(els["tv-winner"], champ ? champ.name + " wins!" : "Thanks for playing");
-      els["tv-final"].innerHTML = wedgeHtml(players, trivia, 10);
+      var byWedges = players.slice().sort(function (a, b) { return (wedgeCount(trivia, b.pid) - wedgeCount(trivia, a.pid)) || (a.joined - b.joined); });
+      els["tv-podium"].innerHTML = podiumHtml(byWedges, function (row) { return wedgeCount(trivia, row.pid) + (wedgeCount(trivia, row.pid) === 1 ? " wedge" : " wedges"); });
+      els["tv-final"].innerHTML = wedgeHtml(byWedges.slice(3), trivia, 7);
+      show(els["tv-final"], byWedges.length > 3);
+      confetti(true);
       paintStart(players, els["tv-again"], null);
       return;
     }
@@ -294,12 +463,32 @@
         winners.length > 1 ? "Tie: " + winners.map(function (w) { return w.name; }).join(" & ") :
         winners[0].name + " wins!";
       setText(els["tv-winner"], line);
-      els["tv-final"].innerHTML = scoresHtml(players, 10);
+      els["tv-podium"].innerHTML = podiumHtml(players, function (row) { return row.score + (row.score === 1 ? " pt" : " pts"); });
+      els["tv-final"].innerHTML = players.length > 3 ? scoresHtml(players.slice(3), 7) : "";
+      show(els["tv-final"], players.length > 3);
+      confetti(true);
       paintStart(players, els["tv-again"], null);
       return;
     }
 
+    if (stage === "round") {
+      screen("tv-round");
+      var rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
+      setText(els["tv-round-num"], "Round " + rnd);
+      setText(els["tv-round-title"], trivia.rtitle || trivia.pack || "Trivia");
+      var first = (typeof trivia.n === "number" ? trivia.n : 0) + 1;
+      setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total + "  ·  " : "") + "Get your buzzers ready");
+      var key = rnd + ":" + first;
+      if (roundShown !== key) {
+        roundShown = key;
+        replay(els["tv-round-card"], "is-in");
+      }
+      rememberScores(players);
+      return;
+    }
+
     screen("tv-game");
+    show(els["tv-paused"], !!trivia.paused && stage === "question");
     var band = els["tv-catband"];
     var cat = catInfo(trivia.cat);
     if (cat && (stage === "question" || stage === "reveal")) {
@@ -316,10 +505,12 @@
     }
     show(els["tv-wheel"], false);
     var n = typeof trivia.n === "number" ? trivia.n : 0;
+    var board = els["tv-scores"];
     var total = typeof trivia.total === "number" ? trivia.total : 0;
     setText(els["tv-meta"], (trivia.pack ? trivia.pack + "  ·  " : "") +
       (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")));
-    els["tv-scores"].innerHTML = scoresHtml(players, 8);
+    flipHtml(board, scoresHtml(players, 8));
+    rememberScores(players);
 
     var q = els["tv-question"];
     if (stage === "intro") {
@@ -335,6 +526,11 @@
     if (stage === "reveal" && trivia.answer) {
       setText(answer, trivia.answer);
       show(answer, true);
+      var shownKey = n + ":" + trivia.answer;
+      if (answerShown !== shownKey) {
+        answerShown = shownKey;
+        replay(answer, "is-revealing");
+      }
     } else {
       show(answer, false);
     }
@@ -356,14 +552,12 @@
         kicker = "Answer";
         name = "Nobody got it";
       }
+    } else if (trivia.paused) {
+      kicker = "Paused";
+      name = "Hold on";
     } else if (rows.length) {
       kicker = "Buzzed first";
       name = rows[0].name;
-      if (rows.length > 1) {
-        rest = rows.slice(1, 4).map(function (row) {
-          return row.name + " +" + Math.max(0, Math.round(row.at - rows[0].at)) + " ms";
-        }).join("   ");
-      }
     } else if (trivia.open) {
       kicker = resultHere && result.ok === false ? cleanName(result.name) + " missed it" : "Buzzers open";
       name = resultHere && result.ok === false ? "Buzzers open" : "";
@@ -377,6 +571,12 @@
     setText(els["tv-buzz-name"], name);
     setText(els["tv-buzz-rest"], rest);
     els["tv-buzz-name"].className = "tv-buzz-name" + (rows.length && stage === "question" ? " is-first" : "");
+    var orderList = els["tv-order"];
+    var orderMarkup = stage === "question" && rows.length ? orderHtml(rows, trivia.attempt) : "";
+    if (orderList.getAttribute("data-html") !== orderMarkup) {
+      orderList.innerHTML = orderMarkup;
+      orderList.setAttribute("data-html", orderMarkup);
+    }
     paintClock();
   }
 
@@ -386,6 +586,8 @@
     var cat = catInfo(trivia.cat);
     var result = trivia.result && trivia.result.n === trivia.n ? trivia.result : null;
     setText(els["tv-meta"], "Category wheel  ·  " + (turnName ? turnName + "'s turn" : ""));
+    els["tv-order"].innerHTML = "";
+    els["tv-order"].setAttribute("data-html", "");
     els["tv-scores"].innerHTML = wedgeHtml(players, trivia, 8);
     var q = els["tv-question"];
     var wheel = els["tv-wheel"];
@@ -413,6 +615,11 @@
       if (stage === "reveal" && trivia.answer) {
         setText(answer, trivia.answer);
         show(answer, true);
+        var wKey = trivia.n + ":" + trivia.answer;
+        if (answerShown !== wKey) {
+          answerShown = wKey;
+          replay(answer, "is-revealing");
+        }
       } else {
         show(answer, false);
       }
@@ -537,6 +744,9 @@
   }
 
   function leave() {
+    if (reactRef) reactRef.off();
+    reactRef = null;
+    confetti(false);
     if (roomRef) roomRef.off();
     roomRef = null;
     room = null;
@@ -555,6 +765,7 @@
     try { history.replaceState(null, "", location.pathname + "?room=" + code + (EMU ? "&emu=1" : "")); } catch (e) {}
     message("Finding room " + code + "…");
     roomRef = db.ref("rooms/" + code);
+    watchReactions(roomRef);
     roomRef.on("value", function (snap) {
       if (!snap.exists()) {
         room = null;
