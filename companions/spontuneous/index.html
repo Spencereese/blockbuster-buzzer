@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spontuneous · Blockbuster</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050814">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blockbuster">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion">
+<header class="app-bar">
+  <a href="../../index.html">Menu</a>
+  <a href="../../feedback.html?companion=spontuneous">Feedback</a>
+</header>
+<main>
+  <p class="kicker">Song game</p>
+  <h1 class="game-title">Spontuneous</h1>
+  <p class="game-sub">Buzz in, run a countdown, keep the score on this phone.</p>
+  <div class="presets" id="presets" role="group" aria-label="Timer length">
+    <button type="button" data-seconds="10">10s</button>
+    <button type="button" data-seconds="15">15s</button>
+    <button type="button" data-seconds="30">30s</button>
+    <button type="button" data-seconds="60">60s</button>
+  </div>
+  <label class="limit-field">
+    <span>Seconds</span>
+    <input id="seconds" type="number" inputmode="numeric" min="1" max="180" value="15" aria-label="Custom seconds">
+  </label>
+  <p class="alarm" id="alarm" hidden>Time's up</p>
+  <div class="time" id="time" aria-live="polite">0:15</div>
+  <div class="timer-actions">
+    <button type="button" class="btn btn-gold" id="toggle">Start</button>
+    <button type="button" class="btn btn-ghost" id="reset">Reset</button>
+  </div>
+  <button type="button" class="buzz" id="buzz" aria-label="Buzz">Buzz</button>
+  <h2 class="section-label">Scores</h2>
+  <ul class="score-list" id="scores"></ul>
+  <button type="button" class="btn btn-ghost" id="add-team">Add team</button>
+  <button type="button" class="text-btn" id="reset-scores">Reset scores</button>
+</main>
+<script src="../../settings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

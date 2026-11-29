@@ -1,31 +1,147 @@
-const CACHE = "blockbuster-buzzer-v1";
-const ASSETS = [
-  "./", "./index.html", "./app.js", "./manifest.webmanifest",
-  "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png",
-  "./apple-touch-icon.png", "./favicon-32.png"
+/* Release cache.
+   On every deploy that should reach installed phones:
+   1. Change CACHE to a new name (blockbuster-hub-v2 -> v3). Do not reuse a name.
+   2. Add any new files to ASSETS.
+   3. Bump version in registry.js so feedback mail shows it.
+   Activate deletes every other cache. skipWaiting + clients.claim let the
+   new worker take the open page, which reloads once. HTML is network-first
+   so the first open after a deploy gets the new shell. */
+var CACHE = "blockbuster-hub-v2";
+var ASSETS = [
+  "./index.html",
+  "./hub.css",
+  "./hub.js",
+  "./registry.js",
+  "./feedback.html",
+  "./feedback.js",
+  "./pwa.js",
+  "./settings.js",
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./apple-touch-icon.png",
+  "./favicon-32.png",
+  "./companions/buzzer/index.html",
+  "./companions/buzzer/app.js",
+  "./companions/spontuneous/index.html",
+  "./companions/spontuneous/app.js",
+  "./companions/take5/index.html",
+  "./companions/take5/app.js"
 ];
-self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
-});
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
-  // Cache-first for speed/offline; refresh the cache in the background.
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      const net = fetch(req).then((res) => {
-        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      }).catch(() => hit || (req.mode === "navigate" ? caches.match("./index.html") : undefined));
-      return hit || net;
+
+self.addEventListener("install", function (event) {
+  event.waitUntil(
+    caches.open(CACHE).then(function (cache) {
+      return cache.addAll(ASSETS);
+    }).then(function () {
+      return self.skipWaiting();
     })
   );
 });
+
+self.addEventListener("activate", function (event) {
+  event.waitUntil(activate());
+});
+
+function ping(client) {
+  return new Promise(function (resolve) {
+    var done = false;
+    var channel = new MessageChannel();
+    var timer = setTimeout(function () {
+      if (!done) resolve(false);
+    }, 500);
+    channel.port1.onmessage = function () {
+      done = true;
+      clearTimeout(timer);
+      resolve(true);
+    };
+    try {
+      client.postMessage({ type: "ping" }, [channel.port2]);
+    } catch (e) {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
+
+function navigateStale(client) {
+  if (!client.navigate) return Promise.resolve();
+  try {
+    var url = new URL(client.url);
+    if (url.searchParams.get("__bb") === "1") return Promise.resolve();
+    url.searchParams.set("__bb", "1");
+    return client.navigate(url.href).catch(function () {});
+  } catch (e) {
+    return Promise.resolve();
+  }
+}
+
+function activate() {
+  return caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (key) {
+      return key !== CACHE;
+    }).map(function (key) {
+      return caches.delete(key);
+    }));
+  }).then(function () {
+    return self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  }).then(function (clients) {
+    return Promise.all(clients.map(function (client) {
+      return ping(client).then(function (alive) {
+        return alive ? null : client;
+      });
+    }));
+  }).then(function (stale) {
+    return self.clients.claim().then(function () {
+      return Promise.all(stale.filter(Boolean).map(navigateStale));
+    });
+  });
+}
+
+function isHtml(request) {
+  if (request.mode === "navigate") return true;
+  var accept = request.headers.get("accept") || "";
+  return accept.indexOf("text/html") !== -1;
+}
+
+self.addEventListener("fetch", function (event) {
+  var request = event.request;
+  if (request.method !== "GET") return;
+  var url = new URL(request.url);
+  if (url.origin !== location.origin) return;
+  if (url.pathname.endsWith("/sw.js")) return;
+
+  if (isHtml(request)) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+  event.respondWith(cacheFirst(request));
+});
+
+function networkFirst(request) {
+  return caches.open(CACHE).then(function (cache) {
+    return fetch(request).then(function (response) {
+      if (response && response.ok) cache.put(request, response.clone());
+      return response;
+    }).catch(function () {
+      return cache.match(request, { ignoreSearch: true }).then(function (hit) {
+        return hit || cache.match("./index.html");
+      });
+    });
+  });
+}
+
+function cacheFirst(request) {
+  return caches.open(CACHE).then(function (cache) {
+    return cache.match(request, { ignoreSearch: true }).then(function (hit) {
+      var network = fetch(request).then(function (response) {
+        if (response && response.ok) cache.put(request, response.clone());
+        return response;
+      }).catch(function () {
+        return hit;
+      });
+      return hit || network;
+    });
+  });
+}
