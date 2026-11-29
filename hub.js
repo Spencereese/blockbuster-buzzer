@@ -1,11 +1,12 @@
 (function () {
   var list = document.getElementById("companion-list");
+  var gameList = document.getElementById("game-list");
   var version = document.getElementById("hub-version");
   var dialog = document.getElementById("rules-dialog");
   var heading = document.getElementById("rules-heading");
   var body = document.getElementById("rules-body");
   var note = document.getElementById("rules-note");
-  if (!list || !window.HUB) return;
+  if ((!list && !gameList) || !window.HUB) return;
 
   if (version) version.textContent = "Version " + window.HUB.version;
 
@@ -36,9 +37,7 @@
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
-  list.innerHTML = window.HUB.companions.filter(function (game) {
-    return game.menu !== false;
-  }).map(function (game) {
+  function cardHtml(game) {
     var mark = icons[game.icon] || esc(game.mark || game.title.slice(0, 2));
     var copy = '<span class="mark" aria-hidden="true">' + mark + "</span>" +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
@@ -50,7 +49,25 @@
     var style = window.HubTheme ? window.HubTheme.cardStyle(game.theme) : "";
     return '<div class="card-row" data-companion="' + esc(game.id) + '"' +
       (style ? ' style="' + style + '"' : "") + ">" + card + rules + "</div>";
-  }).join("");
+  }
+
+  function fillList(el, category) {
+    if (!el) return;
+    el.innerHTML = window.HUB.companions.filter(function (game) {
+      if (game.menu === false) return false;
+      var kind = game.category === "game" ? "game" : "companion";
+      return kind === category;
+    }).map(cardHtml).join("");
+    var heading = el.previousElementSibling;
+    var empty = !el.innerHTML;
+    el.hidden = empty;
+    if (heading && heading.classList && heading.classList.contains("section-label")) {
+      heading.hidden = empty;
+    }
+  }
+
+  fillList(gameList, "game");
+  fillList(list, "companion");
 
   function rulesControl(game) {
     var label = "How to play " + game.title;
@@ -61,7 +78,9 @@
     return '<button type="button" class="rules-btn" data-rules="' + esc(game.id) + '" aria-label="' + esc(label) + '">?</button>';
   }
 
-  list.addEventListener("click", function (event) {
+  var rulesRoot = list || gameList;
+  if (list && gameList && list.parentNode === gameList.parentNode) rulesRoot = list.parentNode;
+  rulesRoot.addEventListener("click", function (event) {
     var button = event.target.closest("[data-rules]");
     if (!button) return;
     event.preventDefault();
