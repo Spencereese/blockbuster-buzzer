@@ -11,7 +11,11 @@
      total(s)   points for one player's scores
      tiebreak   { id, label, why } input row that is not part of the total
      tiebreakFrom, tiebreakWhy  break ties on an existing row instead
-     lede       one line above the sheet */
+     lede       one line above the sheet
+     expansions [{ id, label }] chip toggles. A row with expand: id
+                only shows when that chip is on. calc(s, ctx) may use
+                ctx.all, ctx.expand, and ctx.playerId. Old saves with
+                no expansions field still load. */
 (function () {
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -26,12 +30,31 @@
 
   function mount(cfg) {
     var root = document.getElementById("app");
-    var inputs = cfg.rows.filter(function (r) { return !r.calc; });
-    if (cfg.tiebreak) inputs = inputs.concat([cfg.tiebreak]);
+    var expandItems = cfg.expansions || [];
     var tieKey = cfg.tiebreak ? cfg.tiebreak.id : (cfg.tiebreakFrom || "");
     var tieWhy = cfg.tiebreak ? cfg.tiebreak.why : (cfg.tiebreakWhy || "");
     var state = load();
     var confirm = "";
+
+    function defaultExpansions() {
+      var ex = {};
+      expandItems.forEach(function (item) { ex[item.id] = false; });
+      return ex;
+    }
+
+    function isOn(id) {
+      return !!(state.expansions && state.expansions[id]);
+    }
+
+    function visibleRows() {
+      return cfg.rows.filter(function (r) { return !r.expand || isOn(r.expand); });
+    }
+
+    function inputs() {
+      var list = visibleRows().filter(function (r) { return !r.calc; });
+      if (cfg.tiebreak) list = list.concat([cfg.tiebreak]);
+      return list;
+    }
 
     function blank(old) {
       var players = [];
@@ -41,7 +64,14 @@
       } else {
         for (var i = 0; i < cfg.start; i++) players.push({ id: "p" + (i + 1), name: "" });
       }
-      var next = { v: 1, nextId: old && old.nextId || cfg.start + 1, players: players, scores: {}, finished: false };
+      var next = {
+        v: 1,
+        nextId: old && old.nextId || cfg.start + 1,
+        players: players,
+        scores: {},
+        finished: false,
+        expansions: old && old.expansions ? old.expansions : defaultExpansions()
+      };
       players.forEach(function (p) { next.scores[p.id] = {}; });
       return next;
     }
@@ -52,6 +82,13 @@
         if (saved && saved.v === 1 && Array.isArray(saved.players) && saved.players.length >= cfg.min && saved.players.length <= cfg.max) {
           saved.scores = saved.scores || {};
           saved.players.forEach(function (p) { if (!saved.scores[p.id]) saved.scores[p.id] = {}; });
+          var ex = defaultExpansions();
+          if (saved.expansions && typeof saved.expansions === "object") {
+            expandItems.forEach(function (item) {
+              if (typeof saved.expansions[item.id] === "boolean") ex[item.id] = saved.expansions[item.id];
+            });
+          }
+          saved.expansions = ex;
           return saved;
         }
       } catch (e) {}
@@ -70,21 +107,28 @@
     function scoreOf(p) {
       var raw = state.scores[p.id] || {};
       var s = {};
-      inputs.forEach(function (r) { s[r.id] = num(raw[r.id]); });
+      inputs().forEach(function (r) { s[r.id] = num(raw[r.id]); });
       return s;
+    }
+
+    function ctxFor(playerId) {
+      var all = {};
+      state.players.forEach(function (p) { all[p.id] = scoreOf(p); });
+      return { all: all, expand: state.expansions || {}, playerId: playerId || "" };
     }
 
     function anyScore() {
       return state.players.some(function (p) {
         var raw = state.scores[p.id] || {};
-        return inputs.some(function (r) { return String(raw[r.id] == null ? "" : raw[r.id]).trim() !== ""; });
+        return inputs().some(function (r) { return String(raw[r.id] == null ? "" : raw[r.id]).trim() !== ""; });
       });
     }
 
     function result() {
       var rows = state.players.map(function (p, i) {
-        var s = scoreOf(p);
-        return { p: p, i: i, total: cfg.total(s), tie: tieKey ? s[tieKey] : 0 };
+        var ctx = ctxFor(p.id);
+        var s = ctx.all[p.id];
+        return { p: p, i: i, total: cfg.total(s, ctx), tie: tieKey ? s[tieKey] : 0 };
       });
       if (state.players.length < 2 || !anyScore()) return { rows: rows, winners: [] };
       var best = Math.max.apply(null, rows.map(function (r) { return r.total; }));
@@ -129,7 +173,7 @@
         return '<th scope="col" data-col="' + p.id + '"><input class="sheet-name" type="text" data-name="' + p.id + '" maxlength="16" value="' + esc(p.name) +
           '" placeholder="P' + (i + 1) + '" aria-label="Player ' + (i + 1) + ' name" autocomplete="off"></th>';
       }).join("") + "</tr>";
-      var body = cfg.rows.map(function (r) {
+      var body = visibleRows().map(function (r) {
         var cls = r.calc ? ' class="is-calc"' : (r.group ? ' class="is-group"' : "");
         return "<tr" + cls + ">" + rowHead(r) + state.players.map(function (p) {
           if (r.calc) return '<td><output data-calc="' + r.id + '" data-p="' + p.id + '">0</output></td>';
@@ -157,8 +201,17 @@
           '<button type="button" class="btn btn-ghost" data-act="remove"' + (n <= cfg.min ? " disabled" : "") + ">Remove</button></div>" +
           '<button type="button" class="text-btn" data-act="reset">Reset scores</button>';
       }
+      var chips = "";
+      if (expandItems.length) {
+        chips = '<div class="sheet-expand" role="group" aria-label="Expansions"><span class="sheet-expand-label">Expansions</span><div class="sheet-chips">' +
+          expandItems.map(function (item) {
+            var on = isOn(item.id);
+            return '<button type="button" class="sheet-chip" data-expand="' + esc(item.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' + esc(item.label) + "</button>";
+          }).join("") + "</div></div>";
+      }
       root.innerHTML =
         (cfg.lede ? '<p class="game-sub">' + esc(cfg.lede) + "</p>" : "") +
+        chips +
         '<div class="sheet-scroll"><table class="sheet" style="--cols:' + n + '"><thead>' + head + "</thead><tbody>" + body + "</tbody><tfoot>" + foot + tie + "</tfoot></table></div>" +
         '<div class="banner sheet-banner" id="sheet-banner" role="status" aria-live="polite"></div>' +
         actions;
@@ -169,11 +222,12 @@
       var res = result();
       var winIds = res.winners.map(function (r) { return r.p.id; });
       state.players.forEach(function (p) {
-        var s = scoreOf(p);
-        cfg.rows.forEach(function (r) {
+        var ctx = ctxFor(p.id);
+        var s = ctx.all[p.id];
+        visibleRows().forEach(function (r) {
           if (r.calc) {
             var out = root.querySelector('[data-calc="' + r.id + '"][data-p="' + p.id + '"]');
-            if (out) out.textContent = r.calc(s);
+            if (out) out.textContent = r.calc(s, ctx);
           }
           if (r.sub) {
             var sub = root.querySelector('[data-sub="' + r.id + '"][data-p="' + p.id + '"]');
@@ -181,7 +235,7 @@
           }
         });
         var total = root.querySelector('[data-total="' + p.id + '"]');
-        if (total) total.textContent = cfg.total(s);
+        if (total) total.textContent = cfg.total(s, ctx);
         root.querySelectorAll('[data-col="' + p.id + '"]').forEach(function (el) {
           el.classList.toggle("is-win", winIds.indexOf(p.id) !== -1);
         });
@@ -221,6 +275,14 @@
     });
 
     root.addEventListener("click", function (event) {
+      var chip = event.target.closest ? event.target.closest("[data-expand]") : null;
+      if (chip && !chip.disabled && state.expansions) {
+        var expand = chip.getAttribute("data-expand");
+        state.expansions[expand] = !state.expansions[expand];
+        save();
+        render();
+        return;
+      }
       var btn = event.target.closest ? event.target.closest("[data-act]") : null;
       if (!btn || btn.disabled) return;
       var act = btn.getAttribute("data-act");
