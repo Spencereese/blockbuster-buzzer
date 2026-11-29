@@ -45,15 +45,27 @@
   --glyph-bull: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='white' fill-rule='evenodd' d='M18 33 8 12l9 4 6 14-5 3zm28 0 10-21-9 4-6 14 5 3zM32 28c-7.6 0-13 6.6-13 15 0 8.6 5.6 15 13 15s13-6.4 13-15c0-8.4-5.4-15-13-15zm-6 14.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zm12 0a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z'/%3E%3C/svg%3E");
   --display: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   --body: "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  /* One inset for every screen. Unset --safe-area-* keeps the real env().
+     A test can set --safe-area-top (and right/bottom/left) to simulate a notch. */
+  --safe-top: var(--safe-area-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--safe-area-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--safe-area-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--safe-area-left, env(safe-area-inset-left, 0px));
   color-scheme: dark;
 }
 
 html { background: var(--bg); }
 
+/* Hub and feedback lead with the marquee, not the game header, so the
+   screen itself is inset once. The gradient still paints behind the
+   status bar. Companion pages inset the header instead — do not pad
+   those bodies or the header and lobby end up double-spaced. */
 body.hub, body.feedback {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   min-height: 100dvh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 body.hub .wrap, body.feedback .wrap {
@@ -85,7 +97,7 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 .wrap {
   width: min(480px, 100%);
   margin: 0 auto;
-  padding: calc(14px + env(safe-area-inset-top)) 16px calc(22px + env(safe-area-inset-bottom));
+  padding: 14px 16px 22px;
 }
 
 .lights {
@@ -314,8 +326,8 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; }
 
 #rules-dialog, #settings-dialog, #join-dialog {
-  width: min(420px, calc(100vw - 28px));
-  max-height: calc(100dvh - 48px);
+  width: min(420px, calc(100vw - max(14px, var(--safe-left)) - max(14px, var(--safe-right))));
+  max-height: calc(100dvh - max(24px, var(--safe-top)) - max(24px, var(--safe-bottom)));
   overflow: auto;
   margin: auto;
   padding: 18px 16px 16px;
@@ -379,7 +391,13 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
   border: 0;
 }
 .feedback .kinds { margin: 0 0 14px; }
-.feedback .game-bar { height: 48px; padding-top: 0; }
+/* The marquee sits above this bar, and the body already holds the inset.
+   A second top pad here would stack on the screen padding. */
+.feedback .game-bar {
+  height: 48px;
+  top: var(--safe-top);
+  padding: 0 10px;
+}
 .feedback .wrap { padding-top: 12px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
 .field span, .limit-field span {
@@ -439,8 +457,8 @@ textarea { min-height: 140px; resize: vertical; }
   grid-template-columns: minmax(86px, 1fr) minmax(0, auto) minmax(86px, 1fr);
   align-items: center;
   box-sizing: border-box;
-  height: calc(48px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+  height: calc(48px + var(--safe-top));
+  padding: var(--safe-top) max(10px, var(--safe-right)) 0 max(10px, var(--safe-left));
   background: var(--bar);
   border-bottom: 1px solid var(--line);
 }
@@ -543,14 +561,14 @@ body[data-companion="buzzer"] .game-bar {
 }
 
 body[data-companion="buzzer"] #root > div {
-  top: calc(48px + env(safe-area-inset-top)) !important;
-  height: calc(100dvh - 48px - env(safe-area-inset-top)) !important;
+  top: calc(48px + var(--safe-top)) !important;
+  height: calc(100dvh - 48px - var(--safe-top)) !important;
 }
 
 .companion main {
   position: relative;
   z-index: 1;
-  padding: 12px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 12px max(16px, var(--safe-right)) calc(20px + var(--safe-bottom)) max(16px, var(--safe-left));
 }
 
 .game-title {
@@ -779,7 +797,7 @@ html[data-motif="bull"] body.companion::after {
   content: "";
   position: fixed;
   top: auto;
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: calc(18px + var(--safe-bottom));
   right: 14px;
   width: 48px;
   height: 48px;
@@ -824,13 +842,13 @@ html[data-motif="table"] body.companion {
 }
 
 html[data-motif="table"] .game-bar {
-  padding-left: max(20px, env(safe-area-inset-left));
-  padding-right: max(20px, env(safe-area-inset-right));
+  padding-left: max(20px, var(--safe-left));
+  padding-right: max(20px, var(--safe-right));
 }
 
 html[data-motif="table"] body.companion main {
-  padding-left: max(22px, env(safe-area-inset-left));
-  padding-right: max(22px, env(safe-area-inset-right));
+  padding-left: max(22px, var(--safe-left));
+  padding-right: max(22px, var(--safe-right));
 }
 
 .picker-add { display: flex; gap: 8px; align-items: center; }
