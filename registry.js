@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.7.0",
+  version: "2.7.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -303,9 +303,11 @@ window.HUB = {
       rules: {
         summary: [
           "At the end of round 4, enter each player's points.",
-          "Birds: add up the points printed on every bird you played.",
-          "Bonus cards and end-of-round goals: the points each one earned.",
-          "Eggs, cached food, and tucked cards are 1 point each.",
+          "Birds, bonus cards, and end-of-round goals use the points they earned. Eggs, cached food, and tucked cards are 1 point each.",
+          "Turn on an expansion to add its extra scoring. Europe and Asia Flock don't add a new row; their goals still go under Round goals.",
+          "Oceania: type spent nectar in each habitat. Most nectar scores 5, second scores 2. Ties split those points and round down. You need at least 1 nectar in that habitat to score.",
+          "Asia Duet: type 1 point for each token in your largest group connected by lines on the Duet map.",
+          "Americas: add the five hummingbird track scores. Tokens still on start are −3 each.",
           "Most points wins. A tie goes to the player with the most unused food tokens."
         ]
       }

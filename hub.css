@@ -1165,3 +1165,36 @@ html[data-motif="table"] body.companion main {
 .sheet-tie th[scope="row"] { font-weight: 600; color: var(--ink-dim); }
 .sheet-banner { margin: 0 0 12px; }
 .sheet-ask { text-align: center; margin: 4px 0 0; }
+
+.sheet-expand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+.sheet-expand-label {
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sheet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sheet-chip {
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sheet-chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
