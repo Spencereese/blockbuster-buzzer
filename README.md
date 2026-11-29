@@ -49,7 +49,7 @@ Dice is a general tray: d4, d6, d8, d10, d12, d20, and d100, several dice at onc
 
 Installed phones keep a cached copy. On every release:
 
-1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v8` → `blockbuster-hub-v9`). Do not reuse a name.
+1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v9` → `blockbuster-hub-v10`). Do not reuse a name.
 2. Add any new files to `ASSETS` in `sw.js`.
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 

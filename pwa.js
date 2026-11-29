@@ -10,7 +10,7 @@
     if (document.getElementById("bb-toast-style")) return;
     var style = document.createElement("style");
     style.id = "bb-toast-style";
-    style.textContent = "#update-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:var(--accent);color:var(--accent-ink);font:800 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;padding:12px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.35)}";
+    style.textContent = "#update-toast{position:fixed;left:50%;bottom:calc(18px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));transform:translateX(-50%);z-index:80;background:var(--accent);color:var(--accent-ink);font:800 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;padding:12px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.35)}";
     document.head.appendChild(style);
   }
 
