@@ -20,31 +20,40 @@
 <body class="companion" data-companion="spontuneous">
 <script src="../../registry.js"></script>
 <script src="../../theme.js"></script>
-<header class="app-bar">
-  <a href="../../index.html">Menu</a>
-  <a href="../../feedback.html?companion=spontuneous">Feedback</a>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Spontuneous</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Spontuneous">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=spontuneous" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
 </header>
 <main>
-  <p class="kicker">Song game</p>
-  <h1 class="game-title" aria-label="Spontuneous"><span class="chroma" aria-hidden="true"><span>S</span><span>p</span><span>o</span><span>n</span><span>t</span><span>u</span><span>n</span><span>e</span><span>o</span><span>u</span><span>s</span></span></h1>
-  <p class="game-sub">Buzz in, run a countdown, keep the score on this phone.</p>
   <div class="presets" id="presets" role="group" aria-label="Timer length">
     <button type="button" data-seconds="10">10s</button>
     <button type="button" data-seconds="15">15s</button>
     <button type="button" data-seconds="30">30s</button>
     <button type="button" data-seconds="60">60s</button>
-  </div>
-  <label class="limit-field">
-    <span>Seconds</span>
     <input id="seconds" type="number" inputmode="numeric" min="1" max="180" value="15" aria-label="Custom seconds">
-  </label>
+  </div>
   <p class="alarm" id="alarm" hidden>Time's up</p>
   <div class="time" id="time" aria-live="polite">0:15</div>
   <div class="timer-actions">
     <button type="button" class="btn btn-gold" id="toggle">Start</button>
     <button type="button" class="btn btn-ghost" id="reset">Reset</button>
   </div>
-  <button type="button" class="btn btn-gold" id="play-phones" aria-expanded="false" aria-controls="phone-slot">Play with phones</button>
+  <div class="phones-row">
+    <button type="button" class="phones-btn" id="play-phones" aria-expanded="false" aria-controls="phone-slot">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2.2h8A1.8 1.8 0 0 1 17.8 4v16a1.8 1.8 0 0 1-1.8 1.8H8A1.8 1.8 0 0 1 6.2 20V4A1.8 1.8 0 0 1 8 2.2zm.3 2v13.2h7.4V4.2H8.3zM11 18.2h2v1.1h-2z"/></svg>
+      <span class="phones-btn-label">Play with phones</span>
+    </button>
+  </div>
   <div id="phone-slot" class="phone-inline" hidden role="region" aria-label="Play with phones"></div>
   <button type="button" class="buzz" id="buzz" aria-label="Buzz">Buzz</button>
   <h2 class="section-label">Scores</h2>
@@ -53,6 +62,7 @@
   <button type="button" class="text-btn" id="reset-scores">Reset scores</button>
 </main>
 <script src="../../settings.js"></script>
+<script src="../../chrome.js"></script>
 <script src="app.js"></script>
 <script type="module">
   var btn = document.getElementById("play-phones");
@@ -62,9 +72,11 @@
 
   function paint(status) {
     var open = slot && !slot.hidden;
+    var label = btn.querySelector(".phones-btn-label");
     btn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open || !status || !status.code) btn.textContent = "Play with phones";
-    else btn.textContent = status.winner ? "Phones · " + status.winner : "Phones · " + status.code;
+    var text = "Play with phones";
+    if (!open && status && status.code) text = status.winner || status.code;
+    if (label) label.textContent = text;
   }
 
   btn.addEventListener("click", async function () {

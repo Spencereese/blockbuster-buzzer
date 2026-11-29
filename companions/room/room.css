@@ -230,6 +230,7 @@ html[data-theme="spontuneous"] .room-buzz:not(.is-locked) {
   z-index: 40;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: radial-gradient(ellipse at 50% -8%, var(--bg-glow) 0%, var(--bg) 46%, var(--bg-deep) 100%);
   color: var(--ink);
 }
@@ -247,29 +248,88 @@ html[data-theme="spontuneous"] .room-buzz:not(.is-locked) {
 .phone-embed-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin: 0 0 4px;
+  margin: 0 0 8px;
 }
 
 .phone-embed-bar .kicker { margin: 0; }
 
 #phone-close {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
+  font-size: 22px;
+}
+
+.fair {
+  margin: 8px 0 10px;
+  padding: 8px;
   border: 1px solid var(--line);
+  border-radius: 16px;
   background: var(--surface);
+}
+
+.fair-time {
+  margin: 0 0 6px;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 36px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--title);
+}
+
+.fair-time.is-urgent { color: var(--danger-hi); }
+
+.fair-presets, .fair-actions { display: flex; gap: 6px; }
+.fair-presets { margin-bottom: 6px; }
+
+.fair-presets button, .fair-actions .btn {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 999px;
+}
+
+.fair-presets button {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
   color: var(--ink);
   font-family: var(--display);
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 14px;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 
-#phone-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fair-presets button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.fair-presets input[type="number"] {
+  width: 64px;
+  flex: 0 0 64px;
+  min-height: 40px;
+  padding: 0 4px;
+  text-align: center;
+  border-radius: 999px;
+}
+
+.player-fair[hidden] { display: none; }
+
+.player-fair:not([hidden]) {
+  display: block;
+  margin: 0 0 4px;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(48px, 16vw, 84px);
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  color: var(--title);
+}
+
+.player-fair.is-urgent { color: var(--danger-hi); }
+
+.phone-inline .player-fair:not([hidden]) { font-size: 40px; }
 
 .phone-inline .room-code { font-size: clamp(40px, 14vw, 72px); }
 .phone-inline .winner-name { font-size: clamp(28px, 8vw, 48px); }

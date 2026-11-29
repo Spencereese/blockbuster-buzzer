@@ -101,9 +101,7 @@
 
   function renderSetup() {
     root.innerHTML =
-      '<p class="kicker">6 nimmt!</p>' +
-      '<h1 class="game-title">Take 5</h1>' +
-      '<p class="game-sub">Add bull heads after each round. Lowest score wins.</p>' +
+      '<p class="game-sub">Lowest score wins.</p>' +
       '<label class="limit-field"><span>Game ends at</span><input id="limit" type="number" inputmode="numeric" min="1" max="999" value="' + state.limit + '"></label>' +
       '<h2 class="section-label">Players</h2>' +
       '<div id="roster">' + state.players.map(function (p, i) {
@@ -170,8 +168,6 @@
       : '<button type="button" class="text-btn" id="new-game">New game</button>';
 
     root.innerHTML =
-      '<p class="kicker">6 nimmt!</p>' +
-      '<h1 class="game-title">Take 5</h1>' +
       '<label class="limit-field"><span>Ends at</span><input id="limit" type="number" inputmode="numeric" min="1" max="999" value="' + state.limit + '"></label>' +
       banner +
       '<ul class="board">' + board + "</ul>" +

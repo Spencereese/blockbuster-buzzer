@@ -31,11 +31,26 @@
 <body data-companion="buzzer">
 <script src="../../registry.js"></script>
 <script src="../../theme.js"></script>
-<nav class="companion-bar has-phones" aria-label="Companion">
-  <a href="../../index.html">Menu</a>
-  <button type="button" class="play-phones-launch" id="play-phones" aria-expanded="false" aria-controls="phone-slot">Play with phones</button>
-  <a href="../../feedback.html?companion=buzzer">Feedback</a>
-</nav>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Blockbuster</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Blockbuster">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=buzzer" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="phones-row">
+  <button type="button" class="phones-btn" id="play-phones" aria-expanded="false" aria-controls="phone-slot">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2.2h8A1.8 1.8 0 0 1 17.8 4v16a1.8 1.8 0 0 1-1.8 1.8H8A1.8 1.8 0 0 1 6.2 20V4A1.8 1.8 0 0 1 8 2.2zm.3 2v13.2h7.4V4.2H8.3zM11 18.2h2v1.1h-2z"/></svg>
+    <span class="phones-btn-label">Play with phones</span>
+  </button>
+</div>
 <div id="phone-slot" class="phone-overlay" hidden role="region" aria-label="Play with phones"></div>
 <div id="root"></div>
 <noscript style="color:#f7f0d4;font-family:sans-serif;padding:24px;display:block">Blockbuster Buzzer needs JavaScript.</noscript>
@@ -50,6 +65,7 @@
   document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
 </script>
 <script src="../../settings.js"></script>
+<script src="../../chrome.js"></script>
 <script src="app.js"></script>
 <script type="module">
   var btn = document.getElementById("play-phones");
@@ -59,9 +75,11 @@
 
   function paint(status) {
     var open = slot && !slot.hidden;
+    var label = btn.querySelector(".phones-btn-label");
     btn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open || !status || !status.code) btn.textContent = "Play with phones";
-    else btn.textContent = status.winner ? "Phones · " + status.winner : "Phones · " + status.code;
+    var text = "Play with phones";
+    if (!open && status && status.code) text = status.winner || status.code;
+    if (label) label.textContent = text;
   }
 
   btn.addEventListener("click", async function () {

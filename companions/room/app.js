@@ -18,6 +18,10 @@
      undo/{pushId}
        pid:      player uid
        d:        1 or -1
+     timer:
+       status:   "run" | "pause"
+       endsAt:   server ms when the countdown hits 0 (Date.now + serverTimeOffset)
+       remainMs: ms left while paused, and the length while running
 
    First place is the smallest `at` among buzzes for the current round.
    Millisecond gaps are differences of those server timestamps.
@@ -125,6 +129,12 @@ function grabEls() {
   buzzBtn = $("room-buzz-btn");
   metaEl = $("player-meta");
   boardEl = $("board");
+  fairTimeEl = $("fair-time");
+  fairReadoutEl = $("fair-readout");
+  fairGoBtn = $("fair-go");
+  fairStopBtn = $("fair-stop");
+  fairCustomEl = $("fair-custom");
+  fairPresetsEl = $("fair-presets");
 }
 
 let uid = "";
@@ -147,6 +157,19 @@ let orderSig = null;
 let playerSig = null;
 let boardSig = null;
 let scoreChain = Promise.resolve();
+let fairTimeEl = null;
+let fairReadoutEl = null;
+let fairGoBtn = null;
+let fairStopBtn = null;
+let fairCustomEl = null;
+let fairPresetsEl = null;
+let fairClock = 0;
+let fairEnds = 0;
+let fairSec = null;
+let fairDone = false;
+let fairBusy = false;
+let fairFlashTimer = 0;
+let fairSeconds = 30;
 
 function esc(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -397,35 +420,6 @@ function setTitle(text) {
   document.title = text;
 }
 
-function paintGateCopy(game) {
-  const kicker = $("gate-kicker");
-  const title = $("gate-title");
-  const sub = $("gate-sub");
-  if (!kicker || !title || !sub) return;
-  const which = game === "buzzer" || game === "spontuneous" ? game : "room";
-  if (embeddedMode) {
-    kicker.textContent = "Phones";
-    title.textContent = "Play with phones";
-    sub.textContent = which === "spontuneous"
-      ? "Host or join. The countdown and team scores stay on this page."
-      : "Host or join. Other phones open this game and tap Play with phones.";
-    return;
-  }
-  if (which === "buzzer") {
-    kicker.textContent = "Blockbuster";
-    title.textContent = "Play with phones";
-    sub.textContent = "Host on this phone. Everyone else opens Blockbuster, taps Play with phones, and joins.";
-  } else if (which === "spontuneous") {
-    kicker.textContent = "Spontuneous";
-    title.textContent = "Play with phones";
-    sub.textContent = "Host on this phone. Everyone else opens Spontuneous, taps Play with phones, and joins.";
-  } else {
-    kicker.textContent = "Phones as buzzers";
-    title.textContent = "Buzzer Room";
-    sub.textContent = "One big screen for the room. One big button on every other phone.";
-  }
-}
-
 function applyRoomGame(game) {
   const requested = game === "buzzer" || game === "spontuneous" ? game : "";
   const onRoomPage = document.body && document.body.getAttribute("data-companion") === "room";
@@ -434,7 +428,6 @@ function applyRoomGame(game) {
     const found = window.HubTheme.find(target);
     if (found) window.HubTheme.apply(found);
   }
-  paintGateCopy(requested || gameId);
 }
 
 function emitStatus() {
@@ -450,6 +443,7 @@ function emitStatus() {
 }
 
 function showGate() {
+  stopFairClock();
   role = "";
   activeCode = "";
   room = null;
@@ -487,8 +481,21 @@ function watchRoom(code) {
   });
 }
 
+function stopFairClock() {
+  if (fairClock) {
+    clearInterval(fairClock);
+    fairClock = 0;
+  }
+  clearTimeout(fairFlashTimer);
+  document.body.classList.remove("is-fair-flash");
+}
+
 function dropRoom(message) {
   const wasHost = role === "host";
+  stopFairClock();
+  fairEnds = 0;
+  fairDone = false;
+  fairSec = null;
   if (unwatch) unwatch();
   unwatch = null;
   if (wasHost) localStorage.removeItem(hostCodeKey);
@@ -763,6 +770,173 @@ async function lockBuzzers() {
   }
 }
 
+function clampFair(value) {
+  const n = parseInt(value, 10);
+  if (!n || n < 1) return 30;
+  if (n > 180) return 180;
+  return n;
+}
+
+function formatFair(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ":" + (r < 10 ? "0" : "") + r;
+}
+
+function fairPhase(timer, now) {
+  if (!timer || (timer.status !== "run" && timer.status !== "pause")) return "idle";
+  if (timer.status === "pause") return "pause";
+  if (typeof timer.endsAt !== "number") return "idle";
+  if (timer.endsAt - now <= 0) return "done";
+  return "run";
+}
+
+function fairRemaining(timer, now) {
+  if (!timer) return fairSeconds * 1000;
+  if (timer.status === "pause" && typeof timer.remainMs === "number") return Math.max(0, timer.remainMs);
+  if (timer.status === "run" && typeof timer.endsAt === "number") return timer.endsAt - now;
+  return fairSeconds * 1000;
+}
+
+function pulseFair() {
+  document.body.classList.add("is-fair-flash");
+  clearTimeout(fairFlashTimer);
+  fairFlashTimer = setTimeout(() => document.body.classList.remove("is-fair-flash"), 450);
+  const sound = window.HubSound;
+  try {
+    if (sound) sound.vibrate(60);
+    else if (navigator.vibrate) navigator.vibrate(60);
+  } catch (e) {}
+}
+
+function finishFair() {
+  document.body.classList.add("is-fair-flash");
+  clearTimeout(fairFlashTimer);
+  fairFlashTimer = setTimeout(() => document.body.classList.remove("is-fair-flash"), 600);
+  const sound = window.HubSound;
+  try {
+    if (sound) {
+      sound.vibrate([90, 40, 140]);
+      if (!sound.quiet()) {
+        sound.play([
+          { freq: 880, dur: 0.1 },
+          { freq: 587, at: 0.12, dur: 0.2 }
+        ]);
+      }
+    } else if (navigator.vibrate) {
+      navigator.vibrate([90, 40, 140]);
+    }
+  } catch (e) {}
+}
+
+function cueFair(timer, left) {
+  if (!timer || timer.status !== "run" || typeof timer.endsAt !== "number") return;
+  if (fairEnds !== timer.endsAt) {
+    fairEnds = timer.endsAt;
+    fairSec = null;
+    fairDone = left <= 0;
+    if (fairDone) fairSec = 0;
+  }
+  if (fairDone) return;
+  if (left <= 0) {
+    fairDone = true;
+    fairSec = 0;
+    finishFair();
+    return;
+  }
+  const sec = Math.ceil(left / 1000);
+  if (sec !== fairSec) {
+    fairSec = sec;
+    if (sec <= 5) pulseFair();
+  }
+}
+
+function paintPreset() {
+  if (!fairPresetsEl) return;
+  const buttons = fairPresetsEl.querySelectorAll("[data-sec]");
+  for (let i = 0; i < buttons.length; i += 1) {
+    const n = parseInt(buttons[i].getAttribute("data-sec"), 10);
+    buttons[i].setAttribute("aria-pressed", n === fairSeconds ? "true" : "false");
+  }
+}
+
+function paintFair() {
+  const timer = room && room.timer;
+  const now = serverNow();
+  const phase = fairPhase(timer, now);
+  const left = fairRemaining(timer, now);
+  const label = formatFair(phase === "idle" ? fairSeconds * 1000 : left);
+  const urgent = (phase === "run" && left <= 5000 && left > 0) || phase === "done";
+  if (fairTimeEl) {
+    setText(fairTimeEl, label);
+    fairTimeEl.classList.toggle("is-urgent", urgent);
+  }
+  if (fairReadoutEl) {
+    const show = phase === "run" || phase === "pause" || phase === "done";
+    fairReadoutEl.hidden = !show;
+    if (show) setText(fairReadoutEl, label);
+    fairReadoutEl.classList.toggle("is-urgent", urgent);
+  }
+  if (fairGoBtn) {
+    fairGoBtn.disabled = fairBusy || role !== "host";
+    setText(fairGoBtn, phase === "run" ? "Pause" : phase === "pause" ? "Resume" : "Start");
+  }
+  if (fairStopBtn) fairStopBtn.disabled = fairBusy || phase === "idle";
+  if (timer && timer.status === "run") cueFair(timer, left);
+  if (phase === "run") {
+    if (!fairClock) fairClock = setInterval(paintFair, 100);
+  } else if (fairClock) {
+    clearInterval(fairClock);
+    fairClock = 0;
+  }
+}
+
+async function commitTimer(value) {
+  if (role !== "host" || !activeCode || fairBusy) return;
+  fairBusy = true;
+  paintFair();
+  try {
+    if (value == null) await remove(ref(db, "rooms/" + activeCode + "/timer"));
+    else await update(ref(db, "rooms/" + activeCode), { timer: value });
+  } catch (e) {
+    setError("Couldn't update the timer.");
+  } finally {
+    fairBusy = false;
+    paintFair();
+  }
+}
+
+async function onFairGo() {
+  const timer = room && room.timer;
+  const now = serverNow();
+  const phase = fairPhase(timer, now);
+  if (phase === "run") {
+    const left = Math.max(0, Math.round(timer.endsAt - now));
+    await commitTimer({ status: "pause", endsAt: null, remainMs: left });
+    return;
+  }
+  let ms;
+  if (phase === "pause" && timer && typeof timer.remainMs === "number" && timer.remainMs > 200) {
+    ms = Math.round(timer.remainMs);
+  } else {
+    if (fairCustomEl) fairSeconds = clampFair(fairCustomEl.value);
+    ms = fairSeconds * 1000;
+    paintPreset();
+  }
+  await offsetReady;
+  const startAt = Math.round(serverNow() + ms);
+  await commitTimer({ status: "run", endsAt: startAt, remainMs: ms });
+}
+
+async function onFairCancel() {
+  fairEnds = 0;
+  fairDone = false;
+  fairSec = null;
+  document.body.classList.remove("is-fair-flash");
+  await commitTimer(null);
+}
+
 function renderAge() {
   if (role !== "host" || !room) return;
   setText(ageEl, formatAge(room.createdAt));
@@ -874,6 +1048,7 @@ function renderPlayer() {
 function render() {
   if (role === "host") renderHost();
   else if (role === "player") renderPlayer();
+  paintFair();
   emitStatus();
 }
 
@@ -936,6 +1111,29 @@ function bindUi() {
     enqueueScore(() => changeScore(pid, delta)).catch(() => setError("Couldn't update the score. Try again."));
   });
   buzzBtn.addEventListener("click", () => { buzz(); });
+  if (fairGoBtn) fairGoBtn.addEventListener("click", () => { onFairGo(); });
+  if (fairStopBtn) fairStopBtn.addEventListener("click", () => { onFairCancel(); });
+  if (fairPresetsEl) {
+    fairPresetsEl.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-sec]");
+      if (!button) return;
+      fairSeconds = clampFair(button.getAttribute("data-sec"));
+      if (fairCustomEl) fairCustomEl.value = String(fairSeconds);
+      paintPreset();
+      const phase = fairPhase(room && room.timer, serverNow());
+      if (phase !== "run" && phase !== "pause") paintFair();
+    });
+  }
+  if (fairCustomEl) {
+    fairCustomEl.addEventListener("change", () => {
+      fairSeconds = clampFair(fairCustomEl.value);
+      fairCustomEl.value = String(fairSeconds);
+      paintPreset();
+      const phase = fairPhase(room && room.timer, serverNow());
+      if (phase === "idle" || phase === "done") paintFair();
+    });
+  }
+  paintPreset();
   newRoomBtn.addEventListener("click", () => { newConfirm.hidden = false; });
   $("new-room-no").addEventListener("click", () => { newConfirm.hidden = true; });
   $("new-room-yes").addEventListener("click", () => {
@@ -954,7 +1152,7 @@ function bindUi() {
 function bindClose() {
   const closeBtn = $("phone-close");
   if (!closeBtn) return;
-  closeBtn.textContent = embeddedMode === "inline" ? "Hide" : "Back to buzzer";
+  closeBtn.setAttribute("aria-label", embeddedMode === "inline" ? "Hide phone buzzers" : "Back to buzzer");
   closeBtn.addEventListener("click", () => {
     if (roomRoot) roomRoot.hidden = true;
     emitStatus();
@@ -964,26 +1162,22 @@ function bindClose() {
 function mountRoom(root) {
   root.innerHTML = [
     '<div class="phone-embed-bar">',
-    '<button type="button" id="phone-close">Hide</button>',
-    '<p class="kicker" id="phone-bar-label">Play with phones</p>',
+    '<button type="button" class="icon-btn" id="phone-close" aria-label="Hide">×</button>',
+    '<p class="kicker" id="phone-bar-label">Phones</p>',
     "</div>",
     '<div class="room phone-mount">',
     '<p class="connect" id="connect" role="status">Connecting…</p>',
     '<p class="error" id="error" role="alert"></p>',
     '<section id="gate">',
-    '<p class="kicker" id="gate-kicker">Phones</p>',
-    '<h2 class="game-title" id="gate-title">Play with phones</h2>',
-    '<p class="game-sub" id="gate-sub">Host or join.</p>',
     '<button type="button" class="btn btn-gold" id="host-create" disabled>Host a room</button>',
     '<p class="or">or join</p>',
     '<form id="join-form">',
     '<label class="field" for="join-code"><span>Room code</span>',
-    '<input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-describedby="join-hint">',
+    '<input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">',
     "</label>",
     '<label class="field" for="join-name"><span>Your name</span>',
     '<input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">',
     "</label>",
-    '<p class="fine" id="join-hint">Four letters from the host screen.</p>',
     '<button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>',
     "</form></section>",
     '<section id="host" hidden>',
@@ -991,10 +1185,21 @@ function mountRoom(root) {
     '<p class="room-code" id="room-code" aria-labelledby="code-label"></p>',
     '<p class="room-age" id="room-age"></p>',
     '<p class="phase" id="phase">Round 1 · Ready</p>',
+    '<div class="fair" id="fair">',
+    '<p class="fair-time" id="fair-time">0:30</p>',
+    '<div class="fair-presets" id="fair-presets" role="group" aria-label="Timer length">',
+    '<button type="button" data-sec="10">10s</button>',
+    '<button type="button" data-sec="30" aria-pressed="true">30s</button>',
+    '<button type="button" data-sec="60">60s</button>',
+    '<input id="fair-custom" type="number" inputmode="numeric" min="1" max="180" value="30" aria-label="Custom seconds">',
+    "</div>",
+    '<div class="fair-actions">',
+    '<button type="button" class="btn btn-gold" id="fair-go">Start</button>',
+    '<button type="button" class="btn btn-ghost" id="fair-stop" disabled>Cancel</button>',
+    "</div></div>",
     '<p class="winner-kicker" id="winner-kicker">First</p>',
     '<p class="winner-name is-empty" id="winner-name" aria-live="assertive">—</p>',
     '<ol class="order" id="order" aria-live="polite" aria-label="Buzz order"></ol>',
-    '<p class="fine clock-note">Times are from the server, so they\'re fair.</p>',
     '<div class="timer-actions">',
     '<button type="button" class="btn btn-gold" id="arm">Reset round</button>',
     '<button type="button" class="btn btn-ghost" id="lock">Lock</button>',
@@ -1009,11 +1214,12 @@ function mountRoom(root) {
     '<button type="button" class="btn btn-ghost" id="new-room-no">Stay</button>',
     "</p></section>",
     '<section id="player" hidden>',
+    '<p class="player-fair" id="fair-readout" hidden></p>',
     '<p class="player-place" id="place" aria-live="polite">Ready</p>',
     '<p class="player-gap" id="gap">First buzz wins.</p>',
     '<button type="button" class="room-buzz" id="room-buzz-btn">Buzz</button>',
     '<p class="fine" id="player-meta"></p>',
-    '<h2 class="section-label">Phone scores</h2>',
+    '<h2 class="section-label">Scores</h2>',
     '<ul class="score-list people" id="board" aria-label="Scores"></ul>',
     "</section></div>"
   ].join("");
