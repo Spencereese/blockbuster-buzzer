@@ -5,7 +5,16 @@
    already exists, we sign in to it and the stats module merges this
    phone's guest ledger into that account.
 
-   Apple is gated by APPLE_SIGNIN_ENABLED. */
+   Apple is gated by APPLE_SIGNIN_ENABLED.
+
+   Installed iOS apps can't use Firebase's redirect for Apple: the result is
+   saved on game-night-hub-sr.firebaseapp.com, and Safari partitions that
+   storage when getRedirectResult reads it back from github.io, so the
+   sign-in "works" at Apple but never lands here. In that mode we talk to
+   Apple directly (response_mode=fragment, no scopes), come back to
+   profile.html on our own origin, and hand the id_token to Firebase with
+   linkWithCredential. That return URL must be listed on the Apple
+   Services ID. */
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth,
@@ -15,6 +24,7 @@ import {
   linkWithRedirect,
   getRedirectResult,
   signInWithCredential,
+  linkWithCredential,
   signOut,
   updateProfile,
   GoogleAuthProvider,
@@ -34,6 +44,11 @@ export const firebaseConfig = {
 };
 
 const NAME_KEY = "gn-display-name";
+const APPLE_CLIENT_ID = "io.github.spencereese.gamenight.web";
+const APPLE_RETURN_URL = "https://spencereese.github.io/blockbuster-buzzer/profile.html";
+const APPLE_PENDING_KEY = "gn-apple-pending";
+const REDIRECT_PENDING_KEY = "gn-redirect-pending";
+let lastError = null;
 
 export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -191,6 +206,100 @@ async function adoptExisting(error) {
   await signInWithCredential(auth, credential);
 }
 
+function randomHex(bytes) {
+  const data = new Uint8Array(bytes);
+  crypto.getRandomValues(data);
+  return Array.from(data, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+
+/* Leave for Apple. Returns a promise that never settles: the page navigates. */
+async function startAppleDirect() {
+  const rawNonce = randomHex(32);
+  const state = randomHex(16);
+  try {
+    localStorage.setItem(APPLE_PENDING_KEY, JSON.stringify({ state: state, nonce: rawNonce, at: Date.now() }));
+  } catch (e) {
+    const error = new Error("Storage is blocked.");
+    error.code = "auth/web-storage-unsupported";
+    throw error;
+  }
+  const params = new URLSearchParams({
+    client_id: APPLE_CLIENT_ID,
+    redirect_uri: APPLE_RETURN_URL,
+    response_type: "code id_token",
+    response_mode: "fragment",
+    state: state,
+    nonce: await sha256Hex(rawNonce)
+  });
+  location.assign("https://appleid.apple.com/auth/authorize?" + params.toString());
+  return new Promise(function () {});
+}
+
+function readApplePending() {
+  try {
+    const raw = localStorage.getItem(APPLE_PENDING_KEY);
+    localStorage.removeItem(APPLE_PENDING_KEY);
+    const data = raw ? JSON.parse(raw) : null;
+    if (!data || Date.now() - data.at > 15 * 60 * 1000) return null;
+    return data;
+  } catch (e) { return null; }
+}
+
+/* Back from Apple: #code=...&id_token=...&state=... or #error=... */
+async function finishAppleDirect() {
+  const hash = location.hash || "";
+  if (!/[#&](id_token|error)=/.test(hash)) return false;
+  const params = new URLSearchParams(hash.slice(1));
+  try { history.replaceState(null, "", location.pathname + location.search + "#stats"); } catch (e) {}
+  const pending = readApplePending();
+  const appleError = params.get("error");
+  if (appleError) {
+    if (appleError === "user_cancelled_authorize") return true;
+    const error = new Error("Apple said: " + appleError);
+    error.code = "auth/apple-" + appleError;
+    throw error;
+  }
+  const idToken = params.get("id_token");
+  if (!pending || !idToken || params.get("state") !== pending.state) {
+    const error = new Error("Apple sign-in came back without a matching request.");
+    error.code = "auth/apple-state-mismatch";
+    throw error;
+  }
+  const credential = new OAuthProvider("apple.com").credential({ idToken: idToken, rawNonce: pending.nonce });
+  await ensureUser();
+  const user = auth.currentUser;
+  if (user && user.isAnonymous) {
+    try {
+      await linkWithCredential(user, credential);
+    } catch (error) {
+      if (!isExistingAccount(error)) throw error;
+      if (window.HubStats && window.HubStats.armMerge) window.HubStats.armMerge();
+      await signInWithCredential(auth, OAuthProvider.credentialFromError(error) ||
+        new OAuthProvider("apple.com").credential({ idToken: idToken, rawNonce: pending.nonce }));
+    }
+  } else {
+    await signInWithCredential(auth, credential);
+  }
+  await keepLocalName();
+  return true;
+}
+
+export function takeLastError() {
+  const error = lastError;
+  lastError = null;
+  return error;
+}
+
+function reportError(error) {
+  lastError = error || null;
+  try { window.dispatchEvent(new CustomEvent("gn-auth-error", { detail: error })); } catch (e) {}
+}
+
 async function keepLocalName() {
   const user = auth.currentUser;
   if (!user) return;
@@ -216,14 +325,20 @@ export async function linkProvider(which) {
     notify();
     return snapshot();
   }
+  if (which === "apple" && preferRedirect()) return startAppleDirect();
   const provider = which === "apple" ? appleProvider() : googleProvider();
   try {
-    if (preferRedirect()) await linkWithRedirect(user, provider);
+    if (preferRedirect()) {
+      try { sessionStorage.setItem(REDIRECT_PENDING_KEY, which); } catch (e) {}
+      await linkWithRedirect(user, provider);
+    }
     else await linkWithPopup(user, provider);
   } catch (error) {
     const code = error && error.code;
     if (isExistingAccount(error)) await adoptExisting(error);
     else if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+      if (which === "apple") return startAppleDirect();
+      try { sessionStorage.setItem(REDIRECT_PENDING_KEY, which); } catch (e) {}
       await linkWithRedirect(auth.currentUser || user, provider);
     } else throw error;
   }
@@ -257,14 +372,37 @@ export function watchDevices(uid, fn) {
   });
 }
 
-getRedirectResult(auth).then(function () {
-  return keepLocalName();
-}).catch(function (error) {
-  if (isExistingAccount(error)) return adoptExisting(error);
-  return null;
-}).then(function () {
-  notify();
-}).catch(function () {});
+function takeRedirectPending() {
+  try {
+    const which = sessionStorage.getItem(REDIRECT_PENDING_KEY);
+    sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+    return which || "";
+  } catch (e) { return ""; }
+}
+
+(async function settleReturn() {
+  try {
+    if (await finishAppleDirect()) return;
+  } catch (error) {
+    reportError(error);
+    return;
+  }
+  const pending = takeRedirectPending();
+  try {
+    const result = await getRedirectResult(auth);
+    if (result) await keepLocalName();
+    else if (pending && (!auth.currentUser || auth.currentUser.isAnonymous)) {
+      /* Came back from a redirect but Firebase never saw the result. */
+      const error = new Error("Sign-in didn't come back to the app.");
+      error.code = "auth/redirect-lost";
+      reportError(error);
+    }
+  } catch (error) {
+    if (isExistingAccount(error)) {
+      try { await adoptExisting(error); } catch (e) { reportError(e); }
+    } else reportError(error);
+  }
+})().catch(function (error) { reportError(error); }).then(function () { notify(); });
 
 onAuthStateChanged(auth, function (user) {
   if (!user) {
@@ -288,6 +426,7 @@ window.HubAuth = {
   link: linkProvider,
   signOut: signOutGuest,
   ensureUser: ensureUser,
+  takeLastError: takeLastError,
   snapshot: snapshot,
   auth: auth,
   db: db

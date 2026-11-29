@@ -248,6 +248,29 @@
     renderProfile();
   }
 
+  /* Apple's return lands on #id_token=... or #error=...; treat it as Stats. */
+  function startView() {
+    var hash = location.hash || "";
+    return hash === "#stats" || /[#&](id_token|error)=/.test(hash) ? "stats" : "profile";
+  }
+
+  function showError(error) {
+    var code = error && error.code || "";
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+    if (!signinError) return;
+    var text = "Couldn't sign in. Try again.";
+    if (!navigator.onLine) text = "You're offline.";
+    else if (code === "auth/redirect-lost") text = "Sign-in didn't come back to the app. Try again.";
+    if (code) text += " (" + code.replace(/^auth\//, "") + ")";
+    signinError.textContent = text;
+    if (signinCard.hidden) {
+      try { sessionStorage.removeItem("gn-signin-hide"); } catch (e) {}
+      renderStats();
+    }
+  }
+
+  window.addEventListener("gn-auth-error", function (event) { showError(event.detail); });
+
   function signIn(which) {
     if (signinError) signinError.textContent = "";
     var buttons = signinCard.querySelectorAll("button");
@@ -257,11 +280,7 @@
     }).then(function () {
       if (signinError) signinError.textContent = "";
     }).catch(function (error) {
-      var code = error && error.code;
-      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
-      if (signinError) {
-        signinError.textContent = !navigator.onLine ? "You're offline." : "Couldn't sign in. Try again.";
-      }
+      showError(error);
     }).then(function () {
       for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = false;
     });
@@ -299,7 +318,7 @@
     renderStats();
   });
   window.addEventListener("hashchange", function () {
-    show(location.hash === "#stats" ? "stats" : "profile");
+    show(startView());
   });
   if (window.HubStats) window.HubStats.onChange(function () {
     if (!statsView.hidden) renderStats();
@@ -313,16 +332,20 @@
       provider: preview.provider || ""
     };
     appleOn = !!preview.apple;
-    show(location.hash === "#stats" ? "stats" : "profile");
+    show(startView());
     render();
     return;
   }
 
   live.displayName = storedName();
-  show(location.hash === "#stats" ? "stats" : "profile");
+  show(startView());
   render();
   import("./auth.js").then(function (mod) {
     appleOn = !!mod.APPLE_SIGNIN_ENABLED;
+    if (mod.takeLastError) {
+      var early = mod.takeLastError();
+      if (early) showError(early);
+    }
     mod.onUser(function (snap) {
       live = snap;
       render();
