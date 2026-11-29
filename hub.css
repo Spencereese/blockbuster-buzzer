@@ -64,9 +64,10 @@ body.companion { position: relative; }
 
 body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 
-body.hub a, body.feedback a, body.companion a { color: inherit; }
-
-body.hub button, body.feedback button, body.companion button {
+/* Zero specificity so .btn, .rules-btn, and bar links can set their own
+   colors. A normal body button/a rule beat those classes and painted the
+   hub's light ink onto light game cards. */
+:where(body.hub, body.feedback, body.companion) :where(a, button) {
   color: inherit;
 }
 
@@ -225,7 +226,7 @@ body.hub button, body.feedback button, body.companion button {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid var(--card-accent);
+  border: 2px solid var(--card-accent);
   background: var(--card-surface-2);
   color: var(--card-accent);
   font-family: var(--display);
@@ -342,6 +343,11 @@ input[type="text"], input[type="number"], textarea, .name {
   color: var(--ink);
   padding: 12px 12px;
   font-size: 16px;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--ink-dim);
+  opacity: 1;
 }
 
 textarea { min-height: 140px; resize: vertical; }
