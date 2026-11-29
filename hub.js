@@ -23,8 +23,14 @@
     return null;
   }
 
+  var icons = {
+    clapper: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 7.5 5.2 4h2.4L4.8 7.5H2zm4.6 0 3.2-3.5h2.4L9.4 7.5H6.6zm4.8 0L14.6 4h2.4l-2.8 3.5h-2.8zm4.8 0L19.4 4H22l-2.2 3.5h-3.6zM3 9h18v9.2A1.8 1.8 0 0 1 19.2 20H4.8A1.8 1.8 0 0 1 3 18.2V9z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>',
+    bull: '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M18 33 8 12l9 4 6 14-5 3zm28 0 10-21-9 4-6 14 5 3zM32 28c-7.6 0-13 6.6-13 15 0 8.6 5.6 15 13 15s13-6.4 13-15c0-8.4-5.4-15-13-15zm-6 14.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zm12 0a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z"/></svg>'
+  };
+
   list.innerHTML = window.HUB.companions.map(function (game) {
-    var mark = esc(game.mark || game.title.slice(0, 2));
+    var mark = icons[game.icon] || esc(game.mark || game.title.slice(0, 2));
     var copy = '<span class="mark" aria-hidden="true">' + mark + "</span>" +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
       '<span class="card-blurb">' + esc(game.blurb) + "</span></span>";
@@ -32,7 +38,9 @@
       ? '<div class="card" aria-disabled="true">' + copy + "</div>"
       : '<a class="card" href="' + esc(game.href) + '">' + copy + "</a>";
     var rules = rulesControl(game);
-    return '<div class="card-row">' + card + rules + "</div>";
+    var style = window.HubTheme ? window.HubTheme.cardStyle(game.theme) : "";
+    return '<div class="card-row" data-companion="' + esc(game.id) + '"' +
+      (style ? ' style="' + style + '"' : "") + ">" + card + rules + "</div>";
   }).join("");
 
   function rulesControl(game) {

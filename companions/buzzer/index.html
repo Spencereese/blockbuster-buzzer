@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Blockbuster">
+<meta name="apple-mobile-web-app-title" content="Game Night">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="../../manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
@@ -26,7 +26,9 @@
   img { -webkit-user-drag: none; }
 </style>
 </head>
-<body>
+<body data-companion="buzzer">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
 <nav class="companion-bar" aria-label="Companion">
   <a href="../../index.html">Menu</a>
   <a href="../../feedback.html?companion=buzzer">Feedback</a>
