@@ -10,8 +10,8 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", "die", or "pick" (otherwise the card shows mark text).
-      To add an icon, draw it in hub.js (clapper, note, bull, buzz, die, pick).
+      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", or "bird" (otherwise the card shows mark text).
+      To add an icon, draw it in hub.js.
       Set menu: false to keep a companion off the home list. Its route,
       theme, and feedback id still work.
    6. Add every new file to ASSETS in sw.js and bump CACHE
@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.5.3",
+  version: "2.6.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -229,6 +229,85 @@ window.HUB = {
       rules: {
         url: "https://blog.amigo-spiele.de/content/ap/rule/04910-GB-AmigoRule.pdf",
         source: "AMIGO"
+      }
+    },
+    {
+      id: "codenames",
+      title: "Codenames Key",
+      blurb: "A random key card for the spymasters.",
+      href: "companions/codenames/index.html",
+      mark: "Key",
+      icon: "grid",
+      ready: true,
+      theme: {
+        scheme: "dark",
+        themeColor: "#17141f",
+        markFrom: "#e0483e",
+        markTo: "#2f6fc4",
+        markInk: "#fff8f0",
+        cardBg: "linear-gradient(160deg, #6a2438 0%, #262233 52%, #1d2a4a 100%)"
+      },
+      rules: {
+        summary: [
+          "Only the two spymasters look at the key. Pass the phone with the cover up.",
+          "Hold the cover to peek, or tap Reveal to keep the key open.",
+          "The border color is the team that goes first. That team has 9 agents, the other has 8.",
+          "Tan squares are bystanders. The black square is the assassin.",
+          "Each key has a 4-character code. Type it on a second phone to show the same key.",
+          "New key asks first, then deals a fresh card."
+        ]
+      }
+    },
+    {
+      id: "sevenwonders",
+      title: "7 Wonders",
+      blurb: "Score sheet with science math.",
+      href: "companions/sevenwonders/index.html",
+      mark: "7W",
+      icon: "pyramid",
+      ready: true,
+      theme: {
+        scheme: "dark",
+        themeColor: "#17141f",
+        markFrom: "#f0b45a",
+        markTo: "#9a5a1c",
+        markInk: "#fff8f0",
+        cardBg: "linear-gradient(160deg, #6b4a24 0%, #262233 55%, #1c1829 100%)"
+      },
+      rules: {
+        summary: [
+          "Enter each player's points at the end of age III.",
+          "Military can be negative. Type the total of your tokens.",
+          "Coins: type how many coins you have. Every 3 coins is 1 point.",
+          "Science: type how many compasses, gears, and tablets you have. The sheet scores each symbol count squared, plus 7 for every full set of all three.",
+          "Most points wins. A tie goes to the player with the most coins."
+        ]
+      }
+    },
+    {
+      id: "wingspan",
+      title: "Wingspan",
+      blurb: "End-of-game score sheet.",
+      href: "companions/wingspan/index.html",
+      mark: "Wing",
+      icon: "bird",
+      ready: true,
+      theme: {
+        scheme: "dark",
+        themeColor: "#17141f",
+        markFrom: "#7fd1c4",
+        markTo: "#2a7a72",
+        markInk: "#fff8f0",
+        cardBg: "linear-gradient(160deg, #1f5a5c 0%, #262233 55%, #1c1829 100%)"
+      },
+      rules: {
+        summary: [
+          "At the end of round 4, enter each player's points.",
+          "Birds: add up the points printed on every bird you played.",
+          "Bonus cards and end-of-round goals: the points each one earned.",
+          "Eggs, cached food, and tucked cards are 1 point each.",
+          "Most points wins. A tie goes to the player with the most unused food tokens."
+        ]
       }
     },
     {
