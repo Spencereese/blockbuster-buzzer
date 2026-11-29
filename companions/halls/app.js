@@ -598,6 +598,7 @@ function parseState() {
   if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
   if (raw === sRaw) return;
   try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+  if (S && (typeof S.stage !== "string" || !S.cfg || !S.P)) { S = null; sRaw = ""; }
 }
 function currentStage() {
   const h = halls();

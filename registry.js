@@ -183,7 +183,7 @@ window.HUB = {
     {
       id: "halls",
       title: "Wild Halls",
-      blurb: "Catch creatures, then take on three halls together.",
+      blurb: "Catch creatures, pick a route, and beat the keepers together.",
       href: "companions/halls/index.html",
       mark: "Hall",
       icon: "hall",
@@ -222,12 +222,11 @@ window.HUB = {
       rules: {
         summary: [
           "On the TV's web browser, open Game Night's halls.html. It opens a room with a code and a QR code.",
-          "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts, or tap I'm hosting.",
-          "The host plays too. Press Start on the TV or the host's phone.",
-          "Players take turns tossing a charm at a wild creature. Time the toss for a better catch.",
-          "After three catch rounds, the team takes on three halls together. Ember beats Bramble, Bramble beats Brine, Brine beats Ember.",
-          "On your turn in a hall, pick one of your creatures, then Strike, Guard, or Cheer.",
-          "Clear all three halls to win. A room expires 12 hours after it was opened."
+          "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts and plays too. Pick Cozy, Standard, or Wild, and a Quick or Full run, then press Start.",
+          "Toss charms to catch creatures. Each wild creature brings a short game on your phone: stop the meter, tap the beat, or lock onto the target. Berries and gilded charms help.",
+          "Vote on the route: wild patches, rest groves, the trader, or a mystery. Then face each hall's keeper. Watch the keeper's next move on the TV.",
+          "On your turn, pick a creature, then Strike, use its signature move, Guard, Cheer, or use an item. Creatures level up and bloom at level 4. Ember beats Bramble, Bramble beats Brine, Brine beats Ember; Glimmer and Gloam beat each other.",
+          "Beat the final keeper to win. If every creature is down, the run ends. A room expires 12 hours after it was opened."
         ]
       }
     },

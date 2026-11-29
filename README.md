@@ -53,7 +53,7 @@ Stats are stored on the phone first, then copied to the Firebase account when th
 
 ## Wild Halls
 
-A co-op party game. On the TV's browser, open `halls.html`. It opens a room with a code and a QR code. Phones join; the first one in hosts and also plays. Everyone takes turns tossing a charm to catch original creatures, then the team takes on three halls together. Ember beats Bramble, Bramble beats Brine, Brine beats Ember.
+A co-op party game for 2 to 6 players. On the TV\'s browser, open `halls.html`. It opens a room with a code and a QR code. Phones join; the first one in hosts and also plays (if the host drops, another phone takes over). Catch 40 original creatures with phone minigames, vote on a branching route, and beat up to six hall keepers. The host phone runs the game engine (`companions/halls/engine.js`) and writes one state blob; the TV and other phones only show it. Creature art is drawn in code (`companions/halls/art.js`).
 
 ## Shipping an update
 

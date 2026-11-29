@@ -345,6 +345,7 @@
       var r = rngFor(S, 31);
       Object.keys(S.P).forEach(function (uid) { if (!S.P[uid].team.length) loan(S, uid, r); });
     }
+    if (why !== "open") return finishNode(S, ctx);
     return enterFloor(S, ctx);
   }
 
