@@ -21,15 +21,23 @@ Paths stay relative so the site works under `/blockbuster-buzzer/`.
 
 ## Feedback
 
-Feedback opens the phone's email app. The note goes to the address in `registry.js`. There is no server and no API key. The subject looks like `[Feedback][Bug] first words of the message`, and the body includes the companion, page, and app version.
+Feedback opens the phone's email app. The note goes to the address in `registry.js`. Feedback itself is not stored on a server. The subject looks like `[Feedback][Bug] first words of the message`, and the body includes the companion, page, and app version.
 
 The gear on the home screen sets buzzer and countdown volume, or quiet mode (vibration and a screen flash, no tone). That choice is saved on the phone. It does not turn down music playing through a speaker.
+
+## Buzzer Room
+
+Buzzer Room is the phones-as-buzzers companion. The host opens a room and gets a 4-letter code. Each player joins with that code and a name. Buzz order comes from Firebase Realtime Database server timestamps, not the phone's clock. The host screen shows who was first, the order, the millisecond gaps, the joined players, and a shared scoreboard (add, subtract, undo). Lock holds the buzzers. Reset arms the next round.
+
+The Blockbuster buzzer card is unchanged and still runs on one phone.
+
+Room records store a `createdAt`. When the host phone creates another room, it deletes rooms older than 12 hours. The web config for Anonymous Auth and Realtime Database lives in `companions/room/app.js`.
 
 ## Shipping an update
 
 Installed phones keep a cached copy. On every release:
 
-1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v3` → `blockbuster-hub-v4`). Do not reuse a name.
+   1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v4` → `blockbuster-hub-v5`). Do not reuse a name.
 2. Add any new files to `ASSETS` in `sw.js`.
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 
