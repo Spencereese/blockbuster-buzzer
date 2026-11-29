@@ -2,25 +2,6 @@
 
 body.companion { touch-action: manipulation; }
 
-.app-bar .bar-help {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  background: var(--surface-2);
-  color: var(--accent);
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 22px;
-  line-height: 1;
-  padding: 0;
-  cursor: pointer;
-}
-
-.app-bar .bar-help:active { transform: scale(0.96); }
-.app-bar .bar-help:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
 main.room, .phone-mount {
   width: min(720px, 100%);
   margin: 0 auto;
