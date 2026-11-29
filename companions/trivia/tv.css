@@ -709,3 +709,47 @@ body.tv {
 .tv-question.has-choices.is-long { font-size: 1.9rem; }
 .tv-locked .tv-lock { margin-bottom: 0; }
 .tv-wlocked .tv-lock { margin-bottom: 0.6rem; }
+
+/* ---------- Party modes: Most likely to + Fib Hunt (v2.11.0) ---------- */
+.tv-question.is-prompt { font-size: 3.6rem; }
+.tv-question.is-prompt.is-mid { font-size: 3rem; }
+.tv-question.is-prompt.has-tally { font-size: 2.6rem; }
+.tv-question.is-fib { font-size: 3.2rem; }
+.tv-question.is-fib.has-choices { font-size: 2.4rem; }
+.tv-question.is-fib.has-many { margin-top: 0.6rem; font-size: 1.8rem; }
+.tv-choices.is-many .tv-choice { width: 31.33%; min-height: 3.4rem; margin: 0 3% 0.5rem 0; padding: 0.45rem 0.7rem 0.45rem 3.2rem; font-size: 1.2rem; line-height: 1.2; }
+.tv-choices.is-many .tv-choice:nth-child(2n) { margin-right: 3%; }
+.tv-choices.is-many .tv-choice:nth-child(3n) { margin-right: 0; }
+.tv-choices.is-many .tv-choice-text { display: block; max-height: 3.6em; overflow: hidden; }
+.tv-choices.is-many .tv-choice-by { font-size: 0.9rem; }
+.tv-choices.is-many .tv-choice-who .tv-av { width: 1.4rem; height: 1.4rem; line-height: 1.4rem; font-size: 0.75rem; margin-right: 0.15rem; }
+.tv-choices.is-many .tv-choice-letter { top: 0.5rem; width: 2rem; height: 2rem; line-height: 2rem; font-size: 1.2rem; left: 0.7rem; }
+.tv-choice-by { display: block; margin-top: 0.15rem; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #ffb08c; white-space: nowrap; overflow: hidden; }
+.tv-choice-by-text { display: inline-block; max-width: 62%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.tv-choice-by .tv-choice-who { margin-left: 0.4rem; }
+.tv-choices.is-many .tv-choice-by-text { max-width: 55%; }
+.tv-choice.is-right .tv-choice-by { color: #b2f2bb; }
+.tv-choices.is-many .tv-choice-by { font-size: 0.95rem; margin-top: 0; }
+.tv-choice.has-fooled { opacity: 0.8; border-color: #ffb08c; }
+
+.tv-tally { list-style: none; margin: 1.2rem 0 0; padding: 0; }
+.tv-tally-row { display: table; width: 100%; table-layout: fixed; margin: 0 0 0.4rem; }
+.tv-tally-cell { display: table-cell; vertical-align: middle; }
+.tv-tally-av { width: 3rem; }
+.tv-tally-name { width: 11rem; padding-right: 0.8rem; font-size: 1.8rem; font-weight: 800; color: #f7f2ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-tally-name .tv-crown { width: 1.6rem; height: 1.6rem; vertical-align: -0.15rem; }
+.tv-tally-track { padding-right: 0.8rem; }
+.tv-tally-bar {
+  display: block;
+  height: 1.8rem;
+  border-radius: 999px;
+  background: #5a4f6b;
+  -webkit-transform-origin: 0 50%;
+  transform-origin: 0 50%;
+}
+.tv-tally-row.is-top .tv-tally-bar { background: #ff8a5b; box-shadow: 0 0 1.2rem rgba(255, 138, 91, 0.45); }
+.tv-tally.is-revealing .tv-tally-bar { -webkit-animation: tv-grow 0.9s ease-out both; animation: tv-grow 0.9s ease-out both; }
+.tv-tally-num { width: 3rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 2.2rem; font-weight: 800; color: #ffd7c2; text-align: center; }
+.tv-tally-who { width: 12rem; white-space: nowrap; overflow: hidden; }
+@-webkit-keyframes tv-grow { 0% { -webkit-transform: scaleX(0); } 100% { -webkit-transform: scaleX(1); } }
+@keyframes tv-grow { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
