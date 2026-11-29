@@ -31,7 +31,7 @@
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
-    "tv-choices", "tv-locked", "tv-wlocked"
+    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -289,7 +289,7 @@
   }
 
   function orderHtml(rows, attempt) {
-    return rows.slice(0, 6).map(function (row, i) {
+    return rows.slice(0, 5).map(function (row, i) {
       /* Keep the light-up class for the length of its animation so a quick
          re-render (the host closing buzzers) doesn't cut it off. */
       var key = attempt + ":" + row.pid;
@@ -481,6 +481,174 @@
     }).join("");
   }
 
+  /* ---------- Party modes: Most likely to (vote) and Fib Hunt (fib) ---------- */
+  var OPT_LETTERS = "ABCDEFGHIJKL";
+  function isParty(mode) { return mode === "vote" || mode === "fib"; }
+  function partyTitle(mode) { return mode === "fib" ? "Fib Hunt" : "Most Likely To"; }
+
+  function namesLine(list, none) {
+    if (!list.length) return none;
+    return list.length > 2 ? list.length + " players" : list.join(" & ");
+  }
+
+  /* Vote tally: one bar per player who got votes, voters' avatars beside it. */
+  function tallyHtml(trivia, players) {
+    var tally = trivia.tally || {};
+    var results = trivia.results || {};
+    var rows = players.filter(function (row) { return tally[row.pid] > 0; });
+    rows.sort(function (a, b) { return (tally[b.pid] - tally[a.pid]) || (a.joined - b.joined); });
+    var top = rows.length ? tally[rows[0].pid] : 0;
+    return rows.slice(0, 6).map(function (row, i) {
+      var votes = tally[row.pid];
+      var who = "";
+      for (var j = 0; j < players.length; j++) {
+        var r = results[players[j].pid];
+        if (r && r.p === row.pid) who += avatarHtml(players[j], "tv-av-pick");
+      }
+      var pct = Math.max(10, Math.round(100 * votes / top));
+      var delay = (0.15 * i).toFixed(2) + "s";
+      return '<li class="tv-tally-row' + (votes === top ? " is-top" : "") + '">' +
+        '<span class="tv-tally-cell tv-tally-av">' + avatarHtml(row, "tv-av-lock") + "</span>" +
+        '<span class="tv-tally-cell tv-tally-name">' + esc(row.name) + (votes === top ? " " + CROWN : "") + "</span>" +
+        '<span class="tv-tally-cell tv-tally-track"><span class="tv-tally-bar" style="width:' + pct + "%;-webkit-animation-delay:" + delay + ";animation-delay:" + delay + '"></span></span>' +
+        '<span class="tv-tally-cell tv-tally-num">' + votes + "</span>" +
+        '<span class="tv-tally-cell tv-tally-who">' + who + "</span></li>";
+    }).join("");
+  }
+
+  /* Fib Hunt choices: every fake plus the truth. At the reveal, the truth
+     lights up and each fake shows whose it was and who fell for it. */
+  function optsHtml(trivia, stage, players) {
+    var opts = trivia.opts || {};
+    var reveal = stage === "freveal" && typeof trivia.ri === "number";
+    var results = trivia.results || {};
+    var fauth = trivia.fauth || {};
+    var html = "";
+    for (var i = 0; i < 12; i++) {
+      var text = opts[i];
+      if (typeof text !== "string") continue;
+      var cls = "tv-choice";
+      var who = "";
+      var by = "";
+      if (reveal) {
+        cls += i === trivia.ri ? " is-right" : " is-wrong";
+        for (var j = 0; j < players.length; j++) {
+          var r = results[players[j].pid];
+          if (r && r.p === i) who += avatarHtml(players[j], "tv-av-pick");
+        }
+        if (i === trivia.ri) {
+          by = "The truth";
+        } else {
+          var names = [];
+          for (var k = 0; k < players.length; k++) if (fauth[i] && fauth[i][players[k].pid]) names.push(players[k].name);
+          by = names.length ? names.join(" & ") + "\u2019s fake" : "House fake";
+          if (who) cls += " has-fooled";
+        }
+      }
+      html += '<li class="' + cls + '"><span class="tv-choice-letter">' + OPT_LETTERS.charAt(i) + '</span><span class="tv-choice-text">' + esc(text) + "</span>" +
+        (by ? '<span class="tv-choice-by"><span class="tv-choice-by-text">' + esc(by) + "</span>" + (who ? '<span class="tv-choice-who">' + who + "</span>" : "") + "</span>" : "") + "</li>";
+    }
+    return html;
+  }
+
+  function countOpts(trivia) {
+    var n = 0;
+    var opts = trivia.opts || {};
+    for (var i = 0; i < 12; i++) if (typeof opts[i] === "string") n++;
+    return n;
+  }
+
+  function renderParty(trivia, stage, players) {
+    show(els["tv-wheel"], false);
+    show(els["tv-answer"], false);
+    show(els["tv-order"], false);
+    show(els["tv-buzz-rest"], false);
+    show(els["tv-paused"], false);
+    paintHtml(els["tv-order"], "");
+    var n = typeof trivia.n === "number" ? trivia.n : 0;
+    var total = typeof trivia.total === "number" ? trivia.total : 0;
+    var how = stage === "vote" ? "Vote on your phone" : stage === "fwrite" ? "Write a fake" : stage === "fvote" ? "Spot the truth" : stage === "vreveal" ? "The votes are in" : "The reveal";
+    setText(els["tv-meta"], partyTitle(trivia.mode) + "  \u00b7  " + (n + 1) + (total ? " of " + total : "") + "  \u00b7  " + how);
+    flipHtml(els["tv-scores"], scoresHtml(players, 8));
+    rememberScores(players);
+
+    var fib = trivia.mode === "fib";
+    var hasOpts = fib && (stage === "fvote" || stage === "freveal") && !!trivia.opts;
+    var many = hasOpts && countOpts(trivia) > 4;
+    var q = els["tv-question"];
+    var text = String(trivia.q || "");
+    setText(q, text);
+    q.className = "tv-question" + (text.length > 160 ? " is-long" : text.length > 90 ? " is-mid" : "") + (hasOpts ? " has-choices" : "") +
+      (many ? " has-many" : "") + (stage === "vreveal" ? " has-tally" : "") + (fib ? " is-fib" : " is-prompt");
+
+    var list = els["tv-choices"];
+    show(list, hasOpts);
+    if (hasOpts) {
+      paintHtml(list, optsHtml(trivia, stage, players));
+      list.className = list.className.replace(/\s*is-many/g, "") + (many ? " is-many" : "");
+      if (stage === "freveal" && answerShown !== "f" + n) {
+        answerShown = "f" + n;
+        replay(list, "is-revealing");
+      }
+    } else {
+      paintHtml(list, "");
+      list.className = "tv-choices";
+    }
+
+    var tl = els["tv-tally"];
+    show(tl, stage === "vreveal");
+    if (stage === "vreveal") {
+      paintHtml(tl, tallyHtml(trivia, players));
+      if (answerShown !== "v" + n) {
+        answerShown = "v" + n;
+        replay(tl, "is-revealing");
+      }
+    } else {
+      paintHtml(tl, "");
+    }
+
+    var kicker = "";
+    var name = "";
+    var lockList = els["tv-locked"];
+    var res = trivia.results || {};
+    if (stage === "vreveal") {
+      var tally = trivia.tally || {};
+      var top = 0;
+      for (var t = 0; t < players.length; t++) if ((tally[players[t].pid] || 0) > top) top = tally[players[t].pid];
+      var tops = players.filter(function (row) { return top > 0 && tally[row.pid] === top; }).map(function (row) { return row.name; });
+      kicker = tops.length > 1 ? "It's a tie" : "Most likely";
+      name = namesLine(tops, "No votes");
+      paintHtml(lockList, resultsHtml(trivia, players));
+    } else if (stage === "freveal") {
+      var found = players.filter(function (row) { return res[row.pid] && res[row.pid].ok; }).map(function (row) { return row.name; });
+      kicker = "Found the truth";
+      name = namesLine(found, "Nobody found it");
+      paintHtml(lockList, resultsHtml(trivia, players));
+    } else {
+      var flags = stage === "vote" ? trivia.voted : stage === "fwrite" ? trivia.fdone : trivia.fvoted;
+      var done = countLocked(players, flags);
+      kicker = !trivia.open ? (stage === "fwrite" ? "Fakes are in" : "Votes are in") : stage === "vote" ? "Vote on your phone" : stage === "fwrite" ? "Write a fake answer" : "Which one is true?";
+      name = done + " of " + players.length + (stage === "fwrite" ? " fakes in" : " voted");
+      paintHtml(lockList, lockedHtml(players, flags, stage + trivia.attempt));
+    }
+    show(lockList, true);
+    /* Lots on screen (many fakes, a long tally): fold the big line into the kicker. */
+    var compact = hasOpts || (stage === "vreveal" && countTally(trivia) > 3);
+    setText(els["tv-buzz-kicker"], compact ? kicker + "  \u00b7  " + name : kicker);
+    setText(els["tv-buzz-name"], compact ? "" : name);
+    show(els["tv-buzz-name"], !compact);
+    setText(els["tv-buzz-rest"], "");
+    els["tv-buzz-name"].className = "tv-buzz-name tv-lock-count";
+    paintClock();
+  }
+
+  function countTally(trivia) {
+    var n = 0;
+    var tally = trivia.tally || {};
+    for (var k in tally) if (tally.hasOwnProperty(k) && tally[k] > 0) n++;
+    return n;
+  }
+
   function render() {
     if (!room) return;
     var trivia = room.trivia || {};
@@ -489,7 +657,7 @@
     setText(els["tv-room"], "Room " + code);
     setText(els["tv-join-small"], "Join with code " + code);
     if (stage !== "over") confetti(false);
-    if (stage !== "question" && stage !== "reveal") answerShown = "";
+    if (stage !== "question" && stage !== "reveal" && stage !== "vreveal" && stage !== "freveal") answerShown = "";
 
     if (stage === "lobby") {
       screen("tv-lobby");
@@ -502,7 +670,7 @@
         var host = row.pid === room.hostId;
         return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      var modeName = trivia.mode === "wedges" ? "Category wheel" : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
+      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Category wheel" : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
       setText(els["tv-pack"], modeName ? "Up next: " + modeName + (room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
       paintStart(players, els["tv-start"], els["tv-start-note"]);
       return;
@@ -563,7 +731,8 @@
       setText(els["tv-round-num"], "Round " + rnd);
       setText(els["tv-round-title"], trivia.rtitle || trivia.pack || "Trivia");
       var first = (typeof trivia.n === "number" ? trivia.n : 0) + 1;
-      setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total + "  ·  " : "") + (trivia.mode === "answer" ? "Answer on your phone" : "Get your buzzers ready"));
+      if (isParty(trivia.mode)) setText(els["tv-round-sub"], (trivia.total ? trivia.total + " prompts  \u00b7  " : "") + (trivia.mode === "fib" ? "Write a fake answer, then spot the truth" : "Vote on your phone"));
+      else setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total + "  ·  " : "") + (trivia.mode === "answer" ? "Answer on your phone" : "Get your buzzers ready"));
       var key = rnd + ":" + first;
       if (roundShown !== key) {
         roundShown = key;
@@ -589,6 +758,12 @@
       renderWedges(trivia, stage, players);
       return;
     }
+    if (isParty(trivia.mode)) {
+      renderParty(trivia, stage, players);
+      return;
+    }
+    show(els["tv-tally"], false);
+    show(els["tv-buzz-name"], true);
     show(els["tv-wheel"], false);
     var n = typeof trivia.n === "number" ? trivia.n : 0;
     var board = els["tv-scores"];
@@ -613,6 +788,7 @@
     var hasChoices = phone && !!trivia.choices && (stage === "question" || stage === "reveal");
     show(choiceList, hasChoices);
     if (hasChoices) {
+      choiceList.className = choiceList.className.replace(/\s*is-many/g, "");
       paintHtml(choiceList, choicesHtml(trivia, stage, players));
       if (stage === "reveal" && answerShown !== "c" + n) {
         answerShown = "c" + n;
@@ -710,6 +886,8 @@
   }
 
   function renderWedges(trivia, stage, players) {
+    show(els["tv-tally"], false);
+    show(els["tv-buzz-name"], true);
     show(els["tv-locked"], false);
     show(els["tv-choices"], false);
     show(els["tv-buzz-rest"], true);

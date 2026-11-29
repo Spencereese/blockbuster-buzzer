@@ -157,3 +157,9 @@ main.trivia { width: min(560px, 100%); }
 .t-res-pick { font-size: 13px; font-weight: 600; color: var(--muted, #cbbfae); }
 .t-res.is-right { border-color: #69db7c; }
 .t-flip { font-weight: 800; }
+
+/* Party modes (v2.11.0) */
+.t-choice small { font-weight: 600; opacity: 0.75; }
+.t-choice.is-own, .t-choice:disabled { opacity: 0.45; cursor: default; }
+.t-choice.is-picked { border-color: var(--accent, #ff8a5b); }
+.t-vote .t-choice-letter { color: #1b1222; }

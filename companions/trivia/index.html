@@ -81,6 +81,8 @@
         <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
         <button type="button" role="radio" data-mode="wedges">Category wheel</button>
         <button type="button" role="radio" data-mode="answer">Answer on phone</button>
+        <button type="button" role="radio" data-mode="vote">Most likely to</button>
+        <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
       </div>
       <p class="fine t-left t-mode-note" id="mode-note"></p>
       <div id="buzz-opts">
@@ -111,6 +113,23 @@
       </label>
       <button type="button" class="btn btn-gold" id="start">Start game</button>
       <button type="button" class="btn btn-ghost t-gap" id="edit-custom">My questions</button>
+      <button type="button" class="btn btn-ghost t-gap" id="edit-prompts" hidden>My prompts</button>
+    </div>
+
+    <div id="prompts" hidden>
+      <h2 class="section-label">My prompts</h2>
+      <p class="fine t-left">Saved on this phone and mixed into Most likely to.</p>
+      <form id="prompt-form" class="t-custom-form">
+        <label class="field" for="prompt-text">
+          <span>Who is most likely to …</span>
+          <input id="prompt-text" type="text" maxlength="120" autocomplete="off" placeholder="sing in the shower">
+        </label>
+        <div class="row-actions">
+          <button type="submit" class="btn btn-gold">Add</button>
+        </div>
+      </form>
+      <ul class="score-list t-custom-list" id="prompt-list"></ul>
+      <button type="button" class="btn btn-ghost" id="prompts-done">Done</button>
     </div>
 
     <div id="custom" hidden>
@@ -171,6 +190,14 @@
         </form>
         <p class="t-lock-note" id="h-lock-note" aria-live="polite"></p>
       </div>
+      <div class="t-pad t-party" id="h-party" hidden>
+        <div class="t-choices" id="h-vote" role="group" aria-label="Your vote" hidden></div>
+        <form class="t-type" id="h-fib" hidden>
+          <input id="h-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
+          <button type="submit" class="btn btn-gold">Send fake</button>
+        </form>
+        <p class="t-lock-note" id="h-party-note" aria-live="polite"></p>
+      </div>
       <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
       <p class="player-gap t-hme" id="h-me" hidden></p>
       <p class="winner-kicker" id="first-kicker">First buzz</p>
@@ -225,6 +252,14 @@
       </form>
       <p class="t-lock-note" id="p-lock-note" aria-live="polite"></p>
     </div>
+    <div class="t-pad t-party" id="p-party" hidden>
+      <div class="t-choices" id="p-vote" role="group" aria-label="Your vote" hidden></div>
+      <form class="t-type" id="p-fib" hidden>
+        <input id="p-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
+        <button type="submit" class="btn btn-gold">Send fake</button>
+      </form>
+      <p class="t-lock-note" id="p-party-note" aria-live="polite"></p>
+    </div>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
     <p class="t-answer" id="p-answer" hidden></p>
     <div class="t-reacts" id="p-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
@@ -241,6 +276,7 @@
 <script src="../../stats.js"></script>
 <script src="categories.js"></script>
 <script src="packs.js"></script>
+<script src="party-packs.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

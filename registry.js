@@ -31,7 +31,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.10.0",
+  version: "2.11.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -164,6 +164,8 @@ window.HUB = {
           "The host's phone is the remote: Pause, Skip, Next, and + or − on any score.",
           "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
           "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
+          "Most likely to: the TV asks who is most likely to do something and everyone votes on their phone (yourself counts). Voting with the room scores 50.",
+          "Fib Hunt: the TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. Finding the truth scores 100, and each player your fake fools scores you 50.",
           "Pick a color when you join. Tap the emoji buttons on your phone to send reactions to the TV.",
           "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
           "Add your own questions under My questions. They stay on the host's phone.",
