@@ -18,7 +18,21 @@
      buzzes/{uid}: { at: server time, a: attempt, name }
      timer:    { status: "run" | "pause", endsAt, remainMs, len }
      result:   { uid, name, ok, pts, n } last call by the host
-     mode:     "buzz" (buzzer race) or "wedges" (category wheel)
+     mode:     "buzz" (buzzer race), "wedges" (category wheel) or "answer"
+               (everyone answers every question on their phone)
+     Answer on phone (mode "answer", and the final question of a wager game):
+       ask:      "phone" while a question is answered on phones
+       choices:  { 0..3: text } for multiple choice (no correct index until
+                 the reveal writes ci); none for typed custom questions
+       qAt:      server time the question opened (speed bonus)
+       locked/{uid}: true once that player locked in (TV lights them up)
+       results/{uid}: { ok, pts, p: pick, w: wager } written at the reveal
+     Final wager:
+       wager:    true when the host turned the final wager round on
+       stage "wager": players bet 0..their score; wlocked/{uid} once locked
+       final:    true on the final (wagered) question
+     secret/{CODE}/a/{n}/{uid} and secret/{CODE}/w/{uid} hold answers and
+       bets. Only the host can read them, so players can't copy each other.
      Category wheel only:
        stage "pick": turn picks a category, then the host pushes a question
        turn:     uid whose turn it is
@@ -78,7 +92,10 @@ const els = {};
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
   "p-meta", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
   "mode", "mode-note", "buzz-opts", "custom-cat", "h-cats", "p-cats",
-  "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip"
+  "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
+  "wager-opt", "wager-row", "pts-opt", "wager-toggle", "h-results",
+  "p-pad", "p-choices", "p-type", "p-type-input", "p-lock-note", "p-wager", "p-wager-range", "p-wager-num", "p-wager-max",
+  "h-pad", "h-choices", "h-type", "h-type-input", "h-lock-note", "h-wager", "h-wager-range", "h-wager-num", "h-wager-max"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -103,7 +120,11 @@ const prefs = readJson(PREFS_KEY, {}) || {};
 let packId = typeof prefs.pack === "string" ? prefs.pack : "movies";
 let countPref = typeof prefs.count === "number" ? prefs.count : 20;
 let ptsPref = typeof prefs.pts === "number" ? prefs.pts : 1;
-let modePref = prefs.mode === "wedges" ? "wedges" : "buzz";
+let modePref = prefs.mode === "wedges" || prefs.mode === "answer" ? prefs.mode : "buzz";
+let wagerPref = prefs.wager === true;
+let pickKey2 = "";
+let lockKey = "";
+let sending = false;
 let pickKey = "";
 let startKey = 0;
 let seenKey = "";
@@ -166,7 +187,7 @@ function friendlyError(error) {
   return "Couldn't connect. Try again.";
 }
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
-function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref }); }
+function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref }); }
 function showCodeInUrl(value) {
   try {
     const url = new URL(location.href);
@@ -195,7 +216,7 @@ function allPacks() {
   const list = builtInPacks().map((pack) => ({
     id: pack.id,
     title: pack.title,
-    items: pack.items.map((row) => ({ q: row[0], a: row[1], cat: row[2] || "wild" })),
+    items: pack.items.map((row) => ({ q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null })),
     shuffle: true
   }));
   const mine = readCustom();
@@ -348,7 +369,7 @@ function showRole() {
     showOnly("host");
     renderSetupControls();
     if ((trivia().stage || "lobby") === "lobby") {
-      hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref });
+      hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerPref && modePref !== "wedges" });
     }
   } else {
     showOnly("player");
@@ -463,10 +484,29 @@ async function hostUpdate(patch) {
   }
 }
 
-function questionPatch(deck, n) {
+function questionPatch(deck, n, final) {
   const item = deck.items[n];
   const t = trivia();
-  return {
+  const phone = t.mode === "answer" || !!final;
+  const extra = {
+    "trivia/ask": phone ? "phone" : null,
+    "trivia/choices": null,
+    "trivia/ci": null,
+    "trivia/qAt": phone ? serverTimestamp() : null,
+    "trivia/locked": null,
+    "trivia/results": null,
+    "trivia/wlocked": null,
+    "trivia/final": final ? true : null
+  };
+  if (phone && Array.isArray(item.wrong) && item.wrong.length === 3) {
+    const choices = shuffled([item.a].concat(item.wrong));
+    extra["trivia/choices"] = { 0: choices[0], 1: choices[1], 2: choices[2], 3: choices[3] };
+    deck.shown = { n: n, choices: choices, ci: choices.indexOf(item.a) };
+  } else {
+    deck.shown = null;
+  }
+  writeJson(DECK_KEY, deck);
+  return Object.assign(extra, {
     "trivia/stage": "question",
     "trivia/n": n,
     "trivia/q": item.q,
@@ -479,6 +519,38 @@ function questionPatch(deck, n) {
     "trivia/result": null,
     "trivia/timer": null,
     "trivia/paused": null
+  });
+}
+
+/* Final wager: before the last question everyone bets 0..their score. */
+function wagerDue(deck, n) {
+  const t = trivia();
+  return !!t.wager && t.mode !== "wedges" && n === deck.items.length - 1;
+}
+
+function wagerPatch(deck, n) {
+  const t = trivia();
+  return {
+    "trivia/stage": "wager",
+    "trivia/n": n,
+    "trivia/q": null,
+    "trivia/cat": deck.items[n].cat || null,
+    "trivia/answer": null,
+    "trivia/open": false,
+    "trivia/attempt": (typeof t.attempt === "number" ? t.attempt : 0) + 1,
+    "trivia/out": null,
+    "trivia/buzzes": null,
+    "trivia/result": null,
+    "trivia/results": null,
+    "trivia/timer": null,
+    "trivia/paused": null,
+    "trivia/locked": null,
+    "trivia/wlocked": null,
+    "trivia/choices": null,
+    "trivia/ci": null,
+    "trivia/ask": null,
+    "trivia/final": null,
+    "trivia/qAt": null
   };
 }
 
@@ -536,7 +608,13 @@ function roundPatch(deck, n) {
     "trivia/buzzes": null,
     "trivia/result": null,
     "trivia/timer": null,
-    "trivia/paused": null
+    "trivia/paused": null,
+    "trivia/results": null,
+    "trivia/locked": null,
+    "trivia/choices": null,
+    "trivia/ci": null,
+    "trivia/ask": null,
+    "trivia/qAt": null
   };
 }
 
@@ -544,6 +622,7 @@ function roundPatch(deck, n) {
    next question, or null when the deck is done. */
 function nextPatch(deck, n) {
   if (n >= deck.items.length) return null;
+  if (wagerDue(deck, n)) return wagerPatch(deck, n);
   const item = deck.items[n];
   const prev = n > 0 ? deck.items[n - 1] : null;
   if (Array.isArray(deck.rounds) && typeof item.r === "number" && (!prev || prev.r !== item.r)) return roundPatch(deck, n);
@@ -642,9 +721,11 @@ async function startGame() {
   const built = buildRounds(items);
   const deck = { code: code, pack: pack.title, items: built.items, rounds: built.rounds };
   writeJson(DECK_KEY, deck);
+  try { await remove(ref(db, "secret/" + code)); } catch (e) {}
   const patch = {
     trivia: {
-      mode: "buzz",
+      mode: modePref === "answer" ? "answer" : "buzz",
+      wager: wagerPref,
       stage: "round",
       rnd: 1,
       rtitle: cleanText(built.rounds[0] || pack.title, 40),
@@ -693,7 +774,12 @@ async function advance() {
   }
   if (t.stage === "round") {
     const at = typeof t.n === "number" ? t.n : 0;
-    if (at < deck.items.length) await hostUpdate(questionPatch(deck, at));
+    if (at < deck.items.length) await hostUpdate(wagerDue(deck, at) ? wagerPatch(deck, at) : questionPatch(deck, at));
+    return;
+  }
+  if (t.stage === "wager") {
+    const at = typeof t.n === "number" ? t.n : 0;
+    if (at < deck.items.length) await hostUpdate(questionPatch(deck, at, true));
     return;
   }
   if (t.stage === "reveal") {
@@ -748,7 +834,9 @@ async function togglePause() {
   }
   await offsetReady;
   const patch = { "trivia/paused": null };
-  const reopen = t.mode !== "wedges" && !buzzRows().length && playerRows(false).some((row) => !(t.out || {})[row.pid]);
+  const reopen = t.ask === "phone"
+    ? playerRows(false).some((row) => !(t.locked || {})[row.pid]) && timerLeft(t.timer) !== 0
+    : t.mode !== "wedges" && !buzzRows().length && playerRows(false).some((row) => !(t.out || {})[row.pid]);
   if (reopen) patch["trivia/open"] = true;
   const timer = t.timer;
   if ((reopen || t.mode === "wedges") && timer && timer.status === "pause" && timer.remainMs > 0) {
@@ -789,6 +877,241 @@ function currentAnswer() {
   if (deck && deck.mode === "wedges") return deck.current ? deck.current.a : "";
   const item = deck && deck.items[t.n];
   return item ? item.a : "";
+}
+
+/* ---------- Answer on phone: scoring ---------- */
+
+function normAnswer(value) {
+  return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ").replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function editDistance(a, b) {
+  if (a === b) return 0;
+  let prev = [];
+  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/* Simple, forgiving match for typed answers: ignores case, accents,
+   punctuation and "the/a/an"; allows a typo or two; accepts the key word
+   of a longer answer ("Spielberg" for "Steven Spielberg"). The host can
+   still flip any call. */
+function typedMatches(typed, answer) {
+  const a = normAnswer(answer);
+  const b = normAnswer(typed);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const slackOf = (word) => (word.length <= 4 ? 0 : word.length <= 8 ? 1 : 2);
+  const slack = slackOf(a);
+  if (editDistance(a, b) <= slack) return true;
+  if (b.length >= 4 && b.length >= a.length / 3 && b.indexOf(" ") === -1 &&
+      a.split(" ").some((word) => word.length >= 4 && editDistance(word, b) <= slackOf(word))) return true;
+  const paren = normAnswer(String(answer).replace(/\(.*?\)/g, ""));
+  return !!paren && paren !== a && editDistance(paren, b) <= slack;
+}
+
+const BASE_PTS = 100;
+const SPEED_PTS = 50;
+
+async function revealPhone() {
+  if (busy) return;
+  const t = trivia();
+  const deck = readDeck();
+  if (!deck || t.ask !== "phone") return;
+  busy = true;
+  try {
+    const n = typeof t.n === "number" ? t.n : 0;
+    const item = deck.items[n] || {};
+    const shown = deck.shown && deck.shown.n === n ? deck.shown : null;
+    const answers = (await get(ref(db, "secret/" + code + "/a/" + n))).val() || {};
+    const wagers = t.final ? ((await get(ref(db, "secret/" + code + "/w"))).val() || {}) : {};
+    const windowMs = (t.timer && t.timer.len) || fairSeconds * 1000;
+    const qAt = typeof t.qAt === "number" ? t.qAt : 0;
+    const patch = {
+      "trivia/stage": "reveal",
+      "trivia/answer": item.a || "—",
+      "trivia/open": false,
+      "trivia/timer": null,
+      "trivia/paused": null
+    };
+    const results = {};
+    if (shown) patch["trivia/ci"] = shown.ci;
+    playerRows(false).forEach((row) => {
+      const mine = answers[row.pid];
+      let ok = false;
+      let pick = null;
+      if (mine && typeof mine.c === "number" && shown) {
+        pick = mine.c;
+        ok = mine.c === shown.ci;
+      } else if (mine && typeof mine.t === "string") {
+        pick = mine.t.slice(0, 60);
+        ok = typedMatches(mine.t, item.a);
+      }
+      let pts = 0;
+      const out = { ok: ok, pts: 0 };
+      if (t.final) {
+        const bet = wagers[row.pid] && typeof wagers[row.pid].w === "number" ? Math.max(0, Math.min(wagers[row.pid].w, row.score)) : 0;
+        pts = ok ? bet : -bet;
+        out.w = bet;
+      } else if (ok) {
+        const elapsed = mine && typeof mine.at === "number" && qAt ? Math.max(0, mine.at - qAt) : windowMs;
+        pts = BASE_PTS + Math.round(SPEED_PTS * Math.max(0, 1 - elapsed / windowMs));
+      }
+      out.pts = pts;
+      if (pick !== null) out.p = pick;
+      results[row.pid] = out;
+      if (pts) patch["players/" + row.pid + "/score"] = row.score + pts;
+    });
+    patch["trivia/results"] = results;
+    await hostUpdate(patch);
+  } catch (e) {
+    setError(friendlyError(e));
+  } finally {
+    busy = false;
+  }
+}
+
+/* Host override: flip a right/wrong call after the reveal. */
+async function flipResult(pid) {
+  const t = trivia();
+  const r = t.results && t.results[pid];
+  const player = room.players && room.players[pid];
+  if (t.stage !== "reveal" || !r || !player) return;
+  const ok = !r.ok;
+  const pts = t.final ? (ok ? (r.w || 0) : -(r.w || 0)) : (ok ? BASE_PTS : 0);
+  const next = { ok: ok, pts: pts };
+  if (typeof r.p !== "undefined") next.p = r.p;
+  if (typeof r.w === "number") next.w = r.w;
+  const score = typeof player.score === "number" ? player.score : 0;
+  await hostUpdate({
+    ["trivia/results/" + pid]: next,
+    ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
+  });
+}
+
+/* ---------- Answer on phone: players ---------- */
+
+async function submitAnswer(payload) {
+  const t = trivia();
+  syncUid();
+  if (sending || t.ask !== "phone" || t.stage !== "question" || !t.open || t.paused || (t.locked || {})[uid]) return;
+  const n = typeof t.n === "number" ? t.n : 0;
+  sending = true;
+  pickKey2 = n + ":" + t.attempt + ":" + JSON.stringify(payload);
+  render();
+  try {
+    await update(ref(db), {
+      ["secret/" + code + "/a/" + n + "/" + uid]: Object.assign({}, payload, { at: serverTimestamp() }),
+      ["rooms/" + code + "/trivia/locked/" + uid]: true
+    });
+    buzzFeedback();
+  } catch (e) {
+    pickKey2 = "";
+    setError("Couldn't lock that in. Answers may have closed.");
+  } finally {
+    sending = false;
+    render();
+  }
+}
+
+async function submitWager(amount) {
+  const t = trivia();
+  syncUid();
+  const me = room.players && room.players[uid];
+  const max = me && typeof me.score === "number" ? Math.max(0, me.score) : 0;
+  const w = Math.max(0, Math.min(max, Math.round(Number(amount) || 0)));
+  if (sending || t.stage !== "wager" || (t.wlocked || {})[uid]) return;
+  sending = true;
+  try {
+    await update(ref(db), {
+      ["secret/" + code + "/w/" + uid]: { w: w, at: serverTimestamp() },
+      ["rooms/" + code + "/trivia/wlocked/" + uid]: true
+    });
+    lockKey = "w:" + t.attempt + ":" + w;
+  } catch (e) {
+    setError("Couldn't lock that bet.");
+  } finally {
+    sending = false;
+    render();
+  }
+}
+
+function myPickLabel(t) {
+  if (!pickKey2) return "";
+  const parts = pickKey2.split(":");
+  if (parts[0] + ":" + parts[1] !== t.n + ":" + t.attempt) return "";
+  try {
+    const p = JSON.parse(parts.slice(2).join(":"));
+    if (typeof p.c === "number") return "ABCD"[p.c] + ". " + ((t.choices || {})[p.c] || "");
+    return p.t || "";
+  } catch (e) { return ""; }
+}
+
+/* One pad per section (p- for players, h- for the host, who plays too). */
+function paintPad(prefix, t, stage) {
+  const pad = els[prefix + "-pad"];
+  const me = room && room.players && room.players[uid];
+  const inGame = !!me;
+  const phoneQ = t.ask === "phone" && stage === "question" && inGame;
+  const wagerQ = stage === "wager" && inGame;
+  pad.hidden = !(phoneQ || wagerQ);
+  els[prefix + "-choices"].hidden = true;
+  els[prefix + "-type"].hidden = true;
+  els[prefix + "-wager"].hidden = true;
+  const note = els[prefix + "-lock-note"];
+  if (!phoneQ && !wagerQ) return;
+  if (wagerQ) {
+    const locked = !!(t.wlocked || {})[uid];
+    const max = Math.max(0, typeof me.score === "number" ? me.score : 0);
+    els[prefix + "-wager"].hidden = locked;
+    if (!locked) {
+      const range = els[prefix + "-wager-range"];
+      const num = els[prefix + "-wager-num"];
+      if (range.max !== String(max)) {
+        range.max = String(max);
+        num.max = String(max);
+        range.value = String(Math.min(Number(range.value) || 0, max));
+        num.value = range.value;
+      }
+      setText(els[prefix + "-wager-max"], "0 to " + max);
+    }
+    const bet = lockKey.indexOf("w:" + t.attempt + ":") === 0 ? lockKey.split(":")[2] : "";
+    setText(note, locked ? "Bet locked" + (bet ? ": " + bet : "") + ". Watch the TV." : max ? "Bet secretly. Right adds it, wrong takes it away." : "You have 0 points, so your bet is 0. Lock it in.");
+    return;
+  }
+  const locked = !!(t.locked || {})[uid];
+  const busyNow = sending && pickKey2;
+  if (locked || busyNow) {
+    const label = myPickLabel(t);
+    setText(note, (busyNow && !locked ? "Locking in…" : "Locked in") + (label ? ": " + label : "") + ". Watch the TV.");
+    return;
+  }
+  if (!t.open || t.paused) {
+    setText(note, t.paused ? "Paused." : "Answers are closed.");
+    return;
+  }
+  setText(note, t.final ? "Final question. Answer on your phone." : "Answer on your phone. Faster right answers score more.");
+  if (t.choices) {
+    const list = els[prefix + "-choices"];
+    const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
+      ? '<button type="button" class="t-choice" data-choice="' + i + '"><span class="t-choice-letter">' + "ABCD"[i] + "</span>" + esc(t.choices[i]) + "</button>"
+      : "").join("");
+    if (list.getAttribute("data-html") !== html) {
+      list.innerHTML = html;
+      list.setAttribute("data-html", html);
+    }
+    list.hidden = false;
+  } else {
+    els[prefix + "-type"].hidden = false;
+  }
 }
 
 async function reveal(result) {
@@ -890,6 +1213,7 @@ async function endGame() {
     "trivia/buzzes": null,
     "trivia/paused": null
   });
+  remove(ref(db, "secret/" + code)).catch(() => {});
 }
 
 async function backToLobby() {
@@ -907,7 +1231,7 @@ async function timerGo() {
   const patch = {
     "trivia/timer": { status: "run", endsAt: Math.round(serverNow() + ms), remainMs: ms, len: fairSeconds * 1000 }
   };
-  if (!buzzRows().length && playerRows(false).some((row) => !(t.out || {})[row.pid])) patch["trivia/open"] = true;
+  if (t.ask === "phone" ? playerRows(false).some((row) => !(t.locked || {})[row.pid]) : (!buzzRows().length && playerRows(false).some((row) => !(t.out || {})[row.pid]))) patch["trivia/open"] = true;
   await hostUpdate(patch);
 }
 
@@ -923,6 +1247,7 @@ async function timerStop() {
 function hostSeesAnswer(t) {
   if (!hostPlays()) return true;
   if (t.stage !== "question") return true;
+  if (t.ask === "phone") return !t.open || !!(t.locked || {})[uid];
   if (t.mode === "wedges") return t.turn !== uid;
   if ((t.out || {})[uid]) return true;
   const first = buzzRows()[0];
@@ -938,6 +1263,22 @@ function hostAuto() {
     return;
   }
   /* Buzzer race: once the host can see the answer, they sit the question out. */
+  if (t.ask === "phone") {
+    if (stage === "question" && t.open) {
+      const rows = playerRows(false);
+      if (rows.length && rows.every((row) => (t.locked || {})[row.pid])) {
+        const key = "locked:" + t.n + ":" + t.attempt;
+        if (autoKey !== key) {
+          autoKey = key;
+          const patch = { "trivia/open": false };
+          const left = timerLeft(t.timer);
+          if (t.timer && t.timer.status === "run" && left !== null) patch["trivia/timer"] = { status: "pause", remainMs: Math.round(left), len: t.timer.len || Math.round(left) };
+          hostUpdate(patch);
+        }
+      }
+    }
+    return;
+  }
   if (t.mode !== "wedges" && stage === "question" && hostPlays() && !(t.out || {})[uid] && hostSeesAnswer(t)) {
     const key = t.n + ":" + t.attempt;
     if (seenKey !== key) {
@@ -1006,7 +1347,7 @@ function buzzFeedback() {
 
 function canBuzz() {
   const t = trivia();
-  if (!(role === "player" || (role === "host" && hostPlays())) || t.stage !== "question" || !t.open || t.paused) return false;
+  if (!(role === "player" || (role === "host" && hostPlays())) || t.stage !== "question" || !t.open || t.paused || t.ask === "phone") return false;
   if ((t.out || {})[uid]) return false;
   if (buzzRows().length) return false;
   return true;
@@ -1084,7 +1425,12 @@ function renderSetupControls() {
     btn.setAttribute("aria-checked", String(btn.getAttribute("data-mode") === modePref));
   });
   els["buzz-opts"].hidden = modePref === "wedges";
-  setText(els["mode-note"], modePref === "wedges"
+  els["pts-opt"].hidden = modePref === "answer";
+  els["wager-row"].hidden = modePref === "wedges";
+  els["wager-opt"].checked = wagerPref;
+  setText(els["mode-note"], modePref === "answer"
+    ? "Everyone answers every question on their phone: pick from 4 choices (or type it for My questions). Right answers score 100, plus up to 50 for speed."
+    : modePref === "wedges"
     ? "Take turns. On your turn, pick one of 6 colored categories and answer out loud. A right answer wins that color's wedge. First to collect all 6 wins."
     : "Everyone races to buzz in. The first buzz answers.");
   const mine = readCustom().length;
@@ -1112,6 +1458,8 @@ function renderCustom() {
 function renderHost() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  els["h-pad"].hidden = true;
+  els["h-results"].hidden = true;
   const setup = stage === "lobby" || stage === "over";
   els["tv-hint"].hidden = !setup;
   if (setup) {
@@ -1139,9 +1487,15 @@ function renderHost() {
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
   const roundName = "Round " + (t.rnd || 1) + (t.rtitle ? ": " + t.rtitle : "");
-  setText(els["q-meta"], (t.pack ? t.pack + " · " : "") + (stage === "intro" ? total + " questions" : stage === "round" ? roundName : "Question " + (n + 1) + " of " + total));
+  const phone = t.ask === "phone";
+  setText(els["q-meta"], stage === "wager" ? "Before the last question" : t.final ? "Final question" : (t.pack ? t.pack + " · " : "") + (stage === "intro" ? total + " questions" : stage === "round" ? roundName : "Question " + (n + 1) + " of " + total));
   const deck = readDeck();
-  if (stage === "round") {
+  if (stage === "wager") {
+    const locked = playerRows(false).filter((row) => (t.wlocked || {})[row.pid]).length;
+    setText(els["h-question"], "Final wager on the TV. " + locked + " of " + playerRows(false).length + " bets locked. Show the final question when everyone's in.");
+    setText(els["h-answer"], "");
+    els["h-answer"].hidden = true;
+  } else if (stage === "round") {
     setText(els["h-question"], "The TV shows " + roundName + ". Show the question when everyone's set.");
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
@@ -1153,7 +1507,11 @@ function renderHost() {
     setText(els["h-question"], t.q || "");
     const answer = deck && deck.items[n] ? deck.items[n].a : (t.answer || "");
     const first = buzzRows()[0];
-    if (!hostSeesAnswer(t)) {
+    if (!hostSeesAnswer(t) && phone) {
+      setText(els["h-answer"], "Answer hidden until you lock in, since you're playing too.");
+      els["h-answer"].classList.add("is-hidden-note");
+      els["h-answer"].hidden = false;
+    } else if (!hostSeesAnswer(t)) {
       setText(els["h-answer"], first && first.pid === uid
         ? "You buzzed first. Say your answer, then tap Right or Wrong. The TV shows the answer so everyone can check."
         : "Answer hidden, since you're playing too. It shows here once someone else buzzes in, and then you sit this question out.");
@@ -1168,11 +1526,18 @@ function renderHost() {
   const rows = buzzRows();
   const question = stage === "question";
   paintHostBuzz(t, stage, rows);
+  paintPad("h", t, stage);
   $("fair").hidden = !question;
   els["first-kicker"].hidden = !question;
   els["h-first"].hidden = !question;
-  els["h-order"].hidden = !question;
-  if (question) {
+  els["h-order"].hidden = !question || phone;
+  if (question && phone) {
+    const all = playerRows(false);
+    const locked = all.filter((row) => (t.locked || {})[row.pid]);
+    setText(els["first-kicker"], "Locked in");
+    setText(els["h-first"], locked.length + " of " + all.length);
+    els["h-first"].classList.toggle("is-empty", !locked.length);
+  } else if (question) {
     const first = rows[0];
     setText(els["h-first"], first ? first.name : (t.open ? "Buzzers open" : "Buzzers closed"));
     els["h-first"].classList.toggle("is-empty", !first);
@@ -1183,13 +1548,34 @@ function renderHost() {
     if (out.length) els["h-order"].innerHTML += '<li class="order-empty"><span class="who">Missed: ' + esc(out.join(", ")) + "</span></li>";
     setText(els.right, "Right +" + (t.pts || 1));
   }
-  els.judge.hidden = !(question && rows.length);
+  els.judge.hidden = !(question && rows.length) || phone;
   els.advance.hidden = question;
-  setText(els.advance, stage === "intro" || stage === "round" ? "Show question " + (n + 1) : (n + 1 >= total ? "Final scores" : "Next question"));
+  const deckLen = deck ? deck.items.length : total;
+  const nextWager = stage === "reveal" && !!t.wager && n + 2 === deckLen;
+  setText(els.advance, stage === "wager" ? "Show final question" : stage === "intro" || stage === "round" ? "Show question " + (n + 1) : (n + 1 >= total ? "Final scores" : nextWager ? "Final wager" : "Next question"));
   els.reveal.hidden = !question;
+  setText(els.reveal, phone ? "Reveal answers" : "Reveal answer");
+  paintHostResults(t, stage);
   paintRemote(t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
   paintClock();
+}
+
+/* After a phone reveal: everyone's answer with a right/wrong flip. */
+function paintHostResults(t, stage) {
+  const list = els["h-results"];
+  const show = stage === "reveal" && t.ask === "phone" && !!t.results;
+  list.hidden = !show;
+  if (!show) return;
+  const results = t.results || {};
+  list.innerHTML = playerRows(false).map((row) => {
+    const r = results[row.pid] || { ok: false, pts: 0 };
+    const pick = typeof r.p === "number" ? "ABCD"[r.p] + ". " + ((t.choices || {})[r.p] || "") : typeof r.p === "string" ? r.p : "No answer";
+    const pts = r.pts > 0 ? "+" + r.pts : r.pts < 0 ? "−" + Math.abs(r.pts) : "0";
+    return '<li class="score t-res' + (r.ok ? " is-right" : "") + '"><span class="who">' + esc(row.name) + '<small class="t-res-pick">' + esc(pick) +
+      (typeof r.w === "number" ? " · bet " + r.w : "") + '</small></span><span class="pts">' + pts + '</span><button type="button" class="step t-flip" data-flip="' + esc(row.pid) +
+      '" aria-label="Mark ' + esc(row.name) + (r.ok ? " wrong" : " right") + '">' + (r.ok ? "✓" : "✗") + "</button></li>";
+  }).join("");
 }
 
 function paintRemote(t, stage) {
@@ -1202,10 +1588,13 @@ function paintRemote(t, stage) {
   els.pause.classList.toggle("btn-ghost", !t.paused);
   els.skip.hidden = !canSkip;
   setText(els.skip, t.mode === "wedges" ? "Skip turn" : "Skip question");
+  els["wager-toggle"].hidden = t.mode === "wedges" || stage === "wager" || !!t.final;
+  setText(els["wager-toggle"], "Final wager: " + (t.wager ? "On" : "Off"));
+  els["wager-toggle"].setAttribute("aria-pressed", String(!!t.wager));
 }
 
 function paintHostBuzz(t, stage, rows) {
-  const show = hostPlays() && stage === "question" && t.mode !== "wedges";
+  const show = hostPlays() && stage === "question" && t.mode !== "wedges" && t.ask !== "phone";
   els["h-buzz"].hidden = !show;
   els["h-me"].hidden = !show;
   if (!show) return;
@@ -1329,15 +1718,63 @@ async function pickCategory(cat) {
   }
 }
 
+function renderPlayerPhone(t, stage) {
+  els.buzz.hidden = true;
+  const n = typeof t.n === "number" ? t.n : 0;
+  const total = typeof t.total === "number" ? t.total : 0;
+  setText(els["p-meta"], stage === "wager" ? "Before the last question" : t.final ? "Final question" : "Question " + (n + 1) + " of " + total);
+  const showQ = stage !== "wager" && t.q;
+  els["p-question"].hidden = !showQ;
+  setText(els["p-question"], showQ ? t.q : "");
+  const showA = stage === "reveal" && t.answer;
+  els["p-answer"].hidden = !showA;
+  setText(els["p-answer"], showA ? "Answer: " + t.answer : "");
+  let place = "";
+  let gap = "";
+  if (stage === "wager") {
+    const cat = catInfo(t.cat);
+    place = "Final wager";
+    gap = (cat ? "Category: " + cat.name + ". " : "") + "How much will you bet?";
+  } else if (stage === "reveal") {
+    const r = (t.results || {})[uid];
+    if (r && r.ok) {
+      place = "You got it!";
+      gap = (r.pts >= 0 ? "+" : "") + r.pts + (t.final ? " from your bet" : " points");
+    } else if (r && typeof r.p !== "undefined") {
+      place = "Not this time";
+      gap = t.final && r.w ? "−" + r.w + " from your bet" : "Watch the TV for who got it.";
+    } else {
+      place = "No answer";
+      gap = "Watch the TV for who got it.";
+    }
+  } else if (t.paused) {
+    place = "Paused";
+    gap = "The host paused the game.";
+  } else {
+    place = (t.locked || {})[uid] ? "Locked in" : t.open ? "Your answer" : "Time's up";
+    gap = "";
+  }
+  setText(els.place, place);
+  setText(els.gap, gap);
+  els.board.innerHTML = scoresHtml(playerRows(true), false);
+  paintClock();
+}
+
 function renderPlayer() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  els["p-pad"].hidden = true;
   if (t.mode === "wedges" && stage !== "lobby") {
     renderPlayerWedges(t, stage);
     return;
   }
-  els.buzz.hidden = false;
   els["p-cats"].hidden = true;
+  paintPad("p", t, stage);
+  if (stage === "wager" || (t.ask === "phone" && (stage === "question" || stage === "reveal"))) {
+    renderPlayerPhone(t, stage);
+    return;
+  }
+  els.buzz.hidden = false;
   const rows = buzzRows();
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
@@ -1362,7 +1799,7 @@ function renderPlayer() {
     gap = "Buzz when you know the answer.";
   } else if (stage === "round") {
     place = "Round " + (t.rnd || 1);
-    gap = (t.rtitle ? t.rtitle + ". " : "") + "Get ready to buzz.";
+    gap = (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
   } else if (stage === "over") {
     place = "Game over";
     gap = winnerLine(playerRows(true));
@@ -1473,10 +1910,11 @@ function bind() {
   els.mode.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-mode]");
     if (!btn) return;
-    modePref = btn.getAttribute("data-mode") === "wedges" ? "wedges" : "buzz";
+    const picked = btn.getAttribute("data-mode");
+    modePref = picked === "wedges" || picked === "answer" ? picked : "buzz";
     savePrefs();
     renderSetupControls();
-    if (role === "host" && (trivia().stage || "lobby") === "lobby") hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle() });
+    if (role === "host" && (trivia().stage || "lobby") === "lobby") hostUpdate({ "trivia/mode": modePref, "trivia/pack": lobbyPackTitle(), "trivia/wager": wagerPref && modePref !== "wedges" });
   });
   els["h-cats"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-hcat]");
@@ -1582,7 +2020,41 @@ function bind() {
   els.right.addEventListener("click", () => { judge(true); });
   els.wrong.addEventListener("click", () => { judge(false); });
   els.advance.addEventListener("click", () => { advance(); });
-  els.reveal.addEventListener("click", () => { reveal(null); });
+  els.reveal.addEventListener("click", () => { if (trivia().ask === "phone") revealPhone(); else reveal(null); });
+  ["p", "h"].forEach((prefix) => {
+    els[prefix + "-choices"].addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-choice]");
+      if (btn) submitAnswer({ c: Number(btn.getAttribute("data-choice")) });
+    });
+    els[prefix + "-type"].addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = cleanText(els[prefix + "-type-input"].value, 60);
+      if (value) submitAnswer({ t: value });
+    });
+    const range = els[prefix + "-wager-range"];
+    const num = els[prefix + "-wager-num"];
+    range.addEventListener("input", () => { num.value = range.value; });
+    num.addEventListener("input", () => { range.value = num.value; });
+    els[prefix + "-wager"].addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitWager(num.value);
+    });
+  });
+  els["h-results"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-flip]");
+    if (btn) flipResult(btn.getAttribute("data-flip"));
+  });
+  els["wager-opt"].addEventListener("change", () => {
+    wagerPref = els["wager-opt"].checked;
+    savePrefs();
+    if (role === "host" && (trivia().stage || "lobby") === "lobby") hostUpdate({ "trivia/wager": wagerPref && modePref !== "wedges" });
+  });
+  els["wager-toggle"].addEventListener("click", () => {
+    const on = !trivia().wager;
+    wagerPref = on;
+    savePrefs();
+    hostUpdate({ "trivia/wager": on });
+  });
   els.end.addEventListener("click", () => { els["end-confirm"].hidden = false; });
   els["end-no"].addEventListener("click", () => { els["end-confirm"].hidden = true; });
   els["end-yes"].addEventListener("click", () => { endGame(); });

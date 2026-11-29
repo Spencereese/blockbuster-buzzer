@@ -636,3 +636,76 @@ body.tv {
 .tv-react-name { display: inline-block; padding: 0.1rem 0.7rem; border-radius: 999px; background: rgba(14, 12, 20, 0.75); font-size: 1.1rem; font-weight: 700; color: #f7f2ea; }
 @-webkit-keyframes tv-float { 0% { opacity: 0; -webkit-transform: translateY(0) scale(0.6); } 12% { opacity: 1; -webkit-transform: translateY(-8vh) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translateY(-70vh) scale(1); } }
 @keyframes tv-float { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 12% { opacity: 1; transform: translateY(-8vh) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70vh) scale(1); } }
+
+/* ---------- Answer on phone + Final wager (v2.10.0) ---------- */
+.tv-choices { list-style: none; margin: 1.2rem 0 0; padding: 0; font-size: 0; }
+.tv-choice {
+  display: inline-block;
+  vertical-align: top;
+  position: relative;
+  width: 48.5%;
+  min-height: 4.2rem;
+  margin: 0 3% 0.7rem 0;
+  padding: 0.75rem 1.2rem 0.75rem 4.4rem;
+  border-radius: 1rem;
+  border: 2px solid rgba(255, 176, 140, 0.4);
+  background: #262233;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f7f2ea;
+  box-sizing: border-box;
+  -webkit-transition: opacity 0.5s ease, background-color 0.5s ease, border-color 0.5s ease;
+  transition: opacity 0.5s ease, background-color 0.5s ease, border-color 0.5s ease;
+}
+.tv-choice:nth-child(2n) { margin-right: 0; }
+.tv-choice-letter {
+  position: absolute;
+  left: 1rem;
+  top: 0.75rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: #ff8a5b;
+  color: #2a140e;
+  text-align: center;
+  line-height: 2.6rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.tv-choice-who { display: inline-block; margin-left: 0.6rem; vertical-align: middle; }
+.tv-av-pick { width: 1.9rem; height: 1.9rem; line-height: 1.9rem; font-size: 1rem; margin-right: 0.3rem; }
+.tv-choice.is-right { background: #1f5b3a; border-color: #69db7c; box-shadow: 0 0 1.6rem rgba(105, 219, 124, 0.45); }
+.tv-choice.is-right .tv-choice-letter { background: #69db7c; color: #10301c; }
+.tv-choice.is-wrong { opacity: 0.45; }
+.tv-choices.is-revealing .tv-choice.is-right { -webkit-animation: tv-bump 0.8s ease-out; animation: tv-bump 0.8s ease-out; }
+
+.tv-locked { list-style: none; margin: 0.4rem 0 0; padding: 0.2rem 0; white-space: nowrap; overflow: hidden; }
+.tv-wlocked { margin-top: 2rem; text-align: center; white-space: normal; }
+.tv-lock {
+  display: inline-block;
+  margin: 0 0.8rem 0.6rem 0;
+  padding: 0.4rem 1.1rem 0.4rem 0.4rem;
+  border-radius: 999px;
+  border: 2px dashed #3a3150;
+  background: rgba(38, 34, 51, 0.6);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #8a7f99;
+  opacity: 0.6;
+}
+.tv-lock .tv-av { opacity: 0.35; }
+.tv-av-lock { width: 2.2rem; height: 2.2rem; line-height: 2.2rem; font-size: 1.2rem; margin-right: 0.5rem; }
+.tv-lock.is-locked { border-style: solid; border-color: #ff8a5b; background: #3b2433; color: #ffd7c2; opacity: 1; }
+.tv-lock.is-locked .tv-av { opacity: 1; }
+.tv-lock.is-new { -webkit-animation: tv-light 0.7s ease-out; animation: tv-light 0.7s ease-out; }
+.tv-lock.is-right { border-color: #69db7c; background: #1f3b2c; }
+.tv-lock.is-miss { border-color: #5a4f6b; background: #262233; color: #cbbfae; }
+.tv-lock-pts { margin-left: 0.6rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.7rem; color: #f7f2ea; }
+.tv-lock.is-right .tv-lock-pts { color: #8ce99a; }
+.tv-buzz-name.tv-lock-count { font-size: 2.8rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-question.has-choices { margin-top: 1rem; font-size: 2.6rem; }
+.tv-question.has-choices.is-mid { font-size: 2.2rem; }
+.tv-question.has-choices.is-long { font-size: 1.9rem; }
+.tv-locked .tv-lock { margin-bottom: 0; }
+.tv-wlocked .tv-lock { margin-bottom: 0.6rem; }
