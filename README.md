@@ -1,6 +1,6 @@
-# Blockbuster
+# Game Night
 
-Game companions for the Hollywood party table: the Blockbuster buzzer, a Spontuneous timer, and a Take 5 / 6 nimmt! score pad.
+Table companions in one phone app: the Blockbuster buzzer, a Spontuneous timer, and a Take 5 / 6 nimmt! score pad. The menu, settings, and feedback share a game-night look. Each game brings its own colors from `theme` in `registry.js`.
 
 Live app (after this is merged to `main`): https://spencereese.github.io/blockbuster-buzzer/
 
@@ -12,9 +12,10 @@ Each game is a folder plus one entry in `registry.js`.
 
 1. Create `companions/<id>/index.html`.
 2. Link **Menu** to `../../index.html` and **Feedback** to `../../feedback.html?companion=<id>`.
-3. Append an entry in `registry.js` (`title`, `blurb`, `href`, `mark`, and `rules`).
-4. Put `rules.url` when the publisher has a rules page or PDF. Otherwise put `rules.summary` (short lines) and `rules.note`.
-5. Add the new files to `ASSETS` in `sw.js`.
+3. Put `data-companion="<id>"` on `<body>`, then load `../../registry.js` and `../../theme.js` before the rest of the page.
+4. Append an entry in `registry.js` (`title`, `blurb`, `href`, `mark`, `theme`, and `rules`). `icon` can be `clapper`, `note`, or `bull`. `theme.motif` can be `film`, `stage`, or `bull`.
+5. Put `rules.url` when the publisher has a rules page or PDF. Otherwise put `rules.summary` (short lines) and `rules.note`.
+6. Add the new files to `ASSETS` in `sw.js`. Text on the theme background needs 4.5:1 contrast. `accentInk` on `accent` needs 4.5:1.
 
 Paths stay relative so the site works under `/blockbuster-buzzer/`.
 
@@ -28,7 +29,7 @@ The gear on the home screen sets buzzer and countdown volume, or quiet mode (vib
 
 Installed phones keep a cached copy. On every release:
 
-1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v2` → `blockbuster-hub-v3`). Do not reuse a name.
+1. Change `CACHE` in `sw.js` to a new name (`blockbuster-hub-v3` → `blockbuster-hub-v4`). Do not reuse a name.
 2. Add any new files to `ASSETS` in `sw.js`.
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 
