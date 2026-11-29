@@ -18,9 +18,16 @@
 </head>
 <body class="hub profile">
 <div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" id="bar-back" href="index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title" id="screen-title">Profile</h1>
+  <div class="game-bar-tools"><span class="icon-spacer" aria-hidden="true"></span></div>
+</header>
 <div class="wrap">
-  <p class="profile-nav"><a class="back" href="index.html">Home</a></p>
-  <h1 class="brand" id="screen-title">Profile</h1>
   <section id="profile-view">
     <div class="profile-card">
       <div class="avatar" id="avatar" aria-hidden="true"></div>
@@ -35,7 +42,6 @@
     <button type="button" class="btn btn-ghost" id="sign-out" hidden>Sign out</button>
   </section>
   <section id="stats-view" hidden>
-    <button type="button" class="back stats-back" id="back-profile">Profile</button>
     <div class="signin-card" id="signin-card" hidden>
       <p>Sign in if you want these kept with your account.</p>
       <button type="button" class="btn btn-ghost" id="sign-google">Sign in with Google</button>

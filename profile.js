@@ -12,6 +12,7 @@
   var profileView = document.getElementById("profile-view");
   var statsView = document.getElementById("stats-view");
   var title = document.getElementById("screen-title");
+  var barBack = document.getElementById("bar-back");
   var nameInput = document.getElementById("display-name");
   var avatar = document.getElementById("avatar");
   var accountState = document.getElementById("account-state");
@@ -67,6 +68,10 @@
     statsView.hidden = !stats;
     title.textContent = stats ? "Stats" : "Profile";
     document.title = (stats ? "Stats" : "Profile") + " · Game Night";
+    if (barBack) {
+      barBack.setAttribute("aria-label", stats ? "Profile" : "Home");
+      barBack.setAttribute("href", stats ? "#profile" : "index.html");
+    }
     if (stats) renderStats();
   }
 
@@ -126,17 +131,41 @@
     }[id] || "";
   }
 
-  function tile(label, value, wide, word) {
+  function tile(item) {
     var cell = document.createElement("div");
-    cell.className = "stat-tile" + (wide ? " is-wide" : "");
+    cell.className = "stat-tile" + (item.span ? " is-wide" : "");
     var strong = document.createElement("b");
-    if (word) strong.className = "is-word";
-    strong.textContent = value;
+    if (item.word) strong.className = "is-word";
+    strong.textContent = item.value;
     var caption = document.createElement("span");
-    caption.textContent = label;
+    caption.textContent = item.label;
     cell.appendChild(strong);
     cell.appendChild(caption);
     return cell;
+  }
+
+  function layoutTiles(items) {
+    var halves = [];
+    var textSpans = [];
+    var tailSpans = [];
+    items.forEach(function (item) {
+      if (item.span && item.word) textSpans.push(item);
+      else if (item.span) tailSpans.push(item);
+      else halves.push(item);
+    });
+    if (halves.length % 2 === 1) {
+      var last = halves.pop();
+      last.span = true;
+      tailSpans.push(last);
+    }
+    var ordered = [];
+    if (halves.length >= 2) {
+      ordered.push(halves.shift(), halves.shift());
+    }
+    textSpans.forEach(function (item) { ordered.push(item); });
+    halves.forEach(function (item) { ordered.push(item); });
+    tailSpans.forEach(function (item) { ordered.push(item); });
+    return ordered;
   }
 
   function renderStats() {
@@ -152,22 +181,25 @@
     grid.innerHTML = "";
     if (played) {
       var fav = favorite(view);
-      var tiles = [
-        ["Nights out", String(view.nights.length), false, false],
-        ["House favorite", fav || "—", true, true],
-        ["First night", prettyDay(view.firstPlayed) || "—", true, true]
-      ];
-      if (view.fastestMs) tiles.push(["Quickest trigger finger", view.fastestMs + " ms", true, false]);
-      if (view.buzzFirst) tiles.push(["First to the buzzer", String(view.buzzFirst), false, false]);
-      if (view.buzzBest) tiles.push(["Hot streak", String(view.buzzBest), false, false]);
-      if (view.nat20) tiles.push(["Nat 20s", String(view.nat20), false, false]);
-      if (view.nat1) tiles.push(["Nat 1s", String(view.nat1), false, false]);
-      if (view.dice) tiles.push(["Dice let fly", String(view.dice), false, false]);
-      if (view.bestRoll) tiles.push(["Luckiest toss", String(view.bestRoll), false, false]);
-      if (view.picked) tiles.push(["Got the nod", String(view.picked), false, false]);
-      if (view.hosted) tiles.push(["Lobbies hosted", String(view.hosted), false, false]);
-      tiles.forEach(function (row) {
-        grid.appendChild(tile(row[0], row[1], row[2], row[3]));
+      var tiles = [];
+      function add(label, value, span, word) {
+        if (value == null || value === "" || value === 0) return;
+        tiles.push({ label: label, value: String(value), span: !!span, word: !!word });
+      }
+      if (view.nights.length) add("Nights out", view.nights.length, false, false);
+      if (view.hosted) add("Lobbies hosted", view.hosted, false, false);
+      if (fav) add("House favorite", fav, true, true);
+      if (view.firstPlayed) add("First night", prettyDay(view.firstPlayed), true, true);
+      if (view.fastestMs) add("Quickest trigger finger", view.fastestMs + " ms", false, false);
+      if (view.buzzFirst) add("First to the buzzer", view.buzzFirst, false, false);
+      if (view.buzzBest) add("Hot streak", view.buzzBest, false, false);
+      if (view.nat20) add("Nat 20s", view.nat20, false, false);
+      if (view.nat1) add("Nat 1s", view.nat1, false, false);
+      if (view.dice) add("Dice let fly", view.dice, false, false);
+      if (view.bestRoll) add("Luckiest toss", view.bestRoll, false, false);
+      if (view.picked) add("Picked by Picker", view.picked, false, false);
+      layoutTiles(tiles).forEach(function (item) {
+        grid.appendChild(tile(item));
       });
     }
     var lines = [];
@@ -239,7 +271,9 @@
     location.hash = "stats";
     show("stats");
   });
-  document.getElementById("back-profile").addEventListener("click", function () {
+  if (barBack) barBack.addEventListener("click", function (event) {
+    if (statsView.hidden) return;
+    event.preventDefault();
     history.pushState(null, "", location.pathname + location.search);
     show("profile");
   });
