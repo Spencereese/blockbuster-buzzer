@@ -80,3 +80,35 @@ main.trivia { width: min(560px, 100%); }
 .score.is-me { border-color: var(--accent); }
 #player .player-place { margin-top: 6px; }
 .t-custom-form textarea { font-family: var(--body); line-height: 1.35; }
+
+/* Category wheel */
+.t-mode-note { margin: 8px 0 4px; }
+.t-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin: 10px 0; }
+.t-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 2px solid var(--c);
+  background: var(--c);
+  color: var(--ci);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.t-cat small { font-family: var(--body); font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: 0.85; }
+.t-cat.is-won { background: var(--surface-2); color: var(--ink); }
+.t-cat:active { transform: scale(0.98); }
+.t-dots { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.t-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c); opacity: 0.55; }
+.t-dot.is-on { background: var(--c); opacity: 1; box-shadow: 0 0 6px var(--c); }
+.t-wrow .pts { min-width: 1.6ch; }
+.score.is-turn { border-color: var(--accent); box-shadow: 0 0 12px var(--glow); }
+.t-select { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 16px; }
+.t-custom-cat { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--c); color: var(--ink); font-size: 12px; font-weight: 700; }

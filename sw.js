@@ -61,7 +61,8 @@ var ASSETS = [
   "./companions/trivia/packs.js",
   "./companions/trivia/tv.js",
   "./companions/trivia/tv.css",
-  "./companions/trivia/qrcode.min.js"
+  "./companions/trivia/qrcode.min.js",
+  "./companions/trivia/categories.js"
 ];
 
 self.addEventListener("install", function (event) {

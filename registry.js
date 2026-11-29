@@ -139,7 +139,7 @@ window.HUB = {
     {
       id: "trivia",
       title: "TV Trivia",
-      blurb: "Questions on the TV, buzzers on phones.",
+      blurb: "TV questions, phone buzzers.",
       href: "companions/trivia/index.html",
       mark: "TV",
       icon: "tv",
@@ -159,6 +159,7 @@ window.HUB = {
           "Everyone else scans the QR code on the TV, or taps Join and types the code.",
           "The host shows each question. The first buzz answers out loud.",
           "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
+          "Category wheel: take turns picking one of 6 colored categories. Answer right to win that wedge. First to collect all 6 wins.",
           "Add your own questions under My questions. They stay on the host's phone.",
           "A room expires 12 hours after it was opened."
         ]

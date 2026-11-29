@@ -358,3 +358,51 @@ body.tv {
 .tv-final { width: 44rem; }
 .tv-final .tv-who { font-size: 2.2rem; }
 .tv-final .tv-pts { font-size: 2.8rem; }
+
+/* Category wheel */
+.tv-catband {
+  display: inline-block;
+  -webkit-align-self: flex-start;
+  align-self: flex-start;
+  margin: 0.8rem 0 0;
+  padding: 0.4rem 1.4rem;
+  border-radius: 999px;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 1.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.tv-question.is-pick { font-size: 4rem; color: #ffd7c2; }
+.tv-wheel { list-style: none; margin: 1.6rem 0 0; padding: 0; }
+.tv-wedge {
+  display: inline-block;
+  width: 31%;
+  margin: 0 2% 1.2rem 0;
+  padding: 1.2rem 0.8rem;
+  border-radius: 1.2rem;
+  border: 0.3rem solid;
+  text-align: center;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 1.9rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: top;
+}
+.tv-wedge.is-won { background: #1c1829; color: #cbbfae; }
+.tv-have { display: block; font-size: 1rem; letter-spacing: 0.1em; margin-top: 0.2rem; }
+.tv-wscore { -webkit-justify-content: space-between; justify-content: space-between; }
+.tv-wscore.is-turn { border-color: #ff8a5b; box-shadow: 0 0 1rem rgba(255, 138, 91, 0.35); }
+.tv-dots { white-space: nowrap; margin-left: 0.6rem; }
+.tv-dot {
+  display: inline-block;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-left: 0.35rem;
+  border-radius: 50%;
+  border: 0.18rem solid;
+  opacity: 0.6;
+}
+.tv-dot.is-on { opacity: 1; }
+.tv-final .tv-dot { width: 1.7rem; height: 1.7rem; }

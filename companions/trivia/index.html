@@ -69,6 +69,13 @@
       </div>
       <h2 class="section-label" id="lobby-label">Players</h2>
       <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
+      <h2 class="section-label" id="mode-label">Mode</h2>
+      <div class="kinds" id="mode" role="radiogroup" aria-labelledby="mode-label">
+        <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
+        <button type="button" role="radio" data-mode="wedges">Category wheel</button>
+      </div>
+      <p class="fine t-left t-mode-note" id="mode-note"></p>
+      <div id="buzz-opts">
       <h2 class="section-label" id="pack-label">Question pack</h2>
       <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
       <div class="t-opts">
@@ -89,6 +96,7 @@
           </div>
         </div>
       </div>
+      </div>
       <button type="button" class="btn btn-gold" id="start">Start game</button>
       <button type="button" class="btn btn-ghost t-gap" id="edit-custom">My questions</button>
     </div>
@@ -105,6 +113,10 @@
           <span>Answer</span>
           <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer">
         </label>
+        <label class="field" for="custom-cat">
+          <span>Category (for Category wheel)</span>
+          <select id="custom-cat" class="t-select"></select>
+        </label>
         <div class="row-actions">
           <button type="submit" class="btn btn-gold" id="custom-save">Add</button>
           <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
@@ -117,6 +129,7 @@
     <div id="play" hidden>
       <p class="phase" id="q-meta"></p>
       <p class="t-question" id="h-question"></p>
+      <div class="t-cats" id="h-cats" hidden></div>
       <p class="t-answer" id="h-answer"></p>
       <div class="fair" id="fair">
         <p class="fair-time" id="fair-time">0:20</p>
@@ -157,6 +170,7 @@
     <p class="player-fair" id="p-clock" hidden></p>
     <p class="player-place" id="place" aria-live="polite">Ready</p>
     <p class="player-gap" id="gap"></p>
+    <div class="t-cats" id="p-cats" hidden></div>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
     <p class="t-answer" id="p-answer" hidden></p>
     <h2 class="section-label">Scores</h2>
@@ -170,6 +184,7 @@
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>
 <script src="../../stats.js"></script>
+<script src="categories.js"></script>
 <script src="packs.js"></script>
 <script type="module" src="app.js"></script>
 </body>

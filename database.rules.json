@@ -6,7 +6,7 @@
         ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)",
         "trivia": {
           "stage": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(lobby|intro|question|reveal|over)$/)"
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(lobby|intro|pick|question|reveal|over)$/)"
           },
           "pack": {
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
@@ -93,6 +93,31 @@
               },
               "$other": {
                 ".validate": false
+              }
+            }
+          },
+          "mode": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(buzz|wedges)$/)"
+          },
+          "turn": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+          },
+          "pick": {
+            ".validate": "newData.hasChildren(['uid', 'cat']) && newData.child('uid').val() === auth.uid && newData.parent().child('stage').val() === 'pick' && (newData.parent().child('turn').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)",
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "cat": {
+              ".validate": "newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "wedges": {
+            "$uid": {
+              "$cat": {
+                ".validate": "newData.parent().parent().parent().parent().child('hostId').val() === auth.uid && $cat.matches(/^(movies|geo|science|music|tv|wild)$/) && newData.val() === true"
               }
             }
           },
