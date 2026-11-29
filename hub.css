@@ -50,6 +50,17 @@
 
 html { background: var(--bg); }
 
+body.hub, body.feedback {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+body.hub .wrap, body.feedback .wrap {
+  flex: 1 0 auto;
+  align-self: center;
+}
+
 body.hub, body.feedback, body.companion {
   margin: 0;
   min-height: 100dvh;
@@ -547,7 +558,7 @@ body[data-companion="buzzer"] #root > div {
 
 @media (orientation: landscape) {
   body[data-companion="buzzer"] .phones-row {
-    bottom: calc(36px + env(safe-area-inset-bottom));
+    bottom: calc(40px + env(safe-area-inset-bottom));
     left: auto;
     right: max(12px, env(safe-area-inset-right));
     width: auto;
