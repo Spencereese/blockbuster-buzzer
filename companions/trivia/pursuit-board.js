@@ -1,0 +1,223 @@
+/* Pursuit board: spaces, moves and reachable landing spots. Pure ES5 with
+   no DOM, shared by the TV (Tizen, Chromium 56+), the phones and the tests.
+
+   The board: a ring with 6 category HQs, a spoke from each HQ into the hub,
+   and roll-again spaces on the ring. Everyone starts in the hub.
+     Space ids: ring 0..R-1 (HQ k at k*seg), then spoke k space j at
+     R + k*spoke + j (j = 0 is next to the HQ), then the hub.
+   A move is the exact roll along a path that never visits a space twice
+   (no doubling back). Landing on the hub needs an exact count. */
+(function (root) {
+  "use strict";
+  var CAT_IDS = ["movies", "geo", "science", "music", "tv", "wild"];
+  var LENS = {
+    quick: { seg: 4, spoke: 3, ring: ["c2", "again", "c4"] },
+    classic: { seg: 7, spoke: 5, ring: ["c2", "again", "c4", "c3", "again", "c5"] }
+  };
+  var SPOKE_OFF = [1, 3, 5, 2, 4];
+  var cache = {};
+
+  function lenId(len) { return LENS.hasOwnProperty(len) ? len : "classic"; }
+
+  function build(len) {
+    len = lenId(len);
+    if (cache[len]) return cache[len];
+    var L = LENS[len];
+    var R = L.seg * 6;
+    var S = L.spoke;
+    var spaces = [];
+    var i, k, j;
+    for (i = 0; i < R; i++) {
+      var seg = Math.floor(i / L.seg);
+      var off = i % L.seg;
+      if (off === 0) {
+        spaces.push({ id: i, kind: "hq", cat: CAT_IDS[seg], k: seg });
+      } else {
+        var p = L.ring[off - 1];
+        if (p === "again") spaces.push({ id: i, kind: "again", cat: null });
+        else spaces.push({ id: i, kind: "cat", cat: CAT_IDS[(seg + Number(p.charAt(1))) % 6] });
+      }
+    }
+    for (k = 0; k < 6; k++) {
+      for (j = 0; j < S; j++) spaces.push({ id: R + k * S + j, kind: "cat", cat: CAT_IDS[(k + SPOKE_OFF[j]) % 6], k: k, j: j });
+    }
+    var hub = R + 6 * S;
+    spaces.push({ id: hub, kind: "hub", cat: null });
+    var adj = [];
+    for (i = 0; i <= hub; i++) adj.push([]);
+    function link(a, b) { adj[a].push(b); adj[b].push(a); }
+    for (i = 0; i < R; i++) link(i, (i + 1) % R);
+    for (k = 0; k < 6; k++) {
+      link(k * L.seg, R + k * S);
+      for (j = 0; j + 1 < S; j++) link(R + k * S + j, R + k * S + j + 1);
+      link(R + k * S + S - 1, hub);
+    }
+    var dist = [];
+    for (i = 0; i <= hub; i++) dist.push(bfs(adj, i));
+    var hqs = [];
+    for (k = 0; k < 6; k++) hqs.push(k * L.seg);
+    var board = { len: len, ring: R, seg: L.seg, spoke: S, hub: hub, spaces: spaces, adj: adj, dist: dist, hqs: hqs, size: hub + 1 };
+    cache[len] = board;
+    return board;
+  }
+
+  function bfs(adj, from) {
+    var d = [];
+    for (var i = 0; i < adj.length; i++) d.push(-1);
+    d[from] = 0;
+    var queue = [from];
+    while (queue.length) {
+      var at = queue.shift();
+      for (var n = 0; n < adj[at].length; n++) {
+        var nx = adj[at][n];
+        if (d[nx] === -1) { d[nx] = d[at] + 1; queue.push(nx); }
+      }
+    }
+    return d;
+  }
+
+  function valid(board, id) { return typeof id === "number" && id % 1 === 0 && id >= 0 && id < board.size; }
+
+  /* Every space you can land on with exactly `roll` steps, with one path
+     each (the path lists the spaces stepped on, ending on the landing). */
+  function reach(board, from, roll) {
+    var out = {};
+    if (!valid(board, from) || !(roll >= 1 && roll <= 6)) return out;
+    var seen = {};
+    seen[from] = true;
+    var path = [];
+    function go(at, left) {
+      if (left === 0) {
+        if (!out.hasOwnProperty(at)) out[at] = path.slice();
+        return;
+      }
+      var next = board.adj[at];
+      for (var i = 0; i < next.length; i++) {
+        var nx = next[i];
+        if (seen[nx]) continue;
+        seen[nx] = true;
+        path.push(nx);
+        go(nx, left - 1);
+        path.pop();
+        seen[nx] = false;
+      }
+    }
+    go(from, roll);
+    return out;
+  }
+
+  function mixer(id, seed) {
+    var h = (id * 131 + (seed % 100003) * 977 + 7) % 65521;
+    for (var i = 0; i < 3; i++) h = (h * h + 12345 + seed % 997) % 65521;
+    return h;
+  }
+
+  function hasAll(have) {
+    for (var i = 0; i < CAT_IDS.length; i++) if (!have || have[CAT_IDS[i]] !== true) return false;
+    return true;
+  }
+
+  /* What landing on a space means for a player holding `have` wedges. */
+  function outcome(board, id, have) {
+    var sp = board.spaces[id];
+    if (sp.kind === "hub") return { key: "hub", kind: "hub", cat: null, fin: hasAll(have) };
+    if (sp.kind === "again") return { key: "again", kind: "again", cat: null };
+    if (sp.kind === "hq" && !(have && have[sp.cat] === true)) return { key: "hq:" + sp.cat, kind: "hq", cat: sp.cat, wedge: true };
+    return { key: "cat:" + sp.cat, kind: sp.kind, cat: sp.cat };
+  }
+
+  /* Up to 3 landing choices that differ in what they give you, best first:
+     the final (hub with every wedge), a wedge you still need, roll again,
+     the hub (your pick of category), then categories, nearest to your goal. */
+  function options(board, from, roll, have, max, seed) {
+    max = max || 3;
+    seed = typeof seed === "number" ? seed : 0;
+    var ends = reach(board, from, roll);
+    var full = hasAll(have);
+    var goals = [];
+    if (full) goals.push(board.hub);
+    else for (var g = 0; g < board.hqs.length; g++) if (!(have && have[board.spaces[board.hqs[g]].cat] === true)) goals.push(board.hqs[g]);
+    var list = [];
+    Object.keys(ends).forEach(function (key) {
+      var id = Number(key);
+      var o = outcome(board, id, have);
+      var tier = o.kind === "hub" ? (o.fin ? 0 : 3) : o.kind === "hq" && o.wedge ? 1 : o.kind === "again" ? 2 : 4;
+      var d = 99;
+      for (var i = 0; i < goals.length; i++) d = Math.min(d, board.dist[id][goals[i]]);
+      list.push({ s: id, p: ends[key], key: o.key, kind: o.kind, cat: o.cat, wedge: !!o.wedge, fin: !!o.fin, tier: tier, d: d, mix: mixer(id, seed) });
+    });
+    /* Equal choices are shuffled by the seed so no direction is favoured. */
+    list.sort(function (a, b) { return (a.tier - b.tier) || (a.d - b.d) || (a.mix - b.mix) || (a.s - b.s); });
+    var seen = {};
+    var out = [];
+    for (var n = 0; n < list.length && out.length < max; n++) {
+      if (seen[list[n].key]) continue;
+      seen[list[n].key] = true;
+      out.push(list[n]);
+    }
+    return out;
+  }
+
+  /* Board drawing positions in a size x size box (TV SVG). */
+  function layout(board, size) {
+    var c = size / 2;
+    var rr = size * 0.445;
+    var rh = size * 0.085;
+    var pts = [];
+    for (var i = 0; i < board.size; i++) {
+      var sp = board.spaces[i];
+      var ang;
+      var r;
+      if (i < board.ring) {
+        ang = -Math.PI / 2 + (i / board.ring) * 2 * Math.PI;
+        r = rr;
+      } else if (sp.kind === "hub") {
+        pts.push({ x: c, y: c });
+        continue;
+      } else {
+        ang = -Math.PI / 2 + (sp.k / 6) * 2 * Math.PI;
+        r = rr - (sp.j + 1) * (rr - rh) / (board.spoke + 1);
+      }
+      pts.push({ x: Math.round((c + r * Math.cos(ang)) * 10) / 10, y: Math.round((c + r * Math.sin(ang)) * 10) / 10 });
+    }
+    return pts;
+  }
+
+  /* A pie of 6 wedges as SVG markup; cats = [{id, color}]. */
+  function pieSvg(have, cats, cls) {
+    var parts = [];
+    for (var i = 0; i < 6; i++) {
+      var a0 = -Math.PI / 2 + (i / 6) * 2 * Math.PI;
+      var a1 = -Math.PI / 2 + ((i + 1) / 6) * 2 * Math.PI;
+      var x0 = (50 + 44 * Math.cos(a0)).toFixed(2), y0 = (50 + 44 * Math.sin(a0)).toFixed(2);
+      var x1 = (50 + 44 * Math.cos(a1)).toFixed(2), y1 = (50 + 44 * Math.sin(a1)).toFixed(2);
+      var cat = cats[i] || { id: "", color: "#555" };
+      var on = !!(have && have[cat.id] === true);
+      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#2a2438") + '" stroke="#120f19" stroke-width="2.5"/>');
+    }
+    return '<svg class="' + (cls || "pu-pie") + '" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#120f19" stroke="#f7f2ea" stroke-width="3"/>' + parts.join("") + "</svg>";
+  }
+
+  function countHave(have) {
+    var n = 0;
+    for (var i = 0; i < CAT_IDS.length; i++) if (have && have[CAT_IDS[i]] === true) n++;
+    return n;
+  }
+
+  var api = {
+    CAT_IDS: CAT_IDS,
+    LENS: ["quick", "classic"],
+    lenId: lenId,
+    build: build,
+    reach: reach,
+    options: options,
+    outcome: outcome,
+    hasAll: hasAll,
+    countHave: countHave,
+    layout: layout,
+    pieSvg: pieSvg,
+    valid: valid
+  };
+  root.PursuitBoard = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : this);

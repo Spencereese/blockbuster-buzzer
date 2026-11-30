@@ -128,7 +128,7 @@ const els = {};
   "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote",
   "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
   "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
-  "net", "host-gone", "host-gone-name", "take-over"
+  "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -153,12 +153,15 @@ const prefs = readJson(PREFS_KEY, {}) || {};
 let packId = typeof prefs.pack === "string" ? prefs.pack : "mix";
 let countPref = typeof prefs.count === "number" ? prefs.count : 20;
 let ptsPref = typeof prefs.pts === "number" ? prefs.pts : 1;
-let modePref = ["answer", "vote", "fib"].indexOf(prefs.mode) !== -1 ? prefs.mode : "buzz";
+let modePref = ["answer", "vote", "fib", "pursuit"].indexOf(prefs.mode) !== -1 ? prefs.mode : "buzz";
+/* Pursuit board length: "quick" (about 25 min) or "classic" (about an hour). */
+let lenPref = prefs.plen === "quick" ? "quick" : "classic";
 /* Classic (board game) = the old Category wheel, now a setting (off by default). */
 let classicPref = prefs.classic === true || prefs.mode === "wedges";
 let wedgeWinPref = prefs.wedgewin === true;
 function effMode() { return classicPref ? "wedges" : modePref; }
-function mixOn() { return !classicPref && !isParty(modePref) && packId === MIX_ID; }
+function mixOn() { return !classicPref && !isParty(modePref) && modePref !== "pursuit" && packId === MIX_ID; }
+function wagerOn() { return wagerPref && !classicPref && !isParty(modePref) && modePref !== "pursuit"; }
 let wagerPref = prefs.wager === true;
 let pickKey2 = "";
 let lockKey = "";
@@ -240,7 +243,7 @@ function friendlyError(error) {
   return "Couldn't connect. Try again.";
 }
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
-function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref, classic: classicPref, wedgewin: wedgeWinPref }); }
+function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref, classic: classicPref, wedgewin: wedgeWinPref, plen: lenPref }); }
 
 /* Host phone: keep the lobby line on the TV in step with the setup. */
 function lobbySync() {
@@ -248,7 +251,7 @@ function lobbySync() {
   hostUpdate({
     "trivia/mode": effMode(),
     "trivia/pack": lobbyPackTitle(),
-    "trivia/wager": wagerPref && !classicPref && !isParty(modePref),
+    "trivia/wager": wagerOn(),
     "trivia/mix": mixOn() ? true : null
   });
 }
@@ -290,7 +293,11 @@ function allPacks() {
   list.push({ id: CUSTOM_ID, title: "My questions", items: mine, shuffle: false });
   return list;
 }
-function lobbyPackTitle() { return classicPref ? "Classic · Category wheel" : isParty(modePref) ? partyTitle(modePref) : findPack(packId).title; }
+function lobbyPackTitle() {
+  if (classicPref) return "Classic · Category wheel";
+  if (modePref === "pursuit") return "Pursuit · " + (lenPref === "quick" ? "Quick board" : "Classic board");
+  return isParty(modePref) ? partyTitle(modePref) : findPack(packId).title;
+}
 
 function findPack(id) {
   const list = allPacks();
@@ -415,6 +422,9 @@ function showGate(message) {
   if (unbeat) unbeat();
   unbeat = null;
   hostBeat = null;
+  if (unpc) unpc();
+  unpc = null;
+  pcData = null;
   role = "";
   code = "";
   room = null;
@@ -458,6 +468,7 @@ function watchRoom() {
     if (role === "host") hostAuto();
   }, () => setError("Lost the room connection. Check your connection."));
   watchBeat();
+  watchPc();
   startClock();
 }
 /* ---------- never lose a game ---------- */
@@ -497,6 +508,14 @@ async function takeOver() {
   try {
     await set(ref(db, roomPath("hostId")), uid);
     setError("");
+    /* Keep playing the same kind of game when someone taps Play again. */
+    const t = trivia();
+    if (t.mode === "pursuit") {
+      modePref = "pursuit";
+      classicPref = false;
+      if (t.pursuit && (t.pursuit.len === "quick" || t.pursuit.len === "classic")) lenPref = t.pursuit.len;
+      savePrefs();
+    }
   } catch (e) {
     setError("The host is back, so you can't take over right now.");
   } finally {
@@ -559,7 +578,7 @@ function showRole() {
     showOnly("host");
     renderSetupControls();
     if ((trivia().stage || "lobby") === "lobby") {
-      hostUpdate({ "trivia/mode": effMode(), "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerPref && !classicPref && !isParty(modePref), "trivia/mix": mixOn() ? true : null });
+      hostUpdate({ "trivia/mode": effMode(), "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerOn(), "trivia/mix": mixOn() ? true : null });
     }
   } else {
     showOnly("player");
@@ -929,7 +948,504 @@ async function pushCategory(cat) {
   });
 }
 
+/* ---------- Pursuit (board mode) ----------
+   trivia/mode "pursuit": the closest thing to the real board game. The TV
+   draws the board (pursuit-board.js: a ring with 6 HQs, spokes, a hub and
+   roll-again spaces); everyone starts in the hub. The host phone is the
+   referee and the only writer of game state. Players write intents only,
+   each carrying k = trivia/step, so a stale or doubled tap never counts:
+     stage "proll": trivia/turn rolls on their phone (pursuit/roll {u, k, v})
+     stage "pmove": pursuit/die and up to 3 pursuit/opts/{i} {s: space, p:
+       path "a.b.c"}; the turn taps one (pursuit/dest {u, k, i})
+     stage "pcard": trivia/q, trivia/cat; pursuit/reader (the next player)
+       sees the answer in secret/{CODE}/pc/{reader} {a, k} and taps Right
+       or Wrong (pursuit/verdict {u, k, ok}). Right keeps the turn, and right
+       on a HQ earns that wedge (trivia/wedges; score = wedges held).
+     stage "pcat": landed in the hub; pursuit/picker picks the category
+       (pursuit/pick {u, k, cat}). Before you hold every wedge you pick for
+       yourself; with all 6 the next player picks your final (pursuit/fin).
+       Right on the final wins (trivia/wwin); wrong passes the turn.
+   Also: pursuit/len "quick" | "classic", pos/{uid} (space id), mv {u, p}
+   (last move, for the TV animation), sp (the card's space) and last {u, ok,
+   w, again, skip} (what just happened, for the TV and phones). */
+const PB = window.PursuitBoard || null;
+const PU_STAGES = ["proll", "pmove", "pcard", "pcat"];
+const PU_ROLL_MS = 650;
+let puKey = "";
+let puSending = false;
+let puRolling = null;
+let pcData = null;
+let unpc = null;
+function isPursuitStage(stage) { return PU_STAGES.indexOf(stage) !== -1; }
+function puState() { return trivia().pursuit || {}; }
+function puBoard() { return PB.build(puState().len); }
+function puPos(pid) {
+  const b = puBoard();
+  const at = (puState().pos || {})[pid];
+  return PB.valid(b, at) ? at : b.hub;
+}
+function haveOf(pid) { return (trivia().wedges || {})[pid] || {}; }
+function nameOf(pid) { return showName(room && room.players && room.players[pid] && room.players[pid].name); }
+function isOffline(pid) {
+  const row = room && room.players && room.players[pid];
+  return !row || row.on === false;
+}
+/* The card reader (and the picker of your final): the next connected
+   player after the turn. On your own you read your own card. */
+function pickReader(turn) {
+  const order = playerRows(false);
+  const at = order.findIndex((row) => row.pid === turn);
+  for (let i = 1; i < order.length; i += 1) {
+    const row = order[(at + i + order.length) % order.length];
+    if (row.pid !== turn && (!row.off || row.pid === uid)) return row.pid;
+  }
+  return turn;
+}
+function watchPc() {
+  if (unpc) unpc();
+  unpc = null;
+  pcData = null;
+  const want = code;
+  const me = uid;
+  if (!want || !me) return;
+  unpc = onValue(ref(db, "secret/" + want + "/pc/" + me), (snap) => {
+    if (want !== code) return;
+    const v = snap.val();
+    pcData = v && typeof v.a === "string" ? v : null;
+    render();
+  }, () => { pcData = null; });
+}
+function puClear() {
+  return {
+    "trivia/pursuit/roll": null,
+    "trivia/pursuit/dest": null,
+    "trivia/pursuit/verdict": null,
+    "trivia/pursuit/pick": null,
+    "trivia/pursuit/opts": null,
+    "trivia/pursuit/reader": null,
+    "trivia/pursuit/picker": null,
+    "trivia/pursuit/fin": null
+  };
+}
+
+async function startPursuit() {
+  const order = playerRows(false);
+  if (!order.length) {
+    setError("Wait for at least one player to join.");
+    return;
+  }
+  if (!PB) {
+    setError("The board didn't load. Reload this page.");
+    return;
+  }
+  const byCat = {};
+  CAT_IDS.forEach((id) => { byCat[id] = []; });
+  allPacks().forEach((pack) => {
+    if (pack.mix) return;
+    pack.items.forEach((item) => {
+      const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
+      byCat[cat].push({ q: item.q, a: item.a });
+    });
+  });
+  CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
+  await clearSecret();
+  saveDeck({ code: code, mode: "pursuit", pack: "Pursuit", byCat: byCat, pos: {}, current: null, items: [] });
+  const board = PB.build(lenPref);
+  const live = order.filter((row) => !row.off || row.pid === uid);
+  const pool = live.length ? live : order;
+  const pos = {};
+  order.forEach((row) => { pos[row.pid] = board.hub; });
+  const patch = {
+    trivia: {
+      mode: "pursuit",
+      stage: "proll",
+      pack: lobbyPackTitle(),
+      total: 0,
+      n: 0,
+      attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
+      open: false,
+      pts: 1,
+      turn: pool[randInt(pool.length)].pid,
+      pursuit: { len: board.len, pos: pos }
+    }
+  };
+  order.forEach((row) => { patch["players/" + row.pid + "/score"] = 0; });
+  setError("");
+  puKey = "";
+  await hostUpdate(patch);
+}
+
+/* Host: draw the next card in a category into `patch` (stage pcard). The
+   reader's answer goes to secret/{CODE}/pc/{reader}, keyed to the new step. */
+function drawCard(patch, cat, fin) {
+  const t = trivia();
+  const deck = readDeck();
+  if (!deck || deck.mode !== "pursuit" || !deck.byCat) {
+    setError(deckRestoring ? "Loading the questions…" : "This phone lost the question list. Start a new game.");
+    return false;
+  }
+  let use = cat;
+  if (!(deck.byCat[use] || []).length) use = CAT_IDS.find((id) => (deck.byCat[id] || []).length) || "";
+  if (!use) {
+    setError("No questions to ask.");
+    return false;
+  }
+  const list = deck.byCat[use];
+  const at = deck.pos[use] || 0;
+  const item = list[at % list.length];
+  deck.pos[use] = at + 1;
+  deck.current = { q: item.q, a: item.a, cat: use };
+  saveDeck(deck);
+  const reader = pickReader(t.turn);
+  const k = (typeof t.step === "number" ? t.step : 0) + 1;
+  const want = code;
+  const answer = cleanText(item.a, 200) || "—";
+  secretClear.then(() => set(ref(db, "secret/" + want + "/pc"), { [reader]: { a: answer, k: k } })).catch(() => {});
+  const asked = Math.min(500, (typeof t.total === "number" ? t.total : 0) + 1);
+  Object.assign(patch, puClear(), {
+    "trivia/stage": "pcard",
+    "trivia/q": cleanText(item.q, 300),
+    "trivia/cat": use,
+    "trivia/answer": null,
+    "trivia/n": asked - 1,
+    "trivia/total": asked,
+    "trivia/pursuit/reader": reader,
+    "trivia/pursuit/fin": fin ? true : null
+  });
+  return true;
+}
+
+async function puApply(patch) {
+  const ok = await hostUpdate(patch);
+  if (!ok) puKey = "";
+  return ok;
+}
+
+async function applyRoll(v) {
+  const t = trivia();
+  const die = Math.max(1, Math.min(6, Math.round(Number(v) || 1)));
+  const opts = PB.options(puBoard(), puPos(t.turn), die, haveOf(t.turn), 3, typeof t.step === "number" ? t.step : 0);
+  const o = {};
+  opts.forEach((x, i) => { o[i] = { s: x.s, p: x.p.join(".") }; });
+  await puApply(Object.assign(puClear(), {
+    "trivia/stage": "pmove",
+    "trivia/pursuit/die": die,
+    "trivia/pursuit/opts": o,
+    "trivia/pursuit/last": null
+  }));
+}
+
+async function applyDest(i) {
+  const t = trivia();
+  const P = puState();
+  const opt = (P.opts || {})[i];
+  const b = puBoard();
+  if (!opt || !PB.valid(b, opt.s)) {
+    puKey = "";
+    return;
+  }
+  const sp = b.spaces[opt.s];
+  const turn = t.turn;
+  const patch = Object.assign(puClear(), {
+    ["trivia/pursuit/pos/" + turn]: opt.s,
+    "trivia/pursuit/mv": { u: turn, p: String(opt.p) },
+    "trivia/pursuit/sp": opt.s,
+    "trivia/pursuit/last": null
+  });
+  if (sp.kind === "again") {
+    patch["trivia/stage"] = "proll";
+    patch["trivia/pursuit/last"] = { u: turn, again: true };
+  } else if (sp.kind === "hub") {
+    const fin = PB.hasAll(haveOf(turn));
+    patch["trivia/stage"] = "pcat";
+    patch["trivia/pursuit/picker"] = fin ? pickReader(turn) : turn;
+    patch["trivia/pursuit/fin"] = fin ? true : null;
+    patch["trivia/q"] = null;
+    patch["trivia/cat"] = null;
+    patch["trivia/answer"] = null;
+  } else if (!drawCard(patch, sp.cat, false)) {
+    puKey = "";
+    return;
+  }
+  await puApply(patch);
+}
+
+async function applyPick(cat) {
+  const patch = {};
+  if (!drawCard(patch, cat, !!puState().fin)) {
+    puKey = "";
+    return;
+  }
+  await puApply(patch);
+}
+
+async function applyVerdict(ok) {
+  const t = trivia();
+  const P = puState();
+  const turn = t.turn;
+  const deck = readDeck();
+  const answer = (deck && deck.current && deck.current.a) || t.answer || "";
+  const sp = puBoard().spaces[P.sp];
+  const have = haveOf(turn);
+  const last = { u: turn, ok: !!ok };
+  const patch = Object.assign(puClear(), { "trivia/answer": answer ? cleanText(answer, 200) : null });
+  secretClear.then(() => remove(ref(db, "secret/" + code + "/pc"))).catch(() => {});
+  if (ok && P.fin) {
+    last.win = true;
+    patch["trivia/pursuit/last"] = last;
+    patch["trivia/wwin"] = turn;
+    await endGame(patch);
+    return;
+  }
+  if (ok && sp && sp.kind === "hq" && sp.cat === t.cat && have[sp.cat] !== true) {
+    patch["trivia/wedges/" + turn + "/" + sp.cat] = true;
+    patch["players/" + turn + "/score"] = PB.countHave(have) + 1;
+    last.w = sp.cat;
+  }
+  patch["trivia/stage"] = "proll";
+  patch["trivia/turn"] = ok ? turn : nextTurn(turn);
+  patch["trivia/pursuit/last"] = last;
+  await puApply(patch);
+}
+
+async function skipPursuitTurn() {
+  const t = trivia();
+  if (!isPursuitStage(t.stage)) return;
+  await hostUpdate(Object.assign(puClear(), {
+    "trivia/stage": "proll",
+    "trivia/turn": nextTurn(t.turn),
+    "trivia/pursuit/last": t.turn ? { u: t.turn, skip: true } : null,
+    "trivia/paused": null
+  }));
+}
+
+/* Host side: apply each intent once (keyed by step). A failed write clears
+   the key so the next room update retries it. */
+function pursuitAuto(t, stage) {
+  if (!PB || !isPursuitStage(stage) || t.paused) return;
+  const P = t.pursuit || {};
+  const step = t.step;
+  const once = (key, fn) => {
+    if (puKey === key) return;
+    puKey = key;
+    fn();
+  };
+  const mine = (intent, who) => intent && intent.k === step && (intent.u === who || intent.u === uid);
+  if (t.turn && room.players && !room.players[t.turn]) {
+    once("gone:" + step, () => { skipPursuitTurn(); });
+    return;
+  }
+  if (stage === "proll" && mine(P.roll, t.turn)) once("roll:" + step, () => { applyRoll(P.roll.v); });
+  else if (stage === "pmove" && mine(P.dest, t.turn)) once("dest:" + step, () => { applyDest(P.dest.i); });
+  else if (stage === "pcat" && mine(P.pick, P.picker) && CAT_IDS.indexOf(P.pick.cat) !== -1) once("pick:" + step, () => { applyPick(P.pick.cat); });
+  else if (stage === "pcard" && mine(P.verdict, P.reader)) once("verdict:" + step, () => { applyVerdict(!!P.verdict.ok); });
+  else if (stage === "pcard" && P.reader && P.reader !== uid && isOffline(P.reader)) {
+    /* The reader dropped off: hand the card to the next connected player. */
+    const next = pickReader(t.turn);
+    if (next === P.reader) return;
+    once("reader:" + step + ":" + next, () => {
+      const deck = readDeck();
+      const answer = cleanText((deck && deck.current && deck.current.a) || "", 200) || "—";
+      const want = code;
+      secretClear.then(() => set(ref(db, "secret/" + want + "/pc"), { [next]: { a: answer, k: step } })).catch(() => {});
+      hostUpdate({ "trivia/pursuit/reader": next });
+    });
+  } else if (stage === "pcat" && P.fin && P.picker && P.picker !== uid && isOffline(P.picker)) {
+    const next = pickReader(t.turn);
+    if (next !== P.picker) once("picker:" + step + ":" + next, () => { hostUpdate({ "trivia/pursuit/picker": next }); });
+  }
+}
+
+/* Phones: intents. */
+async function puIntent(kind, body) {
+  const t = trivia();
+  if (puSending || t.paused || !code) return;
+  syncUid();
+  puSending = true;
+  render();
+  try {
+    await set(ref(db, roomPath("trivia/pursuit/" + kind)), Object.assign({ u: uid, k: t.step }, body));
+    setError("");
+  } catch (e) {
+    setError("That didn't go through. Try again.");
+  } finally {
+    puSending = false;
+    render();
+  }
+}
+function puRoll() {
+  const t = trivia();
+  if (puRolling || puSending || t.stage !== "proll" || t.turn !== uid || t.paused) return;
+  const v = randInt(6) + 1;
+  const started = Date.now();
+  puRolling = { face: 1, timer: 0 };
+  const spin = () => {
+    if (!puRolling) return;
+    if (Date.now() - started >= PU_ROLL_MS) {
+      puRolling = null;
+      puIntent("roll", { v: v });
+      return;
+    }
+    puRolling.face = (puRolling.face % 6) + 1;
+    render();
+    puRolling.timer = setTimeout(spin, 80);
+  };
+  spin();
+}
+
+/* ---------- Pursuit: phone panel (host and players share it) ---------- */
+function puOptLabel(b, o, have) {
+  const sp = b.spaces[o.s];
+  if (!sp) return { name: "", tag: "", style: "" };
+  const cat = catInfo(sp.cat);
+  const paint = cat ? "--c:" + cat.color + ";--ci:" + cat.ink : "";
+  if (sp.kind === "hub") return { name: "Hub", tag: PB.hasAll(have) ? "final question" : "pick any category", style: "", cls: " is-hub" };
+  if (sp.kind === "again") return { name: "↻ Roll again", tag: "free roll", style: "", cls: " is-again" };
+  if (sp.kind === "hq") return { name: cat.name, tag: have[sp.cat] === true ? "HQ" : "HQ · wedge", style: paint, cls: have[sp.cat] === true ? "" : " is-wedge" };
+  return { name: cat.name, tag: "question", style: paint, cls: "" };
+}
+function puMeHtml() {
+  if (!(room && room.players && room.players[uid])) return "";
+  const have = haveOf(uid);
+  const n = PB.countHave(have);
+  return '<div class="t-pu-me">' + PB.pieSvg(have, CATS, "t-pu-pie") + '<p class="t-pu-count">' + n + " of 6 wedges</p></div>";
+}
+function puLastLine(t) {
+  const last = puState().last;
+  if (!last || !last.u) return "";
+  const mine = last.u === uid;
+  if (last.w) {
+    const c = catInfo(last.w);
+    return (mine ? "You earned the " : nameOf(last.u) + " earned the ") + (c ? c.name : "") + " wedge!";
+  }
+  if (last.again) return mine ? "Roll-again space!" : nameOf(last.u) + " landed on roll again.";
+  if (last.skip) return nameOf(last.u) + "'s turn was skipped.";
+  if (last.ok === true) return (mine ? "Right! " : nameOf(last.u) + " got it. ") + (t.answer ? "Answer: " + t.answer : "");
+  if (last.ok === false) return (mine ? "Not quite. " : nameOf(last.u) + " missed. ") + (t.answer ? "Answer: " + t.answer : "");
+  return "";
+}
+function puPanelHtml(t, stage) {
+  const P = puState();
+  const b = puBoard();
+  const turn = t.turn;
+  const mineTurn = turn === uid;
+  const who = nameOf(turn);
+  const have = haveOf(turn);
+  const kick = (text) => '<p class="t-pu-kicker">' + esc(text) + "</p>";
+  const title = (text) => '<h2 class="t-pu-title">' + esc(text) + "</h2>";
+  const sub = (text) => (text ? '<p class="t-pu-sub">' + esc(text) + "</p>" : "");
+  const busyNow = puSending;
+  let html = "";
+  if (stage === "over") {
+    const champ = t.wwin && room.players && room.players[t.wwin];
+    html = kick("Pursuit · Game over") + title(champ ? (t.wwin === uid ? "You win!" : nameOf(t.wwin) + " wins!") : "Thanks for playing") +
+      sub(champ ? "Every wedge, then the final in the hub." : winnerLine(playerRows(true)));
+    return html + puMeHtml();
+  }
+  if (t.paused) {
+    return kick("Pursuit") + title("Paused") + sub("The host paused the game.") + puMeHtml();
+  }
+  const cardCat = catInfo(t.cat);
+  if (stage === "proll") {
+    const last = puLastLine(t);
+    const pending = P.roll && P.roll.k === t.step ? P.roll.v : null;
+    html = kick("Pursuit · " + (mineTurn ? "Your turn" : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "");
+    if (mineTurn) {
+      const face = puRolling ? puRolling.face : pending;
+      html += title(PB.hasAll(have) ? "Head for the hub" : "Your roll") +
+        sub(PB.hasAll(have) ? "You have every wedge. Land in the hub with an exact roll." : "") +
+        '<button type="button" class="t-pu-roll" data-pu="roll"' + (puRolling || pending || busyNow ? " disabled" : "") + ">" +
+        (face ? '<span class="t-pu-face">' + face + "</span>" : "Roll") + "</button>";
+    } else {
+      html += title(who + "'s turn") + sub(pending ? who + " rolled " + pending + "." : "Waiting for " + who + " to roll.");
+    }
+  } else if (stage === "pmove") {
+    const die = typeof P.die === "number" ? P.die : "";
+    if (mineTurn) {
+      const chosen = P.dest && P.dest.k === t.step ? P.dest.i : -1;
+      html = kick("Pursuit · Your turn") + title("You rolled") + '<p class="t-pu-die">' + die + "</p>" + sub("Pick where to land") + '<div class="t-pu-opts">';
+      for (let i = 0; i < 3; i += 1) {
+        const o = (P.opts || {})[i];
+        if (!o) continue;
+        const l = puOptLabel(b, o, have);
+        html += '<button type="button" class="t-pu-opt' + l.cls + (chosen === i ? " is-chosen" : "") + '" data-pu="dest" data-i="' + i + '" style="' + l.style + '"' +
+          (chosen !== -1 || busyNow ? " disabled" : "") + '><span class="t-pu-opt-name">' + esc(l.name) + '</span><span class="t-pu-opt-tag">' + esc(l.tag) + "</span></button>";
+      }
+      html += "</div>";
+    } else {
+      html = kick("Pursuit · " + who + "'s turn") + title(who + " rolled " + die) + sub("Picking where to land.");
+    }
+  } else if (stage === "pcard") {
+    const reader = P.reader;
+    const sp = b.spaces[P.sp];
+    const wedgeQ = sp && sp.kind === "hq" && have[sp.cat] !== true;
+    const catLine = (cardCat ? cardCat.name : "Question") + (P.fin ? " · Final question" : wedgeQ ? " · HQ wedge" : "");
+    const band = '<p class="t-pu-band" style="' + (cardCat ? "--c:" + cardCat.color + ";--ci:" + cardCat.ink : "") + '">' + esc(catLine) + "</p>";
+    if (reader === uid) {
+      const deck = role === "host" ? readDeck() : null;
+      const ans = deck && deck.current ? deck.current.a : pcData && pcData.k === t.step ? pcData.a : "";
+      const solo = mineTurn;
+      html = kick(solo ? "Pursuit · Your card" : "Pursuit · You're reading") + band +
+        '<p class="t-pu-q">' + esc(t.q || "") + "</p>" +
+        '<p class="t-pu-ans' + (ans ? "" : " is-wait") + '">' + (ans ? "Answer: " + esc(ans) : "Getting the answer…") + "</p>" +
+        sub(solo ? "Answer out loud, then be honest." : (P.fin ? "Final question for " + who + ". " : "") + "Read it out loud to " + who + ". Did they get it?") +
+        '<div class="t-pu-judge"><button type="button" class="btn btn-gold" data-pu="right"' + (busyNow || !ans ? " disabled" : "") + '>Right</button>' +
+        '<button type="button" class="btn btn-danger" data-pu="wrong"' + (busyNow || !ans ? " disabled" : "") + ">Wrong</button></div>";
+    } else if (mineTurn) {
+      html = kick("Pursuit · Your question") + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub("Answer out loud. " + nameOf(reader) + " has the card.");
+    } else {
+      html = kick("Pursuit · " + who + "'s question") + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub(nameOf(reader) + " is reading.");
+    }
+  } else if (stage === "pcat") {
+    const picker = P.picker;
+    if (picker === uid) {
+      html = kick(P.fin ? "Pursuit · " + who + "'s final" : "Pursuit · Hub") +
+        title(P.fin ? "Pick " + who + "'s final category" : "Pick any category") +
+        sub(P.fin ? "Right wins them the game. Make it a tough one." : "You're in the hub, so the choice is yours.") +
+        '<div class="t-cats t-pu-cats">' + CATS.map((c) => '<button type="button" class="t-cat" data-pu="pick" data-cat="' + c.id + '" style="--c:' + c.color + ";--ci:" + c.ink + '"' + (busyNow ? " disabled" : "") + "><span>" + esc(c.name) + "</span></button>").join("") + "</div>";
+    } else if (P.fin) {
+      html = kick("Pursuit · Final") + title(mineTurn ? "You made it to the hub!" : who + " made it to the hub!") + sub(nameOf(picker) + " is picking the final category.");
+    } else {
+      html = kick("Pursuit · Hub") + title(who + " is in the hub") + sub("Picking any category.");
+    }
+  }
+  return html + puMeHtml();
+}
+function paintPu(el, t, stage) {
+  const html = PB ? puPanelHtml(t, stage) : '<p class="t-pu-sub">The board didn\'t load. Reload this page.</p>';
+  if (el.__html !== html) {
+    el.innerHTML = html;
+    el.__html = html;
+  }
+}
+function onPuClick(event) {
+  const btn = event.target.closest("[data-pu]");
+  if (!btn || btn.disabled) return;
+  const act = btn.getAttribute("data-pu");
+  const t = trivia();
+  if (act === "roll") puRoll();
+  else if (act === "dest" && t.stage === "pmove" && t.turn === uid) puIntent("dest", { i: Number(btn.getAttribute("data-i")) });
+  else if ((act === "right" || act === "wrong") && t.stage === "pcard" && puState().reader === uid) puIntent("verdict", { ok: act === "right" });
+  else if (act === "pick" && t.stage === "pcat" && puState().picker === uid) puIntent("pick", { cat: btn.getAttribute("data-cat") });
+}
+function renderHostPursuit(t, stage) {
+  els.play.classList.add("is-pu");
+  els["h-pu"].hidden = false;
+  paintPu(els["h-pu"], t, stage);
+  paintRemote(t, stage);
+  paintFolds(t, stage);
+}
+function renderPlayerPursuit(t, stage) {
+  els.player.classList.add("is-pu");
+  els["p-pu"].hidden = false;
+  paintPu(els["p-pu"], t, stage);
+}
+
 async function startGame() {
+  if (modePref === "pursuit" && !classicPref) {
+    await startPursuit();
+    return;
+  }
   if (isParty(modePref) && !classicPref) {
     await startParty();
     return;
@@ -1043,6 +1559,10 @@ async function skip() {
     }
     return;
   }
+  if (t.mode === "pursuit") {
+    await skipPursuitTurn();
+    return;
+  }
   if (t.mode === "wedges") {
     if (t.stage !== "pick" && t.stage !== "question") return;
     await hostUpdate({
@@ -1071,6 +1591,10 @@ async function skip() {
 
 async function togglePause() {
   const t = trivia();
+  if (t.mode === "pursuit") {
+    if (isPursuitStage(t.stage)) await hostUpdate({ "trivia/paused": t.paused ? null : true });
+    return;
+  }
   if (t.stage !== "question") return;
   if (!t.paused) {
     const patch = { "trivia/paused": true, "trivia/open": false };
@@ -1123,7 +1647,7 @@ function avatarPickerHtml() {
 function currentAnswer() {
   const deck = readDeck();
   const t = trivia();
-  if (deck && deck.mode === "wedges") return deck.current ? deck.current.a : "";
+  if (deck && (deck.mode === "wedges" || deck.mode === "pursuit")) return deck.current ? deck.current.a : "";
   const item = deck && deck.items[t.n];
   return item ? item.a : "";
 }
@@ -1522,6 +2046,10 @@ function hostAuto() {
     partyAuto(t, stage);
     return;
   }
+  if (t.mode === "pursuit") {
+    pursuitAuto(t, stage);
+    return;
+  }
   /* Buzzer race: once the host can see the answer, they sit the question out. */
   if (t.ask === "phone") {
     if (stage === "question" && t.open) {
@@ -1651,7 +2179,7 @@ function catsHtml(pid, attr) {
 
 function scoresHtml(rows, withControls) {
   if (!rows.length) return '<li class="score"><span class="who">Waiting for players.</span></li>';
-  if (trivia().mode === "wedges") {
+  if (trivia().mode === "wedges" || trivia().mode === "pursuit") {
     const turn = trivia().turn;
     return rows.map((row) => '<li class="score t-wrow' + (row.pid === uid ? " is-me" : "") + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : "") +
       '"><span class="who">' + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
@@ -1687,13 +2215,19 @@ function renderSetupControls() {
     btn.setAttribute("aria-checked", String(btn.getAttribute("data-mode") === modePref));
   });
   const party = isParty(modePref) && !classicPref;
+  const pursuit = modePref === "pursuit" && !classicPref;
   els.mode.hidden = classicPref;
   els["classic-opt"].checked = classicPref;
-  els["buzz-opts"].hidden = classicPref;
+  els["classic-row"].hidden = pursuit;
+  els["plen-opt"].hidden = !pursuit;
+  els.plen.querySelectorAll("button").forEach((btn) => {
+    btn.setAttribute("aria-checked", String(btn.getAttribute("data-plen") === lenPref));
+  });
+  els["buzz-opts"].hidden = classicPref || pursuit;
   els["pts-opt"].hidden = modePref === "answer" || party;
   els["pack-label"].hidden = party;
   els.packs.hidden = party;
-  els["wager-row"].hidden = classicPref || party;
+  els["wager-row"].hidden = classicPref || party || pursuit;
   els["wedgewin-row"].hidden = !mixOn();
   els["wedgewin-opt"].checked = wedgeWinPref;
   els["edit-custom"].hidden = party;
@@ -1703,6 +2237,8 @@ function renderSetupControls() {
   els["wager-opt"].checked = wagerPref;
   setText(els["mode-note"], classicPref
     ? "Classic: take turns picking a category and answer out loud. Collect all 6 wedges to win."
+    : pursuit
+    ? "The board game: roll, move and answer out loud. Wedges come from the HQs. Get all 6, then win in the hub. " + (lenPref === "quick" ? "About 25 minutes." : "About an hour.")
     : modePref === "vote"
     ? "Vote for who fits the prompt. +" + VOTE_PTS + " for voting with the room."
     : modePref === "fib"
@@ -1717,7 +2253,8 @@ function renderSetupControls() {
 
 function settingsSummary() {
   if (classicPref) return "Classic · Category wheel";
-  const mode = { buzz: "Buzzer race", answer: "Answer on phone", vote: "Most likely to", fib: "Fib Hunt" }[modePref] || "Buzzer race";
+  if (modePref === "pursuit") return lobbyPackTitle();
+  const mode = { buzz: "Buzzer race", answer: "Answer on phone", vote: "Most likely to", fib: "Fib Hunt", pursuit: "Pursuit" }[modePref] || "Buzzer race";
   if (isParty(modePref)) return mode;
   const bits = [mode, findPack(packId).title, countPref ? countPref + " questions" : "All questions"];
   if (wagerPref) bits.push("final wager");
@@ -1754,6 +2291,8 @@ function renderCustom() {
 function renderHost() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  els.play.classList.remove("is-pu");
+  els["h-pu"].hidden = true;
   els["h-pad"].hidden = true;
   els["h-results"].hidden = true;
   els["h-party"].hidden = true;
@@ -1764,6 +2303,7 @@ function renderHost() {
     moreOpen = false;
     if (stage === "lobby") adjustScores = false;
     setText(els["final-fix"], adjustScores ? "Done fixing" : "Fix scores");
+    els["final-fix"].hidden = t.mode === "pursuit";
     els["final-fix"].setAttribute("aria-pressed", String(adjustScores));
     els.play.hidden = true;
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
@@ -1787,6 +2327,10 @@ function renderHost() {
   els.play.hidden = false;
   if (!els.settings.hidden) openSettings(false);
   paintFolds(t, stage);
+  if (t.mode === "pursuit") {
+    renderHostPursuit(t, stage);
+    return;
+  }
   if (t.mode === "wedges") {
     renderHostWedges(t, stage);
     return;
@@ -1932,17 +2476,19 @@ function paintHostResults(t, stage) {
 }
 
 function paintRemote(t, stage) {
-  const canPause = stage === "question";
-  const canSkip = t.mode === "wedges" ? (stage === "pick" || stage === "question") : stage === "question";
+  const pursuit = t.mode === "pursuit";
+  const canPause = pursuit ? isPursuitStage(stage) : stage === "question";
+  const canSkip = pursuit ? isPursuitStage(stage) : t.mode === "wedges" ? (stage === "pick" || stage === "question") : stage === "question";
   els.remote.hidden = !(canPause || canSkip);
   els.pause.hidden = !canPause;
   setText(els.pause, t.paused ? "Resume" : "Pause");
   els.pause.classList.toggle("btn-gold", !!t.paused);
   els.pause.classList.toggle("btn-ghost", !t.paused);
   els.skip.hidden = !canSkip;
-  setText(els.skip, "Skip");
-  els.skip.setAttribute("aria-label", t.mode === "wedges" ? "Skip turn" : "Skip question");
-  els["wager-toggle"].hidden = t.mode === "wedges" || stage === "wager" || !!t.final;
+  setText(els.skip, pursuit ? "Skip turn" : "Skip");
+  els.skip.setAttribute("aria-label", t.mode === "wedges" || pursuit ? "Skip turn" : "Skip question");
+  els["wager-toggle"].hidden = t.mode === "wedges" || pursuit || stage === "wager" || !!t.final;
+  els["adjust-scores"].hidden = pursuit;
   setText(els["wager-toggle"], "Final wager: " + (t.wager ? "On" : "Off"));
   els["wager-toggle"].setAttribute("aria-pressed", String(!!t.wager));
 }
@@ -2121,8 +2667,14 @@ function renderPlayerPhone(t, stage) {
 function renderPlayer() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  els.player.classList.remove("is-pu");
+  els["p-pu"].hidden = true;
   els["p-pad"].hidden = true;
   els["p-party"].hidden = true;
+  if (t.mode === "pursuit" && stage !== "lobby") {
+    renderPlayerPursuit(t, stage);
+    return;
+  }
   if (isParty(t.mode) && stage !== "lobby" && stage !== "over") {
     renderPlayerParty(t, stage);
     return;
@@ -3257,11 +3809,21 @@ function bind() {
     const btn = event.target.closest("[data-mode]");
     if (!btn) return;
     const picked = btn.getAttribute("data-mode");
-    modePref = ["answer", "vote", "fib"].indexOf(picked) !== -1 ? picked : "buzz";
+    modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "buzz";
     savePrefs();
     renderSetupControls();
     lobbySync();
   });
+  els.plen.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-plen]");
+    if (!btn) return;
+    lenPref = btn.getAttribute("data-plen") === "quick" ? "quick" : "classic";
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  els["h-pu"].addEventListener("click", onPuClick);
+  els["p-pu"].addEventListener("click", onPuClick);
   els["h-cats"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-hcat]");
     if (btn) pushCategory(btn.getAttribute("data-hcat"));
@@ -3397,6 +3959,7 @@ function bind() {
   });
   els["classic-opt"].addEventListener("change", () => {
     classicPref = els["classic-opt"].checked;
+    if (classicPref && modePref === "pursuit") modePref = "buzz";
     savePrefs();
     renderSetupControls();
     lobbySync();
