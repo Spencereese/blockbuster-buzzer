@@ -192,7 +192,8 @@
         name: cleanName(row.name),
         score: typeof row.score === "number" ? row.score : 0,
         joined: typeof row.joined === "number" ? row.joined : 0,
-        av: typeof row.av === "number" && row.av >= 0 && row.av < AVATARS.length ? row.av : -1
+        av: typeof row.av === "number" && row.av >= 0 && row.av < AVATARS.length ? row.av : -1,
+        off: row.on === false
       });
     });
     rows.sort(function (a, b) {
@@ -231,7 +232,7 @@
         var on = mine[c.id] === true;
         return '<span class="tv-dot' + (on ? " is-on" : "") + '" style="border-color:' + c.color + (on ? ";background:" + c.color : "") + '"></span>';
       }).join("");
-      return '<li class="tv-score tv-wscore' + (row.pid === trivia.turn ? " is-turn" : "") + '"><span class="tv-who">' + esc(row.name) +
+      return '<li class="tv-score tv-wscore' + (row.pid === trivia.turn ? " is-turn" : "") + (row.off ? " is-off" : "") + '"><span class="tv-who">' + esc(row.name) +
         '</span><span class="tv-dots">' + dots + "</span></li>";
     }).join("");
   }
@@ -259,7 +260,7 @@
       var up = Date.now() - (bumpAt[row.pid] || 0) < 900;
       var trivia = (room && room.trivia) || {};
       var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
-      return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
+      return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + (row.off ? " is-off" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
         face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
     }).join("");
   }
@@ -795,7 +796,7 @@
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
         var host = row.pid === room.hostId;
-        return '<li class="tv-chip' + (host ? " is-host" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
+        return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
       var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
@@ -1377,6 +1378,30 @@
 
   /* ---------- boot ---------- */
 
+  /* Small corner hint while the TV's connection is down (after 1.5 s, so a
+     blip doesn't flash it). Firebase reconnects on its own. */
+  function watchNet() {
+    var note = document.createElement("p");
+    note.className = "tv-net is-hidden";
+    note.id = "tv-net";
+    note.setAttribute("role", "status");
+    note.appendChild(document.createTextNode("Reconnecting\u2026"));
+    document.body.appendChild(note);
+    var ever = false;
+    var timer = 0;
+    db.ref(".info/connected").on("value", function (snap) {
+      var on = snap.val() === true;
+      clearTimeout(timer);
+      if (on) {
+        ever = true;
+        note.className = "tv-net is-hidden";
+        return;
+      }
+      if (!ever) return;
+      timer = setTimeout(function () { note.className = "tv-net"; }, 1500);
+    });
+  }
+
   function boot() {
     if (!window.firebase) {
       message("Couldn't load. Check the TV's internet, then reload.");
@@ -1393,6 +1418,7 @@
       var value = snap.val();
       offset = typeof value === "number" ? value : 0;
     });
+    watchNet();
     keepAwake();
     startClock();
     var first = normalizeCode(param("room") || param("code"));

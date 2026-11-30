@@ -251,3 +251,12 @@ body.t-sheet-open { overflow: hidden; }
 .t-hscores .score, #lobby-players .score { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
 .t-hscores .pts, #lobby-players .pts { font-size: 22px; }
 .t-res .who { flex: 1; min-width: 0; }
+
+/* Never lose a game (v2.21.0): quiet network hint, host takeover, offline rows. */
+.t-net { position: sticky; top: 8px; z-index: 50; width: max-content; max-width: 90%; margin: 0 auto 8px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted, #cfc6dd); font-size: 14px; font-weight: 700; text-align: center; }
+.t-net[hidden] { display: none; }
+.t-gone { margin: 14px 0; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); text-align: center; }
+.t-gone[hidden] { display: none; }
+.t-gone-text { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+.t-gone .btn { width: 100%; }
+.score.is-off { opacity: 0.45; }
