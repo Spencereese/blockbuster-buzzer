@@ -23,3 +23,36 @@ window.TRIVIA_CATEGORIES = [
   { id: "tv", name: "TV & Games", color: "#ff8c14", ink: "#1f0f00" },
   { id: "wild", name: "Wild Card", color: "#f5c518", ink: "#1f1800" }
 ];
+
+/* Classic Six (Pursuit option): the same six slots renamed and recoloured
+   to the traditional set. Phones and the TV call TRIVIA_USE_SET with the
+   room's trivia/pursuit/cset on every render; it edits the shared category
+   objects in place so every screen picks the names up. ES5. */
+window.TRIVIA_SETS = {
+  six: {
+    movies: { name: "Entertainment", color: "#f06bb4", ink: "#2a0a1c" },
+    geo: { name: "Geography", color: "#3f8efc", ink: "#ffffff" },
+    science: { name: "Science & Nature", color: "#33b864", ink: "#0b1a10" },
+    music: { name: "Arts & Literature", color: "#a0663a", ink: "#ffffff" },
+    tv: { name: "Sports & Leisure", color: "#ff8c14", ink: "#1f0f00" },
+    wild: { name: "History", color: "#f5c518", ink: "#1f1800" }
+  }
+};
+(function () {
+  var cats = window.TRIVIA_CATEGORIES;
+  var base = cats.map(function (c) { return { name: c.name, color: c.color, ink: c.ink }; });
+  var current = "";
+  window.TRIVIA_USE_SET = function (set) {
+    var skin = set && window.TRIVIA_SETS[set] ? window.TRIVIA_SETS[set] : null;
+    var key = skin ? set : "";
+    if (key === current) return false;
+    current = key;
+    for (var i = 0; i < cats.length; i++) {
+      var s = skin ? skin[cats[i].id] : base[i];
+      cats[i].name = s.name;
+      cats[i].color = s.color;
+      cats[i].ink = s.ink;
+    }
+    return true;
+  };
+})();

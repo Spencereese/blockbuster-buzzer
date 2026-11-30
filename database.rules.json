@@ -10,7 +10,7 @@
               ".validate": "newData.isNumber() && (newData.parent().parent().parent().child('game').val() !== 'trivia' || newData.parent().parent().parent().child('hostId').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0))"
             },
             "team": {
-              ".validate": "(!newData.exists()) || (newData.isString() && newData.val().matches(/^(gold|blue)$/) && ($uid === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid))"
+              ".validate": "(!newData.exists()) || (newData.isString() && newData.val().matches(/^(gold|blue|red|green)$/) && ($uid === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid))"
             },
             "on": {
               ".validate": "newData.isBoolean() && $uid === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('createdAt').exists()"
@@ -348,7 +348,7 @@
               }
             },
             "roll": {
-              ".validate": "newData.hasChildren(['u', 'k']) && newData.child('u').val() === auth.uid && (newData.parent().parent().child('turn').val() === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid) && newData.parent().parent().child('stage').val() === 'proll' && newData.child('k').val() === newData.parent().parent().child('step').val() && newData.parent().parent().child('paused').val() !== true && newData.hasChild('v')",
+              ".validate": "newData.hasChildren(['u', 'k']) && newData.child('u').val() === auth.uid && (newData.parent().parent().child('turn').val() === auth.uid || (newData.parent().child('team').child(auth.uid).exists() && newData.parent().child('team').child(auth.uid).val() === newData.parent().parent().child('turn').val()) || newData.parent().parent().parent().child('hostId').val() === auth.uid) && newData.parent().parent().child('stage').val() === 'proll' && newData.child('k').val() === newData.parent().parent().child('step').val() && newData.parent().parent().child('paused').val() !== true && newData.hasChild('v')",
               "u": {
                 ".validate": "newData.isString()"
               },
@@ -363,7 +363,7 @@
               }
             },
             "dest": {
-              ".validate": "newData.hasChildren(['u', 'k']) && newData.child('u').val() === auth.uid && (newData.parent().parent().child('turn').val() === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid) && newData.parent().parent().child('stage').val() === 'pmove' && newData.child('k').val() === newData.parent().parent().child('step').val() && newData.parent().parent().child('paused').val() !== true && newData.hasChild('i') && newData.parent().child('opts').child(newData.child('i').val() + '').exists()",
+              ".validate": "newData.hasChildren(['u', 'k']) && newData.child('u').val() === auth.uid && (newData.parent().parent().child('turn').val() === auth.uid || (newData.parent().child('team').child(auth.uid).exists() && newData.parent().child('team').child(auth.uid).val() === newData.parent().parent().child('turn').val()) || newData.parent().parent().parent().child('hostId').val() === auth.uid) && newData.parent().parent().child('stage').val() === 'pmove' && newData.child('k').val() === newData.parent().parent().child('step').val() && newData.parent().parent().child('paused').val() !== true && newData.hasChild('i') && newData.parent().child('opts').child(newData.child('i').val() + '').exists()",
               "u": {
                 ".validate": "newData.isString()"
               },
@@ -393,7 +393,7 @@
               }
             },
             "pick": {
-              ".validate": "newData.hasChildren(['u', 'k']) && newData.child('u').val() === auth.uid && (newData.parent().child('picker').val() === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid) && newData.parent().parent().child('stage').val() === 'pcat' && newData.child('k').val() === newData.parent().parent().child('step').val() && newData.parent().parent().child('paused').val() !== true && newData.hasChild('cat')",
+              ".validate": "newData.hasChildren(['u', 'k']) && newData.child('u').val() === auth.uid && (newData.parent().child('picker').val() === auth.uid || (newData.parent().child('team').child(auth.uid).exists() && newData.parent().child('team').child(auth.uid).val() === newData.parent().child('picker').val()) || newData.parent().parent().parent().child('hostId').val() === auth.uid) && newData.parent().parent().child('stage').val() === 'pcat' && newData.child('k').val() === newData.parent().parent().child('step').val() && newData.parent().parent().child('paused').val() !== true && newData.hasChild('cat')",
               "u": {
                 ".validate": "newData.isString()"
               },
@@ -405,6 +405,61 @@
               },
               "$other": {
                 ".validate": false
+              }
+            },
+            "teams": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 2 && newData.val() <= 4"
+            },
+            "team": {
+              "$uid": {
+                ".validate": "newData.parent().parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.isString() && newData.val().matches(/^team-(red|blue|green|gold)$/)"
+              }
+            },
+            "cset": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(six)$/)"
+            },
+            "wteam": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^team-(red|blue|green|gold)$/)"
+            },
+            "streak": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.hasChildren(['u', 'n'])",
+              "u": {
+                ".validate": "newData.isString() && newData.val().length <= 128"
+              },
+              "n": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "best": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.hasChildren(['u', 'n'])",
+              "u": {
+                ".validate": "newData.isString() && newData.val().length <= 128"
+              },
+              "n": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "fvote": {
+              "$uid": {
+                ".validate": "$uid === auth.uid && newData.hasChildren(['u', 'k', 'cat']) && newData.child('u').val() === auth.uid && newData.parent().parent().parent().parent().child('players').child(auth.uid).exists() && newData.parent().parent().child('fin').val() === true && newData.parent().parent().parent().child('stage').val() === 'pcat' && newData.child('k').val() === newData.parent().parent().parent().child('step').val() && newData.parent().parent().parent().child('paused').val() !== true && newData.parent().parent().parent().child('turn').val() !== auth.uid && newData.parent().parent().child('team').child(auth.uid).val() !== newData.parent().parent().parent().child('turn').val()",
+                "u": {
+                  ".validate": "newData.isString()"
+                },
+                "k": {
+                  ".validate": "newData.isNumber()"
+                },
+                "cat": {
+                  ".validate": "newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
               }
             },
             "$other": {

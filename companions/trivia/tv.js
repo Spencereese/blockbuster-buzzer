@@ -31,7 +31,7 @@
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
-    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5", "tv-words", "tv-pursuit"
+    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5", "tv-words", "tv-pursuit", "tv-over-note"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -545,7 +545,7 @@
         }
       }
       html += '<li class="' + cls + '"><span class="tv-choice-letter">' + CHOICE_LETTERS[i] + '</span><span class="tv-choice-text">' + esc(text) + "</span>" +
-        (who ? '<span class="tv-choice-who">' + who + "</span>" : "") + "</li>";
+        (who ? '<span class="tv-choice-who is-badge">' + who + "</span>" : "") + "</li>";
     }
     return html;
   }
@@ -782,6 +782,11 @@
     var trivia = room.trivia || {};
     var stage = trivia.stage || "lobby";
     var players = playerRows(room.players);
+    var puInfo = trivia.mode === "pursuit" ? trivia.pursuit || {} : {};
+    /* Classic Six renames and recolours the categories for a Pursuit game. */
+    if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(puInfo.cset === "six" ? "six" : "");
+    var puTeams = window.PursuitBoard && [2, 3, 4].indexOf(puInfo.teams) !== -1 ? window.PursuitBoard.TEAMS.slice(0, puInfo.teams) : [];
+    show(els["tv-over-note"], false);
     setText(els["tv-room"], "Room " + code);
     setText(els["tv-join-small"], "Join with code " + code);
     if (stage !== "over") confetti(false);
@@ -796,11 +801,14 @@
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
         var host = row.pid === room.hostId;
-        return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
+        var pick = room.players[row.pid] && room.players[row.pid].team;
+        var tm = null;
+        for (var ti = 0; ti < puTeams.length; ti++) if (puTeams[ti].key === pick) tm = puTeams[ti];
+        return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + (tm ? " has-team" : "") + '"' + (tm ? ' style="border-color:' + tm.color + '"' : "") + ">" + avatarHtml(row, "tv-av-chip") + esc(row.name) + (tm ? ' <span class="tv-host-tag" style="color:' + tm.color + '">' + esc(tm.short) + "</span>" : "") + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
       var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
-      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
+      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
       paintHtml(els["tv-cvote"], mixing ? cvoteHtml(trivia, players) : "");
       show(els["tv-cvote"], mixing);
       var lobbyEl = els["tv-lobby"];
@@ -813,10 +821,23 @@
     if (stage === "over" && trivia.mode === "pursuit") {
       screen("tv-over");
       var puChamp = null;
-      for (var pc = 0; pc < players.length; pc++) if (players[pc].pid === trivia.wwin) puChamp = players[pc];
+      var puRows = players;
+      if (puTeams.length && window.PursuitBoard) {
+        puRows = window.PursuitBoard.units(players, puInfo.teams, puInfo.team || {}).map(function (u, ui) {
+          return { pid: u.id, name: u.team.name, av: u.team.av, joined: ui, score: 0, off: u.off };
+        });
+      }
+      for (var pc = 0; pc < puRows.length; pc++) if (puRows[pc].pid === (puTeams.length ? puInfo.wteam : trivia.wwin)) puChamp = puRows[pc];
       setText(els["tv-winner"], puChamp ? puChamp.name + " wins the Pursuit!" : "Thanks for playing");
-      els["tv-winner"].className = "tv-winner" + (puChamp && puChamp.name.length > 9 ? " is-long" : "");
-      var byPie = players.slice().sort(function (a, b) {
+      els["tv-winner"].className = "tv-winner" + (puChamp && (puChamp.name.length > 9 || puTeams.length) ? " is-long" : "");
+      var puBest = puInfo.best && typeof puInfo.best.n === "number" && puInfo.best.n >= 2 ? puInfo.best : null;
+      if (puBest) {
+        var bestName = "Someone";
+        for (var pb = 0; pb < puRows.length; pb++) if (puRows[pb].pid === puBest.u) bestName = puRows[pb].name;
+        setText(els["tv-over-note"], "Longest streak: " + bestName + ", " + puBest.n + " in a row");
+        show(els["tv-over-note"], true);
+      }
+      var byPie = puRows.slice().sort(function (a, b) {
         return ((b === puChamp) - (a === puChamp)) || (wedgeCount(trivia, b.pid) - wedgeCount(trivia, a.pid)) || (a.joined - b.joined);
       });
       els["tv-podium"].innerHTML = podiumHtml(byPie, function (row) { return wedgeCount(trivia, row.pid) + (wedgeCount(trivia, row.pid) === 1 ? " wedge" : " wedges"); });

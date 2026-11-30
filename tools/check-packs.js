@@ -12,9 +12,11 @@ const vm = require("vm");
 const dir = path.join(__dirname, "..", "companions", "trivia");
 const sandbox = { window: {} };
 vm.createContext(sandbox);
-for (const f of ["categories.js", "packs.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f });
+for (const f of ["categories.js", "packs.js", "packs-six.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f });
 const cats = sandbox.window.TRIVIA_CATEGORIES.map((c) => c.id);
-const packs = sandbox.window.TRIVIA_PACKS;
+/* Game Night packs and the Classic Six set (Pursuit) are counted apart. */
+const packs = sandbox.window.TRIVIA_PACKS.map((pack) => Object.assign({ set: "night" }, pack))
+  .concat([{ id: "six", title: "Classic Six", set: "six", items: sandbox.window.TRIVIA_SIX || [] }]);
 const minArg = process.argv.indexOf("--min");
 const MIN = minArg !== -1 ? Number(process.argv[minArg + 1]) : 40;
 
@@ -40,8 +42,8 @@ function givesAway(q, a) {
 const errors = [];
 const warnings = [];
 const seenQ = new Map();
-const byCat = {};
-cats.forEach((c) => { byCat[c] = 0; });
+const counts = { night: {}, six: {} };
+Object.keys(counts).forEach((set) => cats.forEach((c) => { counts[set][c] = 0; }));
 let total = 0;
 packs.forEach((pack) => {
   if (!pack.id || !pack.title || !Array.isArray(pack.items)) { errors.push("Pack without id/title/items: " + JSON.stringify(pack.id)); return; }
@@ -54,7 +56,8 @@ packs.forEach((pack) => {
     if (!a.trim() || a.length > 200) errors.push(where + ": answer length " + a.length + " (1..200)");
     if (a.length > 60) warnings.push(where + ": long answer (" + a.length + " chars) is hard to read on a phone");
     if (cats.indexOf(cat) === -1) errors.push(where + ": unknown category " + JSON.stringify(cat));
-    else byCat[cat] += 1;
+    else counts[pack.set][cat] += 1;
+    if (pack.set === "night" && wrong === undefined) errors.push(where + ": needs 3 wrong answers");
     if (wrong !== undefined) {
       if (!Array.isArray(wrong) || wrong.length !== 3) errors.push(where + ": needs exactly 3 wrong answers");
       else {
@@ -74,14 +77,17 @@ packs.forEach((pack) => {
 /* Same answer and category twice is usually the same fact asked twice. */
 const byAnswer = new Map();
 packs.forEach((pack) => pack.items.forEach((row, i) => {
-  const key = row[2] + "|" + core(row[1]);
+  const key = pack.set + "|" + row[2] + "|" + core(row[1]);
   const where = pack.id + "#" + (i + 1);
   if (byAnswer.has(key)) warnings.push(where + ": same answer as " + byAnswer.get(key) + " (" + row[1] + ")");
   else byAnswer.set(key, where);
 }));
-cats.forEach((c) => { if (byCat[c] < MIN) errors.push("Category " + c + " has " + byCat[c] + " questions (needs " + MIN + ")"); });
+Object.keys(counts).forEach((set) => cats.forEach((c) => {
+  if (counts[set][c] < MIN) errors.push(set + ": category " + c + " has " + counts[set][c] + " questions (needs " + MIN + ")");
+}));
 
-console.log(total + " questions · " + cats.map((c) => c + " " + byCat[c]).join(", "));
+console.log(total + " questions");
+Object.keys(counts).forEach((set) => console.log("  " + (set === "six" ? "Classic Six" : "Game Night") + ": " + cats.map((c) => c + " " + counts[set][c]).join(", ")));
 warnings.forEach((w) => console.log("warn  " + w));
 errors.forEach((e) => console.log("ERROR " + e));
 console.log(errors.length ? errors.length + " problem(s)" : "Packs OK");

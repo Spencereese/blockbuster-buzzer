@@ -676,6 +676,9 @@ body.tv {
   font-weight: 800;
 }
 .tv-choice-who { display: inline-block; margin-left: 0.6rem; vertical-align: middle; }
+/* Who picked it sits on the card's top edge, so a crowd of voters never
+   makes the card taller (8 players at 720p used to spill the safe area). */
+.tv-choice-who.is-badge { position: absolute; right: 0.6rem; top: -0.95rem; margin: 0; white-space: nowrap; }
 .tv-av-pick { width: 1.9rem; height: 1.9rem; line-height: 1.9rem; font-size: 1rem; margin-right: 0.3rem; }
 .tv-choice.is-right { background: #1f5b3a; border-color: #69db7c; box-shadow: 0 0 1.6rem rgba(105, 219, 124, 0.45); }
 .tv-choice.is-right .tv-choice-letter { background: #69db7c; color: #10301c; }
@@ -952,6 +955,39 @@ body.tv {
 .tv-pu-pies.has-many .tv-pu-av { display: inline-block; vertical-align: middle; width: 1.6rem; height: 1.6rem; line-height: 1.6rem; font-size: 0.85rem; margin-right: 0.4rem; }
 .tv-pu-pies.has-many .tv-pu-name { display: inline-block; vertical-align: middle; max-width: 6.5rem; }
 .tv-pu-pies.has-many .tv-pu-pie { vertical-align: middle; width: 2.2rem; height: 2.2rem; margin-left: 0.3rem; }
+.tv-pu-player.is-team { border-left: 0.45rem solid transparent; }
+.tv-pu-player.is-pop .tv-pu-pie { -webkit-animation: tv-pu-pop 0.7s ease-out; animation: tv-pu-pop 0.7s ease-out; }
+.tv-pu-members { display: block; font-size: 1.05rem; font-weight: 600; color: #b9b0c9; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tv-pu-pies.has-many .tv-pu-members { display: none; }
+.tv-pu-streak {
+  display: inline-block;
+  margin: 0.6rem 0 0;
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  background: #ff8a5b;
+  color: #1f0f00;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.tv-pu-streak[hidden] { display: none; }
+.tv-pu-fly {
+  position: fixed;
+  z-index: 40;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50% 50% 50% 0;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 1.4rem rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.tv-pu-fly.is-going {
+  -webkit-transition: left 0.95s ease-in-out, top 0.95s ease-in-out;
+  transition: left 0.95s ease-in-out, top 0.95s ease-in-out;
+}
+@-webkit-keyframes tv-pu-pop { 0% { -webkit-transform: scale(1); } 40% { -webkit-transform: scale(1.45); } 100% { -webkit-transform: scale(1); } }
+@keyframes tv-pu-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.tv-over-note { margin: 1rem 0 0; font-size: 1.6rem; font-weight: 700; color: #ffd43b; }
+.tv-over-note[hidden] { display: none; }
 .tv-pu-toast {
   position: absolute;
   left: 4%;
