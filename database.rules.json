@@ -513,7 +513,7 @@
               ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
             },
             "m": {
-              ".validate": "newData.isString() && newData.val().matches(/^(free|daily)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(free|daily|first)$/)"
             },
             "$other": {
               ".validate": false
@@ -548,6 +548,11 @@
           "on": {
             "$uid": {
               ".validate": "$uid === auth.uid && newData.isBoolean()"
+            }
+          },
+          "fresh": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.isBoolean() && newData.parent().parent().parent().child('players').child($uid).exists()"
             }
           },
           "nick": {
