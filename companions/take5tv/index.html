@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Take 5 TV · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2c431">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="take5.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="take5tv">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Take 5</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Take 5">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=take5tv" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<main class="room t5">
+  <p class="connect" id="connect" role="status">Connecting…</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section id="gate" hidden>
+    <p class="fine t-left">Open Game Night's TV page on the TV. It shows a room code and a QR code to scan. Pick Take 5 in the lobby.</p>
+    <form id="join-form">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <div class="field">
+        <span id="av-label">Your color</span>
+        <div class="t-avs" id="join-av" role="radiogroup" aria-labelledby="av-label"></div>
+      </div>
+      <label class="t-check" for="join-host">
+        <input id="join-host" type="checkbox">
+        <span>I'm hosting <small>(runs the game from this phone and still plays)</small></span>
+      </label>
+      <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
+    </form>
+  </section>
+
+  <section id="play" hidden>
+    <p class="t5-top"><span id="room-code" class="t5-code"></span><span id="t5-me" class="t5-me"></span></p>
+    <div id="view"></div>
+    <div class="t5-remote" id="remote" hidden></div>
+  </section>
+</main>
+<script src="../../settings.js"></script>
+<script src="../../chrome.js"></script>
+<script src="../../stats.js"></script>
+<script src="rules.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

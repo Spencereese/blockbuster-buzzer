@@ -203,8 +203,8 @@ function watchRoom() {
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
-    if (room.game === "trivia") {
-      const url = new URL("../trivia/index.html", location.href);
+    if (room.game === "trivia" || room.game === "take5tv") {
+      const url = new URL("../" + room.game + "/index.html", location.href);
       url.searchParams.set("room", code);
       if (myName) url.searchParams.set("name", myName);
       if (EMULATOR) url.searchParams.set("emu", "1");

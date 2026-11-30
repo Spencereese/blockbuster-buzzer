@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.16.1",
+  version: "2.17.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -283,6 +283,57 @@ window.HUB = {
           "Each team assigns its 3 movies to One Word, Quote It, and Act It. The winning team has 30 seconds. The clue-giver taps Got it when someone guesses. Finish early and you can steal leftovers. Then the other team gets 30 seconds.",
           "After both turns, a team with three movies in one genre can trade them for one of the other team's movies, once per team.",
           "The first team to fill the ticket rack for the chosen game wins as soon as they do: 1 of each of 8 genres in the base game, 2 of each of 4 in Returns, or 1 of each of 12 in Mega game."
+        ]
+      }
+    },
+    {
+      id: "take5tv",
+      title: "Take 5",
+      blurb: "Play on the TV, no cards needed.",
+      href: "companions/take5tv/index.html",
+      mark: "66",
+      icon: "bull",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#f2c431",
+        bgGlow: "#ffe98a",
+        bgDeep: "#f2c431",
+        surface: "#fffdf8",
+        surface2: "#fff8ea",
+        ink: "#2a120c",
+        inkDim: "#5c2a12",
+        accent: "#9a0c22",
+        accentHi: "#ffd7a8",
+        accentInk: "#fff8ee",
+        line: "rgba(154, 12, 34, 0.72)",
+        danger: "#9a0c22",
+        dangerHi: "#9a0c22",
+        bar: "#ffe98a",
+        barInk: "#9a0c22",
+        glow: "rgba(154, 12, 34, 0.22)",
+        markFrom: "#fff6e4",
+        markTo: "#ffe08a",
+        markInk: "#9a0c22",
+        title: "#9a0c22",
+        focus: "#2a120c",
+        hot: "#9a3412",
+        overBg: "#9a0c22",
+        overInk: "#fff8ee",
+        bannerBg: "#fff6dd",
+        themeColor: "#f2c431",
+        scheme: "light",
+        motif: "bull",
+        cardBg: "linear-gradient(180deg, #ffe98a 0%, #f2c431 100%)"
+      },
+      rules: {
+        summary: [
+          "On the TV, open Game Night's tv.html and pick Take 5 in the lobby. Everyone scans the QR code. 2 to 10 players; the first phone in hosts and still plays.",
+          "The host picks the target (66 bulls by default) and the turn timer. Each phone gets a secret hand of 10 cards; the TV starts 4 rows with one card each.",
+          "Every turn, everyone picks a card and locks it in. When all are in (or time runs out and the game picks a random card for you), the TV reveals them and places them lowest first.",
+          "A card goes on the row whose last card is the highest one still below it. The 6th card in a row takes the 5 before it: you collect their bulls and your card starts the row.",
+          "If your card is lower than every row, you pick a row to take on your phone. If time runs out, you take the row with the fewest bulls.",
+          "After 10 turns, a new hand is dealt. When someone reaches the target at the end of a hand, the game ends. Fewest bulls wins."
         ]
       }
     },
