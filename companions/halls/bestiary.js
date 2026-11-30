@@ -44,9 +44,12 @@
     gloam: { name: "Eclipse", kind: "eclipse", text: "Big draining hit, heals the team" }
   };
 
-  function C(id, name, typ, hp, pow, spd, rarity, move, kind, dna, blurb) {
-    return { id: id, name: name, typ: typ, hp: hp, pow: pow, spd: spd, rarity: rarity,
+  function C(id, name, typ, hp, pow, spd, rarity, move, kind, dna, blurb, bl) {
+    var o = { id: id, name: name, typ: typ, hp: hp, pow: pow, spd: spd, rarity: rarity,
       move: { name: move, kind: kind }, dna: dna, blurb: blurb };
+    /* v5c: some creatures carry their own named bloom (same effect family as their type). */
+    if (bl) o.bl = bl;
+    return o;
   }
 
   var CREATURES = [
@@ -155,6 +158,12 @@
     C("sunveil", "Sunveil", "glimmer", 18, 5, 3, 2, "Veil of Noon", "shield",
       { b: "wisp", f: "halo", t: "wisp", e: "sleepy", m: "smile", k: "stars", c: ["#fff0a0", "#ffd860", "#fffbe0"] },
       "Drifts by at midday, and shadows step aside."),
+    C("wishling", "Wishling", "glimmer", 11, 2, 4, 0, "Wish Spark", "rally",
+      { b: "pear", f: "halo", t: "curl", e: "big", m: "smile", k: "stars", c: ["#f8e6a0", "#ffb8e0", "#fffaf0"] },
+      "Grants tiny wishes, mostly about snacks.", { name: "Shooting Star", text: "Dazzles the keeper, +2 spirit" }),
+    C("auroray", "Auroray", "glimmer", 18, 5, 4, 2, "Sky Ribbon", "daze",
+      { b: "fish", f: "crest", t: "fin", e: "wide", m: "smile", k: "stripes", c: ["#7ae0c0", "#f0e070", "#e0fff4"] },
+      "Swims the night sky in green and gold ribbons.", { name: "Aurora Curtain", text: "Dazzles the keeper, +2 spirit" }),
 
     C("duskmite", "Duskmite", "gloam", 10, 2, 4, 0, "Dusk Nip", "drain",
       { b: "bug", f: "antenna", t: "none", e: "one", m: "fang", k: "spots", c: ["#6a4a9a", "#c8a0ff", "#9a80c0"] },
@@ -174,6 +183,15 @@
     C("nightloom", "Nightloom", "gloam", 19, 5, 3, 2, "Loom of Night", "drain",
       { b: "wisp", f: "hood", t: "wisp", e: "mask", m: "flat", k: "stars", c: ["#2a2050", "#9a6aff", "#5a4a8a"] },
       "Weaves the dark into blankets for the sleepy."),
+    C("dimsnail", "Dimsnail", "gloam", 12, 2, 2, 0, "Slow Shadow", "snare",
+      { b: "mush", f: "antenna", t: "none", e: "sleepy", m: "smile", k: "rings", c: ["#4a3a6a", "#b890e8", "#8a7aa8"] },
+      "Carries a pocket of midnight in its shell.", { name: "Midnight Shell", text: "Big draining hit, heals the team" }),
+    C("lullabear", "Lullabear", "gloam", 17, 4, 2, 1, "Lullaby", "daze",
+      { b: "round", f: "roundears", t: "fluffy", e: "sleepy", m: "o", k: "belly", c: ["#5a4a8a", "#d8c0ff", "#a898d0"] },
+      "Hums the whole cave to sleep, then naps first.", { name: "Deep Dream", text: "Big draining hit, heals the team" }),
+    C("hushowl", "Hushowl", "gloam", 19, 5, 4, 2, "Moonhunt", "pierce",
+      { b: "bird", f: "hood", t: "fluffy", e: "mask", m: "beak", k: "stars", c: ["#2a2a5a", "#c8b0ff", "#6a6aa0"] },
+      "Glides between moonbeams without a sound.", { name: "New Moon", text: "Big draining hit, heals the team" }),
 
     /* Wanderers (rarity 3): never in the tall grass. One turns up in a
        sighting, and the whole room chases it together. */
@@ -209,9 +227,9 @@
         phase: ["Hedges grow back. Mine grow back angry."], low: ["My leaves... are falling...", "Fine, FINE, you are strong."],
         lose: ["The gate is open. Go on, then.", "Good. Come back and tell me stories."], win: ["Come back when you have grown some roots."] },
       dna: { b: "block", f: "antlers", t: "leaf", e: "sleepy", m: "flat", k: "rings", c: ["#6a5a3a", "#5a9a3a", "#b8a070"] } },
-    { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 4, base: 18, per: 22,
+    { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 4, base: 18, per: 22, mech: "mirror",
       line: "The floor is a shallow pool. Watch your step, and your toss.",
-      trick: "Tides: high tide every other turn makes its hits 30% stronger.",
+      trick: "Tides: high tide every other turn makes its hits 30% stronger. At high tide it turns into whatever resists your best hitter, so swap creatures!",
       pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "ward", "hex", "charge", "swipe", "mend"]],
       ph: [{ at: 0.5, tide: 1, text: "The tide rushes in and stays high!" }],
       say: { aim: ["#! You splashed ME?", "Nice shot, #. Now I need a towel.", "#, you are banned from this pool."], block: ["A wall of you? My wave just... stopped."], secret: ["Hey! That is my ticklish side!"],
@@ -223,9 +241,9 @@
       dna: { b: "tall", f: "crest", t: "fishtail", e: "mask", m: "flat", k: "stripes", c: ["#2a5a98", "#8ad0f0", "#c0e0f8"] } },
     { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5.25, base: 20, per: 25,
       line: "A loft full of lanterns that brighten when you hesitate.",
-      trick: "Dazzle: dazzled creatures may miss. When the lamps blaze, Guard together.",
+      trick: "Dazzle: dazzled creatures may miss. At half health it splits: pop the Lantern Twin first and the keeper reels.",
       pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "ward", "sweep", "charge", "swipe"]],
-      ph: [{ at: 0.5, pw: 1, text: "Every lamp in the loft blazes at once!" }],
+      ph: [{ at: 0.5, pw: 1, split: 1, text: "Every lamp in the loft blazes, and a Lantern Twin splits off!" }], mech: "split",
       say: { aim: ["#! My wick! You singed my wick!", "Bright idea, #. Too bright.", "#, I am dimming you on purpose now."], block: ["You stood together and my glare bounced off."], secret: ["Somebody squealed. I bet it was the quiet one."],
         intro: ["Look into the light. No, really, look.", "Every lamp here is a little bit judgmental."],
         hit: ["You smudged my glass!", "My wick! My beautiful wick!"], ko: ["Lights out for @."],
@@ -233,9 +251,9 @@
         phase: ["ALL LAMPS: BLAZE!"], low: ["Flicker... flicker..."],
         lose: ["You outshone me. Take the stairs up."], win: ["The dark is cozy. Stay a while."] },
       dna: { b: "tall", f: "bulb", t: "wisp", e: "one", m: "smile", k: "stars", c: ["#e8c860", "#fff4c0", "#fff8e0"] } },
-    { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5.25, base: 22, per: 27,
+    { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5.25, base: 22, per: 27, mech: "steal",
       line: "A warm, bright oven of a room with a stubborn keeper.",
-      trick: "Burn: burned creatures lose HP each turn. Stoked, it charges huge blasts.",
+      trick: "Burn: burned creatures lose HP each turn. It grabs creatures into its oven: Guard when it reaches for you, or hit it hard together to rescue them.",
       pat: [["hex", "swipe", "sweep", "charge"], ["charge", "ward", "hex", "sweep", "swipe"]],
       ph: [{ at: 0.5, pw: 2, text: "The Kilnkeeper stokes the fire! Its power rises." }],
       say: { aim: ["#, that cracked my glaze!", "Hot hit, #. Hotter than me? Never.", "#! I was cooling down, you know."], block: ["Shoulder to shoulder? The heat slid right off."], secret: ["Gah! How did you know where I crack?"],
@@ -329,7 +347,17 @@
     { id: "post", title: "A training post", text: "An old sparring post, worn smooth by many paws.",
       opts: ["Spar hard", "Stretch and rest"] },
     { id: "shrooms", title: "Glowing mushrooms", text: "A ring of mushrooms pulses softly in the shade.",
-      opts: ["Share a snack", "Pick some for bait"] }
+      opts: ["Share a snack", "Pick some for bait"] },
+    { id: "bridge", title: "A wobbly rope bridge", text: "It sways over a misty gap. It only holds steady if everyone crosses together.",
+      opts: ["Cross together", "Take the long way"] },
+    { id: "egg", title: "A lost egg", text: "A warm, speckled egg sits all alone in the grass.",
+      opts: ["Carry it to its nest", "Keep it warm together"] },
+    { id: "storm", title: "A sudden storm", text: "Thunder rolls in fast. Where does the team go?",
+      opts: ["Shelter under the big tree", "Run for the cave", "Dance in the rain"] },
+    { id: "doors", title: "Two glowing doors", text: "One door shines gold, one shines silver. Only one opens.",
+      opts: ["The gold door", "The silver door"] },
+    { id: "fire", title: "Campfire stories", text: "The team makes camp. What kind of night is it?",
+      opts: ["Scary stories", "Sing a song"] }
   ];
 
   /* Duo strikes: two different players strike in the same turn with these
@@ -429,6 +457,18 @@
     return out;
   }
 
+  /* v5c catch encounters (the engine picks one sometimes instead of a plain toss). */
+  var ENCOUNTERS = {
+    net: { name: "Group Net", text: "A whole school! Everyone HOLD the net together. The more of you hold on, the better." },
+    shy: { name: "Skittish!", text: "It spooks easily. Hands OFF your phones until NOW, then tap fast." },
+    pair: { name: "A pair!", text: "Two of them, and they only go together. The two best tosses both need to land." }
+  };
+  function bloomOf(id) {
+    var c = byId[id];
+    var base = BLOOM_MOVES[(c && c.typ) || "ember"];
+    if (!c || !c.bl) return base;
+    return { name: c.bl.name, kind: base.kind, text: c.bl.text || base.text };
+  }
   function hallsFor(len) {
     return len === 4 ? [1, 2, 4, 6] : [1, 2, 3, 4, 5, 6];
   }
@@ -443,6 +483,8 @@
     ITEMS: ITEMS,
     NODES: NODES,
     EVENTS: EVENTS,
+    ENCOUNTERS: ENCOUNTERS,
+    bloomOf: bloomOf,
     DIFFS: DIFFS,
     SPIRIT: SPIRIT,
     FIRST: FIRST,
