@@ -859,7 +859,8 @@
   function viewClash() {
     var c = S.clash || { lines: [] };
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
-    var btb = banterBox(c.bt);
+    /* banter is a bonus: it only shows when the keeper panel isn't already crowded */
+    var btb = mechRows(S.boss) + (call ? 1 : 0) + (c.say ? 1 : 0) <= 2 ? banterBox(c.bt) : "";
     return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + btb + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss) - (btb ? (call && c.say ? 2 : 1) : 0))).map(function (l, i) {
       return '<li class="tv-ln tv-ln-' + esc(l.t) + '" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' + esc(l.txt) + "</li>";
     }).join("") + "</ul>";
