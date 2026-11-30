@@ -571,3 +571,64 @@ body.tv {
 .tv-scores.is-compact .tv-score-top { font-size: 1.1rem; margin: 0; }
 .tv-scores.is-compact .tv-mini { width: 2.5rem; height: 2.5rem; }
 .tv-scores.is-compact .tv-mini-lv { min-width: 1rem; height: 1rem; line-height: 1rem; font-size: 0.65rem; }
+
+/* ---------- Wild Halls v4 ---------- */
+.tv-say { display: inline-block; margin: 1.2rem auto 0.4rem; max-width: 70%; padding: 0.9rem 1.6rem; border-radius: 1.6rem 1.6rem 1.6rem 0.3rem; background: #f4efe2; color: #1a140a; font-size: 1.8rem; line-height: 1.3; text-align: left; }
+.tv-say-who { display: block; font-size: 1rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8a5a2a; }
+.tv-say-t { font-style: italic; font-weight: 600; }
+.tv-ready-chips { text-align: center; }
+.tv-howto { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-justify-content: center; justify-content: center; margin: 1.4rem 0 0.4rem; }
+.tv-how { width: 15rem; margin: 0 0.6rem 0.8rem; padding: 1rem 1.2rem; border-radius: 1.1rem; border: 2px solid rgba(232, 184, 74, 0.55); background: rgba(30, 38, 24, 0.85); text-align: left; font-size: 1.15rem; line-height: 1.35; }
+.tv-how b { display: block; font-size: 1.5rem; margin-bottom: 0.3rem; color: #f2c14a; }
+.tv-how-n { float: right; width: 2.2rem; height: 2.2rem; line-height: 2.2rem; border-radius: 50%; background: #f2c14a; color: #1a140a; text-align: center; font-weight: 800; }
+.tv-how-types { width: 20rem; }
+.tv-open-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: flex-start; align-items: flex-start; margin-top: 0.6rem; }
+.tv-goals-b { margin: 0 0.8rem; padding: 0.8rem 1.2rem; border-radius: 1rem; background: rgba(22, 28, 18, 0.85); text-align: left; }
+.tv-goal { margin: 0.25rem 0; font-size: 1.2rem; color: #c4bba6; }
+.tv-goal.is-done { color: #8ae0a0; font-weight: 800; }
+.tv-goals { margin-top: 0.8rem; }
+.tv-goals .tv-goals-b { margin: 0; padding: 0.6rem 0.8rem; }
+.tv-goals .tv-goal { font-size: 1rem; }
+.tv-feat { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; max-width: 30rem; margin: 0 0.8rem; padding: 0.8rem 1.2rem; border-radius: 1rem; border: 2px solid #fff3a0; background: rgba(42, 38, 16, 0.75); text-align: left; font-size: 1.15rem; line-height: 1.35; }
+.tv-feat-art { width: 6rem; height: 6rem; margin-right: 1rem; -webkit-flex: none; flex: none; }
+.tv-feat-art .wh-svg { width: 100%; height: 100%; }
+.tv-feat-line { color: #fff3a0; }
+.tv-next { color: #f2c14a; }
+.tv-podium { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: flex-end; align-items: flex-end; margin: 1.4rem 0; }
+.tv-pod { width: 11rem; margin: 0 0.5rem; padding: 1rem; border-radius: 1rem; border: 2px solid rgba(232, 184, 74, 0.5); background: rgba(30, 38, 24, 0.9); }
+.tv-pod.is-first { padding-top: 2rem; border-color: #f2c14a; background: rgba(60, 46, 12, 0.9); }
+.tv-pod-n { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #f2c14a; }
+.tv-pod-p { margin: 0.3rem 0; font-size: 1.4rem; font-weight: 800; }
+.tv-pod-q { margin: 0; font-size: 2.6rem; font-weight: 800; }
+.tv-pod-pr { margin: 0.2rem 0 0; font-size: 1rem; color: #c4bba6; }
+.tv-ready-chips { margin: 0.4rem 0 0; }
+.tv-rchip { display: inline-block; margin: 0 0.5rem 0.4rem; padding: 0.2rem 0.8rem; border-radius: 999px; background: rgba(22, 28, 18, 0.85); font-size: 1.2rem; color: #c4bba6; }
+.tv-rchip.is-done { color: #8ae0a0; font-weight: 800; background: rgba(40, 70, 40, 0.85); }
+.tv-say.is-mini { margin: 0.5rem auto 0.2rem; padding: 0.45rem 1.1rem; font-size: 1.25rem; max-width: 85%; }
+.tv-say.is-mini .tv-say-who { display: inline; font-size: 0.85rem; margin-right: 0.6rem; }
+.tv-goal-mini { margin: 0.5rem 0 0; font-size: 1rem; color: #c4bba6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-goal-mini b { color: #f2c14a; }
+.tv-howto { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; margin: 0.8rem 0 0.2rem; }
+.tv-how { -webkit-flex: 1 1 0; flex: 1 1 0; width: auto; margin: 0 0.4rem; padding: 0.7rem 0.9rem; font-size: 1.05rem; }
+.tv-how b { font-size: 1.3rem; }
+.tv-how-n { width: 1.8rem; height: 1.8rem; line-height: 1.8rem; }
+.tv-open-row { margin-top: 0.7rem; }
+.tv-goals-b { padding: 0.6rem 1rem; }
+.tv-goal { font-size: 1.1rem; }
+.tv-edge .tv-goal { white-space: nowrap; }
+.tv-edge .tv-typ { font-size: 0.9rem; }
+.tv-open-first .tv-title { font-size: 3.2rem; margin-bottom: 0.3rem; }
+.tv-open-first .tv-lede { font-size: 1.5rem; margin: 0 0 0.4rem; }
+.tv-podium { margin: 0.8rem 0; }
+.tv-pod { padding: 0.6rem 0.8rem; }
+.tv-pod.is-first { padding-top: 1.2rem; }
+.tv-pod-q { font-size: 2.1rem; }
+.tv-camp .tv-title { font-size: 3.4rem; }
+.tv-recap-goals { margin: 0.4rem 0; text-align: center; font-size: 1.05rem; color: #c4bba6; }
+.tv-recap-goals b { color: #f2c14a; }
+.tv-goal-i { display: inline-block; margin: 0 0.5rem; }
+.tv-goal-i.is-done { color: #8ae0a0; font-weight: 800; }
+/* v4 recap carries goals + a keeper line: tighten the star row and awards to keep it on one screen. */
+.tv-over .tv-awards, .tv-awards { margin: 0.3rem 0 0.5rem; }
+.tv-star .tv-svg { width: 6.2rem; height: 6.2rem; }
+.tv-stars { margin-bottom: 0.3rem; }
