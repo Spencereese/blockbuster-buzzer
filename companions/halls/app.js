@@ -502,14 +502,16 @@ function catchView() {
   const w = myWild();
   const p = me();
   if (!w) return `<p class="h-line">This swarm started before you arrived. You're in the next round!</p>` + teamHtml(p);
-  let html = coach("catch", "Play the little game to toss. A better score means a better chance. Everyone tosses at once.");
+  const ek = (S.sight && S.sight.k) || (w.g === "shy" || w.g === "net" ? w.g : "");
+  const enc = ek ? (W.ENCOUNTERS || {})[ek] : null;
+  const how = enc && !(sent["toss:" + S.a] || myInput()) ? howCard(ek) : "";
+  let html = how ? "" : coach("catch", "Play the little game to toss. A better score means a better chance. Everyone tosses at once.");
   const vic = S.cr && S.cr.why === "victory";
   const nk = vic && S.cr.nk ? W.hallInfo(S.cr.nk) : null;
-  const enc = S.sight && S.sight.k ? (W.ENCOUNTERS || {})[S.sight.k] : null;
-  if (enc) html += `<p class="sight-banner is-${esc(S.sight.k)}">${esc(enc.name)}</p><p class="fine">${esc(enc.text)}</p>`;
+  if (enc) html += `<p class="sight-banner is-${esc(ek)}">${esc(enc.name)}</p>` + (how || `<p class="fine">${esc(enc.text)}</p>`);
   else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "THIS WEEK'S WANDERER!" : (creature(w.id) || {}).rarity >= 3 ? "WANDERER SIGHTED!" : "RARE SIGHTING!"}</p><p class="fine">Everyone toss! The best toss throws the charm. Every toss of 50+ assists.</p>`;
   else if (vic) html += `<p class="sight-banner is-free">FREED FROM THE HALL!</p><p class="fine">${nk ? "These creatures hit " + esc(nk.keeper) + " hard. Catch one for the next hall!" : "Catch one before it runs off!"}</p>`;
-  html += wildHero(w, { blurb: !S.sight });
+  html += how ? `<div class="hero-small">${wildHero(w, { blurb: false })}</div>` : wildHero(w, { blurb: !S.sight });
   if (sent["toss:" + S.a] || myInput()) {
     return html + `<p class="h-line">Tossed! Watch the TV.</p><p class="fine" id="ready"></p>`;
   }
@@ -519,6 +521,24 @@ function catchView() {
     `</div>`;
   html += `<div class="mini" id="mini"></div><p class="fine" id="ready"></p>`;
   return html;
+}
+/* v5d onboarding: the first time a phone meets each catch game, a short 3-step card. */
+const HOW = {
+  net: ["Press and HOLD the big net button.", "Keep holding until your bar fills. Don't let go!", "Everyone who holds 50%+ gets one. More hands = stronger net."],
+  shy: ["Hands OFF your phone. It's sneaking closer.", "Wait for the button to glow gold and say NOW!", "Then tap it once, fast. Tapping early spooks it away."],
+  pair: ["Play your toss game like normal.", "The two best tosses in the room each catch one.", "Both have to land, so everyone tries their best!"]
+};
+function howCard(kind) {
+  const steps = HOW[kind];
+  if (!steps) return "";
+  const seen = tipsSeen();
+  const here = code + ":" + (S ? S.a : 0);
+  const k = "how-" + kind;
+  if (seen[k] && seen[k] !== here) return "";
+  seen[k] = here;
+  try { localStorage.setItem(TIPS_KEY, JSON.stringify(seen)); } catch (e) {}
+  return `<div class="how-card is-${esc(kind)}"><p class="how-k">New! How it works</p><ol class="how-steps">` +
+    steps.map((t, i) => `<li><span class="how-n">${i + 1}</span><span class="how-ico how-ico-${esc(kind)}-${i + 1}" aria-hidden="true"></span><span class="how-t">${esc(t)}</span></li>`).join("") + `</ol></div>`;
 }
 function gameName(g) { return g === "rhythm" ? "rhythm toss" : g === "aim" ? "aimed toss" : "timing toss"; }
 
