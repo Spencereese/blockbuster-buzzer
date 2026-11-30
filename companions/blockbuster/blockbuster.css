@@ -53,3 +53,17 @@
 }
 .bb-status { font-weight: 700; margin: 8px 0 16px; }
 .fine.t-left { text-align: left; }
+
+.bb-modes { margin: 0 0 8px; }
+.bb-mode {
+  margin: 0 8px 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 197, 24, 0.35);
+  background: #0a1224;
+  color: #f7f0d4;
+  font-weight: 700;
+}
+.bb-mode.is-on { background: #f5c518; color: #0a1224; border-color: #f5c518; }
+.bb-mode[disabled] { opacity: 0.7; }
+.bb-mode-note { margin: 0 0 16px; font-size: 0.92rem; color: #9aa6c0; }

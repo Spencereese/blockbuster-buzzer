@@ -5,16 +5,23 @@
    always on. Extra packs can be toggled in the lobby; add them to PACKS. */
 (function (root) {
   "use strict";
-  var GENRES = [
-    { id: "family", name: 'Family', color: "#3d9cf0", ink: "#071018" },
-    { id: "animation", name: 'Animation', color: "#f5a623", ink: "#1a1000" },
-    { id: "horror", name: 'Horror', color: "#c43c3c", ink: "#fff5f5" },
-    { id: "scifi", name: 'Sci-Fi & Fantasy', color: "#6d5ef0", ink: "#ffffff" },
-    { id: "action", name: 'Action', color: "#e85d04", ink: "#1a0a00" },
-    { id: "drama", name: 'Drama', color: "#5c7c8a", ink: "#ffffff" },
-    { id: "comedy", name: 'Comedy', color: "#f5c518", ink: "#1a1400" },
-    { id: "classics", name: 'All Time Classics', color: "#d4af77", ink: "#1a1208" },
+  var BASE_GENRES = [
+    { id: "family", name: 'Family', short: "Family", color: "#3d9cf0", ink: "#071018" },
+    { id: "animation", name: 'Animation', short: "Animation", color: "#f5a623", ink: "#1a1000" },
+    { id: "horror", name: 'Horror', short: "Horror", color: "#c43c3c", ink: "#fff5f5" },
+    { id: "scifi", name: 'Sci-Fi & Fantasy', short: "Sci-Fi", color: "#6d5ef0", ink: "#ffffff" },
+    { id: "action", name: 'Action', short: "Action", color: "#e85d04", ink: "#1a0a00" },
+    { id: "drama", name: 'Drama', short: "Drama", color: "#5c7c8a", ink: "#ffffff" },
+    { id: "comedy", name: 'Comedy', short: "Comedy", color: "#f5c518", ink: "#1a1400" },
+    { id: "classics", name: 'All Time Classics', short: "Classics", color: "#d4af77", ink: "#1a1208" }
   ];
+  var RETURNS_GENRES = [
+    { id: "heart", name: 'Heart Warmers', short: "Heart", color: "#f08aaa", ink: "#1a0810" },
+    { id: "world", name: 'From Another World', short: "World", color: "#5ec8c8", ink: "#041414" },
+    { id: "notkids", name: 'Not for Kids', short: "Not Kids", color: "#8b3dff", ink: "#ffffff" },
+    { id: "remakes", name: 'Remakes & Reboots', short: "Remakes", color: "#e8a15a", ink: "#1a0e00" }
+  ];
+  var GENRES = BASE_GENRES.concat(RETURNS_GENRES);
   var CATEGORIES = [
     'Movies with a talking animal',
     'Movies set on a train',
@@ -275,86 +282,86 @@
     'Movies about friends who have grown apart',
   ];
   var RETURNS_MOVIES = [
-    { id: "r001", title: 'Paddington 2', genre: "family" },
-    { id: "r002", title: 'Wonka', genre: "family" },
-    { id: "r003", title: 'Jungle Cruise', genre: "family" },
-    { id: "r004", title: 'Sonic the Hedgehog', genre: "family" },
-    { id: "r005", title: 'The Christmas Chronicles', genre: "family" },
-    { id: "r006", title: 'Dolittle', genre: "family" },
-    { id: "r007", title: 'Cruella', genre: "family" },
-    { id: "r008", title: 'The Little Mermaid (2023)', genre: "family" },
-    { id: "r009", title: 'Ghostbusters: Afterlife', genre: "family" },
-    { id: "r010", title: 'A Beautiful Day in the Neighborhood', genre: "family" },
-    { id: "r011", title: 'Encanto', genre: "animation" },
-    { id: "r012", title: 'Turning Red', genre: "animation" },
-    { id: "r013", title: 'Luca', genre: "animation" },
-    { id: "r014", title: 'Soul', genre: "animation" },
-    { id: "r015", title: 'Spider-Man: Across the Spider-Verse', genre: "animation" },
-    { id: "r016", title: 'The Super Mario Bros. Movie', genre: "animation" },
-    { id: "r017", title: 'Elemental', genre: "animation" },
-    { id: "r018", title: 'Raya and the Last Dragon', genre: "animation" },
-    { id: "r019", title: 'The Bad Guys', genre: "animation" },
-    { id: "r020", title: 'Teenage Mutant Ninja Turtles: Mutant Mayhem', genre: "animation" },
-    { id: "r021", title: 'Talk to Me', genre: "horror" },
-    { id: "r022", title: 'Barbarian', genre: "horror" },
-    { id: "r023", title: 'X', genre: "horror" },
-    { id: "r024", title: 'Smile', genre: "horror" },
-    { id: "r025", title: 'The Invisible Man (2020)', genre: "horror" },
-    { id: "r026", title: 'Us', genre: "horror" },
-    { id: "r027", title: 'A Quiet Place Part II', genre: "horror" },
-    { id: "r028", title: 'Ready or Not', genre: "horror" },
-    { id: "r029", title: 'Longlegs', genre: "horror" },
-    { id: "r030", title: 'It Chapter Two', genre: "horror" },
-    { id: "r031", title: 'Everything Everywhere All at Once', genre: "scifi" },
-    { id: "r032", title: 'Dune: Part Two', genre: "scifi" },
-    { id: "r033", title: 'Tenet', genre: "scifi" },
-    { id: "r034", title: 'Avatar: The Way of Water', genre: "scifi" },
-    { id: "r035", title: 'Guardians of the Galaxy Vol. 3', genre: "scifi" },
-    { id: "r036", title: 'Spider-Man: No Way Home', genre: "scifi" },
-    { id: "r037", title: 'The Creator', genre: "scifi" },
-    { id: "r038", title: 'Doctor Strange in the Multiverse of Madness', genre: "scifi" },
-    { id: "r039", title: 'The Marvels', genre: "scifi" },
-    { id: "r040", title: 'Poor Things', genre: "scifi" },
-    { id: "r041", title: 'John Wick: Chapter 4', genre: "action" },
-    { id: "r042", title: 'The Batman', genre: "action" },
-    { id: "r043", title: 'Bullet Train', genre: "action" },
-    { id: "r044", title: 'No Time to Die', genre: "action" },
-    { id: "r045", title: 'Furiosa: A Mad Max Saga', genre: "action" },
-    { id: "r046", title: 'The Fall Guy', genre: "action" },
-    { id: "r047", title: 'The Woman King', genre: "action" },
-    { id: "r048", title: 'RRR', genre: "action" },
-    { id: "r049", title: 'Extraction', genre: "action" },
-    { id: "r050", title: 'Mission: Impossible – Dead Reckoning', genre: "action" },
-    { id: "r051", title: 'Oppenheimer', genre: "drama" },
-    { id: "r052", title: 'Parasite', genre: "drama" },
-    { id: "r053", title: 'CODA', genre: "drama" },
-    { id: "r054", title: 'Nomadland', genre: "drama" },
-    { id: "r055", title: 'Past Lives', genre: "drama" },
-    { id: "r056", title: 'Killers of the Flower Moon', genre: "drama" },
-    { id: "r057", title: 'The Father', genre: "drama" },
-    { id: "r058", title: 'King Richard', genre: "drama" },
-    { id: "r059", title: 'Anatomy of a Fall', genre: "drama" },
-    { id: "r060", title: 'The Zone of Interest', genre: "drama" },
-    { id: "r061", title: 'Barbie', genre: "comedy" },
-    { id: "r062", title: 'Glass Onion', genre: "comedy" },
-    { id: "r063", title: 'Palm Springs', genre: "comedy" },
-    { id: "r064", title: 'Free Guy', genre: "comedy" },
-    { id: "r065", title: 'Jojo Rabbit', genre: "comedy" },
-    { id: "r066", title: 'The Lost City', genre: "comedy" },
-    { id: "r067", title: 'Bottoms', genre: "comedy" },
-    { id: "r068", title: 'The Unbearable Weight of Massive Talent', genre: "comedy" },
-    { id: "r069", title: 'Anyone But You', genre: "comedy" },
-    { id: "r070", title: 'Hit Man', genre: "comedy" },
-    { id: "r071", title: 'West Side Story (2021)', genre: "classics" },
-    { id: "r072", title: 'The Lion King (2019)', genre: "classics" },
-    { id: "r073", title: 'Beauty and the Beast (2017)', genre: "classics" },
-    { id: "r074", title: 'Aladdin (2019)', genre: "classics" },
-    { id: "r075", title: 'Ghostbusters (2016)', genre: "classics" },
-    { id: "r076", title: "Ocean's Eight", genre: "classics" },
-    { id: "r077", title: 'The Color Purple (2023)', genre: "classics" },
-    { id: "r078", title: 'Mean Girls (2024)', genre: "classics" },
-    { id: "r079", title: 'Wicked', genre: "classics" },
-    { id: "r080", title: 'Mulan (2020)', genre: "classics" }
+    { id: "r001", title: 'Paddington 2', genre: "heart" },
+    { id: "r002", title: 'Wonka', genre: "heart" },
+    { id: "r003", title: 'Jungle Cruise', genre: "world" },
+    { id: "r004", title: 'Sonic the Hedgehog', genre: "heart" },
+    { id: "r005", title: 'The Christmas Chronicles', genre: "heart" },
+    { id: "r006", title: 'Dolittle', genre: "heart" },
+    { id: "r007", title: 'Cruella', genre: "remakes" },
+    { id: "r008", title: 'The Little Mermaid (2023)', genre: "remakes" },
+    { id: "r009", title: 'Ghostbusters: Afterlife', genre: "world" },
+    { id: "r010", title: 'A Beautiful Day in the Neighborhood', genre: "heart" },
+    { id: "r011", title: 'Encanto', genre: "heart" },
+    { id: "r012", title: 'Turning Red', genre: "heart" },
+    { id: "r013", title: 'Luca', genre: "heart" },
+    { id: "r014", title: 'Soul', genre: "heart" },
+    { id: "r015", title: 'Spider-Man: Across the Spider-Verse', genre: "world" },
+    { id: "r016", title: 'The Super Mario Bros. Movie', genre: "heart" },
+    { id: "r017", title: 'Elemental', genre: "heart" },
+    { id: "r018", title: 'Raya and the Last Dragon', genre: "world" },
+    { id: "r019", title: 'The Bad Guys', genre: "heart" },
+    { id: "r020", title: 'Teenage Mutant Ninja Turtles: Mutant Mayhem', genre: "world" },
+    { id: "r021", title: 'Talk to Me', genre: "notkids" },
+    { id: "r022", title: 'Barbarian', genre: "notkids" },
+    { id: "r023", title: 'X', genre: "notkids" },
+    { id: "r024", title: 'Smile', genre: "notkids" },
+    { id: "r025", title: 'The Invisible Man (2020)', genre: "remakes" },
+    { id: "r026", title: 'Us', genre: "world" },
+    { id: "r027", title: 'A Quiet Place Part II', genre: "notkids" },
+    { id: "r028", title: 'Ready or Not', genre: "notkids" },
+    { id: "r029", title: 'Longlegs', genre: "notkids" },
+    { id: "r030", title: 'It Chapter Two', genre: "remakes" },
+    { id: "r031", title: 'Everything Everywhere All at Once', genre: "world" },
+    { id: "r032", title: 'Dune: Part Two', genre: "world" },
+    { id: "r033", title: 'Tenet', genre: "world" },
+    { id: "r034", title: 'Avatar: The Way of Water', genre: "world" },
+    { id: "r035", title: 'Guardians of the Galaxy Vol. 3', genre: "world" },
+    { id: "r036", title: 'Spider-Man: No Way Home', genre: "world" },
+    { id: "r037", title: 'The Creator', genre: "world" },
+    { id: "r038", title: 'Doctor Strange in the Multiverse of Madness', genre: "world" },
+    { id: "r039", title: 'The Marvels', genre: "world" },
+    { id: "r040", title: 'Poor Things', genre: "world" },
+    { id: "r041", title: 'John Wick: Chapter 4', genre: "notkids" },
+    { id: "r042", title: 'The Batman', genre: "remakes" },
+    { id: "r043", title: 'Bullet Train', genre: "notkids" },
+    { id: "r044", title: 'No Time to Die', genre: "notkids" },
+    { id: "r045", title: 'Furiosa: A Mad Max Saga', genre: "remakes" },
+    { id: "r046", title: 'The Fall Guy', genre: "remakes" },
+    { id: "r047", title: 'The Woman King', genre: "notkids" },
+    { id: "r048", title: 'RRR', genre: "notkids" },
+    { id: "r049", title: 'Extraction', genre: "notkids" },
+    { id: "r050", title: 'Mission: Impossible – Dead Reckoning', genre: "notkids" },
+    { id: "r051", title: 'Oppenheimer', genre: "notkids" },
+    { id: "r052", title: 'Parasite', genre: "notkids" },
+    { id: "r053", title: 'CODA', genre: "heart" },
+    { id: "r054", title: 'Nomadland', genre: "heart" },
+    { id: "r055", title: 'Past Lives', genre: "heart" },
+    { id: "r056", title: 'Killers of the Flower Moon', genre: "notkids" },
+    { id: "r057", title: 'The Father', genre: "heart" },
+    { id: "r058", title: 'King Richard', genre: "heart" },
+    { id: "r059", title: 'Anatomy of a Fall', genre: "notkids" },
+    { id: "r060", title: 'The Zone of Interest', genre: "notkids" },
+    { id: "r061", title: 'Barbie', genre: "world" },
+    { id: "r062", title: 'Glass Onion', genre: "remakes" },
+    { id: "r063", title: 'Palm Springs', genre: "world" },
+    { id: "r064", title: 'Free Guy', genre: "world" },
+    { id: "r065", title: 'Jojo Rabbit', genre: "heart" },
+    { id: "r066", title: 'The Lost City', genre: "heart" },
+    { id: "r067", title: 'Bottoms', genre: "notkids" },
+    { id: "r068", title: 'The Unbearable Weight of Massive Talent', genre: "notkids" },
+    { id: "r069", title: 'Anyone But You', genre: "heart" },
+    { id: "r070", title: 'Hit Man', genre: "notkids" },
+    { id: "r071", title: 'West Side Story (2021)', genre: "remakes" },
+    { id: "r072", title: 'The Lion King (2019)', genre: "remakes" },
+    { id: "r073", title: 'Beauty and the Beast (2017)', genre: "remakes" },
+    { id: "r074", title: 'Aladdin (2019)', genre: "remakes" },
+    { id: "r075", title: 'Ghostbusters (2016)', genre: "remakes" },
+    { id: "r076", title: "Ocean's Eight", genre: "remakes" },
+    { id: "r077", title: 'The Color Purple (2023)', genre: "remakes" },
+    { id: "r078", title: 'Mean Girls (2024)', genre: "remakes" },
+    { id: "r079", title: 'Wicked', genre: "world" },
+    { id: "r080", title: 'Mulan (2020)', genre: "remakes" }
   ];
 
   var PACKS = [
@@ -362,26 +369,30 @@
     { id: "returns", title: "Returns", locked: false, categories: RETURNS_CATEGORIES, movies: RETURNS_MOVIES }
   ];
 
-  function packOn(on, id) {
-    if (id === "base") return true;
-    if (!on) return false;
-    if (Object.prototype.toString.call(on) === "[object Array]") {
-      for (var a = 0; a < on.length; a++) if (on[a] === id) return true;
-      return false;
-    }
-    return !!on[id];
+  function modeOf(on, mode) {
+    if (mode === "returns" || mode === "mega") return mode;
+    if (on && (on.mode === "returns" || on.mode === "mega")) return on.mode;
+    return "base";
   }
 
-  function activePacks(on) {
+  function packOn(on, id, mode) {
+    var m = modeOf(on, mode);
+    if (m === "returns") return id === "returns";
+    if (m === "mega") return id === "base" || id === "returns";
+    if (id === "base") return true;
+    return false;
+  }
+
+  function activePacks(on, mode) {
     var out = [];
-    for (var i = 0; i < PACKS.length; i++) if (packOn(on, PACKS[i].id)) out.push(PACKS[i]);
+    for (var i = 0; i < PACKS.length; i++) if (packOn(on, PACKS[i].id, mode)) out.push(PACKS[i]);
     return out;
   }
 
-  function mergeList(on, key) {
+  function mergeList(on, key, mode) {
     var seen = {};
     var out = [];
-    var packs = activePacks(on);
+    var packs = activePacks(on, mode);
     for (var i = 0; i < packs.length; i++) {
       var list = packs[i][key] || [];
       for (var j = 0; j < list.length; j++) {
@@ -395,19 +406,40 @@
     return out;
   }
 
-  function categoriesFor(on) { return mergeList(on, "categories"); }
-  function moviesFor(on) { return mergeList(on, "movies"); }
+  function categoriesFor(on, mode) { return mergeList(on, "categories", mode); }
+  function moviesFor(on, mode) { return mergeList(on, "movies", mode); }
+
+  function genresFor(mode) {
+    if (mode === "returns") return RETURNS_GENRES;
+    if (mode === "mega") return GENRES;
+    return BASE_GENRES;
+  }
+
+  function ticketsNeeded(mode) { return mode === "returns" ? 2 : 1; }
+
+  function modeLabel(mode) {
+    if (mode === "returns") return "Returns  ·  2 of each of 4 genres";
+    if (mode === "mega") return "Mega game  ·  1 of each of 12 genres";
+    return "Base  ·  1 of each of 8 genres";
+  }
 
   root.BB_PACK = {
     genres: GENRES,
+    baseGenres: BASE_GENRES,
+    returnsGenres: RETURNS_GENRES,
     packs: PACKS,
     categories: CATEGORIES,
     movies: MOVIES,
+    returnsMovies: RETURNS_MOVIES,
     byId: byId,
     genreOf: genreOf,
     shuffle: shuffle,
+    modeOf: modeOf,
     activePacks: activePacks,
     categoriesFor: categoriesFor,
-    moviesFor: moviesFor
+    moviesFor: moviesFor,
+    genresFor: genresFor,
+    ticketsNeeded: ticketsNeeded,
+    modeLabel: modeLabel
   };
 })(typeof window !== "undefined" ? window : this);

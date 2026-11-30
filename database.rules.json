@@ -372,6 +372,9 @@
           "round": {
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 200"
           },
+          "mode": {
+            ".validate": "newData.isString() && newData.val().matches(/^(base|returns|mega)$/) && newData.parent().parent().child('hostId').val() === auth.uid"
+          },
           "packs": {
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid",
             "base": {
@@ -583,7 +586,7 @@
               ".validate": "newData.isString() && newData.val().matches(/^(gold|blue)$/)"
             },
             "genre": {
-              ".validate": "newData.isString() && newData.val().matches(/^(family|animation|horror|scifi|action|drama|comedy|classics)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(family|animation|horror|scifi|action|drama|comedy|classics|heart|world|notkids|remakes)$/)"
             },
             "takeId": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"

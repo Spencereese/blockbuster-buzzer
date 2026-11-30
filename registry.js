@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.15.0",
+  version: "2.16.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -277,12 +277,12 @@ window.HUB = {
         summary: [
           "On the TV, open Game Night's tv.html. It opens a room with a code and a QR code. In the lobby, pick Blockbuster.",
           "Everyone joins and taps Gold or Blue. You need at least two people on each team. The first phone in hosts, and the host plays too.",
-          "The host can turn on the Returns pack for extra categories and newer movies.",
+          "The host can turn on Returns in the lobby and pick Returns or Mega game. Returns uses 4 genres (Heart Warmers, From Another World, Not for Kids, Remakes & Reboots); first to 2 movies in each wins. Mega game uses all 12 genres; first to 1 of each wins. Returns off is the original 8-genre game.",
           "Head-to-head: the TV shows a category. Two players shout titles and buzz. Each buzz gives the other player 15 seconds. Last valid title wins. Anyone can challenge. No sequels of a title already named. If nobody buzzes, the host skips the category.",
           "The winner draws 4 movies, keeps 2, and gives 2 to the other team. The loser draws 2, keeps 1, and gives 1 to the winner's team.",
           "Each team assigns its 3 movies to One Word, Quote It, and Act It. The winning team has 30 seconds. The clue-giver taps Got it when someone guesses. Finish early and you can steal leftovers. Then the other team gets 30 seconds.",
           "After both turns, a team with three movies in one genre can trade them for one of the other team's movies, once per team.",
-          "The first team to collect all eight genres wins as soon as they get the eighth."
+          "The first team to fill the ticket rack for the chosen game wins as soon as they do: 1 of each of 8 genres in the base game, 2 of each of 4 in Returns, or 1 of each of 12 in Mega game."
         ]
       }
     },
