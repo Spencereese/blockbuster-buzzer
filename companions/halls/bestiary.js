@@ -202,7 +202,8 @@
       trick: "A gentle first keeper. Watch the Next move line: on a Thorns turn, strikers get pricked, so Guard or Cheer instead.",
       pat: [["swipe", "sweep", "swipe", "thorns"], ["thorns", "charge", "swipe", "sweep"]],
       ph: [{ at: 0.5, heal: 0.1, text: "Old Burr regrows its hedge and heals!" }],
-      say: { intro: ["Hm? Visitors. Wipe your paws.", "I have stood here four hundred years. I can wait for you.", "Knock first. Then I knock back."],
+      say: { aim: ["#! That one went right through my hedge.", "Ow! #, I will remember your face.", "#, was that really necessary?"], block: ["You all held together. Like roots. Annoying."], secret: ["Who told you about that spot?!"],
+        intro: ["Hm? Visitors. Wipe your paws.", "I have stood here four hundred years. I can wait for you.", "Knock first. Then I knock back."],
         hit: ["Ow. Rude.", "That tickled my bark.", "Hm. You have been practicing."], ko: ["Rest now, little one.", "Take a nap, @."],
         combo: ["All of you at once?! Manners!", "That was... a lot of you."], duo: ["Two of you working together? Sneaky."],
         phase: ["Hedges grow back. Mine grow back angry."], low: ["My leaves... are falling...", "Fine, FINE, you are strong."],
@@ -213,7 +214,8 @@
       trick: "Tides: high tide every other turn makes its hits 30% stronger.",
       pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "ward", "hex", "charge", "swipe", "mend"]],
       ph: [{ at: 0.5, tide: 1, text: "The tide rushes in and stays high!" }],
-      say: { intro: ["Shoes off. Floor's wet. Always.", "Welcome to Spray House. You will get splashed."],
+      say: { aim: ["#! You splashed ME?", "Nice shot, #. Now I need a towel.", "#, you are banned from this pool."], block: ["A wall of you? My wave just... stopped."], secret: ["Hey! That is my ticklish side!"],
+        intro: ["Shoes off. Floor's wet. Always.", "Welcome to Spray House. You will get splashed."],
         hit: ["Hey! I just mopped!", "Ugh, cold water down my back."], ko: ["Slipped! Mind the puddles, @."],
         combo: ["A whole wave of you!"], duo: ["Oh, that's a nice pairing. Annoying, but nice."],
         phase: ["HIGH TIDE! Everybody swim!"], low: ["I'm... leaking..."],
@@ -224,7 +226,8 @@
       trick: "Dazzle: dazzled creatures may miss. When the lamps blaze, Guard together.",
       pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "ward", "sweep", "charge", "swipe"]],
       ph: [{ at: 0.5, pw: 1, text: "Every lamp in the loft blazes at once!" }],
-      say: { intro: ["Look into the light. No, really, look.", "Every lamp here is a little bit judgmental."],
+      say: { aim: ["#! My wick! You singed my wick!", "Bright idea, #. Too bright.", "#, I am dimming you on purpose now."], block: ["You stood together and my glare bounced off."], secret: ["Somebody squealed. I bet it was the quiet one."],
+        intro: ["Look into the light. No, really, look.", "Every lamp here is a little bit judgmental."],
         hit: ["You smudged my glass!", "My wick! My beautiful wick!"], ko: ["Lights out for @."],
         combo: ["Too bright! Too many!"], duo: ["You two shine nicely together."],
         phase: ["ALL LAMPS: BLAZE!"], low: ["Flicker... flicker..."],
@@ -235,7 +238,8 @@
       trick: "Burn: burned creatures lose HP each turn. Stoked, it charges huge blasts.",
       pat: [["hex", "swipe", "sweep", "charge"], ["charge", "ward", "hex", "sweep", "swipe"]],
       ph: [{ at: 0.5, pw: 2, text: "The Kilnkeeper stokes the fire! Its power rises." }],
-      say: { intro: ["Ah, fresh clay. Let's fire you up.", "It's toasty in here. Toasty for ME."],
+      say: { aim: ["#, that cracked my glaze!", "Hot hit, #. Hotter than me? Never.", "#! I was cooling down, you know."], block: ["Shoulder to shoulder? The heat slid right off."], secret: ["Gah! How did you know where I crack?"],
+        intro: ["Ah, fresh clay. Let's fire you up.", "It's toasty in here. Toasty for ME."],
         hit: ["You cracked my pot!", "Hot hot hot! That one stung."], ko: ["@ is well done."],
         combo: ["A full team firing at once! Proper kiln work."], duo: ["Steam! Who taught you that?"],
         phase: ["STOKE THE FIRE!"], low: ["My embers are going grey..."],
@@ -246,7 +250,8 @@
       trick: "Hush: she drains your spirit and silences moves. Later she changes type each turn.",
       pat: [["drain", "hex", "swipe", "sweep"], ["drain", "ward", "swipe", "charge", "sweep", "hex"]],
       ph: [{ at: 0.5, shift: 1, text: "The Hushmother flickers between shapes!" }],
-      say: { intro: ["Shh. The stair is sleeping.", "Hush now. Every step down is a little quieter."],
+      say: { aim: ["#. Shh. That was loud.", "#, you woke the stair.", "A hit like that, #, echoes for days."], block: ["Together you are... very hard to hush."], secret: ["...someone has been whispering about me."],
+        intro: ["Shh. The stair is sleeping.", "Hush now. Every step down is a little quieter."],
         hit: ["Too loud.", "That echoes."], ko: ["Sleep, @. Shh."],
         combo: ["So much noise from so many."], duo: ["A duet. How... loud."],
         phase: ["I am many shapes. Guess which."], low: ["The quiet is breaking..."],
@@ -258,7 +263,8 @@
       pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "ward", "swipe", "charge", "drain"], ["charge", "ward", "sweep", "thorns", "swipe", "mend"]],
       ph: [{ at: 0.66, typ: "brine", heal: 0.1, text: "The Wildheart turns to the tide!" },
         { at: 0.33, typ: "bramble", pw: 1, text: "The Wildheart takes root for its last stand!" }],
-      say: { intro: ["Every wild thing you caught came from me. Show me what you made of them.", "So. You climbed all the way up. Let's see your whole crew."],
+      say: { aim: ["#! Good. Show me more of that!", "There it is, #. That is the spark I wanted.", "#, you hit like a whole hall."], block: ["Yes! Stand together! That is the point of all of this!"], secret: ["You found my soft spot. I am almost proud."],
+        intro: ["Every wild thing you caught came from me. Show me what you made of them.", "So. You climbed all the way up. Let's see your whole crew."],
         hit: ["Ha! Again!", "Now THAT is a wild hit."], ko: ["@ fought well. Rest."],
         combo: ["THE WHOLE ROOM! Yes!"], duo: ["Partners! That's what the wild is for."],
         phase: ["The tide is mine too!", "Roots! Deep roots! Last stand!"], low: ["You are... wilder than me..."],
@@ -371,6 +377,12 @@
     return wan[((week % wan.length) + wan.length) % wan.length];
   }
 
+  /* v5: knocked-out trainers become Spirits and play a quick tap game each turn. */
+  var SPIRIT = { name: "Spirit Sparks", text: "Your creatures are resting, so you're a Spirit now. Tap the sparks as they appear: good taps chip the keeper and build a heart." };
+  /* v5: the ~6 minute First Trail for new rooms and new players. */
+  var FIRST = { name: "First Trail", text: "A 6-minute first game: one catch round, one Camp Game, one gentle keeper." };
+  /* v5: the hint words the TV drops when nobody uses the keeper's secret. */
+  var SECRET_HINT = { ember: "something warm", brine: "something wet", bramble: "something leafy", glimmer: "something bright", gloam: "something shadowy" };
   var DIFFS = {
     cozy: { id: "cozy", name: "Cozy", hp: 0.75, pw: 0.8, catchBonus: 0.08, shimmer: 18 },
     standard: { id: "standard", name: "Standard", hp: 1, pw: 1.1, catchBonus: 0, shimmer: 14 },
@@ -432,6 +444,9 @@
     NODES: NODES,
     EVENTS: EVENTS,
     DIFFS: DIFFS,
+    SPIRIT: SPIRIT,
+    FIRST: FIRST,
+    SECRET_HINT: SECRET_HINT,
     COLORS: COLORS,
     MODS: MODS,
     ROLES: ROLES,

@@ -39,20 +39,27 @@
   var DUR = {
     toss: 15000, sight: 16000, result: 3200, results: 4600, vote: 15000, node: 5000, shop: 20000,
     event: 15000, outcome: 5500, intro: 4200, pick: 25000, clash: 4600,
-    hallwin: 6500, open: 4000, openFirst: 14000, camp: 16000, campres: 5500
+    hallwin: 6500, open: 4000, openFirst: 14000, camp: 16000, campres: 5500, reveal: 2600
   };
   var FAST = {
     toss: 6000, sight: 6000, result: 900, results: 1800, vote: 5000, node: 900, shop: 5000,
     event: 5000, outcome: 900, intro: 900, pick: 6000, clash: 1100,
-    hallwin: 1100, open: 900, openFirst: 900, camp: 6000, campres: 900
+    hallwin: 1100, open: 900, openFirst: 900, camp: 6000, campres: 900, reveal: 500
   };
   var STAGES = ["lobby", "open", "catch", "result", "map", "node", "shop", "event", "camp", "intro", "battle", "clash", "hallwin", "victory", "defeat"];
   /* The database only knows the v3 stage names; the host mirrors new ones. */
   var MIRROR = { camp: "node" };
   function mirrorStage(st) { return MIRROR[st] || st; }
-  var ACTS = ["strike", "sig", "bloom", "guard", "cheer", "item"];
+  var ACTS = ["strike", "sig", "bloom", "guard", "cheer", "item", "spirit"];
   var GAMES = ["meter", "rhythm", "aim"];
 
+  /* Everyone's toss meter runs from the round start plus a per-player phase,
+     so the TV can draw the same meter without any extra writes. */
+  function meterPhase(uid) {
+    var h = 0;
+    for (var i = 0; i < (uid || "").length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+    return h % 2600;
+  }
   function dur(ctx, k) { return (ctx && ctx.fast ? FAST : DUR)[k] || 3000; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function mulberry(seed) {
@@ -275,7 +282,7 @@
     cfg = cfg || {};
     var d = W.DIFFS && W.DIFFS[cfg.d] ? cfg.d : "standard";
     var l = cfg.l === 4 ? 4 : 6;
-    return { d: d, l: l, m: cfg.m === "daily" ? "daily" : "free" };
+    return { d: d, l: l, m: cfg.m === "daily" ? "daily" : cfg.m === "first" ? "first" : "free" };
   }
   /* The daily trail: same seed and modifier for everyone on a given day
      (America/Chicago-ish, a fixed UTC-6 so every device agrees). */
@@ -294,6 +301,8 @@
     return h >>> 0;
   }
   function buildMap(S, r) {
+    /* First Trail: no route at all, just one gentle keeper after camp. */
+    if (S.cfg.m === "first") return { f: 0, fl: [{ h: 1 }] };
     var halls = W.hallsFor(S.cfg.l);
     var fl = [];
     var kinds = ["patch", "grove", "trader", "event"];
@@ -346,7 +355,7 @@
     var day = cfg.m === "daily" ? dayKey(ctx.now) : "";
     var seed = (day ? hashStr("wild-halls-" + day) : ctx.seed != null ? ctx.seed : Math.floor(Math.random() * 2000000000)) >>> 0;
     var S = {
-      v: 4, stage: "open", a: (old.a || 0) + 1, seed: seed, t0: ctx.now, cfg: cfg, day: day,
+      v: 5, stage: "open", a: (old.a || 0) + 1, seed: seed, t0: ctx.now, cfg: cfg, day: day,
       order: [], P: {}, dex: old.dex || {}, runs: (old.runs || 0) + 1, log: [], spirit: 0, win: 0,
       turns: 0, combos: 0, duos: 0, bonds: {}, fame: (old.fame || []).slice(-8), ach: old.ach || {},
       endsAt: ctx.now + dur(ctx, old.runs ? "open" : "openFirst")
@@ -364,7 +373,7 @@
     S.stage = "open";
     var r = rngFor(S, 3);
     S.map = buildMap(S, r);
-    S.goals = pickGoals(S, ctx);
+    S.goals = cfg.m === "first" ? [] : pickGoals(S, ctx);
     return S;
   }
   function pickGoals(S, ctx) {
@@ -471,6 +480,7 @@
     if (!S.cr || S.cr.left <= 0 || !pres.length) return afterCatches(S, ctx);
     S.a++;
     S.stage = "catch";
+    S.tc = ctx.now;
     S.turn = "";
     S.wild = null;
     S.res = null;
@@ -594,7 +604,10 @@
     });
     S.res = res;
     S.stage = "result";
-    S.endsAt = ctx.now + dur(ctx, ids.length > 1 ? "results" : "result");
+    S.rt = ctx.now;
+    /* Slow-motion "will it hold?" reveal when anyone tossed at a rare. */
+    S.slow = ids.some(function (uid) { return res[uid].q > 0 && ((creature(res[uid].id) || {}).rarity >= 2 || res[uid].sh); }) ? 1 : 0;
+    S.endsAt = ctx.now + dur(ctx, ids.length > 1 ? "results" : "result") + (S.slow ? dur(ctx, "reveal") : 0);
     return S;
   }
   function resolveSighting(S, ctx, r, forced) {
@@ -641,7 +654,9 @@
     }
     S.sres = o;
     S.stage = "result";
-    S.endsAt = ctx.now + dur(ctx, "results");
+    S.rt = ctx.now;
+    S.slow = o.q > 0 || o.ok ? 1 : 0;
+    S.endsAt = ctx.now + dur(ctx, "results") + (S.slow ? dur(ctx, "reveal") : 0);
     return S;
   }
   function afterCatches(S, ctx) {
@@ -656,6 +671,7 @@
     if (why === "open") {
       var r = rngFor(S, 31);
       Object.keys(S.P).forEach(function (uid) { if (!S.P[uid].team.length) loan(S, uid, r); });
+      if (S.cfg.m === "first") return startCamp(S, ctx);
       return enterFloor(S, ctx);
     }
     if (why === "victory") {
@@ -680,7 +696,7 @@
     return best;
   }
   function midHall(S) { return S.cfg.l === 4 ? 2 : 3; }
-  function campDue(S) { return S.cfg.l === 4 ? S.win === 1 : S.win === 2 || S.win === 4; }
+  function campDue(S) { if (S.cfg.m === "first") return false; return S.cfg.l === 4 ? S.win === 1 : S.win === 2 || S.win === 4; }
   function afterHall(S, ctx) {
     S.hw = null;
     S.map.f++;
@@ -960,14 +976,29 @@
     var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1) * (np > 1 ? G.pw : 1) * (S.mod === "bold" ? 1.2 : 1) * (S.mod === "kind" ? 0.9 : 1));
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
+    /* First Trail: a short, friendly keeper so a first game lands in ~6 minutes. */
+    if (S.cfg.m === "first") { pw = Math.min(pw, 4); hp = Math.round(hp * 0.7); }
     S.boss = { n: n, id: hall.id, name: hall.keeper, typ: hall.typ, hp: hp, mx: hp, pw: pw, ph: 0, fx: {}, chg: 0, tn: 0, tide: 0, np: np };
     S.boss.say = say(S, "intro");
+    S.sec = pickSecret(S, ctx, pres, rngFor(S, 57 + n));
     S.spirit = 0;
     S.clash = null;
     S.a++;
     S.stage = "intro";
     S.endsAt = ctx.now + dur(ctx, "intro");
     return S;
+  }
+  /* Secret weak spot: one random player learns which type hurts this keeper
+     extra. Only that player's phone shows it, so they have to say it out loud.
+     The type is always one the room actually has. */
+  function pickSecret(S, ctx, pres, r) {
+    var holders = pres.filter(function (uid) { return S.P[uid] && S.P[uid].team.length; });
+    if (!holders.length) return null;
+    var have = {};
+    holders.forEach(function (uid) { S.P[uid].team.forEach(function (c) { var i = creature(c.id); if (i) have[i.typ] = 1; }); });
+    var types = W.TYPE_ORDER.filter(function (t) { return have[t]; });
+    if (!types.length) return null;
+    return { u: pick(r, holders), t: pick(r, types), hit: 0 };
   }
   function targetFor(S, ctx, r) {
     var pres = presentIds(S, ctx).filter(function (uid) { return living(S.P[uid].team).length > 0; });
@@ -979,8 +1010,12 @@
     var r = rngFor(S, 61);
     var pat = hall.pat[Math.min(b.ph, hall.pat.length - 1)];
     var k;
+    var teamUp = livingPlayers(S, ctx);
     if (b.chg) k = "blast";
-    else {
+    else if (teamUp >= 2 && b.tn >= 2 && b.tn % 4 === 2 && !(b.fx.stun > 0)) {
+      /* Team moves: telegraphed, and only answered when 2+ players pick the same action. */
+      k = b.n === 1 || Math.floor(b.tn / 4) % 2 === 0 ? "stampede" : "shell";
+    } else {
       k = pat[b.tn % pat.length];
       if (r() < 0.22) k = pick(r, pat);
       if (k === "mend" && b.hp > b.mx * 0.7) k = "sweep";
@@ -1005,11 +1040,16 @@
     else if (k === "mend") it.n = Math.round(b.mx * 0.12);
     else if (k === "drain") it.n = Math.max(1, Math.round(pw * 0.7 * m));
     else if (k === "ward") it.n = Math.max(1, Math.round(pw * 0.5 * m));
+    else if (k === "stampede") { it.n = Math.round(pw * 1.5 * m); it.need = 2; it.act = "guard"; }
+    else if (k === "shell") { it.n = Math.max(1, Math.round(pw * 0.5 * m)); it.need = 2; it.act = "strike"; }
     if (hall.id === "hollow-stair" && b.ph >= 1) {
       var tri = ["ember", "brine", "bramble"];
       it.nt = tri[(tri.indexOf(b.typ) + 1) % 3];
     }
     b.intent = it;
+  }
+  function livingPlayers(S, ctx) {
+    return presentIds(S, ctx).filter(function (uid) { return living(S.P[uid].team).length > 0; }).length;
   }
   function beginTurn(S, ctx) {
     var b = S.boss;
@@ -1056,9 +1096,13 @@
         if (!(p.team[s] && p.team[s].hp > 0)) s = live.length ? bestSlot(p.team, b.typ) : -1;
       }
       if (s < 0) {
-        acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1 });
+        /* Spirits: knocked-out trainers play a tap game; q is their score. */
+        var sq = inp && inp.v === "spirit" && typeof inp.q === "number" ? clamp(Math.round(inp.q), 0, 100) : -1;
+        if (sq >= 0 && ctx.force && typeof ctx.force.spirit === "number") sq = ctx.force.spirit;
+        acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1, q: sq });
         return;
       }
+      if (act === "spirit") act = "strike";
       var c = p.team[s];
       if (c.fx && c.fx.snare > 0 && act !== "item") {
         acts.push({ uid: uid, p: p, act: "snared", c: c, s: s });
@@ -1097,6 +1141,20 @@
       if (attacking(a)) { attackN++; strikeTypes[a.info.typ] = (strikeTypes[a.info.typ] || 0) + 1; }
     });
     var thorns = b.intent && b.intent.k === "thorns";
+    /* Team moves: count players who answered with the asked-for action. */
+    var team = b.intent && b.intent.need && !(b.fx.stun > 0) ? { k: b.intent.k, need: b.intent.need, got: 0, ok: 0 } : null;
+    if (team) {
+      acts.forEach(function (a) {
+        if (team.k === "stampede" && a.c && guarding(a)) team.got++;
+        if (team.k === "shell" && attacking(a)) team.got++;
+      });
+      team.ok = team.got >= team.need ? 1 : 0;
+    }
+    var shellMul = 1;
+    if (team && team.k === "shell") {
+      if (team.ok) { shellMul = 1.3; lines.push({ t: "team", txt: "SHELL CRACKED! " + team.got + " of you struck together. +30% damage!" }); }
+      else { shellMul = 0.4; if (attackN) lines.push({ t: "team", txt: "The shell holds. It needed 2 strikers at once." }); }
+    }
     /* Ward: the keeper braces. Strikes of 2+ different types crack it. */
     var ward = b.intent && b.intent.k === "ward" && !(b.fx.stun > 0);
     var wardMul = 1;
@@ -1108,12 +1166,24 @@
     var total = 0;
     var spiritMul = 1 + 0.1 * (S.spirit || 0);
     var comboShown = {};
+    var secFirst = null;
+    var downPw = function (p) { var m = 0; p.team.forEach(function (t) { if ((t.pw || 0) > m) m = t.pw; }); return m || 3; };
     acts.forEach(function (a) {
       var p = a.p;
       if (a.act === "snared") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is snared and can't move." }); return; }
       if (a.trainer) {
         p.st.cheer++;
         p.hrt = (p.hrt || 0) + 1;
+        /* A good spark round chips the keeper (always less than a real strike)
+           and a great one lifts team spirit. */
+        if (a.q >= 35) {
+          var chip = Math.max(1, Math.round(downPw(p) * 0.45 * a.q / 100 * (wardMul < 1 ? 0.5 : 1)));
+          total += chip;
+          p.st.spk = (p.st.spk || 0) + chip;
+          hits.push({ u: a.uid, d: chip, spk: 1 });
+          if (a.q >= 85 && S.spirit < 6) S.spirit++;
+          lines.push({ t: "spark", u: a.uid, txt: p.n + "'s spirit sparks zap " + b.name + " for " + chip + (a.q >= 85 ? " and lift team spirit!" : "!") });
+        }
         if (p.hrt >= 2) {
           var pickC = null;
           p.team.forEach(function (t) { if (t.hp <= 0 && (!pickC || score(t) > score(pickC))) pickC = t; });
@@ -1180,13 +1250,20 @@
       var combo = strikeTypes[info.typ] >= 2 ? 1.2 : 1;
       var crit = r() < 0.04 + (c.sp || 1) * 0.025 + (a.role === "swift" ? 0.05 : 0);
       var soak = b.fx.soak > 0 ? 1.25 : 1;
-      var wm = kind === "pierce" ? Math.max(wardMul, 0.7) : wardMul;
+      var wm = (kind === "pierce" ? Math.max(wardMul, 0.7) : wardMul) * (kind === "pierce" && shellMul < 1 ? 0.7 : shellMul);
+      var secHit = S.sec && S.sec.t === info.typ;
+      if (secHit) wm *= 1.5;
       var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * (a.role === "bruiser" ? 1.15 : 1)));
       total += dmg;
       a.dmg = dmg;
       p.st.dmg += dmg;
       c.dealt = (c.dealt || 0) + dmg;
-      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: tm > 1 ? 1 : tm < 1 ? -1 : 0 });
+      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: tm > 1 ? 1 : tm < 1 ? -1 : 0, sec: secHit ? 1 : 0 });
+      if (secHit && !S.sec.hit) {
+        S.sec.hit = 1;
+        secFirst = a;
+        lines.push({ t: "secret", u: a.uid, txt: "WEAK SPOT! " + W.TYPES[info.typ].name + " hits " + b.name + "'s secret weakness. " + S.P[S.sec.u].n + " called it!" });
+      }
       var txt = p.n + "'s " + label(c) + (name ? " uses " + name + "! " : " strikes. ") + dmg + " damage" +
         (tm > 1 ? ", super strong" : tm < 1 ? ", resisted" : "") + (crit ? ", critical!" : "") + ".";
       if (combo > 1 && !comboShown[info.typ]) { comboShown[info.typ] = 1; lines.push({ t: "combo", txt: W.TYPES[info.typ].name + " combo! Same-type strikes hit harder." }); }
@@ -1303,6 +1380,9 @@
       } else if (it.k === "charge") {
         b.chg = 1;
         lines.push({ t: "charge", txt: b.name + " gathers power. Guard together next turn!" });
+      } else if (team && team.k === "stampede" && team.ok) {
+        b.fx.stun = 1;
+        lines.push({ t: "team", txt: "TEAM BLOCK! " + team.got + " guards stop the stampede cold. " + b.name + " is dizzy and loses its next turn!" });
       } else if (it.k === "mend") {
         b.hp = Math.min(b.mx, b.hp + it.n);
         lines.push({ t: "boss", txt: b.name + " heals " + it.n + "." });
@@ -1349,7 +1429,7 @@
             lines.push({ t: "boss", txt: b.name + " drains the team's spirit." });
           }
           targets.forEach(function (a) { hurt(a, it.n); });
-          if (targets.length) lines.push({ t: "boss", txt: b.name + (it.k === "blast" ? " unleashes a huge blast" : it.k === "thorns" ? " lashes out with thorns" : it.k === "drain" ? " drains everyone" : it.k === "ward" ? " pushes out from behind its ward" : " sweeps the team") + " (" + it.n + " each" + (wall ? ", blocked by the wall" : "") + ")." });
+          if (targets.length) lines.push({ t: "boss", txt: b.name + (it.k === "blast" ? " unleashes a huge blast" : it.k === "thorns" ? " lashes out with thorns" : it.k === "drain" ? " drains everyone" : it.k === "ward" ? " pushes out from behind its ward" : it.k === "stampede" ? " stampedes over everyone. It needed 2 guards" : it.k === "shell" ? " rolls its shell into the team" : " sweeps the team") + " (" + it.n + " each" + (wall ? ", blocked by the wall" : "") + ")." });
           if (it.k === "blast") b.chg = 0;
         }
       }
@@ -1375,10 +1455,15 @@
     b.tn++;
     S.turns = (S.turns || 0) + 1;
     var koWho = koFirst ? koFirst.w : "", koName = koFirst ? koFirst.c : "";
-    var sayK = b.hp <= 0 ? "lose" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
-      koWho ? "ko" : b.hp < b.mx * 0.25 ? "low" : total > 0 ? "hit" : "";
+    var top = null;
+    hits.forEach(function (h) { if (h.u && h.d && (!top || h.d > top.d)) top = { u: h.u, d: h.d }; });
+    var teamOk = team && team.ok;
+    var sayK = b.hp <= 0 ? "lose" : secFirst ? "secret" : teamOk ? "block" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
+      koWho ? "ko" : b.hp < b.mx * 0.25 ? "low" : top ? "aim" : total > 0 ? "hit" : "";
+    if (sayK === "aim") { koWho = S.P[top.u].n; }
     S.clash = { lines: lines.slice(0, 14), dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,
-      say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid };
+      say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid,
+      top: top, sk: sayK, team: team, sec: secFirst ? secFirst.uid : "" };
     S.stage = "clash";
     S.endsAt = ctx.now + dur(ctx, "clash") + Math.min(3000, Math.max(0, lines.length - 4) * 350) * (ctx.fast ? 0 : 1);
     return S;
@@ -1432,7 +1517,8 @@
     S.a++;
     S.recap = recap(S);
     if (how === "defeat" && S.boss) S.recap.say = say(S, "win");
-    if (how === "victory") {
+    if (S.cfg.m === "first") S.recap.first = 1;
+    if (how === "victory" && S.cfg.m !== "first") {
       S.fame = (S.fame || []).concat([{
         at: ctx.now, day: S.day || "", d: S.cfg.d, l: S.cfg.l, mod: S.mod || "", turns: S.turns || 0,
         names: S.order.filter(function (u) { return S.P[u]; }).map(function (u) { return S.P[u].n; }).slice(0, 6),
@@ -1462,6 +1548,7 @@
     best("cat", "Charm Ace", "# creatures caught");
     best("as", "Wingmate", "# sighting assists");
     best("cov", "Bodyguard", "# times covering a teammate");
+    best("spk", "Brightest Spirit", "# spark damage as a Spirit");
     var bestPair = "", bestN = 0;
     Object.keys(S.bonds || {}).forEach(function (k) { if (S.bonds[k] > bestN) { bestN = S.bonds[k]; bestPair = k; } });
     if (bestPair) {
@@ -1496,7 +1583,7 @@
     if (st === "open") {
       if (timeUp) {
         var np0 = presentIds(S, ctx).length;
-        next = startRound(S, ctx, "open", "", 2 + (S.mod === "swarm" ? 1 : 0) + (np0 <= 2 ? 1 : 0), "swarm");
+        next = startRound(S, ctx, "open", "", S.cfg.m === "first" ? 1 : 2 + (S.mod === "swarm" ? 1 : 0) + (np0 <= 2 ? 1 : 0), "swarm");
       }
     } else if (st === "catch") {
       var presC = presentIds(S, ctx);
@@ -1562,6 +1649,7 @@
     STATUS_NAME: STATUS_NAME,
     DUR: DUR,
     FAST: FAST,
-    mulberry: mulberry
+    mulberry: mulberry,
+    meterPhase: meterPhase
   };
 })(this);
