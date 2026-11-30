@@ -3,7 +3,7 @@
     "rooms": {
       "$code": {
         ".read": "auth != null && $code.matches(/^[A-Z]{4}$/)",
-        ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)",
+        ".write": "auth != null && $code.matches(/^[A-Z]{4}$/) && (!data.exists() || data.child('hostId').val() === auth.uid || data.child('tvId').val() === auth.uid || (data.child('createdAt').isNumber() && data.child('createdAt').val() < now - 43200000) || (newData.exists() && (newData.child('hostId').val() === data.child('hostId').val() || newData.child('hostId').val() === auth.uid) && newData.child('tvId').val() === data.child('tvId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && (newData.child('game').val() === data.child('game').val() || !data.child('game').exists()) && (!data.child('hostId').exists() || !data.child('players').child(data.child('hostId').val()).exists() || newData.child('players').child(data.child('hostId').val()).exists())))",
         "players": {
           "$uid": {
             "score": {
