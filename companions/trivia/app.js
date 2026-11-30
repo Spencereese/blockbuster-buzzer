@@ -114,7 +114,9 @@ const els = {};
   "h-pad", "h-choices", "h-type", "h-type-input", "h-lock-note", "h-wager", "h-wager-range", "h-wager-num", "h-wager-max",
   "p-party", "p-vote", "p-fib", "p-fib-input", "p-party-note", "h-party", "h-vote", "h-fib", "h-fib-input", "h-party-note",
   "pack-label", "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
-  "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote"
+  "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote",
+  "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
+  "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -160,6 +162,10 @@ let avPref = (() => {
   return AVATARS.length ? pick[0] % AVATARS.length : 0;
 })();
 let lastReact = 0;
+/* Host phone UI state (not synced): folded panels + score fixing. */
+let timerOpen = false;
+let moreOpen = false;
+let adjustScores = false;
 const CATS = Array.isArray(window.TRIVIA_CATEGORIES) ? window.TRIVIA_CATEGORIES : [];
 const CAT_IDS = CATS.map((c) => c.id);
 function catInfo(id) { return CATS.find((c) => c.id === id) || null; }
@@ -409,7 +415,7 @@ function showRole() {
   role = next;
   if (role === "host") {
     setText(els["room-code"], code);
-    setText(els["tv-hint"], "You're hosting and playing. Pick the mode and pack, then tap Start here or on the TV.");
+    setText(els["tv-hint"], "You're hosting and playing.");
     els.setup.hidden = false;
     els.custom.hidden = true;
     showOnly("host");
@@ -1181,7 +1187,7 @@ function paintPad(prefix, t, stage) {
     setText(note, t.paused ? "Paused." : "Answers are closed.");
     return;
   }
-  setText(note, t.final ? "Final question. Answer on your phone." : "Answer on your phone. Faster right answers score more.");
+  setText(note, t.final ? "Final question" : "");
   if (t.choices) {
     const list = els[prefix + "-choices"];
     const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
@@ -1531,16 +1537,35 @@ function renderSetupControls() {
   setText(els["edit-prompts"], mine ? "My prompts (" + mine + ")" : "My prompts");
   els["wager-opt"].checked = wagerPref;
   setText(els["mode-note"], classicPref
-    ? "Classic: take turns. On your turn, pick one of 6 colored categories and answer out loud. A right answer wins that color's wedge. First to collect all 6 wins."
+    ? "Classic: take turns picking a category and answer out loud. Collect all 6 wedges to win."
     : modePref === "vote"
-    ? "The TV asks who is most likely to do something. Everyone votes on their phone, then the TV reveals the tally. +" + VOTE_PTS + " for voting with the room."
+    ? "Vote for who fits the prompt. +" + VOTE_PTS + " for voting with the room."
     : modePref === "fib"
-    ? "The TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. +" + TRUTH_PTS + " for finding the truth, +" + FOOL_PTS + " for every player your fake fools."
+    ? "Write a fake answer, then spot the truth. +" + TRUTH_PTS + " for the truth, +" + FOOL_PTS + " per player you fool."
     : (modePref === "answer"
-    ? "Everyone answers every question on their phone: pick from 4 choices (or type it for My questions). Right answers score 100, plus up to 50 for speed."
-    : "Everyone races to buzz in. The first buzz answers.") + (mixOn() ? " Your first right answer in each category earns its wedge." : ""));
+    ? "Everyone answers on their phone. Faster right answers score more."
+    : "First buzz answers.") + (mixOn() ? " First right answer in a category earns its wedge." : ""));
+  setText(els["settings-summary"], settingsSummary());
   const myQs = readCustom().length;
   setText(els["edit-custom"], myQs ? "My questions (" + myQs + ")" : "My questions");
+}
+
+function settingsSummary() {
+  if (classicPref) return "Classic · Category wheel";
+  const mode = { buzz: "Buzzer race", answer: "Answer on phone", vote: "Most likely to", fib: "Fib Hunt" }[modePref] || "Buzzer race";
+  if (isParty(modePref)) return mode;
+  const bits = [mode, findPack(packId).title, countPref ? countPref + " questions" : "All questions"];
+  if (wagerPref) bits.push("final wager");
+  if (mixOn() && wedgeWinPref) bits.push("wedge win");
+  return bits.join(" · ");
+}
+
+function openSettings(on) {
+  els.settings.hidden = !on;
+  els["settings-open"].setAttribute("aria-expanded", String(!!on));
+  document.body.classList.toggle("t-sheet-open", !!on);
+  if (on) els["settings-done"].focus();
+  else els["settings-open"].focus();
 }
 
 function renderCustom() {
@@ -1568,8 +1593,13 @@ function renderHost() {
   els["h-results"].hidden = true;
   els["h-party"].hidden = true;
   const setup = stage === "lobby" || stage === "over";
-  els["tv-hint"].hidden = !setup;
+  els["tv-hint"].hidden = stage !== "lobby";
+  els.host.classList.toggle("is-playing", !setup);
   if (setup) {
+    moreOpen = false;
+    if (stage === "lobby") adjustScores = false;
+    setText(els["final-fix"], adjustScores ? "Done fixing" : "Fix scores");
+    els["final-fix"].setAttribute("aria-pressed", String(adjustScores));
     els.play.hidden = true;
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
     els.final.hidden = stage !== "over";
@@ -1578,14 +1608,20 @@ function renderHost() {
       const win = t.mode === "wedges" ? wedgeWinner() : champ;
       setText(els["final-winner"], win ? win.name + " wins" : winnerLine(playerRows(true)));
     }
-    els["lobby-players"].innerHTML = scoresHtml(stage === "over" ? playerRows(true) : playerRows(false), stage === "over");
+    els["lobby-players"].innerHTML = stage === "over" ? scoresHtml(playerRows(true), true) : lobbyHtml(playerRows(false));
+    els["lobby-players"].classList.toggle("is-adjust", adjustScores);
+    els["lobby-players"].classList.toggle("t-chips", stage !== "over");
+    setText(els["lobby-label"], stage === "over" ? "Scores" : "Players · " + playerRows(false).length);
     setText(els.start, stage === "over" ? "Play again" : "Start game");
+    setText(els["settings-summary"], settingsSummary());
     paintCvote("h", t, stage);
     return;
   }
   els.setup.hidden = true;
   els.custom.hidden = true;
   els.play.hidden = false;
+  if (!els.settings.hidden) openSettings(false);
+  paintFolds(t, stage);
   if (t.mode === "wedges") {
     renderHostWedges(t, stage);
     return;
@@ -1605,15 +1641,15 @@ function renderHost() {
   const deck = readDeck();
   if (stage === "wager") {
     const locked = playerRows(false).filter((row) => (t.wlocked || {})[row.pid]).length;
-    setText(els["h-question"], "Final wager on the TV. " + locked + " of " + playerRows(false).length + " bets locked. Show the final question when everyone's in.");
+    setText(els["h-question"], "Final wager · " + locked + " of " + playerRows(false).length + " bets locked");
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "round") {
-    setText(els["h-question"], "The TV shows " + roundName + ". Show the question when everyone's set.");
+    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : roundName);
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "intro") {
-    setText(els["h-question"], "The TV says Get ready. Show the first question when everyone's set.");
+    setText(els["h-question"], "Get ready");
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else {
@@ -1621,13 +1657,13 @@ function renderHost() {
     const answer = deck && deck.items[n] ? deck.items[n].a : (t.answer || "");
     const first = buzzRows()[0];
     if (!hostSeesAnswer(t) && phone) {
-      setText(els["h-answer"], "Answer hidden until you lock in, since you're playing too.");
+      setText(els["h-answer"], "Answer hidden until you lock in");
       els["h-answer"].classList.add("is-hidden-note");
       els["h-answer"].hidden = false;
     } else if (!hostSeesAnswer(t)) {
       setText(els["h-answer"], first && first.pid === uid
-        ? "You buzzed first. Say your answer, then tap Right or Wrong. The TV shows the answer so everyone can check."
-        : "Answer hidden, since you're playing too. It shows here once someone else buzzes in, and then you sit this question out.");
+        ? "You're first: say it, then tap Right or Wrong"
+        : "Answer hidden until someone buzzes");
       els["h-answer"].classList.add("is-hidden-note");
       els["h-answer"].hidden = false;
     } else {
@@ -1640,7 +1676,6 @@ function renderHost() {
   const question = stage === "question";
   paintHostBuzz(t, stage, rows);
   paintPad("h", t, stage);
-  $("fair").hidden = !question;
   els["first-kicker"].hidden = !question;
   els["h-first"].hidden = !question;
   els["h-order"].hidden = !question || phone;
@@ -1671,7 +1706,47 @@ function renderHost() {
   paintHostResults(t, stage);
   paintRemote(t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
+  primaryButtons(!els.judge.hidden);
+  paintFolds(t, stage);
   paintClock();
+}
+
+/* One main button at a time: while the host still has their own move to make
+   (judge a buzz, lock a bet, type an answer or a fake), Next/Reveal step back. */
+function primaryButtons(judging) {
+  const own = ["h-wager", "h-type", "h-fib"].some((id) => !els[id].hidden && !els[id].closest("[hidden]"));
+  const back = judging || own;
+  [els.reveal, els.advance].forEach((btn) => {
+    btn.classList.toggle("btn-gold", !back);
+    btn.classList.toggle("btn-ghost", back);
+  });
+}
+
+/* Players in the lobby: names only (everyone is on 0). */
+function lobbyHtml(rows) {
+  if (!rows.length) return '<li class="score"><span class="who">Waiting for players.</span></li>';
+  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + esc(row.name) +
+    (room && row.pid === room.hostId ? ' <small class="t-host-tag">host</small>' : "") + "</span></li>").join("");
+}
+
+/* Slim host bar: the timer and the More panel fold away until asked for. */
+function paintFolds(t, stage) {
+  const question = stage === "question";
+  const party = isParty(t.mode);
+  const running = !!(t.timer && (t.timer.status === "run" || (t.timer.status === "pause" && t.timer.remainMs > 0)) && question);
+  const timerAllowed = question && !party;
+  els["timer-open"].hidden = !timerAllowed;
+  els["timer-open"].setAttribute("aria-expanded", String(timerOpen));
+  els["timer-open"].classList.toggle("is-on", timerOpen || running);
+  els.fair.hidden = !(timerAllowed && (timerOpen || running));
+  els.more.hidden = !moreOpen;
+  els["more-open"].setAttribute("aria-expanded", String(moreOpen));
+  els["more-open"].classList.toggle("is-on", moreOpen);
+  els["adjust-scores"].setAttribute("aria-pressed", String(adjustScores));
+  els["adjust-scores"].classList.toggle("is-on", adjustScores);
+  setText(els["adjust-scores"], adjustScores ? "Done fixing" : "Fix scores");
+  els["h-scores"].classList.toggle("is-adjust", adjustScores);
+  if (!moreOpen) els["end-confirm"].hidden = true;
 }
 
 /* After a phone reveal: everyone's answer with a right/wrong flip. */
@@ -1700,7 +1775,8 @@ function paintRemote(t, stage) {
   els.pause.classList.toggle("btn-gold", !!t.paused);
   els.pause.classList.toggle("btn-ghost", !t.paused);
   els.skip.hidden = !canSkip;
-  setText(els.skip, t.mode === "wedges" ? "Skip turn" : "Skip question");
+  setText(els.skip, "Skip");
+  els.skip.setAttribute("aria-label", t.mode === "wedges" ? "Skip turn" : "Skip question");
   els["wager-toggle"].hidden = t.mode === "wedges" || stage === "wager" || !!t.final;
   setText(els["wager-toggle"], "Final wager: " + (t.wager ? "On" : "Off"));
   els["wager-toggle"].setAttribute("aria-pressed", String(!!t.wager));
@@ -1717,12 +1793,15 @@ function paintHostBuzz(t, stage, rows) {
   els["h-buzz"].classList.toggle("is-locked", !open && !mineFirst);
   els["h-buzz"].classList.toggle("is-first", !!mineFirst);
   setText(els["h-buzz"], mineFirst ? "First!" : buzzing ? "Buzzing…" : open ? "Buzz" : "Locked");
-  let note = "You play too. Buzz when you know it.";
+  /* Sitting this one out (saw the answer): no point showing a dead buzzer. */
+  els["h-buzz"].hidden = !!(t.out || {})[uid] && !mineFirst;
+  let note = "";
   if (mineFirst) note = "You're first! Say your answer.";
   else if (t.paused) note = "Paused.";
-  else if ((t.out || {})[uid]) note = "You've seen the answer, so you sit this one out.";
+  else if ((t.out || {})[uid]) note = "You saw the answer, so you sit this one out.";
   else if (!t.open) note = "Buzzers are closed.";
   setText(els["h-me"], note);
+  els["h-me"].hidden = !note;
 }
 
 function turnName(t) {
@@ -1755,7 +1834,6 @@ function renderHostWedges(t, stage) {
     }
   }
   const question = stage === "question";
-  $("fair").hidden = !question;
   els["first-kicker"].hidden = !question;
   els["h-first"].hidden = !question;
   setText(els["first-kicker"], "Answering");
@@ -1769,6 +1847,8 @@ function renderHostWedges(t, stage) {
   setText(els.advance, wedgeWinner() ? "Final scores" : "Next turn");
   paintRemote(t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(false), true);
+  primaryButtons(false);
+  paintFolds(t, stage);
   paintClock();
 }
 
@@ -1893,7 +1973,8 @@ function renderPlayer() {
     renderPlayerPhone(t, stage);
     return;
   }
-  els.buzz.hidden = false;
+  /* No buzzer before the game starts or after it ends. */
+  els.buzz.hidden = stage === "lobby" || stage === "over";
   const rows = buzzRows();
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
@@ -1912,8 +1993,7 @@ function renderPlayer() {
   if (stage === "lobby") {
     const hostRow = room.hostId && room.players && room.players[room.hostId];
     place = "You're in";
-    gap = hostRow ? showName(hostRow.name) + " is hosting. The game starts from the TV or the host's phone." : "Waiting for a host. Tap I'm hosting to run the game.";
-    if (t.mix) gap = "Pick up to " + MAX_PICKS + " categories you like. " + gap;
+    gap = hostRow ? showName(hostRow.name) + " is hosting." : "Waiting for a host. Tap I'm hosting to run the game.";
   } else if (stage === "intro") {
     place = "Get ready";
     gap = "Buzz when you know the answer.";
@@ -1977,6 +2057,13 @@ function render() {
   els["h-reacts"].hidden = !(role === "host" && inRoom);
   const stage = trivia().stage || "lobby";
   els["claim-host"].hidden = role !== "player" || !(stage === "lobby" || !(room && room.hostId));
+  /* With a host already running things, taking over is a quiet link. */
+  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]);
+  els["claim-host"].className = quiet ? "text-btn t-claim is-quiet" : "btn btn-ghost t-claim";
+  setText(els["claim-host"], quiet ? "Host instead" : "I'm hosting");
+  /* Everyone is on 0 in the lobby: the TV already lists who's in. */
+  els.board.hidden = role === "player" && stage === "lobby";
+  els["board-label"].hidden = els.board.hidden;
 }
 
 function paintClock() {
@@ -2546,7 +2633,7 @@ function paintPartyPad(prefix, t, stage) {
     } else {
       form.hidden = false;
       const redo = (t.redo || {})[uid] === t.n;
-      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "Write a fake answer that sounds true. Fool someone for +" + FOOL_PTS + ".");
+      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "Fool someone for +" + FOOL_PTS + ".");
     }
   } else if (stage === "fvote") {
     if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
@@ -2637,12 +2724,11 @@ function renderHostParty(t, stage) {
   const total = typeof t.total === "number" ? t.total : 0;
   const title = partyTitle(t.mode);
   setText(els["q-meta"], title + (stage === "round" ? "" : " · " + (n + 1) + " of " + total));
-  setText(els["h-question"], stage === "round" ? "The TV shows the " + title + " card. Show the first prompt when everyone's set." : (t.q || ""));
+  setText(els["h-question"], stage === "round" ? title : (t.q || ""));
   const answerEl = els["h-answer"];
   if (t.mode === "fib" && (stage === "fwrite" || stage === "fvote")) {
-    setText(answerEl, "The real answer stays hidden here too, so you can play.");
-    answerEl.classList.add("is-hidden-note");
-    answerEl.hidden = false;
+    setText(answerEl, "");
+    answerEl.hidden = true;
   } else if (stage === "freveal" && t.answer) {
     setText(answerEl, "The truth: " + t.answer);
     answerEl.classList.remove("is-hidden-note");
@@ -2668,9 +2754,12 @@ function renderHostParty(t, stage) {
   els.remote.hidden = !active;
   els.pause.hidden = true;
   els.skip.hidden = !active;
-  setText(els.skip, "Skip prompt");
+  setText(els.skip, "Skip");
+  els.skip.setAttribute("aria-label", "Skip prompt");
   paintPartyPad("h", t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
+  primaryButtons(false);
+  paintFolds(t, stage);
 }
 
 function renderPrompts() {
@@ -3161,7 +3250,16 @@ function bind() {
     if (btn) changeScore(btn.getAttribute("data-pid"), Number(btn.getAttribute("data-d")));
   });
   els.buzz.addEventListener("click", () => { buzz(); });
-  els["host-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["host-leave"].addEventListener("click", () => { openSettings(false); leaveRoom(); });
+  els["play-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["settings-open"].addEventListener("click", () => { openSettings(true); });
+  els["settings-done"].addEventListener("click", () => { openSettings(false); });
+  els.settings.addEventListener("click", (event) => { if (event.target === els.settings) openSettings(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !els.settings.hidden) openSettings(false); });
+  els["timer-open"].addEventListener("click", () => { timerOpen = !timerOpen; render(); });
+  els["more-open"].addEventListener("click", () => { moreOpen = !moreOpen; render(); });
+  els["adjust-scores"].addEventListener("click", () => { adjustScores = !adjustScores; render(); });
+  els["final-fix"].addEventListener("click", () => { adjustScores = !adjustScores; render(); });
   els.pause.addEventListener("click", () => { togglePause(); });
   els.skip.addEventListener("click", () => { skip(); });
   [els["p-reacts"], els["h-reacts"]].forEach((bar) => {
