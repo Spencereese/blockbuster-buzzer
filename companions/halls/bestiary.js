@@ -281,7 +281,7 @@
       pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "ward", "swipe", "charge", "drain"], ["charge", "ward", "sweep", "thorns", "swipe", "mend"]],
       ph: [{ at: 0.66, typ: "brine", heal: 0.1, text: "The Wildheart turns to the tide!" },
         { at: 0.33, typ: "bramble", pw: 1, text: "The Wildheart takes root for its last stand!" },
-        { at: 0.15, fin: 1, text: "CROWN FINALE! The Wildheart's crown blazes. It can only be broken by everyone together!" }],
+        { at: 0.2, fin: 1, text: "CROWN FINALE! The Wildheart's crown blazes. It can only be broken by everyone together!" }],
       say: { aim: ["#! Good. Show me more of that!", "There it is, #. That is the spark I wanted.", "#, you hit like a whole hall."], block: ["Yes! Stand together! That is the point of all of this!"], secret: ["You found my soft spot. I am almost proud."],
         intro: ["Every wild thing you caught came from me. Show me what you made of them.", "So. You climbed all the way up. Let's see your whole crew."],
         hit: ["Ha! Again!", "Now THAT is a wild hit."], ko: ["@ fought well. Rest."],

@@ -596,12 +596,14 @@
     presentIds().forEach(function (pid) {
       var v = ins[pid];
       if (!v || v.k !== "act") return;
-      var c = it.k === "howl" ? (v.v === "cheer" || v.v === "spirit") : it.k === "pincer" ? (v.v === "guard" && (pid === it.u || pid === it.u2)) : it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
+      var c = it.k === "crown" ? (it.act === "cheer" ? (v.v === "cheer" || v.v === "spirit") : it.act === "guard" ? (v.v === "guard" || v.v === "wisp") : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || (v.v === "spirit" && v.q >= 35))) :
+        it.k === "stampede" && v.v === "wisp" ? true :
+        it.k === "howl" ? (v.v === "cheer" || v.v === "spirit") : it.k === "pincer" ? (v.v === "guard" && (pid === it.u || pid === it.u2)) : it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
       if (c) who.push(pid);
     });
     var met = who.length >= it.need;
-    var word = it.k === "howl" ? "Cheers" : it.k === "pincer" ? "Targets guarding" : it.act === "guard" ? "Guards" : "Strikers";
-    return '<div class="tv-teambox' + (met ? " is-met" : "") + '"><span class="tv-teambox-k">' + (it.tut ? "Practice team move" : "Team move") + '</span><b>' + word + " " + esc(Math.min(who.length, 9)) + " / " + esc(it.need) + "</b>" +
+    var word = it.k === "howl" || (it.k === "crown" && it.act === "cheer") ? "Cheers" : it.k === "pincer" ? "Targets guarding" : it.act === "guard" ? "Guards" : "Strikers";
+    return '<div class="tv-teambox' + (met ? " is-met" : "") + '"><span class="tv-teambox-k">' + (it.tut ? "Practice team move" : it.k === "crown" ? "Crown finale" : "Team move") + '</span><b>' + word + " " + esc(Math.min(who.length, 9)) + " / " + esc(it.need) + "</b>" +
       who.map(function (pid) { return '<span class="tv-rchip is-done">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("") +
       (met ? "<span>Ready!</span>" : "<span>Talk it out!</span>") + "</div>";
   }
@@ -858,7 +860,7 @@
     var c = S.clash || { lines: [] };
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
     var btb = banterBox(c.bt);
-    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + btb + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss) - (btb ? 1 : 0))).map(function (l, i) {
+    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + btb + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss) - (btb ? (call && c.say ? 2 : 1) : 0))).map(function (l, i) {
       return '<li class="tv-ln tv-ln-' + esc(l.t) + '" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' + esc(l.txt) + "</li>";
     }).join("") + "</ul>";
   }

@@ -511,15 +511,18 @@ function catchView() {
   if (enc) html += `<p class="sight-banner is-${esc(ek)}">${esc(enc.name)}</p>` + (how || `<p class="fine">${esc(enc.text)}</p>`);
   else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "THIS WEEK'S WANDERER!" : (creature(w.id) || {}).rarity >= 3 ? "WANDERER SIGHTED!" : "RARE SIGHTING!"}</p><p class="fine">Everyone toss! The best toss throws the charm. Every toss of 50+ assists.</p>`;
   else if (vic) html += `<p class="sight-banner is-free">FREED FROM THE HALL!</p><p class="fine">${nk ? "These creatures hit " + esc(nk.keeper) + " hard. Catch one for the next hall!" : "Catch one before it runs off!"}</p>`;
-  html += how ? `<div class="hero-small">${wildHero(w, { blurb: false })}</div>` : wildHero(w, { blurb: !S.sight });
+  /* v5d: in the new catch games the game itself comes first and the creature card shrinks, so it fits small phones. */
+  const hero = enc ? `<div class="hero-small">${wildHero(w, { blurb: false })}</div>` : wildHero(w, { blurb: !S.sight });
   if (sent["toss:" + S.a] || myInput()) {
-    return html + `<p class="h-line">Tossed! Watch the TV.</p><p class="fine" id="ready"></p>`;
+    return html + hero + `<p class="h-line">Tossed! Watch the TV.</p><p class="fine" id="ready"></p>`;
   }
+  if (!enc) html += hero;
   const bag = (p && p.bag) || {};
   html += `<div class="items">` +
     ["berry", "gilded"].map((k) => `<button type="button" class="chip${tossItem === k ? " is-on" : ""}" data-do="titem:${k}"${bag[k] > 0 ? "" : " disabled"}>${esc(W.ITEMS[k].name)} ×${bag[k] || 0}</button>`).join("") +
     `</div>`;
   html += `<div class="mini" id="mini"></div><p class="fine" id="ready"></p>`;
+  if (enc) html += hero;
   return html;
 }
 /* v5d onboarding: the first time a phone meets each catch game, a short 3-step card. */
@@ -676,9 +679,9 @@ function battleView() {
   if (!live.length) {
     const sit = S.boss && S.boss.intent;
     const want = spiritWant(sit);
-    html += `<div class="spirit-card"><b>You're a Spirit now! You still help.</b><span>Pick one: sparks, a wisp guard or a cheer. Every Spirit turn also fills a heart.</span></div>` +
-      (want ? `<p class="tip spirit-want">${esc(want.txt)}</p>` : "") +
-      coach("wisp", "Spirit tips: Sparks zap the keeper. Wisp guard shields everyone and counts as a Guard for team blocks. Cheer adds team spirit. Two or more Spirits acting together = Spirit chorus, extra spirit!") +
+    html += `<div class="spirit-card"><b>You're a Spirit now! You still help.</b><span>Pick one: sparks, a wisp guard or a cheer. Every Spirit turn also fills a heart.</span>` +
+      (want ? `<span class="spirit-want">${esc(want.txt)}</span>` : "") + `</div>` +
+      coach("wisp", "2+ Spirits acting together = Spirit chorus: extra team spirit!") +
       `<div class="spirit-opts"><p class="kicker">1. Sparks</p><div class="mini spirit-mini${want && want.k === "spirit" ? " is-team" : ""}" id="spirit"></div>` +
       `<div class="spirit-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp"><b>2. Wisp guard</b><small>${esc((W.WISP || {}).text || "Shield the team.")}</small></button>` +
       `<button type="button" class="btn btn-ghost act${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer"><b>3. Cheer</b><small>+1 team spirit: everyone hits harder</small></button></div></div>` +
@@ -845,6 +848,15 @@ async function sendCamp(quality) {
 }
 
 /* ---------- minigames ---------- */
+/* v5d: on small phones, scroll so the catch game (and its how-it-works card) is on screen. */
+function fitMini() {
+  const box = $("mini");
+  if (!box || !box.getBoundingClientRect) return;
+  const rb = box.getBoundingClientRect();
+  if (rb.bottom <= window.innerHeight) return;
+  const card = document.querySelector(".how-card") || document.querySelector(".sight-banner");
+  try { (card || box).scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { (card || box).scrollIntoView(true); }
+}
 function stopMini() { if (cleanup) { try { cleanup(); } catch (e) {} } cleanup = null; }
 function miniSend(q) { if (miniCtx && miniCtx.send) miniCtx.send(q); }
 function startMini() {
@@ -853,6 +865,7 @@ function startMini() {
   if (!box || !w) return;
   miniCtx = { g: w.g, id: w.id, sh: w.sh, tx: w.tx, ty: w.ty, send: sendToss, verb: "Toss the charm", kind: "toss" };
   const g = w.g || "meter";
+  setTimeout(fitMini, 60);
   if (g === "rhythm") return rhythmGame(box);
   if (g === "net") return netGame(box);
   if (g === "shy") return shyGame(box);

@@ -1390,7 +1390,7 @@
     });
     var thorns = b.intent && b.intent.k === "thorns";
     /* Team moves: count players who answered with the asked-for action. */
-    var team = b.intent && b.intent.need && !(b.fx.stun > 0) ? { k: b.intent.k, need: b.intent.need, got: 0, ok: 0 } : null;
+    var team = b.intent && b.intent.need && (!(b.fx.stun > 0) || b.intent.k === "crown") ? { k: b.intent.k, need: b.intent.need, got: 0, ok: 0 } : null;
     if (team) {
       acts.forEach(function (a) {
         if (team.k === "stampede" && ((a.c && guarding(a)) || a.act === "wisp")) team.got++;
@@ -1672,7 +1672,7 @@
       return amt;
     }
     if (!bossDown) {
-      if (b.fx.stun > 0) {
+      if (b.fx.stun > 0 && !(team && team.k === "crown")) {
         lines.push({ t: "status", txt: b.name + " is stuck and loses its turn." });
         b.fx.stun = 0;
         if (it.k === "blast") b.chg = 0;

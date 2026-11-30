@@ -412,16 +412,16 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .spirit-row .btn { flex: 1 1 0; min-width: 0; }
 .wisp-btn { border-color: #a8e0ff; color: #dff4ff; }
 .spirit-mini.is-team { outline: 3px solid #ffd25a; border-radius: 0.8rem; }
-.spirit-want { background: #2a2050; border-left: 4px solid #ffd25a; }
+.spirit-card .spirit-want { display: block; margin-top: 0.35rem; padding: 0.25rem 0.5rem; border-radius: 0.5rem; background: rgba(255, 210, 90, 0.16); color: #ffe7a0; font-weight: 700; font-size: 0.88rem; }
 .intent.is-crown { background: linear-gradient(90deg, #5a1f3a, #8a5a10); color: #fff6d8; }
 .say.my-bt { border-left: 4px solid #a8e0ff; }
 /* v5d onboarding card for the new catch games */
 .how-card { margin: 0.3rem 0 0.5rem; padding: 0.45rem 0.6rem; border-radius: 0.8rem; border: 2px solid var(--accent, #e8b84a); background: rgba(232, 184, 74, 0.12); }
 .how-k { margin: 0 0 0.25rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #e8b84a); }
 .how-steps { list-style: none; margin: 0; padding: 0; }
-.how-steps li { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; font-size: 0.92rem; line-height: 1.25; }
+.how-steps li { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; font-size: 0.88rem; line-height: 1.2; }
 .how-n { flex: 0 0 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--accent, #e8b84a); color: #1a140a; font-weight: 800; font-size: 0.85rem; text-align: center; line-height: 1.4rem; }
-.how-ico { flex: 0 0 1.6rem; height: 1.6rem; border-radius: 0.4rem; background: rgba(255, 255, 255, 0.1); position: relative; }
+.how-ico { flex: 0 0 1.5rem; height: 1.5rem; border-radius: 0.4rem; background: rgba(255, 255, 255, 0.1); position: relative; }
 .how-ico::after { position: absolute; inset: 0; text-align: center; line-height: 1.6rem; font-size: 1rem; }
 .how-ico-net-1::after { content: "✋"; } .how-ico-net-2::after { content: "⏳"; } .how-ico-net-3::after { content: "🕸"; }
 .how-ico-shy-1::after { content: "🤫"; } .how-ico-shy-2::after { content: "🟡"; } .how-ico-shy-3::after { content: "👆"; }
@@ -429,5 +429,6 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .how-ico-net-2 { animation: howPulse 1.2s ease-in-out infinite; }
 .how-ico-shy-2 { animation: howPulse 1.2s ease-in-out infinite; }
 @keyframes howPulse { 50% { background: rgba(232, 184, 74, 0.45); } }
-.hero-small .crit-hero { padding-top: 0.3rem; padding-bottom: 0.3rem; }
-.hero-small .crit-art { width: 5.5rem; height: 5.5rem; }
+.hero-small .crit-hero { padding: 0.35rem 0.6rem; }
+.hero-small .crit-hero .wh-art { width: 4.2rem; height: 4.2rem; vertical-align: middle; margin-right: 0.4rem; }
+.hero-small .crit-hero .crit-name { display: inline-block; font-size: 1.15rem; vertical-align: middle; }
