@@ -147,8 +147,8 @@ async function joinRoom(value, name, wantHost) {
   if (!snap.exists()) { setError("No room with that code."); return false; }
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
-  if (data.game === "trivia") {
-    const url = new URL("../trivia/index.html", location.href);
+  if (data.game === "trivia" || data.game === "words") {
+    const url = new URL("../" + data.game + "/index.html", location.href);
     url.searchParams.set("room", value);
     url.searchParams.set("name", name);
     if (EMULATOR) url.searchParams.set("emu", "1");
@@ -203,7 +203,7 @@ function watchRoom() {
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
-    if (room.game === "trivia" || room.game === "take5tv") {
+    if (room.game === "trivia" || room.game === "take5tv" || room.game === "words") {
       const url = new URL("../" + room.game + "/index.html", location.href);
       url.searchParams.set("room", code);
       if (myName) url.searchParams.set("name", myName);

@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.19.3",
+  version: "2.20.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -334,6 +334,34 @@ window.HUB = {
           "A card goes on the row whose last card is the highest one still below it. The 6th card in a row takes the 5 before it: you collect their bulls and your card starts the row.",
           "If your card is lower than every row, you pick a row to take on your phone. If time runs out, you take the row with the fewest bulls.",
           "After 10 turns, a new hand is dealt. When someone reaches the target at the end of a hand, the game ends. Fewest bulls wins."
+        ]
+      }
+    },
+    {
+      id: "words",
+      title: "Secret Words",
+      blurb: "Find your team's words from one-word clues.",
+      href: "companions/words/index.html",
+      mark: "Words",
+      icon: "grid",
+      ready: true,
+      category: "game",
+      theme: {
+        scheme: "dark",
+        themeColor: "#17141f",
+        markFrom: "#f5c518",
+        markTo: "#2f6fe0",
+        markInk: "#17141f",
+        cardBg: "linear-gradient(160deg, #5a4a12 0%, #262233 52%, #1d2a4a 100%)"
+      },
+      rules: {
+        summary: [
+          "On the TV, open Game Night's tv.html. In the lobby, pick Secret Words.",
+          "Everyone joins and taps Gold or Blue. You need at least two people on each team. Each team picks a clue-giver; tap I'll give clues on your phone.",
+          "The TV shows 25 words. Only the clue-givers see the secret key on their phones: 9 words for the team that starts, 8 for the other, 7 bystanders, and 1 trap word.",
+          "On your turn, the clue-giver types a one-word clue and a number. Teammates tap words to suggest them, and the captain confirms each guess.",
+          "You can guess up to the number plus one. A bystander or the other team's word ends your turn. You can also end it yourself.",
+          "Find all your words first to win. Hit the trap word and you lose right away. The host can turn on a turn timer. Wins add up across games."
         ]
       }
     },

@@ -382,7 +382,7 @@ function watchRoom() {
       return;
     }
     /* The TV picked another TV game: follow it. */
-    if (room.game === "blockbuster" || room.game === "take5tv") {
+    if (room.game === "blockbuster" || room.game === "take5tv" || room.game === "words") {
       const next = new URL("../" + room.game + "/index.html", location.href);
       next.searchParams.set("room", code);
       if (myName) next.searchParams.set("name", myName);
@@ -466,7 +466,7 @@ async function joinRoom(value, name, wantHost) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
-  if (data.game === "blockbuster" || data.game === "take5tv") {
+  if (data.game === "blockbuster" || data.game === "take5tv" || data.game === "words") {
     location.replace(new URL("../" + data.game + "/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;
   }

@@ -130,7 +130,7 @@ function showCodeInUrl(next) {
   } catch (e) {}
 }
 function goGame(game, value, name) {
-  const dir = game === "trivia" || game === "blockbuster" || game === "halls" ? game : "room";
+  const dir = game === "trivia" || game === "blockbuster" || game === "halls" || game === "words" ? game : "room";
   const url = new URL("../" + dir + "/index.html", location.href);
   url.searchParams.set("room", value);
   if (name) url.searchParams.set("name", name);
