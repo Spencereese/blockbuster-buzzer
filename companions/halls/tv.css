@@ -632,3 +632,7 @@ body.tv {
 .tv-over .tv-awards, .tv-awards { margin: 0.3rem 0 0.5rem; }
 .tv-star .tv-svg { width: 6.2rem; height: 6.2rem; }
 .tv-stars { margin-bottom: 0.3rem; }
+/* v4 recap: keep the headline on screen with the extra goals row */
+.tv-over-v4 .tv-title { font-size: 3.4rem; margin-bottom: 0.2rem; }
+.tv-over-v4 .tv-lede { font-size: 1.5rem; margin-bottom: 0.4rem; }
+.tv-over-v4 > .tv-kicker { display: none; }

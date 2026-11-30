@@ -567,9 +567,9 @@
     var won = S.stage === "victory";
     var rc = S.recap || { awards: [] };
     var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
-    var html = '<div class="tv-center' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (won ? "The Wild Crown" : "Not this time") + "</p>" +
+    var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (won ? "The Wild Crown" : "Not this time") + "</p>" +
       '<h1 class="tv-title">' + (won ? "The halls are yours!" : "The keeper stands") + "</h1>" +
-      '<p class="tv-lede">' + esc(rc.halls) + " hall" + (rc.halls === 1 ? "" : "s") + " cleared · " + esc(rc.turns) + " turns · " + esc(rc.combos || 0) + " team combos · " + esc(rc.duos || 0) + " duos · " + mins + " min · bestiary " + esc(rc.caught) + " caught</p></div>" +
+      '<p class="tv-lede">' + esc(rc.halls) + " hall" + (rc.halls === 1 ? "" : "s") + " cleared · " + esc(rc.turns) + " turns · " + esc(rc.combos || 0) + " combos · " + (rc.duos ? esc(rc.duos) + " duos · " : "") + mins + " min · bestiary " + esc(rc.caught) + " caught</p></div>" +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The keeper", rc.say, true) : "");
     if (rc.awards && rc.awards.length) {
       html += '<div class="tv-awards">' + rc.awards.map(function (a) {
