@@ -1,0 +1,53 @@
+/* Secret Words, phone view. Shares blockbuster.css for teams and buttons. */
+.wd #play.is-ingame .room-code,
+.wd #play.is-ingame #code-label,
+.wd #play.is-ingame .room-hint { display: none; }
+.wd-role { font-weight: 700; margin: 0 0 12px; }
+.wd-teams small { color: var(--ink-dim, #9aa6c0); font-weight: 600; }
+.wd-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.wd-tag.is-gold { background: #f5c518; color: #1b1400; }
+.wd-tag.is-blue { background: #2f6fe0; color: #fff; }
+.wd-me {
+  margin: 4px 0 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-dim, #9aa6c0);
+}
+.wd-score { margin: 0 0 8px; }
+.wd-time { margin-left: 6px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wd-clue { margin: 4px 0 4px; font-size: 26px; font-weight: 900; }
+.wd-clue small { display: block; font-size: 13px; font-weight: 700; color: var(--ink-dim, #9aa6c0); }
+.wd-clue.is-gold { color: #f5c518; }
+.wd-clue.is-blue { color: #8cc0ff; }
+.wd-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 8px 0 12px; }
+.wd-cell {
+  position: relative; min-height: 50px; padding: 4px 2px; border-radius: 8px;
+  border: 2px solid transparent; background: #f3ead8; color: #1d1a24;
+  font-size: 11.5px; font-weight: 800; line-height: 1.1; text-align: center;
+  overflow-wrap: anywhere; word-break: break-word; hyphens: auto;
+}
+.wd-cell:disabled { opacity: 1; }
+.wd-cell.is-pick { border-color: #ff3d7f; box-shadow: 0 0 0 2px #ff3d7f; }
+.wd-cell .wd-n {
+  position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px;
+  background: #ff3d7f; color: #fff; font-style: normal; font-size: 11px; line-height: 18px;
+}
+.wd-cell.is-rev { opacity: 0.9; }
+.wd-cell.is-gold, .wd-cell.k-gold { background: #f5c518; color: #1b1400; }
+.wd-cell.is-blue, .wd-cell.k-blue { background: #2f6fe0; color: #fff; }
+.wd-cell.is-n, .wd-cell.k-n { background: #6e6658; color: #efe7d6; }
+.wd-cell.is-x, .wd-cell.k-x { background: #0b0a0e; color: #ff8a7a; border-color: #e23b3b; }
+.wd-grid.is-key .wd-cell.is-rev span { text-decoration: line-through; opacity: 0.55; }
+.wd-field input { font-size: 20px; }
+.wd-label { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+.wd-nums { display: flex; gap: 5px; margin: 0 0 14px; }
+.wd-num {
+  flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border-radius: 10px; border: 2px solid rgba(245,197,24,0.35);
+  background: #121c32; color: #f7f0d4; font-size: 18px; font-weight: 800;
+}
+.wd-num.is-on { background: #f5c518; color: #0a1224; border-color: #f5c518; }
+.wd-win { margin: 4px 0; font-size: 34px; font-weight: 900; }
+.wd-win.is-gold { color: #f5c518; }
+.wd-win.is-blue { color: #8cc0ff; }
+.wd .bb-actions .btn { flex: 1; }

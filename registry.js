@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.16.1",
+  version: "2.18.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -283,6 +283,34 @@ window.HUB = {
           "Each team assigns its 3 movies to One Word, Quote It, and Act It. The winning team has 30 seconds. The clue-giver taps Got it when someone guesses. Finish early and you can steal leftovers. Then the other team gets 30 seconds.",
           "After both turns, a team with three movies in one genre can trade them for one of the other team's movies, once per team.",
           "The first team to fill the ticket rack for the chosen game wins as soon as they do: 1 of each of 8 genres in the base game, 2 of each of 4 in Returns, or 1 of each of 12 in Mega game."
+        ]
+      }
+    },
+    {
+      id: "words",
+      title: "Secret Words",
+      blurb: "Find your team's words from one-word clues.",
+      href: "companions/words/index.html",
+      mark: "Words",
+      icon: "grid",
+      ready: true,
+      category: "game",
+      theme: {
+        scheme: "dark",
+        themeColor: "#17141f",
+        markFrom: "#f5c518",
+        markTo: "#2f6fe0",
+        markInk: "#17141f",
+        cardBg: "linear-gradient(160deg, #5a4a12 0%, #262233 52%, #1d2a4a 100%)"
+      },
+      rules: {
+        summary: [
+          "On the TV, open Game Night's tv.html. In the lobby, pick Secret Words.",
+          "Everyone joins and taps Gold or Blue. You need at least two people on each team. Each team picks a clue-giver; tap I'll give clues on your phone.",
+          "The TV shows 25 words. Only the clue-givers see the secret key on their phones: 9 words for the team that starts, 8 for the other, 7 bystanders, and 1 trap word.",
+          "On your turn, the clue-giver types a one-word clue and a number. Teammates tap words to suggest them, and the captain confirms each guess.",
+          "You can guess up to the number plus one. A bystander or the other team's word ends your turn. You can also end it yourself.",
+          "Find all your words first to win. Hit the trap word and you lose right away. The host can turn on a turn timer. Wins add up across games."
         ]
       }
     },

@@ -31,7 +31,7 @@
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
-    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote"
+    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-words"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -125,6 +125,7 @@
     if (room && room.game === "blockbuster" && window.BlockbusterTV && window.BlockbusterTV.joinPath) {
       path = window.BlockbusterTV.joinPath;
     }
+    if (room && room.game === "words" && window.WordsTV) path = window.WordsTV.joinPath;
     return baseDir() + path + roomCode + (EMU ? "&emu=1" : "");
   }
 
@@ -132,7 +133,7 @@
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb"];
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-words"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], id !== "tv-entry");
@@ -744,6 +745,16 @@
     if (window.BlockbusterTV && window.BlockbusterTV.paintShell) {
       window.BlockbusterTV.paintShell({ room: room, els: els, setText: setText, show: show });
     }
+    if (window.WordsTV) window.WordsTV.paintShell({ room: room, els: els, setText: setText, show: show });
+    if (room.game === "words" && window.WordsTV) {
+      window.WordsTV.render({
+        room: room, code: code, els: els, serverNow: serverNow, joinUrl: joinUrl,
+        drawQr: drawQr, playerRows: playerRows, avatarHtml: avatarHtml, esc: esc,
+        setText: setText, show: show, screen: screen, confetti: confetti,
+        startAsked: startAsked
+      });
+      return;
+    }
     if (room.game === "blockbuster" && window.BlockbusterTV && window.BlockbusterTV.render) {
       window.BlockbusterTV.render({
         room: room, code: code, els: els, serverNow: serverNow, joinUrl: joinUrl,
@@ -1121,7 +1132,7 @@
   function askStart() {
     if (!roomRef || !room) return;
     startAsked = serverNow();
-    var startPath = (room.game === "blockbuster") ? "blockbuster/start" : "trivia/start";
+    var startPath = (room.game === "blockbuster" || room.game === "words") ? room.game + "/start" : "trivia/start";
     roomRef.child(startPath).set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
       startAsked = 0;
       setText(els["tv-start-note"], "Couldn't start. Try again.");
@@ -1189,7 +1200,7 @@
     message("Opening a room…");
     db.ref("rooms/" + last).once("value", function (snap) {
       var data = snap.val();
-      var alive = data && data.tvId === uid && (data.game === "trivia" || data.game === "blockbuster") &&
+      var alive = data && data.tvId === uid && (data.game === "trivia" || data.game === "blockbuster" || data.game === "words") &&
         !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS);
       if (alive) watch(last);
       else createRoom(0);
@@ -1232,7 +1243,7 @@
         message("Room " + code + " has expired. Press Change room to open a new one.");
         return;
       }
-      if (data.game !== "trivia" && data.game !== "blockbuster") {
+      if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "words") {
         message("Room " + code + " is a different game.");
         return;
       }
@@ -1295,13 +1306,18 @@
     var bbStage = room.blockbuster && room.blockbuster.stage;
     if (triviaStage && triviaStage !== "lobby") return;
     if (bbStage && bbStage !== "lobby") return;
-    if (next === "blockbuster") {
+    var wStage = room.words && room.words.stage;
+    if (wStage && wStage !== "lobby" && wStage !== "over") return;
+    if (next === "words") {
+      roomRef.update({ game: "words", "words/stage": "lobby" }).catch(function () {});
+    } else if (next === "blockbuster") {
       roomRef.update({ game: "blockbuster", "blockbuster/stage": "lobby" }).catch(function () {});
     } else {
       roomRef.update({ game: "trivia" }).catch(function () {});
     }
   }
   if (window.BlockbusterTV && window.BlockbusterTV.bind) window.BlockbusterTV.bind({ setGame: setGame });
+  if (window.WordsTV) window.WordsTV.bind({ setGame: setGame });
 
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);

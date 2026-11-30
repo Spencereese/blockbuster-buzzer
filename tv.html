@@ -10,6 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="stylesheet" href="companions/trivia/tv.css">
 <link rel="stylesheet" href="companions/blockbuster/tv.css">
+<link rel="stylesheet" href="companions/words/tv.css">
 </head>
 <!-- TV view for TV Trivia. Built for Samsung Tizen browsers (Chromium 56+):
      ES5 script, Firebase 8 namespaced SDK (ES5), no CSS grid/gap/clamp,
@@ -54,6 +55,7 @@
         <p class="tv-kicker">Game</p>
         <button type="button" class="tv-btn tv-focus tv-game-pick is-on" id="tv-pick-trivia">TV Trivia</button>
         <button type="button" class="tv-btn tv-focus tv-game-pick" id="tv-pick-bb">Blockbuster</button>
+        <button type="button" class="tv-btn tv-focus tv-game-pick" id="tv-pick-words">Secret Words</button>
       </div>
       <div id="tv-teams" hidden></div>
       <div class="tv-start-row">
@@ -135,6 +137,8 @@
       <p class="tv-join-small" id="bb-join-small"></p>
     </aside>
   </section>
+
+  <section class="tv-panel tv-words" id="tv-words" hidden></section>
 </div>
 <div class="tv-confetti" id="tv-confetti" aria-hidden="true"></div>
 <div class="tv-react-layer" id="tv-react-layer" aria-hidden="true"></div>
@@ -146,6 +150,7 @@
 <script src="companions/trivia/categories.js"></script>
 <script src="companions/blockbuster/pack.js"></script>
 <script src="companions/blockbuster/tv.js"></script>
+<script src="companions/words/tv.js"></script>
 <script src="companions/trivia/tv.js"></script>
 </body>
 </html>

@@ -1,0 +1,124 @@
+/* Secret Words, TV view. No CSS grid, flex gap, or clamp(): tables only.
+   Sizes in rem (20px at 1920, 13.3px at 1280). The 5% margin is .tv-safe. */
+.tv-words { padding-top: 0.8rem; }
+.wd-bar, .wd-grid, .wd-foot { width: 100%; border-collapse: separate; table-layout: fixed; }
+.wd-bar { height: 5.6rem; margin-bottom: 0.4rem; }
+.wd-bar td { vertical-align: middle; }
+.wd-side { width: 16rem; }
+.wd-right { text-align: right; }
+.wd-time { width: 6.2rem; text-align: right; }
+.wd-mid { text-align: center; padding: 0 1rem; }
+.wd-left {
+  display: inline-block;
+  margin: 0;
+  padding: 0.5rem 1.2rem;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif;
+  font-weight: 800;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wd-left.is-gold { color: #f5c518; background: rgba(245, 197, 24, 0.12); }
+.wd-left.is-blue { color: #8cc0ff; background: rgba(61, 126, 255, 0.16); }
+.wd-left.is-turn.is-gold { border-color: #f5c518; box-shadow: 0 0 1.2rem rgba(245, 197, 24, 0.45); }
+.wd-left.is-turn.is-blue { border-color: #3d7eff; box-shadow: 0 0 1.2rem rgba(61, 126, 255, 0.5); }
+.wd-kicker {
+  margin: 0;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #cbbfae;
+}
+.wd-clue {
+  margin: 0.1rem 0 0;
+  font-weight: 900;
+  font-size: 3rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-clue.is-gold { color: #f5c518; }
+.wd-clue.is-blue { color: #8cc0ff; }
+.wd-clue.is-wait { font-size: 2rem; font-weight: 700; color: #f7f2ea; opacity: 0.85; }
+.wd-time .tv-clock { display: inline-block; width: 5.6rem; height: 5.6rem; line-height: 5.6rem; font-size: 2.4rem; }
+.wd-grid { border-spacing: 0.7rem 0.6rem; }
+.wd-grid td { padding: 0; vertical-align: middle; }
+.wd-card {
+  position: relative;
+  height: 6.2rem;
+  border-radius: 0.9rem;
+  background: #f3ead8;
+  color: #1d1a24;
+  border: 0.2rem solid #fffaf0;
+  box-shadow: 0 0.3rem 0 rgba(0, 0, 0, 0.35);
+  text-align: center;
+  line-height: 5.8rem;
+  overflow: hidden;
+}
+.wd-word {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  line-height: 1.15;
+  font-weight: 900;
+  font-size: 2.4rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.wd-dots {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.5rem;
+  font-size: 1.1rem;
+  line-height: 1.3rem;
+  letter-spacing: 0.1em;
+}
+.wd-dots.is-gold { color: #b58a00; }
+.wd-dots.is-blue { color: #1f56c8; }
+.wd-card.is-rev { box-shadow: none; }
+.wd-card.is-gold { background: #f5c518; border-color: #ffe56a; color: #1b1400; }
+.wd-card.is-blue { background: #2f6fe0; border-color: #8cc0ff; color: #ffffff; }
+.wd-card.is-n { background: #6e6658; border-color: #8f8676; color: #efe7d6; }
+.wd-card.is-x { background: #0b0a0e; border-color: #e23b3b; color: #ff8a7a; }
+.wd-card.is-rev .wd-word { opacity: 0.95; }
+.wd-card.is-flip {
+  -webkit-animation: wd-flip 0.7s ease-out;
+  animation: wd-flip 0.7s ease-out;
+}
+@-webkit-keyframes wd-flip {
+  0% { -webkit-transform: perspective(40rem) rotateX(90deg) scale(1.08); }
+  60% { -webkit-transform: perspective(40rem) rotateX(-12deg) scale(1.06); }
+  100% { -webkit-transform: perspective(40rem) rotateX(0) scale(1); }
+}
+@keyframes wd-flip {
+  0% { transform: perspective(40rem) rotateX(90deg) scale(1.08); }
+  60% { transform: perspective(40rem) rotateX(-12deg) scale(1.06); }
+  100% { transform: perspective(40rem) rotateX(0) scale(1); }
+}
+.wd-foot { margin-top: 0.2rem; }
+.wd-foot td {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #f7f2ea;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-wins { text-align: right; width: 34rem; color: #cbbfae; }
+.wd-tally .tv-who { font-size: 1.6rem; }
+/* Lobby with team columns: a smaller code keeps Start inside the safe area. */
+.tv-lobby.has-teams .tv-code { font-size: 7.5rem; margin-bottom: 0.3rem; }
+.tv-lobby.has-teams .tv-steps { font-size: 1.45rem; margin-bottom: 0.3rem; }
+.tv-lobby.has-teams .tv-link { margin-bottom: 1rem; }
+.tv-lobby.has-teams .tv-games { margin-top: 1rem; }
+.wd-word.is-wrap {
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.1;
+}
