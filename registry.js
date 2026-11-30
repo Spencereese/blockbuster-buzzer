@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.14.0",
+  version: "2.15.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -230,6 +230,59 @@ window.HUB = {
           "Vote on the route: wild patches, rest groves, the trader, or a mystery. Then face each hall's keeper. Watch the keeper's next move on the TV.",
           "On your turn, pick a creature, then Strike, use its signature move, Guard, Cheer, or use an item. Creatures level up and bloom at level 4. Ember beats Bramble, Bramble beats Brine, Brine beats Ember; Glimmer and Gloam beat each other.",
           "Beat the final keeper to win. If every creature is down, the run ends. A room expires 12 hours after it was opened."
+        ]
+      }
+    },
+    {
+      id: "blockbuster",
+      title: "Blockbuster",
+      blurb: "Name movies on the TV, no board needed.",
+      href: "companions/blockbuster/index.html",
+      mark: "BB",
+      icon: "clapper",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#050814",
+        bgGlow: "#14306a",
+        bgDeep: "#03060e",
+        surface: "#121c32",
+        surface2: "#0a1224",
+        ink: "#f7f0d4",
+        inkDim: "#9aa6c0",
+        accent: "#f5c518",
+        accentHi: "#ffe56a",
+        accentInk: "#0a1224",
+        line: "rgba(245, 197, 24, 0.55)",
+        danger: "#e23b3b",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(5, 8, 20, 0.94)",
+        barInk: "#f5c518",
+        glow: "rgba(245, 197, 24, 0.35)",
+        markFrom: "#1a62d6",
+        markTo: "#071022",
+        markInk: "#f5c518",
+        title: "#f5c518",
+        focus: "#ffe56a",
+        hot: "#ffe56a",
+        overBg: "#5a1820",
+        overInk: "#f7f0d4",
+        bannerBg: "rgba(10, 18, 36, 0.8)",
+        themeColor: "#050814",
+        scheme: "dark",
+        motif: "film",
+        cardBg: "linear-gradient(165deg, #14306a 0%, #121c32 52%, #0c1630 100%)"
+      },
+      rules: {
+        summary: [
+          "On the TV, open Game Night's tv.html. It opens a room with a code and a QR code. In the lobby, pick Blockbuster.",
+          "Everyone joins and taps Gold or Blue. You need at least two people on each team. The first phone in hosts, and the host plays too.",
+          "The host can turn on the Returns pack for extra categories and newer movies.",
+          "Head-to-head: the TV shows a category. Two players shout titles and buzz. Each buzz gives the other player 15 seconds. Last valid title wins. Anyone can challenge. No sequels of a title already named. If nobody buzzes, the host skips the category.",
+          "The winner draws 4 movies, keeps 2, and gives 2 to the other team. The loser draws 2, keeps 1, and gives 1 to the winner's team.",
+          "Each team assigns its 3 movies to One Word, Quote It, and Act It. The winning team has 30 seconds. The clue-giver taps Got it when someone guesses. Finish early and you can steal leftovers. Then the other team gets 30 seconds.",
+          "After both turns, a team with three movies in one genre can trade them for one of the other team's movies, once per team.",
+          "The first team to collect all eight genres wins as soon as they get the eighth."
         ]
       }
     },

@@ -121,14 +121,18 @@
   }
 
   function joinUrl(roomCode) {
-    return baseDir() + "companions/trivia/?room=" + roomCode + (EMU ? "&emu=1" : "");
+    var path = "companions/trivia/?room=";
+    if (room && room.game === "blockbuster" && window.BlockbusterTV && window.BlockbusterTV.joinPath) {
+      path = window.BlockbusterTV.joinPath;
+    }
+    return baseDir() + path + roomCode + (EMU ? "&emu=1" : "");
   }
 
   function serverNow() { return Date.now() + offset; }
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over"];
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], id !== "tv-entry");
@@ -477,6 +481,7 @@
     els["tv-ring-fg"].setAttribute("stroke-dasharray", RING.toFixed(1));
     els["tv-ring-fg"].setAttribute("stroke-dashoffset", (RING * (1 - frac)).toFixed(1));
     el.className = "tv-clock" + (parts.left <= 5000 ? " is-urgent" : "") + (parts.running ? "" : " is-paused");
+    if (window.BlockbusterTV && window.BlockbusterTV.tick) window.BlockbusterTV.tick();
   }
 
   function startClock() {
@@ -736,6 +741,18 @@
 
   function render() {
     if (!room) return;
+    if (window.BlockbusterTV && window.BlockbusterTV.paintShell) {
+      window.BlockbusterTV.paintShell({ room: room, els: els, setText: setText, show: show });
+    }
+    if (room.game === "blockbuster" && window.BlockbusterTV && window.BlockbusterTV.render) {
+      window.BlockbusterTV.render({
+        room: room, code: code, els: els, serverNow: serverNow, joinUrl: joinUrl,
+        drawQr: drawQr, playerRows: playerRows, avatarHtml: avatarHtml, esc: esc,
+        setText: setText, show: show, screen: screen, confetti: confetti,
+        startAsked: startAsked
+      });
+      return;
+    }
     var trivia = room.trivia || {};
     var stage = trivia.stage || "lobby";
     var players = playerRows(room.players);
@@ -1104,7 +1121,8 @@
   function askStart() {
     if (!roomRef || !room) return;
     startAsked = serverNow();
-    roomRef.child("trivia/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
+    var startPath = (room.game === "blockbuster") ? "blockbuster/start" : "trivia/start";
+    roomRef.child(startPath).set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
       startAsked = 0;
       setText(els["tv-start-note"], "Couldn't start. Try again.");
     });
@@ -1171,7 +1189,7 @@
     message("Opening a room…");
     db.ref("rooms/" + last).once("value", function (snap) {
       var data = snap.val();
-      var alive = data && data.tvId === uid && data.game === "trivia" &&
+      var alive = data && data.tvId === uid && (data.game === "trivia" || data.game === "blockbuster") &&
         !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS);
       if (alive) watch(last);
       else createRoom(0);
@@ -1214,8 +1232,8 @@
         message("Room " + code + " has expired. Press Change room to open a new one.");
         return;
       }
-      if (data.game !== "trivia") {
-        message("Room " + code + " isn't a trivia room.");
+      if (data.game !== "trivia" && data.game !== "blockbuster") {
+        message("Room " + code + " is a different game.");
         return;
       }
       room = data;
@@ -1271,6 +1289,20 @@
 
   els["tv-change"].addEventListener("click", leave);
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
+  function setGame(next) {
+    if (!roomRef || !room) return;
+    var triviaStage = room.trivia && room.trivia.stage;
+    var bbStage = room.blockbuster && room.blockbuster.stage;
+    if (triviaStage && triviaStage !== "lobby") return;
+    if (bbStage && bbStage !== "lobby") return;
+    if (next === "blockbuster") {
+      roomRef.update({ game: "blockbuster", "blockbuster/stage": "lobby" }).catch(function () {});
+    } else {
+      roomRef.update({ game: "trivia" }).catch(function () {});
+    }
+  }
+  if (window.BlockbusterTV && window.BlockbusterTV.bind) window.BlockbusterTV.bind({ setGame: setGame });
+
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
 
