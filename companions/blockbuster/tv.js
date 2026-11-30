@@ -25,16 +25,15 @@
     return on;
   }
 
+  function playMode(bb) {
+    var m = bb && bb.mode;
+    return m === "returns" || m === "mega" ? m : "base";
+  }
+
   function packLabel(bb) {
-    var on = packsOn(bb);
-    var names = [];
-    var packs = (root.BB_PACK && root.BB_PACK.packs) || [];
-    var i, p;
-    for (i = 0; i < packs.length; i++) {
-      p = packs[i];
-      if (p.id === "base" || on[p.id]) names.push(p.title);
-    }
-    return names.join(" + ") || "Base";
+    var P = pack();
+    if (P.modeLabel) return P.modeLabel(playMode(bb));
+    return "Base  ·  1 of each of 8 genres";
   }
 
   function teamOf(room, pid) {
@@ -116,23 +115,44 @@
     return n;
   }
 
-  function hasAllEight(bb, team) {
-    var genres = pack().genres || [];
+  function playGenres(bb) {
+    var P = pack();
+    if (P.genresFor) return P.genresFor(playMode(bb));
+    return P.genres || [];
+  }
+
+  function ticketsNeeded(bb) {
+    var P = pack();
+    if (P.ticketsNeeded) return P.ticketsNeeded(playMode(bb));
+    return 1;
+  }
+
+  function hasWon(bb, team) {
+    var genres = playGenres(bb);
+    var need = ticketsNeeded(bb);
     var i;
     if (!genres.length) return false;
-    for (i = 0; i < genres.length; i++) if (genreCount(bb, team, genres[i].id) < 1) return false;
+    for (i = 0; i < genres.length; i++) if (genreCount(bb, team, genres[i].id) < need) return false;
     return true;
   }
 
   function paintRacks(ctx, bb) {
     var box = $("bb-racks");
     if (!box) return;
-    var genres = pack().genres || [];
+    var genres = playGenres(bb);
+    var need = ticketsNeeded(bb);
+    var mode = playMode(bb);
+    var compact = genres.length > 8;
+    box.className = "bb-racks" + (compact ? " is-mega" : "") + (mode === "returns" ? " is-returns" : "");
     function rack(team, label) {
       var items = genres.map(function (g) {
-        var on = genreCount(bb, team, g.id) > 0;
+        var n = genreCount(bb, team, g.id);
+        var on = n >= need;
+        var partial = n > 0 && !on;
         var style = on ? "background:" + g.color + ";color:" + g.ink : "";
-        return '<li class="' + (on ? "is-on" : "") + '" style="' + style + '">' + ctx.esc(g.name) + "</li>";
+        var name = compact && g.short ? g.short : g.name;
+        var count = need > 1 ? " " + Math.min(n, need) + "/" + need : "";
+        return '<li class="' + (on ? "is-on" : partial ? "is-partial" : "") + '" style="' + style + '">' + ctx.esc(name + count) + "</li>";
       }).join("");
       return '<div class="bb-rack is-' + team + '"><p class="bb-rack-name">' + label + "</p><ul class=\"bb-tix\">" + items + "</ul></div>";
     }
@@ -320,7 +340,7 @@
   }
 
   function paintOver(ctx, bb) {
-    var champ = hasAllEight(bb, "gold") ? "Gold" : hasAllEight(bb, "blue") ? "Blue" : "";
+    var champ = hasWon(bb, "gold") ? "Gold" : hasWon(bb, "blue") ? "Blue" : "";
     ctx.screen("tv-over");
     ctx.show($("tv-bb"), false);
     ctx.setText(ctx.els["tv-winner"], champ ? champ + " wins!" : "Thanks for playing");

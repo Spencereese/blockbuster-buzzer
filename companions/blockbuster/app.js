@@ -89,7 +89,21 @@ function isFace() {
 function packsOn() {
   const on = Object.assign({ base: true }, bb().packs || {});
   on.base = true;
+  on.returns = playMode() !== "base";
   return on;
+}
+
+function playMode() {
+  const m = bb() && bb().mode;
+  return m === "returns" || m === "mega" ? m : "base";
+}
+
+function playGenres() {
+  return (PACK.genresFor && PACK.genresFor(playMode())) || PACK.genres || [];
+}
+
+function ticketsNeeded() {
+  return (PACK.ticketsNeeded && PACK.ticketsNeeded(playMode())) || 1;
 }
 function path() { return "rooms/" + code; }
 function showCodeInUrl(next) {
@@ -224,12 +238,13 @@ function saveDeck(state) { localStorage.setItem(DECK_KEY + ":" + code, JSON.stri
 
 function freshDeck() {
   const on = packsOn();
-  let movies = PACK.shuffle(PACK.moviesFor(on).map((m) => m.id));
-  let cats = PACK.shuffle(PACK.categoriesFor(on).slice());
-  if (TEST) {
+  const mode = playMode();
+  let movies = PACK.shuffle(PACK.moviesFor(on, mode).map((m) => m.id));
+  let cats = PACK.shuffle(PACK.categoriesFor(on, mode).slice());
+  if (TEST && mode === "base") {
     const action = PACK.movies.filter((m) => m.genre === "action").map((m) => m.id);
     movies = action.concat(movies.filter((id) => !action.includes(id)));
-    cats = PACK.categoriesFor({ base: true }).slice();
+    cats = PACK.categoriesFor({ base: true }, "base").slice();
   }
   const state = { movies, cats, mi: 0, ci: 0 };
   saveDeck(state);
@@ -241,7 +256,7 @@ function nextCats(n) {
   const out = [];
   for (let i = 0; i < n; i++) {
     if (state.ci >= state.cats.length) {
-      state.cats = PACK.shuffle(PACK.categoriesFor(packsOn()).slice());
+      state.cats = PACK.shuffle(PACK.categoriesFor(packsOn(), playMode()).slice());
       state.ci = 0;
     }
     out.push(state.cats[state.ci++]);
@@ -255,7 +270,7 @@ function drawMovies(n) {
   const out = [];
   for (let i = 0; i < n; i++) {
     if (state.mi >= state.movies.length) {
-      state.movies = PACK.shuffle(PACK.moviesFor(packsOn()).map((m) => m.id));
+      state.movies = PACK.shuffle(PACK.moviesFor(packsOn(), playMode()).map((m) => m.id));
       state.mi = 0;
     }
     out.push(state.movies[state.mi++]);
@@ -310,14 +325,46 @@ async function startGame() {
     "blockbuster/steal": false,
     "blockbuster/pass": 0
   };
-  if (!bb().packs) patch["blockbuster/packs"] = { base: true, returns: false };
+  const mode = playMode();
+  patch["blockbuster/mode"] = mode;
+  patch["blockbuster/packs"] = { base: true, returns: mode !== "base" };
   await update(ref(db, path()), patch);
   await startH2H(1);
 }
 
 function testSeed() {
-  /* Gold is one genre short (no classics) and has 4 Action cards so a 3-for-1 trade still leaves Action.
-     Blue holds a Classics ticket. Used only with ?test=1 on localhost. */
+  /* Used only with ?test=1 on localhost. Gold is one ticket short of a win
+     and has 3 extras of one genre so a 3-for-1 trade still leaves that genre. */
+  const mode = playMode();
+  if (mode === "returns") {
+    return {
+      gold: {
+        heart: { 0: "r001", 1: "r002", 2: "r004", 3: "r005", 4: "r006" },
+        world: { 0: "r031", 1: "r032" },
+        notkids: { 0: "r021", 1: "r022" },
+        remakes: { 0: "r071" }
+      },
+      blue: { remakes: { 0: "r072" } }
+    };
+  }
+  if (mode === "mega") {
+    return {
+      gold: {
+        action: { 0: "m077", 1: "m078", 2: "m079", 3: "m080" },
+        family: { 0: "m001" },
+        animation: { 0: "m020" },
+        horror: { 0: "m039" },
+        scifi: { 0: "m058" },
+        drama: { 0: "m096" },
+        comedy: { 0: "m115" },
+        classics: { 0: "m134" },
+        heart: { 0: "r001" },
+        world: { 0: "r031" },
+        notkids: { 0: "r021" }
+      },
+      blue: { remakes: { 0: "r071" } }
+    };
+  }
   return {
     gold: {
       action: { 0: "m077", 1: "m078", 2: "m079", 3: "m080" },
@@ -503,11 +550,12 @@ function countGenre(col, team, gid) {
 }
 
 function genresHeld(col, team) {
-  return PACK.genres.filter((g) => countGenre(col, team, g.id) > 0).map((g) => g.id);
+  return playGenres().filter((g) => countGenre(col, team, g.id) > 0).map((g) => g.id);
 }
 
-function hasAllEight(col, team) {
-  return PACK.genres.every((g) => countGenre(col, team, g.id) >= 1);
+function hasWon(col, team) {
+  const need = ticketsNeeded();
+  return playGenres().every((g) => countGenre(col, team, g.id) >= need);
 }
 
 async function applyClaim(claim) {
@@ -530,7 +578,7 @@ async function applyClaim(claim) {
   if (!collection[team][movie.genre]) collection[team][movie.genre] = {};
   const bucket = collection[team][movie.genre];
   bucket[nextSlot(bucket)] = movie.id;
-  const won = hasAllEight(collection, team);
+  const won = hasWon(collection, team);
   const patch = { stalls: collectionWrap(stalls), collection, claim: null };
   /* collectionWrap just returns stalls; name is leftover. */
   patch.stalls = stalls;
@@ -591,8 +639,8 @@ async function expireMovie() {
 
 function canTrade(team) {
   const col = bb().collection || {};
-  const hasThree = PACK.genres.some((g) => countGenre(col, team, g.id) >= 3);
-  const oppHas = PACK.genres.some((g) => countGenre(col, otherTeam(team), g.id) >= 1);
+  const hasThree = playGenres().some((g) => countGenre(col, team, g.id) >= 3);
+  const oppHas = playGenres().some((g) => countGenre(col, otherTeam(team), g.id) >= 1);
   const already = bb().traded && bb().traded[team];
   return hasThree && oppHas && !already;
 }
@@ -618,7 +666,7 @@ async function applyTrade(team, genre, takeId) {
   collection[team][genre] = bucket;
   const opp = otherTeam(team);
   let taken = null;
-  PACK.genres.forEach((g) => {
+  playGenres().forEach((g) => {
     const b = genreBucket(collection, opp, g.id);
     Object.keys(b).forEach((k) => {
       if (b[k] === takeId) {
@@ -636,7 +684,7 @@ async function applyTrade(team, genre, takeId) {
   const traded = Object.assign({ gold: false, blue: false }, bb().traded || {});
   traded[team] = true;
   const patch = { collection, traded, trade: null };
-  if (hasAllEight(collection, team)) {
+  if (hasWon(collection, team)) {
     patch.stage = "over";
     await update(ref(db, path() + "/blockbuster"), patch);
     return;
@@ -743,7 +791,20 @@ async function pickTeam(team) {
 
 async function setPack(id, on) {
   if (!isHost() || id === "base") return;
-  await update(ref(db, path() + "/blockbuster/packs"), { [id]: !!on, base: true });
+  const mode = on ? (playMode() === "mega" ? "mega" : "returns") : "base";
+  await update(ref(db, path()), {
+    "blockbuster/packs": { [id]: !!on, base: true },
+    "blockbuster/mode": mode
+  });
+}
+
+async function setMode(mode) {
+  if (!isHost() || (bb().stage && bb().stage !== "lobby")) return;
+  if (mode !== "base" && mode !== "returns" && mode !== "mega") return;
+  await update(ref(db, path()), {
+    "blockbuster/mode": mode,
+    "blockbuster/packs": { base: true, returns: mode !== "base" }
+  });
 }
 
 async function buzz() {
@@ -826,12 +887,19 @@ function renderLobby() {
   const team = myTeam();
   const packs = PACK.packs || [];
   const on = packsOn();
+  const mode = playMode();
   const packBits = packs.map((p) => {
     const locked = p.locked || p.id === "base";
-    const isOn = p.id === "base" || !!on[p.id];
+    const isOn = p.id === "base" || mode !== "base";
     const can = isHost() && !locked && (bb().stage || "lobby") === "lobby";
     return `<button type="button" class="bb-pack${isOn ? " is-on" : ""}" data-pack="${esc(p.id)}" ${can ? "" : "disabled"}>${esc(p.title)}${locked ? " (always on)" : isOn ? " · on" : " · off"}</button>`;
   }).join("");
+  const canMode = isHost() && (bb().stage || "lobby") === "lobby" && mode !== "base";
+  const modeBits = mode === "base" ? "" : `<div class="bb-modes">
+      <button type="button" class="bb-mode${mode === "returns" ? " is-on" : ""}" data-mode="returns" ${canMode ? "" : "disabled"}>Returns</button>
+      <button type="button" class="bb-mode${mode === "mega" ? " is-on" : ""}" data-mode="mega" ${canMode ? "" : "disabled"}>Mega game</button>
+    </div>
+    <p class="bb-mode-note">${mode === "mega" ? "Mega game: all 12 genres, first to 1 of each wins." : "Returns: 4 genres, first to 2 movies in each wins."}</p>`;
   const startOk = teamPlayers("gold").length >= 2 && teamPlayers("blue").length >= 2;
   return `
     <h2 class="section-label">Your team</h2>
@@ -841,6 +909,7 @@ function renderLobby() {
     </div>
     <ul class="bb-list"><li>Gold: ${gold}</li><li>Blue: ${blue}</li></ul>
     <div class="bb-packs">${packBits}</div>
+    ${modeBits}
     ${isHost() ? `<button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
       <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>` : `<p class="bb-status">Waiting for the host to start.</p>`}`;
 }
@@ -927,10 +996,10 @@ function renderTrade() {
   const mine = canTradeFor(team);
   if (bb().traded && team && bb().traded[team]) return `<p class="bb-status">Your team is done trading.</p>`;
   if (!mine) return `<p class="bb-status">${isHost() ? "Waiting, or skip the trade." : "Waiting for a trade, or the host to skip."}</p>`;
-  const genres = PACK.genres.filter((g) => countGenre(col, team, g.id) >= 3);
+  const genres = playGenres().filter((g) => countGenre(col, team, g.id) >= 3);
   const opp = otherTeam(team);
   const takes = [];
-  PACK.genres.forEach((g) => {
+  playGenres().forEach((g) => {
     const b = genreBucket(col, opp, g.id);
     Object.keys(b).forEach((k) => {
       if (!b[k] || k === "_") return;
@@ -951,16 +1020,16 @@ function renderTrade() {
 function canTradeFor(team) {
   if (!team) return false;
   const col = bb().collection || {};
-  const hasThree = PACK.genres.some((g) => countGenre(col, team, g.id) >= 3);
-  const oppHas = PACK.genres.some((g) => countGenre(col, otherTeam(team), g.id) >= 1);
+  const hasThree = playGenres().some((g) => countGenre(col, team, g.id) >= 3);
+  const oppHas = playGenres().some((g) => countGenre(col, otherTeam(team), g.id) >= 1);
   const already = bb().traded && bb().traded[team];
   return hasThree && oppHas && !already;
 }
 
 function renderOver() {
   const col = bb().collection || {};
-  const champ = hasAllEight(col, "gold") ? "Gold" : hasAllEight(col, "blue") ? "Blue" : "That's a wrap";
-  return `<p class="kicker">Final</p><p class="bb-status">${esc(champ)}${champ.length < 8 ? "" : " wins!"}</p>
+  const champ = hasWon(col, "gold") ? "Gold" : hasWon(col, "blue") ? "Blue" : "That's a wrap";
+  return `<p class="kicker">Final</p><p class="bb-status">${esc(champ)}${champ === "That's a wrap" ? "" : " wins!"}</p>
     ${isHost() ? `<button type="button" class="btn btn-gold" id="again">Play again</button>` : ""}`;
 }
 
@@ -1022,9 +1091,11 @@ function bindView() {
   els.view.querySelectorAll("[data-pack]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-pack");
-      const on = packsOn();
-      setPack(id, !on[id]);
+      setPack(id, playMode() === "base");
     });
+  });
+  els.view.querySelectorAll("[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setMode(btn.getAttribute("data-mode")));
   });
   ["start", "again", "h-again"].forEach((id) => {
     const btn = $(id);
