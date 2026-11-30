@@ -39,12 +39,12 @@
   var DUR = {
     toss: 15000, sight: 16000, result: 3200, results: 4600, vote: 15000, node: 5000, shop: 20000,
     event: 15000, outcome: 5500, intro: 4200, pick: 25000, clash: 4600,
-    hallwin: 6500, open: 4000, openFirst: 14000, camp: 16000, campres: 5500, reveal: 2600, huddle: 10000
+    hallwin: 7500, open: 4000, openFirst: 14000, camp: 16000, campres: 5500, reveal: 2600, huddle: 10000
   };
   var FAST = {
     toss: 6000, sight: 6000, result: 900, results: 1800, vote: 5000, node: 900, shop: 5000,
     event: 5000, outcome: 900, intro: 900, pick: 6000, clash: 1100,
-    hallwin: 1100, open: 900, openFirst: 900, camp: 6000, campres: 900, reveal: 500, huddle: 300
+    hallwin: 3000, open: 900, openFirst: 900, camp: 6000, campres: 900, reveal: 500, huddle: 300
   };
   var STAGES = ["lobby", "open", "catch", "result", "map", "node", "shop", "event", "camp", "intro", "battle", "clash", "hallwin", "victory", "defeat"];
   /* The database only knows the v3 stage names; the host mirrors new ones. */
