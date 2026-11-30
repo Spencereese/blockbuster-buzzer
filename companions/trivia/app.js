@@ -58,7 +58,17 @@
      trivia/start: server time the TV's Start button was pressed; the
              host phone, which holds the deck, sees it and starts.
 
-   Answers live only on the host phone (localStorage deck) until revealed.
+   Never lose a game (v2.21):
+     secret/{CODE}/td: { d: the host's deck as JSON, at } so a reloaded or
+       replacement host carries on (only the current host can read it).
+     beats/{CODE}/h: host heartbeat every 10 s. If it goes quiet for 30 s
+       mid-game, any seated player may take over hosting (rules enforce it).
+     players/{uid}/on: presence (onDisconnect sets false). Offline players
+       are skipped in turn order and in "everyone has answered" checks.
+     trivia/step: bumps by exactly 1 on every host step; the rules refuse a
+       stale or duplicate step from a second tab or phone.
+
+   Answers live on the host phone (localStorage deck, mirrored to secret/td).
    Because the host also plays, the host phone hides the answer until
    someone else buzzes in (buzzer race) or while it is the host's own turn
    (category wheel). Once the host has seen an answer they sit that
@@ -78,6 +88,7 @@ import {
   update,
   remove,
   onValue,
+  onDisconnect,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
@@ -116,7 +127,8 @@ const els = {};
   "pack-label", "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
   "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote",
   "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
-  "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label"
+  "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
+  "net", "host-gone", "host-gone-name", "take-over"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -166,6 +178,17 @@ let lastReact = 0;
 let timerOpen = false;
 let moreOpen = false;
 let adjustScores = false;
+/* Never lose a game: deck mirror, host heartbeat, presence. */
+const BEAT_MS = 10000;
+const GONE_MS = 35000;
+let deckRestoring = false;
+let hostBeat = null;
+let unbeat = null;
+let connected = false;
+let everConnected = false;
+let netTimer = 0;
+let secretClear = Promise.resolve();
+let hostSince = 0;
 const CATS = Array.isArray(window.TRIVIA_CATEGORIES) ? window.TRIVIA_CATEGORIES : [];
 const CAT_IDS = CATS.map((c) => c.id);
 function catInfo(id) { return CATS.find((c) => c.id === id) || null; }
@@ -290,6 +313,39 @@ function readDeck() {
   if (!deck || deck.code !== code || !Array.isArray(deck.items)) return null;
   return deck;
 }
+/* Every deck change is mirrored to secret/{CODE}/td (host-only), after any
+   pending clear of the secret node, so another phone can pick it up. */
+function saveDeck(deck) {
+  writeJson(DECK_KEY, deck);
+  const want = code;
+  if (!want || !deck || deck.code !== want) return;
+  const text = JSON.stringify(deck);
+  secretClear.then(() => set(ref(db, "secret/" + want + "/td"), { d: text, at: serverTimestamp() })).catch(() => {});
+}
+function clearSecret() {
+  secretClear = remove(ref(db, "secret/" + code)).catch(() => {});
+  return secretClear;
+}
+async function restoreDeck() {
+  const want = code;
+  if (!want || role !== "host") return;
+  deckRestoring = true;
+  try {
+    const text = (await get(ref(db, "secret/" + want + "/td/d"))).val();
+    if (typeof text === "string" && want === code) {
+      const deck = JSON.parse(text);
+      if (deck && deck.code === want && Array.isArray(deck.items)) writeJson(DECK_KEY, deck);
+    }
+  } catch (e) {
+    /* Keep whatever this phone has. */
+  } finally {
+    deckRestoring = false;
+  }
+  if (want === code && role === "host") {
+    render();
+    hostAuto();
+  }
+}
 
 /* ---------- room data helpers ---------- */
 
@@ -303,11 +359,16 @@ function playerRows(byScore) {
       name: showName(row.name),
       score: typeof row.score === "number" ? row.score : 0,
       joined: typeof row.joined === "number" ? row.joined : 0,
-      av: typeof row.av === "number" ? row.av : -1
+      av: typeof row.av === "number" ? row.av : -1,
+      off: row.on === false
     };
   });
   rows.sort((a, b) => (byScore ? (b.score - a.score) : 0) || (a.joined - b.joined) || (a.name < b.name ? -1 : 1));
   return rows;
+}
+/* Players who are connected (this phone always counts itself). */
+function liveRows() {
+  return playerRows(false).filter((row) => !row.off || row.pid === uid);
 }
 function buzzRows() {
   const t = trivia();
@@ -351,6 +412,9 @@ function showGate(message) {
   stopClock();
   if (unwatch) unwatch();
   unwatch = null;
+  if (unbeat) unbeat();
+  unbeat = null;
+  hostBeat = null;
   role = "";
   code = "";
   room = null;
@@ -393,10 +457,76 @@ function watchRoom() {
     render();
     if (role === "host") hostAuto();
   }, () => setError("Lost the room connection. Check your connection."));
+  watchBeat();
   startClock();
+}
+/* ---------- never lose a game ---------- */
+function watchBeat() {
+  if (unbeat) unbeat();
+  unbeat = null;
+  hostBeat = null;
+  const want = code;
+  if (!want) return;
+  unbeat = onValue(ref(db, "beats/" + want + "/h"), (snap) => {
+    if (want !== code) return;
+    hostBeat = typeof snap.val() === "number" ? snap.val() : null;
+    paintGone();
+  }, () => {});
+}
+function beat() {
+  if (role !== "host" || !code || !room || room.hostId !== uid || !connected) return;
+  set(ref(db, "beats/" + code), { h: serverTimestamp() }).catch(() => {});
+}
+/* The host phone has gone quiet mid-game (no heartbeat for 35 s). */
+function hostGone() {
+  if (role !== "player" || !room || !room.hostId || !room.players || !room.players[uid]) return false;
+  if ((trivia().stage || "lobby") === "lobby") return false;
+  return typeof hostBeat === "number" && hostBeat < serverNow() - GONE_MS;
+}
+function paintGone() {
+  const gone = hostGone();
+  els["host-gone"].hidden = !gone;
+  if (!gone) return;
+  const host = room.players[room.hostId];
+  setText(els["host-gone-name"], (host ? showName(host.name) + "'s" : "The host's") + " phone went quiet.");
+}
+async function takeOver() {
+  if (!code || !hostGone()) return;
+  syncUid();
+  els["take-over"].disabled = true;
+  try {
+    await set(ref(db, roomPath("hostId")), uid);
+    setError("");
+  } catch (e) {
+    setError("The host is back, so you can't take over right now.");
+  } finally {
+    els["take-over"].disabled = false;
+  }
+}
+function presenceRef() {
+  return ref(db, "rooms/" + code + "/players/" + uid + "/on");
+}
+function markOnline() {
+  if (!code || !uid || !connected) return;
+  const mine = presenceRef();
+  onDisconnect(mine).set(false).then(() => set(mine, true)).catch(() => {});
+}
+function markLeaving(roomCode) {
+  if (!roomCode || !uid) return Promise.resolve();
+  return onDisconnect(ref(db, "rooms/" + roomCode + "/players/" + uid + "/on")).cancel().catch(() => {});
+}
+function paintNet() {
+  clearTimeout(netTimer);
+  if (connected || !everConnected) {
+    els.net.hidden = true;
+    return;
+  }
+  /* Only for real drops, not a blip. */
+  netTimer = setTimeout(() => { els.net.hidden = connected; }, 1500);
 }
 
 function dropRoom(message) {
+  markLeaving(code);
   localStorage.removeItem(PLAYER_KEY);
   showCodeInUrl("");
   showGate(message);
@@ -412,8 +542,16 @@ function hostPlays() { return !!(room && room.players && room.players[uid]); }
 function showRole() {
   const next = room && room.hostId === uid ? "host" : "player";
   if (next === role) return;
+  const was = role;
   role = next;
+  /* Ignore a refused claim that flickered this phone to host for a moment. */
+  if (was === "host" && role === "player" && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
+    setError("Someone else took over hosting while your phone was away.");
+  }
   if (role === "host") {
+    hostSince = Date.now();
+    beat();
+    if ((trivia().stage || "lobby") !== "lobby") restoreDeck();
     setText(els["room-code"], code);
     setText(els["tv-hint"], "You're hosting and playing.");
     els.setup.hidden = false;
@@ -446,6 +584,7 @@ async function leaveRoom() {
   showCodeInUrl("");
   showGate("");
   if (!was) return;
+  await markLeaving(was);
   try {
     if (wasHost) await remove(ref(db, "rooms/" + was + "/hostId"));
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
@@ -481,7 +620,8 @@ async function joinRoom(value, name, wantHost) {
     name: name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    on: true
   });
   /* First phone in hosts. I'm hosting takes over in the lobby; the rules
      refuse a takeover once the game has started. */
@@ -505,6 +645,7 @@ async function joinRoom(value, name, wantHost) {
   document.title = name + " · " + value;
   setError(note);
   watchRoom();
+  markOnline();
   return true;
 }
 
@@ -530,11 +671,30 @@ async function onJoin(event) {
 
 /* ---------- host: game flow ---------- */
 
+/* A host step (stage or question change) carries trivia/step = last + 1.
+   The rules only accept exactly last + 1, so a second tab, a stale phone or
+   a double tap can't move the game on twice. */
+function isStep(patch) {
+  return Object.prototype.hasOwnProperty.call(patch, "trivia") ? !!patch.trivia :
+    Object.prototype.hasOwnProperty.call(patch, "trivia/stage") || Object.prototype.hasOwnProperty.call(patch, "trivia/n");
+}
 async function hostUpdate(patch) {
+  let step = 0;
+  if (isStep(patch)) {
+    const last = trivia().step;
+    step = (typeof last === "number" ? last : 0) + 1;
+    if (patch.trivia) patch = Object.assign({}, patch, { trivia: Object.assign({}, patch.trivia, { step: step }) });
+    else patch = Object.assign({}, patch, { "trivia/step": step });
+  }
   try {
     await update(ref(db, roomPath()), patch);
     return true;
   } catch (e) {
+    if (step) {
+      /* Someone already took this step: stay quiet, the room will catch up. */
+      const now = await get(ref(db, roomPath("trivia/step"))).then((snap) => snap.val()).catch(() => null);
+      if (typeof now === "number" && now >= step) return false;
+    }
     setError(friendlyError(e));
     return false;
   }
@@ -561,7 +721,7 @@ function questionPatch(deck, n, final) {
   } else {
     deck.shown = null;
   }
-  writeJson(DECK_KEY, deck);
+  saveDeck(deck);
   return Object.assign(extra, {
     "trivia/stage": "question",
     "trivia/n": n,
@@ -700,6 +860,11 @@ function nextTurn(current) {
   const order = playerRows(false);
   if (!order.length) return "";
   const at = order.findIndex((row) => row.pid === current);
+  /* Skip phones that dropped off; they rejoin the rotation when back. */
+  for (let i = 1; i <= order.length; i++) {
+    const row = order[(at + i) % order.length];
+    if (!row.off || row.pid === uid) return row.pid;
+  }
   return order[(at + 1) % order.length].pid;
 }
 
@@ -716,7 +881,7 @@ async function startWedges() {
     byCat[cat].push(item);
   }));
   CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
-  writeJson(DECK_KEY, { code: code, mode: "wedges", pack: "Category wheel", byCat: byCat, pos: {}, current: null, items: [] });
+  saveDeck({ code: code, mode: "wedges", pack: "Category wheel", byCat: byCat, pos: {}, current: null, items: [] });
   const patch = {
     trivia: {
       mode: "wedges",
@@ -748,7 +913,7 @@ async function pushCategory(cat) {
   const item = list[pos % list.length];
   deck.pos[cat] = pos + 1;
   deck.current = item;
-  writeJson(DECK_KEY, deck);
+  saveDeck(deck);
   const asked = (typeof t.total === "number" ? t.total : 0) + 1;
   await hostUpdate({
     "trivia/stage": "question",
@@ -786,8 +951,8 @@ async function startGame() {
   if (countPref > 0) items = items.slice(0, countPref);
   const built = buildRounds(items);
   const deck = { code: code, pack: pack.title, items: built.items, rounds: built.rounds };
-  writeJson(DECK_KEY, deck);
-  try { await remove(ref(db, "secret/" + code)); } catch (e) {}
+  saveDeck(deck);
+  await clearSecret();
   const patch = {
     trivia: {
       mode: modePref === "answer" ? "answer" : "buzz",
@@ -816,7 +981,7 @@ async function advance() {
   }
   const deck = readDeck();
   if (!deck) {
-    setError("This phone lost the question list. Start a new game.");
+    setError(deckRestoring ? "Loading the questions…" : "This phone lost the question list. Start a new game.");
     return;
   }
   if (t.mode === "wedges") {
@@ -1360,7 +1525,7 @@ function hostAuto() {
   /* Buzzer race: once the host can see the answer, they sit the question out. */
   if (t.ask === "phone") {
     if (stage === "question" && t.open) {
-      const rows = playerRows(false);
+      const rows = liveRows();
       if (rows.length && rows.every((row) => (t.locked || {})[row.pid])) {
         const key = "locked:" + t.n + ":" + t.attempt;
         if (autoKey !== key) {
@@ -1488,7 +1653,7 @@ function scoresHtml(rows, withControls) {
   if (!rows.length) return '<li class="score"><span class="who">Waiting for players.</span></li>';
   if (trivia().mode === "wedges") {
     const turn = trivia().turn;
-    return rows.map((row) => '<li class="score t-wrow' + (row.pid === uid ? " is-me" : "") + (row.pid === turn ? " is-turn" : "") +
+    return rows.map((row) => '<li class="score t-wrow' + (row.pid === uid ? " is-me" : "") + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : "") +
       '"><span class="who">' + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
   }
   const mixDots = !!trivia().mix && (trivia().stage || "lobby") !== "lobby";
@@ -1498,7 +1663,7 @@ function scoresHtml(rows, withControls) {
         '<span class="pts">' + row.score + "</span>" +
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="1" aria-label="Give a point to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
-    return '<li class="score' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + esc(row.name) + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
+    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + esc(row.name) + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
   }).join("");
 }
 
@@ -2064,6 +2229,7 @@ function render() {
   /* Everyone is on 0 in the lobby: the TV already lists who's in. */
   els.board.hidden = role === "player" && stage === "lobby";
   els["board-label"].hidden = els.board.hidden;
+  paintGone();
 }
 
 function paintClock() {
@@ -2169,10 +2335,22 @@ function countFlags(flags) {
   return playerRows(false).filter((row) => (flags || {})[row.pid]).length;
 }
 async function rootUpdate(patch) {
+  /* Same step guard as hostUpdate for party steps written from the root. */
+  const T = "rooms/" + code + "/trivia/";
+  let step = 0;
+  if (Object.prototype.hasOwnProperty.call(patch, T + "stage") || Object.prototype.hasOwnProperty.call(patch, T + "n")) {
+    const last = trivia().step;
+    step = (typeof last === "number" ? last : 0) + 1;
+    patch = Object.assign({}, patch, { [T + "step"]: step });
+  }
   try {
     await update(ref(db), patch);
     return true;
   } catch (e) {
+    if (step) {
+      const now = await get(ref(db, T + "step")).then((snap) => snap.val()).catch(() => null);
+      if (typeof now === "number" && now >= step) return false;
+    }
     setError(friendlyError(e));
     return false;
   }
@@ -2201,8 +2379,8 @@ async function startParty() {
     return;
   }
   const title = partyTitle(modePref);
-  writeJson(DECK_KEY, { code: code, mode: modePref, pack: title, items: items, rounds: [title], shown: null });
-  try { await remove(ref(db, "secret/" + code)); } catch (e) {}
+  saveDeck({ code: code, mode: modePref, pack: title, items: items, rounds: [title], shown: null });
+  await clearSecret();
   const patch = {
     trivia: {
       mode: modePref,
@@ -2252,7 +2430,7 @@ async function showPartyPrompt(deck, n) {
     patch[R + "q"] = cleanText("Who is most likely to " + item.q + "?", 300);
   }
   deck.shown = null;
-  writeJson(DECK_KEY, deck);
+  saveDeck(deck);
   await rootUpdate(patch);
 }
 
@@ -2349,7 +2527,7 @@ async function openFibVote() {
       }
     });
     deck.shown = { n: n, opts: opts.map((o) => ({ t: o.t, a: o.a, r: !!o.r })), ri: ri };
-    writeJson(DECK_KEY, deck);
+    saveDeck(deck);
     const patch = {};
     patch["secret/" + code + "/real/" + n] = { k: realK || "-", i: ri };
     patch["secret/" + code + "/own/" + n] = Object.keys(own).length ? own : null;
@@ -2469,7 +2647,7 @@ async function fibCheck() {
 }
 
 function partyAuto(t, stage) {
-  const rows = playerRows(false);
+  const rows = liveRows();
   if (!rows.length) return;
   if ((stage === "vote" || stage === "fvote") && t.open) {
     const flags = stage === "vote" ? t.voted : t.fvoted;
@@ -2485,7 +2663,7 @@ function partyAuto(t, stage) {
     fibCheck().then(() => {
       const now = trivia();
       if (now.stage !== "fwrite" || now.n !== t.n) return;
-      const all = playerRows(false);
+      const all = liveRows();
       const checked = (row) => fibChecked[code + ":" + now.n + ":" + row.pid + ":" + now.attempt];
       if (all.length && all.every((row) => (now.fdone || {})[row.pid] && checked(row)) && !Object.keys(now.redo || {}).length) {
         const key = "fakes:" + now.n + ":" + now.attempt;
@@ -2493,7 +2671,7 @@ function partyAuto(t, stage) {
           autoKey = key;
           setTimeout(() => {
             const later = trivia();
-            if (later.stage === "fwrite" && later.n === now.n && playerRows(false).every((row) => (later.fdone || {})[row.pid])) openFibVote();
+            if (later.stage === "fwrite" && later.n === now.n && liveRows().every((row) => (later.fdone || {})[row.pid])) openFibVote();
           }, 900);
         }
       }
@@ -2951,8 +3129,8 @@ async function startMix() {
   const cats = {};
   built.items.forEach((item) => { if (CAT_IDS.indexOf(item.cat) !== -1) cats[item.cat] = true; });
   const deck = { code: code, pack: pack.title, mix: true, items: built.items, rounds: built.rounds, kinds: built.kinds, rcats: built.rcats, cards: built.cards, rnums: built.rnums, wlog: {} };
-  writeJson(DECK_KEY, deck);
-  try { await remove(ref(db, "secret/" + code)); } catch (e) {}
+  saveDeck(deck);
+  await clearSecret();
   const picked = CAT_IDS.filter((id) => tally[id] > 0).sort((a, b) => tally[b] - tally[a]).map((id) => catInfo(id).name);
   const patch = {
     trivia: {
@@ -2995,7 +3173,7 @@ function addWedge(patch, pid, cat, n) {
     const list = deck.wlog[n] || [];
     if (list.indexOf(pid) === -1) list.push(pid);
     deck.wlog[n] = list;
-    writeJson(DECK_KEY, deck);
+    saveDeck(deck);
   }
 }
 
@@ -3006,7 +3184,7 @@ function dropWedge(patch, pid, cat, n) {
   if (!t.mix || !deck || !deck.wlog || !(deck.wlog[n] || []).includes(pid)) return;
   patch["trivia/wedges/" + pid + "/" + cat] = null;
   deck.wlog[n] = deck.wlog[n].filter((x) => x !== pid);
-  writeJson(DECK_KEY, deck);
+  saveDeck(deck);
 }
 
 function mixWinner() {
@@ -3060,6 +3238,7 @@ async function toggleCvote(cat) {
 
 function bind() {
   els["claim-host"].addEventListener("click", () => { claimHost(); });
+  els["take-over"].addEventListener("click", () => { takeOver(); });
   els["h-buzz"].addEventListener("click", () => { buzz(); });
   els["join-form"].addEventListener("submit", onJoin);
   els["join-code"].addEventListener("input", () => {
@@ -3318,6 +3497,18 @@ function syncUid() {
 
 function boot() {
   bind();
+  onValue(ref(db, ".info/connected"), (snap) => {
+    connected = snap.val() === true;
+    if (connected) {
+      everConnected = true;
+      markOnline();
+      beat();
+    }
+    paintNet();
+  });
+  setInterval(beat, BEAT_MS);
+  setInterval(paintGone, 2000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
   onUser((snap) => { if (snap && snap.uid) uid = snap.uid; });
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;

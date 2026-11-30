@@ -38,6 +38,7 @@
 </header>
 <div class="lights game-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <main class="room trivia">
+  <p class="t-net" id="net" role="status" hidden>Reconnecting…</p>
   <p class="connect" id="connect" role="status">Connecting…</p>
   <p class="error" id="error" role="alert"></p>
 
@@ -268,6 +269,10 @@
     <p class="player-fair" id="p-clock" hidden></p>
     <p class="player-place" id="place" aria-live="polite">Ready</p>
     <p class="player-gap" id="gap"></p>
+    <div class="t-gone" id="host-gone" hidden>
+      <p class="t-gone-text" id="host-gone-name">The host's phone went quiet.</p>
+      <button type="button" class="btn btn-gold" id="take-over">Take over hosting</button>
+    </div>
     <div class="t-cats" id="p-cats" hidden></div>
     <div class="t-cvote" id="p-cvote" role="group" aria-label="Pick your categories" hidden></div>
     <button type="button" class="btn btn-ghost t-claim" id="claim-host" hidden>I'm hosting</button>

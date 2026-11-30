@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.20.0",
+  version: "2.21.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -171,6 +171,7 @@ window.HUB = {
           "Wedges: your first right answer in a category earns you that wedge, shown as a ring around your avatar on the TV. Turn on Win with every wedge to end the game when someone has them all.",
           "With a single pack, questions come in rounds of up to 5 and the TV shows a card before each round.",
           "The host's phone is the remote: one big button for the next step, plus Pause, Skip, Timer and More (final wager, Fix scores, End game).",
+          "If the host's phone drops mid-game, any player can tap Take over hosting and carry on from the same question. Players who drop off are skipped until they're back.",
           "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
           "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
           "Most likely to: the TV asks who is most likely to do something and everyone votes on their phone (yourself counts). Voting with the room scores 50.",

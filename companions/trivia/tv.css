@@ -849,3 +849,8 @@ body.tv {
 .tv-lobby.has-cvote .tv-code { font-size: 6.2rem; }
 .tv-lobby.has-cvote .tv-steps { font-size: 1.35rem; }
 .tv-lobby.has-cvote { padding-top: 0.6rem; }
+
+/* Never lose a game (v2.21.0): small corner hint while the TV is offline, dim dropped players. */
+.tv-net { position: fixed; top: 5.5%; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); white-space: nowrap; z-index: 90; margin: 0; padding: 0.4rem 1rem; border-radius: 999px; background: rgba(20, 14, 30, 0.85); border: 2px solid rgba(255, 255, 255, 0.25); color: #fff; font-size: 1.3rem; font-weight: 700; }
+.tv-net.is-hidden { display: none; }
+.tv-chip.is-off, .tv-score.is-off { opacity: 0.45; }
