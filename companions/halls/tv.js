@@ -771,7 +771,7 @@
       '<p class="tv-lede">' + esc(rc.halls) + " hall" + (rc.halls === 1 ? "" : "s") + " cleared · " + esc(rc.turns) + " turns · " + esc(rc.combos || 0) + " combos · " + (rc.duos ? esc(rc.duos) + " duos · " : "") + mins + " min · bestiary " + esc(rc.caught) + " caught</p></div>" +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The keeper", rc.say, true) : "");
     if (rc.awards && rc.awards.length) {
-      html += '<div class="tv-awards">' + rc.awards.map(function (a) {
+      html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
         return '<div class="tv-award"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + '</p><p class="tv-award-s">' + esc(a.text) + "</p></div>";
       }).join("") + "</div>";
     }

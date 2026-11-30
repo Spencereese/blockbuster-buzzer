@@ -788,3 +788,7 @@ body.tv {
 @keyframes tvShyIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
 .tv-opt.is-all { border-color: #8ae0a0; box-shadow: 0 0 0 3px rgba(138, 224, 160, 0.5); }
 .tv-agree { margin: -0.4rem 0 1.2rem; }
+/* v5c: five or more awards share the row instead of spilling off the screen */
+.tv-awards.is-many .tv-award { -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; margin: 0 0.3rem; padding: 0.6rem 0.7rem; }
+.tv-awards.is-many .tv-award-n { font-size: 1.5rem; }
+.tv-awards.is-many .tv-award-t { font-size: 0.9rem; letter-spacing: 0.06em; }
