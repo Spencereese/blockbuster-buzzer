@@ -644,7 +644,7 @@ function battleView() {
   if (!p) return html + secretHtml() + `<p class="h-line">Watching this one. You'll join the next fight.</p>`;
   const live = E.living ? E.living(p.team) : [];
   if (live.length || mine) html += secretHtml();
-  if (sel < 0 || !p.team[sel] || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? (E.bestSlot ? E.bestSlot(p.team, S.boss && S.boss.typ) : live[0]) : -1;
+  if (sel < 0 || !p.team[sel] || p.team[sel].cap || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? (E.bestSlot ? E.bestSlot(p.team, S.boss && S.boss.typ) : live[0]) : -1;
   if (mine) {
     const c = mine.v === "spirit" || mine.v === "cheer" && !live.length ? null : p.team[parseInt(mine.s, 10)];
     html += `<p class="h-line">Locked in: ${esc(actName(mine, c))}. Waiting on the others.</p><p class="fine" id="ready"></p>` + teamHtml(p);

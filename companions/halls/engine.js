@@ -490,11 +490,12 @@
     S.sres = null;
     var sight = S.cr.mode === "sight" || (ctx.force && ctx.force.sight && S.cr.why === "open" && S.cr.n === 1);
     var enc = encounterFor(S, ctx, pres, sight);
-    if (enc === "net" || enc === "pair") {
+    if ((enc === "net" || enc === "pair" || enc === "shy") && !sight) {
       S.wm = null;
       S.sight = pickWild(S, S.cr.b, false, 300, {});
       S.sight.k = enc;
       if (enc === "net") S.sight.g = "net";
+      if (enc === "shy") { S.sight.g = "shy"; S.sight.at = ctx.fast ? 1200 + Math.floor(rngFor(S, 77)() * 1500) : 2500 + Math.floor(rngFor(S, 77)() * 3000); }
       if (ctx.force && ctx.force.shimmer) S.sight.sh = 1;
       mark(S, S.sight.id, 1);
       sight = true;
@@ -526,11 +527,12 @@
       var fe = ctx.force.enc;
       if (fe === "shy" && sight) return "shy";
       if ((fe === "net" || fe === "pair") && !sight && pres.length >= (fe === "pair" ? 2 : 1)) return fe;
+      if (fe === "shyp" && !sight) return "shy";
       return "";
     }
     if (S.cfg.m === "first" || !S.cr) return "";
     var r = rngFor(S, 73);
-    if (!sight && S.cr.why === "patch" && pres.length >= 2 && r() < 0.45) return r() < 0.5 ? "net" : "pair";
+    if (!sight && S.cr.why === "patch" && pres.length >= 2 && r() < 0.45) { var x = r(); return x < 0.4 ? "net" : x < 0.8 ? "pair" : "shy"; }
     if (sight && S.cr.why !== "victory" && r() < 0.35) return "shy";
     return "";
   }
@@ -1132,12 +1134,17 @@
     eachInst(S, function (c) { c.cd = 0; c.bu = 0; c.fx = {}; });
     Object.keys(S.P).forEach(function (uid) { S.P[uid].hrt = 0; });
     var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1) * (np > 1 ? G.pw : 1) * (S.mod === "bold" ? 1.2 : 1) * (S.mod === "kind" ? 0.9 : 1));
-    /* v5c: big Wild groups that coordinate were winning ~95%; push them toward 70-85%. */
+    /* v5c: big Wild groups that coordinate were winning ~95%; push them toward 70-85%.
+       Mostly with keeper power, not hp, so fights get tenser rather than longer. */
     if (S.cfg.d === "wild" && np >= 4 && S.cfg.m !== "first") {
       /* keeper hp multiplier by [players][trail length]; tuned with sim5 at TEAMP 0.7 */
-      var WG = W.WG || { 4: { 4: 1.25, 6: 1.6 }, 5: { 4: 1.15, 6: 1.55 }, 6: { 4: 1.05, 6: 1.4 } };
+      var WG = W.WG || { 4: { 4: [1.08, 1.2], 6: [1.2, 1.4] }, 5: { 4: [1.05, 1.2], 6: [1.17, 1.4] }, 6: { 4: [1, 1.2], 6: [1.12, 1.4] } };
       var wr = WG[Math.min(6, np)] || WG[6];
-      hp = Math.round(hp * (wr[S.cfg.l === 6 ? 6 : 4] || 1));
+      var wv = wr[S.cfg.l === 6 ? 6 : 4] || 1;
+      /* an entry is an hp multiplier, or [hp, power] multipliers */
+      if (typeof wv === "number") wv = [wv, 1];
+      hp = Math.round(hp * wv[0]);
+      pw = Math.round(pw * wv[1]);
     }
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
