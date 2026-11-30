@@ -812,3 +812,32 @@ body.tv {
 .tv-bt-t { font-size: 1.3rem; font-style: italic; font-weight: 600; color: #fffbe8; }
 .tv-cbt { margin: 0.4rem 0 0; font-size: 1.35rem; font-style: italic; color: #fff3c8; }
 .tv-cbt-pe { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 0.6rem; background: rgba(255, 255, 255, 0.18); font-size: 0.9rem; font-style: normal; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+/* v5d team album */
+.tv-album { width: 26rem; margin: 1.2rem auto 0; padding: 0.7rem 0.9rem; border-radius: 1rem; border: 2px solid rgba(232, 184, 74, 0.55); background: rgba(20, 24, 14, 0.75); text-align: left; }
+.tv-album .tv-kicker { margin: 0; font-size: 0.95rem; }
+.tv-album-t { margin: 0.2rem 0 0.4rem; font-size: 1.35rem; color: #f4efe2; }
+.tv-album-t b { font-size: 1.7rem; color: #ffd25a; }
+.tv-album-rank { color: #ffd25a; font-weight: 800; }
+.tv-adots { line-height: 0; }
+.tv-adot { display: inline-block; width: 0.9rem; height: 0.9rem; margin: 0 0.18rem 0.18rem 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
+.tv-adot.is-ember, .tv-acard.is-ember { background: #e8743a; }
+.tv-adot.is-brine, .tv-acard.is-brine { background: #3f8fd0; }
+.tv-adot.is-bramble, .tv-acard.is-bramble { background: #4f9e48; }
+.tv-adot.is-glimmer, .tv-acard.is-glimmer { background: #c9a92c; }
+.tv-adot.is-gloam, .tv-acard.is-gloam { background: #7a55c4; }
+.tv-adot.is-sh { box-shadow: 0 0 0 2px #fff6c0; }
+.tv-album-s { margin: 0.3rem 0 0.5rem; font-size: 1.05rem; color: #c4bba6; }
+.tv-album-open { font-size: 1.15rem; padding: 0.4rem 1.2rem; }
+.tv-album-full { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 40; background: rgba(8, 10, 6, 0.94); overflow: hidden; }
+.tv-album-box { position: absolute; left: 4%; right: 4%; top: 4%; bottom: 4%; text-align: center; }
+.tv-akeeps { margin: 0.4rem 0 0.8rem; }
+.tv-akeep { display: inline-block; margin: 0 0.4rem 0.4rem 0; padding: 0.2rem 0.8rem; border-radius: 0.8rem; background: rgba(255, 255, 255, 0.08); color: #8a8270; font-size: 1.1rem; }
+.tv-akeep.is-done { background: #4a6a2a; color: #f0ffd8; font-weight: 700; }
+.tv-acards { text-align: center; margin-bottom: 1rem; }
+.tv-acard { display: inline-block; width: 10.6rem; margin: 0 0.35rem 0.35rem 0; padding: 0.25rem 0.3rem; border-radius: 0.6rem; background: rgba(255, 255, 255, 0.07); color: #6a6658; font-size: 1.05rem; font-weight: 700; line-height: 1.15; vertical-align: top; }
+.tv-acard[class*="is-"] { color: #fff; }
+.tv-acard small { display: block; font-size: 0.8rem; font-weight: 600; opacity: 0.85; }
+.tv-acard.is-sh { box-shadow: 0 0 0 3px #fff6c0; }
+.tv-album-new { margin: 0.3rem auto 0.2rem; font-size: 1.3rem; color: #f4efe2; }
+.tv-album-new b { color: #ffd25a; }
+.tv-album-full[hidden] { display: none; }

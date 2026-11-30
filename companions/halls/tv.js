@@ -33,7 +33,7 @@
   ["tv-room", "tv-full", "tv-sound", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-dexline",
     "tv-game", "tv-meta", "tv-clock", "tv-view", "tv-side-kicker", "tv-scores", "tv-join-small",
-    "tv-new", "tv-start", "tv-start-note", "tv-flash"
+    "tv-new", "tv-start", "tv-start-note", "tv-flash", "tv-album", "tv-album-full"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -382,6 +382,102 @@
       for (var i = 0; i < t.length; i++) if (t[i].hp > 0) return false;
       return true;
     });
+  }
+  /* ---------- v5d team album: meta progress across runs, kept on this TV ---------- */
+  var ALBUM_KEY = "gn-halls-album-v1";
+  var TITLES = [[0, "Trail Rookies"], [8, "Patch Rangers"], [16, "Hall Breakers"], [26, "Keeper Friends"], [36, "Wild Wardens"], [46, "Crown Keepers"]];
+  function albumRead() {
+    var a = null;
+    try { a = JSON.parse(localStorage.getItem(ALBUM_KEY) || "null"); } catch (e) { a = null; }
+    if (!a || typeof a !== "object") a = {};
+    a.c = a.c && typeof a.c === "object" ? a.c : {};
+    a.fr = a.fr && typeof a.fr === "object" ? a.fr : {};
+    a.k = a.k && typeof a.k === "object" ? a.k : {};
+    a.cr = a.cr || 0; a.r = a.r || 0; a.w = a.w || 0;
+    a.done = a.done && a.done.length ? a.done : [];
+    return a;
+  }
+  var album = albumRead();
+  var albumSig = "";
+  function albumCount() { var n = 0; for (var k in album.c) if (album.c.hasOwnProperty(k) && creature(k)) n++; return n; }
+  function albumTitle(n) {
+    var t = TITLES[0], nx = null;
+    for (var i = 0; i < TITLES.length; i++) { if (n >= TITLES[i][0]) t = TITLES[i]; else if (!nx) nx = TITLES[i]; }
+    if (n >= (W.CREATURES || []).length && n > 0) return { name: "Legends of the Wild", next: null };
+    return { name: t[1], next: nx };
+  }
+  function runKey() { return code + ":" + (S.runs || 0) + ":" + (S.t0 || 0); }
+  function albumSync() {
+    if (!S) return;
+    var sig = S.stage + "|" + S.a + "|" + code;
+    if (sig === albumSig) return;
+    albumSig = sig;
+    var rk = runKey(), ch = false;
+    var dex = S.dex || {};
+    for (var id in dex) if (dex.hasOwnProperty(id) && dex[id] >= 2 && !album.c[id] && creature(id)) { album.c[id] = 1; album.fr[id] = rk; ch = true; }
+    (S.order || []).forEach(function (pid) {
+      var t = (S.P[pid] && S.P[pid].team) || [];
+      t.forEach(function (c) { if (c.sh && album.c[c.id] !== 2 && creature(c.id)) { album.c[c.id] = 2; ch = true; } });
+    });
+    if (S.stage === "hallwin" && S.hw && S.hw.n) {
+      var hk = rk + ":" + S.hw.n;
+      if (album.done.indexOf(hk) === -1) { album.done.push(hk); album.k[S.hw.n] = (album.k[S.hw.n] || 0) + 1; ch = true; }
+    }
+    if (S.stage === "victory" || S.stage === "defeat") {
+      var ek = rk + ":end";
+      if (album.done.indexOf(ek) === -1) {
+        album.done.push(ek); album.r++;
+        if (S.stage === "victory") album.w++;
+        if (S.stage === "victory" && S.crown) album.cr++;
+        ch = true;
+      }
+    }
+    if (album.done.length > 80) album.done = album.done.slice(-60);
+    if (ch) { try { localStorage.setItem(ALBUM_KEY, JSON.stringify(album)); } catch (e) {} }
+  }
+  function albumNew() {
+    var rk = runKey(), out = [];
+    for (var id in album.fr) if (album.fr.hasOwnProperty(id) && album.fr[id] === rk && creature(id)) out.push(creature(id).name);
+    return out;
+  }
+  function albumDots() {
+    return (W.CREATURES || []).map(function (c) {
+      var got = album.c[c.id];
+      return '<span class="tv-adot' + (got ? " is-" + esc(c.typ) : "") + (got === 2 ? " is-sh" : "") + '"></span>';
+    }).join("");
+  }
+  var albumPaint = "";
+  function paintAlbum() {
+    var box = els["tv-album"];
+    if (!box) return;
+    var n = albumCount(), tot = (W.CREATURES || []).length, t = albumTitle(n);
+    var sig = n + "|" + album.cr + "|" + album.r + "|" + JSON.stringify(album.c).length;
+    if (sig === albumPaint) return;
+    albumPaint = sig;
+    box.innerHTML = '<p class="tv-kicker">Team album · this TV</p>' +
+      '<p class="tv-album-t"><b>' + esc(n) + "</b> / " + esc(tot) + ' found · <span class="tv-album-rank">' + esc(t.name) + "</span></p>" +
+      '<div class="tv-adots">' + albumDots() + "</div>" +
+      '<p class="tv-album-s">' + esc(album.cr) + " crown" + (album.cr === 1 ? "" : "s") + " · " + esc(album.r) + " run" + (album.r === 1 ? "" : "s") + (t.next ? " · next title at " + esc(t.next[0]) : "") + "</p>" +
+      '<button type="button" class="tv-btn tv-focus tv-album-open" id="tv-album-open">Open album</button>';
+  }
+  function openAlbum(on) {
+    var o = els["tv-album-full"];
+    if (!o) return;
+    if (!on) { o.hidden = true; o.innerHTML = ""; var b = $("tv-album-open"); if (b) b.focus(); return; }
+    var n = albumCount(), t = albumTitle(n);
+    var keepers = (W.HALLS || []).map(function (h) { var k = album.k[h.n] || 0; return '<span class="tv-akeep' + (k ? " is-done" : "") + '">' + esc(h.keeper) + (k ? " ×" + esc(k) : "") + "</span>"; }).join("");
+    var cards = (W.CREATURES || []).map(function (c) {
+      var got = album.c[c.id];
+      var pe = got && W.personaOf ? (W.PERSONAS[W.personaOf(c.id)] || {}).name : "";
+      return '<span class="tv-acard' + (got ? " is-" + esc(c.typ) : "") + (got === 2 ? " is-sh" : "") + '">' + (got ? esc(c.name) + (pe ? '<small>' + esc(pe) + "</small>" : "") : "???") + "</span>";
+    }).join("");
+    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Team album · kept on this TV across every game</p>' +
+      '<h1 class="tv-title">' + esc(t.name) + '</h1><p class="tv-lede">' + esc(n) + " of " + esc((W.CREATURES || []).length) + " creatures found · " + esc(album.cr) + " Wild Crown" + (album.cr === 1 ? "" : "s") + " · " + esc(album.w) + " wins in " + esc(album.r) + " runs</p>" +
+      '<p class="tv-akeeps">' + keepers + '</p><div class="tv-acards">' + cards + "</div>" +
+      '<button type="button" class="tv-btn tv-gold tv-focus" id="tv-album-close">Close album</button></div>';
+    o.hidden = false;
+    var cb = $("tv-album-close");
+    if (cb) { cb.addEventListener("click", function () { openAlbum(false); }); cb.focus(); }
   }
   function route() {
     if (!S || !S.map) return "";
@@ -804,6 +900,9 @@
       '<h1 class="tv-title">' + (ft ? (won ? "Ready for the real halls!" : "Good practice!") : won ? "The halls are yours!" : "The keeper stands") + "</h1>" +
       '<p class="tv-lede">' + esc(rc.halls) + " hall" + (rc.halls === 1 ? "" : "s") + " cleared · " + esc(rc.turns) + " turns · " + esc(rc.combos || 0) + " combos · " + (rc.duos ? esc(rc.duos) + " duos · " : "") + mins + " min · bestiary " + esc(rc.caught) + " caught</p></div>" +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The keeper", rc.say, true) : "");
+    var an = albumNew(), acount = albumCount();
+    html += '<p class="tv-album-new"><b>Team album</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
+      (an.length ? " · <b>New:</b> " + esc(an.slice(0, 5).join(", ")) + (an.length > 5 ? " +" + (an.length - 5) : "") : "") + (won && S.crown ? " · <b>Wild Crown won!</b>" : "") + "</p>";
     if (rc.awards && rc.awards.length) {
       html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
         return '<div class="tv-award"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + '</p><p class="tv-award-s">' + esc(a.text) + "</p></div>";
@@ -1040,8 +1139,12 @@
       els["tv-dexline"].innerHTML = '<p class="tv-small-line">' + esc((W.CREATURES || []).length) + " creatures to find · 5 types · 6 halls" + (tro ? " · " + tro + " room trophies" : "") + "</p>" +
         (ft ? '<p class="tv-small-line tv-feat-line">This week\'s Wanderer: <b>' + esc(ft.name) + "</b></p>" : "");
       paintStart(players, els["tv-start"], els["tv-start-note"]);
+      albumSync();
+      paintAlbum();
       return;
     }
+    if (els["tv-album-full"] && !els["tv-album-full"].hidden) openAlbum(false);
+    albumSync();
 
     screen("tv-game");
     afterFirst();
@@ -1327,6 +1430,11 @@
   els["tv-start"].addEventListener("click", askStart);
   els["tv-sound"].addEventListener("click", toggleSound);
   wireCfg(els["tv-lobby"]);
+  if (els["tv-album"]) els["tv-album"].addEventListener("click", function (ev) {
+    var t = ev.target;
+    while (t && t !== els["tv-album"] && t.id !== "tv-album-open") t = t.parentNode;
+    if (t && t.id === "tv-album-open") openAlbum(true);
+  });
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
