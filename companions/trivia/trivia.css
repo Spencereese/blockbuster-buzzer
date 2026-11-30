@@ -167,7 +167,7 @@ main.trivia { width: min(560px, 100%); }
 /* Category mix: lobby category picks */
 .t-cvote { width: 100%; margin: 12px 0 6px; text-align: left; }
 .t-cvote-head { margin: 0 0 8px; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-.t-cvote-head small { margin-left: 6px; font-family: var(--body); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted, #b9b0c9); }
+.t-cvote-head small { margin-left: 6px; font-family: var(--body); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
 .t-cvote-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .t-cv { flex-direction: row; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: 14px; }
 .t-cv small { font-size: 12px; }
@@ -316,3 +316,9 @@ body.t-sheet-open { overflow: hidden; }
 .t-tdot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--tc); vertical-align: 1px; }
 .t-pu-team { color: var(--tc); font-weight: 800; }
 .t-pu-cats .t-cat.is-picked { box-shadow: 0 0 0 3px var(--ink), 0 0 16px var(--c); }
+
+/* Seat reclaim on the join screen */
+.t-reclaim { width: 100%; margin-top: 8px; text-align: center; }
+.t-reclaim-q { margin: 6px 0 6px; font-family: var(--display); font-weight: 800; font-size: 26px; color: var(--ink); }
+.t-reclaim-sub { margin: 0 0 18px; color: var(--ink-dim); font-size: 15px; line-height: 1.4; }
+.t-reclaim .btn { width: 100%; margin-bottom: 10px; }

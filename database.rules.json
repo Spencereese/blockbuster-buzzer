@@ -14,6 +14,9 @@
             },
             "on": {
               ".validate": "newData.isBoolean() && $uid === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('createdAt').exists()"
+            },
+            "was": {
+              ".validate": "newData.isString() && newData.val().length <= 128 && newData.val() !== $uid && ($uid === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid)"
             }
           }
         },
@@ -468,6 +471,9 @@
           },
           "step": {
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 100000000 && (!data.isNumber() || newData.val() === data.val() + 1)"
+          },
+          "tvx": {
+            ".validate": "newData.isNumber() && newData.parent().parent().child('tvId').val() === auth.uid && newData.parent().child('stage').val() === 'question' && newData.parent().child('open').val() === false && newData.parent().child('timer/status').val() === 'run' && newData.val() === newData.parent().child('timer/endsAt').val() && newData.val() <= now"
           },
           "$other": {
             ".validate": false
