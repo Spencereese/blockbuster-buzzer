@@ -3,7 +3,9 @@
    Fails (exit 1) on: duplicate questions, an answer that gives itself away
    in its own question, bad lengths (the database rules cap questions at 300
    and answers at 200), a bad category, broken wrong-answer lists, or fewer
-   than --min questions (default 40) in any category. */
+   than --min questions (default 40) in any category. Also checks the party
+   packs: Fib Hunt facts need one ____ blank, a real answer that isn't in the
+   fact, and 3 different house fakes; no repeated facts or prompts. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -12,7 +14,7 @@ const vm = require("vm");
 const dir = path.join(__dirname, "..", "companions", "trivia");
 const sandbox = { window: {} };
 vm.createContext(sandbox);
-for (const f of ["categories.js", "packs.js", "packs-six.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f });
+for (const f of ["categories.js", "packs.js", "packs-six.js", "party-packs.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f });
 const cats = sandbox.window.TRIVIA_CATEGORIES.map((c) => c.id);
 /* Game Night packs and the Classic Six set (Pursuit) are counted apart. */
 const packs = sandbox.window.TRIVIA_PACKS.map((pack) => Object.assign({ set: "night" }, pack))
@@ -82,11 +84,35 @@ packs.forEach((pack) => pack.items.forEach((row, i) => {
   if (byAnswer.has(key)) warnings.push(where + ": same answer as " + byAnswer.get(key) + " (" + row[1] + ")");
   else byAnswer.set(key, where);
 }));
+/* Party packs (Fib Hunt facts and Most Likely To prompts). */
+const fibs = sandbox.window.TRIVIA_FIBS || [];
+const seenFib = new Map();
+fibs.forEach((row, i) => {
+  const where = "fibs#" + (i + 1);
+  if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string") { errors.push(where + ": not [fact, answer, fakes]"); return; }
+  const [q, a, fakes] = row;
+  if ((q.match(/____/g) || []).length !== 1) errors.push(where + ": needs exactly one ____ blank");
+  if (q.length > 300 || !a.trim() || a.length > 60) errors.push(where + ": bad length");
+  const nq = norm(q);
+  if (hasPhrase(nq, norm(a)) || words(a).some((w) => w.length >= 5 && hasPhrase(nq, w))) errors.push(where + ": the real answer is in the fact (" + a + ")");
+  if (!Array.isArray(fakes) || fakes.length !== 3 || new Set(fakes.map(norm)).size !== 3 || fakes.map(norm).indexOf(norm(a)) !== -1) errors.push(where + ": needs 3 different fakes, none the real answer");
+  const key = norm(q);
+  if (seenFib.has(key)) errors.push(where + ": duplicate of " + seenFib.get(key));
+  else seenFib.set(key, where);
+});
+const seenMlt = new Map();
+(sandbox.window.TRIVIA_MLT || []).forEach((m, i) => {
+  const key = norm(m);
+  if (!key) errors.push("mlt#" + (i + 1) + ": empty prompt");
+  else if (seenMlt.has(key)) errors.push("mlt#" + (i + 1) + ": duplicate of " + seenMlt.get(key));
+  else seenMlt.set(key, "mlt#" + (i + 1));
+});
+
 Object.keys(counts).forEach((set) => cats.forEach((c) => {
   if (counts[set][c] < MIN) errors.push(set + ": category " + c + " has " + counts[set][c] + " questions (needs " + MIN + ")");
 }));
 
-console.log(total + " questions");
+console.log(total + " questions, " + fibs.length + " Fib Hunt facts, " + seenMlt.size + " Most Likely To prompts");
 Object.keys(counts).forEach((set) => console.log("  " + (set === "six" ? "Classic Six" : "Game Night") + ": " + cats.map((c) => c + " " + counts[set][c]).join(", ")));
 warnings.forEach((w) => console.log("warn  " + w));
 errors.forEach((e) => console.log("ERROR " + e));

@@ -470,6 +470,29 @@
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
 
+  /* If the host's phone sleeps, the TV calls time so buzzing stops. The host
+     tidies up (pauses the clock, moves on) when it wakes. */
+  var tvxKey = "";
+  var tvxTries = 0;
+  var tvxAt = 0;
+  function tvTimesUp(trivia, parts) {
+    var t = trivia.timer;
+    if (!room || room.game !== "trivia" || !uid || room.tvId !== uid || room.hostId === uid) return;
+    if (!parts.running || trivia.open !== true || typeof t.endsAt !== "number") return;
+    if (serverNow() < t.endsAt + 1200) return;
+    var key = trivia.n + ":" + t.endsAt;
+    if (tvxKey !== key) {
+      tvxKey = key;
+      tvxTries = 0;
+      tvxAt = 0;
+    }
+    var at = Date.now();
+    if (tvxTries >= 5 || at - tvxAt < 2000) return;
+    tvxTries += 1;
+    tvxAt = at;
+    roomRef.child("trivia").update({ open: false, tvx: t.endsAt }).catch(function () {});
+  }
+
   function paintClock() {
     if (window.BlockbusterTV && window.BlockbusterTV.tick) window.BlockbusterTV.tick();
     if (window.Take5TV && window.Take5TV.tick) window.Take5TV.tick();
@@ -481,6 +504,7 @@
       return;
     }
     show(el, true);
+    tvTimesUp(trivia, parts);
     var text = parts.left <= 0 ? "Time" : String(Math.ceil(parts.left / 1000));
     setText(els["tv-clock-num"], text);
     var len = trivia.timer.len || parts.left || 1;

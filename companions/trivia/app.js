@@ -97,6 +97,10 @@ const PLAYER_KEY = "gn-player-trivia";
 const CUSTOM_KEY = "gn-trivia-custom";
 const DECK_KEY = "gn-trivia-deck";
 const PREFS_KEY = "gn-trivia-prefs";
+/* The last SEEN_MAX questions this phone has hosted (short ids), so new
+   games deal fresh cards first, across games and nights. */
+const SEEN_KEY = "gn-trivia-seen";
+const SEEN_MAX = 400;
 const CUSTOM_ID = "custom";
 const MIX_ID = "mix";
 const MIX_RUN = 4;
@@ -129,7 +133,8 @@ const els = {};
   "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
   "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
   "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt",
-  "pteams", "pcset", "h-team", "p-team"
+  "pteams", "pcset", "h-team", "p-team",
+  "reclaim", "reclaim-q", "reclaim-sub", "reclaim-yes", "reclaim-no"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -327,6 +332,57 @@ function shuffled(items) {
   }
   return out;
 }
+/* ---------- no repeats across games ---------- */
+function qid(text) {
+  const v = String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let h = 2166136261;
+  for (let i = 0; i < v.length; i += 1) {
+    h ^= v.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(36);
+}
+function readSeen() {
+  const list = readJson(SEEN_KEY, []);
+  return Array.isArray(list) ? list.filter((x) => typeof x === "string" && x.length <= 12).slice(-SEEN_MAX) : [];
+}
+function markSeen(texts) {
+  const add = (Array.isArray(texts) ? texts : [texts]).filter(Boolean).map(qid);
+  if (!add.length) return;
+  const keep = readSeen().filter((x) => add.indexOf(x) === -1);
+  writeJson(SEEN_KEY, keep.concat(add).slice(-SEEN_MAX));
+}
+/* Unseen cards first (shuffled), then the ones asked longest ago. */
+function freshOrder(items, textOf) {
+  const of = textOf || ((item) => item.q);
+  const seen = readSeen();
+  const at = {};
+  seen.forEach((id, i) => { at[id] = i; });
+  const fresh = [];
+  const old = [];
+  items.forEach((item) => {
+    const i = at[qid(of(item))];
+    if (i === undefined) fresh.push(item);
+    else old.push({ item: item, i: i });
+  });
+  old.sort((a, b) => a.i - b.i);
+  return shuffled(fresh).concat(old.map((x) => x.item));
+}
+/* A replacement host learns what this game has already asked. */
+function deckAsked(deck) {
+  const out = [];
+  if (Array.isArray(deck.items) && typeof trivia().n === "number") {
+    deck.items.slice(0, trivia().n + 1).forEach((item) => { if (item && item.q) out.push(item.q); });
+  }
+  if (deck.byCat && deck.pos) {
+    Object.keys(deck.byCat).forEach((cat) => {
+      const list = deck.byCat[cat] || [];
+      const n = Math.min(list.length, deck.pos[cat] || 0);
+      list.slice(0, n).forEach((item) => { if (item && item.q) out.push(item.q); });
+    });
+  }
+  return out;
+}
 function readDeck() {
   const deck = readJson(DECK_KEY, null);
   if (!deck || deck.code !== code || !Array.isArray(deck.items)) return null;
@@ -335,6 +391,7 @@ function readDeck() {
 /* Every deck change is mirrored to secret/{CODE}/td (host-only), after any
    pending clear of the secret node, so another phone can pick it up. */
 function saveDeck(deck) {
+  if (deck && !deck.seen) deck.seen = readSeen();
   writeJson(DECK_KEY, deck);
   const want = code;
   if (!want || !deck || deck.code !== want) return;
@@ -353,7 +410,15 @@ async function restoreDeck() {
     const text = (await get(ref(db, "secret/" + want + "/td/d"))).val();
     if (typeof text === "string" && want === code) {
       const deck = JSON.parse(text);
-      if (deck && deck.code === want && Array.isArray(deck.items)) writeJson(DECK_KEY, deck);
+      if (deck && deck.code === want && Array.isArray(deck.items)) {
+        writeJson(DECK_KEY, deck);
+        /* Keep the old host's memory too, then what this game already asked. */
+        if (Array.isArray(deck.seen)) {
+          const mine = readSeen();
+          writeJson(SEEN_KEY, deck.seen.filter((x) => typeof x === "string" && mine.indexOf(x) === -1).concat(mine).slice(-SEEN_MAX));
+        }
+        markSeen(deckAsked(deck));
+      }
     }
   } catch (e) {
     /* Keep whatever this phone has. */
@@ -428,6 +493,8 @@ function showOnly(which) {
 }
 
 function showGate(message) {
+  reclaimAsk = null;
+  paintReclaim();
   stopClock();
   if (unwatch) unwatch();
   unwatch = null;
@@ -626,7 +693,49 @@ async function leaveRoom() {
 
 /* ---------- player: join ---------- */
 
-async function joinRoom(value, name, wantHost) {
+/* Seat reclaim: a new phone (new uid) whose name matches a seat that has
+   dropped off is asked "Are you X?". Yes writes players/{uid}/was = the old
+   seat, and the host moves its score, wedges, turn and spot over. */
+let reclaimAsk = null;
+function offlineSeat(data, name) {
+  const players = (data && data.players) || {};
+  const want = cleanName(name).toLowerCase();
+  if (!want || players[uid]) return "";
+  return Object.keys(players).find((pid) => {
+    const row = players[pid] || {};
+    return pid !== uid && row.on === false && cleanName(row.name).toLowerCase() === want;
+  }) || "";
+}
+function paintReclaim() {
+  const ask = reclaimAsk;
+  els.reclaim.hidden = !ask;
+  els["join-form"].hidden = !!ask;
+  els["tv-tip"].hidden = !!ask;
+  if (!ask) return;
+  const row = (ask.data.players || {})[ask.old] || {};
+  const name = showName(row.name);
+  const mode = ask.data.trivia && ask.data.trivia.stage && ask.data.trivia.stage !== "lobby";
+  setText(els["reclaim-q"], "Are you " + name + "?");
+  setText(els["reclaim-sub"], mode
+    ? name + " dropped off" + (typeof row.score === "number" && row.score > 0 ? " with " + row.score + (row.score === 1 ? " point" : " points") : "") + ". Pick up that seat on this phone?"
+    : name + " is in this room on another phone. Is that you?");
+}
+async function answerReclaim(mine) {
+  const ask = reclaimAsk;
+  if (!ask) return;
+  reclaimAsk = null;
+  paintReclaim();
+  setGateBusy(true);
+  try {
+    await joinRoom(ask.value, ask.name, ask.wantHost, mine ? ask.old : "");
+  } catch (e) {
+    setError(friendlyError(e));
+  } finally {
+    setGateBusy(false);
+  }
+}
+
+async function joinRoom(value, name, wantHost, was) {
   syncUid();
   const snap = await get(ref(db, "rooms/" + value));
   if (!snap.exists()) {
@@ -649,13 +758,22 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, {
+  const old = was === undefined && !previous ? offlineSeat(data, name) : "";
+  if (old) {
+    showGate("");
+    reclaimAsk = { value: value, name: name, wantHost: wantHost, old: old, data: data };
+    paintReclaim();
+    return true;
+  }
+  const row = {
     name: name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
     av: avPref,
     on: true
-  });
+  };
+  if (was && data.players && data.players[was]) row.was = was;
+  await set(mineRef, row);
   /* First phone in hosts. I'm hosting takes over in the lobby; the rules
      refuse a takeover once the game has started. */
   let hostId = data.hostId || "";
@@ -755,6 +873,7 @@ function questionPatch(deck, n, final) {
     deck.shown = null;
   }
   saveDeck(deck);
+  markSeen(item.q);
   return Object.assign(extra, {
     "trivia/stage": "question",
     "trivia/n": n,
@@ -767,6 +886,7 @@ function questionPatch(deck, n, final) {
     "trivia/buzzes": null,
     "trivia/result": null,
     "trivia/timer": null,
+    "trivia/tvx": null,
     "trivia/paused": null
   });
 }
@@ -913,7 +1033,7 @@ async function startWedges() {
     const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
     byCat[cat].push(item);
   }));
-  CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
+  CAT_IDS.forEach((id) => { byCat[id] = freshOrder(byCat[id]); });
   saveDeck({ code: code, mode: "wedges", pack: "Category wheel", byCat: byCat, pos: {}, current: null, items: [] });
   const patch = {
     trivia: {
@@ -947,11 +1067,13 @@ async function pushCategory(cat) {
   deck.pos[cat] = pos + 1;
   deck.current = item;
   saveDeck(deck);
+  markSeen(item.q);
   const asked = (typeof t.total === "number" ? t.total : 0) + 1;
   await hostUpdate({
     "trivia/stage": "question",
     "trivia/cat": cat,
     "trivia/q": item.q,
+    "trivia/tvx": null,
     "trivia/n": asked - 1,
     "trivia/total": asked,
     "trivia/answer": null,
@@ -1157,7 +1279,7 @@ async function startPursuit() {
       });
     });
   }
-  CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
+  CAT_IDS.forEach((id) => { byCat[id] = freshOrder(byCat[id]); });
   await clearSecret();
   saveDeck({ code: code, mode: "pursuit", pack: "Pursuit", byCat: byCat, pos: {}, current: null, items: [] });
   const board = PB.build(lenPref);
@@ -1215,6 +1337,7 @@ function drawCard(patch, cat, fin) {
   deck.pos[use] = at + 1;
   deck.current = { q: item.q, a: item.a, cat: use };
   saveDeck(deck);
+  markSeen(item.q);
   const reader = pickReader(t.turn);
   const k = (typeof t.step === "number" ? t.step : 0) + 1;
   const want = code;
@@ -1632,7 +1755,7 @@ async function startGame() {
     setError(pack.id === CUSTOM_ID ? "Add a question to My questions first." : "That pack is empty.");
     return;
   }
-  let items = pack.shuffle ? shuffled(pack.items) : pack.items.slice();
+  let items = pack.shuffle ? freshOrder(pack.items) : pack.items.slice();
   if (countPref > 0) items = items.slice(0, countPref);
   const built = buildRounds(items);
   const deck = { code: code, pack: pack.title, items: built.items, rounds: built.rounds };
@@ -2211,9 +2334,64 @@ function hostSeesAnswer(t) {
   return !!(first && first.pid !== uid);
 }
 
+/* Host: merge a reclaimed seat into the phone that claimed it. */
+let mergeKey = "";
+function mergeSeats() {
+  const players = (room && room.players) || {};
+  const pid = Object.keys(players).find((p) => typeof players[p].was === "string" && players[p].was !== p);
+  if (!pid) return false;
+  const old = players[pid].was;
+  const key = pid + ">" + old;
+  if (mergeKey === key) return true;
+  mergeKey = key;
+  const from = players[old];
+  const patch = { ["players/" + pid + "/was"]: null };
+  if (!from || from.on !== false) {
+    hostUpdate(patch).then((ok) => { if (!ok) mergeKey = ""; });
+    return true;
+  }
+  const t = trivia();
+  const P = t.pursuit || {};
+  patch["players/" + old] = null;
+  patch["players/" + pid + "/score"] = typeof from.score === "number" ? from.score : 0;
+  if (cleanName(from.name)) patch["players/" + pid + "/name"] = cleanName(from.name);
+  if (typeof from.joined === "number") patch["players/" + pid + "/joined"] = from.joined;
+  if (typeof from.av === "number") patch["players/" + pid + "/av"] = from.av;
+  if (typeof from.team === "string") patch["players/" + pid + "/team"] = from.team;
+  const moveKey = (path, obj) => {
+    if (obj && Object.prototype.hasOwnProperty.call(obj, old)) {
+      patch[path + "/" + pid] = obj[old];
+      patch[path + "/" + old] = null;
+    }
+  };
+  moveKey("trivia/wedges", t.wedges);
+  moveKey("trivia/results", t.results);
+  if (t.turn === old) patch["trivia/turn"] = pid;
+  if (t.wwin === old) patch["trivia/wwin"] = pid;
+  if (t.mode === "pursuit") {
+    moveKey("trivia/pursuit/pos", P.pos);
+    moveKey("trivia/pursuit/team", P.team);
+    if (P.fvote && P.fvote[old]) patch["trivia/pursuit/fvote/" + old] = null;
+    if (P.picker === old) patch["trivia/pursuit/picker"] = pid;
+    ["streak", "best", "last"].forEach((k) => { if (P[k] && P[k].u === old) patch["trivia/pursuit/" + k + "/u"] = pid; });
+    if (P.mv && P.mv.u === old) patch["trivia/pursuit/mv"] = null;
+    if (P.reader === old) {
+      patch["trivia/pursuit/reader"] = pid;
+      const deck = readDeck();
+      const answer = cleanText((deck && deck.current && deck.current.a) || "", 200) || "—";
+      const want = code;
+      const k = t.step;
+      secretClear.then(() => set(ref(db, "secret/" + want + "/pc"), { [pid]: { a: answer, k: k } })).catch(() => {});
+    }
+  }
+  hostUpdate(patch).then((ok) => { if (!ok) mergeKey = ""; });
+  return true;
+}
+
 function hostAuto() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  if (mergeSeats()) return;
   if ((stage === "lobby" || stage === "over") && typeof t.start === "number" && t.start !== startKey) {
     startKey = t.start;
     startGame();
@@ -3112,11 +3290,11 @@ async function startParty() {
   }
   let items;
   if (fib) {
-    items = shuffled((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })));
+    items = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })));
     if (countPref > 0) items = items.slice(0, countPref);
   } else {
     const mine = readPrompts().map((p) => ({ q: p }));
-    const pack = shuffled((Array.isArray(window.TRIVIA_MLT) ? window.TRIVIA_MLT : []).map((p) => ({ q: p })));
+    const pack = freshOrder((Array.isArray(window.TRIVIA_MLT) ? window.TRIVIA_MLT : []).map((p) => ({ q: p })));
     const slots = countPref > 0 ? Math.max(0, countPref - mine.length) : pack.length;
     items = shuffled(mine.concat(pack.slice(0, slots)));
     if (countPref > 0) items = items.slice(0, Math.max(countPref, mine.length));
@@ -3178,6 +3356,7 @@ async function showPartyPrompt(deck, n) {
   }
   deck.shown = null;
   saveDeck(deck);
+  markSeen(item.q);
   await rootUpdate(patch);
 }
 
@@ -3775,13 +3954,17 @@ function buildMixDeck(pool, count, tally) {
   const byCat = {};
   CAT_IDS.forEach((id) => { byCat[id] = []; });
   pool.forEach((item) => { (byCat[CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild"]).push(item); });
-  CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
+  CAT_IDS.forEach((id) => { byCat[id] = freshOrder(byCat[id]); });
   const total = Math.min(count > 0 ? count : pool.length, pool.length);
   const weight = (id) => 1 + 3 * (tally[id] || 0);
   const alloc = {};
   CAT_IDS.forEach((id) => { alloc[id] = []; });
+  /* Balance: a favourite can lead, but no category takes over the night
+     (then the mixed runs never need the same category twice in a row). */
+  const cap = Math.max(MINI_SIZE + 1, Math.ceil(total * 0.35));
   for (let i = 0; i < total; i += 1) {
-    const open = CAT_IDS.filter((id) => byCat[id].length);
+    let open = CAT_IDS.filter((id) => byCat[id].length && alloc[id].length < cap);
+    if (!open.length) open = CAT_IDS.filter((id) => byCat[id].length);
     if (!open.length) break;
     const sum = open.reduce((acc, id) => acc + weight(id), 0);
     let roll = randInt(sum * 1000) / 1000;
@@ -3790,7 +3973,7 @@ function buildMixDeck(pool, count, tally) {
       if (roll < weight(id)) { pick = id; break; }
       roll -= weight(id);
     }
-    alloc[pick].push(byCat[pick].pop());
+    alloc[pick].push(byCat[pick].shift());
   }
   const dealt = CAT_IDS.reduce((acc, id) => acc + alloc[id].length, 0);
   /* Mini-rounds: one per MIX_RUN + MINI_SIZE questions, favorites first. */
@@ -4022,6 +4205,8 @@ async function toggleCvote(cat) {
 
 function bind() {
   els["claim-host"].addEventListener("click", () => { claimHost(); });
+  els["reclaim-yes"].addEventListener("click", () => { answerReclaim(true); });
+  els["reclaim-no"].addEventListener("click", () => { answerReclaim(false); });
   els["take-over"].addEventListener("click", () => { takeOver(); });
   els["h-buzz"].addEventListener("click", () => { buzz(); });
   els["join-form"].addEventListener("submit", onJoin);
