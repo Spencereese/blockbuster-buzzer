@@ -323,7 +323,8 @@ async function startGame() {
     "blockbuster/stalls": null,
     "blockbuster/winner": null,
     "blockbuster/steal": false,
-    "blockbuster/pass": 0
+    "blockbuster/pass": 0,
+    "blockbuster/start": null
   };
   const mode = playMode();
   patch["blockbuster/mode"] = mode;
@@ -712,7 +713,10 @@ async function pumpEngine() {
     do {
       pumpEngine.again = false;
       const state = bb();
-      if (state.stage === "lobby" && state.start && (!pumpEngine.lastStart || state.start > pumpEngine.lastStart)) {
+      if ((state.stage === "lobby" || state.stage === "over") && state.start && state.start > pumpEngine.lastStart &&
+          state.start > serverNow() - 60000) {
+        /* TV Start / Play again. startGame() clears the request, so a stale
+           start can't stick the TV button or restart a game after a reload. */
         pumpEngine.lastStart = state.start;
         await startGame();
       } else if (state.stage === "h2h" && state.open) {
