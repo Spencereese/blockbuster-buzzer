@@ -453,7 +453,10 @@ body.tv {
   margin: 1.4rem 0 0; padding: 1rem 1.6rem; border-radius: 1.2rem; border: 3px solid #e8b84a; background: rgba(42, 30, 8, 0.85);
   display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
 }
-.tv-intent.is-big { border-color: #ff8a7a; background: rgba(90, 24, 32, 0.9); -webkit-animation: tvPulse 1.2s ease-in-out infinite; animation: tvPulse 1.2s ease-in-out infinite; }
+.tv-intent.is-big { border-color: #ff8a7a; background: rgba(90, 24, 32, 0.9); -webkit-animation: tvGlow 1.2s ease-in-out infinite; animation: tvGlow 1.2s ease-in-out infinite; }
+/* v5c: the big intent glows instead of scaling, so it never spills over the screen edge. */
+@-webkit-keyframes tvGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 138, 122, 0.0); } 50% { box-shadow: 0 0 1.6rem 0.3rem rgba(255, 138, 122, 0.75); } }
+@keyframes tvGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 138, 122, 0.0); } 50% { box-shadow: 0 0 1.6rem 0.3rem rgba(255, 138, 122, 0.75); } }
 .tv-intent-k { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-right: 1.2rem; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #e8b84a; }
 .tv-intent-t { font-size: 2rem; line-height: 1.25; }
 .tv-intent-t b { color: #ffe18a; }
@@ -648,10 +651,10 @@ body.tv {
 @-webkit-keyframes tvRun { from { -webkit-transform: translateX(0); } to { -webkit-transform: translateX(100%); } }
 @keyframes tvRun { from { transform: translateX(0); } to { transform: translateX(100%); } }
 .tv-lane.is-drum .tv-pulse, .tv-lane.is-aim .tv-sweep { position: absolute; left: 1.4rem; top: 50%; width: 1.3rem; height: 1.3rem; margin: -0.65rem 0 0 -0.65rem; border-radius: 50%; background: #f2c14a;
-  -webkit-animation: tvPulse 0.64s ease-out infinite; animation: tvPulse 0.64s ease-out infinite; }
+  -webkit-animation: tvDrum 0.64s ease-out infinite; animation: tvDrum 0.64s ease-out infinite; }
 .tv-lane.is-aim .tv-sweep { border-radius: 0.2rem; background: #8ad0ff; -webkit-animation-duration: 1.1s; animation-duration: 1.1s; }
-@-webkit-keyframes tvPulse { from { -webkit-transform: scale(0.5); opacity: 1; } to { -webkit-transform: scale(1.6); opacity: 0.2; } }
-@keyframes tvPulse { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0.2; } }
+@-webkit-keyframes tvDrum { from { -webkit-transform: scale(0.5); opacity: 1; } to { -webkit-transform: scale(1.6); opacity: 0.2; } }
+@keyframes tvDrum { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0.2; } }
 .tv-lane-t { position: absolute; right: 0.8rem; top: 0.1rem; font-size: 1.1rem; color: #c4bba6; }
 .tv-lane.is-locked { background: rgba(22, 28, 18, 0.9); border-color: #8a8070; text-align: center; }
 .tv-lane.is-good { border-color: #8ae0a0; }
@@ -784,3 +787,4 @@ body.tv {
 @-webkit-keyframes tvShyIn { from { opacity: 0; -webkit-transform: scale(0.6); } to { opacity: 1; -webkit-transform: scale(1); } }
 @keyframes tvShyIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
 .tv-opt.is-all { border-color: #8ae0a0; box-shadow: 0 0 0 3px rgba(138, 224, 160, 0.5); }
+.tv-agree { margin: -0.4rem 0 1.2rem; }

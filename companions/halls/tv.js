@@ -572,8 +572,8 @@
           r.u2 ? "Pair: " + dot(r.u) + esc(nameOf(r.u)) + " " + esc(r.q) + " + " + dot(r.u2) + esc(nameOf(r.u2)) + " " + esc(r.q2) + " · " + esc(r.ch) + "% chance" : "";
         return '<div class="tv-spot is-' + esc(info.typ) + (r.sh ? " is-shimmer" : "") + (r.ok ? " is-caught" : " is-miss") + '">' +
           '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
-          '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? (r.k === "net" ? "The net holds!" : "Caught as a pair!") : "Slipped away") + "</p>" +
-          '<p class="tv-big-name">' + esc(info.name) + (r.ok && r.got.length > 1 ? " ×" + esc(r.got.length) : "") + "</p>" + typBadge(info.typ) +
+          '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? (r.k === "net" ? "The net holds! " + esc(r.got.length) + " caught" : "Caught as a pair!") : "Slipped away") + "</p>" +
+          '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) +
           '<p class="tv-turn">' + esc(r.j) + "</p>" + (got ? '<p class="tv-tossers">' + got + "</p>" : "") +
           (sub ? '<p class="tv-small-line">' + sub + "</p>" : "") + "</div></div>";
       }
@@ -656,7 +656,7 @@
     ev = ev || { title: "Something odd", text: "", opts: ["Yes", "No"] };
     var np = presentIds().length;
     var html = '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("event") : "") + '</span><h1 class="tv-title">' + esc(ev.title) + '</h1><p class="tv-lede">' + esc(ev.text) + "</p>" +
-      (np > 1 && ev.id !== "tracks" ? '<p class="tv-small-line">Talk it over! If everyone picks the same thing: <b>+1 coin each</b>.</p>' : "") + '</div><div class="tv-opts' + (ev.opts.length > 2 ? " is-three" : "") + '">';
+      (np > 1 && ev.id !== "tracks" ? '<p class="tv-small-line tv-agree">Talk it over! If everyone picks the same thing: <b>+1 coin each</b>.</p>' : "") + '</div><div class="tv-opts' + (ev.opts.length > 2 ? " is-three" : "") + '">';
     ev.opts.forEach(function (o, i) {
       var v = voters(i, "vote");
       var all = np > 1 && v.length === np;
@@ -939,10 +939,12 @@
       if (!rxBox) makeRxBox();
       var el = document.createElement("div");
       el.className = "tv-rx-pop is-" + r.e;
-      el.style.left = (2 + Math.floor(Math.random() * 78)) + "%";
       el.style.borderColor = colorOf(pid);
       el.innerHTML = '<b style="color:' + colorOf(pid) + '">' + esc(RX_TXT[r.e]) + "</b><span>" + esc(nameOf(pid)) + "</span>";
       rxBox.appendChild(el);
+      /* keep the whole pop inside the strip */
+      var room = rxBox.offsetWidth - el.offsetWidth - 4;
+      el.style.left = Math.max(0, Math.floor(Math.random() * Math.max(1, room))) + "px";
       rxLive++;
       if (r.e === "wow" || r.e === "go") crowd(0.35);
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); rxLive--; }, 2800);

@@ -1297,6 +1297,7 @@ function hostCtx() {
     if (window.__hallsShimmer) force.shimmer = true;
     if (typeof window.__hallsBossMul === "number") force.bossMul = window.__hallsBossMul;
     if (window.__hallsSight) force.sight = true;
+    if (typeof window.__hallsEnc === "string") force.enc = window.__hallsEnc;
   }
   return {
     now: serverNow(),
@@ -1390,6 +1391,12 @@ function hostLoop() {
       }
       return;
     }
+  }
+  if (S && stage !== "lobby" && EMULATOR && typeof window.__hallsMutate === "function") {
+    /* emulator-only test hook: one-shot edit of the host's state */
+    const f = window.__hallsMutate; window.__hallsMutate = null;
+    try { f(S, serverNow()); hostWrite(JSON.parse(JSON.stringify(S))); } catch (e) { setError("test hook: " + e.message); }
+    return;
   }
   if (S && stage !== "lobby") {
     let next = null;
