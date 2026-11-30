@@ -324,3 +324,28 @@ button.crit { cursor: pointer; }
 .fame { list-style: none; padding: 0; margin: 0.4rem 0 1rem; }
 .fame li { padding: 0.4rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .fame small { display: block; opacity: 0.75; }
+
+/* ---------- Wild Halls v4 ---------- */
+html.wh-big { font-size: 118%; }
+html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
+.halls .coach { margin: 0 0 0.7rem; padding: 0.55rem 0.8rem; border-radius: 0.8rem; border: 2px dashed var(--accent, #e8b84a); background: rgba(232, 184, 74, 0.1); font-size: 0.9rem; line-height: 1.35; }
+.halls .coach b { display: inline-block; margin-right: 0.35rem; padding: 0 0.45rem; border-radius: 999px; background: var(--accent, #e8b84a); color: #1a140a; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.halls .say { margin: 0.5rem 0; padding: 0.55rem 0.85rem; border-radius: 1rem 1rem 1rem 0.2rem; background: #f4efe2; color: #1a140a; font-weight: 600; font-style: italic; line-height: 1.35; }
+.halls .sight-banner.is-free { border-color: #6ad8a0; color: #c0ffe0; }
+.halls .goals { margin: 0.7rem 0; padding: 0.6rem 0.8rem; border-radius: 0.9rem; background: var(--surface-2, #161c12); }
+.halls .goal { margin: 0.2rem 0; font-size: 0.9rem; color: var(--ink-dim, #c4bba6); }
+.halls .goal.is-done { color: #8ae0a0; font-weight: 800; }
+.halls .howto { margin: 0.4rem 0 0.8rem; padding-left: 1.3rem; line-height: 1.45; }
+.halls .howto li { margin: 0.2rem 0; }
+.halls .duo-tip { margin: 0.4rem 0; padding: 0.4rem 0.7rem; border-radius: 0.7rem; background: rgba(255, 154, 176, 0.14); border: 2px solid #ff9ab0; font-size: 0.86rem; }
+.halls .feat-card { display: flex; align-items: center; gap: 0.7rem; margin: 0.6rem 0; padding: 0.5rem 0.8rem; border-radius: 0.9rem; border: 2px solid #fff3a0; background: rgba(255, 243, 160, 0.08); font-size: 0.88rem; }
+.halls .feat-card .wh-svg { width: 3.4rem; height: 3.4rem; flex: none; }
+.halls .big-toggle { margin: 0.6rem 0 0; }
+.halls .camp-card { margin: 0 0 0.7rem; padding: 0.7rem 0.9rem; border-radius: 1rem; border: 2px solid var(--line, rgba(232, 184, 74, 0.55)); background: var(--surface, #1e2618); }
+.halls .camp-card h2, .halls .camp-card h3 { margin: 0 0 0.3rem; }
+.halls .mini { margin: 0.6rem 0; }
+.halls .podium { list-style: none; margin: 0.6rem 0; padding: 0; counter-reset: pod; }
+.halls .podium li { counter-increment: pod; display: flex; align-items: center; gap: 0.45rem; margin: 0.3rem 0; padding: 0.5rem 0.75rem; border-radius: 0.8rem; background: var(--surface-2, #161c12); }
+.halls .podium li::before { content: counter(pod); min-width: 1.6rem; height: 1.6rem; line-height: 1.6rem; border-radius: 50%; text-align: center; font-weight: 800; background: #3a3420; }
+.halls .podium li:first-child::before { background: #f2c14a; color: #1a140a; }
+.halls .podium li.is-me { outline: 2px solid var(--focus, #ffe18a); }

@@ -197,42 +197,72 @@
   /* Keepers. pat: intent pattern per phase. ph: phase thresholds (share of
      max HP) and what happens when one is crossed. */
   var HALLS = [
-    { n: 1, id: "burr-gate", name: "Burr Gate", keeper: "Old Burr", typ: "bramble", power: 3.75, base: 16, per: 21,
+    { n: 1, id: "burr-gate", name: "Burr Gate", keeper: "Old Burr", typ: "bramble", power: 2.4, base: 11, per: 8,
       line: "A hedge with a door in it, and a keeper who has all day.",
-      trick: "Thorns: on a Thorns turn, every striker gets pricked. Signature pierce moves slip through.",
-      pat: [["swipe", "sweep", "thorns", "swipe", "hex"], ["thorns", "charge", "swipe", "sweep"]],
-      ph: [{ at: 0.5, heal: 0.18, text: "Old Burr regrows its hedge and heals!" }],
+      trick: "A gentle first keeper. Watch the Next move line: on a Thorns turn, strikers get pricked, so Guard or Cheer instead.",
+      pat: [["swipe", "sweep", "swipe", "thorns"], ["thorns", "charge", "swipe", "sweep"]],
+      ph: [{ at: 0.5, heal: 0.1, text: "Old Burr regrows its hedge and heals!" }],
+      say: { intro: ["Hm? Visitors. Wipe your paws.", "I have stood here four hundred years. I can wait for you.", "Knock first. Then I knock back."],
+        hit: ["Ow. Rude.", "That tickled my bark.", "Hm. You have been practicing."], ko: ["Rest now, little one.", "Take a nap, @."],
+        combo: ["All of you at once?! Manners!", "That was... a lot of you."], duo: ["Two of you working together? Sneaky."],
+        phase: ["Hedges grow back. Mine grow back angry."], low: ["My leaves... are falling...", "Fine, FINE, you are strong."],
+        lose: ["The gate is open. Go on, then.", "Good. Come back and tell me stories."], win: ["Come back when you have grown some roots."] },
       dna: { b: "block", f: "antlers", t: "leaf", e: "sleepy", m: "flat", k: "rings", c: ["#6a5a3a", "#5a9a3a", "#b8a070"] } },
-    { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 3.75, base: 21, per: 27,
+    { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 4, base: 18, per: 22,
       line: "The floor is a shallow pool. Watch your step, and your toss.",
       trick: "Tides: high tide every other turn makes its hits 30% stronger.",
       pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "ward", "hex", "charge", "swipe", "mend"]],
       ph: [{ at: 0.5, tide: 1, text: "The tide rushes in and stays high!" }],
+      say: { intro: ["Shoes off. Floor's wet. Always.", "Welcome to Spray House. You will get splashed."],
+        hit: ["Hey! I just mopped!", "Ugh, cold water down my back."], ko: ["Slipped! Mind the puddles, @."],
+        combo: ["A whole wave of you!"], duo: ["Oh, that's a nice pairing. Annoying, but nice."],
+        phase: ["HIGH TIDE! Everybody swim!"], low: ["I'm... leaking..."],
+        lose: ["You're soaked and you won. Respect."], win: ["Dry off and try again."] },
       dna: { b: "tall", f: "crest", t: "fishtail", e: "mask", m: "flat", k: "stripes", c: ["#2a5a98", "#8ad0f0", "#c0e0f8"] } },
-    { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5, base: 24, per: 30,
+    { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5.25, base: 20, per: 25,
       line: "A loft full of lanterns that brighten when you hesitate.",
       trick: "Dazzle: dazzled creatures may miss. When the lamps blaze, Guard together.",
       pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "ward", "sweep", "charge", "swipe"]],
       ph: [{ at: 0.5, pw: 1, text: "Every lamp in the loft blazes at once!" }],
+      say: { intro: ["Look into the light. No, really, look.", "Every lamp here is a little bit judgmental."],
+        hit: ["You smudged my glass!", "My wick! My beautiful wick!"], ko: ["Lights out for @."],
+        combo: ["Too bright! Too many!"], duo: ["You two shine nicely together."],
+        phase: ["ALL LAMPS: BLAZE!"], low: ["Flicker... flicker..."],
+        lose: ["You outshone me. Take the stairs up."], win: ["The dark is cozy. Stay a while."] },
       dna: { b: "tall", f: "bulb", t: "wisp", e: "one", m: "smile", k: "stars", c: ["#e8c860", "#fff4c0", "#fff8e0"] } },
-    { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5, base: 27, per: 33,
+    { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5.25, base: 22, per: 27,
       line: "A warm, bright oven of a room with a stubborn keeper.",
       trick: "Burn: burned creatures lose HP each turn. Stoked, it charges huge blasts.",
       pat: [["hex", "swipe", "sweep", "charge"], ["charge", "ward", "hex", "sweep", "swipe"]],
       ph: [{ at: 0.5, pw: 2, text: "The Kilnkeeper stokes the fire! Its power rises." }],
+      say: { intro: ["Ah, fresh clay. Let's fire you up.", "It's toasty in here. Toasty for ME."],
+        hit: ["You cracked my pot!", "Hot hot hot! That one stung."], ko: ["@ is well done."],
+        combo: ["A full team firing at once! Proper kiln work."], duo: ["Steam! Who taught you that?"],
+        phase: ["STOKE THE FIRE!"], low: ["My embers are going grey..."],
+        lose: ["You held the heat. Go on up."], win: ["Back to the oven with you."] },
       dna: { b: "block", f: "flame", t: "flame", e: "mask", m: "fang", k: "rings", c: ["#8a3020", "#ffa030", "#e09060"] } },
-    { n: 5, id: "hollow-stair", name: "Hollow Stair", keeper: "The Hushmother", typ: "gloam", power: 6.25, base: 30, per: 36,
+    { n: 5, id: "hollow-stair", name: "Hollow Stair", keeper: "The Hushmother", typ: "gloam", power: 6.5, base: 25, per: 30,
       line: "A stairway that goes down longer than it should.",
       trick: "Hush: she drains your spirit and silences moves. Later she changes type each turn.",
       pat: [["drain", "hex", "swipe", "sweep"], ["drain", "ward", "swipe", "charge", "sweep", "hex"]],
       ph: [{ at: 0.5, shift: 1, text: "The Hushmother flickers between shapes!" }],
+      say: { intro: ["Shh. The stair is sleeping.", "Hush now. Every step down is a little quieter."],
+        hit: ["Too loud.", "That echoes."], ko: ["Sleep, @. Shh."],
+        combo: ["So much noise from so many."], duo: ["A duet. How... loud."],
+        phase: ["I am many shapes. Guess which."], low: ["The quiet is breaking..."],
+        lose: ["Fine. Be loud. Climb."], win: ["Sleep... sleep..."] },
       dna: { b: "wisp", f: "hood", t: "wisp", e: "sleepy", m: "flat", k: "stars", c: ["#3a2a6a", "#a07ae0", "#6a5a9a"] } },
-    { n: 6, id: "wild-crown", name: "The Wild Crown", keeper: "The Wildheart", typ: "ember", power: 6.25, base: 40, per: 45, final: 1,
+    { n: 6, id: "wild-crown", name: "The Wild Crown", keeper: "The Wildheart", typ: "ember", power: 6.25, base: 46, per: 52, final: 1,
       line: "The top of the world, where every wild thing comes from.",
-      trick: "Three forms: it changes type at two-thirds and one-third health.",
+      trick: "THE RAID: every creature you caught fights here. Benched creatures chip in each turn. Three forms: it changes type at two-thirds and one-third health.",
       pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "ward", "swipe", "charge", "drain"], ["charge", "ward", "sweep", "thorns", "swipe", "mend"]],
       ph: [{ at: 0.66, typ: "brine", heal: 0.1, text: "The Wildheart turns to the tide!" },
         { at: 0.33, typ: "bramble", pw: 1, text: "The Wildheart takes root for its last stand!" }],
+      say: { intro: ["Every wild thing you caught came from me. Show me what you made of them.", "So. You climbed all the way up. Let's see your whole crew."],
+        hit: ["Ha! Again!", "Now THAT is a wild hit."], ko: ["@ fought well. Rest."],
+        combo: ["THE WHOLE ROOM! Yes!"], duo: ["Partners! That's what the wild is for."],
+        phase: ["The tide is mine too!", "Roots! Deep roots! Last stand!"], low: ["You are... wilder than me..."],
+        lose: ["The crown is yours. Look after them.", "Go home and tell everyone how wild you were."], win: ["Not yet. Catch more friends and come back."] },
       dna: { b: "round", f: "mane", t: "fluffy", e: "wide", m: "fang", k: "rings", c: ["#c84a6a", "#ffd25a", "#f0d0e0"] } }
   ];
 
@@ -240,7 +270,8 @@
     berry: { id: "berry", name: "Sweetberry", price: 3, text: "Bait. Better odds on your next toss." },
     gilded: { id: "gilded", name: "Gilded charm", price: 6, text: "A shiny charm. Much better odds on one toss." },
     tonic: { id: "tonic", name: "Tonic", price: 4, text: "In a hall: heal one creature a lot." },
-    seed: { id: "seed", name: "Revive seed", price: 5, text: "In a hall: bring a resting creature back." }
+    seed: { id: "seed", name: "Revive seed", price: 5, text: "In a hall: bring a resting creature back." },
+    snack: { id: "snack", name: "Trail snack", price: 3, text: "Eat it now: +3 XP for every creature on your team." }
   };
 
   var NODES = {
@@ -295,10 +326,55 @@
       opts: ["Share a snack", "Pick some for bait"] }
   ];
 
+  /* Duo strikes: two different players strike in the same turn with these
+     two types and the pair fires a named team-up for bonus damage. */
+  var DUOS = {
+    "brine|ember": { name: "Steam Burst", text: "Water meets fire: a cloud of hot steam." },
+    "bramble|ember": { name: "Wildfire", text: "Sparks catch the brambles." },
+    "bramble|brine": { name: "Bloomtide", text: "Water feeds the vines." },
+    "gloam|glimmer": { name: "Twilight", text: "Light and shadow at once." },
+    "ember|glimmer": { name: "Sunspark", text: "A spark and a shine, blinding." },
+    "brine|glimmer": { name: "Rainbow Spray", text: "Light through the spray." },
+    "bramble|glimmer": { name: "Sunbloom", text: "The vines reach for the light." },
+    "ember|gloam": { name: "Smoke Veil", text: "Smoke in the dark." },
+    "brine|gloam": { name: "Deep Current", text: "A cold pull from below." },
+    "bramble|gloam": { name: "Night Thorns", text: "Thorns you cannot see." }
+  };
+  function duo(a, b) {
+    if (!a || !b || a === b) return null;
+    return DUOS[a < b ? a + "|" + b : b + "|" + a] || null;
+  }
+
+  /* Room goals: three per run, shared by everyone. k is the counter, n the
+     target (np = players at the start). */
+  var GOALS = [
+    { id: "catch", k: "cat", n: function (np) { return 3 * np + 2; }, text: function (n) { return "Catch " + n + " creatures as a room"; } },
+    { id: "combo", k: "combos", n: function () { return 3; }, text: function (n) { return "Land " + n + " Team Combos"; } },
+    { id: "duo", k: "duos", n: function () { return 3; }, text: function (n) { return "Fire " + n + " Duo strikes"; } },
+    { id: "wander", k: "wan", n: function () { return 1; }, text: function () { return "Catch a Wanderer"; } },
+    { id: "cover", k: "cov", n: function () { return 3; }, text: function (n) { return "Cover a teammate " + n + " times"; } },
+    { id: "bloom", k: "bloom", n: function (np) { return np >= 3 ? 3 : 2; }, text: function (n) { return "Bloom " + n + " creatures"; } },
+    { id: "camp", k: "camp", n: function () { return 1; }, text: function () { return "Everyone scores 60+ in a Camp Game"; } },
+    { id: "shimmer", k: "sh", n: function () { return 1; }, text: function () { return "Catch a shimmering creature"; } }
+  ];
+  /* Camp Games between halls: everyone plays the same little game at once. */
+  var CAMP_GAMES = [
+    { id: "meter", name: "Berry Drop", text: "Stop the berry in the gold zone." },
+    { id: "rhythm", name: "Campfire Drums", text: "Tap along with the campfire beat." },
+    { id: "aim", name: "Lantern Toss", text: "Lock both lines on the lantern." }
+  ];
+  /* The featured Wanderer changes every week (same for every room). */
+  function featured(now) {
+    var wan = wanderers();
+    if (!wan.length) return null;
+    var week = Math.floor(((now || 0) - 6 * 3600000 - 4 * 86400000) / (7 * 86400000));
+    return wan[((week % wan.length) + wan.length) % wan.length];
+  }
+
   var DIFFS = {
     cozy: { id: "cozy", name: "Cozy", hp: 0.75, pw: 0.8, catchBonus: 0.08, shimmer: 18 },
-    standard: { id: "standard", name: "Standard", hp: 1, pw: 1, catchBonus: 0, shimmer: 14 },
-    wild: { id: "wild", name: "Wild", hp: 1.3, pw: 1.2, catchBonus: -0.05, shimmer: 10 }
+    standard: { id: "standard", name: "Standard", hp: 1, pw: 1.1, catchBonus: 0, shimmer: 14 },
+    wild: { id: "wild", name: "Wild", hp: 1.3, pw: 1.45, catchBonus: -0.05, shimmer: 10 }
   };
 
   function typeInfo(id) { return TYPES[id] || TYPES.ember; }
@@ -368,6 +444,11 @@
     hallsFor: hallsFor,
     typeMod: typeMod,
     commons: commons,
+    DUOS: DUOS,
+    duo: duo,
+    GOALS: GOALS,
+    CAMP_GAMES: CAMP_GAMES,
+    featured: featured,
     ROSTER_MAX: 4,
     BLOOM_LV: 4,
     MAX_LV: 6,

@@ -429,6 +429,14 @@
     if (B.bird) bodyG += birdWings(B, P);
     bodyG += feetPart(B, P);
     bodyG += path(B.d, B.mush ? P.light : P.main);
+    if (!opts.sil) {
+      /* v4: soft form shading clipped to the body so creatures read as round, not flat. */
+      var cid = "whb-" + (dna.b || "round");
+      bodyG += '<clipPath id="' + cid + '"><path d="' + B.d + '"/></clipPath><g clip-path="url(#' + cid + ')">' +
+        ellipse(B.c[0] + B.c[2] * 0.5, B.c[1] + B.c[2] * 0.65, B.c[2] * 1.05, B.c[2] * 0.75, shade(B.mush ? P.light : P.main, -0.4), 0, ' opacity="0.3"') +
+        ellipse(B.c[0] - B.c[2] * 0.2, B.c[1] - B.c[2] * 0.9, B.c[2] * 0.9, B.c[2] * 0.35, "#ffffff", 0, ' opacity="0.12"') + "</g>" +
+        '<path d="' + B.d + '" fill="none" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>';
+    }
     if (B.mush) bodyG += mushCap(B, P);
     if (!opts.sil) {
       bodyG += ellipse(B.c[0] - B.c[2] * 0.42, B.c[1] - B.c[2] * 0.5, B.c[2] * 0.22, B.c[2] * 0.13, "#ffffff", 0, ' opacity="0.35" transform="rotate(-30 ' + n(B.c[0] - B.c[2] * 0.42) + " " + n(B.c[1] - B.c[2] * 0.5) + ')"');
@@ -444,7 +452,28 @@
       bodyG += featureFront(dna.f, B, P, false);
       bodyG += '<text x="60" y="76" text-anchor="middle" font-size="30" font-weight="700" fill="#4a5640" font-family="sans-serif">?</text>';
     }
-    if (opts.keeper && !opts.sil) {
+    if (opts.keeper && !opts.sil && !opts.fin) {
+      /* v4: each keeper wears its own prop instead of a shared crown. */
+      var px = B.top[0], py = B.top[1];
+      if (typ === "ember") {
+        bodyG += path("M" + (px - 12) + " " + (py - 2) + " C" + (px - 16) + " " + (py - 16) + " " + (px - 6) + " " + (py - 20) + " " + (px - 4) + " " + (py - 30) +
+          " C" + (px + 2) + " " + (py - 22) + " " + (px + 14) + " " + (py - 20) + " " + (px + 12) + " " + (py - 2) + "Z", "#f08a3a") +
+          path("M" + (px - 5) + " " + (py - 3) + " C" + (px - 6) + " " + (py - 10) + " " + (px - 1) + " " + (py - 14) + " " + px + " " + (py - 18) + " C" + (px + 3) + " " + (py - 12) + " " + (px + 6) + " " + (py - 9) + " " + (px + 5) + " " + (py - 3) + "Z", "#ffe27a");
+      } else if (typ === "brine") {
+        bodyG += path("M" + (px - 18) + " " + (py - 2) + " C" + (px - 16) + " " + (py - 26) + " " + (px + 16) + " " + (py - 26) + " " + (px + 18) + " " + (py - 2) + "Z", "#bfe2ff") +
+          line("M" + px + " " + (py - 2) + " L" + px + " " + (py - 20) + " M" + (px - 9) + " " + (py - 3) + " L" + (px - 6) + " " + (py - 17) + " M" + (px + 9) + " " + (py - 3) + " L" + (px + 6) + " " + (py - 17), INK, 2);
+      } else if (typ === "bramble") {
+        bodyG += path("M" + (px - 4) + " " + (py - 2) + " C" + (px - 22) + " " + (py - 6) + " " + (px - 22) + " " + (py - 22) + " " + (px - 8) + " " + (py - 24) + " C" + (px - 6) + " " + (py - 14) + " " + (px - 4) + " " + (py - 8) + " " + (px - 4) + " " + (py - 2) + "Z", "#6ac85a") +
+          path("M" + (px + 4) + " " + (py - 2) + " C" + (px + 22) + " " + (py - 6) + " " + (px + 22) + " " + (py - 22) + " " + (px + 8) + " " + (py - 24) + " C" + (px + 6) + " " + (py - 14) + " " + (px + 4) + " " + (py - 8) + " " + (px + 4) + " " + (py - 2) + "Z", "#4a9a3a") +
+          circle(px, py - 6, 4, "#ff7a8a", 1);
+      } else if (typ === "gloam") {
+        bodyG += path("M" + (px - 18) + " " + (py) + " L" + px + " " + (py - 30) + " L" + (px + 18) + " " + py + "Z", "#3a2a5a") +
+          path("M" + (px + 2) + " " + (py - 22) + " C" + (px - 6) + " " + (py - 20) + " " + (px - 6) + " " + (py - 8) + " " + (px + 2) + " " + (py - 6) + " C" + (px - 2) + " " + (py - 10) + " " + (px - 2) + " " + (py - 18) + " " + (px + 2) + " " + (py - 22) + "Z", "#ffe27a");
+      } else {
+        bodyG += ellipse(px, py - 16, 18, 6, "none", 0, ' stroke="#ffe27a" stroke-width="4"') + star4(px, py - 16, 6, "#fff3a0", ' stroke="' + INK + '" stroke-width="1.5"');
+      }
+    }
+    if (opts.keeper && !opts.sil && opts.fin) {
       var tx = B.top[0], ty = B.top[1];
       bodyG += path("M" + (tx - 16) + " " + (ty - 6) + " L" + (tx - 18) + " " + (ty - 24) + " L" + (tx - 8) + " " + (ty - 14) + " L" + tx + " " + (ty - 28) +
         " L" + (tx + 8) + " " + (ty - 14) + " L" + (tx + 18) + " " + (ty - 24) + " L" + (tx + 16) + " " + (ty - 6) + "Z", "#f2c14a");
@@ -493,7 +522,7 @@
       var T = W.TYPES[typ];
       dna = { b: dna.b, f: dna.f, t: dna.t, e: dna.e, m: dna.m, k: dna.k, c: [shade(T.color, -0.1), "#ffd25a", T.soft] };
     }
-    var o = { keeper: 1, still: opts && opts.still };
+    var o = { keeper: 1, still: opts && opts.still, fin: !!h.final };
     return draw(dna, t, o);
   }
 
@@ -526,6 +555,10 @@
     } else if (kind === "sight") {
       o += path("M4 32 C14 16 50 16 60 32 C50 48 14 48 4 32Z", "#f4efe2") + circle(32, 32, 11, "#5ab4f0", 1) + circle(32, 32, 5, INK, 0);
       o += circle(35, 29, 2, "#fff", 0) + star4(54, 10, 6, "#fff3a0") + star4(10, 52, 4.5, "#fff3a0");
+    } else if (kind === "camp") {
+      o += line("M12 46 L52 56", "#6a4028", 6) + line("M12 56 L52 46", "#8a5a3a", 6);
+      o += path("M32 8 C42 22 46 30 44 40 C42 48 22 48 20 40 C18 30 24 24 32 8Z", "#f08a3a") + path("M32 22 C38 30 38 36 36 40 C34 44 30 44 28 40 C26 36 28 30 32 22Z", "#ffe27a");
+      o += star4(10, 16, 4, "#fff3a0") + star4(54, 14, 5, "#fff3a0");
     } else if (kind === "start") {
       o += path("M14 56 L32 10 L50 56Z", "#6a8a5a") + path("M26 26 L32 10 L38 26 L34 24 L32 28 L30 24Z", "#f4efe2");
     }
