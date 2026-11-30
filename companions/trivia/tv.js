@@ -31,7 +31,7 @@
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
-    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote"
+    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -125,6 +125,9 @@
     if (room && room.game === "blockbuster" && window.BlockbusterTV && window.BlockbusterTV.joinPath) {
       path = window.BlockbusterTV.joinPath;
     }
+    if (room && room.game === "take5tv" && window.Take5TV && window.Take5TV.joinPath) {
+      path = window.Take5TV.joinPath;
+    }
     return baseDir() + path + roomCode + (EMU ? "&emu=1" : "");
   }
 
@@ -132,7 +135,7 @@
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb"];
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], id !== "tv-entry");
@@ -466,6 +469,8 @@
   }
 
   function paintClock() {
+    if (window.BlockbusterTV && window.BlockbusterTV.tick) window.BlockbusterTV.tick();
+    if (window.Take5TV && window.Take5TV.tick) window.Take5TV.tick();
     var trivia = room && room.trivia;
     var el = els["tv-clock"];
     var parts = trivia && trivia.stage === "question" ? clockParts(trivia.timer) : null;
@@ -481,7 +486,6 @@
     els["tv-ring-fg"].setAttribute("stroke-dasharray", RING.toFixed(1));
     els["tv-ring-fg"].setAttribute("stroke-dashoffset", (RING * (1 - frac)).toFixed(1));
     el.className = "tv-clock" + (parts.left <= 5000 ? " is-urgent" : "") + (parts.running ? "" : " is-paused");
-    if (window.BlockbusterTV && window.BlockbusterTV.tick) window.BlockbusterTV.tick();
   }
 
   function startClock() {
@@ -744,12 +748,22 @@
     if (window.BlockbusterTV && window.BlockbusterTV.paintShell) {
       window.BlockbusterTV.paintShell({ room: room, els: els, setText: setText, show: show });
     }
+    if (window.Take5TV && window.Take5TV.paintShell) window.Take5TV.paintShell({ room: room, els: els });
     if (room.game === "blockbuster" && window.BlockbusterTV && window.BlockbusterTV.render) {
       window.BlockbusterTV.render({
         room: room, code: code, els: els, serverNow: serverNow, joinUrl: joinUrl,
         drawQr: drawQr, playerRows: playerRows, avatarHtml: avatarHtml, esc: esc,
         setText: setText, show: show, screen: screen, confetti: confetti,
         startAsked: startAsked
+      });
+      return;
+    }
+    if (room.game === "take5tv" && window.Take5TV && window.Take5TV.render) {
+      window.Take5TV.render({
+        room: room, code: code, els: els, serverNow: serverNow, joinUrl: joinUrl,
+        drawQr: drawQr, playerRows: playerRows, avatarHtml: avatarHtml, esc: esc,
+        setText: setText, show: show, screen: screen, confetti: confetti,
+        podiumHtml: podiumHtml, startAsked: startAsked
       });
       return;
     }
@@ -1121,7 +1135,7 @@
   function askStart() {
     if (!roomRef || !room) return;
     startAsked = serverNow();
-    var startPath = (room.game === "blockbuster") ? "blockbuster/start" : "trivia/start";
+    var startPath = (room.game === "blockbuster") ? "blockbuster/start" : (room.game === "take5tv") ? "take5tv/start" : "trivia/start";
     roomRef.child(startPath).set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
       startAsked = 0;
       setText(els["tv-start-note"], "Couldn't start. Try again.");
@@ -1189,7 +1203,7 @@
     message("Opening a room…");
     db.ref("rooms/" + last).once("value", function (snap) {
       var data = snap.val();
-      var alive = data && data.tvId === uid && (data.game === "trivia" || data.game === "blockbuster") &&
+      var alive = data && data.tvId === uid && (data.game === "trivia" || data.game === "blockbuster" || data.game === "take5tv") &&
         !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS);
       if (alive) watch(last);
       else createRoom(0);
@@ -1232,7 +1246,7 @@
         message("Room " + code + " has expired. Press Change room to open a new one.");
         return;
       }
-      if (data.game !== "trivia" && data.game !== "blockbuster") {
+      if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv") {
         message("Room " + code + " is a different game.");
         return;
       }
@@ -1293,15 +1307,20 @@
     if (!roomRef || !room) return;
     var triviaStage = room.trivia && room.trivia.stage;
     var bbStage = room.blockbuster && room.blockbuster.stage;
+    var t5Stage = room.take5tv && room.take5tv.stage;
     if (triviaStage && triviaStage !== "lobby") return;
     if (bbStage && bbStage !== "lobby") return;
-    if (next === "blockbuster") {
+    if (t5Stage && t5Stage !== "lobby" && t5Stage !== "over") return;
+    if (next === "take5tv") {
+      roomRef.update({ game: "take5tv", "take5tv/stage": "lobby" }).catch(function () {});
+    } else if (next === "blockbuster") {
       roomRef.update({ game: "blockbuster", "blockbuster/stage": "lobby" }).catch(function () {});
     } else {
       roomRef.update({ game: "trivia" }).catch(function () {});
     }
   }
   if (window.BlockbusterTV && window.BlockbusterTV.bind) window.BlockbusterTV.bind({ setGame: setGame });
+  if (window.Take5TV && window.Take5TV.bind) window.Take5TV.bind({ setGame: setGame });
 
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);

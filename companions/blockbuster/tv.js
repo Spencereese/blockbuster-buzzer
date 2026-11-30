@@ -66,17 +66,19 @@
 
   function paintPicker(room, els, setText) {
     var game = (room && room.game) || "trivia";
-    var triviaBtn = $("tv-pick-trivia");
-    var bbBtn = $("tv-pick-bb");
+    var key = game === "blockbuster" || game === "take5tv" ? game : "trivia";
+    var names = { trivia: "TV Trivia", blockbuster: "Blockbuster", take5tv: "Take 5" };
     var games = $("tv-games");
     var brand = $("tv-brand-game");
-    var lobby = !room || game === "trivia" ? !(room && room.trivia && room.trivia.stage && room.trivia.stage !== "lobby")
-      : !(room.blockbuster && room.blockbuster.stage && room.blockbuster.stage !== "lobby");
+    var st = room && room[key] && room[key].stage;
+    var lobby = !st || st === "lobby";
+    var picks = { trivia: $("tv-pick-trivia"), blockbuster: $("tv-pick-bb"), take5tv: $("tv-pick-t5") };
     if (games) games.style.display = lobby ? "" : "none";
-    if (triviaBtn) triviaBtn.className = "tv-btn tv-focus tv-game-pick" + (game !== "blockbuster" ? " is-on" : "");
-    if (bbBtn) bbBtn.className = "tv-btn tv-focus tv-game-pick" + (game === "blockbuster" ? " is-on" : "");
-    if (brand && setText) setText(brand, game === "blockbuster" ? "Blockbuster" : "TV Trivia");
-    try { document.title = game === "blockbuster" ? "Blockbuster · Game Night" : "TV Trivia · Game Night"; } catch (e) {}
+    for (var id in picks) {
+      if (picks.hasOwnProperty(id) && picks[id]) picks[id].className = "tv-btn tv-focus tv-game-pick" + (id === key ? " is-on" : "");
+    }
+    if (brand && setText) setText(brand, names[key]);
+    try { document.title = names[key] + " · Game Night"; } catch (e) {}
   }
 
   function paintTeams(ctx) {
@@ -257,7 +259,7 @@
   }
 
   function showBb(ctx) {
-    var screens = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb"];
+    var screens = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5"];
     var i;
     for (i = 0; i < screens.length; i++) ctx.show($(screens[i]), screens[i] === "tv-bb");
     ctx.show(ctx.els["tv-change"], true);
