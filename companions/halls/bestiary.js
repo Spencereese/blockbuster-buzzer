@@ -379,8 +379,8 @@
 
   /* v5: knocked-out trainers become Spirits and play a quick tap game each turn. */
   var SPIRIT = { name: "Spirit Sparks", text: "Your creatures are resting. Tap the sparks to zap the keeper and build a heart." };
-  /* v5: the short (~4-5 minute) First Trail for new rooms and new players. */
-  var FIRST = { name: "First Trail", text: "A short first game (about 5 minutes): one catch round, one Camp Game, one gentle keeper." };
+  /* v5: the short (~6 minute) First Trail for new rooms and new players. */
+  var FIRST = { name: "First Trail", text: "A short first game (about 6 minutes): two quick catch rounds, a Camp Game, a team huddle, and one friendly keeper." };
   /* v5: the hint words the TV drops when nobody uses the keeper's secret. */
   var SECRET_HINT = { ember: "something warm", brine: "something wet", bramble: "something leafy", glimmer: "something bright", gloam: "something shadowy" };
   var DIFFS = {

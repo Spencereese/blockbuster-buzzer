@@ -377,3 +377,14 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .spirit-mini { margin-top: 0; }
 .spirit-mini .spark-field { height: 11rem; }
 .spirit-alt { margin: 0.4rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+/* ---- v5b: huddle, reactions, tutorial ---- */
+.huddle { margin: 0.8rem 0 0; padding: 0.8rem 1rem; border-radius: 1rem; border: 3px solid #8ae0a0; background: rgba(16, 40, 24, 0.75); text-align: center; }
+.huddle .kicker { color: #8ae0a0; }
+.huddle p { margin: 0.2rem 0 0.6rem; }
+.huddle-go { width: 100%; min-height: 3.2rem; font-size: 1.1rem; }
+.tut { margin: 0.4rem 0 0; padding: 0.4rem 0.6rem; border-radius: 0.6rem; background: rgba(122, 200, 255, 0.18); font-size: 0.95rem; }
+.rx-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin: 1rem 0 0.4rem; }
+.rx-btn { min-width: 3.6rem; min-height: 2.9rem; padding: 0.3rem 0.7rem; border-radius: 999px; border: 2px solid rgba(232, 184, 74, 0.6); background: rgba(22, 28, 18, 0.8); color: #fff3d0; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
+.rx-btn:active { transform: scale(0.92); background: rgba(232, 184, 74, 0.35); }
+.rx-btn.is-love { color: #ff9ab0; font-size: 1.2rem; }
