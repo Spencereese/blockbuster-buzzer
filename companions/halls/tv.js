@@ -345,8 +345,24 @@
       case "shell": return "<b>SHELL UP!</b> " + esc(it.need) + "+ of you must <b>Strike</b> together to crack it";
       case "howl": return "<b>HOWL!</b> " + esc(it.need) + "+ of you must <b>Cheer</b>, or it hits everyone for " + n + " and sinks your spirit";
       case "pincer": return "<b>PINCER!</b> " + dot(it.u) + esc(nameOf(it.u)) + " and " + dot(it.u2) + esc(nameOf(it.u2)) + " must BOTH <b>Guard</b> (" + n + " each if not)";
+      case "grab": return "<b>GRAB!</b> It reaches for " + dot(it.u) + "<b>" + esc(nameOf(it.u)) + "</b>'s creature. <b>Guard</b> to slip free!";
       default: return "";
     }
+  }
+  function intentFull(it) {
+    var t = intentText(it);
+    if (it && it.nt) t += (t ? " " : "") + (it.mir ? "<b>Then it turns</b> " + typBadge(it.nt) + " to resist your best hitter. <b>Swap!</b>" : "Then it turns " + typBadge(it.nt) + ".");
+    return t;
+  }
+  /* Lantern Twin and the oven rescue get their own little bars under the keeper. */
+  function mechBars(b) {
+    var h = "";
+    if (b.tw && b.tw.hp > 0) h += '<div class="tv-mech is-twin"><span class="tv-mech-n">' + esc(b.tw.n) + " · pop it first</span>" + bar(b.tw.hp, b.tw.mx, "tv-twin-bar") + '<span class="tv-mech-v">' + esc(b.tw.hp) + " / " + esc(b.tw.mx) + "</span></div>";
+    if (b.cap) {
+      var left = Math.max(0, b.cap.need - b.cap.got);
+      h += '<div class="tv-mech is-rescue"><span class="tv-mech-n">Rescue ' + dot(b.cap.u) + esc(nameOf(b.cap.u)) + "'s " + esc(b.cap.nm) + "</span>" + bar(b.cap.got, b.cap.need, "tv-rescue-bar") + '<span class="tv-mech-v">' + esc(left) + " more · " + esc(b.cap.left) + " turn" + (b.cap.left === 1 ? "" : "s") + "</span></div>";
+    }
+    return h;
   }
   function route() {
     if (!S || !S.map) return "";
@@ -425,10 +441,17 @@
   /* The phone's meter is deterministic (round start + per-player phase), so
      the TV runs the same puck as a CSS animation: no per-frame JS, no writes. */
   function lane(pid, g, inp) {
+    if (inp && inp.k === "toss" && g === "shy" && inp.q === 0) return '<div class="tv-lane is-locked is-spook"><span class="tv-lane-q">MOVED TOO SOON!</span></div>';
+    if (inp && inp.k === "toss" && g === "net") {
+      var nq = typeof inp.q === "number" ? inp.q : 0;
+      return '<div class="tv-lane is-locked is-net' + (nq >= 50 ? " is-good" : "") + '"><span class="tv-net-fill" style="width:' + Math.max(0, Math.min(100, nq)) + '%"></span><span class="tv-lane-q">held ' + esc(nq) + "%</span></div>";
+    }
     if (inp && inp.k === "toss") {
       var q = typeof inp.q === "number" ? inp.q : 0;
       return '<div class="tv-lane is-locked' + (q >= 90 ? " is-perfect" : q >= 60 ? " is-good" : "") + '"><span class="tv-lane-q">' + grade(q) + " " + esc(q) + "</span></div>";
     }
+    if (g === "net") return '<div class="tv-lane is-net"><span class="tv-lane-t">holding the net…</span></div>';
+    if (g === "shy") return '<div class="tv-lane is-shy"><span class="tv-lane-t">still…</span></div>';
     if (g === "rhythm") return '<div class="tv-lane is-drum"><span class="tv-pulse"></span><span class="tv-lane-t">drumming…</span></div>';
     if (g === "aim") return '<div class="tv-lane is-aim"><span class="tv-sweep"></span><span class="tv-lane-t">aiming…</span></div>';
     var ph = E.meterPhase ? E.meterPhase(pid) : 0;
@@ -444,6 +467,7 @@
     if (sc.hit && sc.pt) return '<p class="tv-secret is-found">Weak spot found: ' + typBadge(sc.pt) + " hits extra hard</p>";
     var tn = S.boss.tn || 0;
     var txt = sc.pt ? "Nobody used it, so here it is: " + esc(S.boss.name) + " is weak to " + typBadge(sc.pt) :
+      sc.ef && sc.hw ? "The secret got lost on the way to " + dot(sc.u) + "<b>" + esc(nameOf(sc.u)) + "</b>'s phone, so here's an early hint: " + esc(sc.hw) + "!" :
       tn >= 3 && sc.hw ? dot(sc.u) + "<b>" + esc(nameOf(sc.u)) + "</b> knows the weak spot. Hint: " + esc(sc.hw) + "!" :
       tn >= 2 ? "Psst… " + dot(sc.u) + "<b>" + esc(nameOf(sc.u)) + "</b> knows the keeper's secret weak spot. Ask them!" :
       "One of your phones holds the keeper's <b>secret weak spot</b>. Who has it?";
@@ -501,12 +525,19 @@
         return '<span class="tv-tosser' + (done ? " is-done" : "") + '">' + dot(pid) + esc(nameOf(pid)) + (done ? " ✓" : "") + "</span>";
       }).join("");
       var featNow = S.cr && S.cr.why === "victory" && w.id === S.feat;
+      var enc = w.k ? (W.ENCOUNTERS || {})[w.k] : null;
+      var shy = "";
+      if (w.k === "shy") {
+        var wait = Math.max(0, ((S.tc || serverNow()) + (w.at || 3000)) - serverNow());
+        var dl = (wait / 1000).toFixed(2) + "s";
+        shy = '<div class="tv-shy"><span class="tv-shy-hush" style="-webkit-animation-delay:' + dl + ";animation-delay:" + dl + '">SHHH… stay still</span><span class="tv-shy-now" style="-webkit-animation-delay:' + dl + ";animation-delay:" + dl + '">NOW! TOSS!</span></div>';
+      }
       return '<div class="tv-spot tv-sight is-' + esc(info.typ) + (w.sh ? " is-shimmer" : "") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(w.id, { shimmer: !!w.sh }) + '</span><span class="tv-charm-idle"></span></div>' +
-        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k">' + (featNow ? "This week's Wanderer!" : info.rarity >= 3 ? "A Wanderer appears!" : "A rare sighting!") + "</p>" +
+        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "This week's Wanderer!" : info.rarity >= 3 ? "A Wanderer appears!" : "A rare sighting!") + "</p>" +
         '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + Math.min(2, info.rarity) + '">' + (info.rarity >= 3 ? "Wanderer" : rarityWord(info.rarity)) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
-        '<p class="tv-blurb">' + esc(info.blurb) + "</p>" +
-        '<p class="tv-turn">Everyone toss! The best toss throws. Every toss of 50+ helps.</p>' +
+        (enc ? "" : '<p class="tv-blurb">' + esc(info.blurb) + "</p>") +
+        '<p class="tv-turn">' + (enc ? esc(enc.text) : "Everyone toss! The best toss throws. Every toss of 50+ helps.") + "</p>" + shy +
         '<p class="tv-tossers">' + tossed + "</p>" + '<div class="tv-lanes">' + presentIds().slice(0, 6).map(function (pid) {
           return '<div class="tv-lane-row"><span class="tv-lane-n">' + dot(pid) + esc(nameOf(pid)) + "</span>" + lane(pid, w.g, ins[pid]) + "</div>";
         }).join("") + "</div></div></div>";
@@ -535,6 +566,18 @@
       var r = S.sres;
       var info = creature(r.id) || { name: "It", typ: "ember", rarity: 0 };
       var as = (r.as || []).map(function (pid) { return dot(pid) + esc(nameOf(pid)); }).join(", ");
+      if (r.k === "net" || r.k === "pair") {
+        var got = (r.got || []).map(function (pid) { return '<span class="tv-rchip is-done">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("");
+        var sub = r.k === "net" ? "Net strength " + esc(r.q) + "% · " + esc(r.ch) + "% chance · " + esc((r.as || []).length) + " of " + esc(r.n) + " held tight" :
+          r.u2 ? "Pair: " + dot(r.u) + esc(nameOf(r.u)) + " " + esc(r.q) + " + " + dot(r.u2) + esc(nameOf(r.u2)) + " " + esc(r.q2) + " · " + esc(r.ch) + "% chance" : "";
+        return '<div class="tv-spot is-' + esc(info.typ) + (r.sh ? " is-shimmer" : "") + (r.ok ? " is-caught" : " is-miss") + '">' +
+          '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
+          '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? (r.k === "net" ? "The net holds!" : "Caught as a pair!") : "Slipped away") + "</p>" +
+          '<p class="tv-big-name">' + esc(info.name) + (r.ok && r.got.length > 1 ? " ×" + esc(r.got.length) : "") + "</p>" + typBadge(info.typ) +
+          '<p class="tv-turn">' + esc(r.j) + "</p>" + (got ? '<p class="tv-tossers">' + got + "</p>" : "") +
+          (sub ? '<p class="tv-small-line">' + sub + "</p>" : "") + "</div></div>";
+      }
+      var spk = r.k === "shy" && r.sp && r.sp.length ? '<p class="tv-small-line">Moved too soon: ' + r.sp.map(function (pid) { return dot(pid) + esc(nameOf(pid)); }).join(", ") + "</p>" : "";
       return '<div class="tv-spot is-' + esc(info.typ) + (r.sh ? " is-shimmer" : "") + (r.ok ? " is-caught" : " is-miss") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" +
         (r.n ? '<span class="tv-charm-fly"></span>' : "") + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
@@ -542,7 +585,7 @@
         '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) +
         '<p class="tv-turn">' + (r.ok ? dot(r.u) + "<b>" + esc(nameOf(r.u)) + "</b> catches it!" : esc(r.j)) + "</p>" +
         (r.ok ? '<p class="tv-small-line">' + esc(r.j) + "</p>" : "") +
-        (r.n ? '<p class="tv-small-line">Best toss ' + esc(r.q) + " · " + esc(r.ch) + "% chance" + (as ? " · assists: " + as : "") + "</p>" : "") + "</div></div>";
+        (r.n && r.ch ? '<p class="tv-small-line">Best toss ' + esc(r.q) + " · " + esc(r.ch) + "% chance" + (as ? " · assists: " + as : "") + "</p>" : "") + spk + "</div></div>";
     }
     var res = S.res || {};
     var ids = (S.order || []).filter(function (pid) { return res[pid]; });
@@ -611,11 +654,15 @@
     var ev = null;
     (W.EVENTS || []).forEach(function (e) { if (S.node && e.id === S.node.e) ev = e; });
     ev = ev || { title: "Something odd", text: "", opts: ["Yes", "No"] };
-    var html = '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("event") : "") + '</span><h1 class="tv-title">' + esc(ev.title) + '</h1><p class="tv-lede">' + esc(ev.text) + '</p></div><div class="tv-opts">';
+    var np = presentIds().length;
+    var html = '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("event") : "") + '</span><h1 class="tv-title">' + esc(ev.title) + '</h1><p class="tv-lede">' + esc(ev.text) + "</p>" +
+      (np > 1 && ev.id !== "tracks" ? '<p class="tv-small-line">Talk it over! If everyone picks the same thing: <b>+1 coin each</b>.</p>' : "") + '</div><div class="tv-opts' + (ev.opts.length > 2 ? " is-three" : "") + '">';
     ev.opts.forEach(function (o, i) {
-      html += '<div class="tv-opt"><p class="tv-opt-name">' + esc(o) + '</p><p class="tv-opt-votes">' + esc(voters(i, "vote").join(", ")) + "</p></div>";
+      var v = voters(i, "vote");
+      var all = np > 1 && v.length === np;
+      html += '<div class="tv-opt' + (all ? " is-all" : "") + '"><p class="tv-opt-name">' + esc(o) + '</p><p class="tv-opt-votes">' + (v.length ? "<b>" + esc(v.length) + "</b> · " : "") + esc(v.join(", ")) + (all ? " · everyone!" : "") + "</p></div>";
     });
-    return html + "</div>";
+    return html + "</div>" + readyLine("vote");
   }
   function keeperPanel(withIntent, hit) {
     var b = S.boss;
@@ -628,7 +675,7 @@
     for (var j = 0; j < 6; j++) sp += '<span class="tv-sp' + (j < spv ? " on" : "") + (j === spv - 1 && spirited ? " is-new" : "") + '"></span>';
     sp += '<span class="tv-sp-word">' + (spv >= 5 ? "ROARING" : spv >= 3 ? "LOUD" : spv >= 1 ? "warming up" : "quiet") + "</span>";
     var it = b.intent;
-    var big = it && (it.k === "blast" || it.k === "charge" || it.k === "ward");
+    var big = it && (it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.mir);
     var dm = "";
     if (hit && S.clash && S.clash.hits) {
       S.clash.hits.forEach(function (h, k) {
@@ -642,9 +689,9 @@
       '<div class="tv-keeper-info"><p class="tv-kicker">' + esc(hall.name) + (hall.final ? " · the final keeper" : "") + "</p>" +
       '<p class="tv-keeper-name">' + esc(b.name) + "</p>" +
       '<p class="tv-keeper-tags">' + typBadge(b.typ) + '<span class="tv-pips">' + pips + "</span>" + fxChips(b.fx) + "</p>" +
-      bar(b.hp, b.mx, "tv-boss-bar") + '<p class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + "</p>" +
+      bar(b.hp, b.mx, "tv-boss-bar") + '<p class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + "</p>" + mechBars(b) +
       '<p class="tv-spirit' + (spv >= 5 ? " is-roar" : spv >= 3 ? " is-loud" : "") + '"><span>Team spirit</span>' + sp + "</p></div></div>" +
-      (withIntent && it ? '<div class="tv-intent' + (big ? " is-big" : "") + '"><span class="tv-intent-k">Next move</span><span class="tv-intent-t">' + intentText(it) + "</span></div>" : "");
+      (withIntent && it ? '<div class="tv-intent' + (big ? " is-big" : "") + '"><span class="tv-intent-k">Next move</span><span class="tv-intent-t">' + intentFull(it) + "</span></div>" : "");
   }
   function viewIntro() {
     var b = S.boss;
@@ -889,10 +936,10 @@
       if (seen === undefined && now - r.at > 3000) return;
       if (seen !== undefined && r.at <= seen) return;
       if (now - r.at > 6000 || rxLive >= 8) return;
-      if (!rxBox) { rxBox = document.createElement("div"); rxBox.className = "tv-rx"; rxBox.setAttribute("aria-hidden", "true"); document.body.appendChild(rxBox); }
+      if (!rxBox) makeRxBox();
       var el = document.createElement("div");
       el.className = "tv-rx-pop is-" + r.e;
-      el.style.left = (8 + Math.floor(Math.random() * 64)) + "%";
+      el.style.left = (2 + Math.floor(Math.random() * 78)) + "%";
       el.style.borderColor = colorOf(pid);
       el.innerHTML = '<b style="color:' + colorOf(pid) + '">' + esc(RX_TXT[r.e]) + "</b><span>" + esc(nameOf(pid)) + "</span>";
       rxBox.appendChild(el);
@@ -900,6 +947,20 @@
       if (r.e === "wow" || r.e === "go") crowd(0.35);
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); rxLive--; }, 2800);
     });
+  }
+  /* v5c: reactions live in the header strip between the logo and the room code,
+     so they never cover the keeper, the log or the side panel. */
+  function makeRxBox() {
+    if (rxBox) return rxBox;
+    rxBox = document.createElement("div");
+    rxBox.className = "tv-rx";
+    rxBox.id = "tv-rx";
+    rxBox.setAttribute("aria-hidden", "true");
+    var head = document.querySelector(".tv-head");
+    var roomEl = els["tv-room"];
+    if (head && roomEl && roomEl.parentNode === head) head.insertBefore(rxBox, roomEl);
+    else document.body.appendChild(rxBox);
+    return rxBox;
   }
   function render() {
     if (!room) return;
@@ -1266,6 +1327,7 @@
       offset = typeof value === "number" ? value : 0;
     });
     keepAwake();
+    makeRxBox();
     paintSound();
     startClock();
     var first = normalizeCode(param("room") || param("code"));
