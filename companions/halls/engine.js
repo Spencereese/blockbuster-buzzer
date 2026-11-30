@@ -501,7 +501,7 @@
     } else if (sight) {
       S.wm = null;
       S.sight = pickSighting(S, S.cr.mode === "sight" && (S.cr.why === "sight" || S.cr.why === "victory"), S.cr.why === "victory");
-      if (enc === "shy") { S.sight.k = "shy"; S.sight.g = "shy"; S.sight.at = 2500 + Math.floor(rngFor(S, 77)() * 3000); }
+      if (enc === "shy") { S.sight.k = "shy"; S.sight.g = "shy"; S.sight.at = ctx.fast ? 1200 + Math.floor(rngFor(S, 77)() * 1500) : 2500 + Math.floor(rngFor(S, 77)() * 3000); }
       if (ctx.force && ctx.force.shimmer) S.sight.sh = 1;
       mark(S, S.sight.id, 1);
     } else {

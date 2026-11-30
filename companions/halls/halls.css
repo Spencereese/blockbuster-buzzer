@@ -388,3 +388,20 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .rx-btn { min-width: 3.6rem; min-height: 2.9rem; padding: 0.3rem 0.7rem; border-radius: 999px; border: 2px solid rgba(232, 184, 74, 0.6); background: rgba(22, 28, 18, 0.8); color: #fff3d0; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
 .rx-btn:active { transform: scale(0.92); background: rgba(232, 184, 74, 0.35); }
 .rx-btn.is-love { color: #ff9ab0; font-size: 1.2rem; }
+
+/* v5c: keeper mechanics, encounters */
+.mech-bar { margin: 0.45rem 0 0; padding: 0.4rem 0.6rem; border-radius: 0.6rem; background: rgba(20, 16, 40, 0.85); border: 2px solid #c8a8ff; }
+.mech-bar .mech-name { display: block; font-weight: 800; font-size: 0.9rem; margin-bottom: 0.2rem; }
+.mech-bar.is-twin { border-color: #ffe08a; }
+.mech-bar.is-rescue { border-color: #ff8a5a; background: rgba(70, 24, 10, 0.9); }
+.mech-bar.is-rescue.is-me { box-shadow: 0 0 0 2px #ff8a5a; }
+.crit.is-cap { opacity: 0.6; border-style: dashed; border-color: #ff8a5a; }
+.sight-banner.is-net { color: #9ae0ff; }
+.sight-banner.is-shy { color: #d8c8ff; animation: none; }
+.sight-banner.is-pair { color: #ffb0d8; }
+.net-track { position: relative; height: 1.4rem; margin: 0.6rem 0; border-radius: 0.7rem; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.net-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #5ab8e8, #9ae0ff); }
+.net-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.net-btn.is-hold { transform: scale(0.97); filter: brightness(1.15); }
+.shy-btn { min-height: 6rem; }
+.shy-btn.is-now { animation: whPulse 0.5s ease-in-out infinite; }

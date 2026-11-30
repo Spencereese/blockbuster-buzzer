@@ -217,13 +217,14 @@ function critCard(c, opts) {
   const down = c.hp <= 0;
   const o = opts || {};
   const tag = o.button ? "button" : "div";
+  const capd = !!c.cap;
   const attrs = o.button ? ` type="button" data-do="slot:${o.slot}"` : "";
-  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${o.picked ? " is-picked" : ""}"${attrs}>` +
+  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${capd ? " is-cap" : ""}${o.picked ? " is-picked" : ""}"${attrs}${capd && o.button ? " disabled" : ""}>` +
     artHtml(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) +
     `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">★</span> ' : ""}${shown}${c.bl ? ' <span class="bloom-tag">Bloomed</span>' : ""}${c.sh ? ' <span class="shim-tag">Shimmer</span>' : ""}${c.loan ? ' <span class="loan-tag">Loaner</span>' : ""}</span>` +
     `<span class="crit-sub">${typBadge(info.typ)} ${roleChip(c.id)} <span class="lv">Lv ${c.lv}</span> <span class="stat">Pow ${c.pw}</span> <span class="stat">Spd ${c.sp}</span></span>` +
     hpBar(c.hp, c.mx) +
-    `<span class="hp-label">${down ? "Resting" : c.hp + " / " + c.mx}${fxChips(c.fx)}</span></span>` +
+    `<span class="hp-label">${capd ? "Grabbed! Rescue it" : down ? "Resting" : c.hp + " / " + c.mx}${fxChips(c.fx)}</span></span>` +
     `</${tag}>`;
 }
 function teamHtml(p, opts) {
@@ -362,8 +363,27 @@ function intentText(it, b) {
     case "shell": return `TEAM MOVE: SHELL UP! ${it.need}+ of you must STRIKE together to crack it`;
     case "howl": return `TEAM MOVE: HOWL! ${it.need}+ of you must CHEER, or it hits everyone for ${it.n} and sinks your spirit`;
     case "pincer": return `TEAM MOVE: PINCER on ${tgt}! BOTH must GUARD to counter it (${it.n} each if not)`;
+    case "grab": return it.u === uid ? "GRAB! It's reaching for YOUR creature. GUARD to slip free!" : `GRAB! It's reaching for ${tgt}'s creature. ${tgt}: Guard!`;
     default: return "";
   }
+}
+function intentFull(it, b) {
+  let t = intentText(it, b);
+  if (it && it.nt) t += (t ? " " : "") + (it.mir ? `Then it turns ${typeInfo(it.nt).name} to resist your best hitter. Swap creatures!` : `Then it turns ${typeInfo(it.nt).name}.`);
+  return t;
+}
+function bloomFor(id) {
+  const info = creature(id);
+  return (W.bloomOf && W.bloomOf(id)) || (info ? W.BLOOM_MOVES[info.typ] : { name: "Bloom move", text: "" });
+}
+function extraBars(b) {
+  let h = "";
+  if (b.tw && b.tw.hp > 0) h += `<div class="mech-bar is-twin"><span class="mech-name">${esc(b.tw.n)} · pop it first!</span>${hpBar(b.tw.hp, b.tw.mx)}<span class="hp-label">${b.tw.hp} / ${b.tw.mx}</span></div>`;
+  if (b.cap) {
+    const left = Math.max(0, b.cap.need - b.cap.got);
+    h += `<div class="mech-bar is-rescue${b.cap.u === uid ? " is-me" : ""}"><span class="mech-name">RESCUE ${b.cap.u === uid ? "YOUR" : esc(nameOf(b.cap.u)) + "'s"} ${esc(b.cap.nm)}: ${left} more damage · ${b.cap.left} turn${b.cap.left === 1 ? "" : "s"} left</span>${hpBar(b.cap.got, b.cap.need)}</div>`;
+  }
+  return h;
 }
 function keeperCard() {
   const b = S.boss;
@@ -378,9 +398,9 @@ function keeperCard() {
     `<div class="boss-top">${W.keeperArt ? `<span class="wh-art boss-art">${W.keeperArt(b.n, b.typ, { still: true })}</span>` : ""}` +
     `<span class="boss-id"><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)} <span class="pips">${pips}</span>` +
     hpBar(b.hp, b.mx) + `<span class="hp-label">${b.hp} / ${b.mx}${fxChips(b.fx)}</span></span></div>` +
-    (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" || it.k === "ward" || it.need ? " is-big" : ""}${it.need ? " is-team" : ""}">${esc(intentText(it, b))}</p>` +
+    (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.need || it.mir ? " is-big" : ""}${it.need ? " is-team" : ""}">${esc(intentFull(it, b))}</p>` +
       (it.need ? `<p class="team-count">${teamWord(it)} locked in: <b id="teamcount">0</b> / ${it.need}</p>` + (it.tut ? `<p class="tut">Practice team move! Tap <b>Guard</b> with a friend. Talk to each other!</p>` : "") : "") : "") +
-    `<p class="spirit">Team spirit <b>${S.spirit || 0}</b> / 6</p></div>`;
+    extraBars(b) + `<p class="spirit">Team spirit <b>${S.spirit || 0}</b> / 6</p></div>`;
 }
 
 /* Secret weak spot: only the holder's phone knows the type. */
@@ -411,6 +431,7 @@ function secretHtml() {
   const st = secType();
   const t = typeInfo(st || "ember");
   if (sc.hit) return `<p class="secret is-found">Weak spot found: <b>${esc(t.name)}</b> hits ${esc(S.boss.name)} extra hard.</p>`;
+  if (sc.u === uid && !st && sc.ef) return `<div class="secret is-mine"><b>SECRET</b><span>Your secret got lost on the way! Watch the TV: the hints come early this hall.</span></div>`;
   if (sc.u === uid && !st) return `<div class="secret is-mine"><b>SECRET · only your phone shows this</b><span>Your secret is arriving…</span></div>`;
   if (sc.u === uid) return `<div class="secret is-mine"><b>SECRET · only your phone shows this</b><span>${esc(S.boss.name)} is weak to <b style="color:${t.color}">${esc(t.name)}</b>. ${esc(t.name)} attacks deal ×1.5. Say it out loud!</span></div>`;
   return `<p class="secret">Someone in the room knows ${esc(S.boss.name)}'s secret weak spot. Ask around!</p>`;
@@ -481,7 +502,9 @@ function catchView() {
   let html = coach("catch", "Play the little game to toss. A better score means a better chance. Everyone tosses at once.");
   const vic = S.cr && S.cr.why === "victory";
   const nk = vic && S.cr.nk ? W.hallInfo(S.cr.nk) : null;
-  if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "THIS WEEK'S WANDERER!" : (creature(w.id) || {}).rarity >= 3 ? "WANDERER SIGHTED!" : "RARE SIGHTING!"}</p><p class="fine">Everyone toss! The best toss throws the charm. Every toss of 50+ assists.</p>`;
+  const enc = S.sight && S.sight.k ? (W.ENCOUNTERS || {})[S.sight.k] : null;
+  if (enc) html += `<p class="sight-banner is-${esc(S.sight.k)}">${esc(enc.name)}</p><p class="fine">${esc(enc.text)}</p>`;
+  else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "THIS WEEK'S WANDERER!" : (creature(w.id) || {}).rarity >= 3 ? "WANDERER SIGHTED!" : "RARE SIGHTING!"}</p><p class="fine">Everyone toss! The best toss throws the charm. Every toss of 50+ assists.</p>`;
   else if (vic) html += `<p class="sight-banner is-free">FREED FROM THE HALL!</p><p class="fine">${nk ? "These creatures hit " + esc(nk.keeper) + " hard. Catch one for the next hall!" : "Catch one before it runs off!"}</p>`;
   html += wildHero(w, { blurb: !S.sight });
   if (sent["toss:" + S.a] || myInput()) {
@@ -512,6 +535,15 @@ function resultView() {
     let html = `<div class="crit-hero is-${esc(info.typ)} ${r.ok ? "is-caught" : "is-miss"}${info.rarity >= 3 ? " is-wanderer" : ""}">` + artHtml(r.id, { shimmer: !!r.sh }) +
       `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}</div>`;
     const mine = r.u === uid, helped = (r.as || []).indexOf(uid) !== -1;
+    if (r.k === "net" || r.k === "pair") {
+      const gotMe = (r.got || []).indexOf(uid) !== -1;
+      html += `<p class="h-line big">${esc(gotMe ? "You got one! " + info.name + " joined your team." : r.j)}</p>`;
+      if (gotMe) html += `<p class="fine">${esc(r.j)}</p>`;
+      if (r.k === "net") html += `<p class="fine">Net strength ${r.q}% · ${r.ch}% chance · ${(r.as || []).length} of ${r.n} held tight</p>`;
+      else if (r.u2) html += `<p class="fine">Best pair: ${esc(nameOf(r.u))} (${r.q}) + ${esc(nameOf(r.u2))} (${r.q2}) · ${r.ch}% chance</p>`;
+      return html + (r.lines || []).map((l) => `<p class="fine">${esc(l)}</p>`).join("");
+    }
+    if (r.k === "shy" && (r.sp || []).indexOf(uid) !== -1) html += `<p class="h-line">You moved too soon! ${r.ok ? "It still worked out." : ""}</p>`;
     html += `<p class="h-line big">${esc(r.ok ? (mine ? "You caught " + info.name + "!" : nameOf(r.u) + " caught " + info.name + "!") : r.j)}</p>`;
     if (r.ok) html += `<p class="fine">${esc(r.j)}</p>`;
     if (helped) html += `<p class="h-line">You assisted! ${r.ok ? "+2 coins and +2 XP." : "+1 coin."}</p>`;
@@ -570,7 +602,7 @@ function shopView() {
 function eventView() {
   const ev = (W.EVENTS || []).find((e) => e.id === S.node.e) || { title: "Something odd", text: "", opts: ["Yes", "No"] };
   const mine = myInput();
-  let html = `<div class="event-card">${W.nodeIcon("event")}<h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div><div class="opts">`;
+  let html = `<div class="event-card">${W.nodeIcon("event")}<h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p>${(S.order || []).length > 1 && ev.id !== "tracks" ? `<p class="fine">Talk it over: if everyone picks the same thing, +1 coin each.</p>` : ""}</div><div class="opts">`;
   ev.opts.forEach((o, i) => {
     const on = mine && mine.v === String(i);
     html += `<button type="button" class="opt${on ? " is-on" : ""}" data-do="vote:${i}"><span class="opt-body"><b>${esc(o)}</b></span><span class="opt-n" data-votes="${i}"></span></button>`;
@@ -629,7 +661,11 @@ function battleView() {
   }
   const c = p.team[sel];
   const it0 = S.boss && S.boss.intent;
-  const tip = it0 && it0.need ? (it0.act === "guard" ? "TEAM MOVE: get 2+ players to Guard this turn. Talk it out!" : "TEAM MOVE: get 2+ players to Strike this turn. Talk it out!") :
+  const tip = it0 && it0.k === "grab" && it0.u === uid ? "It's grabbing YOU! Guard this turn and your creature slips free." :
+    S.boss && S.boss.cap ? "Rescue! Every point of damage this turn fills the rescue bar." :
+    S.boss && S.boss.tw && S.boss.tw.hp > 0 ? "The Lantern Twin soaks your hits. Pop it and the keeper loses its move!" :
+    it0 && it0.mir ? "It's about to change type. Next turn, switch to a creature that hits the new type hard." :
+    it0 && it0.need ? (it0.act === "guard" ? "TEAM MOVE: get 2+ players to Guard this turn. Talk it out!" : "TEAM MOVE: get 2+ players to Strike this turn. Talk it out!") :
     it0 && it0.k === "ward" ? "Ward up! Strike with 2+ different types to crack it." :
     it0 && (it0.k === "swipe" || it0.k === "hex") ? "Guard to jump in front of a teammate. Guardians take the least." :
     (S.order || []).length > 1 ? "Everyone attacks at once = TEAM COMBO (+25%)." : "";
@@ -638,7 +674,7 @@ function battleView() {
   html += `<p class="h-line">Pick a creature, then a move.</p>${tip ? `<p class="tip">${esc(tip)}</p>` : ""}${dh ? `<p class="tip duo-tip">${dh}</p>` : ""}<p class="fine" id="ready"></p>`;
   if (c) {
     const info = creature(c.id);
-    const bm = W.BLOOM_MOVES[info.typ];
+    const bm = bloomFor(c.id);
     const hushed = c.fx && c.fx.hush > 0;
     const down = c.hp <= 0;
     html += `<div class="acts">`;
@@ -683,7 +719,7 @@ function actName(inp, c) {
   const info = c ? creature(c.id) : null;
   const nm = c && c.nk ? c.nk : info ? info.name : "";
   if (inp.v === "sig") return (info ? info.move.name : "Signature") + " with " + nm;
-  if (inp.v === "bloom") return (info ? W.BLOOM_MOVES[info.typ].name : "Bloom move") + " with " + nm;
+  if (inp.v === "bloom") return (c ? bloomFor(c.id).name : "Bloom move") + " with " + nm;
   if (inp.v === "item") return (inp.x === "seed" ? "Revive seed" : "Tonic") + " on " + nm;
   if (inp.v === "spirit") return "Spirit sparks: " + (typeof inp.q === "number" ? inp.q : 0) + "%";
   return inp.v.charAt(0).toUpperCase() + inp.v.slice(1) + (nm ? " with " + nm : "");
@@ -778,6 +814,8 @@ function startMini() {
   miniCtx = { g: w.g, id: w.id, sh: w.sh, tx: w.tx, ty: w.ty, send: sendToss, verb: "Toss the charm", kind: "toss" };
   const g = w.g || "meter";
   if (g === "rhythm") return rhythmGame(box);
+  if (g === "net") return netGame(box);
+  if (g === "shy") return shyGame(box);
   if (g === "aim") return aimGame(box);
   return meterGame(box);
 }
@@ -830,6 +868,53 @@ function meterGame(box) {
     miniSend(q);
   });
   return () => cancelAnimationFrame(raf);
+}
+/* Group net: press and hold with everyone. Score = how much of the pull you held. */
+function netGame(box) {
+  const need = fast() ? 1200 : 3000;
+  box.innerHTML = `<p class="h-line">GROUP NET: press and HOLD with everyone. Don't let go!</p>` +
+    `<div class="net-track" aria-hidden="true"><span class="net-fill" id="netfill"></span></div>` +
+    `<button type="button" class="btn btn-gold big-btn net-btn" id="toss">Hold the net</button>`;
+  const btn = $("toss"), fill = $("netfill");
+  let t0 = 0, raf = 0, done = false;
+  const pct = () => Math.min(100, Math.round((performance.now() - t0) / need * 100));
+  const finish = () => {
+    if (done || !t0) return;
+    done = true; cancelAnimationFrame(raf);
+    const q = pct();
+    btn.disabled = true; btn.textContent = q >= 100 ? "Held tight!" : "Let go at " + q + "%";
+    beep(q >= 50 ? 880 : 330, 140); buzz(q >= 50 ? [30, 30, 60] : 40);
+    miniSend(q);
+  };
+  const tick = () => { const q = pct(); fill.style.width = q + "%"; if (q >= 100) { finish(); return; } raf = requestAnimationFrame(tick); };
+  const down = (ev) => { if (ev) ev.preventDefault(); if (done || t0) return; t0 = performance.now(); btn.classList.add("is-hold"); btn.textContent = "Holding… keep holding!"; buzz(20); tick(); };
+  btn.addEventListener("pointerdown", down);
+  btn.addEventListener("keydown", (ev) => { if (ev.key === " " || ev.key === "Enter") down(ev); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((e) => btn.addEventListener(e, finish));
+  btn.addEventListener("keyup", finish);
+  return () => cancelAnimationFrame(raf);
+}
+/* Skittish: stay still. Any tap before NOW spooks it (q 0); after NOW, faster is better. */
+function shyGame(box) {
+  const w = myWild();
+  const at = (S && typeof S.tc === "number" ? S.tc : serverNow()) + ((w && w.at) || 3000);
+  box.innerHTML = `<p class="h-line">SHHH! Stay still. Don't touch until it says NOW.</p>` +
+    `<button type="button" class="btn btn-ghost big-btn shy-btn" id="toss">shhh… wait…</button>`;
+  const btn = $("toss");
+  let done = false, open = false, timer = 0;
+  const arm = () => { open = true; btn.classList.add("is-now"); btn.classList.remove("btn-ghost"); btn.classList.add("btn-gold"); btn.textContent = "NOW! TOSS!"; buzz([60, 40, 60]); beep(990, 90); };
+  const wait = at - serverNow();
+  if (wait <= 0) arm(); else timer = setTimeout(arm, wait);
+  btn.addEventListener("click", () => {
+    if (done) return;
+    done = true; clearTimeout(timer);
+    let q = 0;
+    if (open) { const rt = serverNow() - at; q = rt <= 400 ? 100 : Math.max(20, Math.round(100 - (rt - 400) / 15)); }
+    btn.disabled = true; btn.textContent = q ? "Tossed! (" + q + ")" : "Oops, you moved!";
+    beep(q ? 880 : 220, 140); buzz(q ? [30, 30, 60] : [100]);
+    miniSend(q);
+  });
+  return () => clearTimeout(timer);
 }
 /* Spirit Sparks: five sparks pop up one at a time; tap as many as you can. */
 function spiritGame(box) {
@@ -1225,16 +1310,30 @@ function hostCtx() {
     force
   };
 }
+function secRetryMs() { return fast() ? 300 : 2500; }
+function secDue() {
+  const sc = S && S.sec;
+  return !!(role === "host" && sc && sc.t && !sc.pt && hostSec && hostSec.n === sc.n && hostSec.u === sc.u && !hostSec.w && !hostSec.ef && Date.now() - hostSec.at >= secRetryMs());
+}
 async function hostWrite(next, extra) {
   busy = true;
   const sc = next && next.sec;
-  if (sc && sc.t && !sc.pt && sc.u && !(hostSec && hostSec.n === sc.n && hostSec.u === sc.u && hostSec.t === sc.t && hostSec.w)) {
-    hostSec = { n: sc.n, u: sc.u, t: sc.t, w: 0 };
-    try {
-      const priv = {}; priv[sc.u] = { t: sc.t, n: sc.n };
-      await set(ref(db, "secret/" + code + "/halls"), priv);
-    } catch (e) { /* the weak spot still works on the host; only the holder's phone misses the hint */ }
-    hostSec.w = 1;
+  if (sc && sc.t && !sc.pt && sc.u) {
+    const same = hostSec && hostSec.n === sc.n && hostSec.u === sc.u && hostSec.t === sc.t;
+    if (!same) hostSec = { n: sc.n, u: sc.u, t: sc.t, w: 0, tries: 0, at: 0 };
+    if (!hostSec.w && !hostSec.ef && (hostSec.tries === 0 || Date.now() - hostSec.at >= secRetryMs())) {
+      hostSec.tries = (hostSec.tries || 0) + 1; hostSec.at = Date.now();
+      try {
+        if (EMULATOR && window.__hallsSecFail) throw new Error("test: secret write fails");
+        const priv = {}; priv[sc.u] = { t: sc.t, n: sc.n };
+        await set(ref(db, "secret/" + code + "/halls"), priv);
+        hostSec.w = 1;
+      } catch (e) {
+        /* Retry a couple of times; then tell the TV to hint sooner so the holder isn't left out. */
+        if (hostSec.tries >= 3) hostSec.ef = 1;
+      }
+    }
+    if (hostSec.ef && !sc.ef) sc.ef = 1;
   }
   const raw = JSON.stringify(E.publicState ? E.publicState(next) : next);
   const patch = Object.assign({
@@ -1296,6 +1395,7 @@ function hostLoop() {
     let next = null;
     try { next = E.tick(S, hostCtx()); } catch (e) { setError("The game hit a snag: " + (e && e.message)); }
     if (next) { hostWrite(next); return; }
+    if (secDue()) { hostWrite(JSON.parse(JSON.stringify(S))); return; }
   }
   if (Date.now() - lastHb > 3000) {
     lastHb = Date.now();
