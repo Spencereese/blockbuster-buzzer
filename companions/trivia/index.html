@@ -99,8 +99,18 @@
             <button type="button" role="radio" data-mode="answer">Answer on phone</button>
             <button type="button" role="radio" data-mode="vote">Most likely to</button>
             <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
+            <button type="button" role="radio" data-mode="pursuit">Pursuit</button>
           </div>
           <p class="fine t-left t-mode-note" id="mode-note"></p>
+          <div class="t-opts" id="plen-opt" hidden>
+            <div class="t-opt">
+              <span class="t-opt-label" id="plen-label">Board</span>
+              <div class="kinds" id="plen" role="radiogroup" aria-labelledby="plen-label">
+                <button type="button" role="radio" data-plen="quick">Quick</button>
+                <button type="button" role="radio" data-plen="classic">Classic</button>
+              </div>
+            </div>
+          </div>
           <div id="buzz-opts">
             <h2 class="section-label" id="pack-label">Questions</h2>
             <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
@@ -188,6 +198,7 @@
 
     <div id="play" hidden>
       <p class="phase" id="q-meta"></p>
+      <div class="t-pu" id="h-pu" hidden></div>
       <p class="t-question" id="h-question"></p>
       <div class="t-cats" id="h-cats" hidden></div>
       <p class="t-answer" id="h-answer"></p>
@@ -273,6 +284,7 @@
       <p class="t-gone-text" id="host-gone-name">The host's phone went quiet.</p>
       <button type="button" class="btn btn-gold" id="take-over">Take over hosting</button>
     </div>
+    <div class="t-pu" id="p-pu" hidden></div>
     <div class="t-cats" id="p-cats" hidden></div>
     <div class="t-cvote" id="p-cvote" role="group" aria-label="Pick your categories" hidden></div>
     <button type="button" class="btn btn-ghost t-claim" id="claim-host" hidden>I'm hosting</button>
@@ -317,6 +329,7 @@
 <script src="categories.js"></script>
 <script src="packs.js"></script>
 <script src="party-packs.js"></script>
+<script src="pursuit-board.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

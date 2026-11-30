@@ -31,7 +31,7 @@
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
-    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5", "tv-words"
+    "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5", "tv-words", "tv-pursuit"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -136,7 +136,7 @@
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words"];
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], id !== "tv-entry");
@@ -798,7 +798,7 @@
         var host = row.pid === room.hostId;
         return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + '">' + avatarHtml(row, "tv-av-chip") + esc(row.name) + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
+      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
       setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
       paintHtml(els["tv-cvote"], mixing ? cvoteHtml(trivia, players) : "");
@@ -807,6 +807,31 @@
       var lobbyCls = "tv-panel tv-lobby" + (mixing ? " has-cvote" : "");
       if (lobbyEl.className !== lobbyCls) lobbyEl.className = lobbyCls;
       paintStart(players, els["tv-start"], els["tv-start-note"]);
+      return;
+    }
+
+    if (stage === "over" && trivia.mode === "pursuit") {
+      screen("tv-over");
+      var puChamp = null;
+      for (var pc = 0; pc < players.length; pc++) if (players[pc].pid === trivia.wwin) puChamp = players[pc];
+      setText(els["tv-winner"], puChamp ? puChamp.name + " wins the Pursuit!" : "Thanks for playing");
+      els["tv-winner"].className = "tv-winner" + (puChamp && puChamp.name.length > 9 ? " is-long" : "");
+      var byPie = players.slice().sort(function (a, b) {
+        return ((b === puChamp) - (a === puChamp)) || (wedgeCount(trivia, b.pid) - wedgeCount(trivia, a.pid)) || (a.joined - b.joined);
+      });
+      els["tv-podium"].innerHTML = podiumHtml(byPie, function (row) { return wedgeCount(trivia, row.pid) + (wedgeCount(trivia, row.pid) === 1 ? " wedge" : " wedges"); });
+      els["tv-final"].innerHTML = wedgeHtml(byPie.slice(3), trivia, 7);
+      show(els["tv-final"], byPie.length > 3);
+      confetti(!!puChamp);
+      paintStart(players, els["tv-again"], null);
+      return;
+    }
+
+    if (trivia.mode === "pursuit" && window.PursuitTV && stage !== "lobby") {
+      window.PursuitTV.render({
+        room: room, screen: screen, playerRows: playerRows, avatarHtml: avatarHtml,
+        avatarColor: avatarColor, esc: esc
+      });
       return;
     }
 
