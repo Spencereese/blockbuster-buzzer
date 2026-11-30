@@ -723,10 +723,12 @@
     lines.forEach(function (l) { (l.t === "team" || l.t === "secret" ? top : rest).push(l); });
     return top.concat(rest);
   }
+  /* twin / rescue bars take room from the log, so the log shows fewer lines */
+  function mechRows(b) { return (b && b.tw && b.tw.hp > 0 ? 1 : 0) + (b && b.cap ? 1 : 0); }
   function viewClash() {
     var c = S.clash || { lines: [] };
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
-    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, c.say ? (call ? 5 : 6) : 8).map(function (l, i) {
+    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss))).map(function (l, i) {
       return '<li class="tv-ln tv-ln-' + esc(l.t) + '" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' + esc(l.txt) + "</li>";
     }).join("") + "</ul>";
   }
@@ -943,8 +945,20 @@
       el.innerHTML = '<b style="color:' + colorOf(pid) + '">' + esc(RX_TXT[r.e]) + "</b><span>" + esc(nameOf(pid)) + "</span>";
       rxBox.appendChild(el);
       /* keep the whole pop inside the strip */
-      var room = rxBox.offsetWidth - el.offsetWidth - 4;
-      el.style.left = Math.max(0, Math.floor(Math.random() * Math.max(1, room))) + "px";
+      var room = Math.max(1, rxBox.offsetWidth - el.offsetWidth - 4), w = el.offsetWidth, x = 0;
+      /* try a few spots that don't sit on top of a pop that's still showing */
+      for (var t = 0; t < 8; t++) {
+        x = Math.floor(Math.random() * room);
+        var clear = true;
+        for (var k = 0; k < rxBox.children.length; k++) {
+          var o2 = rxBox.children[k];
+          if (o2 === el) continue;
+          var l2 = o2.offsetLeft;
+          if (x < l2 + o2.offsetWidth + 6 && x + w + 6 > l2) { clear = false; break; }
+        }
+        if (clear) break;
+      }
+      el.style.left = x + "px";
       rxLive++;
       if (r.e === "wow" || r.e === "go") crowd(0.35);
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); rxLive--; }, 2800);
