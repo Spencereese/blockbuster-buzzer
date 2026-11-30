@@ -374,3 +374,6 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 @keyframes whWobble { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
 .first-card { border-color: #7ac8ff; }
 @media (prefers-reduced-motion: reduce) { .secret.is-mine, .crit-hero.is-wobble .wh-art, .charm-wobble, .spark { animation: none; } }
+.spirit-mini { margin-top: 0; }
+.spirit-mini .spark-field { height: 11rem; }
+.spirit-alt { margin: 0.4rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }

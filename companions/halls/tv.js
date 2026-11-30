@@ -403,7 +403,7 @@
     var el = serverNow() - ((S.tc || serverNow()) + ph);
     var e = ((el % 2600) + 2600) % 2600;
     var d = "-" + e + "ms";
-    return '<div class="tv-lane"><span class="tv-lane-gold"></span><span class="tv-run" style="-webkit-animation-delay:' + d + ";animation-delay:" + d + '"><span class="tv-puck" style="background:' + colorOf(pid) + '"></span></span></div>';
+    return '<div class="tv-lane" data-pid="' + esc(pid) + '"><span class="tv-lane-gold"></span><span class="tv-run" style="-webkit-animation-delay:' + d + ";animation-delay:" + d + '"><span class="tv-puck" style="background:' + colorOf(pid) + '"></span></span></div>';
   }
   function secretLine() {
     var sc = S.sec;
@@ -453,7 +453,7 @@
       '<div class="tv-how"><span class="tv-how-n">2</span><b>Choose the trail</b><span>Vote where to go: wild patches, rest, the trader, mysteries.</span></div>' +
       '<div class="tv-how"><span class="tv-how-n">3</span><b>Team up in the halls</b><span>Read the keeper\'s next move. Strike, Guard and Cheer together.</span></div>' +
       "</div>" : "";
-    return '<div class="tv-center' + (first ? " tv-open-first" : "") + '"><p class="tv-kicker">' + (S.cfg && S.cfg.m === "first" ? esc((W.FIRST || {}).name || "First Trail") + " · about 6 minutes" : "Run " + esc(S.runs || 1) + " · " + esc((W.DIFFS[S.cfg.d] || {}).name || "")) + "</p>" +
+    return '<div class="tv-center' + (first ? " tv-open-first" : "") + '"><p class="tv-kicker">' + (S.cfg && S.cfg.m === "first" ? esc((W.FIRST || {}).name || "First Trail") + " · about 5 minutes" : "Run " + esc(S.runs || 1) + " · " + esc((W.DIFFS[S.cfg.d] || {}).name || "")) + "</p>" +
       '<h1 class="tv-title">' + (first ? "How to play Wild Halls" : "Into the wild") + '</h1><p class="tv-lede">' + (first ? "Grab your phones! A swarm is coming: " + rounds + " round" + (rounds === 1 ? "" : "s") + ", everyone at once." : "A swarm is coming! Everyone gets their own wild creature at the same time, " + rounds + " rounds in a row. Grab your phones!") + "</p>" +
       how + '<div class="tv-open-row">' + goalsBlock(S.goals, "This run's room goals") + (first ? edge : featLine()) + "</div>" + (first ? "" : modLine()) + "</div>";
   }
@@ -561,7 +561,7 @@
         '<p class="tv-pod-p">' + dot(row.u) + esc(nameOf(row.u)) + '</p><p class="tv-pod-q">' + esc(row.q) + '</p><p class="tv-pod-pr">' +
         (row.pr === "gilded" ? "Gilded charm" : row.pr === "berry" ? "Sweetberry" : "+1 coin") + "</p></div>";
     }).join("");
-    return '<div class="tv-center tv-camp"><p class="tv-kicker">Camp Game results</p><h1 class="tv-title">' + esc(r.j || "") + '</h1><div class="tv-podium">' + podium + "</div>" +
+    return '<div class="tv-center tv-camp"><p class="tv-kicker">Camp Game results</p><h1 class="tv-title">' + esc(r.j || "") + '</h1><div class="tv-podium' + (rows.length > 4 ? " is-many" : "") + '">' + podium + "</div>" +
       ((S.node && S.node.lines) || []).slice(1, 3).map(function (l) { return '<p class="tv-small-line tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
   }
   function viewShop() {
@@ -617,7 +617,7 @@
       '<div><p class="tv-kicker">' + esc(hall.name) + (hall.final ? " · the final keeper" : "") + '</p><p class="tv-big-name">' + esc(b.name) + "</p>" + typBadge(b.typ) +
       '<p class="tv-blurb">' + esc(hall.line) + '</p><p class="tv-trick">' + esc(hall.trick) + "</p></div></div>" + sayBubble(b.name, b.say, true) + secretLine();
   }
-  function viewBattle() { return keeperPanel(true, false) + teamBox() + secretLine() + readyLine("act"); }
+  function viewBattle() { var tb = teamBox(); return keeperPanel(true, false) + (tb || secretLine()) + readyLine("act"); }
   function viewClash() {
     var c = S.clash || { lines: [] };
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
@@ -680,7 +680,7 @@
       ["cozy", "standard", "wild"].map(function (k) { return '<button type="button" class="tv-seg tv-focus' + (d === k ? " is-on" : "") + '" data-cfg="d:' + k + '">' + esc((W.DIFFS[k] || {}).name || k) + "</button>"; }).join("") +
       '<span class="tv-cfg-label" style="margin-left:1.5rem">Length</span>' +
       '<button type="button" class="tv-seg tv-focus' + (l === 4 ? " is-on" : "") + '" data-cfg="l:4">Quick</button><button type="button" class="tv-seg tv-focus' + (l === 6 ? " is-on" : "") + '" data-cfg="l:6">Full</button>' +
-      '<span class="tv-cfg-label" style="margin-left:1.5rem">Trail</span>' +
+      '</div><div class="tv-cfg-row"><span class="tv-cfg-label">Trail</span>' +
       '<button type="button" class="tv-seg tv-focus' + (cfg.m !== "daily" && cfg.m !== "first" ? " is-on" : "") + '" data-cfg="m:free">Fresh</button><button type="button" class="tv-seg tv-focus' + (cfg.m === "daily" ? " is-on" : "") + '" data-cfg="m:daily">Daily</button><button type="button" class="tv-seg tv-focus' + (cfg.m === "first" ? " is-on" : "") + '" data-cfg="m:first">First</button></div></div>' +
       '<button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-again">' + (ft && cfg.m !== "first" ? "Start the full trail" : "Play again") + '</button><p class="tv-start-note" id="tv-again-note"></p></div>';
     return html;

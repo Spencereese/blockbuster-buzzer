@@ -61,6 +61,9 @@
     return h % 2600;
   }
   function dur(ctx, k) { return (ctx && ctx.fast ? FAST : DUR)[k] || 3000; }
+  /* First Trail: a little extra reading time on the screens that teach. */
+  var FIRST_EXTRA = { result: 1500, results: 1500, camp: 4000, campres: 2000, intro: 5000, clash: 1500 };
+  function fdur(S, ctx, k) { return dur(ctx, k) + (S && S.cfg && S.cfg.m === "first" && !(ctx && ctx.fast) ? FIRST_EXTRA[k] || 0 : 0); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function mulberry(seed) {
     var t = seed >>> 0;
@@ -516,6 +519,7 @@
     if (item === "gilded") p += 0.28;
     p += diff.catchBonus;
     if (S.mod === "sharp") p += 0.08;
+    if (S.cfg && S.cfg.m === "first") p += 0.2;
     return clamp(p, 0.03, 0.97);
   }
   function addToTeam(S, uid, inst, lines) {
@@ -608,7 +612,7 @@
     /* Slow-motion "will it hold?" reveal when anyone tossed at a rare. */
     S.slow = ids.some(function (uid) { return res[uid].q > 0 && ((creature(res[uid].id) || {}).rarity >= 2 || res[uid].sh); }) ? 1 : 0;
     S.rv = S.slow ? dur(ctx, "reveal") : 0;
-    S.endsAt = ctx.now + dur(ctx, ids.length > 1 ? "results" : "result") + (S.slow ? dur(ctx, "reveal") : 0);
+    S.endsAt = ctx.now + fdur(S, ctx, ids.length > 1 ? "results" : "result") + (S.slow ? dur(ctx, "reveal") : 0);
     return S;
   }
   function resolveSighting(S, ctx, r, forced) {
@@ -658,7 +662,7 @@
     S.rt = ctx.now;
     S.slow = o.q > 0 || o.ok ? 1 : 0;
     S.rv = S.slow ? dur(ctx, "reveal") : 0;
-    S.endsAt = ctx.now + dur(ctx, "results") + (S.slow ? dur(ctx, "reveal") : 0);
+    S.endsAt = ctx.now + fdur(S, ctx, "results") + (S.slow ? dur(ctx, "reveal") : 0);
     return S;
   }
   function afterCatches(S, ctx) {
@@ -723,7 +727,7 @@
     S.stage = "camp";
     S.camp = { g: g.id, n: S.win, tx: Math.round(20 + r() * 60), ty: Math.round(25 + r() * 45), sd: Math.floor(r() * 1e6), cart: CART.slice() };
     S.cres = null;
-    S.endsAt = ctx.now + dur(ctx, "camp");
+    S.endsAt = ctx.now + fdur(S, ctx, "camp");
     return S;
   }
   function campInput(S, ctx, uid) {
@@ -776,7 +780,7 @@
     S.stage = "node";
     S.node = { k: "camp", lines: [S.cres.j].concat(lines.slice(0, 4)) };
     S.cdone = 1;
-    S.endsAt = ctx.now + dur(ctx, "campres");
+    S.endsAt = ctx.now + fdur(S, ctx, "campres");
     return S;
   }
 
@@ -978,8 +982,8 @@
     var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1) * (np > 1 ? G.pw : 1) * (S.mod === "bold" ? 1.2 : 1) * (S.mod === "kind" ? 0.9 : 1));
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
-    /* First Trail: a short, friendly keeper so a first game lands in ~6 minutes. */
-    if (S.cfg.m === "first") { pw = Math.min(pw, 4); hp = Math.round(hp * 0.7); }
+    /* First Trail: a short, friendly keeper so a first game lands in ~4-5 minutes. */
+    if (S.cfg.m === "first") { pw = Math.min(pw, 4); hp = Math.round(hp * 0.95); }
     S.boss = { n: n, id: hall.id, name: hall.keeper, typ: hall.typ, hp: hp, mx: hp, pw: pw, ph: 0, fx: {}, chg: 0, tn: 0, tide: 0, np: np };
     S.boss.say = say(S, "intro");
     S.sec = pickSecret(S, ctx, pres, rngFor(S, 57 + n));
@@ -987,7 +991,7 @@
     S.clash = null;
     S.a++;
     S.stage = "intro";
-    S.endsAt = ctx.now + dur(ctx, "intro");
+    S.endsAt = ctx.now + fdur(S, ctx, "intro");
     return S;
   }
   /* Secret weak spot: one random player learns which type hurts this keeper
@@ -1042,7 +1046,7 @@
     else if (k === "mend") it.n = Math.round(b.mx * 0.12);
     else if (k === "drain") it.n = Math.max(1, Math.round(pw * 0.7 * m));
     else if (k === "ward") it.n = Math.max(1, Math.round(pw * 0.5 * m));
-    else if (k === "stampede") { it.n = Math.round(pw * 1.5 * m); it.need = 2; it.act = "guard"; }
+    else if (k === "stampede") { it.n = Math.round(pw * 1.3 * m); it.need = 2; it.act = "guard"; }
     else if (k === "shell") { it.n = Math.max(1, Math.round(pw * 0.5 * m)); it.need = 2; it.act = "strike"; }
     if (hall.id === "hollow-stair" && b.ph >= 1) {
       var tri = ["ember", "brine", "bramble"];
@@ -1179,7 +1183,8 @@
         /* A good spark round chips the keeper (always less than a real strike)
            and a great one lifts team spirit. */
         if (a.q >= 35) {
-          var chip = Math.max(1, Math.round(downPw(p) * 0.45 * a.q / 100 * (wardMul < 1 ? 0.5 : 1)));
+          var dp = downPw(p);
+          var chip = Math.max(1, Math.min(Math.max(1, dp - 1), Math.round(dp * 0.9 * a.q / 100 * (wardMul < 1 ? 0.5 : 1))));
           total += chip;
           p.st.spk = (p.st.spk || 0) + chip;
           hits.push({ u: a.uid, d: chip, spk: 1 });
@@ -1467,7 +1472,7 @@
       say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid,
       top: top, sk: sayK, team: team, sec: secFirst ? secFirst.uid : "" };
     S.stage = "clash";
-    S.endsAt = ctx.now + dur(ctx, "clash") + Math.min(3000, Math.max(0, lines.length - 4) * 350) * (ctx.fast ? 0 : 1);
+    S.endsAt = ctx.now + fdur(S, ctx, "clash") + Math.min(3000, Math.max(0, lines.length - 4) * 350) * (ctx.fast ? 0 : 1);
     return S;
   }
   function hasT(lines, t) {

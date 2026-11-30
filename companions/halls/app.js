@@ -400,7 +400,7 @@ function lobbyView() {
     `<p class="section-label">Trail</p><div class="seg">` +
     `<button type="button" class="seg-btn${m === "free" ? " is-on" : ""}" data-do="cfgm:free"${isHost ? "" : " disabled"}>Fresh trail</button>` +
     `<button type="button" class="seg-btn${m === "daily" ? " is-on" : ""}" data-do="cfgm:daily"${isHost ? "" : " disabled"}>Daily trail</button>` +
-    `<button type="button" class="seg-btn${m === "first" ? " is-on" : ""}" data-do="cfgm:first"${isHost ? "" : " disabled"}>First Trail · ~6 min</button></div>` +
+    `<button type="button" class="seg-btn${m === "first" ? " is-on" : ""}" data-do="cfgm:first"${isHost ? "" : " disabled"}>First Trail · ~5 min</button></div>` +
     (m === "first" ? `<p class="fine">${esc((W.FIRST || {}).text || "A short first game.")} ${isHost ? "Pick Fresh or Daily to skip it." : ""}</p>` : m === "daily" && dm ? `<p class="fine">Today's trail is the same for everyone: ${esc(dm.name)}. ${esc(dm.text)}</p>` : `<p class="fine">Every run rolls a surprise trail modifier.</p>`) + `</div>`;
   const pt = readPartner();
   if (pt) {
@@ -562,9 +562,10 @@ function introView() {
 function battleView() {
   const p = me();
   const mine = myInput();
-  let html = keeperCard() + secretHtml();
-  if (!p) return html + `<p class="h-line">Watching this one. You'll join the next fight.</p>`;
+  let html = keeperCard();
+  if (!p) return html + secretHtml() + `<p class="h-line">Watching this one. You'll join the next fight.</p>`;
   const live = E.living ? E.living(p.team) : [];
+  if (live.length || mine) html += secretHtml();
   if (sel < 0 || !p.team[sel] || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? (E.bestSlot ? E.bestSlot(p.team, S.boss && S.boss.typ) : live[0]) : -1;
   if (mine) {
     const c = mine.v === "spirit" || mine.v === "cheer" && !live.length ? null : p.team[parseInt(mine.s, 10)];
@@ -573,10 +574,10 @@ function battleView() {
   }
   if (!live.length) {
     html += `<div class="spirit-card"><b>You're a Spirit now!</b><span>${esc((W.SPIRIT || {}).text || "Tap the sparks.")}</span></div>` +
-      `<p class="hearts">Hearts ${"♥".repeat(p.hrt || 0)}${"♡".repeat(Math.max(0, 2 - (p.hrt || 0)))} · two Spirit turns wake up your best creature</p>`;
-    html += `<div class="mini" id="spirit"></div><p class="fine" id="ready"></p>`;
-    html += `<div class="acts">` + (p.bag.seed > 0 ? `<button type="button" class="btn btn-ghost" data-do="act:item:seed">Revive seed ×${p.bag.seed}</button>` : "") +
-      `<button type="button" class="btn btn-ghost" data-do="act:cheer">Just cheer</button></div>`;
+      `<div class="mini spirit-mini" id="spirit"></div>` +
+      `<p class="hearts">Hearts ${"♥".repeat(p.hrt || 0)}${"♡".repeat(Math.max(0, 2 - (p.hrt || 0)))} · two Spirit turns wake up your best creature</p><p class="fine" id="ready"></p>` +
+      `<p class="spirit-alt">` + (p.bag.seed > 0 ? `<button type="button" class="chip" data-do="act:item:seed">Use Revive seed ×${p.bag.seed}</button> ` : "") +
+      `<button type="button" class="chip" data-do="act:cheer">Skip: just cheer</button></p>` + secretHtml();
     html += teamHtml(p, { pick: true, sel });
     return html;
   }
@@ -978,7 +979,7 @@ function computeKey(stage) {
     const p = me();
     return base + "|" + mineKey + "|" + manage + "|" + (p ? JSON.stringify(p.team.map((c) => [c.id, c.nk || "", c.hp, c.lv])) : "") + "|" + JSON.stringify(readPartner()) + "|" + (stage === "map" ? "" : sRaw.length);
   }
-  if (stage === "battle") return base + "|" + sel + "|" + mineKey;
+  if (stage === "battle") { const p = me(); const dead = p && E.living && !E.living(p.team).length; return base + "|" + (dead ? "spirit" : sel) + "|" + mineKey; }
   if (stage === "camp") return base + "|" + (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number") ? "played" : "") + "|" + campItem + "|" + (me() ? me().c : "");
   if (stage === "event") return base + "|" + mineKey;
   if (stage === "result") return base + "|" + (revealPending() ? "pre" : "post") + "|" + sRaw.length;
