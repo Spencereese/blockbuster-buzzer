@@ -50,7 +50,7 @@
   /* The database only knows the v3 stage names; the host mirrors new ones. */
   var MIRROR = { camp: "node" };
   function mirrorStage(st) { return MIRROR[st] || st; }
-  var ACTS = ["strike", "sig", "bloom", "guard", "cheer", "item", "spirit"];
+  var ACTS = ["strike", "sig", "bloom", "guard", "cheer", "item", "spirit", "wisp"];
   var GAMES = ["meter", "rhythm", "aim"];
 
   /* Everyone's toss meter runs from the round start plus a per-player phase,
@@ -1187,7 +1187,8 @@
     var pat = hall.pat[Math.min(b.ph, hall.pat.length - 1)];
     var k;
     var teamUp = livingPlayers(S, ctx);
-    if (b.chg) k = "blast";
+    if (b.fin && b.fin <= 3) { k = "crown"; b.chg = 0; b.fx.stun = 0; }
+    else if (b.chg) k = "blast";
     else if (teamUp >= 2 && S.cfg.m === "first" && b.tn === 1) k = "stampede";
     else if (hall.mech === "steal" && !b.cap && !b.capDone && b.tn >= 2 && b.tn % 4 === 3 && grabTarget(S, ctx)) k = "grab";
     else if (teamUp >= 2 && b.tn >= 2 && b.tn % 4 === 2 && !(b.fx.stun > 0)) {
@@ -1230,6 +1231,14 @@
       var rest = lp.filter(function (u) { return u !== it.u; });
       it.u2 = rest.length ? pick(r, rest) : "";
       it.n = Math.round(pw * 1.6 * m * tf); it.need = 2; it.act = "guard"; it.only = 1;
+    }
+    if (k === "crown") {
+      var cst = W.CROWN[b.fin - 1];
+      var np = presentIds(S, ctx).length;
+      it.step = b.fin; it.act = cst.act; it.name = cst.name;
+      it.need = Math.max(1, (np <= 1 ? 1 : np <= 3 ? np : np - 1) - (b.fm || 0));
+      it.tries = b.fm || 0;
+      it.n = b.fin === 2 ? Math.round(pw * 2.2 * tf) : b.fin === 1 ? Math.max(1, Math.round(pw * 0.5)) : 0;
     }
     if (it.need && S.cfg.m === "first") { it.tut = 1; it.n = Math.max(1, Math.round(pw * 0.6)); }
     if (k === "grab") { it.u = grabTarget(S, ctx); it.n = 0; }
@@ -1328,10 +1337,13 @@
         /* Spirits: knocked-out trainers play a tap game; q is their score. */
         var sq = inp && inp.v === "spirit" && typeof inp.q === "number" ? clamp(Math.round(inp.q), 0, 100) : -1;
         if (sq >= 0 && ctx.force && typeof ctx.force.spirit === "number") sq = ctx.force.spirit;
+        /* v5d: or float a wisp shield over the team. */
+        if (inp && inp.v === "wisp") { acts.push({ uid: uid, p: p, act: "wisp", c: null, trainer: 1, q: -1 }); return; }
         acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1, q: sq });
         return;
       }
       if (act === "spirit") act = "strike";
+      if (act === "wisp") act = "guard";
       var c = p.team[s];
       if (c.fx && c.fx.snare > 0 && act !== "item") {
         acts.push({ uid: uid, p: p, act: "snared", c: c, s: s });
@@ -1348,19 +1360,26 @@
     }
     function guarding(a) { return a.act === "guard" || (a.act === "sig" && a.info.move.kind === "shield"); }
 
-    var guards = 0;
+    var guards = 0, wisps = 0, spirits = 0;
     acts.forEach(function (a) {
-      if (a.act === "guard") guards++;
+      if (a.act === "guard" || a.act === "wisp") guards++;
+      if (a.act === "wisp") wisps++;
+      if (a.trainer) spirits++;
       if (a.act === "sig" && a.info.move.kind === "shield") guards++;
       if (a.act === "bloom" && (a.info.typ === "brine" || a.info.typ === "bramble")) guards += 2;
       if (a.act === "cheer") spiritGain++;
       if (a.act === "sig" && a.info.move.kind === "rally") spiritGain += 2;
       if (a.act === "bloom" && a.info.typ === "glimmer") spiritGain += 2;
     });
+    /* v5d spirit chorus: 2+ knocked-out players acting together lift the team. */
+    if (spirits >= 2) spiritGain++;
+    var wispCut = wisps ? Math.max(0.7, 1 - 0.12 * wisps) : 1;
     var wall = guards >= 2;
     var thicket = false;
     S.spirit = clamp((S.spirit || 0) + spiritGain, 0, 6);
     if (spiritGain) lines.push({ t: "spirit", txt: "Team spirit rises to " + S.spirit + "!" });
+    if (spirits >= 2) lines.push({ t: "spirit", txt: "Spirit chorus! " + spirits + " spirits sing together. Extra team spirit!" });
+    if (wisps) lines.push({ t: "wisp", txt: (wisps > 1 ? wisps + " wisps shimmer" : "A wisp shimmers") + " over the team. Everyone takes less damage!" });
     if (wall) lines.push({ t: "wall", txt: "Shield wall! " + guards + " guards cover the team." });
 
     var strikeTypes = {};
@@ -1374,7 +1393,13 @@
     var team = b.intent && b.intent.need && !(b.fx.stun > 0) ? { k: b.intent.k, need: b.intent.need, got: 0, ok: 0 } : null;
     if (team) {
       acts.forEach(function (a) {
-        if (team.k === "stampede" && a.c && guarding(a)) team.got++;
+        if (team.k === "stampede" && ((a.c && guarding(a)) || a.act === "wisp")) team.got++;
+        if (team.k === "crown") {
+          var cs = b.intent.step;
+          if (cs === 1 && (a.act === "cheer" || (a.act === "sig" && a.info && a.info.move.kind === "rally"))) team.got++;
+          if (cs === 2 && ((a.c && guarding(a)) || a.act === "wisp")) team.got++;
+          if (cs === 3 && (attacking(a) || (a.trainer && a.q >= 35))) team.got++;
+        }
         if (team.k === "shell" && attacking(a)) team.got++;
         if (team.k === "howl" && (a.act === "cheer" || (a.act === "sig" && a.info && a.info.move.kind === "rally"))) team.got++;
         if (team.k === "pincer" && a.c && guarding(a) && (a.uid === b.intent.u || a.uid === b.intent.u2)) team.got++;
@@ -1408,7 +1433,8 @@
       var p = a.p;
       if (a.act === "snared") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is snared and can't move." }); return; }
       if (a.trainer) {
-        p.st.cheer++;
+        if (a.act === "wisp") p.st.wisp = (p.st.wisp || 0) + 1;
+        else p.st.cheer++;
         p.hrt = (p.hrt || 0) + 1;
         /* A good spark round chips the keeper (always less than a real strike)
            and a great one lifts team spirit. */
@@ -1431,7 +1457,7 @@
             return;
           }
         }
-        lines.push({ t: "cheer", u: a.uid, txt: p.n + " cheers from the sidelines. Heart " + p.hrt + " of 2." });
+        lines.push({ t: "cheer", u: a.uid, txt: p.n + (a.act === "wisp" ? " floats a wisp shield." : " cheers from the sidelines.") + " Heart " + p.hrt + " of 2." });
         return;
       }
       var c = a.c, info = a.info;
@@ -1597,9 +1623,14 @@
         lines.push({ t: "team", txt: "TWIN POPPED! The " + b.tw.n + " bursts and " + b.name + " reels!" });
       } else lines.push({ t: "boss", txt: "The " + b.tw.n + " soaks " + soakTw + " damage (" + b.tw.hp + " left). Pop it first!" });
     }
+    var phases = hall.ph || [];
+    /* v5d: the crown can't fall before the finale, and only the Crown Break ends it. */
+    var crownHold = false;
+    for (var fi = b.ph; fi < phases.length; fi++) if (phases[fi].fin) crownHold = true;
+    if (b.fin && b.fin <= 3) crownHold = true;
+    if (crownHold && b.hp - total < 1) { total = Math.max(0, b.hp - 1); if (b.fin && !(b.intent && b.intent.step === 3)) lines.push({ t: "status", txt: "The crown holds! Only everyone together can break it." }); }
     b.hp = Math.max(0, b.hp - total);
 
-    var phases = hall.ph || [];
     if (b.hp > 0 && b.ph < phases.length && b.hp / b.mx <= phases[b.ph].at) {
       var ph = phases[b.ph];
       b.ph++;
@@ -1608,6 +1639,7 @@
       if (ph.pw) b.pw += ph.pw;
       if (ph.typ) b.typ = ph.typ;
       if (ph.tide) b.tide = 1;
+      if (ph.fin) { b.fin = 1; S.crown = 1; }
       if (ph.split) { var twh = Math.max(4, Math.round(b.mx * 0.12)); b.tw = { hp: twh, mx: twh, n: "Lantern Twin" }; }
       b.chg = 0;
       b.fx.stun = 0;
@@ -1624,6 +1656,7 @@
       var amt = amount;
       if (guarding(a)) amt *= a.role === "guardian" ? 0.35 : 0.5;
       if (wall) amt *= it.k === "blast" ? 0.3 : 0.6;
+      amt *= wispCut;
       if (c.fx && c.fx.soak > 0) amt *= 1.3;
       amt = Math.max(1, Math.round(amt));
       /* Teaching hall: the first big blast can't knock out a creature from above 1 HP. */
@@ -1646,6 +1679,31 @@
       } else if (it.k === "charge") {
         b.chg = 1;
         lines.push({ t: "charge", txt: b.name + " gathers power. Guard together next turn!" });
+      } else if (team && team.k === "crown") {
+        var cr = W.CROWN[b.intent.step - 1];
+        S.hl.fin = S.hl.fin || {};
+        if (team.ok) {
+          lines.push({ t: "team", txt: cr.ok + " (" + team.got + " of " + team.need + ")" });
+          if (b.intent.step === 1) S.spirit = 6;
+          if (b.intent.step === 3) { var cb = Math.max(1, b.hp); b.hp = 0; total += cb; hits.push({ u: "", d: cb, tc: 1 }); }
+          b.fin = b.intent.step + 1;
+          b.fm = 0;
+          S.hl.fin["s" + b.intent.step] = team.got;
+        } else {
+          lines.push({ t: "team", txt: cr.bad + " It needed " + team.need + " and got " + team.got + "." });
+          if (b.intent.step === 1) S.spirit = Math.max(0, (S.spirit || 0) - 2);
+          if (b.intent.step === 2) fielded().forEach(function (a) { hurt(a, it.n, " (Crown Quake)"); });
+          if (b.intent.step === 3) b.hp = Math.min(b.mx, b.hp + Math.round(b.mx * 0.06));
+          S.hl.fin.miss = (S.hl.fin.miss || 0) + 1;
+          /* Each miss makes the step easier; after 3 the team scrapes through with no bonus. */
+          b.fm = (b.fm || 0) + 1;
+          if (b.fm >= 3) {
+            b.fm = 0;
+            if (b.intent.step === 3) { var cw = Math.max(1, b.hp); b.hp = 0; total += cw; hits.push({ u: "", d: cw, tc: 1 }); lines.push({ t: "team", txt: "The crown finally cracks under all those hits!" }); }
+            else lines.push({ t: "team", txt: "You scrape through, but without the bonus. Next step!" });
+            b.fin = b.intent.step + 1;
+          } else lines.push({ t: "status", txt: "Try again! It only needs " + Math.max(1, b.intent.need - 1) + " next time." });
+        }
       } else if (team && team.k === "stampede" && team.ok) {
         b.fx.stun = 1;
         lines.push({ t: "team", txt: "TEAM BLOCK! " + team.got + " guards stop the stampede cold. " + b.name + " is dizzy and loses its next turn!" });
@@ -1750,6 +1808,7 @@
       });
     });
     if (b.fx.burn > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 3); lines.push({ t: "hit", txt: b.name + " smolders for 3." }); }
+    if (crownHold && b.hp < 1 && !(b.fin > 3)) b.hp = 1;
     ["burn", "soak", "daze"].forEach(function (k) { if (b.fx[k] > 0) b.fx[k]--; });
 
     acts.forEach(function (a) { if (a.c && a.act !== "snared") gainXp(a.c, 1, a.p.n, lines); });
@@ -1762,7 +1821,7 @@
     if (top) acts.forEach(function (a) { if (a.uid === top.u && a.info) b.lt = a.info.typ; });
     lines.forEach(function (l) { if (l.t === "cover" && !S.hl.save) S.hl.save = { u: l.u, txt: "jumped in front of a teammate" }; });
     var teamOk = team && team.ok;
-    var sayK = b.hp <= 0 ? "lose" : secFirst ? "secret" : teamOk ? "block" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
+    var sayK = b.hp <= 0 ? "lose" : it.k === "crown" && !teamOk ? "crown" : secFirst ? "secret" : teamOk ? "block" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
       koWho ? "ko" : b.hp < b.mx * 0.25 ? "low" : top ? "aim" : total > 0 ? "hit" : "";
     if (sayK === "aim") { koWho = S.P[top.u].n; }
     S.clash = { lines: lines.slice(0, 14), dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,

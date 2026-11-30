@@ -277,15 +277,17 @@
       dna: { b: "wisp", f: "hood", t: "wisp", e: "sleepy", m: "flat", k: "stars", c: ["#3a2a6a", "#a07ae0", "#6a5a9a"] } },
     { n: 6, id: "wild-crown", name: "The Wild Crown", keeper: "The Wildheart", typ: "ember", power: 6.25, base: 46, per: 52, final: 1,
       line: "The top of the world, where every wild thing comes from.",
-      trick: "THE RAID: every creature you caught fights here. Benched creatures chip in each turn. Three forms: it changes type at two-thirds and one-third health.",
+      trick: "THE RAID: every creature you caught fights here. Benched creatures chip in each turn. Three forms: it changes type at two-thirds and one-third health. Then the CROWN FINALE: rally, brace and break it all together.",
       pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "ward", "swipe", "charge", "drain"], ["charge", "ward", "sweep", "thorns", "swipe", "mend"]],
       ph: [{ at: 0.66, typ: "brine", heal: 0.1, text: "The Wildheart turns to the tide!" },
-        { at: 0.33, typ: "bramble", pw: 1, text: "The Wildheart takes root for its last stand!" }],
+        { at: 0.33, typ: "bramble", pw: 1, text: "The Wildheart takes root for its last stand!" },
+        { at: 0.15, fin: 1, text: "CROWN FINALE! The Wildheart's crown blazes. It can only be broken by everyone together!" }],
       say: { aim: ["#! Good. Show me more of that!", "There it is, #. That is the spark I wanted.", "#, you hit like a whole hall."], block: ["Yes! Stand together! That is the point of all of this!"], secret: ["You found my soft spot. I am almost proud."],
         intro: ["Every wild thing you caught came from me. Show me what you made of them.", "So. You climbed all the way up. Let's see your whole crew."],
         hit: ["Ha! Again!", "Now THAT is a wild hit."], ko: ["@ fought well. Rest."],
         combo: ["THE WHOLE ROOM! Yes!"], duo: ["Partners! That's what the wild is for."],
-        phase: ["The tide is mine too!", "Roots! Deep roots! Last stand!"], low: ["You are... wilder than me..."],
+        phase: ["The tide is mine too!", "Roots! Deep roots! Last stand!", "My crown! Come and take it, ALL of you!"],
+        crown: ["Louder! I want to hear every one of you!", "Brace yourselves. This is my whole heart!", "Together, or not at all!"], low: ["You are... wilder than me..."],
         lose: ["The crown is yours. Look after them.", "Go home and tell everyone how wild you were."], win: ["Not yet. Catch more friends and come back."] },
       dna: { b: "round", f: "mane", t: "fluffy", e: "wide", m: "fang", k: "rings", c: ["#c84a6a", "#ffd25a", "#f0d0e0"] } }
   ];
@@ -407,6 +409,36 @@
 
   /* v5: knocked-out trainers become Spirits and play a quick tap game each turn. */
   var SPIRIT = { name: "Spirit Sparks", text: "Your creatures are resting. Tap the sparks to zap the keeper and build a heart." };
+  /* v5d: a knocked-out player can float a wisp shield over the team instead. */
+  var WISP = { name: "Wisp guard", text: "Float in front of the team: everyone takes less damage, and it counts as a guard for team blocks." };
+  /* v5d: the hall 6 finale, three team steps. */
+  var CROWN = [
+    { act: "cheer", name: "Crown Rally", text: "EVERYONE cheer! Spirits count too.", ok: "CROWN RALLY! Every voice at once. Team spirit maxes out!", bad: "The rally falls apart. Team spirit drops." },
+    { act: "guard", name: "Crown Brace", text: "EVERYONE guard! Spirits: Wisp guard.", ok: "CROWN BRACE! The whole team holds against the Crown Quake!", bad: "CROWN QUAKE! It hits everyone hard." },
+    { act: "strike", name: "Crown Break", text: "EVERYONE attack together! Spirits: tap sparks.", ok: "CROWN BREAK! Everyone strikes as one and shatters the Wild Crown!", bad: "Not together enough. The crown flares and heals." }
+  ];
+  /* v5d: creature personalities and their banter (original lines). */
+  var PERSONAS = {
+    brave: { name: "Brave", hit: ["Is that all? Again!", "Stand behind me, friends!", "I was made for this!"], ko: ["I'll be back... braver.", "Tell them I didn't flinch."], cat: ["Finally, a real team!", "Point me at a keeper."], save: ["Nobody touches my friends!"] },
+    shy: { name: "Shy", hit: ["Oh! Did... did I do that?", "Sorry! Sorry! (not sorry)", "Um. Hi. Pow."], ko: ["I'll just... lie down here.", "That was a lot of people."], cat: ["Okay. You seem nice.", "Can I sit in the pocket?"], save: ["I-I got you!"] },
+    goofy: { name: "Goofy", hit: ["BONK!", "Did you see my face? I made a face.", "Boop! Big boop!"], ko: ["I meant to do that.", "Nap time! Wake me for snacks."], cat: ["Wheee, new friends!", "Do you have snacks? You look like snacks people."], save: ["Shield hug!"] },
+    sleepy: { name: "Sleepy", hit: ["...zzz... oh, I hit it?", "Mmm. Five more hits.", "Yawn-punch!"], ko: ["Finally, a nap.", "Wake me after the keeper."], cat: ["You woke me. Fine. I'm in.", "Is there a bed on the team?"], save: ["Mm. Blocked. Back to sleep."] },
+    proud: { name: "Proud", hit: ["Obviously.", "Write that one down.", "Applause is welcome."], ko: ["I let it win. Barely.", "This is beneath me. Literally."], cat: ["You chose wisely.", "I accept your offer."], save: ["You're welcome, as always."] },
+    grumpy: { name: "Grumpy", hit: ["Hmph. Stay down.", "That's for waking me up.", "Ugh. Fine. Hit."], ko: ["Great. Just great.", "I'm not mad. I'm resting angrily."], cat: ["I'm only here for the berries.", "Don't expect a hug."], save: ["Get behind me. Don't make it weird."] }
+  };
+  var PERSONA_ORDER = ["brave", "shy", "goofy", "sleepy", "proud", "grumpy"];
+  function personaOf(id) {
+    var h = 0;
+    id = String(id || "");
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
+    return PERSONA_ORDER[h % PERSONA_ORDER.length];
+  }
+  function banter(id, kind, pick) {
+    var pe = personaOf(id);
+    var list = PERSONAS[pe][kind] || PERSONAS[pe].hit;
+    var i = Math.floor((pick || 0) * list.length);
+    return { pe: pe, txt: list[Math.min(list.length - 1, Math.max(0, i))] };
+  }
   /* v5: the short (~6 minute) First Trail for new rooms and new players. */
   var FIRST = { name: "First Trail", text: "A short first game (about 6 minutes): two quick catch rounds, a Camp Game, a team huddle, and one friendly keeper." };
   /* v5: the hint words the TV drops when nobody uses the keeper's secret. */
@@ -487,6 +519,11 @@
     bloomOf: bloomOf,
     DIFFS: DIFFS,
     SPIRIT: SPIRIT,
+    WISP: WISP,
+    CROWN: CROWN,
+    PERSONAS: PERSONAS,
+    personaOf: personaOf,
+    banter: banter,
     FIRST: FIRST,
     SECRET_HINT: SECRET_HINT,
     COLORS: COLORS,
