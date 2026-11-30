@@ -1312,7 +1312,7 @@
     var pres = presentIds(S, ctx);
     var acts = [];
     var spiritGain = 0;
-    var koFirst = null;
+    var koFirst = null, saveBy = null;
     pres.forEach(function (uid) {
       var p = S.P[uid];
       var inp = ctx.inputs && ctx.inputs[uid];
@@ -1668,7 +1668,7 @@
       taken += amt;
       hits.push({ u: a.uid, t: amt });
       if (thicket) b.hp = Math.max(0, b.hp - Math.ceil(amt * 0.5));
-      if (c.hp <= 0) { a.p.st.ko++; if (!koFirst) koFirst = { w: a.p.n, c: label(c) }; lines.push({ t: "ko", u: a.uid, txt: a.p.n + "'s " + label(c) + " has to rest!" + (why || "") }); }
+      if (c.hp <= 0) { a.p.st.ko++; if (!koFirst) koFirst = { w: a.p.n, c: label(c), id: c.id, u: a.uid }; lines.push({ t: "ko", u: a.uid, txt: a.p.n + "'s " + label(c) + " has to rest!" + (why || "") }); }
       return amt;
     }
     if (!bossDown) {
@@ -1751,6 +1751,7 @@
             });
             if (cover) {
               cover.p.st.cov = (cover.p.st.cov || 0) + 1;
+              if (!saveBy) saveBy = { u: cover.uid, id: cover.c.id, nm: label(cover.c) };
               lines.push({ t: "cover", u: cover.uid, txt: cover.p.n + "'s " + label(cover.c) + " jumps in front of " + tgt.p.n + "'s " + label(tgt.c) + "!" });
               tgt = cover;
             }
@@ -1824,7 +1825,16 @@
     var sayK = b.hp <= 0 ? "lose" : it.k === "crown" && !teamOk ? "crown" : secFirst ? "secret" : teamOk ? "block" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
       koWho ? "ko" : b.hp < b.mx * 0.25 ? "low" : top ? "aim" : total > 0 ? "hit" : "";
     if (sayK === "aim") { koWho = S.P[top.u].n; }
-    S.clash = { lines: lines.slice(0, 14), dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,
+    /* v5d banter: one creature gets a line on the TV each clash. */
+    var bt = null, br = r();
+    var hitA = null;
+    if (top) acts.forEach(function (a) { if (a.uid === top.u && a.c && !hitA) hitA = a; });
+    if (saveBy && br < 0.6) bt = { u: saveBy.u, id: saveBy.id, nm: saveBy.nm, k: "save" };
+    else if (koFirst && br < 0.45) bt = { u: koFirst.u, id: koFirst.id, nm: koFirst.c, k: "ko" };
+    else if (hitA) bt = { u: hitA.uid, id: hitA.c.id, nm: label(hitA.c), k: "hit" };
+    else if (koFirst) bt = { u: koFirst.u, id: koFirst.id, nm: koFirst.c, k: "ko" };
+    if (bt && W.banter) { var bb = W.banter(bt.id, bt.k, r()); bt.pe = bb.pe; bt.txt = bb.txt; } else bt = null;
+    S.clash = { lines: lines.slice(0, 14), bt: bt, dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,
       say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid,
       top: top, sk: sayK, team: team, sec: secFirst ? secFirst.uid : "" };
     S.stage = "clash";

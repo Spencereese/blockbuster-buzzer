@@ -405,3 +405,13 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .net-btn.is-hold { transform: scale(0.97); filter: brightness(1.15); }
 .shy-btn { min-height: 6rem; }
 .shy-btn.is-now { animation: whPulse 0.5s ease-in-out infinite; }
+/* v5d spirits */
+.spirit-opts { margin: 0.4rem 0; }
+.spirit-opts .kicker { margin: 0.2rem 0; }
+.spirit-row { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.spirit-row .btn { flex: 1 1 0; min-width: 0; }
+.wisp-btn { border-color: #a8e0ff; color: #dff4ff; }
+.spirit-mini.is-team { outline: 3px solid #ffd25a; border-radius: 0.8rem; }
+.spirit-want { background: #2a2050; border-left: 4px solid #ffd25a; }
+.intent.is-crown { background: linear-gradient(90deg, #5a1f3a, #8a5a10); color: #fff6d8; }
+.say.my-bt { border-left: 4px solid #a8e0ff; }

@@ -239,7 +239,7 @@
     for (var k in res) if (res.hasOwnProperty(k) && res[k].ok && res[k].sh) return true;
     return false;
   }
-  var TEAM_OK = { shell: "SHELL CRACKED!", howl: "CHEER WALL!", pincer: "PINCER COUNTERED!", stampede: "TEAM BLOCK!" };
+  var TEAM_OK = { crown: "CROWN STEP!", shell: "SHELL CRACKED!", howl: "CHEER WALL!", pincer: "PINCER COUNTERED!", stampede: "TEAM BLOCK!" };
   function maybeFlash() {
     if (!S) return;
     var st = S.stage;
@@ -249,6 +249,8 @@
     if (st === "camp") { flash("cp" + S.a, "Camp Game!", "bloom"); return; }
     if (st === "result" && revealPending()) return;
     if (st === "clash" && S.clash && S.clash.sec) { flash("ws" + S.a, "WEAK SPOT!", "shimmer"); crowd(0.8, "ws" + S.a); return; }
+    if (st === "clash" && S.clash && S.clash.team && S.clash.team.ok && S.clash.team.k === "crown") { var cdone = S.boss && S.boss.fin > 3; flash("cr" + S.a, cdone ? "CROWN BREAK!" : ((W.CROWN || [])[(S.boss.fin || 2) - 2] || {}).name + "!", "shimmer"); crowd(1, "cr" + S.a); return; }
+    if (st === "battle" && S.boss && S.boss.intent && S.boss.intent.k === "crown") { flash("cf" + S.a, "CROWN FINALE " + S.boss.intent.step + "/3", "boss"); return; }
     if (st === "clash" && S.clash && S.clash.team && S.clash.team.ok) { flash("tb" + S.a, TEAM_OK[S.clash.team.k] || "TEAM BLOCK!", "bloom"); crowd(0.9, "tb" + S.a); return; }
     if (st === "battle" && S.boss && S.boss.intent && S.boss.intent.need) { flash("tm" + S.a, "TEAM MOVE!", "boss"); return; }
     if (st === "clash" && S.clash && S.clash.duo) { flash("du" + S.a, "DUO: " + S.clash.duo + "!", "bloom"); return; }
@@ -345,6 +347,9 @@
       case "shell": return "<b>SHELL UP!</b> " + esc(it.need) + "+ of you must <b>Strike</b> together to crack it";
       case "howl": return "<b>HOWL!</b> " + esc(it.need) + "+ of you must <b>Cheer</b>, or it hits everyone for " + n + " and sinks your spirit";
       case "pincer": return "<b>PINCER!</b> " + dot(it.u) + esc(nameOf(it.u)) + " and " + dot(it.u2) + esc(nameOf(it.u2)) + " must BOTH <b>Guard</b> (" + n + " each if not)";
+      case "crown":
+        var cs = (W.CROWN || [])[it.step - 1] || {};
+        return "<b>CROWN FINALE " + esc(it.step) + "/3 · " + esc(cs.name) + "!</b> " + esc(it.need) + "+ of you must <b>" + esc(it.act === "cheer" ? "Cheer" : it.act === "guard" ? "Guard" : "Strike") + "</b>" + (it.step === 2 ? ", or the Crown Quake hits everyone for " + n : it.step === 3 ? " together to break the crown" : " to max out team spirit") + ". <b>Spirits count!</b>";
       case "grab": return "<b>GRAB!</b> It reaches for " + dot(it.u) + "<b>" + esc(nameOf(it.u)) + "</b>'s creature. <b>Guard</b> to slip free!";
       default: return "";
     }
@@ -357,12 +362,26 @@
   /* Lantern Twin and the oven rescue get their own little bars under the keeper. */
   function mechBars(b) {
     var h = "";
+    if (b.fin) {
+      var steps = (W.CROWN || []).map(function (c, i) { var cls = b.fin > i + 1 ? " is-done" : b.fin === i + 1 ? " is-now" : ""; return '<span class="tv-crown-step' + cls + '">' + esc(c.name) + "</span>"; }).join("");
+      h += '<div class="tv-mech is-crown"><span class="tv-mech-n">Crown Finale</span><span class="tv-crown-steps">' + steps + "</span>" + (b.fm ? '<span class="tv-mech-v">try ' + esc(b.fm + 1) + "</span>" : "") + "</div>";
+    }
+    var sp = spiritsList();
+    if (sp.length && S.stage === "battle") h += '<div class="tv-mech is-spirits"><span class="tv-mech-n">Spirits</span><span class="tv-spirits">' + sp.map(function (pid) { return '<span class="tv-spirit-chip">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("") + '</span><span class="tv-mech-v">Sparks, Wisp guard or Cheer' + (sp.length >= 2 ? " · chorus!" : "") + "</span></div>";
     if (b.tw && b.tw.hp > 0) h += '<div class="tv-mech is-twin"><span class="tv-mech-n">' + esc(b.tw.n) + " · pop it first</span>" + bar(b.tw.hp, b.tw.mx, "tv-twin-bar") + '<span class="tv-mech-v">' + esc(b.tw.hp) + " / " + esc(b.tw.mx) + "</span></div>";
     if (b.cap) {
       var left = Math.max(0, b.cap.need - b.cap.got);
       h += '<div class="tv-mech is-rescue"><span class="tv-mech-n">Rescue ' + dot(b.cap.u) + esc(nameOf(b.cap.u)) + "'s " + esc(b.cap.nm) + "</span>" + bar(b.cap.got, b.cap.need, "tv-rescue-bar") + '<span class="tv-mech-v">' + esc(left) + " more · " + esc(b.cap.left) + " turn" + (b.cap.left === 1 ? "" : "s") + "</span></div>";
     }
     return h;
+  }
+  function spiritsList() {
+    return presentIds().filter(function (pid) {
+      var t = S.P[pid] && S.P[pid].team;
+      if (!t || !t.length) return false;
+      for (var i = 0; i < t.length; i++) if (t[i].hp > 0) return false;
+      return true;
+    });
   }
   function route() {
     if (!S || !S.map) return "";
@@ -560,6 +579,14 @@
     return '<p class="tv-map-lede tv-swarm-title">' + title + "</p>" +
       '<div class="tv-swarm' + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
+  function catchBanter(id, salt) {
+    if (!W.banter || !id) return "";
+    var h = 0, k = String(salt || "") + (S.a || 0);
+    for (var i = 0; i < k.length; i++) h = (h * 17 + k.charCodeAt(i)) % 997;
+    var b = W.banter(id, "cat", (h % 100) / 100);
+    var pe = (W.PERSONAS || {})[b.pe] || {};
+    return '<p class="tv-cbt"><span class="tv-cbt-pe">' + esc(pe.name || "") + "</span> “" + esc(b.txt) + "”</p>";
+  }
   function viewResult() {
     if (revealPending()) return viewHold();
     if (S.sres) {
@@ -574,7 +601,7 @@
           '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
           '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? (r.k === "net" ? "The net holds! " + esc(r.got.length) + " caught" : "Caught as a pair!") : "Slipped away") + "</p>" +
           '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) +
-          '<p class="tv-turn">' + esc(r.j) + "</p>" + (got ? '<p class="tv-tossers">' + got + "</p>" : "") +
+          '<p class="tv-turn">' + esc(r.j) + "</p>" + (r.ok ? catchBanter(r.id, r.a) : "") + (got ? '<p class="tv-tossers">' + got + "</p>" : "") +
           (sub ? '<p class="tv-small-line">' + sub + "</p>" : "") + "</div></div>";
       }
       var spk = r.k === "shy" && r.sp && r.sp.length ? '<p class="tv-small-line">Moved too soon: ' + r.sp.map(function (pid) { return dot(pid) + esc(nameOf(pid)); }).join(", ") + "</p>" : "";
@@ -584,7 +611,7 @@
         '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? "Caught together" : "Slipped away") + "</p>" +
         '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) +
         '<p class="tv-turn">' + (r.ok ? dot(r.u) + "<b>" + esc(nameOf(r.u)) + "</b> catches it!" : esc(r.j)) + "</p>" +
-        (r.ok ? '<p class="tv-small-line">' + esc(r.j) + "</p>" : "") +
+        (r.ok ? '<p class="tv-small-line">' + esc(r.j) + "</p>" + catchBanter(r.id, r.u) : "") +
         (r.n && r.ch ? '<p class="tv-small-line">Best toss ' + esc(r.q) + " · " + esc(r.ch) + "% chance" + (as ? " · assists: " + as : "") + "</p>" : "") + spk + "</div></div>";
     }
     var res = S.res || {};
@@ -724,11 +751,18 @@
     return top.concat(rest);
   }
   /* twin / rescue bars take room from the log, so the log shows fewer lines */
-  function mechRows(b) { return (b && b.tw && b.tw.hp > 0 ? 1 : 0) + (b && b.cap ? 1 : 0); }
+  function mechRows(b) { return (b && b.tw && b.tw.hp > 0 ? 1 : 0) + (b && b.cap ? 1 : 0) + (b && b.fin ? 1 : 0); }
+  /* v5d: a creature's personality line in the clash. */
+  function banterBox(bt) {
+    if (!bt || !bt.txt) return "";
+    var pe = (W.PERSONAS || {})[bt.pe] || {};
+    return '<div class="tv-bt is-' + esc(bt.k) + '"><span class="tv-bt-art">' + art(bt.id, { still: true }) + '</span><span class="tv-bt-b"><span class="tv-bt-who" style="color:' + colorOf(bt.u) + '">' + esc(nameOf(bt.u)) + "'s " + esc(bt.nm) + (pe.name ? " · " + esc(pe.name) : "") + '</span><span class="tv-bt-t">“' + esc(bt.txt) + "”</span></span></div>";
+  }
   function viewClash() {
     var c = S.clash || { lines: [] };
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
-    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss))).map(function (l, i) {
+    var btb = banterBox(c.bt);
+    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + btb + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss) - (btb ? 1 : 0))).map(function (l, i) {
       return '<li class="tv-ln tv-ln-' + esc(l.t) + '" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' + esc(l.txt) + "</li>";
     }).join("") + "</ul>";
   }
