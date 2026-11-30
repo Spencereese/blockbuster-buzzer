@@ -413,6 +413,13 @@
       out += path("M22 104 C18 70 30 44 60 40 C90 44 102 70 98 104Z", shade(T.color, -0.45));
       out += line("M30 100 C30 76 40 56 60 52 C80 56 90 76 90 100", shade(T.color, -0.2), 3);
     }
+    if (dna.au && !opts.sil) {
+      /* Wanderer aura: a slow dashed ring with three orbiting motes. */
+      var ring = '<circle cx="60" cy="64" r="50" fill="none" stroke="' + T.color + '" stroke-width="3" stroke-dasharray="6 9" opacity="0.8"/>';
+      ring += circle(60, 14, 4.5, T.soft, 1) + circle(103, 89, 3.5, T.soft, 1) + circle(17, 89, 3.5, T.soft, 1);
+      out += circle(60, 64, 46, T.soft, 0, ' opacity="0.18"');
+      out += '<g>' + ring + (an ? '<animateTransform attributeName="transform" type="rotate" from="0 60 64" to="360 60 64" dur="14s" repeatCount="indefinite"/>' : "") + "</g>";
+    }
     var bodyG = "";
     if (B.bug) bodyG += bugBack(B, P);
     if (B.mush) bodyG += "";
@@ -516,6 +523,9 @@
     } else if (kind === "hall") {
       o += path("M8 58 L8 26 C8 10 56 10 56 26 L56 58Z", "#6a5a4a") + path("M20 58 L20 34 C20 22 44 22 44 34 L44 58Z", "#1a140e");
       o += path("M26 8 L32 2 L38 8 L36 14 L28 14Z", "#f2c14a");
+    } else if (kind === "sight") {
+      o += path("M4 32 C14 16 50 16 60 32 C50 48 14 48 4 32Z", "#f4efe2") + circle(32, 32, 11, "#5ab4f0", 1) + circle(32, 32, 5, INK, 0);
+      o += circle(35, 29, 2, "#fff", 0) + star4(54, 10, 6, "#fff3a0") + star4(10, 52, 4.5, "#fff3a0");
     } else if (kind === "start") {
       o += path("M14 56 L32 10 L50 56Z", "#6a8a5a") + path("M26 26 L32 10 L38 26 L34 24 L32 28 L30 24Z", "#f4efe2");
     }
