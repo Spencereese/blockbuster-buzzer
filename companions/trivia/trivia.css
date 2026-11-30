@@ -168,8 +168,86 @@ main.trivia { width: min(560px, 100%); }
 .t-cvote { width: 100%; margin: 12px 0 6px; text-align: left; }
 .t-cvote-head { margin: 0 0 8px; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 .t-cvote-head small { margin-left: 6px; font-family: var(--body); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted, #b9b0c9); }
-.t-cvote-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.t-cv { min-height: 54px; background: var(--surface-2); color: var(--ink); font-size: 15px; }
+.t-cvote-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-cv { flex-direction: row; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: 14px; }
+.t-cv small { font-size: 12px; }
 .t-cv.is-picked { background: var(--c); color: var(--ci); box-shadow: 0 0 0 2px var(--c), 0 0 14px var(--c); }
 .t-cv[disabled] { opacity: 0.45; cursor: default; }
 .score .t-dots { margin: 0 8px 0 auto; }
+
+/* Declutter (v2.19.0): one main action per stage, the rest folded away. */
+.room-hint { margin-bottom: 4px; }
+#host.is-playing .t-hcode { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 2px 0 0; }
+#host.is-playing .t-hcode .kicker { margin: 0; font-size: 11px; }
+#host.is-playing .t-code { margin: 0; font-size: 22px; letter-spacing: 0.18em; text-shadow: none; }
+#host.is-playing .phase { margin-top: 2px; }
+.t-lobby-row { min-height: 44px; }
+.t-host-tag { margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+
+/* Lobby: settings summary row that opens the sheet */
+.t-summary { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-dim); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.t-summary-text { flex: 1; min-width: 0; }
+.t-summary-link { flex: 0 0 auto; color: var(--accent-hi); font-weight: 800; font-size: 14px; }
+.t-summary-link::after { content: " \203A"; }
+
+/* Settings sheet */
+.t-sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(8, 6, 14, 0.66); }
+.t-sheet[hidden] { display: none; }
+.t-sheet-card { width: min(560px, 100%); max-height: 84vh; max-height: 84dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; border: 1px solid var(--line); border-bottom: 0; background: var(--bg, #17141f); text-align: left; }
+.t-sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -16px; padding: 14px 16px 10px; background: var(--bg, #17141f); border-bottom: 1px solid var(--line); }
+.t-sheet-title { margin: 0; font-family: var(--display); font-size: 18px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--title, var(--ink)); }
+.t-sheet-done { width: auto; min-height: 40px; padding: 0 20px; }
+.t-sheet .section-label { margin: 16px 0 8px; }
+.t-sheet .t-modes { flex-wrap: wrap; border-radius: 18px; }
+.t-sheet .t-modes button { flex: 1 1 40%; }
+.t-sheet .t-mode-note { margin: 8px 0 0; }
+.t-sheet .t-pack { min-height: 44px; padding: 6px 14px; }
+.t-sheet .t-pack-title { font-size: 15px; }
+.t-sheet .t-opts { margin: 12px 0 0; }
+.t-sheet .t-check { margin: 4px 0 12px; }
+.t-sheet .t-check small { display: inline; margin-left: 4px; }
+.t-sheet-links { display: flex; gap: 8px; margin-top: 4px; }
+.t-sheet-links .btn { flex: 1; }
+.t-sheet-links .btn[hidden] { display: none; }
+body.t-sheet-open { overflow: hidden; }
+
+/* Status line: who buzzed / how many locked in */
+.t-status { margin: 10px 0 6px; text-align: center; }
+.t-status .winner-kicker { display: block; margin: 0 0 2px; }
+.t-status .winner-name, .t-status .winner-name.is-empty { display: block; margin: 0; font-size: 30px; line-height: 1.1; }
+.t-status .winner-name.is-empty { font-size: 22px; }
+.t-status:has(.winner-kicker[hidden]) { display: none; }
+
+/* Host's own buzzer: smaller than a player's, it shares the screen */
+.t-hbuzz { width: min(52vw, 220px); height: min(52vw, 220px); border-width: 8px; font-size: 34px; }
+.t-hme { margin: 0 0 6px; }
+.t-hme[hidden] { display: none; }
+
+/* Slim remote bar + folded panels */
+#reveal { margin-top: 6px; }
+.t-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 4px; }
+.t-bar-group { display: contents; }
+.t-bar-group[hidden], .t-bar-btn[hidden] { display: none; }
+.t-bar-btn { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-dim); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
+.t-bar-btn.is-on, .t-bar-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-hi); }
+#pause.btn-gold { background: var(--accent); color: #2a140e; border-color: var(--accent); }
+.t-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 4px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.t-more[hidden] { display: none; }
+.t-more .new-confirm { flex: 1 1 100%; margin: 6px 0 0; }
+.fair[hidden] { display: none; }
+
+/* Scores: plain unless the host taps Fix scores */
+.t-hscores .score, #lobby-players .score { min-height: 44px; }
+.t-hscores:not(.is-adjust) .step, #lobby-players:not(.is-adjust) .step { display: none; }
+.t-fix { display: block; margin: 0 auto 4px; width: auto; min-height: 32px; padding: 0 14px; font-size: 13px; }
+
+/* Player phone */
+.t-claim.is-quiet { display: block; width: auto; min-height: 32px; margin: 4px auto 8px; padding: 0 14px; font-size: 13px; }
+#board-label[hidden], #board[hidden] { display: none; }
+.t-reacts { margin: 10px 0 4px; }
+.t-react { width: 42px; height: 42px; font-size: 21px; }
+#lobby-players.t-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#lobby-players.t-chips .score { width: auto; min-height: 40px; margin: 0; padding: 6px 14px; border-radius: 999px; }
+.t-hscores .score, #lobby-players .score { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+.t-hscores .pts, #lobby-players .pts { font-size: 22px; }
+.t-res .who { flex: 1; min-width: 0; }

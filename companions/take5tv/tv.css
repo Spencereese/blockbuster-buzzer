@@ -1,0 +1,117 @@
+/* Take 5 TV view. Old Chromium (56+): no grid, flex gap, clamp(), min()
+   or aspect-ratio. rem scales with the screen (see trivia/tv.css). */
+.tv-t5:not([hidden]) { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: stretch; align-items: stretch; height: 100%; }
+.t5-main {
+  -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 2.4rem;
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+}
+.t5-top { min-height: 5.8rem; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.t5-head { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 1.4rem; }
+.t5-head .tv-meta { margin: 0; }
+.t5-line { margin: 0.3rem 0 0; font-size: 1.9rem; font-weight: 800; line-height: 1.2; color: #f7f2ea; min-height: 2.3rem; }
+.t5-top .tv-clock { width: 5.8rem; height: 5.8rem; line-height: 5.8rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.t5-top .tv-clock-num { font-size: 2.6rem; }
+
+.t5-bull {
+  display: inline-block; width: 0.75rem; height: 0.75rem; margin: 0 0.04rem; font-style: normal; vertical-align: middle;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%239a0c22' fill-rule='evenodd' d='M18 33 8 12l9 4 6 14-5 3zm28 0 10-21-9 4-6 14 5 3zM32 28c-7.6 0-13 6.6-13 15 0 8.6 5.6 15 13 15s13-6.4 13-15c0-8.4-5.4-15-13-15zm-6 14.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zm12 0a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Cards */
+.t5c {
+  position: relative; display: inline-block; vertical-align: top;
+  width: 4.6rem; height: 6rem; margin: 0 0.5rem 0 0;
+  border-radius: 0.6rem; border: 2px solid rgba(42, 18, 12, 0.3);
+  background: #fffdf8; color: #2a120c; text-align: center;
+  box-shadow: 0 0.25rem 0 rgba(0, 0, 0, 0.35);
+}
+.t5c.b2 { background: #d9ecff; }
+.t5c.b3 { background: #ffe9a8; }
+.t5c.b5 { background: #ffc9bd; }
+.t5c.b7 { background: #e2ccff; border-color: #6a2bb8; }
+.t5c-heads { display: block; height: 1.7rem; padding: 0.35rem 0.2rem 0; font-size: 0; line-height: 0; overflow: hidden; }
+.t5c-num { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2.6rem; line-height: 3.4rem; }
+.t5c.is-slot { background: transparent; border: 2px dashed rgba(255, 255, 255, 0.16); box-shadow: none; }
+.t5c.is-six { border-color: rgba(226, 59, 59, 0.55); color: #ff8a7a; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.1; padding-top: 2.2rem; }
+@-webkit-keyframes t5-drop { 0% { -webkit-transform: translateY(-2.6rem) scale(1.18); opacity: 0; } 60% { -webkit-transform: translateY(0.3rem) scale(1.02); opacity: 1; } 100% { -webkit-transform: none; } }
+@keyframes t5-drop { 0% { transform: translateY(-2.6rem) scale(1.18); opacity: 0; } 60% { transform: translateY(0.3rem) scale(1.02); opacity: 1; } 100% { transform: none; } }
+.t5c.is-new { -webkit-animation: t5-drop 0.6s ease-out; animation: t5-drop 0.6s ease-out; box-shadow: 0 0 0 0.25rem #ffc83d, 0 0.25rem 0 rgba(0, 0, 0, 0.35); }
+@-webkit-keyframes t5-flip { 0% { -webkit-transform: perspective(400px) rotateY(90deg); opacity: 0; } 100% { -webkit-transform: perspective(400px) rotateY(0); opacity: 1; } }
+@keyframes t5-flip { 0% { transform: perspective(400px) rotateY(90deg); opacity: 0; } 100% { transform: perspective(400px) rotateY(0); opacity: 1; } }
+
+/* Revealed cards and lock-ins */
+.t5-lane { list-style: none; margin: 0.2rem 0 0.4rem; padding: 0.3rem 0 0 0.3rem; height: 7.2rem; -webkit-flex-shrink: 0; flex-shrink: 0; white-space: nowrap; overflow: hidden; font-size: 0; }
+.t5-lane-card {
+  display: inline-block; vertical-align: top; width: 4.6rem; margin: 0 0.7rem 0 0; text-align: center;
+  -webkit-animation: t5-flip 0.5s ease-out both; animation: t5-flip 0.5s ease-out both;
+  -webkit-transition: opacity 0.3s; transition: opacity 0.3s;
+}
+.t5-lane .t5c { width: 4rem; height: 5.1rem; margin: 0; box-shadow: none; }
+.t5-lane .t5c-heads { height: 1.5rem; }
+.t5-lane .t5c-num { font-size: 2.1rem; line-height: 2.8rem; }
+.t5-lane-name { display: block; margin-top: 0.25rem; font-size: 0.9rem; font-weight: 700; color: #cbbfae; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t5-lane-card.is-used { opacity: 0.28; }
+.t5-lane-card.is-live .t5c { box-shadow: 0 0 0 0.25rem #ffc83d; }
+.t5-lane-card.is-live .t5-lane-name { color: #ffd7c2; }
+.t5-lane.is-locks { white-space: normal; }
+.t5-lock {
+  display: inline-block; vertical-align: top; margin: 0 0.6rem 0.5rem 0; padding: 0.35rem 0.9rem 0.35rem 0.9rem;
+  border-radius: 999px; border: 2px solid rgba(255, 176, 140, 0.25); background: #262233;
+  font-size: 1.2rem; font-weight: 700; color: #cbbfae; opacity: 0.7;
+}
+.t5-lock .tv-av-chip { width: 2rem; height: 2rem; line-height: 2rem; font-size: 1rem; margin: -0.2rem 0.5rem -0.2rem -0.5rem; }
+.t5-lock.is-on { opacity: 1; color: #f7f2ea; border-color: #69db7c; }
+.t5-lock-mark { margin-left: 0.6rem; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a7f99; }
+.t5-lock.is-on .t5-lock-mark { color: #69db7c; }
+
+/* Rows */
+.t5-rows { list-style: none; margin: 0; padding: 0; }
+.t5-row {
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  height: 6.6rem; margin: 0 0 0.35rem; padding: 0 0.9rem;
+  border-radius: 0.9rem; border: 2px solid rgba(255, 176, 140, 0.22); background: rgba(28, 24, 41, 0.85);
+  -webkit-transition: border-color 0.3s, box-shadow 0.3s; transition: border-color 0.3s, box-shadow 0.3s;
+}
+.t5-row-n { width: 2rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; font-size: 1.4rem; font-weight: 800; color: #ff8a5b; }
+.t5-row-cards { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 0; padding: 0.2rem 0 0.3rem; }
+.t5-row-b { width: 5.4rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; text-align: right; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2.2rem; color: #ffd7c2; }
+.t5-row-b .t5-bull { width: 1.3rem; height: 1.3rem; margin-left: 0.25rem; vertical-align: -0.1rem; }
+.t5-row.is-full { border-color: rgba(226, 59, 59, 0.45); }
+.t5-row.is-choosing { border-color: #ffc83d; }
+@-webkit-keyframes t5-shake { 0%, 100% { -webkit-transform: none; } 25% { -webkit-transform: translateX(-0.4rem); } 75% { -webkit-transform: translateX(0.4rem); } }
+@keyframes t5-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-0.4rem); } 75% { transform: translateX(0.4rem); } }
+.t5-row.is-taking { border-color: #e23b3b; box-shadow: 0 0 1.6rem rgba(226, 59, 59, 0.6); -webkit-animation: t5-shake 0.35s ease-in-out 2; animation: t5-shake 0.35s ease-in-out 2; }
+.t5-row.is-taking .t5c:not(.is-slot) { opacity: 0.55; }
+
+/* Hand summary */
+.t5-sum { margin-top: 0.6rem; }
+.t5-sum-list { list-style: none; margin: 0.8rem 0 0; padding: 0; }
+.t5-sum-list li {
+  margin: 0 0 0.5rem; box-sizing: border-box; padding: 0.5rem 1rem; border-radius: 0.8rem; background: #262233; font-size: 1.6rem; font-weight: 700;
+}
+.t5-sum-b { margin-left: 1rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2rem; color: #ff8a7a; }
+
+/* Bull scoreboard: compact so 10 players fit. */
+.t5-scores { margin-top: 0.7rem; }
+.t5-score { margin: 0 0 0.4rem; padding: 0.35rem 0.8rem; }
+.t5-score .tv-av { width: 2.1rem; height: 2.1rem; line-height: 2.1rem; font-size: 1.1rem; margin-right: 0.6rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.t5-score .tv-who { font-size: 1.4rem; }
+.t5-score .tv-pts { font-size: 1.9rem; }
+.t5-meter { display: block; height: 0.3rem; margin-top: 0.2rem; border-radius: 0.3rem; background: #3a3150; overflow: hidden; }
+.t5-meter span { display: block; height: 100%; background: #ff8a5b; }
+.t5-got { margin-left: 0.6rem; font-size: 1.2rem; font-weight: 800; color: #ff8a7a; }
+.t5-target { margin: 0.6rem 0 0; font-size: 1.15rem; color: #cbbfae; }
+.t5-sum-list li { display: inline-block; width: 48%; margin-right: 2%; vertical-align: top; }
+.t5-sum-list li .tv-who { display: inline-block; max-width: 70%; vertical-align: middle; }
+.t5-sum-list li .t5-sum-b { float: right; }
+
+/* Lobby and final screen when Take 5 is picked (class removed for other games). */
+.tv-lobby.is-t5 .tv-games { margin-top: 0.6rem; }
+.tv-lobby.is-t5 .tv-start-row { margin-top: 1rem; }
+.tv-over.is-t5 .tv-podium { height: 26rem; }
+.tv-over.is-t5 .tv-step-1 .tv-step-block { height: 13rem; }
+.tv-over.is-t5 .tv-step-2 .tv-step-block { height: 10rem; }
+.tv-over.is-t5 .tv-step-3 .tv-step-block { height: 8rem; }
+.tv-over.is-t5 .tv-final { margin-top: 0.8rem; text-align: center; }
+.tv-over.is-t5 .tv-final .t5-rest { display: inline-block; margin: 0 0.5rem 0.4rem; padding: 0.3rem 0.9rem; border-radius: 999px; background: #262233; font-size: 1.3rem; font-weight: 700; color: #f7f2ea; }
+.tv-over.is-t5 .tv-final .t5-rest b { margin-left: 0.5rem; color: #ffd7c2; }

@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.18.0",
+  version: "2.20.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -162,7 +162,7 @@ window.HUB = {
         summary: [
           "On the TV's web browser, open Game Night's tv.html. It opens a room with a code and a QR code.",
           "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts, or tap I'm hosting.",
-          "The host plays too. They pick the mode and pack, then anyone presses Start on the TV or the host taps Start.",
+          "The host plays too. The lobby shows who's in, a Settings link (game, questions, extras) and Start. Anyone can also press Start on the TV.",
           "The host shows each question. The first buzz answers out loud.",
           "The host's phone hides the answer until someone else buzzes. After seeing it, the host sits that question out.",
           "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
@@ -170,14 +170,14 @@ window.HUB = {
           "Every few questions there's a short themed mini-round (\"Movies round\") with its own card on the TV.",
           "Wedges: your first right answer in a category earns you that wedge, shown as a ring around your avatar on the TV. Turn on Win with every wedge to end the game when someone has them all.",
           "With a single pack, questions come in rounds of up to 5 and the TV shows a card before each round.",
-          "The host's phone is the remote: Pause, Skip, Next, and + or − on any score.",
+          "The host's phone is the remote: one big button for the next step, plus Pause, Skip, Timer and More (final wager, Fix scores, End game).",
           "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
           "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
           "Most likely to: the TV asks who is most likely to do something and everyone votes on their phone (yourself counts). Voting with the room scores 50.",
           "Fib Hunt: the TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. Finding the truth scores 100, and each player your fake fools scores you 50.",
           "Pick a color when you join. Tap the emoji buttons on your phone to send reactions to the TV.",
           "Classic (board game) setting, off by default: take turns picking one of 6 colored categories on the Category wheel. Answer right to win that wedge. First to collect all 6 wins.",
-          "Add your own questions under My questions. They stay on the host's phone.",
+          "Add your own questions under Settings, My questions. They stay on the host's phone.",
           "A room expires 12 hours after it was opened."
         ]
       }
@@ -283,6 +283,57 @@ window.HUB = {
           "Each team assigns its 3 movies to One Word, Quote It, and Act It. The winning team has 30 seconds. The clue-giver taps Got it when someone guesses. Finish early and you can steal leftovers. Then the other team gets 30 seconds.",
           "After both turns, a team with three movies in one genre can trade them for one of the other team's movies, once per team.",
           "The first team to fill the ticket rack for the chosen game wins as soon as they do: 1 of each of 8 genres in the base game, 2 of each of 4 in Returns, or 1 of each of 12 in Mega game."
+        ]
+      }
+    },
+    {
+      id: "take5tv",
+      title: "Take 5",
+      blurb: "Play on the TV, no cards needed.",
+      href: "companions/take5tv/index.html",
+      mark: "66",
+      icon: "bull",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#f2c431",
+        bgGlow: "#ffe98a",
+        bgDeep: "#f2c431",
+        surface: "#fffdf8",
+        surface2: "#fff8ea",
+        ink: "#2a120c",
+        inkDim: "#5c2a12",
+        accent: "#9a0c22",
+        accentHi: "#ffd7a8",
+        accentInk: "#fff8ee",
+        line: "rgba(154, 12, 34, 0.72)",
+        danger: "#9a0c22",
+        dangerHi: "#9a0c22",
+        bar: "#ffe98a",
+        barInk: "#9a0c22",
+        glow: "rgba(154, 12, 34, 0.22)",
+        markFrom: "#fff6e4",
+        markTo: "#ffe08a",
+        markInk: "#9a0c22",
+        title: "#9a0c22",
+        focus: "#2a120c",
+        hot: "#9a3412",
+        overBg: "#9a0c22",
+        overInk: "#fff8ee",
+        bannerBg: "#fff6dd",
+        themeColor: "#f2c431",
+        scheme: "light",
+        motif: "bull",
+        cardBg: "linear-gradient(180deg, #ffe98a 0%, #f2c431 100%)"
+      },
+      rules: {
+        summary: [
+          "On the TV, open Game Night's tv.html and pick Take 5 in the lobby. Everyone scans the QR code. 2 to 10 players; the first phone in hosts and still plays.",
+          "The host picks the target (66 bulls by default) and the turn timer. Each phone gets a secret hand of 10 cards; the TV starts 4 rows with one card each.",
+          "Every turn, everyone picks a card and locks it in. When all are in (or time runs out and the game picks a random card for you), the TV reveals them and places them lowest first.",
+          "A card goes on the row whose last card is the highest one still below it. The 6th card in a row takes the 5 before it: you collect their bulls and your card starts the row.",
+          "If your card is lower than every row, you pick a row to take on your phone. If time runs out, you take the row with the fewest bulls.",
+          "After 10 turns, a new hand is dealt. When someone reaches the target at the end of a hand, the game ends. Fewest bulls wins."
         ]
       }
     },

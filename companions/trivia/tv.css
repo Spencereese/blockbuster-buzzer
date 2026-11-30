@@ -839,3 +839,13 @@ body.tv {
 }
 .tv-score.has-ring { padding-top: 0.45rem; padding-bottom: 0.45rem; }
 .tv-over .tv-winner.is-long { font-size: 4.2rem; }
+/* Lobby with category picks and the game picker: drop the long URL (the QR and
+   code already cover joining) and tighten the gaps so Start stays in the safe area. */
+.tv-lobby.has-cvote .tv-link { display: none; }
+.tv-lobby.has-cvote .tv-steps { margin-bottom: 0.8rem; }
+.tv-lobby.has-cvote .tv-games { margin-top: 0.5rem; }
+.tv-lobby.has-cvote .tv-cvote { margin-top: 0.4rem; }
+.tv-lobby.has-cvote .tv-start-row { margin-top: 0.8rem; }
+.tv-lobby.has-cvote .tv-code { font-size: 6.2rem; }
+.tv-lobby.has-cvote .tv-steps { font-size: 1.35rem; }
+.tv-lobby.has-cvote { padding-top: 0.6rem; }
