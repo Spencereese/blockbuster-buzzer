@@ -607,6 +607,7 @@
     S.rt = ctx.now;
     /* Slow-motion "will it hold?" reveal when anyone tossed at a rare. */
     S.slow = ids.some(function (uid) { return res[uid].q > 0 && ((creature(res[uid].id) || {}).rarity >= 2 || res[uid].sh); }) ? 1 : 0;
+    S.rv = S.slow ? dur(ctx, "reveal") : 0;
     S.endsAt = ctx.now + dur(ctx, ids.length > 1 ? "results" : "result") + (S.slow ? dur(ctx, "reveal") : 0);
     return S;
   }
@@ -656,6 +657,7 @@
     S.stage = "result";
     S.rt = ctx.now;
     S.slow = o.q > 0 || o.ok ? 1 : 0;
+    S.rv = S.slow ? dur(ctx, "reveal") : 0;
     S.endsAt = ctx.now + dur(ctx, "results") + (S.slow ? dur(ctx, "reveal") : 0);
     return S;
   }

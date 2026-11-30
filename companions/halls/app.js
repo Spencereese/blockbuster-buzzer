@@ -376,7 +376,7 @@ function secretHtml() {
   if (sc.u === uid) return `<div class="secret is-mine"><b>SECRET · only your phone shows this</b><span>${esc(S.boss.name)} is weak to <b style="color:${t.color}">${esc(t.name)}</b>. ${esc(t.name)} attacks deal ×1.5. Say it out loud!</span></div>`;
   return `<p class="secret">Someone in the room knows ${esc(S.boss.name)}'s secret weak spot. Ask around!</p>`;
 }
-function revealMs() { return ((fast() ? E.FAST : E.DUR) || {}).reveal || 2600; }
+function revealMs() { return (S && S.rv) || 2600; }
 function revealPending() { return !!(S && S.stage === "result" && S.slow && typeof S.rt === "number" && serverNow() < S.rt + revealMs()); }
 
 /* ---------- views ---------- */

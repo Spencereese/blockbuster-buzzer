@@ -636,3 +636,58 @@ body.tv {
 .tv-over-v4 .tv-title { font-size: 3.4rem; margin-bottom: 0.2rem; }
 .tv-over-v4 .tv-lede { font-size: 1.5rem; margin-bottom: 0.4rem; }
 .tv-over-v4 > .tv-kicker { display: none; }
+
+/* ---------- Wild Halls v5 ---------- */
+/* Live toss lanes: one CSS animation per lane (transform only), no JS per frame. */
+.tv-lane { position: relative; height: 1.9rem; margin: 0.4rem 0.2rem 0; border-radius: 999px; background: rgba(0, 0, 0, 0.45); border: 2px solid rgba(242, 193, 74, 0.35); overflow: hidden; }
+.tv-lane-gold { position: absolute; left: 38%; width: 24%; top: 0; bottom: 0; background: rgba(242, 193, 74, 0.35); }
+.tv-lane-gold:after { content: ""; position: absolute; left: 33%; width: 34%; top: 0; bottom: 0; background: rgba(255, 225, 138, 0.6); }
+.tv-run { position: absolute; left: 6%; width: 88%; top: 0; bottom: 0; will-change: transform;
+  -webkit-animation: tvRun 1.3s linear infinite alternate; animation: tvRun 1.3s linear infinite alternate; }
+.tv-puck { position: absolute; left: -0.55rem; top: 0.15rem; width: 1.1rem; height: 1.3rem; border-radius: 0.4rem; background: #fff; box-shadow: 0 0 0 2px #1a140a; }
+@-webkit-keyframes tvRun { from { -webkit-transform: translateX(0); } to { -webkit-transform: translateX(100%); } }
+@keyframes tvRun { from { transform: translateX(0); } to { transform: translateX(100%); } }
+.tv-lane.is-drum .tv-pulse, .tv-lane.is-aim .tv-sweep { position: absolute; left: 50%; top: 50%; width: 1.3rem; height: 1.3rem; margin: -0.65rem 0 0 -0.65rem; border-radius: 50%; background: #f2c14a;
+  -webkit-animation: tvPulse 0.64s ease-out infinite; animation: tvPulse 0.64s ease-out infinite; }
+.tv-lane.is-aim .tv-sweep { border-radius: 0.2rem; background: #8ad0ff; -webkit-animation-duration: 1.1s; animation-duration: 1.1s; }
+@-webkit-keyframes tvPulse { from { -webkit-transform: scale(0.5); opacity: 1; } to { -webkit-transform: scale(1.6); opacity: 0.2; } }
+@keyframes tvPulse { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0.2; } }
+.tv-lane-t { position: absolute; right: 0.8rem; top: 0.1rem; font-size: 1.1rem; color: #c4bba6; }
+.tv-lane.is-locked { background: rgba(22, 28, 18, 0.9); border-color: #8a8070; text-align: center; }
+.tv-lane.is-good { border-color: #8ae0a0; }
+.tv-lane.is-perfect { border-color: #ffe18a; background: rgba(90, 60, 10, 0.9); }
+.tv-lane-q { display: block; font-size: 1.25rem; line-height: 1.75rem; font-weight: 900; color: #fff3d0; }
+.tv-lanes { margin-top: 0.6rem; }
+.tv-lane-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.tv-lane-n { width: 10rem; font-size: 1.25rem; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tv-lane-row .tv-lane { -webkit-flex: 1; flex: 1; margin-top: 0.3rem; }
+.tv-swarm.is-crowd .tv-lane { height: 1.5rem; margin-top: 0.2rem; }
+.tv-swarm.is-crowd .tv-lane-q { font-size: 1rem; line-height: 1.35rem; }
+.tv-swarm.is-crowd .tv-puck { height: 1rem; top: 0.1rem; }
+/* Will it hold? */
+.tv-hold-row { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin-top: 1rem; }
+.tv-hold-c { position: relative; width: 16rem; margin: 0 1rem; text-align: center; }
+.tv-hold-art { display: block; width: 12rem; height: 12rem; margin: 0 auto; opacity: 0.55; }
+.tv-hold-art .tv-svg { display: block; width: 100%; height: 100%; }
+.tv-hold-charm { position: absolute; left: 50%; top: 4rem; width: 5rem; height: 5rem; margin-left: -2.5rem; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff6c8, #e8b84a 55%, #8a6a1a); box-shadow: 0 0 2rem rgba(255, 225, 138, 0.7);
+  -webkit-animation: tvWobble 0.75s ease-in-out infinite; animation: tvWobble 0.75s ease-in-out infinite; }
+@-webkit-keyframes tvWobble { 0%, 100% { -webkit-transform: rotate(0); } 25% { -webkit-transform: rotate(-18deg); } 75% { -webkit-transform: rotate(18deg); } }
+@keyframes tvWobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-18deg); } 75% { transform: rotate(18deg); } }
+/* Keeper reacts to whoever hit it */
+.tv-callout { margin: 0.6rem 0 0; text-align: center; font-size: 3rem; font-weight: 900; text-shadow: 0 0.2rem 0 #000;
+  -webkit-animation: tvCall 0.6s ease-out both; animation: tvCall 0.6s ease-out both; }
+@-webkit-keyframes tvCall { from { -webkit-transform: scale(1.6); opacity: 0; } to { -webkit-transform: none; opacity: 1; } }
+@keyframes tvCall { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.tv-dmg.is-sec { font-size: 4.4rem; text-shadow: 0 0 1rem #ffe18a; }
+/* Secrets and team moves */
+.tv-secret { margin: 0.8rem auto 0; max-width: 80%; padding: 0.6rem 1.2rem; border-radius: 1rem; border: 3px dashed rgba(242, 193, 74, 0.7); text-align: center; font-size: 1.6rem; color: #fff3d0; background: rgba(42, 30, 8, 0.6); }
+.tv-secret.is-found { border-style: solid; border-color: #8ae0a0; }
+.tv-teambox { margin: 0.8rem auto 0; max-width: 86%; padding: 0.6rem 1.2rem; border-radius: 1rem; border: 4px solid #7ac8ff; background: rgba(18, 44, 72, 0.9); text-align: center; font-size: 1.6rem; }
+.tv-teambox b { margin: 0 0.8rem; font-size: 2rem; color: #bfe6ff; }
+.tv-teambox.is-met { border-color: #8ae0a0; }
+.tv-teambox.is-met b { color: #8ae0a0; }
+.tv-teambox-k { font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; color: #7ac8ff; }
+.tv-spirit-tag { margin-left: 0.5rem; padding: 0 0.5rem; border-radius: 999px; background: #3a3a80; color: #e8ecff; font-size: 0.9rem; font-weight: 800; }
+.tv-ln-spark { color: #c8d8ff; }
+.tv-ln-team, .tv-ln-secret { color: #ffe18a; font-weight: 800; }
