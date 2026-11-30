@@ -65,63 +65,83 @@
   </section>
 
   <section id="host" hidden>
-    <p class="kicker" id="code-label">Room code</p>
-    <p class="room-code t-code" id="room-code" aria-labelledby="code-label"></p>
+    <div class="t-hcode" id="h-code">
+      <p class="kicker" id="code-label">Room code</p>
+      <p class="room-code t-code" id="room-code" aria-labelledby="code-label"></p>
+    </div>
     <p class="room-hint" id="tv-hint"></p>
 
     <div id="setup">
       <div class="t-final" id="final" hidden>
         <p class="winner-kicker">Final scores</p>
         <p class="winner-name" id="final-winner"></p>
+        <button type="button" class="text-btn t-fix" id="final-fix" aria-pressed="false">Fix scores</button>
       </div>
       <h2 class="section-label" id="lobby-label">Players</h2>
       <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
-      <h2 class="section-label" id="mode-label">Mode</h2>
-      <div class="kinds" id="mode" role="radiogroup" aria-labelledby="mode-label">
-        <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
-        <button type="button" role="radio" data-mode="answer">Answer on phone</button>
-        <button type="button" role="radio" data-mode="vote">Most likely to</button>
-        <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
-      </div>
-      <p class="fine t-left t-mode-note" id="mode-note"></p>
-      <label class="t-check" for="classic-opt" id="classic-row">
-        <input id="classic-opt" type="checkbox">
-        <span>Classic (board game) <small>(take turns picking on the Category wheel, for playing next to the real board)</small></span>
-      </label>
-      <div id="buzz-opts">
-      <h2 class="section-label" id="pack-label">Question pack</h2>
-      <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
-      <div class="t-opts">
-        <div class="t-opt">
-          <span class="t-opt-label" id="count-label">Questions</span>
-          <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
-            <button type="button" role="radio" data-count="10">10</button>
-            <button type="button" role="radio" data-count="20">20</button>
-            <button type="button" role="radio" data-count="0">All</button>
-          </div>
-        </div>
-        <div class="t-opt" id="pts-opt">
-          <span class="t-opt-label" id="pts-label">Points</span>
-          <div class="kinds" id="pts" role="radiogroup" aria-labelledby="pts-label">
-            <button type="button" role="radio" data-pts="1">1</button>
-            <button type="button" role="radio" data-pts="2">2</button>
-            <button type="button" role="radio" data-pts="3">3</button>
-          </div>
-        </div>
-      </div>
-      </div>
-      <label class="t-check" for="wager-opt" id="wager-row">
-        <input id="wager-opt" type="checkbox">
-        <span>Final wager round <small>(before the last question, everyone secretly bets up to their score)</small></span>
-      </label>
-      <label class="t-check" for="wedgewin-opt" id="wedgewin-row" hidden>
-        <input id="wedgewin-opt" type="checkbox">
-        <span>Win with every wedge <small>(the game ends as soon as someone has a wedge in every category)</small></span>
-      </label>
+      <button type="button" class="t-summary" id="settings-open" aria-haspopup="dialog" aria-controls="settings">
+        <span class="t-summary-text" id="settings-summary"></span>
+        <span class="t-summary-link">Settings</span>
+      </button>
       <button type="button" class="btn btn-gold" id="start">Start game</button>
-      <button type="button" class="btn btn-ghost t-gap" id="edit-custom">My questions</button>
-      <button type="button" class="btn btn-ghost t-gap" id="edit-prompts" hidden>My prompts</button>
+
+      <div class="t-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+        <div class="t-sheet-card">
+          <div class="t-sheet-head">
+            <h2 class="t-sheet-title" id="settings-title">Settings</h2>
+            <button type="button" class="btn btn-gold t-sheet-done" id="settings-done">Done</button>
+          </div>
+          <h2 class="section-label" id="mode-label">Game</h2>
+          <div class="kinds t-modes" id="mode" role="radiogroup" aria-labelledby="mode-label">
+            <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
+            <button type="button" role="radio" data-mode="answer">Answer on phone</button>
+            <button type="button" role="radio" data-mode="vote">Most likely to</button>
+            <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
+          </div>
+          <p class="fine t-left t-mode-note" id="mode-note"></p>
+          <div id="buzz-opts">
+            <h2 class="section-label" id="pack-label">Questions</h2>
+            <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
+            <div class="t-opts">
+              <div class="t-opt">
+                <span class="t-opt-label" id="count-label">How many</span>
+                <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
+                  <button type="button" role="radio" data-count="10">10</button>
+                  <button type="button" role="radio" data-count="20">20</button>
+                  <button type="button" role="radio" data-count="0">All</button>
+                </div>
+              </div>
+              <div class="t-opt" id="pts-opt">
+                <span class="t-opt-label" id="pts-label">Points</span>
+                <div class="kinds" id="pts" role="radiogroup" aria-labelledby="pts-label">
+                  <button type="button" role="radio" data-pts="1">1</button>
+                  <button type="button" role="radio" data-pts="2">2</button>
+                  <button type="button" role="radio" data-pts="3">3</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h2 class="section-label">Extras</h2>
+          <label class="t-check" for="wager-opt" id="wager-row">
+            <input id="wager-opt" type="checkbox">
+            <span>Final wager <small>Bet on the last question</small></span>
+          </label>
+          <label class="t-check" for="wedgewin-opt" id="wedgewin-row" hidden>
+            <input id="wedgewin-opt" type="checkbox">
+            <span>Win with every wedge <small>Ends when someone has them all</small></span>
+          </label>
+          <label class="t-check" for="classic-opt" id="classic-row">
+            <input id="classic-opt" type="checkbox">
+            <span>Classic (board game) <small>Take turns on the Category wheel</small></span>
+          </label>
+          <div class="t-sheet-links">
+            <button type="button" class="btn btn-ghost" id="edit-custom">My questions</button>
+            <button type="button" class="btn btn-ghost" id="edit-prompts" hidden>My prompts</button>
+          </div>
+          <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
+        </div>
+      </div>
     </div>
 
     <div id="prompts" hidden>
@@ -170,18 +190,6 @@
       <p class="t-question" id="h-question"></p>
       <div class="t-cats" id="h-cats" hidden></div>
       <p class="t-answer" id="h-answer"></p>
-      <div class="fair" id="fair">
-        <p class="fair-time" id="fair-time">0:20</p>
-        <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
-          <button type="button" data-sec="10">10s</button>
-          <button type="button" data-sec="20" aria-pressed="true">20s</button>
-          <button type="button" data-sec="30">30s</button>
-        </div>
-        <div class="fair-actions">
-          <button type="button" class="btn btn-gold" id="fair-go">Start</button>
-          <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
-        </div>
-      </div>
       <div class="t-pad" id="h-pad" hidden>
         <div class="t-choices" id="h-choices" role="group" aria-label="Answer choices" hidden></div>
         <form class="t-type" id="h-type" hidden>
@@ -208,32 +216,50 @@
       </div>
       <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
       <p class="player-gap t-hme" id="h-me" hidden></p>
-      <p class="winner-kicker" id="first-kicker">First buzz</p>
-      <p class="winner-name is-empty" id="h-first" aria-live="assertive">—</p>
+      <p class="t-status"><span class="winner-kicker" id="first-kicker">First buzz</span> <span class="winner-name is-empty" id="h-first" aria-live="assertive">—</span></p>
       <div class="row-actions" id="judge" hidden>
         <button type="button" class="btn btn-gold" id="right">Right</button>
         <button type="button" class="btn btn-danger" id="wrong">Wrong</button>
       </div>
       <ol class="order" id="h-order" aria-label="Buzz order"></ol>
-      <div class="row-actions t-remote" id="remote" hidden>
-        <button type="button" class="btn btn-ghost" id="pause">Pause</button>
-        <button type="button" class="btn btn-ghost" id="skip">Skip question</button>
-      </div>
-      <button type="button" class="btn btn-ghost t-gap" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
       <ul class="score-list t-results" id="h-results" aria-label="Answers (tap to flip right or wrong)" hidden></ul>
       <button type="button" class="btn btn-gold" id="advance">Show question</button>
-      <button type="button" class="btn btn-ghost t-gap" id="reveal">Reveal answer</button>
+      <button type="button" class="btn btn-gold" id="reveal">Reveal answer</button>
+      <div class="t-bar" id="h-bar">
+        <span class="t-bar-group" id="remote" hidden>
+          <button type="button" class="t-bar-btn" id="pause">Pause</button>
+          <button type="button" class="t-bar-btn" id="skip" aria-label="Skip question">Skip</button>
+        </span>
+        <button type="button" class="t-bar-btn" id="timer-open" aria-expanded="false" aria-controls="fair" hidden>Timer</button>
+        <button type="button" class="t-bar-btn" id="more-open" aria-expanded="false" aria-controls="more">More</button>
+      </div>
+      <div class="fair" id="fair" hidden>
+        <p class="fair-time" id="fair-time">0:20</p>
+        <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
+          <button type="button" data-sec="10">10s</button>
+          <button type="button" data-sec="20" aria-pressed="true">20s</button>
+          <button type="button" data-sec="30">30s</button>
+        </div>
+        <div class="fair-actions">
+          <button type="button" class="btn btn-gold" id="fair-go">Start</button>
+          <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
+        </div>
+      </div>
+      <div class="t-more" id="more" hidden>
+        <button type="button" class="t-bar-btn" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
+        <button type="button" class="t-bar-btn" id="adjust-scores" aria-pressed="false">Fix scores</button>
+        <button type="button" class="t-bar-btn" id="end">End game</button>
+        <button type="button" class="t-bar-btn" id="play-leave">Leave room</button>
+        <p class="new-confirm" id="end-confirm" hidden>
+          <span>End the game and show final scores?</span>
+          <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
+          <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
+        </p>
+      </div>
       <h2 class="section-label" id="scores-label">Scores</h2>
-      <ul class="score-list people" id="h-scores" aria-labelledby="scores-label"></ul>
-      <button type="button" class="text-btn t-end" id="end">End game</button>
-      <p class="new-confirm" id="end-confirm" hidden>
-        <span>End the game and show final scores?</span>
-        <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
-        <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
-      </p>
+      <ul class="score-list people t-hscores" id="h-scores" aria-labelledby="scores-label"></ul>
     </div>
     <div class="t-reacts" id="h-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
-    <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
   </section>
 
   <section id="player" hidden>
@@ -272,7 +298,7 @@
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
     <p class="t-answer" id="p-answer" hidden></p>
     <div class="t-reacts" id="p-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
-    <h2 class="section-label">Scores</h2>
+    <h2 class="section-label" id="board-label">Scores</h2>
     <ul class="score-list people" id="board" aria-label="Scores"></ul>
     <button type="button" class="text-btn t-end" id="player-leave">Leave room</button>
   </section>
