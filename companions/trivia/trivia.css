@@ -307,3 +307,12 @@ body.t-sheet-open { overflow: hidden; }
 .t-pu-me { display: flex; flex-direction: column; align-items: center; margin-top: 22px; }
 .t-pu-pie { width: 84px; height: 84px; }
 .t-pu-count { margin: 6px 0 0; color: var(--ink-dim); font-size: 14px; }
+
+/* Pursuit teams (lobby pick) and the final-category vote */
+.t-team-list { display: flex; gap: 8px; }
+.t-teambtn { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 10px; border: 2px solid var(--tc); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.t-teambtn small { font-size: 12px; font-weight: 700; opacity: 0.75; }
+.t-teambtn.is-picked { background: var(--tc); color: #17141f; }
+.t-tdot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--tc); vertical-align: 1px; }
+.t-pu-team { color: var(--tc); font-weight: 800; }
+.t-pu-cats .t-cat.is-picked { box-shadow: 0 0 0 3px var(--ink), 0 0 16px var(--c); }

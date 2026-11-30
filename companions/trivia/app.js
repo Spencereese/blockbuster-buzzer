@@ -128,7 +128,8 @@ const els = {};
   "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote",
   "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
   "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
-  "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt"
+  "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt",
+  "pteams", "pcset", "h-team", "p-team"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -156,6 +157,10 @@ let ptsPref = typeof prefs.pts === "number" ? prefs.pts : 1;
 let modePref = ["answer", "vote", "fib", "pursuit"].indexOf(prefs.mode) !== -1 ? prefs.mode : "buzz";
 /* Pursuit board length: "quick" (about 25 min) or "classic" (about an hour). */
 let lenPref = prefs.plen === "quick" ? "quick" : "classic";
+/* Pursuit teams (0 = everyone for themselves, or 2-4 teams) and the
+   category set ("" = Game Night, "six" = Classic Six). */
+let teamsPref = [2, 3, 4].indexOf(prefs.pteams) !== -1 ? prefs.pteams : 0;
+let csetPref = prefs.cset === "six" ? "six" : "";
 /* Classic (board game) = the old Category wheel, now a setting (off by default). */
 let classicPref = prefs.classic === true || prefs.mode === "wedges";
 let wedgeWinPref = prefs.wedgewin === true;
@@ -243,7 +248,7 @@ function friendlyError(error) {
   return "Couldn't connect. Try again.";
 }
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
-function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref, classic: classicPref, wedgewin: wedgeWinPref, plen: lenPref }); }
+function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref, classic: classicPref, wedgewin: wedgeWinPref, plen: lenPref, pteams: teamsPref, cset: csetPref }); }
 
 /* Host phone: keep the lobby line on the TV in step with the setup. */
 function lobbySync() {
@@ -252,7 +257,8 @@ function lobbySync() {
     "trivia/mode": effMode(),
     "trivia/pack": lobbyPackTitle(),
     "trivia/wager": wagerOn(),
-    "trivia/mix": mixOn() ? true : null
+    "trivia/mix": mixOn() ? true : null,
+    "trivia/pursuit": lobbyPursuit()
   });
 }
 function showCodeInUrl(value) {
@@ -295,7 +301,13 @@ function allPacks() {
 }
 function lobbyPackTitle() {
   if (classicPref) return "Classic · Category wheel";
-  if (modePref === "pursuit") return "Pursuit · " + (lenPref === "quick" ? "Quick board" : "Classic board");
+  if (modePref === "pursuit") {
+    const board = lenPref === "quick" ? "Quick" : "Classic";
+    if (!teamsPref && !csetPref) return "Pursuit · " + board + " board";
+    const extras = (teamsPref ? " · " + teamsPref + " teams" : "") + (csetPref ? " · Classic Six" : "");
+    /* The room's pack line holds 40 characters; the TV shows the board anyway. */
+    return ("Pursuit · " + board + extras).length <= 40 ? "Pursuit · " + board + extras : "Pursuit" + extras;
+  }
   return isParty(modePref) ? partyTitle(modePref) : findPack(packId).title;
 }
 
@@ -514,6 +526,8 @@ async function takeOver() {
       modePref = "pursuit";
       classicPref = false;
       if (t.pursuit && (t.pursuit.len === "quick" || t.pursuit.len === "classic")) lenPref = t.pursuit.len;
+      teamsPref = t.pursuit && [2, 3, 4].indexOf(t.pursuit.teams) !== -1 ? t.pursuit.teams : 0;
+      csetPref = t.pursuit && t.pursuit.cset === "six" ? "six" : "";
       savePrefs();
     }
   } catch (e) {
@@ -578,7 +592,7 @@ function showRole() {
     showOnly("host");
     renderSetupControls();
     if ((trivia().stage || "lobby") === "lobby") {
-      hostUpdate({ "trivia/mode": effMode(), "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerOn(), "trivia/mix": mixOn() ? true : null });
+      hostUpdate({ "trivia/mode": effMode(), "trivia/pack": lobbyPackTitle(), "trivia/pts": ptsPref, "trivia/wager": wagerOn(), "trivia/mix": mixOn() ? true : null, "trivia/pursuit": lobbyPursuit() });
     }
   } else {
     showOnly("player");
@@ -965,9 +979,16 @@ async function pushCategory(cat) {
        (pursuit/pick {u, k, cat}). Before you hold every wedge you pick for
        yourself; with all 6 the next player picks your final (pursuit/fin).
        Right on the final wins (trivia/wwin); wrong passes the turn.
-   Also: pursuit/len "quick" | "classic", pos/{uid} (space id), mv {u, p}
+   Also: pursuit/len "quick" | "classic", pos/{unit} (space id), mv {u, p}
    (last move, for the TV animation), sp (the card's space) and last {u, ok,
-   w, again, skip} (what just happened, for the TV and phones). */
+   w, again, skip} (what just happened, for the TV and phones).
+   Teams (A2): pursuit/teams (2-4) and team/{uid} = "team-red"...; then the
+   turn, pos, wedges and mv are keyed by the team id ("unit") and any
+   teammate may roll, move and pick. The reader comes from another team.
+   Final vote: in the hub with every wedge, every opponent writes
+   pursuit/fvote/{uid} {u, k, cat}; most votes wins, a tie goes to whoever
+   is next. pursuit/streak {u, n} (right answers in a row), best {u, n},
+   cset "six" (Classic Six names and questions), wteam (winning team). */
 const PB = window.PursuitBoard || null;
 const PU_STAGES = ["proll", "pmove", "pcard", "pcat"];
 const PU_ROLL_MS = 650;
@@ -985,14 +1006,63 @@ function puPos(pid) {
   return PB.valid(b, at) ? at : b.hub;
 }
 function haveOf(pid) { return (trivia().wedges || {})[pid] || {}; }
-function nameOf(pid) { return showName(room && room.players && room.players[pid] && room.players[pid].name); }
+function puTeamCount() { return typeof puState().teams === "number" ? puState().teams : 0; }
+/* The unit a player plays for: their team id, or themselves. */
+function unitOf(pid) { return puTeamCount() ? (puState().team || {})[pid] || "" : pid; }
+function puUnits() {
+  const rows = playerRows(false).map((row) => ({ pid: row.pid, name: row.name, off: row.off && row.pid !== uid }));
+  return PB.units(rows, puTeamCount(), puState().team || {});
+}
+function isMyTurn(t) { return !!t.turn && (t.turn === uid || unitOf(uid) === t.turn); }
+function nameOf(pid) {
+  const tm = PB && PB.team(pid);
+  if (tm && /^team-/.test(String(pid))) return tm.name;
+  return showName(room && room.players && room.players[pid] && room.players[pid].name);
+}
+/* Next unit to play: skips teams or players who are all offline. */
+function nextUnit(current) {
+  const list = puUnits();
+  if (!list.length) return "";
+  const at = list.findIndex((u) => u.id === current);
+  for (let i = 1; i <= list.length; i += 1) {
+    const u = list[(at + i + list.length) % list.length];
+    if (!u.off) return u.id;
+  }
+  return list[(at + 1 + list.length) % list.length].id;
+}
+/* Everyone who isn't playing for the turn, starting with the next unit
+   (the final-category voters, and the tie-break order). */
+function opponentsOf(turn) {
+  const list = puUnits();
+  const at = list.findIndex((u) => u.id === turn);
+  const out = [];
+  for (let i = 1; i < list.length; i += 1) {
+    const u = list[(at + i + list.length) % list.length];
+    if (u.id === turn) continue;
+    u.members.forEach((m) => { if (!m.off) out.push(m.pid); });
+  }
+  return out;
+}
 function isOffline(pid) {
   const row = room && room.players && room.players[pid];
   return !row || row.on === false;
 }
-/* The card reader (and the picker of your final): the next connected
-   player after the turn. On your own you read your own card. */
+/* The card reader: the next connected player after the turn (with teams,
+   someone on the next team, taking turns within it). On your own you read
+   your own card. */
 function pickReader(turn) {
+  if (puTeamCount()) {
+    const list = puUnits();
+    const at = list.findIndex((u) => u.id === turn);
+    for (let i = 1; i < list.length; i += 1) {
+      const u = list[(at + i + list.length) % list.length];
+      const live = u.members.filter((m) => !m.off);
+      if (u.id !== turn && live.length) return live[(typeof trivia().total === "number" ? trivia().total : 0) % live.length].pid;
+    }
+    const mine = list.find((u) => u.id === turn);
+    const live = mine ? mine.members.filter((m) => !m.off) : [];
+    return live.length ? live[0].pid : uid;
+  }
   const order = playerRows(false);
   const at = order.findIndex((row) => row.pid === turn);
   for (let i = 1; i < order.length; i += 1) {
@@ -1024,8 +1094,41 @@ function puClear() {
     "trivia/pursuit/opts": null,
     "trivia/pursuit/reader": null,
     "trivia/pursuit/picker": null,
-    "trivia/pursuit/fin": null
+    "trivia/pursuit/fin": null,
+    "trivia/pursuit/fvote": null
   };
+}
+
+/* Teams: keep each player's lobby pick, put the rest on the smallest team,
+   then make sure no team is left empty. */
+function assignTeams(order, n) {
+  const list = PB.TEAMS.slice(0, n);
+  const of = {};
+  const size = list.map(() => 0);
+  order.forEach((row) => {
+    const pick = room.players[row.pid] && room.players[row.pid].team;
+    const i = list.findIndex((tm) => tm.key === pick);
+    if (i !== -1) { of[row.pid] = list[i].id; size[i] += 1; }
+  });
+  order.forEach((row) => {
+    if (of[row.pid]) return;
+    let i = 0;
+    size.forEach((c, j) => { if (c < size[i]) i = j; });
+    of[row.pid] = list[i].id;
+    size[i] += 1;
+  });
+  for (let guard = 0; guard < 8; guard += 1) {
+    const empty = size.indexOf(0);
+    if (empty === -1) break;
+    let big = 0;
+    size.forEach((c, j) => { if (c > size[big]) big = j; });
+    if (size[big] < 2) break;
+    const mover = order.slice().reverse().find((row) => of[row.pid] === list[big].id);
+    of[mover.pid] = list[empty].id;
+    size[big] -= 1;
+    size[empty] += 1;
+  }
+  return of;
 }
 
 async function startPursuit() {
@@ -1038,23 +1141,39 @@ async function startPursuit() {
     setError("The board didn't load. Reload this page.");
     return;
   }
+  const six = csetPref === "six" && Array.isArray(window.TRIVIA_SIX);
   const byCat = {};
   CAT_IDS.forEach((id) => { byCat[id] = []; });
-  allPacks().forEach((pack) => {
-    if (pack.mix) return;
-    pack.items.forEach((item) => {
-      const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
-      byCat[cat].push({ q: item.q, a: item.a });
+  if (six) {
+    window.TRIVIA_SIX.forEach((row) => {
+      if (Array.isArray(row) && CAT_IDS.indexOf(row[2]) !== -1) byCat[row[2]].push({ q: cleanText(row[0], 300), a: cleanText(row[1], 200) });
     });
-  });
+  } else {
+    allPacks().forEach((pack) => {
+      if (pack.mix) return;
+      pack.items.forEach((item) => {
+        const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
+        byCat[cat].push({ q: item.q, a: item.a });
+      });
+    });
+  }
   CAT_IDS.forEach((id) => { byCat[id] = shuffled(byCat[id]); });
   await clearSecret();
   saveDeck({ code: code, mode: "pursuit", pack: "Pursuit", byCat: byCat, pos: {}, current: null, items: [] });
   const board = PB.build(lenPref);
-  const live = order.filter((row) => !row.off || row.pid === uid);
-  const pool = live.length ? live : order;
+  const teams = teamsPref >= 2 && order.length >= 2 ? Math.min(teamsPref, order.length) : 0;
+  const teamOf = teams ? assignTeams(order, teams) : {};
+  const units = PB.units(order.map((row) => ({ pid: row.pid, name: row.name, off: row.off && row.pid !== uid })), teams, teamOf);
+  const live = units.filter((u) => !u.off);
+  const pool = live.length ? live : units;
   const pos = {};
-  order.forEach((row) => { pos[row.pid] = board.hub; });
+  units.forEach((u) => { pos[u.id] = board.hub; });
+  const pursuit = { len: board.len, pos: pos };
+  if (teams) {
+    pursuit.teams = teams;
+    pursuit.team = teamOf;
+  }
+  if (six) pursuit.cset = "six";
   const patch = {
     trivia: {
       mode: "pursuit",
@@ -1065,8 +1184,8 @@ async function startPursuit() {
       attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
       open: false,
       pts: 1,
-      turn: pool[randInt(pool.length)].pid,
-      pursuit: { len: board.len, pos: pos }
+      turn: pool[randInt(pool.length)].id,
+      pursuit: pursuit
     }
   };
   order.forEach((row) => { patch["players/" + row.pid + "/score"] = 0; });
@@ -1158,7 +1277,9 @@ async function applyDest(i) {
   } else if (sp.kind === "hub") {
     const fin = PB.hasAll(haveOf(turn));
     patch["trivia/stage"] = "pcat";
-    patch["trivia/pursuit/picker"] = fin ? pickReader(turn) : turn;
+    /* The final: every opponent votes (pursuitAuto tallies). With nobody
+       to vote you pick it yourself. */
+    patch["trivia/pursuit/picker"] = fin && opponentsOf(turn).length ? null : turn;
     patch["trivia/pursuit/fin"] = fin ? true : null;
     patch["trivia/q"] = null;
     patch["trivia/cat"] = null;
@@ -1190,22 +1311,38 @@ async function applyVerdict(ok) {
   const last = { u: turn, ok: !!ok };
   const patch = Object.assign(puClear(), { "trivia/answer": answer ? cleanText(answer, 200) : null });
   secretClear.then(() => remove(ref(db, "secret/" + code + "/pc"))).catch(() => {});
+  const streak = P.streak && P.streak.u === turn && typeof P.streak.n === "number" ? P.streak.n : 0;
+  if (ok) {
+    const n = Math.min(1000, streak + 1);
+    patch["trivia/pursuit/streak"] = { u: turn, n: n };
+    if (!P.best || typeof P.best.n !== "number" || n > P.best.n) patch["trivia/pursuit/best"] = { u: turn, n: n };
+  } else {
+    patch["trivia/pursuit/streak"] = null;
+  }
   if (ok && P.fin) {
     last.win = true;
     patch["trivia/pursuit/last"] = last;
-    patch["trivia/wwin"] = turn;
+    if (/^team-/.test(turn)) patch["trivia/pursuit/wteam"] = turn;
+    else patch["trivia/wwin"] = turn;
     await endGame(patch);
     return;
   }
   if (ok && sp && sp.kind === "hq" && sp.cat === t.cat && have[sp.cat] !== true) {
     patch["trivia/wedges/" + turn + "/" + sp.cat] = true;
-    patch["players/" + turn + "/score"] = PB.countHave(have) + 1;
+    puMembers(turn).forEach((pid) => { patch["players/" + pid + "/score"] = PB.countHave(have) + 1; });
     last.w = sp.cat;
   }
   patch["trivia/stage"] = "proll";
-  patch["trivia/turn"] = ok ? turn : nextTurn(turn);
+  patch["trivia/turn"] = ok ? turn : nextUnit(turn);
   patch["trivia/pursuit/last"] = last;
   await puApply(patch);
+}
+
+/* The players behind a unit (a team's members, or the player). */
+function puMembers(unit) {
+  if (!/^team-/.test(unit)) return room.players && room.players[unit] ? [unit] : [];
+  const of = puState().team || {};
+  return Object.keys(of).filter((pid) => of[pid] === unit && room.players && room.players[pid]);
 }
 
 async function skipPursuitTurn() {
@@ -1213,8 +1350,9 @@ async function skipPursuitTurn() {
   if (!isPursuitStage(t.stage)) return;
   await hostUpdate(Object.assign(puClear(), {
     "trivia/stage": "proll",
-    "trivia/turn": nextTurn(t.turn),
+    "trivia/turn": nextUnit(t.turn),
     "trivia/pursuit/last": t.turn ? { u: t.turn, skip: true } : null,
+    "trivia/pursuit/streak": null,
     "trivia/paused": null
   }));
 }
@@ -1230,8 +1368,8 @@ function pursuitAuto(t, stage) {
     puKey = key;
     fn();
   };
-  const mine = (intent, who) => intent && intent.k === step && (intent.u === who || intent.u === uid);
-  if (t.turn && room.players && !room.players[t.turn]) {
+  const mine = (intent, who) => intent && intent.k === step && (intent.u === who || intent.u === uid || (!!puTeamCount() && unitOf(intent.u) === who));
+  if (t.turn && room.players && !puMembers(t.turn).length) {
     once("gone:" + step, () => { skipPursuitTurn(); });
     return;
   }
@@ -1250,9 +1388,18 @@ function pursuitAuto(t, stage) {
       secretClear.then(() => set(ref(db, "secret/" + want + "/pc"), { [next]: { a: answer, k: step } })).catch(() => {});
       hostUpdate({ "trivia/pursuit/reader": next });
     });
-  } else if (stage === "pcat" && P.fin && P.picker && P.picker !== uid && isOffline(P.picker)) {
-    const next = pickReader(t.turn);
-    if (next !== P.picker) once("picker:" + step + ":" + next, () => { hostUpdate({ "trivia/pursuit/picker": next }); });
+  } else if (stage === "pcat" && P.fin && !P.picker) {
+    /* The final: wait for every connected opponent's vote. If they all
+       drop off, the turn picks it. */
+    const voters = opponentsOf(t.turn);
+    if (!voters.length) {
+      once("picker:" + step, () => { hostUpdate({ "trivia/pursuit/picker": t.turn }); });
+      return;
+    }
+    const votes = P.fvote || {};
+    if (!voters.every((pid) => votes[pid] && votes[pid].k === step)) return;
+    const cat = PB.tally(votes, step, voters);
+    if (cat) once("vote:" + step, () => { applyPick(cat); });
   }
 }
 
@@ -1275,7 +1422,7 @@ async function puIntent(kind, body) {
 }
 function puRoll() {
   const t = trivia();
-  if (puRolling || puSending || t.stage !== "proll" || t.turn !== uid || t.paused) return;
+  if (puRolling || puSending || t.stage !== "proll" || !isMyTurn(t) || t.paused) return;
   const v = randInt(6) + 1;
   const started = Date.now();
   puRolling = { face: 1, timer: 0 };
@@ -1306,17 +1453,20 @@ function puOptLabel(b, o, have) {
 }
 function puMeHtml() {
   if (!(room && room.players && room.players[uid])) return "";
-  const have = haveOf(uid);
+  const me = unitOf(uid);
+  if (!me) return "";
+  const have = haveOf(me);
   const n = PB.countHave(have);
-  return '<div class="t-pu-me">' + PB.pieSvg(have, CATS, "t-pu-pie") + '<p class="t-pu-count">' + n + " of 6 wedges</p></div>";
+  const tm = puTeamCount() ? PB.team(me) : null;
+  return '<div class="t-pu-me">' + PB.pieSvg(have, CATS, "t-pu-pie") + '<p class="t-pu-count">' + (tm ? '<span class="t-pu-team" style="--tc:' + tm.color + '">' + esc(tm.name) + "</span> · " : "") + n + " of 6 wedges</p></div>";
 }
 function puLastLine(t) {
   const last = puState().last;
   if (!last || !last.u) return "";
-  const mine = last.u === uid;
+  const mine = last.u === uid || last.u === unitOf(uid);
   if (last.w) {
     const c = catInfo(last.w);
-    return (mine ? "You earned the " : nameOf(last.u) + " earned the ") + (c ? c.name : "") + " wedge!";
+    return (mine ? (puTeamCount() ? "Your team earned the " : "You earned the ") : nameOf(last.u) + " earned the ") + (c ? c.name : "") + " wedge!";
   }
   if (last.again) return mine ? "Roll-again space!" : nameOf(last.u) + " landed on roll again.";
   if (last.skip) return nameOf(last.u) + "'s turn was skipped.";
@@ -1328,7 +1478,8 @@ function puPanelHtml(t, stage) {
   const P = puState();
   const b = puBoard();
   const turn = t.turn;
-  const mineTurn = turn === uid;
+  const mineTurn = isMyTurn(t);
+  const teamUp = !!puTeamCount();
   const who = nameOf(turn);
   const have = haveOf(turn);
   const kick = (text) => '<p class="t-pu-kicker">' + esc(text) + "</p>";
@@ -1337,9 +1488,12 @@ function puPanelHtml(t, stage) {
   const busyNow = puSending;
   let html = "";
   if (stage === "over") {
-    const champ = t.wwin && room.players && room.players[t.wwin];
-    html = kick("Pursuit · Game over") + title(champ ? (t.wwin === uid ? "You win!" : nameOf(t.wwin) + " wins!") : "Thanks for playing") +
-      sub(champ ? "Every wedge, then the final in the hub." : winnerLine(playerRows(true)));
+    const wteam = P.wteam && PB.team(P.wteam);
+    const champ = wteam || (t.wwin && room.players && room.players[t.wwin]);
+    const won = wteam ? unitOf(uid) === P.wteam : t.wwin === uid;
+    const best = P.best && typeof P.best.n === "number" && P.best.n >= 2 ? "Longest streak: " + nameOf(P.best.u) + ", " + P.best.n + " in a row." : "";
+    html = kick("Pursuit · Game over") + title(champ ? (won ? (wteam ? "Your team wins!" : "You win!") : (wteam ? wteam.name : nameOf(t.wwin)) + " wins!") : "Thanks for playing") +
+      sub(champ ? "Every wedge, then the final in the hub." : winnerLine(playerRows(true))) + sub(best);
     return html + puMeHtml();
   }
   if (t.paused) {
@@ -1349,7 +1503,7 @@ function puPanelHtml(t, stage) {
   if (stage === "proll") {
     const last = puLastLine(t);
     const pending = P.roll && P.roll.k === t.step ? P.roll.v : null;
-    html = kick("Pursuit · " + (mineTurn ? "Your turn" : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "");
+    html = kick("Pursuit · " + (mineTurn ? (teamUp ? "Your team's turn" : "Your turn") : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "");
     if (mineTurn) {
       const face = puRolling ? puRolling.face : pending;
       html += title(PB.hasAll(have) ? "Head for the hub" : "Your roll") +
@@ -1363,7 +1517,7 @@ function puPanelHtml(t, stage) {
     const die = typeof P.die === "number" ? P.die : "";
     if (mineTurn) {
       const chosen = P.dest && P.dest.k === t.step ? P.dest.i : -1;
-      html = kick("Pursuit · Your turn") + title("You rolled") + '<p class="t-pu-die">' + die + "</p>" + sub("Pick where to land") + '<div class="t-pu-opts">';
+      html = kick("Pursuit · " + (teamUp ? "Your team's turn" : "Your turn")) + title(P.dest && P.dest.k === t.step && P.dest.u !== uid ? nameOf(P.dest.u) + " picked" : "You rolled") + '<p class="t-pu-die">' + die + "</p>" + sub("Pick where to land") + '<div class="t-pu-opts">';
       for (let i = 0; i < 3; i += 1) {
         const o = (P.opts || {})[i];
         if (!o) continue;
@@ -1384,7 +1538,7 @@ function puPanelHtml(t, stage) {
     if (reader === uid) {
       const deck = role === "host" ? readDeck() : null;
       const ans = deck && deck.current ? deck.current.a : pcData && pcData.k === t.step ? pcData.a : "";
-      const solo = mineTurn;
+      const solo = mineTurn && !teamUp;
       html = kick(solo ? "Pursuit · Your card" : "Pursuit · You're reading") + band +
         '<p class="t-pu-q">' + esc(t.q || "") + "</p>" +
         '<p class="t-pu-ans' + (ans ? "" : " is-wait") + '">' + (ans ? "Answer: " + esc(ans) : "Getting the answer…") + "</p>" +
@@ -1392,13 +1546,27 @@ function puPanelHtml(t, stage) {
         '<div class="t-pu-judge"><button type="button" class="btn btn-gold" data-pu="right"' + (busyNow || !ans ? " disabled" : "") + '>Right</button>' +
         '<button type="button" class="btn btn-danger" data-pu="wrong"' + (busyNow || !ans ? " disabled" : "") + ">Wrong</button></div>";
     } else if (mineTurn) {
-      html = kick("Pursuit · Your question") + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub("Answer out loud. " + nameOf(reader) + " has the card.");
+      html = kick("Pursuit · " + (teamUp ? "Your team's question" : "Your question")) + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub("Answer out loud. " + nameOf(reader) + " has the card.");
     } else {
       html = kick("Pursuit · " + who + "'s question") + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub(nameOf(reader) + " is reading.");
     }
   } else if (stage === "pcat") {
     const picker = P.picker;
-    if (picker === uid) {
+    if (P.fin && !picker) {
+      const voters = opponentsOf(turn);
+      const votes = P.fvote || {};
+      const done = voters.filter((pid) => votes[pid] && votes[pid].k === t.step).length;
+      const count = done + " of " + voters.length + " voted";
+      const myVote = votes[uid] && votes[uid].k === t.step ? votes[uid].cat : "";
+      if (!mineTurn && room.players && room.players[uid]) {
+        html = kick("Pursuit · " + who + "'s final") + title("Vote on " + who + "'s final category") +
+          sub((myVote ? "Vote in. You can still change it. " : "Right wins them the game. ") + count + ".") +
+          '<div class="t-cats t-pu-cats">' + CATS.map((c) => '<button type="button" class="t-cat' + (myVote === c.id ? " is-picked" : "") + '" data-pu="vote" data-cat="' + c.id + '" style="--c:' + c.color + ";--ci:" + c.ink + '"' + (busyNow ? " disabled" : "") + "><span>" + esc(c.name) + "</span></button>").join("") + "</div>";
+      } else {
+        html = kick("Pursuit · Final") + title(mineTurn ? (teamUp ? "Your team made it to the hub!" : "You made it to the hub!") : who + " made it to the hub!") +
+          sub("The other " + (teamUp ? "teams are" : "players are") + " voting on the final category. " + count + ".");
+      }
+    } else if (picker === uid || (teamUp && unitOf(uid) === picker)) {
       html = kick(P.fin ? "Pursuit · " + who + "'s final" : "Pursuit · Hub") +
         title(P.fin ? "Pick " + who + "'s final category" : "Pick any category") +
         sub(P.fin ? "Right wins them the game. Make it a tough one." : "You're in the hub, so the choice is yours.") +
@@ -1424,9 +1592,10 @@ function onPuClick(event) {
   const act = btn.getAttribute("data-pu");
   const t = trivia();
   if (act === "roll") puRoll();
-  else if (act === "dest" && t.stage === "pmove" && t.turn === uid) puIntent("dest", { i: Number(btn.getAttribute("data-i")) });
+  else if (act === "dest" && t.stage === "pmove" && isMyTurn(t)) puIntent("dest", { i: Number(btn.getAttribute("data-i")) });
   else if ((act === "right" || act === "wrong") && t.stage === "pcard" && puState().reader === uid) puIntent("verdict", { ok: act === "right" });
-  else if (act === "pick" && t.stage === "pcat" && puState().picker === uid) puIntent("pick", { cat: btn.getAttribute("data-cat") });
+  else if (act === "pick" && t.stage === "pcat" && (puState().picker === uid || (!!puTeamCount() && unitOf(uid) === puState().picker))) puIntent("pick", { cat: btn.getAttribute("data-cat") });
+  else if (act === "vote" && t.stage === "pcat" && puState().fin && !isMyTurn(t)) puIntent("fvote/" + uid, { cat: btn.getAttribute("data-cat") });
 }
 function renderHostPursuit(t, stage) {
   els.play.classList.add("is-pu");
@@ -1998,8 +2167,16 @@ async function endGame(extra) {
 
 async function backToLobby() {
   await hostUpdate({
-    trivia: Object.assign({ mode: effMode(), stage: "lobby", n: 0, attempt: (trivia().attempt || 0) + 1, open: false, pts: ptsPref, pack: lobbyPackTitle() }, mixOn() ? { mix: true } : {})
+    trivia: Object.assign({ mode: effMode(), stage: "lobby", n: 0, attempt: (trivia().attempt || 0) + 1, open: false, pts: ptsPref, pack: lobbyPackTitle() }, mixOn() ? { mix: true } : {}, lobbyPursuit() ? { pursuit: lobbyPursuit() } : {})
   });
+}
+/* What the lobby shows for Pursuit: teams and the category set. */
+function lobbyPursuit() {
+  if (effMode() !== "pursuit" || (!teamsPref && !csetPref)) return null;
+  const out = {};
+  if (teamsPref) out.teams = teamsPref;
+  if (csetPref) out.cset = csetPref;
+  return out;
 }
 
 async function timerGo() {
@@ -2223,6 +2400,12 @@ function renderSetupControls() {
   els.plen.querySelectorAll("button").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.getAttribute("data-plen") === lenPref));
   });
+  els.pteams.querySelectorAll("button").forEach((btn) => {
+    btn.setAttribute("aria-checked", String(Number(btn.getAttribute("data-pteams")) === teamsPref));
+  });
+  els.pcset.querySelectorAll("button").forEach((btn) => {
+    btn.setAttribute("aria-checked", String(btn.getAttribute("data-pcset") === csetPref));
+  });
   els["buzz-opts"].hidden = classicPref || pursuit;
   els["pts-opt"].hidden = modePref === "answer" || party;
   els["pack-label"].hidden = party;
@@ -2309,7 +2492,8 @@ function renderHost() {
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
     els.final.hidden = stage !== "over";
     if (stage === "over") {
-      const champ = t.wwin && room.players && room.players[t.wwin] ? { name: showName(room.players[t.wwin].name) } : null;
+      const wteam = t.mode === "pursuit" && PB && t.pursuit && PB.team(t.pursuit.wteam);
+      const champ = wteam ? { name: wteam.name } : t.wwin && room.players && room.players[t.wwin] ? { name: showName(room.players[t.wwin].name) } : null;
       const win = t.mode === "wedges" ? wedgeWinner() : champ;
       setText(els["final-winner"], win ? win.name + " wins" : winnerLine(playerRows(true)));
     }
@@ -2320,7 +2504,7 @@ function renderHost() {
     setText(els.start, stage === "over" ? "Play again" : "Start game");
     setText(els["settings-summary"], settingsSummary());
     paintCvote("h", t, stage);
-    return;
+      return;
   }
   els.setup.hidden = true;
   els.custom.hidden = true;
@@ -2434,7 +2618,12 @@ function primaryButtons(judging) {
 /* Players in the lobby: names only (everyone is on 0). */
 function lobbyHtml(rows) {
   if (!rows.length) return '<li class="score"><span class="who">Waiting for players.</span></li>';
-  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + esc(row.name) +
+  const teams = lobbyTeams(trivia());
+  const dot = (row) => {
+    const tm = teams.length && room.players[row.pid] ? teams.find((x) => x.key === room.players[row.pid].team) : null;
+    return tm ? '<span class="t-tdot" style="--tc:' + tm.color + '" aria-label="' + esc(tm.name) + '"></span>' : "";
+  };
+  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + dot(row) + esc(row.name) +
     (room && row.pid === room.hostId ? ' <small class="t-host-tag">host</small>' : "") + "</span></li>").join("");
 }
 
@@ -2767,8 +2956,14 @@ function renderPlayer() {
 }
 
 function render() {
+  /* Classic Six renames and recolours the six categories for this game. */
+  if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(trivia().mode === "pursuit" && puState().cset === "six" ? "six" : "");
   if (role === "host") renderHost();
   else if (role === "player") renderPlayer();
+  if (room) {
+    paintTeam("h", trivia(), role === "host" ? trivia().stage || "lobby" : "");
+    paintTeam("p", trivia(), role === "player" ? trivia().stage || "lobby" : "");
+  }
   const inRoom = !!(room && room.players && room.players[uid]);
   els["p-reacts"].hidden = !(role === "player" && inRoom);
   els["h-reacts"].hidden = !(role === "host" && inRoom);
@@ -3773,6 +3968,43 @@ function paintCvote(prefix, t, stage) {
   }
 }
 
+/* Pursuit teams: in the lobby everyone taps a team (or leaves it to the
+   host, who fills the teams evenly at the start). */
+function lobbyTeams(t) {
+  const n = t.mode === "pursuit" && t.pursuit && [2, 3, 4].indexOf(t.pursuit.teams) !== -1 ? t.pursuit.teams : 0;
+  return n && PB ? PB.TEAMS.slice(0, n) : [];
+}
+function paintTeam(prefix, t, stage) {
+  const box = els[prefix + "-team"];
+  const list = stage === "lobby" ? lobbyTeams(t) : [];
+  const on = list.length > 0 && !!(room && room.players && room.players[uid]);
+  box.hidden = !on;
+  if (!on) return;
+  const mine = room.players[uid].team || "";
+  const count = {};
+  Object.keys(room.players).forEach((pid) => { const k = room.players[pid].team; count[k] = (count[k] || 0) + 1; });
+  const html = '<p class="t-cvote-head">Your team <small>' + (list.some((tm) => tm.key === mine) ? "tap another to switch" : "or the host fills them in") + "</small></p>" +
+    '<div class="t-team-list">' + list.map((tm) => {
+      const me = tm.key === mine;
+      return '<button type="button" class="t-teambtn' + (me ? " is-picked" : "") + '" data-team="' + tm.key + '" aria-pressed="' + me + '" style="--tc:' + tm.color + '">' +
+        "<span>" + esc(tm.short) + "</span><small>" + (count[tm.key] || 0) + "</small></button>";
+    }).join("") + "</div>";
+  if (box.getAttribute("data-html") !== html) {
+    box.innerHTML = html;
+    box.setAttribute("data-html", html);
+  }
+}
+async function pickTeam(key) {
+  syncUid();
+  const list = lobbyTeams(trivia());
+  if ((trivia().stage || "lobby") !== "lobby" || !list.some((tm) => tm.key === key)) return;
+  try {
+    await set(ref(db, roomPath("players/" + uid + "/team")), key);
+  } catch (e) {
+    setError("Couldn't save your team.");
+  }
+}
+
 async function toggleCvote(cat) {
   const t = trivia();
   syncUid();
@@ -3821,6 +4053,29 @@ function bind() {
     savePrefs();
     renderSetupControls();
     lobbySync();
+  });
+  els.pteams.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-pteams]");
+    if (!btn) return;
+    const n = Number(btn.getAttribute("data-pteams"));
+    teamsPref = [2, 3, 4].indexOf(n) !== -1 ? n : 0;
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  els.pcset.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-pcset]");
+    if (!btn) return;
+    csetPref = btn.getAttribute("data-pcset") === "six" ? "six" : "";
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  ["h", "p"].forEach((prefix) => {
+    els[prefix + "-team"].addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-team]");
+      if (btn && !btn.disabled) pickTeam(btn.getAttribute("data-team"));
+    });
   });
   els["h-pu"].addEventListener("click", onPuClick);
   els["p-pu"].addEventListener("click", onPuClick);

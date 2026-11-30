@@ -204,6 +204,57 @@
     return n;
   }
 
+
+  /* Teams (Pursuit): up to 4, sharing one token and one pie. key is what a
+     player writes to players/{uid}/team in the lobby; id is the turn/unit id.
+     av is the matching avatar colour index (categories.js TRIVIA_AVATARS). */
+  var TEAMS = [
+    { id: "team-red", key: "red", name: "Red team", short: "Red", color: "#ff6b6b", av: 0 },
+    { id: "team-blue", key: "blue", name: "Blue team", short: "Blue", color: "#4dabf7", av: 5 },
+    { id: "team-green", key: "green", name: "Green team", short: "Green", color: "#69db7c", av: 3 },
+    { id: "team-gold", key: "gold", name: "Gold team", short: "Gold", color: "#ffd43b", av: 2 }
+  ];
+  function team(id) {
+    for (var i = 0; i < TEAMS.length; i++) if (TEAMS[i].id === id || TEAMS[i].key === id) return TEAMS[i];
+    return null;
+  }
+  /* The units that take turns: teams with members (n = team count) or the
+     players themselves. rows: [{pid, name, off}] in seat order; teamOf:
+     {pid: team id}. */
+  function units(rows, n, teamOf) {
+    var out = [];
+    if (!n) {
+      for (var i = 0; i < rows.length; i++) out.push({ id: rows[i].pid, name: rows[i].name, team: null, members: [rows[i]], off: !!rows[i].off });
+      return out;
+    }
+    for (var t = 0; t < Math.min(n, TEAMS.length); t++) {
+      var members = [];
+      for (var j = 0; j < rows.length; j++) if (teamOf && teamOf[rows[j].pid] === TEAMS[t].id) members.push(rows[j]);
+      if (!members.length) continue;
+      var off = true;
+      for (var m = 0; m < members.length; m++) if (!members[m].off) off = false;
+      out.push({ id: TEAMS[t].id, name: TEAMS[t].name, team: TEAMS[t], members: members, off: off });
+    }
+    return out;
+  }
+  /* Final-category vote: the most votes wins; a tie goes to whoever is
+     next in order (order = voter pids, starting with the next player). */
+  function tally(votes, k, order) {
+    var count = {};
+    var best = 0;
+    for (var i = 0; i < order.length; i++) {
+      var v = votes && votes[order[i]];
+      if (!v || v.k !== k || CAT_IDS.indexOf(v.cat) === -1) continue;
+      count[v.cat] = (count[v.cat] || 0) + 1;
+      if (count[v.cat] > best) best = count[v.cat];
+    }
+    for (var o = 0; o < order.length; o++) {
+      var w = votes && votes[order[o]];
+      if (w && w.k === k && count[w.cat] === best) return w.cat;
+    }
+    return "";
+  }
+
   var api = {
     CAT_IDS: CAT_IDS,
     LENS: ["quick", "classic"],
@@ -216,7 +267,11 @@
     countHave: countHave,
     layout: layout,
     pieSvg: pieSvg,
-    valid: valid
+    valid: valid,
+    TEAMS: TEAMS,
+    team: team,
+    units: units,
+    tally: tally
   };
   root.PursuitBoard = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

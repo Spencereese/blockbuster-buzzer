@@ -20,6 +20,8 @@
   var toastKey = "";
   var toastTimer = 0;
   var hlKey = "";
+  var flyKey = "";
+  var hubKey = "";
 
   function $(id) { return document.getElementById(id); }
   function catInfo(id) {
@@ -47,7 +49,7 @@
 
   /* Draw the board once per length; later renders only move tokens and
      highlights. */
-  function buildBoard(svg, board) {
+  function buildBoard(svg, board, key) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     pts = PB.layout(board, SIZE);
     tokenEls = {};
@@ -90,7 +92,7 @@
     layers.hl = el("g", { "class": "pu-hl" }, svg);
     layers.tokens = el("g", { "class": "pu-tokens" }, svg);
     layers.r = r;
-    built = board.len;
+    built = key;
     hlKey = "";
   }
 
@@ -113,9 +115,10 @@
 
   function hop(board, pid, path, done) {
     var i = 0;
+    var key = built;
     moving[pid] = true;
     function next() {
-      if (built !== board.len || !tokenEls[pid]) { moving[pid] = false; return; }
+      if (built !== key || !tokenEls[pid]) { moving[pid] = false; return; }
       if (i >= path.length) { moving[pid] = false; done(); return; }
       var p = pts[path[i]];
       if (p) placeToken(pid, p.x, p.y);
@@ -220,10 +223,50 @@
   function piesHtml(ctx, rows, trivia, turn) {
     return rows.map(function (row) {
       var have = (trivia.wedges || {})[row.pid] || {};
-      return '<li class="tv-pu-player' + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : "") + '">' +
-        ctx.avatarHtml(row, "tv-pu-av") + '<span class="tv-pu-name">' + ctx.esc(row.name) + "</span>" +
+      var who = row.members ? row.members.map(function (m) { return m.name; }).join(", ") : "";
+      return '<li class="tv-pu-player' + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : "") + (row.members ? " is-team" : "") + '" data-u="' + ctx.esc(row.pid) + '"' +
+        (row.members ? ' style="border-left-color:' + row.color + '"' : "") + ">" +
+        ctx.avatarHtml(row, "tv-pu-av") + '<span class="tv-pu-name">' + ctx.esc(row.name) +
+        (who ? '<span class="tv-pu-members">' + ctx.esc(who) + "</span>" : "") + "</span>" +
         PB.pieSvg(have, CATS, "tv-pu-pie") + "</li>";
     }).join("");
+  }
+
+  /* A wedge just won: a coloured wedge flies from its HQ on the board to
+     the winner's pie, which then pops. Old TVs get left/top transitions
+     (prefixed); without a pie on screen the pop is skipped. */
+  function flyWedge(board, spId, unit, color) {
+    var svg = $("tv-pu-svg");
+    var pies = $("tv-pu-pies");
+    var li = null;
+    if (pies) for (var i = 0; i < pies.children.length; i++) if (pies.children[i].getAttribute("data-u") === unit) li = pies.children[i];
+    var p = pts[spId];
+    if (!svg || !li || !p) return;
+    var box = svg.getBoundingClientRect();
+    var to = li.getBoundingClientRect();
+    var scale = Math.min(box.width, box.height) / SIZE;
+    var ox = box.left + (box.width - SIZE * scale) / 2;
+    var oy = box.top + (box.height - SIZE * scale) / 2;
+    var w = document.createElement("div");
+    w.className = "tv-pu-fly";
+    w.style.background = color;
+    w.style.left = Math.round(ox + p.x * scale - 22) + "px";
+    w.style.top = Math.round(oy + p.y * scale - 22) + "px";
+    document.body.appendChild(w);
+    setTimeout(function () {
+      w.style.left = Math.round(to.right - 60) + "px";
+      w.style.top = Math.round(to.top + to.height / 2 - 22) + "px";
+      w.className = "tv-pu-fly is-going";
+    }, 40);
+    setTimeout(function () {
+      if (w.parentNode) w.parentNode.removeChild(w);
+      var now = null;
+      var list = $("tv-pu-pies");
+      if (list) for (var j = 0; j < list.children.length; j++) if (list.children[j].getAttribute("data-u") === unit) now = list.children[j];
+      if (!now) return;
+      now.className += " is-pop";
+      setTimeout(function () { now.className = now.className.replace(/ is-pop/g, ""); }, 700);
+    }, 1100);
   }
 
   function toast(text, color, key) {
@@ -251,21 +294,29 @@
     var board = PB.build(P.len);
     var svg = $("tv-pu-svg");
     ctx.screen("tv-pursuit");
-    if (built !== board.len || !svg.firstChild) buildBoard(svg, board);
+    /* Classic Six recolours the spaces, so the board is rebuilt for it. */
+    var key = board.len + ":" + (P.cset === "six" ? "six" : "");
+    if (built !== key || !svg.firstChild) buildBoard(svg, board, key);
     var players = ctx.playerRows(room.players).map(function (row) {
       return { pid: row.pid, name: row.name, off: row.off, av: row.av, joined: row.joined, color: ctx.avatarColor(row) };
     });
     players.sort(function (a, b) { return (a.joined - b.joined) || (a.pid < b.pid ? -1 : 1); });
+    /* Teams share one token and one pie: the units are the teams. */
+    var teamN = [2, 3, 4].indexOf(P.teams) !== -1 ? P.teams : 0;
+    var units = !teamN ? players : PB.units(players, teamN, P.team || {}).map(function (u, ui) {
+      return { pid: u.id, name: u.team.name, off: u.off, av: u.team.av, joined: ui, color: u.team.color, members: u.members };
+    });
+    var everyone = units.concat(players);
     var turn = trivia.turn;
-    var who = nameOf(players, turn);
+    var who = nameOf(everyone, turn);
     var have = (trivia.wedges || {})[turn] || {};
     var full = PB.hasAll(have);
-    paintTokens(board, players, P, turn, players);
+    paintTokens(board, units, P, turn, units);
     paintHighlights(board, P, stage);
     var hub = $("pu-hub");
     if (hub) hub.setAttribute("class", (full && (stage === "proll" || stage === "pmove")) || P.fin ? "pu-hub is-hot" : "pu-hub");
 
-    var kicker = "Pursuit \u00b7 " + (board.len === "quick" ? "Quick board" : "Classic board");
+    var kicker = "Pursuit \u00b7 " + (board.len === "quick" ? "Quick board" : "Classic board") + (teamN ? " \u00b7 " + teamN + " teams" : "") + (P.cset === "six" ? " \u00b7 Classic Six" : "");
     var title = "";
     var sub = "";
     var die = null;
@@ -282,13 +333,24 @@
         card = true;
         answer = trivia.answer || "";
         cardNote = last.ok ? "Right!" : "Not quite";
-        if (!last.ok) sub = nameOf(players, last.u) + " missed. " + who + " rolls next.";
+        if (!last.ok) sub = nameOf(everyone, last.u) + " missed. " + who + " rolls next.";
         else sub = "Right! " + who + " keeps rolling.";
       }
-      if (last && last.skip) sub = nameOf(players, last.u) + "'s turn was skipped. " + sub;
+      if (last && last.skip) sub = nameOf(everyone, last.u) + "'s turn was skipped. " + sub;
       if (last && last.w) {
         var wc = catInfo(last.w);
-        toast(nameOf(players, last.u) + " earns the " + (wc ? wc.name : "") + " wedge!", wc ? wc.color : null, "w:" + trivia.step);
+        toast(nameOf(everyone, last.u) + " earns the " + (wc ? wc.name : "") + " wedge!", wc ? wc.color : null, "w:" + trivia.step);
+        if (flyKey !== "w:" + trivia.step) {
+          var flyFirst = flyKey === "";
+          flyKey = "w:" + trivia.step;
+          /* Not on a fresh page load: only when it just happened. */
+          if (!flyFirst) {
+            var flyU = last.u;
+            var flySp = P.sp;
+            var flyC = wc ? wc.color : "#f5c518";
+            setTimeout(function () { flyWedge(board, flySp, flyU, flyC); }, 60);
+          }
+        }
       }
     } else if (stage === "pmove") {
       title = who + " rolled";
@@ -298,7 +360,7 @@
       sub = labels.length ? "Choose on your phone: " + labels.join(", ") : "Choosing where to land";
     } else if (stage === "pcard") {
       title = P.fin ? "Final question for " + who + "!" : who + "'s question";
-      var readerName = nameOf(players, P.reader);
+      var readerName = nameOf(everyone, P.reader);
       sub = P.reader && P.reader !== turn ? readerName + " reads the card" : "Answer out loud";
       card = true;
       var sp = board.spaces[P.sp];
@@ -306,8 +368,32 @@
       if (P.fin) cardNote = "Right wins the game";
     } else if (stage === "pcat") {
       title = P.fin ? who + " made it to the hub!" : who + " is in the hub";
-      sub = P.fin ? nameOf(players, P.picker) + " picks the final category" : who + " picks any category";
+      sub = P.fin ? nameOf(everyone, P.picker) + " picks the final category" : who + " picks any category";
+      if (P.fin && !P.picker) {
+        /* Everyone else votes on the final category. */
+        var voters = 0;
+        var voted = 0;
+        units.forEach(function (u) {
+          if (u.pid === turn) return;
+          (u.members || [u]).forEach(function (m) {
+            if (m.off) return;
+            voters += 1;
+            var v = P.fvote && P.fvote[m.pid];
+            if (v && v.k === trivia.step) voted += 1;
+          });
+        });
+        sub = "Everyone else votes on the final category · " + voted + " of " + voters + " voted";
+      }
+      if (P.fin && hubKey !== "hub:" + trivia.step) {
+        hubKey = "hub:" + trivia.step;
+        toast("Into the hub! One question from winning", "#f5c518", "hub:" + trivia.step);
+      }
     }
+    if (flyKey === "") flyKey = "seen";
+    var streak = P.streak && typeof P.streak.n === "number" && P.streak.n >= 3 && P.streak.u === turn ? P.streak.n : 0;
+    var streakEl = $("tv-pu-streak");
+    show(streakEl, !!streak && !trivia.paused);
+    if (streak) setText(streakEl, streak + " in a row");
     if (trivia.paused) sub = "Paused";
     setText($("tv-pu-kicker"), kicker);
     setText($("tv-pu-title"), title);
@@ -330,9 +416,9 @@
       setText(aEl, answer ? "Answer: " + answer : "");
     }
     var pies = $("tv-pu-pies");
-    var html = piesHtml(ctx, players, trivia, turn);
+    var html = piesHtml(ctx, units, trivia, turn);
     if (pies.__html !== html) { pies.innerHTML = html; pies.__html = html; }
-    setClass(pies, "tv-pu-pies" + (players.length > 5 ? " has-many" : ""));
+    setClass(pies, "tv-pu-pies" + (units.length > 5 ? " has-many" : ""));
   }
 
   window.PursuitTV = { render: render };
