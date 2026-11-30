@@ -452,6 +452,10 @@ async function joinRoom(value, name, wantHost) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
+  if (data.game === "blockbuster") {
+    location.replace(new URL("../blockbuster/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
+    return true;
+  }
   if (data.game !== "trivia") {
     location.replace(new URL("../room/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;

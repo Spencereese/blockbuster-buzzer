@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TV Trivia · Game Night</title>
+<title>Game Night</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17141f">
 <meta name="color-scheme" content="dark">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="stylesheet" href="companions/trivia/tv.css">
+<link rel="stylesheet" href="companions/blockbuster/tv.css">
 </head>
 <!-- TV view for TV Trivia. Built for Samsung Tizen browsers (Chromium 56+):
      ES5 script, Firebase 8 namespaced SDK (ES5), no CSS grid/gap/clamp,
@@ -17,7 +18,7 @@
 <div class="tv-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="tv-safe">
   <header class="tv-head">
-    <p class="tv-brand">Game Night <span>TV Trivia</span></p>
+    <p class="tv-brand">Game Night <span id="tv-brand-game">TV Trivia</span></p>
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
@@ -49,6 +50,12 @@
       <ul class="tv-chips" id="tv-chips"></ul>
       <p class="tv-pack" id="tv-pack"></p>
       <ul class="tv-cvote" id="tv-cvote" aria-label="Category picks" hidden></ul>
+      <div class="tv-games" id="tv-games">
+        <p class="tv-kicker">Game</p>
+        <button type="button" class="tv-btn tv-focus tv-game-pick is-on" id="tv-pick-trivia">TV Trivia</button>
+        <button type="button" class="tv-btn tv-focus tv-game-pick" id="tv-pick-bb">Blockbuster</button>
+      </div>
+      <div id="tv-teams" hidden></div>
       <div class="tv-start-row">
         <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start game</button>
         <p class="tv-start-note" id="tv-start-note"></p>
@@ -107,15 +114,38 @@
     <ol class="tv-scores tv-final" id="tv-final"></ol>
     <button type="button" class="tv-btn tv-gold tv-focus tv-again" id="tv-again">Play again</button>
   </section>
+
+  <section class="tv-panel tv-bb" id="tv-bb" hidden>
+    <div class="tv-bb-main">
+      <div class="tv-top">
+        <p class="tv-meta" id="bb-meta"></p>
+        <div class="tv-clock" id="bb-clock" hidden>
+          <svg class="tv-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="tv-ring-bg" cx="60" cy="60" r="52"></circle><circle class="tv-ring-fg" id="bb-ring-fg" cx="60" cy="60" r="52"></circle></svg>
+          <span class="tv-clock-num" id="bb-clock-num"></span>
+        </div>
+      </div>
+      <p class="tv-catband" id="bb-catband" hidden></p>
+      <p class="tv-question" id="bb-question"></p>
+      <div class="bb-lot" id="bb-lot" hidden></div>
+      <p class="tv-paused" id="bb-paused" hidden>Paused</p>
+    </div>
+    <aside class="tv-side" id="bb-side">
+      <p class="tv-kicker">Tickets</p>
+      <div id="bb-racks"></div>
+      <p class="tv-join-small" id="bb-join-small"></p>
+    </aside>
+  </section>
 </div>
 <div class="tv-confetti" id="tv-confetti" aria-hidden="true"></div>
 <div class="tv-react-layer" id="tv-react-layer" aria-hidden="true"></div>
-<noscript><p style="padding:5vh 5vw">TV Trivia needs JavaScript.</p></noscript>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script src="companions/trivia/qrcode.min.js"></script>
 <script src="companions/trivia/categories.js"></script>
+<script src="companions/blockbuster/pack.js"></script>
+<script src="companions/blockbuster/tv.js"></script>
 <script src="companions/trivia/tv.js"></script>
 </body>
 </html>
