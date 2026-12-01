@@ -26,26 +26,38 @@
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
-  /* Home game list: one row per game tile, with tags for sorting or
-     grouping. The home layout is not final (Spencer is picking how games
-     are organized), so the order and grouping come only from this list and
-     layoutGames() below. Swap the layout there; leave the tiles alone.
-     Tags (rough, for layout options):
-       players: [min, max]
-       occasion: "party" | "family" | "couples"
-       play: "phone" (phones only), "tv" (TV screen), "board" (real board/cards)
-     Last played is kept on this phone in localStorage "gn-last-played"
-     ({ id: ms }). A game played with real cards keeps that helper behind
-     the tile's small alt link (registry alt { label, href }); the helper's
-     own card has menu: false. */
-  var HOME_GAMES = [
-    { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], play: ["phone", "tv"] },
-    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], play: ["board", "phone", "tv"] },
-    { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], play: ["board", "phone", "tv"] },
-    { id: "words", players: [4, 12], occasion: ["party"], play: ["board", "phone", "tv"] },
-    { id: "halls", players: [1, 6], occasion: ["family", "couples"], play: ["phone", "tv"] },
-    { id: "sneak", players: [3, 10], occasion: ["party"], play: ["phone"] }
+  /* Home: tabs by how you play tonight. Each tab lists only the games
+     that play that way, and each tile opens straight into that way of
+     playing, so nothing asks twice. One row per game; add a game here
+     and give it a `ways` entry per tab it supports.
+       board: real board / real cards (helper or basics buzzer)
+       phone: phones only, no TV and no board
+       tv:    host on this phone with "Show on TV" already open (?tv=1)
+     players / occasion are tags for later filters. Last tab is kept in
+     localStorage "gn-home-tab"; last played per game in "gn-last-played". */
+  var TABS = [
+    { id: "board", label: "Got the board", sub: "Real cards", note: "Tap a game for its buzzer, score pad or key card." },
+    { id: "phone", label: "Phones only", sub: "No board", note: "Pass one phone around. No TV needed." },
+    { id: "tv", label: "On the TV", sub: "Big screen", note: "Tap a game, then type the code the TV shows." }
   ];
+  var HOME_GAMES = [
+    { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], ways: {
+      tv: { href: "companions/trivia/index.html?tv=1", blurb: "Pursuit, buzzer race and more." } } },
+    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], ways: {
+      board: { href: "companions/buzzer/index.html?host=1", blurb: "Buzzer and 15-second timer." },
+      tv: { href: "companions/buzzer/index.html?host=1&tv=1", blurb: "No board. The app runs it." } } },
+    { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], ways: {
+      board: { href: "companions/take5/index.html", blurb: "Score pad." },
+      tv: { href: "companions/take5tv/index.html?tv=1", blurb: "No cards needed." } } },
+    { id: "words", players: [4, 12], occasion: ["party"], ways: {
+      board: { href: "companions/codenames/index.html", blurb: "Key card for Codenames." },
+      tv: { href: "companions/words/index.html?tv=1", blurb: "Team word clues." } } },
+    { id: "halls", players: [1, 6], occasion: ["family", "couples"], ways: {
+      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } },
+    { id: "sneak", players: [3, 10], occasion: ["party"], ways: {
+      phone: { href: "companions/sneak/index.html", blurb: "Pitch a movie, sneak in a word." } } }
+  ];
+  var TAB_KEY = "gn-home-tab";
 
   function lastPlayed() {
     try { return JSON.parse(localStorage.getItem("gn-last-played") || "{}") || {}; } catch (e) { return {}; }
@@ -59,11 +71,11 @@
     } catch (e) {}
   }
 
-  /* Returns [{ label, games: [entry] }]. Today: one unlabeled group in list
-     order. Other layouts (by occasion, players, play, recent) only change
-     this function. */
-  function layoutGames(entries) {
-    return [{ label: "", games: entries }];
+  function savedTab() {
+    var tab = "";
+    try { tab = localStorage.getItem(TAB_KEY) || ""; } catch (e) {}
+    for (var i = 0; i < TABS.length; i++) if (TABS[i].id === tab) return tab;
+    return "board";
   }
 
   function style(game) {
@@ -71,16 +83,13 @@
     return css ? ' style="' + css + '"' : "";
   }
 
-  function tileHtml(game) {
+  function tileHtml(game, way, tab) {
     var mark = icons[game.icon] || esc(game.mark || game.title.slice(0, 2));
-    var alt = game.alt && game.alt.href
-      ? '<a class="tile-alt" href="' + esc(game.alt.href) + '">' + esc(game.alt.label) + "</a>"
-      : "";
-    return '<div class="card-row tile" data-companion="' + esc(game.id) + '"' + style(game) + ">" +
-      '<a class="card" href="' + esc(game.href) + '">' +
+    return '<div class="card-row tile" data-companion="' + esc(game.id) + '" data-way="' + esc(tab) + '"' + style(game) + ">" +
+      '<a class="card" href="' + esc(way.href) + '">' +
       '<span class="mark" aria-hidden="true">' + mark + "</span>" +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
-      '<span class="card-blurb">' + esc(game.blurb) + "</span></span></a>" + alt + "</div>";
+      '<span class="card-blurb">' + esc(way.blurb || game.blurb) + "</span></span></a></div>";
   }
 
   function chipHtml(game) {
@@ -94,35 +103,71 @@
     });
   }
 
-  function fill(el, html) {
-    if (!el) return;
-    el.innerHTML = html;
-    var heading = el.previousElementSibling;
-    el.hidden = !html;
-    if (heading && heading.classList && heading.classList.contains("section-label")) heading.hidden = !html;
-  }
-
   var byId = {};
   onMenu("game").forEach(function (game) { byId[game.id] = game; });
-  var seen = lastPlayed();
-  var entries = HOME_GAMES.filter(function (row) { return byId[row.id]; }).map(function (row) {
-    return { game: byId[row.id], players: row.players, occasion: row.occasion, play: row.play, last: seen[row.id] || 0 };
-  });
-  /* A new game in the registry but not in HOME_GAMES still shows, last. */
-  onMenu("game").forEach(function (game) {
-    for (var i = 0; i < entries.length; i++) if (entries[i].game === game) return;
-    entries.push({ game: game, players: [], occasion: [], play: [], last: seen[game.id] || 0 });
-  });
-  fill(gameList, layoutGames(entries).map(function (group) {
-    return (group.label ? '<h3 class="tile-group">' + esc(group.label) + "</h3>" : "") +
-      group.games.map(function (e) { return tileHtml(e.game); }).join("");
-  }).join(""));
+  var tabsEl = document.getElementById("home-tabs");
+  var noteEl = document.getElementById("home-tab-note");
+  var helpers = onMenu("companion").map(chipHtml).join("");
+
+  function showTab(tab) {
+    if (tabsEl) {
+      var buttons = tabsEl.querySelectorAll("[data-tab]");
+      for (var i = 0; i < buttons.length; i++) {
+        var on = buttons[i].getAttribute("data-tab") === tab;
+        buttons[i].setAttribute("aria-selected", on ? "true" : "false");
+        buttons[i].tabIndex = on ? 0 : -1;
+      }
+    }
+    var info = TABS.filter(function (t) { return t.id === tab; })[0] || TABS[0];
+    if (noteEl) noteEl.textContent = info.note;
+    if (gameList) {
+      gameList.innerHTML = HOME_GAMES.filter(function (row) { return byId[row.id] && row.ways[tab]; }).map(function (row) {
+        return tileHtml(byId[row.id], row.ways[tab], tab);
+      }).join("");
+      gameList.setAttribute("aria-labelledby", "home-tab-" + tab);
+    }
+    if (list) {
+      var showHelpers = tab === "board" && !!helpers;
+      list.innerHTML = showHelpers ? helpers : "";
+      list.hidden = !showHelpers;
+      var heading = list.previousElementSibling;
+      if (heading && heading.classList.contains("section-label")) heading.hidden = !showHelpers;
+    }
+  }
+
+  if (tabsEl) {
+    tabsEl.innerHTML = TABS.map(function (t) {
+      return '<button type="button" role="tab" class="home-tab" id="home-tab-' + t.id + '" data-tab="' + t.id + '" aria-controls="game-list">' +
+        "<b>" + esc(t.label) + "</b><span>" + esc(t.sub) + "</span></button>";
+    }).join("");
+    tabsEl.addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-tab]") : null;
+      if (!btn) return;
+      var tab = btn.getAttribute("data-tab");
+      try { localStorage.setItem(TAB_KEY, tab); } catch (e) {}
+      showTab(tab);
+    });
+    tabsEl.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      var ids = TABS.map(function (t) { return t.id; });
+      var at = ids.indexOf(savedTabNow());
+      var next = ids[(at + (event.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
+      try { localStorage.setItem(TAB_KEY, next); } catch (e) {}
+      showTab(next);
+      var el = document.getElementById("home-tab-" + next);
+      if (el) el.focus();
+    });
+  }
+  function savedTabNow() {
+    var sel = tabsEl && tabsEl.querySelector('[aria-selected="true"]');
+    return sel ? sel.getAttribute("data-tab") : savedTab();
+  }
+  showTab(savedTab());
   if (gameList) gameList.addEventListener("click", function (event) {
     var tile = event.target.closest ? event.target.closest(".tile") : null;
     if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));
   });
-  window.HubHome = { games: HOME_GAMES, layoutGames: layoutGames, lastPlayed: lastPlayed };
-  fill(list, onMenu("companion").map(chipHtml).join(""));
+  window.HubHome = { tabs: TABS, games: HOME_GAMES, show: showTab, lastPlayed: lastPlayed };
 
   var joinForm = document.getElementById("home-join");
   var joinCode = document.getElementById("home-join-code");

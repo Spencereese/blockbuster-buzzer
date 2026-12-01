@@ -36,9 +36,11 @@
       <p class="error" id="home-join-error" role="alert"></p>
       <button class="btn btn-gold" type="submit">Join</button>
     </form>
-    <h2 class="section-label">Host a game</h2>
-    <div id="game-list" class="tile-grid"></div>
-    <h2 class="section-label">Board game helpers</h2>
+    <h2 class="section-label" id="home-tabs-label">How are you playing tonight?</h2>
+    <div class="home-tabs" id="home-tabs" role="tablist" aria-labelledby="home-tabs-label"></div>
+    <p class="tab-note" id="home-tab-note"></p>
+    <div id="game-list" class="tile-grid" role="tabpanel"></div>
+    <h2 class="section-label">Helpers</h2>
     <div id="companion-list" class="helper-chips"></div>
   </main>
   <footer class="hub-foot">

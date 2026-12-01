@@ -15,9 +15,8 @@
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
       One tile per game: a helper for the same game played with real
-      cards gets menu: false, and the game links to it with
-      alt: { label, href } (a small line on the tile). Tile order is
-      HOME_GAMES in hub.js (tags + layoutGames).
+      cards gets menu: false, and the home tabs (HOME_GAMES in hub.js)
+      link to it from the game's "Got the board" tile.
       Set category to "game" for something that plays without a board,
       or "companion" for a helper used with a physical game. Games are
       tiles on the home screen; companions are the small helper chips.
@@ -302,7 +301,6 @@ window.HUB = {
       icon: "bull",
       ready: true,
       category: "game",
-      alt: { label: "Real cards? Score pad", href: "companions/take5/index.html" },
       theme: {
         bg: "#f2c431",
         bgGlow: "#ffe98a",
@@ -354,7 +352,6 @@ window.HUB = {
       icon: "grid",
       ready: true,
       category: "game",
-      alt: { label: "Real cards? Key card", href: "companions/codenames/index.html" },
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
