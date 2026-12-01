@@ -820,7 +820,7 @@ function campView() {
       const it = W.ITEMS[k]; const cost = E.price ? E.price(S, k) : it.price;
       return `<button type="button" class="chip${campItem === k ? " is-on" : ""}" data-do="citem:${k}"${p.c >= cost ? "" : " disabled"}>${esc(it.name)} · ${cost}c</button>`;
     }).join("") + `</div>`;
-  if (campItem && W.ITEMS[campItem]) html += `<p class="fine">${esc(W.ITEMS[campItem].text)}</p>`;
+  html += `<p class="fine" id="citem-fine"${campItem && W.ITEMS[campItem] ? "" : " hidden"}>${campItem && W.ITEMS[campItem] ? esc(W.ITEMS[campItem].text) : ""}</p>`;
   html += `<div class="mini" id="mini"></div><p class="fine" id="ready"></p>`;
   return html;
 }
@@ -1165,7 +1165,7 @@ function computeKey(stage) {
     return base + "|" + mineKey + "|" + manage + "|" + (p ? JSON.stringify(p.team.map((c) => [c.id, c.nk || "", c.hp, c.lv])) : "") + "|" + JSON.stringify(readPartner()) + "|" + (stage === "map" ? "" : sRaw.length);
   }
   if (stage === "battle") { const p = me(); const dead = p && E.living && !E.living(p.team).length; return base + "|" + (dead ? "spirit" : sel) + "|" + mineKey + "|" + (mySec ? mySec.n + mySec.t : "") + "|" + (S.sec ? (S.sec.pt || "") + (S.sec.hw || "") : ""); }
-  if (stage === "camp") return base + "|" + (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number") ? "played" : "") + "|" + campItem + "|" + (me() ? me().c : "");
+  if (stage === "camp") return base + "|" + (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number") ? "played" : "") + "|" + (me() ? me().c : "");
   if (stage === "event" || stage === "intro") return base + "|" + mineKey + "|" + (mySec ? mySec.n + mySec.t : "");
   if (stage === "result") return base + "|" + (revealPending() ? "pre" : "post") + "|" + sRaw.length;
   return base + "|" + sRaw.length;
@@ -1550,7 +1550,14 @@ function onView(event) {
     return;
   }
   if (what === "big") { try { localStorage.setItem(BIG_KEY, readBig() ? "off" : "on"); } catch (e) {} paintBig(); viewKey = ""; render(); return; }
-  if (what === "citem") { campItem = campItem === parts[1] ? "" : parts[1]; viewKey = ""; render(); return; }
+  if (what === "citem") {
+    /* v5d: pick a cart item in place so a drum or toss already in progress isn't restarted. */
+    campItem = campItem === parts[1] ? "" : parts[1];
+    document.querySelectorAll('[data-do^="citem:"]').forEach((b) => b.classList.toggle("is-on", b.getAttribute("data-do") === "citem:" + campItem));
+    const fine = $("citem-fine");
+    if (fine) { const it = campItem && W.ITEMS[campItem]; fine.textContent = it ? it.text : ""; fine.hidden = !it; }
+    return;
+  }
   if (what === "titem") { tossItem = tossItem === parts[1] ? "" : parts[1]; const box = $("mini"); render(); void box; return; }
   if (what === "vote") { writeInput({ k: "vote", v: parts[1] }); beep(600, 60); return; }
   if (what === "buy") { writeInput({ k: "buy", v: parts[1] }); beep(600, 60); return; }
