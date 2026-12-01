@@ -1449,33 +1449,30 @@
     render();
   }
 
+  /* Inline SVG, not canvas: the canvas QR came out blank on Android TV
+     WebView 66 (Fire TV class). One <path> scales with CSS, so no
+     devicePixelRatio or backing-size maths. */
   function drawQr(text) {
-    var canvas = els["tv-qr"];
-    if (!canvas || typeof window.qrcode !== "function") return;
-    if (qrFor === text + "|" + canvas.clientWidth) return;
+    var box = els["tv-qr"];
+    if (!box || typeof window.qrcode !== "function") return;
+    if (qrFor === text) return;
     var qr = window.qrcode(0, "M");
     qr.addData(text);
     qr.make();
     var count = qr.getModuleCount();
     var quiet = 4;
     var total = count + quiet * 2;
-    var css = canvas.clientWidth || 480;
-    var ratio = window.devicePixelRatio || 1;
-    var cell = Math.max(2, Math.floor((css * ratio) / total));
-    var size = cell * total;
-    canvas.width = size;
-    canvas.height = size;
-    var ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#000000";
+    var d = "";
     for (var r = 0; r < count; r++) {
       for (var c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+        if (qr.isDark(r, c)) d += "M" + (c + quiet) + " " + (r + quiet) + "h1v1h-1z";
       }
     }
-    canvas.setAttribute("data-url", text);
-    qrFor = text + "|" + canvas.clientWidth;
+    box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total +
+      '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" focusable="false" aria-hidden="true">' +
+      '<rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + d + '" fill="#000000"/></svg>';
+    box.setAttribute("data-url", text);
+    qrFor = text;
   }
 
   function randomCode() {
