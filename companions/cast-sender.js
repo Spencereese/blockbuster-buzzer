@@ -9,13 +9,14 @@
    a typed TV code (quickhost.js pairTv), so rules and TV logic are
    unchanged.
 
-   CAST_APP_ID is a placeholder until the receiver is registered in the
-   Cast SDK Developer Console ($5 one-time, needs Spencer's yes). While it
-   is a placeholder the button stays hidden. For device testing before a
-   deploy, set localStorage "gn-cast-app-id" to the console's app ID on
-   that phone or laptop. */
+   CAST_APP_ID is the Custom Receiver "Game Night" registered in the Cast
+   SDK Developer Console on Spencer's personal Google account (receiver URL
+   .../cast-receiver.html). Until it's published there, it only launches on
+   Cast devices registered as test devices in that console. Same ID goes in
+   ios/project.yml (GN_CAST_APP_ID). A non-ID value hides the button. A
+   localStorage "gn-cast-app-id" value overrides it on one device (testing). */
 
-export const CAST_APP_ID = "GN_CAST_APP_ID_TBD";
+export const CAST_APP_ID = "1FD547EE";
 /* Keep in sync with NAMESPACE in cast-receiver.html. */
 export const NAMESPACE = "urn:x-cast:io.github.spencereese.gamenight";
 const SDK = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
