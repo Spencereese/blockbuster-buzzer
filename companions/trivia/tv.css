@@ -1024,5 +1024,6 @@ body.tv {
 .is-noinput .tv-again { display: none; }
 .is-noinput .tv-noinput-note { display: block; margin: 0.8rem 0 0; font-size: 1.6rem; line-height: 1.35; color: #f7f2ea; }
 .is-noinput .tv-noinput-note b { color: #ffd0b0; }
+.is-noinput .tv-start-note { display: block; margin: 0; }
 .is-noinput .tv-over .tv-noinput-note { text-align: center; margin-top: 2rem; }
 .via-firetv #tv-full { display: none; }
