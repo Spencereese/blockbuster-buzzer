@@ -624,6 +624,35 @@ function paintTime() {
 }
 window.setInterval(paintTime, 500);
 
+/* Quick host: tapping the game on the home screen makes this phone's own
+   room; the host can then pair a TV by the code the TV shows. */
+let qh = null;
+function paintQuick(stage) {
+  const slot = $("qh-slot");
+  const on = isHost() && stage === "lobby" && !room.tvId;
+  if (!slot || (!on && slot.hidden)) return;
+  if (!on) { slot.hidden = true; return; }
+  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true });
+  if (qh) go(qh);
+  else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
+}
+async function quickHost() {
+  try {
+    const mod = qh || await import("../quickhost.js");
+    qh = mod;
+    if (!mod.wantsQuickHost()) return false;
+    show(els.gate, false);
+    show(els.connect, true);
+    const next = await mod.quickHostRoom("words");
+    uid = (await mod.settledUid()) || uid;
+    if (await joinRoom(next, mod.hostName(), true)) return true;
+  } catch (e) {
+    setError(e && e.message ? e.message : "Couldn't open a room. Try again.");
+  }
+  showGate("");
+  return false;
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -631,6 +660,7 @@ function render() {
   const stage = w.stage || "lobby";
   const lobby = stage === "lobby";
   els.play.classList.toggle("is-ingame", !lobby);
+  paintQuick(stage);
   if (lobby) setHint("Pick Gold or Blue. The first phone in hosts.");
   else setHint("");
   if (stage !== "guess" || capOf(w.turn) !== uid || (w.rev || {})[pick]) pick = -1;
@@ -744,6 +774,7 @@ function boot() {
     const saved = savedPlayer();
     const name = qName || cleanName(saved && saved.code === qCode ? saved.name : "");
     if (qCode.length === 4 && name) joinRoom(qCode, name, param("host") === "1");
+    else if (qCode.length !== 4) quickHost();
   });
   ensureUser().catch(() => {
     show(els.connect, false);

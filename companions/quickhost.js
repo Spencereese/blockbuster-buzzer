@@ -6,7 +6,7 @@
    then points rooms/{tv code}/go at its own room. The TV sees go, checks
    it is that room's TV, and moves over. Rules only accept a go that points
    at a room which already names that same TV. */
-import { db, displayName, cleanName } from "../auth.js";
+import { db, auth, displayName, cleanName } from "../auth.js";
 import {
   ref, get, set, update, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -45,6 +45,66 @@ export async function createHostRoom(uid, game, init) {
   throw new Error("Couldn't open a room. Check your connection.");
 }
 
+/* Starting shapes for a phone-made room, matching what tv.html makes. */
+export const INIT = {
+  trivia: { phase: "locked", round: 1, trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" } },
+  blockbuster: { blockbuster: { stage: "lobby" } },
+  take5tv: { take5tv: { stage: "lobby" } },
+  words: { words: { stage: "lobby" } }
+};
+
+/* Opened from the home Games list with no room in the link. ?join=1 means
+   "show me the join form instead". */
+export function wantsQuickHost() {
+  try {
+    const p = new URLSearchParams(location.search);
+    return !p.get("room") && !p.get("code") && p.get("join") !== "1";
+  } catch (e) { return false; }
+}
+
+export function joinUrl() {
+  const url = new URL(location.href);
+  url.search = "";
+  url.searchParams.set("join", "1");
+  try { if (new URLSearchParams(location.search).get("emu") === "1") url.searchParams.set("emu", "1"); } catch (e) {}
+  return url.href;
+}
+
+/* Two anonymous sign-ins can race on a fresh phone; use whichever won. */
+export async function settledUid() {
+  if (typeof auth.authStateReady === "function") {
+    try { await auth.authStateReady(); } catch (e) {}
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  return auth.currentUser ? auth.currentUser.uid : "";
+}
+
+/* This phone's own room for `game`: the last one if it is still ours,
+   else a fresh one. */
+export async function quickHostRoom(game) {
+  const uid = await settledUid();
+  if (!uid) throw new Error("Couldn't connect. Check your internet.");
+  const key = "gn-qh-" + game;
+  let last = "";
+  try { last = localStorage.getItem(key) || ""; } catch (e) {}
+  if (/^[A-Z]{4}$/.test(last)) {
+    try {
+      const data = (await get(ref(db, "rooms/" + last))).val();
+      if (data && data.hostId === uid && data.game === game && !(typeof data.createdAt === "number" && data.createdAt < Date.now() - TWELVE_HOURS + 600000)) return last;
+    } catch (e) {}
+  }
+  const next = await createHostRoom(uid, game, INIT[game]);
+  try { localStorage.setItem(key, next); } catch (e) {}
+  return next;
+}
+
+/* Show the row in `slot` only while `on`; mount it once. */
+export function paintTvSlot(slot, on, opts) {
+  if (!slot) return;
+  slot.hidden = !on;
+  if (on) mountTvRow(slot, opts);
+}
+
 export function tvPageUrl() {
   return new URL("../tv.html", import.meta.url).href;
 }
@@ -78,6 +138,7 @@ export function mountTvRow(el, opts) {
     '<div class="qh-row">' +
     (opts.board ? '<button type="button" class="qh-link" data-qh="board">' + opts.board.label + "</button>" : "") +
     '<button type="button" class="qh-link" data-qh="tv" aria-expanded="false">Show on TV</button>' +
+    (opts.join ? '<a class="qh-link" data-qh="join" href="' + joinUrl() + '">Join another room</a>' : "") +
     "</div>" +
     '<form class="qh-tv" hidden autocomplete="off">' +
     '<p class="qh-steps">On the TV, open <b>' + short + '</b>. Type the code it shows:</p>' +
@@ -101,6 +162,7 @@ export function mountTvRow(el, opts) {
   input.addEventListener("input", () => {
     const next = normalizeCode(input.value);
     if (input.value !== next) input.value = next;
+    say("");
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
