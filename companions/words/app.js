@@ -764,7 +764,7 @@ function boot() {
   show(els.connect, true);
   let started = false;
   onUser((user) => {
-    if (!user || started) return;
+    if (!user || !user.uid || started) return;
     started = true;
     uid = user.uid;
     const qCode = normalizeCode(param("room") || param("code"));

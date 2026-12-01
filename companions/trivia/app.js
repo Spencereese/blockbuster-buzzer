@@ -4578,7 +4578,7 @@ function boot() {
       else els["join-name"].focus();
       return;
     }
-    if (!(await resume()) && !(await quickHost())) showGate("");
+    if (new URLSearchParams(location.search).get("join") === "1" || (!(await resume()) && !(await quickHost()))) showGate("");
   }).catch((error) => {
     els.connect.hidden = true;
     showGate(friendlyError(error));
