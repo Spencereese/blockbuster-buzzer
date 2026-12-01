@@ -807,7 +807,7 @@
       case "sweep": s = "<b>SWEEP</b> " + ico("team") + n; break;
       case "charge": s = "<b>CHARGING</b> · blast next!"; break;
       case "blast": s = "<b>HUGE BLAST</b> " + ico("team") + n + " " + need("guard").replace("×" + esc(it.need), "!"); break;
-      case "thorns": s = "<b>THORNS</b> " + ico("team") + n; break;
+      case "thorns": s = "<b>THORNS</b> " + ico("team") + n + " · " + ico("sword") + "strikers hurt"; break;
       case "hex":
         var st = { ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t];
         s = "<b>HEX</b> " + ico("target") + who(it.u) + " " + n + " + " + esc((E.STATUS_NAME || {})[st] || "curse"); break;
@@ -978,7 +978,7 @@
     var hw = S.hw || { lines: [] };
     var hlh = highlights(hw.hl);
     return '<div class="tv-center tv-win' + (hlh ? " has-hl" : "") + '"><span class="tv-node-big">' + (W.keeperArt && hw.n ? W.keeperArt(hw.n, hallInfo(hw.n).typ, { still: true }) : "") + "</span>" +
-      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "The keeper") + " beaten!</h1>" +
+      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "Keeper") + " beaten!</h1>" +
       sayBubble(hw.name || "The keeper", hw.say, true) +
       '<p class="tv-lede tv-win-chips"><span class="tv-wchip"><span class="tv-coin"></span>+' + esc(hw.coins || 0) + ' each</span><span class="tv-wchip">' + ico("heart") + "team healed</span></p>" +
       (hw.nx ? '<p class="tv-lede tv-next">Next: ' + (hw.fx === "feat" ? "<b>the Wanderer!</b>" : typBadge(hw.fx) + " " + ico("sword") + "<b>" + esc(hallInfo(hw.nx).keeper) + "</b>") + (hw.camp ? " · <b>Camp</b>" : "") + "</p>" : "") +
@@ -1320,7 +1320,7 @@
       screen("tv-lobby");
       setText(els["tv-code-big"], code);
       var url = joinUrl(code);
-      setText(els["tv-link"], "Or open " + baseDir().replace(/^https?:\/\//, "").replace(/\/$/, "") + " and tap Join.");
+      setText(els["tv-link"], "or " + baseDir().replace(/^https?:\/\//, "").replace(/\/$/, ""));
       drawQr(url);
       setText(els["tv-count"], players.length ? players.length + " player" + (players.length === 1 ? "" : "s") + " in" : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
@@ -1363,7 +1363,7 @@
     var gEl = $("tv-goals");
     if (gEl) {
       var gh = "";
-      if ((S.goals || []).length && S.stage !== "victory" && S.stage !== "defeat" && (S.order || []).length <= 4) {
+      if ((S.goals || []).length && S.stage !== "victory" && S.stage !== "defeat" && S.stage !== "open" && (S.order || []).length <= 4) {
         var gd = S.goals.filter(function (g) { return g.done; }).length;
         var gn = S.goals.filter(function (g) { return !g.done; })[0];
         gh = '<p class="tv-goal-mini">' + ico("target") + "<b>" + gd + "/" + S.goals.length + "</b>" + (gn ? " " + esc(gn.txt) : " " + ico("check")) + "</p>";
