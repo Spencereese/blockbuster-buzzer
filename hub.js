@@ -26,14 +26,44 @@
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
-  /* One tile per game. A game played with real cards keeps that helper
-     behind the tile's small "alt" link (registry: alt { label, href }), and
-     the helper's own card stays off the menu (menu: false). */
-  var GAME_ORDER = ["trivia", "blockbuster", "take5tv", "words", "halls", "sneak"];
+  /* Home game list: one row per game tile, with tags for sorting or
+     grouping. The home layout is not final (Spencer is picking how games
+     are organized), so the order and grouping come only from this list and
+     layoutGames() below. Swap the layout there; leave the tiles alone.
+     Tags (rough, for layout options):
+       players: [min, max]
+       occasion: "party" | "family" | "couples"
+       play: "phone" (phones only), "tv" (TV screen), "board" (real board/cards)
+     Last played is kept on this phone in localStorage "gn-last-played"
+     ({ id: ms }). A game played with real cards keeps that helper behind
+     the tile's small alt link (registry alt { label, href }); the helper's
+     own card has menu: false. */
+  var HOME_GAMES = [
+    { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], play: ["phone", "tv"] },
+    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], play: ["board", "phone", "tv"] },
+    { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], play: ["board", "phone", "tv"] },
+    { id: "words", players: [4, 12], occasion: ["party"], play: ["board", "phone", "tv"] },
+    { id: "halls", players: [1, 6], occasion: ["family", "couples"], play: ["phone", "tv"] },
+    { id: "sneak", players: [3, 10], occasion: ["party"], play: ["phone"] }
+  ];
 
-  function rank(game) {
-    var i = GAME_ORDER.indexOf(game.id);
-    return i === -1 ? GAME_ORDER.length : i;
+  function lastPlayed() {
+    try { return JSON.parse(localStorage.getItem("gn-last-played") || "{}") || {}; } catch (e) { return {}; }
+  }
+
+  function markPlayed(id) {
+    try {
+      var seen = lastPlayed();
+      seen[id] = Date.now();
+      localStorage.setItem("gn-last-played", JSON.stringify(seen));
+    } catch (e) {}
+  }
+
+  /* Returns [{ label, games: [entry] }]. Today: one unlabeled group in list
+     order. Other layouts (by occasion, players, play, recent) only change
+     this function. */
+  function layoutGames(entries) {
+    return [{ label: "", games: entries }];
   }
 
   function style(game) {
@@ -72,9 +102,26 @@
     if (heading && heading.classList && heading.classList.contains("section-label")) heading.hidden = !html;
   }
 
-  var games = onMenu("game").map(function (game, i) { return { g: game, i: i }; });
-  games.sort(function (a, b) { return rank(a.g) - rank(b.g) || a.i - b.i; });
-  fill(gameList, games.map(function (x) { return tileHtml(x.g); }).join(""));
+  var byId = {};
+  onMenu("game").forEach(function (game) { byId[game.id] = game; });
+  var seen = lastPlayed();
+  var entries = HOME_GAMES.filter(function (row) { return byId[row.id]; }).map(function (row) {
+    return { game: byId[row.id], players: row.players, occasion: row.occasion, play: row.play, last: seen[row.id] || 0 };
+  });
+  /* A new game in the registry but not in HOME_GAMES still shows, last. */
+  onMenu("game").forEach(function (game) {
+    for (var i = 0; i < entries.length; i++) if (entries[i].game === game) return;
+    entries.push({ game: game, players: [], occasion: [], play: [], last: seen[game.id] || 0 });
+  });
+  fill(gameList, layoutGames(entries).map(function (group) {
+    return (group.label ? '<h3 class="tile-group">' + esc(group.label) + "</h3>" : "") +
+      group.games.map(function (e) { return tileHtml(e.game); }).join("");
+  }).join(""));
+  if (gameList) gameList.addEventListener("click", function (event) {
+    var tile = event.target.closest ? event.target.closest(".tile") : null;
+    if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));
+  });
+  window.HubHome = { games: HOME_GAMES, layoutGames: layoutGames, lastPlayed: lastPlayed };
   fill(list, onMenu("companion").map(chipHtml).join(""));
 
   var joinForm = document.getElementById("home-join");

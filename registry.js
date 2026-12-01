@@ -17,7 +17,7 @@
       One tile per game: a helper for the same game played with real
       cards gets menu: false, and the game links to it with
       alt: { label, href } (a small line on the tile). Tile order is
-      GAME_ORDER in hub.js.
+      HOME_GAMES in hub.js (tags + layoutGames).
       Set category to "game" for something that plays without a board,
       or "companion" for a helper used with a physical game. Games are
       tiles on the home screen; companions are the small helper chips.
@@ -354,7 +354,7 @@ window.HUB = {
       icon: "grid",
       ready: true,
       category: "game",
-      alt: { label: "Real Codenames? Key card", href: "companions/codenames/index.html" },
+      alt: { label: "Real cards? Key card", href: "companions/codenames/index.html" },
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
