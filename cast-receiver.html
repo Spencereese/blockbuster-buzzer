@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!-- Google Cast Custom Web Receiver for Game Night.
+     Register this page's HTTPS URL as the Custom Receiver in the Cast SDK
+     Developer Console; the console gives back the app ID that goes in
+     companions/cast-sender.js (CAST_APP_ID).
+     It loads the CAF receiver SDK, then shows the normal TV page
+     (tv.html?via=cast) full screen in a same-origin frame. The TV page opens
+     its own room; gn-bridge.js posts { gn: 1, type: "tv-room", code } up
+     here and this page relays it to every connected sender over
+     NAMESPACE. The sender (the host's phone) pairs that code exactly like a
+     typed TV code. Every TV page change ships instantly: this URL never
+     changes, so the Cast listing never needs re-publishing.
+     ES5 only (Chromecast and Cast-built-in TVs run older Chromium). -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #17141f; }
+  #tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<iframe id="tv" title="Game Night TV" allow="autoplay"></iframe>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Keep in sync with NAMESPACE in companions/cast-sender.js. */
+  var NAMESPACE = "urn:x-cast:io.github.spencereese.gamenight";
+  var frame = document.getElementById("tv");
+  var last = null;
+  var context = null;
+
+  function param(name) {
+    var match = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  var src = "tv.html?via=cast";
+  if (param("emu") === "1") src += "&emu=1";
+  frame.src = src;
+
+  function toSenders(msg, senderId) {
+    if (!context) return;
+    try { context.sendCustomMessage(NAMESPACE, senderId, msg); } catch (e) {}
+  }
+
+  function toTv(msg) {
+    try {
+      msg.gn = 1;
+      frame.contentWindow.postMessage(msg, location.origin);
+    } catch (e) {}
+  }
+
+  /* TV page -> senders. Only the same-origin TV frame may talk here. */
+  window.addEventListener("message", function (event) {
+    if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
+    var data = event.data;
+    if (!data || data.gn !== 1 || data.type !== "tv-room" || !/^[A-Z]{4}$/.test(data.code || "")) return;
+    last = { type: "tv-room", code: data.code, game: data.game || "", stage: data.stage || "" };
+    toSenders(last);
+  });
+
+  var cf = window.cast && window.cast.framework;
+  if (!cf || !cf.CastReceiverContext) return; /* Opened outside Cast: just the TV page. */
+
+  context = cf.CastReceiverContext.getInstance();
+  var options = new cf.CastReceiverOptions();
+  options.disableIdleTimeout = true; /* No media plays, so keep the app from timing out. */
+  options.skipPlayersLoad = true;    /* Not a media app: don't load the players. */
+  options.customNamespaces = {};
+  options.customNamespaces[NAMESPACE] = cf.system.MessageType.JSON;
+
+  /* Sender -> TV: "hello" asks for the current code. */
+  context.addCustomMessageListener(NAMESPACE, function (event) {
+    var data = event && event.data;
+    if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = null; } }
+    if (!data || data.type !== "hello") return;
+    if (last) toSenders(last, event.senderId);
+    toTv({ type: "hello" });
+  });
+
+  context.addEventListener(cf.system.EventType.SENDER_CONNECTED, function (event) {
+    if (last) toSenders(last, event.senderId);
+  });
+
+  context.start(options);
+})();
+</script>
+</body>
+</html>

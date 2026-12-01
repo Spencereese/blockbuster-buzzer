@@ -1352,3 +1352,6 @@ body.hub .account { margin-right: -6px; }
 .chip-icon { display: inline-flex; width: 16px; height: 16px; margin-right: 6px; color: var(--accent); }
 .chip-icon svg { width: 16px; height: 16px; display: block; }
 .tile[data-companion="words"] .tile-motif { opacity: 0.08; }
+.qh-cast { display: inline-flex; align-items: center; }
+.qh-cast[hidden] { display: none; }
+.qh-cast-ico { margin-right: 6px; flex: 0 0 auto; }
