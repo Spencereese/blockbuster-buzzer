@@ -1151,7 +1151,8 @@
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
        at new-player pace (solo has no team-move beat, so its keeper gets a bit more). */
     /* v5g: the secret weak spot (a free x1.5 for one type) is gone; keepers give a little HP back so win rates hold. */
-    hp = Math.round(hp * (W.OPEN_HP || 1));
+    var OH = W.OPEN_HP || { 1: 0.8, 2: 0.9, 3: 0.94, 4: 0.94, 5: 0.97, 6: 1 };
+    hp = Math.round(hp * (typeof OH === "number" ? OH : OH[Math.min(6, Math.max(1, np))] || 1));
     if (S.cfg.m === "first") { pw = Math.min(pw, np === 1 ? 3 : 4); hp = Math.round(hp * (np === 1 ? 1.75 : 1.6)); }
     S.boss = { n: n, id: hall.id, name: hall.keeper, typ: hall.typ, hp: hp, mx: hp, pw: pw, ph: 0, fx: {}, chg: 0, tn: 0, tide: 0, np: np };
     S.boss.say = say(S, "intro");
