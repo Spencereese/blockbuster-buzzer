@@ -1031,7 +1031,7 @@ function rhythmGame(box) {
   const ring = $("ring");
   const label = $("drum-label");
   const beatEls = Array.prototype.slice.call($("beats").children);
-  const GAP = 640;
+  const GAP = fast() ? 320 : 640; /* emulator test speed only */
   let t0 = 0;
   let timers = [];
   let hits = [null, null, null, null];
