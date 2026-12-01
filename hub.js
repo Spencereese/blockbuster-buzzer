@@ -2,10 +2,6 @@
   var list = document.getElementById("companion-list");
   var gameList = document.getElementById("game-list");
   var version = document.getElementById("hub-version");
-  var dialog = document.getElementById("rules-dialog");
-  var heading = document.getElementById("rules-heading");
-  var body = document.getElementById("rules-body");
-  var note = document.getElementById("rules-note");
   if ((!list && !gameList) || !window.HUB) return;
 
   if (version) version.textContent = "Version " + window.HUB.version;
@@ -14,14 +10,6 @@
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
     });
-  }
-
-  function find(id) {
-    var companions = window.HUB.companions;
-    for (var i = 0; i < companions.length; i++) {
-      if (companions[i].id === id) return companions[i];
-    }
-    return null;
   }
 
   var icons = {
@@ -38,101 +26,74 @@
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
-  function cardHtml(game) {
+  /* One tile per game. A game played with real cards keeps that helper
+     behind the tile's small "alt" link (registry: alt { label, href }), and
+     the helper's own card stays off the menu (menu: false). */
+  var GAME_ORDER = ["trivia", "blockbuster", "take5tv", "words", "halls", "sneak"];
+
+  function rank(game) {
+    var i = GAME_ORDER.indexOf(game.id);
+    return i === -1 ? GAME_ORDER.length : i;
+  }
+
+  function style(game) {
+    var css = window.HubTheme ? window.HubTheme.cardStyle(game.theme) : "";
+    return css ? ' style="' + css + '"' : "";
+  }
+
+  function tileHtml(game) {
     var mark = icons[game.icon] || esc(game.mark || game.title.slice(0, 2));
-    var copy = '<span class="mark" aria-hidden="true">' + mark + "</span>" +
+    var alt = game.alt && game.alt.href
+      ? '<a class="tile-alt" href="' + esc(game.alt.href) + '">' + esc(game.alt.label) + "</a>"
+      : "";
+    return '<div class="card-row tile" data-companion="' + esc(game.id) + '"' + style(game) + ">" +
+      '<a class="card" href="' + esc(game.href) + '">' +
+      '<span class="mark" aria-hidden="true">' + mark + "</span>" +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
-      '<span class="card-blurb">' + esc(game.blurb) + "</span></span>";
-    var card = game.ready === false
-      ? '<div class="card" aria-disabled="true">' + copy + "</div>"
-      : '<a class="card" href="' + esc(game.href) + '">' + copy + "</a>";
-    var rules = rulesControl(game);
-    var style = window.HubTheme ? window.HubTheme.cardStyle(game.theme) : "";
-    return '<div class="card-row" data-companion="' + esc(game.id) + '"' +
-      (style ? ' style="' + style + '"' : "") + ">" + card + rules + "</div>";
+      '<span class="card-blurb">' + esc(game.blurb) + "</span></span></a>" + alt + "</div>";
   }
 
-  function fillList(el, category) {
+  function chipHtml(game) {
+    return '<a class="helper-chip" data-companion="' + esc(game.id) + '" href="' + esc(game.href) + '">' + esc(game.title) + "</a>";
+  }
+
+  function onMenu(kind) {
+    return window.HUB.companions.filter(function (game) {
+      if (game.menu === false || game.ready === false) return false;
+      return (game.category === "game" ? "game" : "companion") === kind;
+    });
+  }
+
+  function fill(el, html) {
     if (!el) return;
-    el.innerHTML = window.HUB.companions.filter(function (game) {
-      if (game.menu === false) return false;
-      var kind = game.category === "game" ? "game" : "companion";
-      return kind === category;
-    }).map(cardHtml).join("");
+    el.innerHTML = html;
     var heading = el.previousElementSibling;
-    var empty = !el.innerHTML;
-    el.hidden = empty;
-    if (heading && heading.classList && heading.classList.contains("section-label")) {
-      heading.hidden = empty;
-    }
+    el.hidden = !html;
+    if (heading && heading.classList && heading.classList.contains("section-label")) heading.hidden = !html;
   }
 
-  fillList(gameList, "game");
-  fillList(list, "companion");
+  var games = onMenu("game").map(function (game, i) { return { g: game, i: i }; });
+  games.sort(function (a, b) { return rank(a.g) - rank(b.g) || a.i - b.i; });
+  fill(gameList, games.map(function (x) { return tileHtml(x.g); }).join(""));
+  fill(list, onMenu("companion").map(chipHtml).join(""));
 
-  function rulesControl(game) {
-    var label = "How to play " + game.title;
-    var rules = game.rules || {};
-    if (rules.url) {
-      return '<a class="rules-btn" href="' + esc(rules.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(label) + ', opens in a new tab">?</a>';
-    }
-    return '<button type="button" class="rules-btn" data-rules="' + esc(game.id) + '" aria-label="' + esc(label) + '">?</button>';
-  }
-
-  var rulesRoot = list || gameList;
-  if (list && gameList && list.parentNode === gameList.parentNode) rulesRoot = list.parentNode;
-  rulesRoot.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-rules]");
-    if (!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    var game = find(button.getAttribute("data-rules"));
-    if (!game || !dialog) return;
-    var rules = game.rules || {};
-    heading.textContent = game.title;
-    var lines = rules.summary || ["No rules yet."];
-    body.innerHTML = lines.map(function (line) {
-      return "<li>" + esc(line) + "</li>";
-    }).join("");
-    if (rules.note) {
-      note.hidden = false;
-      note.textContent = rules.note;
-    } else {
-      note.hidden = true;
-      note.textContent = "";
-    }
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-  });
-
-  var openJoin = document.getElementById("open-join");
-  var joinDialog = document.getElementById("join-dialog");
   var joinForm = document.getElementById("home-join");
   var joinCode = document.getElementById("home-join-code");
   var joinName = document.getElementById("home-join-name");
   var joinError = document.getElementById("home-join-error");
-  var joinCancel = document.getElementById("join-cancel");
-  if (openJoin && joinDialog && joinForm && joinCode && joinName) {
-    function showJoin() {
-      if (joinError) joinError.textContent = "";
-      if (!joinName.value) {
-        var known = savedName();
-        if (window.HubAuth && window.HubAuth.displayName) known = window.HubAuth.displayName() || known;
-        if (known) joinName.value = known;
-      }
-      if (typeof joinDialog.showModal === "function") joinDialog.showModal();
-      else joinDialog.setAttribute("open", "");
-      joinCode.focus();
-    }
-    function hideJoin() {
-      if (joinDialog.close) joinDialog.close();
-      else joinDialog.removeAttribute("open");
-    }
-    openJoin.addEventListener("click", showJoin);
-    if (joinCancel) joinCancel.addEventListener("click", hideJoin);
+  if (joinForm && joinCode && joinName) {
+    var fillName = function () {
+      if (joinName.value) return;
+      var known = savedName();
+      if (window.HubAuth && window.HubAuth.displayName) known = window.HubAuth.displayName() || known;
+      if (known) joinName.value = known;
+    };
+    fillName();
+    window.addEventListener("gn-auth", fillName);
     joinCode.addEventListener("input", function () {
       var next = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       if (joinCode.value !== next) joinCode.value = next;
+      if (joinError) joinError.textContent = "";
     });
     joinForm.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -141,10 +102,12 @@
       joinCode.value = code;
       if (code.length !== 4) {
         if (joinError) joinError.textContent = "Enter the 4-letter room code.";
+        joinCode.focus();
         return;
       }
       if (!name) {
         if (joinError) joinError.textContent = "Add a name.";
+        joinName.focus();
         return;
       }
       location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);

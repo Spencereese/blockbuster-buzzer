@@ -13,10 +13,14 @@
       "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", or "hall" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
       Set menu: false to keep a companion off the home list. Its route,
-      theme, and feedback id still work.
+      theme, feedback id, and stats id still work.
+      One tile per game: a helper for the same game played with real
+      cards gets menu: false, and the game links to it with
+      alt: { label, href } (a small line on the tile). Tile order is
+      GAME_ORDER in hub.js.
       Set category to "game" for something that plays without a board,
-      or "companion" for a helper used with a physical game. The home
-      menu splits on this field.
+      or "companion" for a helper used with a physical game. Games are
+      tiles on the home screen; companions are the small helper chips.
    6. Add every new file to ASSETS in sw.js and bump CACHE
       (see the comment at the top of sw.js). Also bump version below.
    rules:
@@ -34,7 +38,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.25.0",
+  version: "2.26.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -46,6 +50,7 @@ window.HUB = {
       icon: "clapper",
       ready: true,
       category: "companion",
+      menu: false,
       theme: {
         bg: "#050814",
         bgGlow: "#14306a",
@@ -144,7 +149,7 @@ window.HUB = {
     {
       id: "trivia",
       title: "TV Trivia",
-      blurb: "TV questions, phone buzzers.",
+      blurb: "Pursuit, buzzer race and more.",
       href: "companions/trivia/index.html",
       mark: "TV",
       icon: "tv",
@@ -238,7 +243,7 @@ window.HUB = {
     {
       id: "blockbuster",
       title: "Blockbuster",
-      blurb: "Name movies on the TV, no board needed.",
+      blurb: "Buzzer for the real board, or no board.",
       href: "companions/buzzer/index.html?host=1",
       mark: "BB",
       icon: "clapper",
@@ -297,6 +302,7 @@ window.HUB = {
       icon: "bull",
       ready: true,
       category: "game",
+      alt: { label: "Real cards? Score pad", href: "companions/take5/index.html" },
       theme: {
         bg: "#f2c431",
         bgGlow: "#ffe98a",
@@ -348,6 +354,7 @@ window.HUB = {
       icon: "grid",
       ready: true,
       category: "game",
+      alt: { label: "Real Codenames? Key card", href: "companions/codenames/index.html" },
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -428,6 +435,7 @@ window.HUB = {
       icon: "bull",
       ready: true,
       category: "companion",
+      menu: false,
       theme: {
         bg: "#f2c431",
         bgGlow: "#ffe98a",
@@ -473,6 +481,7 @@ window.HUB = {
       icon: "grid",
       ready: true,
       category: "companion",
+      menu: false,
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
