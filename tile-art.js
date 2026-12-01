@@ -60,12 +60,6 @@
     words: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#2b2a33"/>' + grid(8, 8, 9.33, 2.67, AGENTS)),
       motif: svg("0 0 100 100", grid(4, 4, 28, 6, AGENTS))
-    },
-    sneak: {
-      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#7a1f2b"/>' +
-        '<path d="M14 18h20l-3 22H17z" fill="#fff"/><path d="M18.5 18h3l.6 22h-2.6zm7 0h3l-1 22h-2.6z" fill="#e23b3b"/>' +
-        '<circle cx="17" cy="16" r="4" fill="#ffe7a8"/><circle cx="23" cy="13.5" r="4.5" fill="#fff4cf"/><circle cx="29.5" cy="15" r="4.2" fill="#ffe7a8"/><circle cx="33" cy="18" r="3" fill="#fff4cf"/><circle cx="14.5" cy="19" r="2.6" fill="#fff4cf"/>'),
-      motif: svg("0 0 100 100", '<path d="M6 30h88v12a8 8 0 0 0 0 16v12H6V58a8 8 0 0 0 0-16z" fill="#ff8a5b"/><path d="M70 30v40" stroke="#1c1829" stroke-width="2" stroke-dasharray="4 4"/>')
     }
   };
 })();
