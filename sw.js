@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v50";
+var CACHE = "blockbuster-hub-v51";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -37,6 +37,7 @@ var ASSETS = [
   "./companions/room/index.html",
   "./companions/room/room.css",
   "./companions/room/app.js",
+  "./companions/quickhost.js",
   "./companions/dice/index.html",
   "./companions/dice/dice.css",
   "./companions/dice/app.js",

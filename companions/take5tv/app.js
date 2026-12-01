@@ -655,6 +655,35 @@ function remoteHtml() {
   return bits.join("");
 }
 
+/* Quick host: tapping the game on the home screen makes this phone's own
+   room; the host can then pair a TV by the code the TV shows. */
+let qh = null;
+function paintQuick(stage) {
+  const slot = $("qh-slot");
+  const on = isHost() && stage === "lobby" && !room.tvId;
+  if (!slot || (!on && slot.hidden)) return;
+  if (!on) { slot.hidden = true; return; }
+  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true });
+  if (qh) go(qh);
+  else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
+}
+async function quickHost() {
+  try {
+    const mod = qh || await import("../quickhost.js");
+    qh = mod;
+    if (!mod.wantsQuickHost()) return false;
+    show(els.gate, false);
+    show(els.connect, true);
+    const next = await mod.quickHostRoom("take5tv");
+    uid = (await mod.settledUid()) || uid;
+    if (await joinRoom(next, mod.hostName(), true)) return true;
+  } catch (e) {
+    setError(e && e.message ? e.message : "Couldn't open a room. Try again.");
+  }
+  showGate("");
+  return false;
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -662,6 +691,7 @@ function render() {
   const stage = s.stage || "lobby";
   els["room-code"].textContent = "Room " + code;
   els["t5-me"].textContent = stage !== "lobby" && isSeated() ? "Your bulls: " + bullsOf(uid) : "";
+  paintQuick(stage);
   let html = "";
   if (stage === "pick") html = renderPick();
   else if (stage === "row") html = renderRow();
@@ -764,6 +794,7 @@ function boot() {
     try { saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || "null"); } catch (e) { saved = null; }
     const name = qName || (saved && saved.code === qCode ? cleanName(saved.name) : "");
     if (qCode.length === 4 && name) joinRoom(qCode, name, param("host") === "1").catch(() => setError("Couldn't join that room. Try again."));
+    else if (qCode.length !== 4) quickHost();
   });
   ensureUser().catch(() => {
     show(els.connect, false);

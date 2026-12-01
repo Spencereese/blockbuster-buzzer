@@ -2649,6 +2649,36 @@ function renderCustom() {
   els["custom-cancel"].hidden = editIndex < 0;
 }
 
+/* Quick host: tapping Trivia on the home screen makes this phone's own
+   room; the host can then pair a TV by the code the TV shows. */
+let qh = null;
+function paintQuick(stage) {
+  const slot = $("qh-slot");
+  const on = stage === "lobby" && !(room && room.tvId);
+  if (!slot || (!on && slot.hidden)) return;
+  if (!on) { slot.hidden = true; return; }
+  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true });
+  if (qh) go(qh);
+  else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
+}
+async function quickHost() {
+  try {
+    const mod = qh || await import("../quickhost.js");
+    qh = mod;
+    if (!mod.wantsQuickHost()) return false;
+    els.connect.hidden = false;
+    const next = await mod.quickHostRoom("trivia");
+    syncUid();
+    const ok = await joinRoom(next, mod.hostName(), true);
+    els.connect.hidden = true;
+    return !!ok;
+  } catch (e) {
+    els.connect.hidden = true;
+    setError(friendlyError(e));
+    return false;
+  }
+}
+
 function renderHost() {
   const t = trivia();
   const stage = t.stage || "lobby";
@@ -2659,6 +2689,7 @@ function renderHost() {
   els["h-party"].hidden = true;
   const setup = stage === "lobby" || stage === "over";
   els["tv-hint"].hidden = stage !== "lobby";
+  paintQuick(stage);
   els.host.classList.toggle("is-playing", !setup);
   if (setup) {
     moreOpen = false;
@@ -4547,7 +4578,7 @@ function boot() {
       else els["join-name"].focus();
       return;
     }
-    if (!(await resume())) showGate("");
+    if (new URLSearchParams(location.search).get("join") === "1" || (!(await resume()) && !(await quickHost()))) showGate("");
   }).catch((error) => {
     els.connect.hidden = true;
     showGate(friendlyError(error));
