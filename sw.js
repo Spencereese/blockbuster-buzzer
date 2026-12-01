@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v54";
+var CACHE = "blockbuster-hub-v55";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -53,6 +53,9 @@ var ASSETS = [
   "./companions/wingspan/index.html",
   "./companions/wingspan/app.js",
   "./tv.html",
+  "./gn-bridge.js",
+  "./cast-receiver.html",
+  "./companions/cast-sender.js",
   "./companions/trivia/index.html",
   "./companions/trivia/app.js",
   "./companions/trivia/trivia.css",
@@ -170,7 +173,11 @@ function isHtml(request) {
   return accept.indexOf("text/html") !== -1;
 }
 
-/* Firebase, Google, and Apple auth traffic must hit the network.
+/* Firebase, Google, Apple auth, and Google Cast traffic must hit the network.
+   The Cast sender SDK (www.gstatic.com/cv/js/sender/...) and the CAF
+   receiver SDK (www.gstatic.com/cast/sdk/...) are covered by gstatic.com;
+   Cast device and console traffic by google.com and googleapis.com. Only
+   same-origin GETs are ever cached (see the fetch handler). */
    Never cache gstatic, googleapis, firebaseio, accounts.google.com,
    or Apple sign-in responses, including the long-poll fallback.
    WebSockets are not fetch events. */

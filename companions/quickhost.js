@@ -10,6 +10,7 @@ import { db, auth, displayName, cleanName } from "../auth.js";
 import {
   ref, get, set, update, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import "../gn-bridge.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 export const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words"];
@@ -105,6 +106,8 @@ export function paintTvSlot(slot, on, opts) {
   if (on) mountTvRow(slot, opts);
 }
 
+const CAST_ICON = '<svg class="qh-cast-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z"/></svg>';
+
 export function tvPageUrl() {
   return new URL("../tv.html", import.meta.url).href;
 }
@@ -138,6 +141,7 @@ export function mountTvRow(el, opts) {
     '<div class="qh-row">' +
     (opts.board ? '<button type="button" class="qh-link" data-qh="board">' + opts.board.label + "</button>" : "") +
     '<button type="button" class="qh-link" data-qh="tv" aria-expanded="false">Show on TV</button>' +
+    '<button type="button" class="qh-link qh-cast" data-qh="cast" hidden>' + CAST_ICON + "Cast</button>" +
     (opts.join ? '<a class="qh-link" data-qh="join" href="' + joinUrl() + '">Join another room</a>' : "") +
     "</div>" +
     '<form class="qh-tv" hidden autocomplete="off">' +
@@ -165,26 +169,68 @@ export function mountTvRow(el, opts) {
       tvBtn.setAttribute("aria-expanded", "true");
     }
   } catch (e) {}
-  if (boardBtn) boardBtn.addEventListener("click", () => { boardBtn.disabled = true; Promise.resolve(opts.board.run()).catch(() => { boardBtn.disabled = false; }); });
-  input.addEventListener("input", () => {
-    const next = normalizeCode(input.value);
-    if (input.value !== next) input.value = next;
-    say("");
-  });
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  /* One path for every way a TV shows up: a typed code, Cast, or a native
+     shell's AirPlay screen. All of them pair the TV's own code. */
+  let pairing = false;
+  const pairWith = async (tvCode) => {
+    if (pairing) return;
+    pairing = true;
     const go = el.querySelector(".qh-go");
     go.disabled = true;
     say("Connecting…");
     try {
       const extra = opts.beforeTv ? await opts.beforeTv() : null;
-      const tv = await pairTv(opts.getCode(), input.value, extra);
+      const tv = await pairTv(opts.getCode(), tvCode, extra);
       say("On the TV now.");
       if (opts.afterTv) await opts.afterTv(tv);
     } catch (e) {
       say(e && e.message && !/permission/i.test(e.message) ? e.message : "Couldn't reach that TV. Check the code.", true);
     } finally {
       go.disabled = false;
+      pairing = false;
     }
+  };
+  const castBtn = el.querySelector('[data-qh="cast"]');
+  import("./cast-sender.js").then((cs) => cs.castReady().then((ok) => {
+    if (!ok) return;
+    castBtn.hidden = false;
+    castBtn.addEventListener("click", async () => {
+      castBtn.disabled = true;
+      form.hidden = false;
+      tvBtn.setAttribute("aria-expanded", "true");
+      say("Pick your TV…");
+      try {
+        const tv = await cs.castForCode();
+        input.value = tv;
+        await pairWith(tv);
+      } catch (e) {
+        say(e && e.cancelled ? "" : (e && e.message) || "Couldn't cast. Try again.", !(e && e.cancelled));
+      } finally {
+        castBtn.disabled = false;
+      }
+    });
+  })).catch(() => {});
+  /* iPhone app: its AirPlay screen runs tv.html?via=airplay, and the app
+     hands that screen's code to this page. */
+  const bridge = window.GNBridge;
+  if (bridge) {
+    bridge.on("tv-room", (msg) => {
+      if (!el.isConnected || el.hidden || (opts.hasTv && opts.hasTv())) return;
+      const tv = normalizeCode(msg && msg.code);
+      if (tv.length !== 4) return;
+      input.value = tv;
+      pairWith(tv);
+    });
+    try { bridge.send("hosting", { code: opts.getCode() }); } catch (e) {}
+  }
+  if (boardBtn) boardBtn.addEventListener("click", () => { boardBtn.disabled = true; Promise.resolve(opts.board.run()).catch(() => { boardBtn.disabled = false; }); });
+  input.addEventListener("input", () => {
+    const next = normalizeCode(input.value);
+    if (input.value !== next) input.value = next;
+    say("");
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    pairWith(input.value);
   });
 }

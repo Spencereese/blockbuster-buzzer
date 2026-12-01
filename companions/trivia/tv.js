@@ -116,6 +116,24 @@
   }
   var EMU = useEmulator();
 
+  /* ?via=cast|airplay|firetv|browser: a shell (Cast receiver, the iPhone
+     app's AirPlay screen, the Fire TV app) or a plain browser opened this
+     page. It must run with no input: open a room on its own, show the big
+     code and QR, and recover from a dead room without anyone pressing a
+     button. cast and airplay have no remote at all, so their buttons hide
+     and the host starts from their phone. firetv keeps the D-pad flow. */
+  var VIA = (function () {
+    var v = String(param("via") || "").toLowerCase();
+    return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
+  })();
+  var NOINPUT = VIA === "cast" || VIA === "airplay";
+  var BRIDGE = window.GNBridge || null;
+  if (VIA) {
+    var bodyCls = " via-" + VIA + (NOINPUT ? " is-noinput" : "");
+    if ((" " + document.body.className + " ").indexOf(" via-" + VIA + " ") === -1) document.body.className += bodyCls;
+  }
+  function viaQuery() { return VIA ? "&via=" + VIA : ""; }
+
   function baseDir() {
     return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, "");
   }
@@ -1249,7 +1267,8 @@
     tries = tries || 0;
     if (tries > 8) {
       creating = false;
-      message("Couldn't open a room. Check the TV's internet, then reload.");
+      message("Couldn't open a room. Check the TV's internet" + (VIA ? ". Trying again…" : ", then reload."));
+      if (VIA) setTimeout(function () { if (!code || !room) createRoom(0); }, 10000);
       return;
     }
     message("Opening a room…");
@@ -1305,6 +1324,11 @@
     qrFor = "";
     setText(els["tv-room"], "");
     try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
+    if (VIA && VIA !== "browser") {
+      /* No entry screen inside a shell: open a fresh room instead. */
+      createRoom(0);
+      return;
+    }
     screen("tv-entry");
     els["tv-code"].value = "";
   }
@@ -1313,32 +1337,67 @@
     if (roomRef) roomRef.off();
     code = next;
     room = null;
-    try { history.replaceState(null, "", location.pathname + "?room=" + code + (EMU ? "&emu=1" : "")); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + (EMU ? "&emu=1" : "") + viaQuery()); } catch (e) {}
     message("Finding room " + code + "…");
     roomRef = db.ref("rooms/" + code);
     watchReactions(roomRef);
     roomRef.on("value", function (snap) {
       if (!snap.exists()) {
         room = null;
-        message("No room " + code + ". Press Change room to open a new one.");
+        deadRoom("No room " + code + ".");
         return;
       }
       var data = snap.val() || {};
       if (typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) {
-        message("Room " + code + " has expired. Press Change room to open a new one.");
+        deadRoom("Room " + code + " has expired.");
         return;
       }
       if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv" && data.game !== "words") {
-        message("Room " + code + " is a different game.");
+        deadRoom("Room " + code + " is a different game.");
         return;
       }
+      clearTimeout(deadTimer);
       if (followGo(data)) return;
       room = data;
       render();
+      tellShell(false);
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
   }
+
+  /* A room that ended or never existed. With a remote, the viewer presses
+     Change room. With ?via (no input), open a fresh room after a moment. */
+  var deadTimer = 0;
+  function deadRoom(text) {
+    clearTimeout(deadTimer);
+    if (!VIA) {
+      message(text + " Press Change room to open a new one.");
+      return;
+    }
+    message(text + " Opening a new room…");
+    var from = code;
+    deadTimer = setTimeout(function () {
+      if (code !== from) return;
+      if (roomRef) roomRef.off();
+      roomRef = null;
+      room = null;
+      createRoom(0);
+    }, 3000);
+  }
+
+  /* Tell a shell (Cast receiver, iPhone app, Fire TV app) which room this
+     TV shows, so it can pair the host's phone or show its own join UI. */
+  var bridgeSent = "";
+  function tellShell(force) {
+    if (!BRIDGE || !code || !room) return;
+    var stage = (room[room.game] && room[room.game].stage) || "";
+    var key = code + "|" + room.game + "|" + stage;
+    if (!force && key === bridgeSent) return;
+    bridgeSent = key;
+    BRIDGE.send("tv-room", { code: code, url: joinUrl(code), game: room.game, stage: stage, via: VIA || "browser" });
+  }
+  if (BRIDGE) BRIDGE.on("hello", function () { tellShell(true); });
 
   /* A host phone typed this TV's code: it points rooms/{tv code}/go at its
      own room and names this TV as that room's tvId. Move over to it. */
