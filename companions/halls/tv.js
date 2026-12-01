@@ -366,22 +366,6 @@
     if (it && it.nt) t += (t ? " " : "") + (it.mir ? "<b>Then it turns</b> " + typBadge(it.nt) + " to resist your best hitter. <b>Swap!</b>" : "Then it turns " + typBadge(it.nt) + ".");
     return t;
   }
-  /* Lantern Twin and the oven rescue get their own little bars under the keeper. */
-  function mechBars(b) {
-    var h = "";
-    if (b.fin) {
-      var steps = (W.CROWN || []).map(function (c, i) { var cls = b.fin > i + 1 ? " is-done" : b.fin === i + 1 ? " is-now" : ""; return '<span class="tv-crown-step' + cls + '">' + esc(c.name) + "</span>"; }).join("");
-      h += '<div class="tv-mech is-crown"><span class="tv-mech-n">Crown Finale</span><span class="tv-crown-steps">' + steps + "</span>" + (b.fm ? '<span class="tv-mech-v">try ' + esc(b.fm + 1) + "</span>" : "") + "</div>";
-    }
-    var sp = spiritsList();
-    if (sp.length && S.stage === "battle") h += '<div class="tv-mech is-spirits"><span class="tv-mech-n">Spirits</span><span class="tv-spirits">' + sp.map(function (pid) { return '<span class="tv-spirit-chip">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("") + '</span><span class="tv-mech-v">Sparks, Wisp guard or Cheer' + (sp.length >= 2 ? " · chorus!" : "") + "</span></div>";
-    if (b.tw && b.tw.hp > 0) h += '<div class="tv-mech is-twin"><span class="tv-mech-n">' + esc(b.tw.n) + " · pop it first</span>" + bar(b.tw.hp, b.tw.mx, "tv-twin-bar") + '<span class="tv-mech-v">' + esc(b.tw.hp) + " / " + esc(b.tw.mx) + "</span></div>";
-    if (b.cap) {
-      var left = Math.max(0, b.cap.need - b.cap.got);
-      h += '<div class="tv-mech is-rescue"><span class="tv-mech-n">Rescue ' + dot(b.cap.u) + esc(nameOf(b.cap.u)) + "'s " + esc(b.cap.nm) + "</span>" + bar(b.cap.got, b.cap.need, "tv-rescue-bar") + '<span class="tv-mech-v">' + esc(left) + " more · " + esc(b.cap.left) + " turn" + (b.cap.left === 1 ? "" : "s") + "</span></div>";
-    }
-    return h;
-  }
   function spiritsList() {
     return presentIds().filter(function (pid) {
       var t = S.P[pid] && S.P[pid].team;
@@ -461,10 +445,10 @@
     var sig = n + "|" + album.cr + "|" + album.r + "|" + JSON.stringify(album.c).length;
     if (sig === albumPaint) return;
     albumPaint = sig;
-    box.innerHTML = '<p class="tv-kicker">Team album · this TV</p>' +
+    box.innerHTML = '<p class="tv-kicker">Team album</p>' +
       '<p class="tv-album-t"><b>' + esc(n) + "</b> / " + esc(tot) + ' found · <span class="tv-album-rank">' + esc(t.name) + "</span></p>" +
       '<div class="tv-adots">' + albumDots() + "</div>" +
-      '<p class="tv-album-s">' + esc(album.cr) + " crown" + (album.cr === 1 ? "" : "s") + " · " + esc(album.r) + " run" + (album.r === 1 ? "" : "s") + (t.next ? " · next title at " + esc(t.next[0]) : "") + "</p>" +
+      '<p class="tv-album-s">' + ico("crown") + esc(album.cr) + " · " + ico("clock") + esc(album.r) + (t.next ? " · next " + esc(t.next[0]) : "") + "</p>" +
       '<button type="button" class="tv-btn tv-focus tv-album-open" id="tv-album-open">Open album</button>';
   }
   function openAlbum(on) {
@@ -493,11 +477,11 @@
       var cls = i < S.map.f ? " is-done" : i === S.map.f ? " is-now" : "";
       if (fl.h) {
         var h = hallInfo(fl.h);
-        out += '<li class="tv-rt' + cls + '"><span class="tv-rt-ico is-hall">' + (W.nodeIcon ? W.nodeIcon("hall") : "") + '</span><span class="tv-rt-name">' + esc(h.name) + "</span></li>";
+        out += '<li class="tv-rt is-hall' + cls + '"><span class="tv-rt-ico is-hall">' + (W.nodeIcon ? W.nodeIcon("hall") : "") + '</span><span class="tv-rt-name">' + esc(fl.h) + "</span></li>";
       } else {
         var ch = fl.p >= 0 ? fl.o[fl.p] : null;
         var hs = !ch && fl.o.some(function (o) { return o.k === "sight"; });
-        out += '<li class="tv-rt' + cls + (hs ? " has-sight" : "") + '"><span class="tv-rt-ico">' + (ch && W.nodeIcon ? W.nodeIcon(ch.k) : hs && W.nodeIcon ? W.nodeIcon("sight") : '<span class="tv-rt-q">?</span>') + '</span><span class="tv-rt-name">' + (ch ? esc(optLabel(ch)) : hs ? "Sighting" : "") + "</span></li>";
+        out += '<li class="tv-rt' + cls + (hs ? " has-sight" : "") + '"><span class="tv-rt-ico">' + (ch && W.nodeIcon ? W.nodeIcon(ch.k) : hs && W.nodeIcon ? W.nodeIcon("sight") : '<span class="tv-rt-q">?</span>') + "</span>" + (i === S.map.f ? '<span class="tv-rt-you">' + ico("team") + "</span>" : "") + "</li>";
       }
     });
     return '<ol class="tv-route">' + out + "</ol>";
@@ -513,6 +497,13 @@
     Object.keys(ins).forEach(function (pid) { if (ins[pid].k === kind && String(ins[pid].v) === String(idx)) names.push(nameOf(pid)); });
     return names;
   }
+  function voterIds(idx, kind) {
+    var ins = inputsNow(), out = [];
+    presentIds().forEach(function (pid) { if (ins[pid] && ins[pid].k === kind && String(ins[pid].v) === String(idx)) out.push(pid); });
+    return out;
+  }
+  var OPT_TAG = { grove: "Heal all", trader: "Shop", event: "?", sight: "Rare!", camp: "Mini-game", patch: "Catch" };
+  function optTag(o) { return OPT_TAG[o.k] || ""; }
   function readyLine(kind) {
     var ins = inputsNow();
     var pres = presentIds();
@@ -537,7 +528,7 @@
   function featLine() {
     var f = S && S.feat ? creature(S.feat) : (W.featured ? W.featured(serverNow()) : null);
     if (!f) return "";
-    return '<div class="tv-feat"><span class="tv-feat-art">' + art(f.id, { still: true }) + '</span><span><b>This week\'s Wanderer: ' + esc(f.name) + "</b><br>It shows up halfway up the halls. Catch it together!</span></div>";
+    return '<div class="tv-feat"><span class="tv-feat-art">' + art(f.id, { still: true }) + '</span><span><b>Wanderer: ' + esc(f.name) + "</b><br>Halfway up · catch it!</span></div>";
   }
   function presentIds() {
     var on = halls().on || {};
@@ -554,7 +545,7 @@
   function modLine() {
     var m = S && S.mod && W.mod ? W.mod(S.mod) : null;
     if (!m) return "";
-    return '<div class="tv-mod"><p class="tv-mod-k">' + (S.day ? "Daily trail " + esc(S.day) + " · " : "Trail modifier · ") + esc(m.name) + '</p><p class="tv-mod-t">' + esc(m.text) + "</p></div>";
+    return '<div class="tv-mod"><p class="tv-mod-k">' + (S.day ? "Daily " + esc(S.day) + " · " : "") + esc(m.name) + '</p><p class="tv-mod-t">' + esc(m.text) + "</p></div>";
   }
   /* ---------- v5: live toss lanes, reveal, secrets, team moves ---------- */
   function revealMs() { return (S && S.rv) || 2600; }
@@ -563,7 +554,7 @@
   /* The phone's meter is deterministic (round start + per-player phase), so
      the TV runs the same puck as a CSS animation: no per-frame JS, no writes. */
   function lane(pid, g, inp) {
-    if (inp && inp.k === "toss" && g === "shy" && inp.q === 0) return '<div class="tv-lane is-locked is-spook"><span class="tv-lane-q">MOVED TOO SOON!</span></div>';
+    if (inp && inp.k === "toss" && g === "shy" && inp.q === 0) return '<div class="tv-lane is-locked is-spook"><span class="tv-lane-q">TOO SOON!</span></div>';
     if (inp && inp.k === "toss" && g === "net") {
       var nq = typeof inp.q === "number" ? inp.q : 0;
       return '<div class="tv-lane is-locked is-net' + (nq >= 50 ? " is-good" : "") + '"><span class="tv-net-fill" style="width:' + Math.max(0, Math.min(100, nq)) + '%"></span><span class="tv-lane-q">held ' + esc(nq) + "%</span></div>";
@@ -572,47 +563,15 @@
       var q = typeof inp.q === "number" ? inp.q : 0;
       return '<div class="tv-lane is-locked' + (q >= 90 ? " is-perfect" : q >= 60 ? " is-good" : "") + '"><span class="tv-lane-q">' + grade(q) + " " + esc(q) + "</span></div>";
     }
-    if (g === "net") return '<div class="tv-lane is-net"><span class="tv-lane-t">holding the net…</span></div>';
+    if (g === "net") return '<div class="tv-lane is-net"><span class="tv-lane-t">hold…</span></div>';
     if (g === "shy") return '<div class="tv-lane is-shy"><span class="tv-lane-t">still…</span></div>';
-    if (g === "rhythm") return '<div class="tv-lane is-drum"><span class="tv-pulse"></span><span class="tv-lane-t">drumming…</span></div>';
-    if (g === "aim") return '<div class="tv-lane is-aim"><span class="tv-sweep"></span><span class="tv-lane-t">aiming…</span></div>';
+    if (g === "rhythm") return '<div class="tv-lane is-drum"><span class="tv-pulse"></span><span class="tv-lane-t">drum…</span></div>';
+    if (g === "aim") return '<div class="tv-lane is-aim"><span class="tv-sweep"></span><span class="tv-lane-t">aim…</span></div>';
     var ph = E.meterPhase ? E.meterPhase(pid) : 0;
     var el = serverNow() - ((S.tc || serverNow()) + ph);
     var e = ((el % 2600) + 2600) % 2600;
     var d = "-" + e + "ms";
     return '<div class="tv-lane" data-pid="' + esc(pid) + '"><span class="tv-lane-gold"></span><span class="tv-run" style="-webkit-animation-delay:' + d + ";animation-delay:" + d + '"><span class="tv-puck" style="background:' + colorOf(pid) + '"></span></span></div>';
-  }
-  /* The TV only ever sees the public bits: pt (revealed type) and hw (hint word). */
-  function secretLine() {
-    var sc = S.sec;
-    if (!sc || !S.boss) return "";
-    if (sc.hit && sc.pt) return '<p class="tv-secret is-found">Weak spot found: ' + typBadge(sc.pt) + " hits extra hard</p>";
-    var tn = S.boss.tn || 0;
-    var txt = sc.pt ? "Nobody used it, so here it is: " + esc(S.boss.name) + " is weak to " + typBadge(sc.pt) :
-      sc.ef && sc.hw ? "The secret got lost on the way to " + dot(sc.u) + "<b>" + esc(nameOf(sc.u)) + "</b>'s phone, so here's an early hint: " + esc(sc.hw) + "!" :
-      tn >= 3 && sc.hw ? dot(sc.u) + "<b>" + esc(nameOf(sc.u)) + "</b> knows the weak spot. Hint: " + esc(sc.hw) + "!" :
-      tn >= 2 ? "Psst… " + dot(sc.u) + "<b>" + esc(nameOf(sc.u)) + "</b> knows the keeper's secret weak spot. Ask them!" :
-      "One of your phones holds the keeper's <b>secret weak spot</b>. Who has it?";
-    return '<p class="tv-secret">' + txt + "</p>";
-  }
-  function teamBox() {
-    var it = S.boss && S.boss.intent;
-    if (!it || !it.need) return "";
-    var ins = inputsNow();
-    var who = [];
-    presentIds().forEach(function (pid) {
-      var v = ins[pid];
-      if (!v || v.k !== "act") return;
-      var c = it.k === "crown" ? (it.act === "cheer" ? (v.v === "cheer" || v.v === "spirit") : it.act === "guard" ? (v.v === "guard" || v.v === "wisp") : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || (v.v === "spirit" && v.q >= 35))) :
-        it.k === "stampede" && v.v === "wisp" ? true :
-        it.k === "howl" ? (v.v === "cheer" || v.v === "spirit") : it.k === "pincer" ? (v.v === "guard" && (pid === it.u || pid === it.u2)) : it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
-      if (c) who.push(pid);
-    });
-    var met = who.length >= it.need;
-    var word = it.k === "howl" || (it.k === "crown" && it.act === "cheer") ? "Cheers" : it.k === "pincer" ? "Targets guarding" : it.act === "guard" ? "Guards" : "Strikers";
-    return '<div class="tv-teambox' + (met ? " is-met" : "") + '"><span class="tv-teambox-k">' + (it.tut ? "Practice team move" : it.k === "crown" ? "Crown finale" : "Team move") + '</span><b>' + word + " " + esc(Math.min(who.length, 9)) + " / " + esc(it.need) + "</b>" +
-      who.map(function (pid) { return '<span class="tv-rchip is-done">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("") +
-      (met ? "<span>Ready!</span>" : "<span>Talk it out!</span>") + "</div>";
   }
   /* v5e "Will it hold?": three escalating wobbles with dead-still pauses, timed off the server's reveal
      start (S.rt) so the TV and the thrower's phone count "one... two... three" together. */
@@ -650,15 +609,15 @@
     if (S.mod === "swarm") rounds++;
     if (S.cfg && S.cfg.m === "first") rounds = S.order.length <= 1 ? 3 : 2;
     var first = (S.runs || 1) === 1 || (S.cfg && S.cfg.m === "first");
-    var edge = '<div class="tv-goals-b tv-edge"><p class="tv-kicker">Type edge</p><p class="tv-goal">' + typBadge("ember") + " › " + typBadge("bramble") + " › " + typBadge("brine") + " › " + typBadge("ember") + '</p><p class="tv-goal">' + typBadge("glimmer") + " ‹›  " + typBadge("gloam") + "</p></div>";
+    var edge = '<div class="tv-goals-b tv-edge"><p class="tv-goal">' + typBadge("ember") + " › " + typBadge("bramble") + " › " + typBadge("brine") + " › " + typBadge("ember") + '</p><p class="tv-goal">' + typBadge("glimmer") + " ‹›  " + typBadge("gloam") + "</p></div>";
     var how = first ? '<div class="tv-howto">' +
-      '<div class="tv-how"><span class="tv-how-n">1</span><b>Catch</b><span>Everyone plays a quick toss game on their phone at the same time.</span></div>' +
-      '<div class="tv-how"><span class="tv-how-n">2</span><b>Choose the trail</b><span>Vote where to go: wild patches, rest, the trader, mysteries.</span></div>' +
-      '<div class="tv-how"><span class="tv-how-n">3</span><b>Team up in the halls</b><span>Read the keeper\'s next move. Strike, Guard and Cheer together.</span></div>' +
+      '<div class="tv-how"><span class="tv-how-n">1</span><span class="tv-how-ico"><span class="tv-lantern"></span></span><b>Toss</b><span>Time your throw</span></div>' +
+      '<div class="tv-how"><span class="tv-how-n">2</span><span class="tv-how-ico">' + (W.nodeIcon ? W.nodeIcon("patch") : "") + '</span><b>Vote</b><span>Pick the trail</span></div>' +
+      '<div class="tv-how"><span class="tv-how-n">3</span><span class="tv-how-ico tv-how-trio">' + ico("sword") + ico("shield") + ico("star") + '</span><b>Team up</b><span>Beat the keeper</span></div>' +
       "</div>" : "";
-    return '<div class="tv-center' + (first ? " tv-open-first" : "") + '"><p class="tv-kicker">' + (S.cfg && S.cfg.m === "first" ? esc((W.FIRST || {}).name || "First Trail") + " · about 6 minutes" : "Run " + esc(S.runs || 1) + " · " + esc((W.DIFFS[S.cfg.d] || {}).name || "")) + "</p>" +
-      '<h1 class="tv-title">' + (first ? "How to play Wild Halls" : "Into the wild") + '</h1><p class="tv-lede">' + (first ? "Grab your phones! A swarm is coming: " + rounds + " round" + (rounds === 1 ? "" : "s") + ", everyone at once." : "A swarm is coming! Everyone gets their own wild creature at the same time, " + rounds + " rounds in a row. Grab your phones!") + "</p>" +
-      how + '<div class="tv-open-row">' + goalsBlock(S.goals, "This run's room goals") + (first ? edge : featLine()) + "</div>" + (first ? "" : modLine()) + "</div>";
+    return '<div class="tv-center' + (first ? " tv-open-first" : "") + '"><p class="tv-kicker">' + (S.cfg && S.cfg.m === "first" ? esc((W.FIRST || {}).name || "First Trail") + " · ~6 min" : "Run " + esc(S.runs || 1) + " · " + esc((W.DIFFS[S.cfg.d] || {}).name || "")) + "</p>" +
+      '<h1 class="tv-title">' + (first ? "How to play" : "Into the wild") + '</h1><p class="tv-lede">' + ico("bolt") + "Swarm! " + rounds + " round" + (rounds === 1 ? "" : "s") + " · grab your phones</p>" +
+      how + '<div class="tv-open-row">' + goalsBlock(S.goals, "Room goals") + (first ? edge : featLine()) + "</div>" + (first ? "" : modLine()) + "</div>";
   }
   function viewCatch() {
     var ins = inputsNow();
@@ -679,10 +638,9 @@
       }
       return '<div class="tv-spot tv-sight is-' + esc(info.typ) + (w.sh ? " is-shimmer" : "") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(w.id, { shimmer: !!w.sh }) + '</span><span class="tv-charm-idle"></span></div>' +
-        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "This week's Wanderer!" : info.rarity >= 3 ? "A Wanderer appears!" : "A rare sighting!") + "</p>" +
+        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "The Wanderer!" : info.rarity >= 3 ? "A Wanderer!" : "Rare sighting!") + "</p>" +
         '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + Math.min(2, info.rarity) + '">' + (info.rarity >= 3 ? "Wanderer" : rarityWord(info.rarity)) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
-        (enc ? "" : '<p class="tv-blurb">' + esc(info.blurb) + "</p>") +
-        '<p class="tv-turn">' + (enc ? esc(enc.text) : "Everyone toss! The best toss throws. Every toss of 50+ helps.") + "</p>" + shy +
+        '<p class="tv-turn">' + (enc ? esc(enc.text) : ico("bolt") + "Everyone toss!") + "</p>" + shy +
         '<p class="tv-tossers">' + tossed + "</p>" + '<div class="tv-lanes">' + presentIds().slice(0, 6).map(function (pid) {
           return '<div class="tv-lane-row"><span class="tv-lane-n">' + dot(pid) + esc(nameOf(pid)) + "</span>" + lane(pid, w.g, ins[pid]) + "</div>";
         }).join("") + "</div></div></div>";
@@ -696,12 +654,12 @@
       return '<div class="tv-swc is-' + esc(ci.typ) + (w2.sh ? " is-shimmer" : "") + (done ? " is-done" : "") + '" style="border-color:' + colorOf(pid) + '">' +
         '<p class="tv-swc-p">' + dot(pid) + esc(nameOf(pid)) + "</p>" +
         '<div class="tv-swc-art"><span class="tv-anim">' + art(w2.id, { shimmer: !!w2.sh, still: many }) + "</span></div>" +
-        '<p class="tv-swc-n">' + esc(ci.name) + "</p>" + '<p class="tv-swc-t">' + typBadge(ci.typ) + '<span class="tv-rar r' + ci.rarity + '">' + rarityWord(ci.rarity) + "</span></p>" +
-        lane(pid, w2.g, ins[pid]) + "</div>";
+        '<p class="tv-swc-n">' + esc(ci.name) + "</p>" + '<p class="tv-swc-t">' + typBadge(ci.typ) + (ci.rarity ? '<span class="tv-rar r' + ci.rarity + '">' + (ci.rarity >= 2 ? "★★" : "★") + "</span>" : "") + "</p>" +
+        (done ? '<span class="tv-toss-fly"><span class="tv-lantern"></span></span>' : "") + lane(pid, w2.g, ins[pid]) + "</div>";
     }).join("");
     var freed = S.cr && S.cr.why === "victory";
     var nk = freed && S.cr.nk ? hallInfo(S.cr.nk) : null;
-    var title = freed ? "Freed from the hall!" + (nk && S.cr.b ? " " + typBadge(S.cr.b) + " ones hit " + esc(nk.keeper) + " hard." : "") : ids.length > 1 ? "Swarm! Everyone toss at once." : "A wild creature! Toss your charm.";
+    var title = freed ? "Freed!" + (nk && S.cr.b ? " " + typBadge(S.cr.b) + " " + ico("sword") + esc(nk.keeper) : "") : ids.length > 1 ? ico("bolt") + "Swarm! Everyone toss" : ico("bolt") + "Toss your charm!";
     return '<p class="tv-map-lede tv-swarm-title">' + title + "</p>" +
       '<div class="tv-swarm' + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
@@ -721,8 +679,8 @@
       var as = (r.as || []).map(function (pid) { return dot(pid) + esc(nameOf(pid)); }).join(", ");
       if (r.k === "net" || r.k === "pair") {
         var got = (r.got || []).map(function (pid) { return '<span class="tv-rchip is-done">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("");
-        var sub = r.k === "net" ? "Net strength " + esc(r.q) + "% · " + esc(r.ch) + "% chance · " + esc((r.as || []).length) + " of " + esc(r.n) + " held tight" :
-          r.u2 ? "Pair: " + dot(r.u) + esc(nameOf(r.u)) + " " + esc(r.q) + " + " + dot(r.u2) + esc(nameOf(r.u2)) + " " + esc(r.q2) + " · " + esc(r.ch) + "% chance" : "";
+        var sub = r.k === "net" ? ico("team") + esc((r.as || []).length) + "/" + esc(r.n) + " held · " + esc(r.ch) + "%" :
+          r.u2 ? "Pair: " + dot(r.u) + esc(nameOf(r.u)) + " " + esc(r.q) + " + " + dot(r.u2) + esc(nameOf(r.u2)) + " " + esc(r.q2) + " · " + esc(r.ch) + "%" : "";
         return '<div class="tv-spot is-' + esc(info.typ) + (r.sh ? " is-shimmer" : "") + (r.ok ? " is-caught" : " is-miss") + '">' +
           '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
           '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? (r.k === "net" ? "The net holds! " + esc(r.got.length) + " caught" : "Caught as a pair!") : "Slipped away") + "</p>" +
@@ -730,15 +688,15 @@
           '<p class="tv-turn">' + esc(r.j) + "</p>" + (r.ok ? catchBanter(r.id, r.a) : "") + (got ? '<p class="tv-tossers">' + got + "</p>" : "") +
           (sub ? '<p class="tv-small-line">' + sub + "</p>" : "") + "</div></div>";
       }
-      var spk = r.k === "shy" && r.sp && r.sp.length ? '<p class="tv-small-line">Moved too soon: ' + r.sp.map(function (pid) { return dot(pid) + esc(nameOf(pid)); }).join(", ") + "</p>" : "";
+      var spk = r.k === "shy" && r.sp && r.sp.length ? '<p class="tv-small-line">Too soon: ' + r.sp.map(function (pid) { return dot(pid) + esc(nameOf(pid)); }).join(", ") + "</p>" : "";
       return '<div class="tv-spot is-' + esc(info.typ) + (r.sh ? " is-shimmer" : "") + (r.ok ? " is-caught" : " is-miss") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" +
         (r.n ? '<span class="tv-charm-fly"></span>' : "") + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
         '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? "Caught together" : "Slipped away") + "</p>" +
         '<p class="tv-big-name' + (catchFxA === S.a ? " hj-slamin" : "") + '">' + esc(info.name) + "</p>" + typBadge(info.typ) +
         '<p class="tv-turn">' + (r.ok ? dot(r.u) + "<b>" + esc(nameOf(r.u)) + "</b> catches it!" : esc(r.j)) + "</p>" +
-        (r.ok ? '<p class="tv-small-line">' + esc(r.j) + "</p>" + catchBanter(r.id, r.u) : "") +
-        (r.n && r.ch ? '<p class="tv-small-line">Best toss ' + esc(r.q) + " · " + esc(r.ch) + "% chance" + (as ? " · assists: " + as : "") + "</p>" : "") + spk + "</div></div>";
+        (r.ok ? catchBanter(r.id, r.u) : "") +
+        (r.n && r.ch ? '<p class="tv-small-line">' + ico("target") + esc(r.q) + " · " + esc(r.ch) + "%" + (as ? " · " + as : "") + "</p>" : "") + spk + "</div></div>";
     }
     var res = S.res || {};
     var ids = (S.order || []).filter(function (pid) { return res[pid]; });
@@ -748,22 +706,22 @@
       var ci = creature(o.id) || { name: "?", typ: "ember" };
       return '<div class="tv-swc is-' + esc(ci.typ) + (o.sh ? " is-shimmer" : "") + (o.ok ? " is-caught" : " is-miss") + '" style="border-color:' + colorOf(pid) + '">' +
         '<p class="tv-swc-p">' + dot(pid) + esc(nameOf(pid)) + "</p>" +
-        '<div class="tv-swc-art"><span class="tv-anim">' + art(o.id, { shimmer: !!o.sh, still: true }) + "</span>" + (o.ok ? '<span class="tv-swc-ok">✓</span>' : "") + "</div>" +
-        '<p class="tv-swc-n">' + (o.ok ? "Caught " : "Missed ") + esc(ci.name) + "</p>" +
-        '<p class="tv-swc-j">' + esc(o.j || "") + "</p></div>";
+        '<div class="tv-swc-art"><span class="tv-anim">' + art(o.id, { shimmer: !!o.sh, still: true }) + "</span>" + (o.ok ? '<span class="tv-swc-ok">✓</span><span class="tv-swc-lan"><span class="tv-lantern"></span></span>' : '<span class="tv-swc-no">✗</span>') + "</div>" +
+        '<p class="tv-swc-n">' + esc(ci.name) + "</p>" +
+        '<p class="tv-swc-j' + (o.q >= 90 ? " is-perfect" : o.q >= 60 ? " is-good" : "") + '">' + (o.miss ? "—" : grade(o.q || 0) + " " + esc(o.q || 0)) + "</p></div>";
     }).join("");
-    return '<p class="tv-map-lede tv-swarm-title">' + ids.filter(function (pid) { return res[pid].ok; }).length + " of " + ids.length + " caught!</p>" +
+    return '<p class="tv-map-lede tv-swarm-title">' + ids.filter(function (pid) { return res[pid].ok; }).length + " / " + ids.length + " caught!</p>" +
       '<div class="tv-swarm' + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
   function viewMap() {
     var fl = S.map.fl[S.map.f];
     var nh = nextHall();
-    var html = route() + '<p class="tv-map-lede">Vote on your phones: where next?' + (nh ? " Then <b>" + esc(nh.name) + "</b> (" + esc(typeInfo(nh.typ).name) + ")." : "") + "</p><div class=\"tv-opts\">";
+    var html = route() + '<p class="tv-map-lede">' + ico("check") + "Vote!" + (nh ? ' <span class="tv-map-next">then ' + esc(nh.name) + " " + typBadge(nh.typ) + "</span>" : "") + "</p><div class=\"tv-opts tv-opts-map\">";
     fl.o.forEach(function (o, i) {
-      var v = voters(i, "vote");
-      html += '<div class="tv-opt' + (o.k === "sight" ? " is-sight" : "") + '"><span class="tv-opt-ico">' + (W.nodeIcon ? W.nodeIcon(o.k) : "") + "</span>" +
-        '<p class="tv-opt-name">' + esc(optLabel(o)) + "</p>" + (o.k === "patch" ? typBadge(o.t) : "") + '<p class="tv-opt-text">' + esc(optText(o)) + "</p>" +
-        '<p class="tv-opt-votes">' + esc(v.join(", ")) + "</p></div>";
+      var vu = voterIds(i, "vote");
+      html += '<div class="tv-opt' + (o.k === "sight" ? " is-sight" : "") + (vu.length ? " has-votes" : "") + '"><span class="tv-opt-ico">' + (W.nodeIcon ? W.nodeIcon(o.k) : "") + "</span>" +
+        '<p class="tv-opt-name">' + esc(optLabel(o)) + "</p>" + (o.k === "patch" ? typBadge(o.t) : '<p class="tv-opt-text">' + esc(optTag(o)) + "</p>") +
+        '<p class="tv-opt-votes">' + vu.map(function (pid) { return '<span class="tv-vdot" style="background:' + colorOf(pid) + '"></span>'; }).join("") + "</p></div>";
     });
     return html + "</div>";
   }
@@ -817,92 +775,214 @@
     });
     return html + "</div>" + readyLine("vote");
   }
-  function keeperPanel(withIntent, hit) {
+  /* ---------- v5f battle stage: keeper + team as big sprites on a hall backdrop, with a game HUD ---------- */
+  var ICO = {
+    sword: '<path d="M20 3h1v1l-9.5 9.5-1-1zM8.8 12.6l2.6 2.6-1.4 1.4-1-1L5 19.6 6.4 21l-2 1-2-2 1-2 1.4 1.4 4-4-1-1z" /><path d="M21 3l-10 10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    shield: '<path d="M12 2l8.5 3v6.2c0 5.2-3.6 9.1-8.5 10.8-4.9-1.7-8.5-5.6-8.5-10.8V5z"/>',
+    star: '<path d="M12 1.8l3 6.6 7.2.7-5.4 4.8 1.6 7.1L12 17.3 5.6 21l1.6-7.1L1.8 9.1 9 8.4z"/>',
+    heart: '<path d="M12 21.5l-1.5-1.3C5 15.4 1.8 12.4 1.8 8.6 1.8 5.5 4.3 3 7.4 3c1.8 0 3.5.8 4.6 2.2C13.1 3.8 14.8 3 16.6 3c3.1 0 5.6 2.5 5.6 5.6 0 3.8-3.2 6.8-8.7 11.6z"/>',
+    clock: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M12 6.5V12l3.6 2.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>',
+    key: '<circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M11.6 11.6L21 21M16.5 16.5l2.4-2.4M19 19l2.2-2.2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>',
+    bolt: '<path d="M13.5 1.5L3.5 14h7l-1.5 8.5L20.5 9.5h-7.2z"/>',
+    ghost: '<path d="M12 2a8 8 0 0 0-8 8v12l2.7-2 2.6 2 2.7-2 2.7 2 2.6-2 2.7 2V10a8 8 0 0 0-8-8zM9 8.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm6 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/>',
+    check: '<path d="M3.5 12.5l5.2 5.2L20.5 6" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    target: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="3.4"/>',
+    flower: '<circle cx="12" cy="5.5" r="4"/><circle cx="18.5" cy="12" r="4"/><circle cx="12" cy="18.5" r="4"/><circle cx="5.5" cy="12" r="4"/><circle cx="12" cy="12" r="3.2" fill="#ffd166"/>',
+    zz: '<path d="M3 5h8l-8 9h8M13 11h8l-8 9h8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    crown: '<path d="M2.5 7l5 4.5L12 4l4.5 7.5 5-4.5-2 12.5h-15z"/>',
+    team: '<circle cx="8" cy="8" r="3.8"/><circle cx="16.5" cy="8.5" r="3.3"/><path d="M1.5 20c0-4 3-6.6 6.5-6.6s6.5 2.6 6.5 6.6zM14.6 13.6c3.6-.4 7.9 1.6 7.9 6.4h-6.4"/>'
+  };
+  function ico(n, cls) { return '<span class="ic ic-' + n + (cls ? " " + cls : "") + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICO[n] || "") + "</svg></span>"; }
+  var HALL_TAG = { 1: "Thorns prick strikers", 2: "High tide · swaps type", 3: "Splits in two", 4: "Burns · grabs creatures", 5: "Drains spirit · shifts type", 6: "The raid · Crown Finale" };
+  function actIco(a) { return a === "cheer" ? "star" : a === "guard" ? "shield" : "sword"; }
+  function who(u) { return u ? '<span class="ar-who">' + dot(u) + esc(nameOf(u)) + "</span>" : ""; }
+  /* One line, icons first. Keeps the key words the old telegraph used (GRAB, CROWN FINALE n/3, turns, Swap). */
+  function intentShort(it) {
+    if (!it) return "";
+    var n = "<b>" + esc(it.n) + "</b>";
+    var need = function (a) { return '<span class="ar-need">' + ico(actIco(a)) + "×" + esc(it.need) + "</span>"; };
+    var s = "";
+    switch (it.k) {
+      case "swipe": s = "<b>SWIPE</b> " + ico("target") + who(it.u) + " " + n; break;
+      case "sweep": s = "<b>SWEEP</b> " + ico("team") + n; break;
+      case "charge": s = "<b>CHARGING</b> · blast next!"; break;
+      case "blast": s = "<b>HUGE BLAST</b> " + ico("team") + n + " " + need("guard").replace("×" + esc(it.need), "!"); break;
+      case "thorns": s = "<b>THORNS</b> " + ico("team") + n; break;
+      case "hex":
+        var st = { ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t];
+        s = "<b>HEX</b> " + ico("target") + who(it.u) + " " + n + " + " + esc((E.STATUS_NAME || {})[st] || "curse"); break;
+      case "mend": s = ico("heart") + "<b>MEND</b> +" + n; break;
+      case "drain": s = "<b>DRAIN</b> " + ico("star") + n; break;
+      case "ward": s = ico("shield") + "<b>WARD UP</b> · 2+ types"; break;
+      case "stampede": s = "<b>STAMPEDE!</b> " + need("guard") + " or " + ico("team") + n; break;
+      case "shell": s = "<b>SHELL UP!</b> " + need("strike"); break;
+      case "howl": s = "<b>HOWL!</b> " + need("cheer") + " or " + ico("team") + n; break;
+      case "pincer": s = "<b>PINCER!</b> " + who(it.u) + "+" + who(it.u2) + " " + ico("shield") + " · " + n; break;
+      case "crown":
+        var cs = (W.CROWN || [])[it.step - 1] || {};
+        s = "<b>CROWN FINALE " + esc(it.step) + "/3</b> " + esc(cs.name) + " " + need(it.act); break;
+      case "grab": s = "<b>GRAB!</b> " + ico("target") + who(it.u) + " " + ico("shield") + " escape"; break;
+    }
+    if (it.hi) s += " · tide";
+    if (it.nt) s += " · " + (it.mir ? "turns " + typBadge(it.nt) + " <b>Swap!</b>" : "turns " + typBadge(it.nt));
+    return s;
+  }
+  function mechBars(b) {
+    var h = "";
+    if (b.fin) {
+      var steps = (W.CROWN || []).map(function (c, i) { var cls = b.fin > i + 1 ? " is-done" : b.fin === i + 1 ? " is-now" : ""; return '<span class="tv-crown-step' + cls + '">' + esc(c.name) + "</span>"; }).join("");
+      h += '<div class="tv-mech is-crown">' + ico("crown") + '<span class="tv-crown-steps">' + steps + "</span>" + (b.fm ? '<span class="tv-mech-v">try ' + esc(b.fm + 1) + "</span>" : "") + "</div>";
+    }
+    var sp = spiritsList();
+    if (sp.length && S.stage === "battle") h += '<div class="tv-mech is-spirits">' + ico("ghost") + '<span class="tv-spirits">' + sp.map(function (pid) { return '<span class="tv-spirit-chip">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("") + "</span>" + (sp.length >= 2 ? '<span class="tv-mech-v">chorus!</span>' : "") + "</div>";
+    if (b.tw && b.tw.hp > 0) h += '<div class="tv-mech is-twin"><span class="tv-mech-n">' + esc(b.tw.n) + "</span>" + bar(b.tw.hp, b.tw.mx, "tv-twin-bar") + '<span class="tv-mech-v">pop first</span></div>';
+    if (b.cap) {
+      var left = Math.max(0, b.cap.need - b.cap.got);
+      h += '<div class="tv-mech is-rescue"><span class="tv-mech-n">' + ico("heart") + who(b.cap.u) + "</span>" + bar(b.cap.got, b.cap.need, "tv-rescue-bar") + '<span class="tv-mech-v">' + esc(left) + " · " + ico("clock") + esc(b.cap.left) + "</span></div>";
+    }
+    return h;
+  }
+  function secretLine() {
+    var sc = S.sec;
+    if (!sc || !S.boss) return "";
+    if (sc.hit && sc.pt) return '<p class="tv-secret is-found">' + ico("key") + typBadge(sc.pt) + " found!</p>";
+    var tn = S.boss.tn || 0;
+    var txt = sc.pt ? "weak to " + typBadge(sc.pt) :
+      (sc.ef || tn >= 3) && sc.hw ? who(sc.u) + " knows the spot · " + esc(sc.hw) :
+      tn >= 2 ? who(sc.u) + " knows the spot" : "Who knows?";
+    return '<p class="tv-secret' + (tn >= 2 || sc.pt ? " is-warm" : "") + '">' + ico("key") + txt + "</p>";
+  }
+  function teamBox() {
+    var it = S.boss && S.boss.intent;
+    if (!it || !it.need) return "";
+    var ins = inputsNow();
+    var got = [];
+    presentIds().forEach(function (pid) {
+      var v = ins[pid];
+      if (!v || v.k !== "act") return;
+      var c = it.k === "crown" ? (it.act === "cheer" ? (v.v === "cheer" || v.v === "spirit") : it.act === "guard" ? (v.v === "guard" || v.v === "wisp") : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || (v.v === "spirit" && v.q >= 35))) :
+        it.k === "stampede" && v.v === "wisp" ? true :
+        it.k === "howl" ? (v.v === "cheer" || v.v === "spirit") : it.k === "pincer" ? (v.v === "guard" && (pid === it.u || pid === it.u2)) : it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
+      if (c) got.push(pid);
+    });
+    var met = got.length >= it.need;
+    var act = it.k === "howl" || (it.k === "crown" && it.act === "cheer") ? "cheer" : it.k === "pincer" || it.act === "guard" ? "guard" : "strike";
+    var word = act === "cheer" ? "Cheers" : it.k === "pincer" ? "Targets" : act === "guard" ? "Guards" : "Strikers";
+    var pips = "";
+    for (var i = 0; i < it.need; i++) pips += '<span class="ar-tpip' + (i < got.length ? " on" : "") + '">' + (got[i] ? dot(got[i]) : "") + "</span>";
+    return '<div class="tv-teambox' + (met ? " is-met" : "") + '">' + ico(actIco(act)) + '<span class="tv-teambox-k">' + (it.tut ? "Practice" : it.k === "crown" ? "Crown finale" : "Team move") + "</span>" +
+      '<span class="ar-tpips">' + pips + "</span><b>" + word + " " + esc(Math.min(got.length, 9)) + " / " + esc(it.need) + "</b>" + (met ? ico("check", "ar-met") : "") + "</div>";
+  }
+  function spiritMeter() {
+    var spv = S.spirit || 0, sp = "";
+    for (var j = 0; j < 6; j++) sp += '<span class="tv-sp' + (j < spv ? " on" : "") + (j === spv - 1 && spirited ? " is-new" : "") + '"></span>';
+    return '<p class="tv-spirit' + (spv >= 5 ? " is-roar" : spv >= 3 ? " is-loud" : "") + '">' + ico("star") + sp + (spv >= 5 ? '<span class="tv-sp-word">ROAR</span>' : "") + "</p>";
+  }
+  function teamStage(mode) {
+    var ins = inputsNow(), it = S.boss && S.boss.intent, c = mode === "clash" ? S.clash : null;
+    var lead = mode === "clash" ? cueLead() : 0;
+    var hitAt = {}, koU = {}, blU = {};
+    if (c) {
+      (c.hits || []).forEach(function (h, k) { if (h.u && h.d && hitAt[h.u] == null) hitAt[h.u] = k; });
+      (c.lines || []).forEach(function (l) { if (l.t === "ko" && l.u) koU[l.u] = 1; if (l.t === "bloom" && l.u) blU[l.u] = 1; });
+    }
+    var allHit = c && c.taken > 0 && /^(sweep|blast|thorns|stampede|howl|drain|ward|crown)$/.test(c.k || "");
+    var ids = presentIds();
+    return '<div class="ar-team n' + ids.length + '">' + ids.map(function (pid, i) {
+      var p = S.P[pid], team = p.team || [], lc = null;
+      for (var j = 0; j < team.length; j++) if (team[j].hp > 0) { lc = team[j]; break; }
+      var ghost = !lc && team.length > 0;
+      lc = lc || team[0];
+      var v = ins[pid];
+      var inn = mode === "battle" ? !!(v && v.k === "act") : mode === "intro" ? !!(v && v.k === "vote" && v.v === "ready") : false;
+      var cls = "ar-mon" + (ghost ? " is-spirit" : "") + (inn ? " is-in" : "") + (it && mode === "battle" && (it.u === pid || it.u2 === pid) ? " is-target" : "");
+      var dl = "", anim = "";
+      if (hitAt[pid] != null) { cls += " is-lunge"; dl = hitAt[pid] * 0.18 + lead; }
+      else if (koU[pid] || allHit) { cls += " is-recoil"; dl = lead + 0.35; }
+      if (dl !== "") anim = ' style="-webkit-animation-delay:' + dl + "s;animation-delay:" + dl + 's"';
+      var bob = ' style="-webkit-animation-delay:-' + (i * 0.37) + "s;animation-delay:-" + (i * 0.37) + 's"';
+      return '<div class="' + cls + '"' + anim + '><span class="ar-mon-art"' + bob + ">" + (lc && W.art ? W.art(lc.id, { bloom: !!lc.bl, shimmer: !!lc.sh }) : "") + "</span>" +
+        (ghost ? ico("ghost", "ar-ghost") : "") + (koU[pid] ? '<span class="ar-ko">' + ico("zz") + "</span>" : "") + (blU[pid] ? '<span class="ar-bloom">' + ico("flower") + "</span>" : "") +
+        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + '<span class="ar-mon-n">' + dot(pid) + esc(p.n) + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + "</div>";
+    }).join("") + "</div>";
+  }
+  function hpBar(b, mode) {
+    var pct = b.mx ? Math.max(0, Math.min(100, Math.round((b.hp / b.mx) * 100))) : 0;
+    var ghost = "";
+    if (mode === "clash" && S.clash && S.clash.dmg > 0) {
+      var pre = b.mx ? Math.max(pct, Math.min(100, Math.round(((b.hp + S.clash.dmg) / b.mx) * 100))) : pct;
+      var dl = cueLead() + 0.25;
+      if (pre > pct) ghost = '<span class="ar-hp-ghost" style="left:' + pct + "%;width:" + (pre - pct) + "%;-webkit-animation-delay:" + dl + "s;animation-delay:" + dl + 's"></span>';
+    }
+    return '<span class="tv-bar tv-boss-bar ar-hp' + (pct <= 25 ? " is-low" : "") + '"><span style="width:' + pct + '%"></span>' + ghost + '</span>';
+  }
+  function arena(mode) {
     var b = S.boss;
     var hall = hallInfo(b.n);
-    var phases = (hall.ph || []).length + 1;
-    var pips = "";
+    var phases = (hall.ph || []).length + 1, pips = "";
     for (var i = 0; i < phases; i++) pips += '<span class="tv-pip' + (i <= b.ph ? " on" : "") + '"></span>';
-    var sp = "";
-    var spv = S.spirit || 0;
-    for (var j = 0; j < 6; j++) sp += '<span class="tv-sp' + (j < spv ? " on" : "") + (j === spv - 1 && spirited ? " is-new" : "") + '"></span>';
-    sp += '<span class="tv-sp-word">' + (spv >= 5 ? "ROARING" : spv >= 3 ? "LOUD" : spv >= 1 ? "warming up" : "quiet") + "</span>";
     var it = b.intent;
     var big = it && (it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.mir);
     var dm = "";
-    if (hit && S.clash && S.clash.hits) {
+    if (mode === "clash" && S.clash && S.clash.hits) {
       var lead = cueLead();
       S.clash.hits.forEach(function (h, k) {
         if (!h.d) return;
-        dm += '<span class="tv-dmg' + (h.crit ? " is-crit" : h.eff > 0 ? " is-eff" : "") + (h.sec ? " is-sec" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + 'left:' + (10 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + esc(h.d) + "</span>";
+        dm += '<span class="tv-dmg' + (h.crit ? " is-crit" : h.eff > 0 ? " is-eff" : "") + (h.sec ? " is-sec" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + esc(h.d) + "</span>";
       });
     }
-    return '<div class="tv-keeper' + (hit && S.clash && S.clash.dmg > 0 ? " is-hit" : "") + ' tv-clash-top">' +
-      '<div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") + (it && it.k === "charge" && withIntent ? '<span class="tv-charge"></span>' : "") + "</div>" +
-      (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") +
-      '<div class="tv-keeper-info"><p class="tv-kicker">' + esc(hall.name) + (hall.final ? " · the final keeper" : "") + "</p>" +
-      '<p class="tv-keeper-name">' + esc(b.name) + "</p>" +
-      '<p class="tv-keeper-tags">' + typBadge(b.typ) + '<span class="tv-pips">' + pips + "</span>" + fxChips(b.fx) + "</p>" +
-      bar(b.hp, b.mx, "tv-boss-bar") + '<p class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + "</p>" + mechBars(b) +
-      '<p class="tv-spirit' + (spv >= 5 ? " is-roar" : spv >= 3 ? " is-loud" : "") + '"><span>Team spirit</span>' + sp + "</p></div></div>" +
-      (withIntent && it ? '<div class="tv-intent' + (big ? " is-big" : "") + '"><span class="tv-intent-k">Next move</span><span class="tv-intent-t">' + intentFull(it) + "</span></div>" : "");
+    var hit = mode === "clash" && S.clash && S.clash.dmg > 0;
+    var top = '<div class="ar-top"><div class="ar-kname"><span class="ar-hall">' + esc(hall.name) + '</span><b class="tv-keeper-name">' + esc(b.name) + "</b>" + typBadge(b.typ) + fxChips(b.fx) + "</div>" +
+      '<div class="ar-hpwrap">' + hpBar(b, mode) + '<span class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + '</span></div><div class="ar-meta"><span class="tv-pips">' + pips + "</span>" +
+      (mode !== "intro" ? '<span class="tv-turn">' + ico("clock") + "T" + esc((b.tn || 0) + 1) + "</span>" : "") + "</div></div>";
+    var keeper = '<div class="tv-keeper ar-keeper' + (hit ? " is-hit" : "") + (b.fin ? " is-fin" : "") + ' tv-clash-top"><div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") +
+      (it && it.k === "charge" && mode === "battle" ? '<span class="tv-charge"></span>' : "") + "</div><span class=\"ar-shadow\"></span>" + (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") + "</div>";
+    var mb = mechBars(b);
+    var hud = '<div class="ar-hud">' + spiritMeter() + (mode === "battle" ? teamBox() : "") + secretLine() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
+    return { top: top, keeper: keeper, team: teamStage(mode), hud: hud, it: it, big: big, hall: hall };
+  }
+  function arenaWrap(mode, a, mid) {
+    return '<div class="tv-arena is-' + mode + " is-" + esc(S.boss.typ) + (S.boss.fin ? " is-fin" : "") + '"><span class="ar-bg"><span class="ar-arch"></span><span class="ar-floor"></span></span>' +
+      a.top + '<div class="ar-stage">' + a.team + a.keeper + mid + "</div>" + a.hud + "</div>";
   }
   function viewIntro() {
-    var b = S.boss;
-    var hall = hallInfo(b.n);
-    return '<div class="tv-intro has-huddle"><div class="tv-intro-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") + "</div>" +
-      '<div><p class="tv-kicker">' + esc(hall.name) + (hall.final ? " · the final keeper" : "") + '</p><p class="tv-big-name">' + esc(b.name) + "</p>" + typBadge(b.typ) +
-      '<p class="tv-blurb">' + esc(hall.line) + '</p><p class="tv-trick">' + esc(hall.trick) + "</p></div></div>" + sayBubble(b.name, b.say, true) + huddleBox();
-  }
-  /* Huddle: a planning beat before turn 1. Phones tap Ready to skip it. */
-  function huddleBox() {
-    var b = S.boss;
-    var ins = inputsNow();
+    var b = S.boss, a = arena("intro");
     var strong = [];
     (W.TYPE_ORDER || []).forEach(function (t) { if (W.typeMod && W.typeMod(t, b.typ) > 1) strong.push(typBadge(t)); });
-    var chips = presentIds().map(function (pid) {
-      var v = ins[pid];
-      var r = v && v.k === "vote" && v.v === "ready";
-      return '<span class="tv-rchip' + (r ? " is-done" : "") + '">' + dot(pid) + esc(nameOf(pid)) + (r ? " · ready" : "") + "</span>";
-    }).join("");
-    var sc = S.sec;
-    return '<div class="tv-huddle"><p class="tv-huddle-k">Huddle · plan together</p>' +
-      '<p class="tv-huddle-t">' + (strong.length ? "Strong here: " + strong.join(" ") + " · " : "") + (sc && sc.u ? "Someone's phone holds a <b>secret weak spot</b>. Who?" : "Pick who strikes and who guards.") + "</p>" +
-      '<p class="tv-huddle-r">' + chips + "</p></div>";
+    var mid = '<div class="ar-reveal"><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p></div>" + sayBubble(b.name, b.say, true) +
+      '<div class="tv-huddle">' + ico("team") + '<span class="tv-huddle-k">Huddle</span>' + (strong.length ? '<span class="ar-strong">' + ico("sword") + strong.join("") + "</span>" : "") + "</div>";
+    return arenaWrap("intro", a, mid);
   }
-  function viewBattle() { var tb = teamBox(); if (tb && S.boss.intent.tut) tb = tb.replace("</div>", '<span class="tv-tut">Practice! Two of you tap <b>Guard</b> together.</span></div>'); return keeperPanel(true, false) + (tb || secretLine()) + readyLine("act"); }
-  /* Team-move and weak-spot lines are the headline; never let them fall off the log. */
-  function bigFirst(lines) {
-    var top = [], rest = [];
-    lines.forEach(function (l) { (l.t === "team" || l.t === "secret" ? top : rest).push(l); });
-    return top.concat(rest);
+  function viewBattle() {
+    var a = arena("battle"), it = a.it;
+    var mid = it ? '<div class="tv-intent' + (a.big ? " is-big" : "") + (it.need ? " is-team" : "") + '">' + ico("bolt", "ar-next") + '<span class="tv-intent-t">' + intentShort(it) + "</span></div>" : "";
+    if (it && it.tut) mid += '<p class="tv-tut">' + ico("shield") + ico("shield") + " Practice: 2 Guard!</p>";
+    return arenaWrap("battle", a, mid);
   }
-  /* twin / rescue bars take room from the log, so the log shows fewer lines */
-  function mechRows(b) { return (b && b.tw && b.tw.hp > 0 ? 1 : 0) + (b && b.cap ? 1 : 0) + (b && b.fin ? 1 : 0); }
-  /* v5d: a creature's personality line in the clash. */
   function banterBox(bt) {
     if (!bt || !bt.txt) return "";
-    var pe = (W.PERSONAS || {})[bt.pe] || {};
-    return '<div class="tv-bt is-' + esc(bt.k) + '"><span class="tv-bt-art">' + art(bt.id, { still: true }) + '</span><span class="tv-bt-b"><span class="tv-bt-who" style="color:' + colorOf(bt.u) + '">' + esc(nameOf(bt.u)) + "'s " + esc(bt.nm) + (pe.name ? " · " + esc(pe.name) : "") + '</span><span class="tv-bt-t">“' + esc(bt.txt) + "”</span></span></div>";
+    return '<div class="tv-bt is-' + esc(bt.k) + '"><span class="tv-bt-who" style="color:' + colorOf(bt.u) + '">' + esc(bt.nm) + '</span><span class="tv-bt-t">“' + esc(bt.txt) + "”</span></div>";
   }
   function viewClash() {
-    var c = S.clash || { lines: [] };
+    var c = S.clash || { lines: [] }, a = arena("clash");
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
-    /* banter is a bonus: it only shows when the keeper panel isn't already crowded */
-    var btb = mechRows(S.boss) + (call ? 1 : 0) + (c.say ? 1 : 0) <= 2 ? banterBox(c.bt) : "";
-    return keeperPanel(false, true) + call + sayBubble(S.boss.name, c.say, true) + btb + '<ul class="tv-log">' + bigFirst(c.lines || []).slice(0, Math.max(3, (c.say ? (call ? 5 : 6) : 8) - mechRows(S.boss) - (btb ? (call && c.say ? 2 : 1) : 0))).map(function (l, i) {
-      return '<li class="tv-ln tv-ln-' + esc(l.t) + '" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' + esc(l.txt) + "</li>";
-    }).join("") + "</ul>";
+    var tags = "";
+    if (c.team && c.team.ok) tags += '<span class="ar-tag is-team">' + ico("team") + "TEAM MOVE</span>";
+    if (c.sec) tags += '<span class="ar-tag is-sec">' + ico("key") + "WEAK SPOT</span>";
+    if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
+    if (!c.dmg && !c.taken) tags += '<span class="ar-tag">' + ico("shield") + "Held!</span>";
+    var mid = call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + sayBubble(S.boss.name, c.say, true) + banterBox(c.bt);
+    return arenaWrap("clash", a, mid);
   }
   function viewHallwin() {
     var hw = S.hw || { lines: [] };
     var hlh = highlights(hw.hl);
     return '<div class="tv-center tv-win' + (hlh ? " has-hl" : "") + '"><span class="tv-node-big">' + (W.keeperArt && hw.n ? W.keeperArt(hw.n, hallInfo(hw.n).typ, { still: true }) : "") + "</span>" +
-      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "The keeper") + " steps aside!</h1>" +
+      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "The keeper") + " beaten!</h1>" +
       sayBubble(hw.name || "The keeper", hw.say, true) +
-      '<p class="tv-lede">+' + esc(hw.coins || 0) + " coins each. Resting creatures wake up.</p>" +
-      (hw.nx ? '<p class="tv-lede tv-next">Next up: ' + (hw.fx === "feat" ? "<b>this week's Wanderer</b> appears!" : "creatures freed from the hall: " + typBadge(hw.fx) + " strong vs <b>" + esc(hallInfo(hw.nx).keeper) + "</b>") + (hw.camp ? " · then a <b>Camp Game</b>" : "") + "</p>" : "") +
-      (hlh || (hw.lines || []).slice(0, hw.say ? 2 : 5).map(function (l) { return '<p class="tv-small-line tv-line-in">' + esc(l) + "</p>"; }).join("")) + "</div>";
+      '<p class="tv-lede tv-win-chips"><span class="tv-wchip"><span class="tv-coin"></span>+' + esc(hw.coins || 0) + ' each</span><span class="tv-wchip">' + ico("heart") + "team healed</span></p>" +
+      (hw.nx ? '<p class="tv-lede tv-next">Next: ' + (hw.fx === "feat" ? "<b>the Wanderer!</b>" : typBadge(hw.fx) + " " + ico("sword") + "<b>" + esc(hallInfo(hw.nx).keeper) + "</b>") + (hw.camp ? " · <b>Camp</b>" : "") + "</p>" : "") +
+      (hlh || "") + "</div>";
   }
   /* End-of-hall replay: best toss, biggest hit, clutch save. */
   function highlights(hl) {
@@ -912,11 +992,11 @@
       if (!u || !S.P[u]) return;
       cards.push('<div class="tv-hl" style="border-color:' + colorOf(u) + ";-webkit-animation-delay:" + (0.5 + cards.length * 0.9) + "s;animation-delay:" + (0.5 + cards.length * 0.9) + 's"><p class="tv-hl-k">' + esc(k) + '</p><p class="tv-hl-big" style="color:' + colorOf(u) + '">' + esc(big) + '</p><p class="tv-hl-n">' + dot(u) + esc(nameOf(u)) + "</p>" + (sub ? '<p class="tv-hl-s">' + esc(sub) + "</p>" : "") + "</div>");
     }
-    if (hl.toss) card("Best toss", hl.toss.u, hl.toss.q + "%", (hl.toss.sh ? "Shimmering " : "") + ((creature(hl.toss.id) || {}).name || ""));
-    if (hl.hit) card("Biggest hit", hl.hit.u, String(hl.hit.d), "in one blow");
-    if (hl.save) card("Clutch save", hl.save.u, "SAVE!", hl.save.txt);
+    if (hl.toss) card("Best toss", hl.toss.u, hl.toss.q + "%", "");
+    if (hl.hit) card("Biggest hit", hl.hit.u, String(hl.hit.d), "");
+    if (hl.save) card("Clutch save", hl.save.u, "SAVE!", "");
     if (!cards.length) return "";
-    return '<div class="tv-hls"><p class="tv-kicker">Hall highlights</p><div class="tv-hl-row">' + cards.join("") + "</div></div>";
+    return '<div class="tv-hls"><div class="tv-hl-row">' + cards.join("") + "</div></div>";
   }
   function starOf(p) {
     var best = null;
@@ -928,36 +1008,37 @@
     var rc = S.recap || { awards: [] };
     var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
     var ft = !!rc.first;
-    var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail " + (won ? "complete" : "over") : won ? "The Wild Crown" : "Not this time") + "</p>" +
-      '<h1 class="tv-title">' + (ft ? (won ? "Ready for the real halls!" : "Good practice!") : won ? "The halls are yours!" : "The keeper stands") + "</h1>" +
-      '<p class="tv-lede">' + esc(rc.halls) + " hall" + (rc.halls === 1 ? "" : "s") + " cleared · " + esc(rc.turns) + " turns · " + esc(rc.combos || 0) + " combos · " + (rc.duos ? esc(rc.duos) + " duos · " : "") + mins + " min · bestiary " + esc(rc.caught) + " caught</p></div>" +
+    var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Not this time") + "</p>" +
+      '<h1 class="tv-title">' + (ft ? (won ? "Ready for the halls!" : "Good practice!") : won ? "The halls are yours!" : "The keeper stands") + "</h1>" +
+      '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '</span><span class="tv-wchip">' + ico("clock") + mins + 'm</span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + "</span>" + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + "</span>" : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + "</span></p></div>" +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The keeper", rc.say, true) : "");
     var an = albumNew(), acount = albumCount();
-    html += '<p class="tv-album-new"><b>Team album</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
-      (an.length ? " · <b>New:</b> " + esc(an.slice(0, 5).join(", ")) + (an.length > 5 ? " +" + (an.length - 5) : "") : "") + (won && S.crown ? " · <b>Wild Crown won!</b>" : "") + "</p>";
+    html += '<p class="tv-album-new"><b>Album</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
+      (an.length ? " · <b>+" + esc(an.length) + " new</b>" : "") + (won && S.crown ? " · " + ico("crown") + "<b>Crown!</b>" : "") + "</p>";
     if (rc.awards && rc.awards.length) {
       html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
-        return '<div class="tv-award"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + '</p><p class="tv-award-s">' + esc(a.text) + "</p></div>";
+        var ac = a.u && S.P[a.u] ? starOf(S.P[a.u]) : null;
+        return '<div class="tv-award" style="border-color:' + colorOf(a.u) + '">' + (ac ? '<span class="tv-award-art">' + art(ac.id, { still: true, bloom: !!ac.bl, shimmer: !!ac.sh }) + "</span>" : "") + '<p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n" style="color:' + colorOf(a.u) + '">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + "</p></div>";
       }).join("") + "</div>";
     }
     var troph = 0;
     Object.keys(S.ach || {}).forEach(function (k) { troph += S.ach[k] || 0; });
-    if (rc.goals && rc.goals.length) html += '<p class="tv-recap-goals"><b>Room goals</b> ' + rc.goals.map(function (g) {
+    if (rc.goals && rc.goals.length) html += '<p class="tv-recap-goals">' + rc.goals.map(function (g) {
       return '<span class="tv-goal-i' + (g.done ? " is-done" : "") + '">' + (g.done ? "✓ " : "○ ") + esc(g.txt) + "</span>";
-    }).join("") + (troph ? " <b>· " + troph + " room trophies</b>" : "") + "</p>";
+    }).join("") + (troph ? ' <span class="tv-goal-x">' + ico("crown") + troph + "</span>" : "") + "</p>";
     var stars = "";
     (S.order || []).forEach(function (pid) {
       var p = S.P[pid];
       var c = p && starOf(p);
       if (!c) return;
       var info = creature(c.id) || { name: c.id };
-      stars += '<div class="tv-star">' + art(c.id, { bloom: !!c.bl, shimmer: !!c.sh, still: (S.order || []).length > 4 }) + '<p class="tv-star-p">' + dot(pid) + esc(p.n) + '</p><p class="tv-star-c">' + esc(c.nk || info.name) + " · Lv " + esc(c.lv) + "</p></div>";
+      stars += '<div class="tv-star">' + art(c.id, { bloom: !!c.bl, shimmer: !!c.sh, still: (S.order || []).length > 4 }) + '<p class="tv-star-p">' + dot(pid) + esc(p.n) + '</p><p class="tv-star-c">Lv ' + esc(c.lv) + "</p></div>";
     });
     if (stars) html += '<div class="tv-stars">' + stars + "</div>";
     var fame = (S.fame || []).slice(-4).reverse();
     if (fame.length) {
-      html += '<div class="tv-fame"><p class="tv-kicker">Room hall of fame</p>' + fame.map(function (f) {
-        return '<p class="tv-fame-row"><b>' + esc((f.names || []).join(", ")) + "</b> · " + esc((W.DIFFS[f.d] || {}).name || f.d) + " · " + esc(f.l) + " halls" + (f.day ? " · daily " + esc(f.day) : "") + " · " + esc(f.turns) + " turns</p>";
+      html += '<div class="tv-fame">' + ico("crown") + fame.map(function (f) {
+        return '<span class="tv-fame-row">' + esc((W.DIFFS[f.d] || {}).name || f.d) + " " + esc(f.l) + " · " + esc(f.turns) + "T</span>";
       }).join("") + "</div>";
     }
     var cfg = halls().cfg || {};
@@ -979,11 +1060,11 @@
     var total = S.cfg.l || 6;
     var st = S.stage;
     var mod = S.mod && W.mod && W.mod(S.mod) ? " · " + W.mod(S.mod).name : "";
-    if (st === "camp" || (st === "node" && S.node && S.node.k === "camp")) return "Camp Game · " + diff + mod;
-    if (st === "open" || st === "catch" || st === "result") return (S.sight ? "Sighting" : S.cr && S.cr.why === "patch" ? "Wild swarm" : S.cr && S.cr.why === "victory" ? "Freed from the hall" : "Catching") + (S.cr && S.cr.n + S.cr.left > 1 ? " · round " + (S.cr.n + 1) + " of " + (S.cr.n + S.cr.left) : "") + " · " + diff + mod;
+    if (st === "camp" || (st === "node" && S.node && S.node.k === "camp")) return "Camp Game" + mod;
+    if (st === "open" || st === "catch" || st === "result") return (S.sight ? "Sighting" : S.cr && S.cr.why === "patch" ? "Wild swarm" : S.cr && S.cr.why === "victory" ? "Freed from the hall" : "Catching") + (S.cr && S.cr.n + S.cr.left > 1 ? " · " + (S.cr.n + 1) + "/" + (S.cr.n + S.cr.left) : "") + mod;
     if (st === "victory" || st === "defeat") return "Run over · " + diff;
     var hallNo = Math.min(total, (S.win || 0) + 1);
-    return "Hall " + hallNo + " of " + total + " · " + diff + mod;
+    return "Hall " + hallNo + "/" + total + mod;
   }
 
   function sideHtml() {
@@ -1006,8 +1087,8 @@
       }).join("");
       return '<li class="tv-score' + (turn ? " is-turn" : "") + (tgt ? " is-target" : "") + (away ? " is-away" : "") + '">' +
         '<p class="tv-score-top"><span class="tv-coins">' + esc(p.c) + "c</span>" + dot(pid) + esc(p.n) + hearts +
-        (pid === room.hostId ? '<span class="tv-host-tag">host</span>' : "") + (away ? '<span class="tv-away">away</span>' : "") + (tick ? '<span class="tv-tick">ready</span>' : "") + "</p>" +
-        '<p class="tv-team">' + (team || '<span class="tv-small-line">No creatures yet</span>') + "</p></li>";
+        (pid === room.hostId ? '<span class="tv-host-tag">' + ico("crown") + "</span>" : "") + (away ? '<span class="tv-away">away</span>' : "") + (tick ? '<span class="tv-tick">' + ico("check") + "</span>" : "") + "</p>" +
+        '<p class="tv-team">' + (team || '<span class="tv-mini is-empty"></span><span class="tv-mini is-empty"></span>') + "</p></li>";
     }).join("");
   }
 
@@ -1232,7 +1313,7 @@
     parseState();
     var players = playerRows(room.players);
     setText(els["tv-room"], "Room " + code);
-    setText(els["tv-join-small"], "Join with code " + code);
+    setText(els["tv-join-small"], "Join: " + code);
     var stage = S ? S.stage : (h.stage || "lobby");
 
     if (stage === "lobby" || !S) {
@@ -1251,8 +1332,8 @@
       var ft = W.featured ? W.featured(serverNow()) : null;
       var tro = 0;
       if (S && S.ach) Object.keys(S.ach).forEach(function (k) { tro += S.ach[k] || 0; });
-      els["tv-dexline"].innerHTML = '<p class="tv-small-line">' + esc((W.CREATURES || []).length) + " creatures to find · 5 types · 6 halls" + (tro ? " · " + tro + " room trophies" : "") + "</p>" +
-        (ft ? '<p class="tv-small-line tv-feat-line">This week\'s Wanderer: <b>' + esc(ft.name) + "</b></p>" : "");
+      els["tv-dexline"].innerHTML = (ft ? '<div class="tv-feat-card"><span class="tv-feat-art">' + art(ft.id, {}) + '</span><span><span class="tv-feat-k">This week\'s Wanderer</span><b>' + esc(ft.name) + "</b></span></div>" : "") +
+        '<p class="tv-small-line tv-dex-chips"><span class="tv-wchip"><span class="tv-lantern"></span>' + esc((W.CREATURES || []).length) + '</span><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + "6</span>" + (tro ? '<span class="tv-wchip">' + ico("crown") + tro + "</span>" : "") + "</p>";
       paintStart(players, els["tv-start"], els["tv-start-note"]);
       albumSync();
       paintAlbum();
@@ -1263,6 +1344,8 @@
 
     screen("tv-game");
     afterFirst();
+    var gameEl = els["tv-game"], wantCls = /^(intro|battle|clash|victory|defeat)$/.test(stage) ? " is-arena" : "";
+    if (gameEl && (gameEl.className.indexOf(" is-arena") >= 0) !== !!wantCls) gameEl.className = gameEl.className.replace(/ is-arena/g, "") + wantCls;
     reactions(h.rx);
     var spNow = S.spirit || 0;
     spirited = S.stage === "clash" && spNow > lastSpirit && lastSpiritA === S.a - 1;
@@ -1274,7 +1357,7 @@
     stageSound(stage);
     maybeFlash();
     setText(els["tv-meta"], metaLine());
-    setText(els["tv-side-kicker"], S.stage === "battle" || S.stage === "clash" ? "The team · spirit " + (S.spirit || 0) : "The team");
+    setText(els["tv-side-kicker"], "Team");
     var side = sideHtml();
     if (els["tv-scores"].innerHTML !== side) els["tv-scores"].innerHTML = side;
     var gEl = $("tv-goals");
@@ -1283,7 +1366,7 @@
       if ((S.goals || []).length && S.stage !== "victory" && S.stage !== "defeat" && (S.order || []).length <= 4) {
         var gd = S.goals.filter(function (g) { return g.done; }).length;
         var gn = S.goals.filter(function (g) { return !g.done; })[0];
-        gh = '<p class="tv-goal-mini"><b>Room goals ' + gd + "/" + S.goals.length + "</b>" + (gn ? " · " + esc(gn.txt) : " · all done!") + "</p>";
+        gh = '<p class="tv-goal-mini">' + ico("target") + "<b>" + gd + "/" + S.goals.length + "</b>" + (gn ? " " + esc(gn.txt) : " " + ico("check")) + "</p>";
       }
       if (gEl.innerHTML !== gh) gEl.innerHTML = gh;
     }
