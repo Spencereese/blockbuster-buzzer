@@ -1150,10 +1150,12 @@
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
        at new-player pace (solo has no team-move beat, so its keeper gets a bit more). */
+    /* v5g: the secret weak spot (a free x1.5 for one type) is gone; keepers give a little HP back so win rates hold. */
+    hp = Math.round(hp * (W.OPEN_HP || 1));
     if (S.cfg.m === "first") { pw = Math.min(pw, np === 1 ? 3 : 4); hp = Math.round(hp * (np === 1 ? 1.75 : 1.6)); }
     S.boss = { n: n, id: hall.id, name: hall.keeper, typ: hall.typ, hp: hp, mx: hp, pw: pw, ph: 0, fx: {}, chg: 0, tn: 0, tide: 0, np: np };
     S.boss.say = say(S, "intro");
-    S.sec = pickSecret(S, ctx, pres, rngFor(S, 57 + n));
+    if (!S.mu) S.mu = {};
     S.spirit = Math.min(6, S.spStart || 0);
     S.spStart = 0;
     if (S.kStart) { S.boss.fx.daze = 2; S.kStart = 0; }
@@ -1163,18 +1165,6 @@
     /* Huddle: a planning beat before the first turn. Everyone tapping Ready skips it. */
     S.endsAt = ctx.now + fdur(S, ctx, "intro") + dur(ctx, "huddle");
     return S;
-  }
-  /* Secret weak spot: one random player learns which type hurts this keeper
-     extra. Only that player's phone shows it, so they have to say it out loud.
-     The type is always one the room actually has. */
-  function pickSecret(S, ctx, pres, r) {
-    var holders = pres.filter(function (uid) { return S.P[uid] && S.P[uid].team.length; });
-    if (!holders.length) return null;
-    var have = {};
-    holders.forEach(function (uid) { S.P[uid].team.forEach(function (c) { var i = creature(c.id); if (i) have[i.typ] = 1; }); });
-    var types = W.TYPE_ORDER.filter(function (t) { return have[t]; });
-    if (!types.length) return null;
-    return { u: pick(r, holders), t: pick(r, types), hit: 0, n: S.a + 1 };
   }
   function targetFor(S, ctx, r) {
     var pres = presentIds(S, ctx).filter(function (uid) { return living(S.P[uid].team).length > 0; });
@@ -1269,28 +1259,19 @@
   function livingPlayers(S, ctx) {
     return presentIds(S, ctx).filter(function (uid) { return living(S.P[uid].team).length > 0; }).length;
   }
-  /* The weak type itself never goes into the shared state until it's
-     revealed (hit, or the TV's turn-5 reveal); see publicState(). */
-  function secretHints(S) {
-    var sc = S.sec, b = S.boss;
-    if (!sc || sc.hit || !b) return;
-    /* ef: the host couldn't store the private copy, so the holder may not know it. Hint sooner. */
-    var h0 = sc.ef ? 1 : 3, p0 = sc.ef ? 2 : 4;
-    if (b.tn >= h0 && sc.t) sc.hw = (W.SECRET_HINT || {})[sc.t] || "";
-    if (b.tn >= p0 && sc.t) sc.pt = sc.t;
-  }
-  function publicState(S) {
-    if (!S || !S.sec || !S.sec.t || S.sec.pt) return S;
-    var o = {};
-    for (var k in S) if (S.hasOwnProperty(k)) o[k] = S[k];
-    o.sec = { u: S.sec.u, hit: S.sec.hit, n: S.sec.n };
-    if (S.sec.ef) o.sec.ef = 1;
-    if (S.sec.hw) o.sec.hw = S.sec.hw;
-    return o;
+  /* v5g: types are open to everyone; nothing is private any more. Kept so
+     callers that still wrap state before writing it keep working. */
+  function publicState(S) { return S; }
+  /* v5g: the room's matchup chart fills in as hits land: mu["ember>bramble"] = 1 strong, 0 normal, -1 weak. */
+  function learnMatch(S, atk, def, eff) {
+    if (!S.mu) S.mu = {};
+    var k = atk + ">" + def;
+    if (S.mu.hasOwnProperty(k)) return false;
+    S.mu[k] = eff;
+    return true;
   }
   function beginTurn(S, ctx) {
     var b = S.boss;
-    secretHints(S);
     var hall = W.hallInfo(b.n);
     if (b.intent && b.intent.nt) b.typ = b.intent.nt;
     chooseIntent(S, ctx);
@@ -1427,7 +1408,7 @@
       var g = acts.filter(function (a) { return a.c && (tm.k === "howl" ? a.act === "cheer" : guarding(a)); })[0];
       if (g) S.hl.save = { u: g.uid, txt: tm.k === "howl" ? "led the cheer wall" : tm.k === "pincer" ? "countered the pincer" : "blocked the stampede" };
     }
-    var secFirst = null;
+    var learnFirst = null;
     var downPw = function (p) { var m = 0; p.team.forEach(function (t) { if ((t.pw || 0) > m) m = t.pw; }); return m || 3; };
     acts.forEach(function (a) {
       var p = a.p;
@@ -1514,19 +1495,20 @@
       var crit = r() < 0.04 + (c.sp || 1) * 0.025 + (a.role === "swift" ? 0.05 : 0);
       var soak = b.fx.soak > 0 ? 1.25 : 1;
       var wm = (kind === "pierce" ? Math.max(wardMul, 0.7) : wardMul) * (kind === "pierce" && shellMul < 1 ? 0.7 : shellMul);
-      var secHit = S.sec && S.sec.t === info.typ;
-      if (secHit) wm *= 1.5;
+      var eff = tm > 1 ? 1 : tm < 1 ? -1 : 0;
+      /* v5g: a matchup the room already found hits harder still (players who learn the chart get rewarded). */
+      var knewIt = eff > 0 && S.mu && S.mu[info.typ + ">" + b.typ] === 1;
+      if (knewIt) wm *= (W.KNOWN_MUL || 1.25);
       var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * (a.role === "bruiser" ? 1.15 : 1)));
       total += dmg;
       a.dmg = dmg;
       p.st.dmg += dmg;
       c.dealt = (c.dealt || 0) + dmg;
-      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: tm > 1 ? 1 : tm < 1 ? -1 : 0, sec: secHit ? 1 : 0 });
-      if (secHit && !S.sec.hit) {
-        S.sec.hit = 1;
-        S.sec.pt = S.sec.t;
-        secFirst = a;
-        lines.push({ t: "secret", u: a.uid, txt: "WEAK SPOT! " + W.TYPES[info.typ].name + " hits " + b.name + "'s secret weakness. " + S.P[S.sec.u].n + " called it!" });
+      var isNew = learnMatch(S, info.typ, b.typ, eff);
+      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: eff, t: info.typ, nw: isNew ? 1 : 0 });
+      if (isNew && eff !== 0) {
+        if (eff > 0 && !learnFirst) learnFirst = a;
+        lines.push({ t: "learn", u: a.uid, txt: eff > 0 ? "Found it! " + W.TYPES[info.typ].name + " cuts deep into " + W.TYPES[b.typ].name + "." : W.TYPES[b.typ].name + " shrugs off " + W.TYPES[info.typ].name + "." });
       }
       var txt = p.n + "'s " + label(c) + (name ? " uses " + name + "! " : " strikes. ") + dmg + " damage" +
         (tm > 1 ? ", super strong" : tm < 1 ? ", resisted" : "") + (crit ? ", critical!" : "") + ".";
@@ -1822,7 +1804,7 @@
     if (top) acts.forEach(function (a) { if (a.uid === top.u && a.info) b.lt = a.info.typ; });
     lines.forEach(function (l) { if (l.t === "cover" && !S.hl.save) S.hl.save = { u: l.u, txt: "jumped in front of a teammate" }; });
     var teamOk = team && team.ok;
-    var sayK = b.hp <= 0 ? "lose" : it.k === "crown" && !teamOk ? "crown" : secFirst ? "secret" : teamOk ? "block" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
+    var sayK = b.hp <= 0 ? "lose" : it.k === "crown" && !teamOk ? "crown" : learnFirst ? "weak" : teamOk ? "block" : hasT(lines, "phase") ? "phase" : hasT(lines, "teamcombo") ? "combo" : duoHit ? "duo" :
       koWho ? "ko" : b.hp < b.mx * 0.25 ? "low" : top ? "aim" : total > 0 ? "hit" : "";
     if (sayK === "aim") { koWho = S.P[top.u].n; }
     /* v5d banter: one creature gets a line on the TV each clash. */
@@ -1836,7 +1818,7 @@
     if (bt && W.banter) { var bb = W.banter(bt.id, bt.k, r()); bt.pe = bb.pe; bt.txt = bb.txt; } else bt = null;
     S.clash = { lines: lines.slice(0, 14), bt: bt, dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,
       say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid,
-      top: top, sk: sayK, team: team, sec: secFirst ? secFirst.uid : "" };
+      top: top, sk: sayK, team: team, lrn: learnFirst ? learnFirst.uid : "" };
     S.stage = "clash";
     S.endsAt = ctx.now + fdur(S, ctx, "clash") + Math.min(3000, Math.max(0, lines.length - 4) * 350) * (ctx.fast ? 0 : 1);
     return S;

@@ -66,6 +66,7 @@
     SPR.leaf = sprite("leaf", "#6fcf6a");
     SPR.petal = sprite("petal", "#ff9ed2");
     SPR.ember = sprite("spark", "rgba(255,120,60,0.9)");
+    SPR.dust = sprite("mote", "rgba(170,160,150,0.6)");
     var cols = ["#ffd166", "#ef476f", "#06d6a0", "#4cc9f0", "#c77dff"];
     for (var i = 0; i < cols.length; i++) SPR["conf" + i] = sprite("conf", cols[i]);
   }

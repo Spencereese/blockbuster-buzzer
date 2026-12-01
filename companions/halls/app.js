@@ -86,12 +86,6 @@ let audio = null;
 let campItem = "";
 let miniCtx = null;
 let buzzKey = "";
-/* v5b: the secret weak type lives at secret/{code}/halls/{uid}, readable by its
-   holder (and the host phone, which runs the engine). The shared state never has it. */
-let mySec = null;
-let unSec = null;
-let hostSec = null;
-let secFetch = 0;
 let rxAt = 0;
 
 /* ---------- small helpers ---------- */
@@ -214,6 +208,10 @@ const ICO = {
 function ico(n, cls) { return `<span class="ic ic-${n}${cls ? " " + cls : ""}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[n] || ""}</svg></span>`; }
 const HALL_TAG = { 1: "Thorns prick strikers", 2: "High tide · swaps type", 3: "Splits in two", 4: "Burns · grabs creatures", 5: "Drains spirit · shifts type", 6: "The raid · Crown Finale" };
 function artHtml(id, opts) { return W.art ? `<span class="wh-art">${W.art(id, opts || {})}</span>` : ""; }
+function typeIco(typ) {
+  const t = W.TYPES[typ] || { name: typ, color: "#888" };
+  return `<span class="typ-ico is-${esc(typ)}" style="background:${t.color}" aria-label="${esc(t.name)}">${W.typeIcon ? W.typeIcon(typ) : ""}</span>`;
+}
 function typBadge(typ) {
   const t = typeInfo(typ);
   return `<span class="typ-badge is-${esc(typ)}">${W.typeIcon ? W.typeIcon(typ) : ""}${esc(t.name)}</span>`;
@@ -426,38 +424,16 @@ function keeperCard() {
     extraBars(b) + `<p class="spirit">${ico("star")}${[0, 1, 2, 3, 4, 5].map((j) => `<i class="sp${j < (S.spirit || 0) ? " on" : ""}"></i>`).join("")}</p></div>`;
 }
 
-/* Secret weak spot: only the holder's phone knows the type. */
-function secType() {
-  const sc = S && S.sec;
-  if (!sc) return "";
-  if (sc.pt) return sc.pt;
-  if (sc.u !== uid) return "";
-  if (mySec && mySec.n === sc.n && mySec.t) return mySec.t;
-  return sc.t || "";
-}
-function watchSecret() {
-  if (unSec) { unSec(); unSec = null; }
-  mySec = null;
-  if (!code || !uid) return;
-  const watching = code;
-  unSec = onValue(ref(db, "secret/" + code + "/halls/" + uid), (snap) => {
-    if (watching !== code) return;
-    const v = snap.val();
-    const was = mySec ? mySec.n + mySec.t : "";
-    mySec = v && typeof v.t === "string" ? { t: v.t, n: v.n } : null;
-    if ((mySec ? mySec.n + mySec.t : "") !== was) { viewKey = ""; render(); }
-  }, () => {});
-}
-function secretHtml() {
-  const sc = S && S.sec;
-  if (!sc || !S.boss) return "";
-  const st = secType();
-  const t = typeInfo(st || "ember");
-  if (sc.hit) return `<p class="secret is-found">${ico("key")}<b>${esc(t.name)}</b> weak spot found!</p>`;
-  if (sc.u === uid && !st && sc.ef) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>Got lost! Watch the TV</span></div>`;
-  if (sc.u === uid && !st) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>arriving…</span></div>`;
-  if (sc.u === uid) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>Weak to <b style="color:${t.color}">${esc(t.name)}</b> ×1.5 · say it!</span></div>`;
-  return `<p class="secret">${ico("key")}Who has the secret?</p>`;
+/* v5g: types are open; the room learns matchups by hitting. S.mu["ember>bramble"] = 1 / 0 / -1. */
+function known(atk, def) { const m = S && S.mu; const k = atk + ">" + def; return m && Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }
+function chartHtml() {
+  const b = S && S.boss;
+  if (!b) return "";
+  const cells = (W.TYPE_ORDER || []).map((ty) => {
+    const k = known(ty, b.typ);
+    return `<span class="mu-cell${k === 1 ? " is-strong" : k === -1 ? " is-weak" : k === 0 ? " is-even" : " is-unknown"}" title="${esc(W.TYPES[ty].name)}">${typeIco(ty)}<i>${k === 1 ? "▲" : k === -1 ? "▼" : k === 0 ? "•" : "?"}</i></span>`;
+  }).join("");
+  return `<p class="mu-row">${ico("sword")}<span class="mu-vs">vs</span>${typeIco(b.typ)}${cells}</p>`;
 }
 function revealMs() { return (S && S.rv) || 2600; }
 function revealPending() { return !!(S && S.stage === "result" && S.slow && typeof S.rt === "number" && serverNow() < S.rt + revealMs()); }
@@ -684,12 +660,12 @@ function introView() {
   const hall = W.hallInfo(b.n);
   return `<div class="boss-card is-${esc(b.typ)} intro">${W.keeperArt ? `<span class="wh-art boss-art big">${W.keeperArt(b.n, b.typ, {})}</span>` : ""}` +
     `<p class="kicker">${esc(hall.name)}${hall.final ? " · final" : ""}</p><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)}` +
-    `${b.say ? `<p class="say">“${esc(b.say)}”</p>` : ""}<p class="trick">${esc(HALL_TAG[b.n] || "")}</p></div>` + secretHtml() + huddleHtml();
+    `${b.say ? `<p class="say">“${esc(b.say)}”</p>` : ""}<p class="trick">${esc(HALL_TAG[b.n] || "")}</p></div>` + chartHtml() + huddleHtml();
 }
 function huddleHtml() {
   const mine = myInput();
   const ready = mine && mine.k === "vote" && mine.v === "ready";
-  return `<div class="huddle"><p class="kicker">${ico("team")}Huddle</p><p class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}${ico("key")}</p>` +
+  return `<div class="huddle"><p class="kicker">${ico("team")}Huddle</p><p class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</p>` +
     `<button type="button" class="btn ${ready ? "btn-ghost" : "btn-gold"} huddle-go" data-do="vote:ready"${ready ? " disabled" : ""}>${ready ? ico("check") + "Ready" : "Ready!"}</button>` +
     `<p class="fine" id="ready"></p></div>`;
 }
@@ -697,9 +673,9 @@ function battleView() {
   const p = me();
   const mine = myInput();
   let html = keeperCard();
-  if (!p) return html + secretHtml() + `<p class="h-line">${ico("clock")}Next fight!</p>`;
+  if (!p) return html + chartHtml() + `<p class="h-line">${ico("clock")}Next fight!</p>`;
   const live = E.living ? E.living(p.team) : [];
-  if (live.length || mine) html += secretHtml();
+  if (live.length || mine) html += chartHtml();
   if (sel < 0 || !p.team[sel] || p.team[sel].cap || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? (E.bestSlot ? E.bestSlot(p.team, S.boss && S.boss.typ) : live[0]) : -1;
   if (mine) {
     const c = mine.v === "spirit" || mine.v === "wisp" || mine.v === "cheer" && !live.length ? null : p.team[parseInt(mine.s, 10)];
@@ -716,7 +692,7 @@ function battleView() {
       `<div class="spirit-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp">${ico("shield", "act-ico")}<b>Wisp guard</b></button>` +
       `<button type="button" class="btn btn-ghost act${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Cheer</b></button></div></div>` +
       `<p class="hearts">${"♥".repeat(p.hrt || 0)}${"♡".repeat(Math.max(0, 2 - (p.hrt || 0)))} → wake up</p><p class="fine" id="ready"></p>` +
-      (p.bag.seed > 0 ? `<p class="spirit-alt"><button type="button" class="chip" data-do="act:item:seed">Revive seed ×${p.bag.seed}</button></p>` : "") + secretHtml();
+      (p.bag.seed > 0 ? `<p class="spirit-alt"><button type="button" class="chip" data-do="act:item:seed">Revive seed ×${p.bag.seed}</button></p>` : "") + chartHtml();
     html += teamHtml(p, { pick: true, sel });
     return html;
   }
@@ -728,7 +704,7 @@ function battleView() {
     it0 && it0.mir ? ico("team") + "Swap next turn" :
     it0 && it0.need ? ico("team") + "TEAM MOVE · talk it out!" :
     it0 && it0.k === "ward" ? ico("sword") + "Mix 2+ types" : "";
-  html += coach("battle", "Strike · Guard · Cheer");
+  html += coach("battle", "Strike · Guard · Cheer") + coach("types", "Try your types · ▲ = strong");
   const dh = duoHint(p, c);
   html += `${tip ? `<p class="tip">${tip}</p>` : ""}${dh ? `<p class="tip duo-tip">${dh}</p>` : ""}<p class="fine" id="ready"></p>`;
   if (c) {
@@ -738,12 +714,11 @@ function battleView() {
     const down = c.hp <= 0;
     html += `<div class="acts">`;
     if (!down) {
-      const mod = W.typeMod(info.typ, S.boss.typ);
-      const weak = S.sec && secType() === info.typ && (S.sec.hit || S.sec.u === uid);
+      const kn = known(info.typ, S.boss.typ);
       const tStrike = it0 && it0.need && it0.act === "strike" ? " is-team" : "";
       const tGuard = it0 && it0.need && it0.act === "guard" && (it0.k !== "pincer" || it0.u === uid || it0.u2 === uid) ? " is-team" : "";
       const tCheer = it0 && it0.need && it0.act === "cheer" ? " is-team" : "";
-      html += `<button type="button" class="btn btn-gold act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${weak ? "<small>WEAK SPOT ×1.5</small>" : mod > 1 ? "<small>Strong!</small>" : mod < 1 ? "<small>Resisted</small>" : ""}</button>`;
+      html += `<button type="button" class="btn btn-gold act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Try it?</small>" : ""}</button>`;
       html += `<button type="button" class="btn btn-gold act" data-do="act:sig"${c.cd > 0 || hushed ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(info.move.name)}</b>${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Hushed</small>" : ""}</button>`;
       if (c.bl) html += `<button type="button" class="btn btn-bloom act" data-do="act:bloom"${c.bu || hushed ? " disabled" : ""}>${ico("flower", "act-ico")}<b>${esc(bm.name)}</b>${c.bu ? "<small>Used</small>" : ""}</button>`;
       const isG = W.role && W.role(c.id).id === "guardian";
@@ -799,8 +774,9 @@ function clashView() {
   const bt = c.bt && c.bt.u === uid && c.bt.txt ? `<p class="say my-bt">${esc(c.bt.nm)}: “${esc(c.bt.txt)}”</p>` : "";
   const myHit = (c.hits || []).filter((h) => h.u === uid && h.d).reduce((n, h) => n + h.d, 0);
   const tags = (myHit ? `<span class="clash-tag is-me">${ico("sword")}${myHit}</span>` : "") + (c.team && c.team.ok ? `<span class="clash-tag">${ico("team")}TEAM MOVE</span>` : "") +
+    ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}BULLSEYE!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">▼ SHRUGGED OFF</span>` : "") +
     (c.lines.some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + (c.lines.some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}BLOOM</span>` : "");
-  return keeperCard() + secretHtml() + top + (tags ? `<p class="clash-tags">${tags}</p>` : "") + (c.say ? `<p class="say">“${esc(c.say)}”</p>` : "") + bt + teamHtml(me());
+  return keeperCard() + chartHtml() + top + (tags ? `<p class="clash-tags">${tags}</p>` : "") + (c.say ? `<p class="say">“${esc(c.say)}”</p>` : "") + bt + teamHtml(me());
 }
 function hallwinView() {
   const hw = S.hw || { lines: [] };
@@ -1194,9 +1170,9 @@ function computeKey(stage) {
     const p = me();
     return base + "|" + mineKey + "|" + manage + "|" + (p ? JSON.stringify(p.team.map((c) => [c.id, c.nk || "", c.hp, c.lv])) : "") + "|" + JSON.stringify(readPartner()) + "|" + (stage === "map" ? "" : sRaw.length);
   }
-  if (stage === "battle") { const p = me(); const dead = p && E.living && !E.living(p.team).length; return base + "|" + (dead ? "spirit" : sel) + "|" + mineKey + "|" + (mySec ? mySec.n + mySec.t : "") + "|" + (S.sec ? (S.sec.pt || "") + (S.sec.hw || "") : ""); }
+  if (stage === "battle") { const p = me(); const dead = p && E.living && !E.living(p.team).length; return base + "|" + (dead ? "spirit" : sel) + "|" + mineKey + "|" + (S.mu ? Object.keys(S.mu).length : 0) + (S.boss ? S.boss.typ : ""); }
   if (stage === "camp") return base + "|" + (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number") ? "played" : "") + "|" + (me() ? me().c : "");
-  if (stage === "event" || stage === "intro") return base + "|" + mineKey + "|" + (mySec ? mySec.n + mySec.t : "");
+  if (stage === "event" || stage === "intro") return base + "|" + mineKey;
   if (stage === "result") return base + "|" + (revealPending() ? "pre" : "post") + "|" + sRaw.length;
   return base + "|" + sRaw.length;
 }
@@ -1438,31 +1414,8 @@ function hostCtx() {
     force
   };
 }
-function secRetryMs() { return fast() ? 300 : 2500; }
-function secDue() {
-  const sc = S && S.sec;
-  return !!(role === "host" && sc && sc.t && !sc.pt && hostSec && hostSec.n === sc.n && hostSec.u === sc.u && !hostSec.w && !hostSec.ef && Date.now() - hostSec.at >= secRetryMs());
-}
 async function hostWrite(next, extra) {
   busy = true;
-  const sc = next && next.sec;
-  if (sc && sc.t && !sc.pt && sc.u) {
-    const same = hostSec && hostSec.n === sc.n && hostSec.u === sc.u && hostSec.t === sc.t;
-    if (!same) hostSec = { n: sc.n, u: sc.u, t: sc.t, w: 0, tries: 0, at: 0 };
-    if (!hostSec.w && !hostSec.ef && (hostSec.tries === 0 || Date.now() - hostSec.at >= secRetryMs())) {
-      hostSec.tries = (hostSec.tries || 0) + 1; hostSec.at = Date.now();
-      try {
-        if (EMULATOR && window.__hallsSecFail) throw new Error("test: secret write fails");
-        const priv = {}; priv[sc.u] = { t: sc.t, n: sc.n };
-        await set(ref(db, "secret/" + code + "/halls"), priv);
-        hostSec.w = 1;
-      } catch (e) {
-        /* Retry a couple of times; then tell the TV to hint sooner so the holder isn't left out. */
-        if (hostSec.tries >= 3) hostSec.ef = 1;
-      }
-    }
-    if (hostSec.ef && !sc.ef) sc.ef = 1;
-  }
   /* v5e cue bus: every new state carries a cue a few hundred ms ahead on the server clock */
   if (next && (!S || next.a !== S.a || !next.cue)) next.cue = { a: next.a, at: Math.round(serverNow()) + CUE_LEAD };
   const raw = JSON.stringify(E.publicState ? E.publicState(next) : next);
@@ -1505,22 +1458,6 @@ function hostLoop() {
     startRun();
     return;
   }
-  if (S && stage !== "lobby" && S.sec && S.sec.u && !S.sec.t && !S.sec.pt) {
-    /* Took over hosting mid-hall: restore the private weak type before ticking. */
-    if (hostSec && hostSec.n === S.sec.n && hostSec.u === S.sec.u) { if (hostSec.t) S.sec.t = hostSec.t; }
-    else {
-      if (Date.now() - secFetch > 3000) {
-        secFetch = Date.now();
-        const want = S.sec;
-        get(ref(db, "secret/" + code + "/halls/" + want.u)).then((snap) => {
-          const v = snap.val();
-          if (v && v.n === want.n && S && S.sec && S.sec.n === want.n) { hostSec = { n: v.n, u: want.u, t: v.t, w: 1 }; S.sec.t = v.t; }
-          else if (S && S.sec && S.sec.n === want.n) hostSec = { n: want.n, u: want.u, t: "", w: 1 };
-        }).catch(() => { if (S && S.sec && S.sec.n === want.n) hostSec = { n: want.n, u: want.u, t: "", w: 1 }; });
-      }
-      return;
-    }
-  }
   if (S && stage !== "lobby" && EMULATOR && typeof window.__hallsMutate === "function") {
     /* emulator-only test hook: one-shot edit of the host's state */
     const f = window.__hallsMutate; window.__hallsMutate = null;
@@ -1531,7 +1468,6 @@ function hostLoop() {
     let next = null;
     try { next = E.tick(S, hostCtx()); } catch (e) { setError("The game hit a snag: " + (e && e.message)); }
     if (next) { hostWrite(next); return; }
-    if (secDue()) { hostWrite(JSON.parse(JSON.stringify(S))); return; }
   }
   if (Date.now() - lastHb > 3000) {
     lastHb = Date.now();
@@ -1693,8 +1629,6 @@ function showGate(message) {
   room = null;
   S = null; sRaw = ""; viewKey = "";
   if (unwatch) { unwatch(); unwatch = null; }
-  if (unSec) { unSec(); unSec = null; }
-  mySec = null; hostSec = null;
   if (unConnected) { unConnected(); unConnected = null; }
   stopMini();
   setError(message);
@@ -1780,7 +1714,6 @@ async function onJoin(event) {
 function watchRoom() {
   if (unwatch) unwatch();
   const watching = code;
-  watchSecret();
   unwatch = onValue(ref(db, roomPath()), (snap) => {
     if (watching !== code) return;
     if (!snap.exists()) { dropRoom("That room is gone."); return; }

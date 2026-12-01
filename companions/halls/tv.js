@@ -255,7 +255,7 @@
     if (st === "catch" && S.cr && S.cr.why === "victory" && !S.sight) { flash("fr" + S.a, "Freed from the hall!"); return; }
     if (st === "camp") { flash("cp" + S.a, "Camp Game!", "bloom"); return; }
     if (st === "result" && revealPending()) return;
-    if (st === "clash" && S.clash && S.clash.sec) { flash("ws" + S.a, "WEAK SPOT!", "shimmer"); crowd(0.8, "ws" + S.a); return; }
+    if (st === "clash" && S.clash && S.clash.lrn) { crowd(0.8, "ws" + S.a); }
     if (st === "clash" && S.clash && S.clash.team && S.clash.team.ok && S.clash.team.k === "crown") { var cdone = S.boss && S.boss.fin > 3; flash("cr" + S.a, cdone ? "CROWN BREAK!" : ((W.CROWN || [])[(S.boss.fin || 2) - 2] || {}).name + "!", "shimmer"); crowd(1, "cr" + S.a); return; }
     if (st === "battle" && S.boss && S.boss.intent && S.boss.intent.k === "crown") { flash("cf" + S.a, "CROWN FINALE " + S.boss.intent.step + "/3", "boss"); return; }
     if (st === "clash" && S.clash && S.clash.team && S.clash.team.ok) { flash("tb" + S.a, TEAM_OK[S.clash.team.k] || "TEAM BLOCK!", "bloom"); crowd(0.9, "tb" + S.a); return; }
@@ -547,7 +547,7 @@
     if (!m) return "";
     return '<div class="tv-mod"><p class="tv-mod-k">' + (S.day ? "Daily " + esc(S.day) + " · " : "") + esc(m.name) + '</p><p class="tv-mod-t">' + esc(m.text) + "</p></div>";
   }
-  /* ---------- v5: live toss lanes, reveal, secrets, team moves ---------- */
+  /* ---------- v5: live toss lanes, reveal, team moves ---------- */
   function revealMs() { return (S && S.rv) || 2600; }
   function revealPending() { return !!(S && S.stage === "result" && S.slow && typeof S.rt === "number" && serverNow() < S.rt + revealMs()); }
   function grade(q) { return q >= 90 ? "PERFECT" : q >= 60 ? "Nice" : q >= 30 ? "OK" : "Miss"; }
@@ -842,16 +842,25 @@
     }
     return h;
   }
-  function secretLine() {
-    var sc = S.sec;
-    if (!sc || !S.boss) return "";
-    if (sc.hit && sc.pt) return '<p class="tv-secret is-found">' + ico("key") + typBadge(sc.pt) + " found!</p>";
-    var tn = S.boss.tn || 0;
-    var txt = sc.pt ? "weak to " + typBadge(sc.pt) :
-      sc.ef ? "Got lost" + (sc.hw ? " · hint: " + esc(sc.hw) : "") :
-      tn >= 3 && sc.hw ? who(sc.u) + " knows the spot · " + esc(sc.hw) :
-      tn >= 2 ? who(sc.u) + " knows the spot" : "Who knows?";
-    return '<p class="tv-secret' + (tn >= 2 || sc.pt ? " is-warm" : "") + '">' + ico("key") + txt + "</p>";
+  /* v5g: open types. The room's matchup chart fills in as hits land
+     (S.mu["ember>bramble"] = 1 strong, 0 even, -1 weak); unknown cells show "?". */
+  function known(atk, def) {
+    var m = S && S.mu, k = atk + ">" + def;
+    return m && m.hasOwnProperty(k) ? m[k] : null;
+  }
+  function typeDot(typ, cls) {
+    var t = typeInfo(typ);
+    return '<span class="tv-tdot' + (cls ? " " + cls : "") + '" style="background:' + esc(t.color) + ";color:" + esc(t.ink) + '" title="' + esc(t.name) + '">' + (W.typeIcon ? W.typeIcon(typ) : "") + "</span>";
+  }
+  function chartLine() {
+    var b = S.boss;
+    if (!b) return "";
+    var cells = "";
+    (W.TYPE_ORDER || []).forEach(function (ty) {
+      var k = known(ty, b.typ);
+      cells += '<span class="tv-mu' + (k === 1 ? " is-strong" : k === -1 ? " is-weak" : k === 0 ? " is-even" : " is-unknown") + '">' + typeDot(ty) + "<i>" + (k === 1 ? "▲" : k === -1 ? "▼" : k === 0 ? "•" : "?") + "</i></span>";
+    });
+    return '<p class="tv-chart">' + ico("sword") + '<span class="tv-mu-vs">vs</span>' + typeDot(b.typ, "is-def") + cells + "</p>";
   }
   function teamBox() {
     var it = S.boss && S.boss.intent;
@@ -904,7 +913,7 @@
       var bob = ' style="-webkit-animation-delay:-' + (i * 0.37) + "s;animation-delay:-" + (i * 0.37) + 's"';
       return '<div class="' + cls + '"' + anim + '><span class="ar-mon-art"' + bob + ">" + (lc && W.art ? W.art(lc.id, { bloom: !!lc.bl, shimmer: !!lc.sh }) : "") + "</span>" +
         (ghost ? ico("ghost", "ar-ghost") : "") + (koU[pid] ? '<span class="ar-ko">' + ico("zz") + "</span>" : "") + (blU[pid] ? '<span class="ar-bloom">' + ico("flower") + "</span>" : "") +
-        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + '<span class="ar-mon-n">' + dot(pid) + esc(p.n) + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + "</div>";
+        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span></span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + "</div>";
     }).join("") + "</div>";
   }
   function hpBar(b, mode) {
@@ -929,7 +938,7 @@
       var lead = cueLead();
       S.clash.hits.forEach(function (h, k) {
         if (!h.d) return;
-        dm += '<span class="tv-dmg' + (h.crit ? " is-crit" : h.eff > 0 ? " is-eff" : "") + (h.sec ? " is-sec" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + esc(h.d) + "</span>";
+        dm += '<span class="tv-dmg' + (h.eff > 0 ? " is-eff" : h.eff < 0 ? " is-dull" : h.crit ? " is-crit" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + (h.eff > 0 ? "▲" : h.eff < 0 ? "▼" : "") + esc(h.d) + "</span>";
       });
     }
     var hit = mode === "clash" && S.clash && S.clash.dmg > 0;
@@ -939,7 +948,7 @@
     var keeper = '<div class="tv-keeper ar-keeper' + (hit ? " is-hit" : "") + (b.fin ? " is-fin" : "") + ' tv-clash-top"><div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") +
       (it && it.k === "charge" && mode === "battle" ? '<span class="tv-charge"></span>' : "") + "</div><span class=\"ar-shadow\"></span>" + (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") + "</div>";
     var mb = mechBars(b);
-    var hud = '<div class="ar-hud">' + spiritMeter() + (mode === "battle" ? teamBox() : "") + secretLine() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
+    var hud = '<div class="ar-hud">' + spiritMeter() + (mode === "battle" ? teamBox() : "") + chartLine() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
     return { top: top, keeper: keeper, team: teamStage(mode), hud: hud, it: it, big: big, hall: hall };
   }
   function arenaWrap(mode, a, mid) {
@@ -949,7 +958,7 @@
   function viewIntro() {
     var b = S.boss, a = arena("intro");
     var strong = [];
-    (W.TYPE_ORDER || []).forEach(function (t) { if (W.typeMod && W.typeMod(t, b.typ) > 1) strong.push(typBadge(t)); });
+    (W.TYPE_ORDER || []).forEach(function (t) { if (known(t, b.typ) === 1) strong.push(typBadge(t)); });
     var mid = '<div class="ar-reveal"><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p></div>" + sayBubble(b.name, b.say, true) +
       '<div class="tv-huddle">' + ico("team") + '<span class="tv-huddle-k">Huddle</span>' + (strong.length ? '<span class="ar-strong">' + ico("sword") + strong.join("") + "</span>" : "") + "</div>";
     return arenaWrap("intro", a, mid);
@@ -969,7 +978,10 @@
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
     var tags = "";
     if (c.team && c.team.ok) tags += '<span class="ar-tag is-team">' + ico("team") + (TEAM_OK[c.team.k] || "TEAM MOVE!") + "</span>";
-    if (c.sec) tags += '<span class="ar-tag is-sec">' + ico("key") + "WEAK SPOT</span>";
+    var strongH = null, weakH = null;
+    (c.hits || []).forEach(function (h) { if (h.d && h.eff > 0 && (!strongH || h.nw)) strongH = h; if (h.d && h.eff < 0 && !weakH) weakH = h; });
+    if (strongH) tags += '<span class="ar-tag is-strong">' + (strongH.t ? typeDot(strongH.t) : ico("bolt")) + (strongH.nw ? "FOUND IT! " : "") + "BULLSEYE!</span>";
+    if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "▼ SHRUGGED OFF</span>";
     if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
     if (!c.dmg && !c.taken) tags += '<span class="ar-tag">' + ico("shield") + "Held!</span>";
     var mid = call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + sayBubble(S.boss.name, c.say, true) + banterBox(c.bt);
@@ -1246,7 +1258,7 @@
     var best = "", kos = 0, blooms = 0, combo = 0;
     (c.hits || []).forEach(function (h) {
       if (!h.d) return;
-      var k = h.eff > 0 || h.sec ? "weak" : h.crit ? "crit" : "hit";
+      var k = h.eff > 0 ? "weak" : h.crit ? "crit" : "hit";
       if (k === "weak" || (k === "crit" && best !== "weak") || !best) best = k;
     });
     (c.lines || []).forEach(function (l) { if (l.t === "ko") kos++; else if (l.t === "bloom") blooms++; else if (l.t === "combo") combo++; });
@@ -1254,6 +1266,9 @@
       J.kick(kos && best !== "weak" ? "ko" : best || "hit");
       jClass(art, best === "hit" ? "hj-hit" : "hj-hit-crit");
       J.burst(best === "weak" ? "sparkw" : "spark", pt.x, pt.y, best === "hit" ? 14 : 26, { speed: best === "hit" ? 500 : 800, life: 0.6 });
+      var dull = (c.hits || []).some(function (h) { return h.d && h.eff < 0; });
+      if (best === "weak") J.slam(c.lrn ? "FOUND IT!" : "BULLSEYE!", "strong");
+      else if (dull) { J.burst("dust", pt.x, pt.y, 12, { speed: 160, g: -40, life: 0.9 }); jClass(art, "hj-dull"); }
     } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
     if (combo) J.ring(pt.x, pt.y, "#ffd166");
     if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok)) J.slam("BLOOM!", "bloom"); }

@@ -1323,21 +1323,6 @@
             ".validate": false
           }
         },
-        "halls": {
-          "$uid": {
-            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostId').val() === auth.uid)",
-            ".validate": "$code.matches(/^[A-Z]{4}$/) && newData.hasChildren(['t', 'n'])",
-            "t": {
-              ".validate": "newData.isString() && newData.val().matches(/^(ember|brine|bramble|glimmer|gloam)$/)"
-            },
-            "n": {
-              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
         "bb": {
           "hands": {
             "$uid": {
