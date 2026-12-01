@@ -33,6 +33,8 @@
        board: real board / real cards (helper or basics buzzer)
        phone: phones only, no TV and no board
        tv:    host on this phone with "Show on TV" already open (?tv=1)
+     A tab with no games is hidden (Phones only, for now) and a remembered
+     hidden tab falls back to Got the board.
      players / occasion are tags for later filters. Last tab is kept in
      localStorage "gn-home-tab"; last played per game in "gn-last-played". */
   var TABS = [
@@ -53,11 +55,10 @@
       board: { href: "companions/codenames/index.html", blurb: "Key card for Codenames." },
       tv: { href: "companions/words/index.html?tv=1", blurb: "Team word clues." } } },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], ways: {
-      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } },
-    { id: "sneak", players: [3, 10], occasion: ["party"], ways: {
-      phone: { href: "companions/sneak/index.html", blurb: "Pitch a movie, sneak in a word." } } }
+      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } }
   ];
   var TAB_KEY = "gn-home-tab";
+  var byId = {};
 
   function lastPlayed() {
     try { return JSON.parse(localStorage.getItem("gn-last-played") || "{}") || {}; } catch (e) { return {}; }
@@ -71,10 +72,14 @@
     } catch (e) {}
   }
 
+  function hasGames(tab) {
+    return HOME_GAMES.some(function (row) { return byId[row.id] && row.ways[tab.id]; });
+  }
+
   function savedTab() {
     var tab = "";
     try { tab = localStorage.getItem(TAB_KEY) || ""; } catch (e) {}
-    for (var i = 0; i < TABS.length; i++) if (TABS[i].id === tab) return tab;
+    for (var i = 0; i < SHOWN.length; i++) if (SHOWN[i].id === tab) return tab;
     return "board";
   }
 
@@ -107,8 +112,8 @@
     });
   }
 
-  var byId = {};
   onMenu("game").forEach(function (game) { byId[game.id] = game; });
+  var SHOWN = TABS.filter(hasGames);
   var tabsEl = document.getElementById("home-tabs");
   var noteEl = document.getElementById("home-tab-note");
   var helpers = onMenu("companion").map(chipHtml).join("");
@@ -122,7 +127,7 @@
         buttons[i].tabIndex = on ? 0 : -1;
       }
     }
-    var info = TABS.filter(function (t) { return t.id === tab; })[0] || TABS[0];
+    var info = SHOWN.filter(function (t) { return t.id === tab; })[0] || SHOWN[0];
     if (noteEl) noteEl.textContent = info.note;
     if (gameList) {
       gameList.innerHTML = HOME_GAMES.filter(function (row) { return byId[row.id] && row.ways[tab]; }).map(function (row) {
@@ -140,7 +145,7 @@
   }
 
   if (tabsEl) {
-    tabsEl.innerHTML = TABS.map(function (t) {
+    tabsEl.innerHTML = SHOWN.map(function (t) {
       return '<button type="button" role="tab" class="home-tab" id="home-tab-' + t.id + '" data-tab="' + t.id + '" aria-controls="game-list">' +
         "<b>" + esc(t.label) + "</b><span>" + esc(t.sub) + "</span></button>";
     }).join("");
@@ -153,7 +158,7 @@
     });
     tabsEl.addEventListener("keydown", function (event) {
       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-      var ids = TABS.map(function (t) { return t.id; });
+      var ids = SHOWN.map(function (t) { return t.id; });
       var at = ids.indexOf(savedTabNow());
       var next = ids[(at + (event.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
       try { localStorage.setItem(TAB_KEY, next); } catch (e) {}
@@ -171,7 +176,7 @@
     var tile = event.target.closest ? event.target.closest(".tile") : null;
     if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));
   });
-  window.HubHome = { tabs: TABS, games: HOME_GAMES, show: showTab, lastPlayed: lastPlayed };
+  window.HubHome = { tabs: SHOWN, allTabs: TABS, games: HOME_GAMES, show: showTab, lastPlayed: lastPlayed };
 
   var joinForm = document.getElementById("home-join");
   var joinCode = document.getElementById("home-join-code");
