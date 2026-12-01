@@ -1,0 +1,54 @@
+# XcodeGen spec for the Game Night iPhone shell. Source of truth for the
+# Xcode project: edit this, then run `xcodegen` (see README.md).
+name: GameNight
+options:
+  bundleIdPrefix: io.github.spencereese
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+packages:
+  GameNightCore:
+    path: GameNightCore
+  GoogleCast:
+    url: https://github.com/googlecast/google-cast-ios-sdk
+    from: 4.8.6
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  GameNight:
+    type: application
+    platform: iOS
+    sources:
+      - path: GameNight
+    dependencies:
+      - package: GameNightCore
+      - package: GoogleCast
+        product: GoogleCastDynamic
+    settings:
+      base:
+        PRODUCT_NAME: GameNight
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.spencereese.gamenight
+        INFOPLIST_FILE: GameNight/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        DEVELOPMENT_TEAM: K4ZTXPQ8J9
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # The live site. Point a Debug build at a test server by changing this.
+        GN_SITE_BASE: "https://spencereese.github.io/blockbuster-buzzer/"
+        # Cast receiver app ID from the Cast SDK Developer Console (8 hex chars).
+        # NOTSET keeps Cast off. Same ID goes in companions/cast-sender.js.
+        GN_CAST_APP_ID: NOTSET
+schemes:
+  GameNight:
+    build:
+      targets:
+        GameNight: all
+    test:
+      gatherCoverageData: false
