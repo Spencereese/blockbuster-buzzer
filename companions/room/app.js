@@ -29,7 +29,7 @@
    and the 12-hour expiry check). The host phone deletes rooms older
    than 12 hours when it creates a new one.
 */
-import { db, ensureUser, displayName } from "../../auth.js";
+import { db, auth, ensureUser, displayName } from "../../auth.js";
 import {
   ref,
   get,
@@ -1560,6 +1560,13 @@ export function startBuzzerRoom(options) {
   ensureUser().then(async (user) => {
     uid = user.uid;
     await offsetReady;
+    /* On a fresh phone two anonymous sign-ins can race; act as whichever
+       won, since the rules check hostId against auth.uid. */
+    if (typeof auth.authStateReady === "function") {
+      try { await auth.authStateReady(); } catch (e) {}
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    if (auth.currentUser && auth.currentUser.uid) uid = auth.currentUser.uid;
     connectEl.hidden = true;
     if (pendingCode) {
       const hop = await redirectToGame(pendingCode, pendingName);

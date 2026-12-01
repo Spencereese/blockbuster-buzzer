@@ -95,21 +95,31 @@
       btn.setAttribute("aria-expanded", openRoom ? "true" : "false");
     }
 
-    function openRoom(extra) {
-      slot.hidden = false;
-      paint(true);
+    /* Hosting shows on the button as the room code (e.g. "DDMA"). */
+    function onStatus(st) {
+      var label = st && st.role === "host" && /^[A-Z]{4}$/.test(st.code || "") ? st.code : "Host";
+      if (btn.textContent !== label) btn.textContent = label;
+      btn.setAttribute("aria-label", label === "Host" ? "Host a room" : "Room " + label + ". Open the lobby");
+    }
+
+    function openRoom(extra, quiet) {
+      if (!quiet) {
+        slot.hidden = false;
+        paint(true);
+      }
       if (opened || starting) return;
       starting = true;
-      slot.innerHTML = '<p class="connect">Opening…</p>';
+      if (!quiet) slot.innerHTML = '<p class="connect">Opening…</p>';
       import(roomModuleUrl()).then(function (mod) {
         mod.startBuzzerRoom(Object.assign({
           game: game,
           embedded: "overlay",
-          root: slot
+          root: slot,
+          onStatus: onStatus
         }, extra || {}));
         opened = true;
         var back = document.getElementById("room-close");
-        if (back) back.focus();
+        if (back && !quiet) back.focus();
       }).catch(function () {
         slot.innerHTML = '<p class="error">Couldn\'t open the lobby. Check your connection.</p>';
       }).then(function () {
@@ -127,8 +137,9 @@
       if (code.length === 4) {
         openRoom({ joinCode: code, joinName: params.get("name") || "" });
       } else if (params.get("host") === "1") {
-        /* Opened from the Games list: straight to this phone's room. */
-        openRoom({ autoHost: true });
+        /* Opened from the Games list: the basics, already hosting a room.
+           The button shows the code; tap it for the lobby. */
+        openRoom({ autoHost: true }, true);
       }
     } catch (e) {}
   }
