@@ -686,8 +686,8 @@ body.tv {
 /* Secrets and team moves */
 .tv-secret { margin: 0.8rem auto 0; max-width: 80%; padding: 0.6rem 1.2rem; border-radius: 1rem; border: 3px dashed rgba(242, 193, 74, 0.7); text-align: center; font-size: 1.6rem; color: #fff3d0; background: rgba(42, 30, 8, 0.6); }
 .tv-secret.is-found { border-style: solid; border-color: #8ae0a0; }
-.tv-teambox { margin: 0.8rem auto 0; max-width: 86%; padding: 0.6rem 1.2rem; border-radius: 1rem; border: 4px solid #7ac8ff; background: rgba(18, 44, 72, 0.9); text-align: center; font-size: 1.6rem; }
-.tv-teambox b { margin: 0 0.8rem; font-size: 2rem; color: #bfe6ff; }
+.tv-teambox { margin: 0.8rem auto 0; max-width: 100%; padding: 0.5rem 0.9rem; border-radius: 1rem; border: 4px solid #7ac8ff; background: rgba(18, 44, 72, 0.9); text-align: center; font-size: 1.6rem; }
+.tv-teambox b { margin: 0 0.5rem; font-size: 2rem; color: #bfe6ff; }
 .tv-teambox.is-met { border-color: #8ae0a0; }
 .tv-teambox.is-met b { color: #8ae0a0; }
 .tv-teambox-k { font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; color: #7ac8ff; }
@@ -954,3 +954,5 @@ body.tv {
 .tv-swc.is-caught.hj-slamin { -webkit-animation: hjCardIn .34s cubic-bezier(.34,1.56,.64,1) both; animation: hjCardIn .34s cubic-bezier(.34,1.56,.64,1) both; }
 @-webkit-keyframes hjCardIn { 0% { -webkit-transform: scale(.9); } 60% { -webkit-transform: scale(1.03); } 100% { -webkit-transform: scale(1); } }
 @keyframes hjCardIn { 0% { transform: scale(.9); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+/* v5e: keep long team-move boxes (pincer with two names) on one line so the ready chips stay on screen */
+.tv-teambox .tv-rchip { font-size: 1.3rem; }
