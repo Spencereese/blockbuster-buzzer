@@ -846,6 +846,8 @@ body.tv {
 .hj-layer { position: fixed; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; z-index: 60; overflow: hidden; }
 .hj-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .hj-stop, .hj-stop * { -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
+/* the hitter callout's entrance keeps running so it never freezes oversized */
+.hj-stop .tv-callout { -webkit-animation-play-state: running !important; animation-play-state: running !important; }
 .hj-debug { position: absolute; left: 1vw; bottom: 1vh; padding: .3em .6em; background: rgba(0,0,0,.7); color: #9f9; font: 600 14px/1.2 monospace; border-radius: 6px; }
 .hj-ring { position: absolute; width: 18vh; height: 18vh; margin: -9vh 0 0 -9vh; border: 1.2vh solid #ffd166; border-radius: 50%; opacity: 0; }
 .hj-ring.is-go { -webkit-animation: hjRing .45s cubic-bezier(.2,.8,.2,1) both; animation: hjRing .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -920,7 +922,7 @@ body.tv {
 .tv-keeper-art.hj-hit::after, .tv-keeper-art.hj-hit-crit::after { content: ""; position: absolute; left: 10%; top: 10%; right: 10%; bottom: 10%; border-radius: 50%; background: #fff; opacity: 0; -webkit-animation: hjFlash .16s ease-out; animation: hjFlash .16s ease-out; }
 @-webkit-keyframes hjFlash { 0% { opacity: .85; } 100% { opacity: 0; } } @keyframes hjFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
 /* nameplate slam on a catch; seal wobble on the hold screen */
-.tv-big-name.hj-slamin, .tv-swc.is-caught.hj-slamin { -webkit-animation: hjPlateIn .38s cubic-bezier(.34,1.56,.64,1) both; animation: hjPlateIn .38s cubic-bezier(.34,1.56,.64,1) both; }
+.tv-big-name.hj-slamin { -webkit-animation: hjPlateIn .38s cubic-bezier(.34,1.56,.64,1) both; animation: hjPlateIn .38s cubic-bezier(.34,1.56,.64,1) both; }
 @-webkit-keyframes hjPlateIn { 0% { opacity: 0; -webkit-transform: translateY(-4vh) scale(1.6); } 60% { opacity: 1; -webkit-transform: scale(.94); } 100% { -webkit-transform: scale(1); } }
 @keyframes hjPlateIn { 0% { opacity: 0; transform: translateY(-4vh) scale(1.6); } 60% { opacity: 1; transform: scale(.94); } 100% { transform: scale(1); } }
 .tv-spot-art.hj-pop { -webkit-animation: hjLand .4s cubic-bezier(.34,1.56,.64,1) both; animation: hjLand .4s cubic-bezier(.34,1.56,.64,1) both; }
@@ -945,7 +947,10 @@ body.tv {
 @keyframes hjHold { 0% { transform: rotate(0); } 6% { transform: rotate(-14deg) scale(1.04,.96); } 12% { transform: rotate(10deg); } 16% { transform: rotate(-4deg); } 18%, 33% { transform: rotate(0); }
   39% { transform: rotate(-17deg) scale(1.05,.95); } 45% { transform: rotate(12deg); } 49% { transform: rotate(-5deg); } 51%, 66% { transform: rotate(0); }
   72% { transform: rotate(-20deg) scale(1.06,.94); } 78% { transform: rotate(14deg); } 82% { transform: rotate(-6deg); } 84%, 100% { transform: rotate(0); } }
-.tv-knots { display: block; margin: .6rem auto 0; height: 1.4rem; }
+.tv-knots { position: absolute; left: 0; right: 0; top: 10.4rem; height: 1.4rem; text-align: center; pointer-events: none; }
 .tv-knots i { display: inline-block; width: 1.2rem; height: 1.2rem; margin: 0 .35rem; border-radius: 30%; background: #ffe18a; opacity: .15; -webkit-transform: rotate(45deg); transform: rotate(45deg);
   -webkit-animation-name: hjKnot; animation-name: hjKnot; -webkit-animation-fill-mode: both; animation-fill-mode: both; -webkit-animation-timing-function: steps(1, end); animation-timing-function: steps(1, end); }
 @-webkit-keyframes hjKnot { 0% { opacity: .15; } 6%, 100% { opacity: 1; } } @keyframes hjKnot { 0% { opacity: .15; } 6%, 100% { opacity: 1; } }
+.tv-swc.is-caught.hj-slamin { -webkit-animation: hjCardIn .34s cubic-bezier(.34,1.56,.64,1) both; animation: hjCardIn .34s cubic-bezier(.34,1.56,.64,1) both; }
+@-webkit-keyframes hjCardIn { 0% { -webkit-transform: scale(.9); } 60% { -webkit-transform: scale(1.03); } 100% { -webkit-transform: scale(1); } }
+@keyframes hjCardIn { 0% { transform: scale(.9); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
