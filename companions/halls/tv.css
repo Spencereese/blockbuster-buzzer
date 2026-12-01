@@ -841,3 +841,97 @@ body.tv {
 .tv-album-new { margin: 0.3rem auto 0.2rem; font-size: 1.3rem; color: #f4efe2; }
 .tv-album-new b { color: #ffd25a; }
 .tv-album-full[hidden] { display: none; }
+
+/* ---------- v5e juice kit (transform + opacity only) ---------- */
+.hj-layer { position: fixed; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.hj-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.hj-stop, .hj-stop * { -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
+.hj-debug { position: absolute; left: 1vw; bottom: 1vh; padding: .3em .6em; background: rgba(0,0,0,.7); color: #9f9; font: 600 14px/1.2 monospace; border-radius: 6px; }
+.hj-ring { position: absolute; width: 18vh; height: 18vh; margin: -9vh 0 0 -9vh; border: 1.2vh solid #ffd166; border-radius: 50%; opacity: 0; }
+.hj-ring.is-go { -webkit-animation: hjRing .45s cubic-bezier(.2,.8,.2,1) both; animation: hjRing .45s cubic-bezier(.2,.8,.2,1) both; }
+@-webkit-keyframes hjRing { from { opacity: 1; -webkit-transform: scale(.2); } to { opacity: 0; -webkit-transform: scale(2.4); } }
+@keyframes hjRing { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(2.4); } }
+.hj-banner { position: absolute; left: 0; right: 0; top: 30%; padding: 1.4vh 0 1.8vh; text-align: center; background: rgba(12,10,24,.86); border-top: .5vh solid rgba(255,214,110,.8); border-bottom: .5vh solid rgba(255,214,110,.8); opacity: 0; }
+.hj-banner.is-go { -webkit-animation: hjBanner 1.6s cubic-bezier(.2,.9,.3,1) both; animation: hjBanner 1.6s cubic-bezier(.2,.9,.3,1) both; }
+.hj-banner-sub { margin: 0; font-size: 2.4vh; letter-spacing: .3em; color: #cfc6ff; text-transform: uppercase; }
+.hj-banner-t { margin: .2vh 0 0; font-size: 7vh; font-weight: 900; line-height: 1; letter-spacing: .02em; }
+@-webkit-keyframes hjBanner { 0% { opacity: 0; -webkit-transform: translateX(-110%) skewX(-12deg); } 16% { opacity: 1; -webkit-transform: translateX(0) skewX(-12deg); } 24% { -webkit-transform: translateX(0) skewX(0); } 82% { opacity: 1; -webkit-transform: translateX(0); } 100% { opacity: 0; -webkit-transform: translateX(40%); } }
+@keyframes hjBanner { 0% { opacity: 0; transform: translateX(-110%) skewX(-12deg); } 16% { opacity: 1; transform: translateX(0) skewX(-12deg); } 24% { transform: translateX(0) skewX(0); } 82% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(40%); } }
+.hj-sig { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.hj-s { position: absolute; opacity: 0; }
+.hj-banner.is-go .hj-s { -webkit-animation-duration: .5s; animation-duration: .5s; -webkit-animation-fill-mode: both; animation-fill-mode: both; }
+.hj-s-stampede { left: -30%; height: 1.2vh; width: 30%; border-radius: 1vh; background: rgba(214,170,110,.85); top: 20%; }
+.hj-s-stampede:nth-child(2) { top: 38%; } .hj-s-stampede:nth-child(3) { top: 56%; } .hj-s-stampede:nth-child(4) { top: 74%; } .hj-s-stampede:nth-child(5) { top: 90%; }
+.hj-banner.is-go .hj-s-stampede { -webkit-animation-name: hjStreak; animation-name: hjStreak; -webkit-animation-duration: .35s; animation-duration: .35s; }
+@-webkit-keyframes hjStreak { 0% { opacity: 1; -webkit-transform: translateX(0); } 100% { opacity: 0; -webkit-transform: translateX(460%); } }
+@keyframes hjStreak { 0% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(460%); } }
+.hj-s-shell, .hj-s-crown { top: -3vh; width: 5vh; height: 5vh; background: rgba(120,220,255,.55); border: .3vh solid #bff; -webkit-transform: scale(0); transform: scale(0); }
+.hj-s-crown { background: rgba(255,200,80,.6); border-color: #ffe9a8; }
+.hj-s-shell:nth-child(1), .hj-s-crown:nth-child(1) { left: 34%; } .hj-s-shell:nth-child(2), .hj-s-crown:nth-child(2) { left: 40%; } .hj-s-shell:nth-child(3), .hj-s-crown:nth-child(3) { left: 46%; }
+.hj-s-shell:nth-child(4), .hj-s-crown:nth-child(4) { left: 52%; } .hj-s-shell:nth-child(5), .hj-s-crown:nth-child(5) { left: 58%; } .hj-s-shell:nth-child(6), .hj-s-crown:nth-child(6) { left: 64%; }
+.hj-banner.is-go .hj-s-shell, .hj-banner.is-go .hj-s-crown { -webkit-animation-name: hjPlate; animation-name: hjPlate; }
+@-webkit-keyframes hjPlate { 0% { opacity: 0; -webkit-transform: scale(0) rotate(30deg); } 60% { opacity: 1; -webkit-transform: scale(1.15) rotate(30deg); } 100% { opacity: 1; -webkit-transform: scale(1) rotate(30deg); } }
+@keyframes hjPlate { 0% { opacity: 0; transform: scale(0) rotate(30deg); } 60% { opacity: 1; transform: scale(1.15) rotate(30deg); } 100% { opacity: 1; transform: scale(1) rotate(30deg); } }
+.hj-s-howl { left: 50%; top: 50%; width: 20vh; height: 20vh; margin: -10vh 0 0 -10vh; border: .6vh solid rgba(200,180,255,.8); border-radius: 50%; }
+.hj-banner.is-go .hj-s-howl { -webkit-animation-name: hjWave; animation-name: hjWave; -webkit-animation-duration: .8s; animation-duration: .8s; }
+@-webkit-keyframes hjWave { 0% { opacity: .9; -webkit-transform: scale(.5); } 100% { opacity: 0; -webkit-transform: scale(3); } }
+@keyframes hjWave { 0% { opacity: .9; transform: scale(.5); } 100% { opacity: 0; transform: scale(3); } }
+.hj-banner.is-go .hj-sig.is-howl ~ .hj-banner-t, .hj-banner.is-go.is-howl .hj-banner-t { -webkit-animation: hjBuzz .1s 4; animation: hjBuzz .1s 4; }
+@keyframes hjBuzz { 50% { transform: translateX(2px); } } @-webkit-keyframes hjBuzz { 50% { -webkit-transform: translateX(2px); } }
+.hj-s-pincer { top: 50%; width: 40%; height: 1.4vh; margin-top: -.7vh; background: #fff; border-radius: 1vh; }
+.hj-s-pincer:nth-child(1) { left: -40%; -webkit-transform: rotate(25deg); transform: rotate(25deg); } .hj-s-pincer:nth-child(2) { right: -40%; -webkit-transform: rotate(-25deg); transform: rotate(-25deg); }
+.hj-banner.is-go .hj-s-pincer:nth-child(1) { -webkit-animation-name: hjClawL; animation-name: hjClawL; -webkit-animation-duration: .3s; animation-duration: .3s; }
+.hj-banner.is-go .hj-s-pincer:nth-child(2) { -webkit-animation-name: hjClawR; animation-name: hjClawR; -webkit-animation-duration: .3s; animation-duration: .3s; }
+@-webkit-keyframes hjClawL { 0% { opacity: 1; -webkit-transform: translateX(0) rotate(25deg); } 100% { opacity: 0; -webkit-transform: translateX(200%) rotate(25deg); } }
+@keyframes hjClawL { 0% { opacity: 1; transform: translateX(0) rotate(25deg); } 100% { opacity: 0; transform: translateX(200%) rotate(25deg); } }
+@-webkit-keyframes hjClawR { 0% { opacity: 1; -webkit-transform: translateX(0) rotate(-25deg); } 100% { opacity: 0; -webkit-transform: translateX(-200%) rotate(-25deg); } }
+@keyframes hjClawR { 0% { opacity: 1; transform: translateX(0) rotate(-25deg); } 100% { opacity: 0; transform: translateX(-200%) rotate(-25deg); } }
+.hj-slam { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 11vh; font-weight: 900; line-height: 1; color: #ffd166; letter-spacing: .03em; text-shadow: 0 .6vh 0 rgba(0,0,0,.55); opacity: 0; }
+.hj-slam.is-crown { color: #ffb070; }
+.hj-slam.is-clear { color: #fff2c4; }
+.hj-slam.is-go { -webkit-animation: hjSlam 1.9s cubic-bezier(.34,1.56,.64,1) both; animation: hjSlam 1.9s cubic-bezier(.34,1.56,.64,1) both; }
+.hj-slam.is-clear.is-go, .hj-slam.is-win.is-go { -webkit-animation-name: hjStamp; animation-name: hjStamp; -webkit-animation-duration: 2.2s; animation-duration: 2.2s; }
+@-webkit-keyframes hjSlam { 0% { opacity: 0; -webkit-transform: scale(2.2); } 16% { opacity: 1; -webkit-transform: scale(1); } 80% { opacity: 1; -webkit-transform: scale(1); } 100% { opacity: 0; -webkit-transform: scale(.96); } }
+@keyframes hjSlam { 0% { opacity: 0; transform: scale(2.2); } 16% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.96); } }
+@-webkit-keyframes hjStamp { 0% { opacity: 0; -webkit-transform: scale(3) rotate(-8deg); } 9% { opacity: 1; -webkit-transform: scale(1) rotate(-4deg); } 85% { opacity: 1; -webkit-transform: scale(1) rotate(-4deg); } 100% { opacity: 0; -webkit-transform: scale(1) rotate(-4deg); } }
+@keyframes hjStamp { 0% { opacity: 0; transform: scale(3) rotate(-8deg); } 9% { opacity: 1; transform: scale(1) rotate(-4deg); } 85% { opacity: 1; transform: scale(1) rotate(-4deg); } 100% { opacity: 0; transform: scale(1) rotate(-4deg); } }
+.hj-lbox span { position: absolute; left: 0; right: 0; height: 9vh; background: #000; -webkit-transition: -webkit-transform .4s cubic-bezier(.2,.8,.2,1); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.hj-lbox span:first-child { top: 0; -webkit-transform: translateY(-100%); transform: translateY(-100%); }
+.hj-lbox span:last-child { bottom: 0; -webkit-transform: translateY(100%); transform: translateY(100%); }
+.hj-lbox.is-on span { -webkit-transform: translateY(0); transform: translateY(0); }
+.hj-wipe span { position: absolute; top: -10%; bottom: -10%; left: 0; width: 120%; -webkit-transform: translateX(-130%) skewX(-14deg); transform: translateX(-130%) skewX(-14deg); background: #1f5a38; border-radius: 0 50% 50% 0; }
+.hj-wipe span:nth-child(2) { background: #2f7a45; } .hj-wipe span:nth-child(3) { background: #173f2a; }
+.hj-wipe.is-go span { -webkit-animation: hjWipe .7s cubic-bezier(.7,0,.3,1) both; animation: hjWipe .7s cubic-bezier(.7,0,.3,1) both; }
+.hj-wipe.is-go span:nth-child(2) { -webkit-animation-delay: .05s; animation-delay: .05s; } .hj-wipe.is-go span:nth-child(3) { -webkit-animation-delay: .1s; animation-delay: .1s; }
+@-webkit-keyframes hjWipe { 0% { -webkit-transform: translateX(-130%) skewX(-14deg); } 45%, 55% { -webkit-transform: translateX(-8%) skewX(-14deg); } 100% { -webkit-transform: translateX(130%) skewX(-14deg); } }
+@keyframes hjWipe { 0% { transform: translateX(-130%) skewX(-14deg); } 45%, 55% { transform: translateX(-8%) skewX(-14deg); } 100% { transform: translateX(130%) skewX(-14deg); } }
+.hj-pulse { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 1.2vh solid #ffd166; opacity: 0; }
+.hj-pulse.is-go { -webkit-animation: hjPulse .5s ease-out both; animation: hjPulse .5s ease-out both; }
+@-webkit-keyframes hjPulse { 30% { opacity: .8; } 100% { opacity: 0; } } @keyframes hjPulse { 30% { opacity: .8; } 100% { opacity: 0; } }
+/* keeper hit flash + knockback (nested: the art wrapper squashes, its parent holds position) */
+.tv-keeper .tv-keeper-art.hj-hit { -webkit-animation: hjKnock .26s ease-out both; animation: hjKnock .26s ease-out both; }
+.tv-keeper .tv-keeper-art.hj-hit-crit { -webkit-animation: hjKnockBig .34s ease-out both; animation: hjKnockBig .34s ease-out both; }
+@-webkit-keyframes hjKnock { 0% { -webkit-transform: translateX(0) scale(1); } 25% { -webkit-transform: translateX(2.4vh) scale(.9, 1.1); } 100% { -webkit-transform: translateX(0) scale(1); } }
+@keyframes hjKnock { 0% { transform: translateX(0) scale(1); } 25% { transform: translateX(2.4vh) scale(.9, 1.1); } 100% { transform: translateX(0) scale(1); } }
+@-webkit-keyframes hjKnockBig { 0% { -webkit-transform: translateX(0) scale(1); } 20% { -webkit-transform: translateX(3.6vh) scale(.84, 1.16) rotate(4deg); } 100% { -webkit-transform: translateX(0) scale(1); } }
+@keyframes hjKnockBig { 0% { transform: translateX(0) scale(1); } 20% { transform: translateX(3.6vh) scale(.84, 1.16) rotate(4deg); } 100% { transform: translateX(0) scale(1); } }
+.tv-keeper-art { position: relative; }
+.tv-keeper-art.hj-hit::after, .tv-keeper-art.hj-hit-crit::after { content: ""; position: absolute; left: 10%; top: 10%; right: 10%; bottom: 10%; border-radius: 50%; background: #fff; opacity: 0; -webkit-animation: hjFlash .16s ease-out; animation: hjFlash .16s ease-out; }
+@-webkit-keyframes hjFlash { 0% { opacity: .85; } 100% { opacity: 0; } } @keyframes hjFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+/* nameplate slam on a catch; seal wobble on the hold screen */
+.tv-big-name.hj-slamin, .tv-swc.is-caught.hj-slamin { -webkit-animation: hjPlateIn .38s cubic-bezier(.34,1.56,.64,1) both; animation: hjPlateIn .38s cubic-bezier(.34,1.56,.64,1) both; }
+@-webkit-keyframes hjPlateIn { 0% { opacity: 0; -webkit-transform: translateY(-4vh) scale(1.6); } 60% { opacity: 1; -webkit-transform: scale(.94); } 100% { -webkit-transform: scale(1); } }
+@keyframes hjPlateIn { 0% { opacity: 0; transform: translateY(-4vh) scale(1.6); } 60% { opacity: 1; transform: scale(.94); } 100% { transform: scale(1); } }
+.tv-spot-art.hj-pop { -webkit-animation: hjLand .4s cubic-bezier(.34,1.56,.64,1) both; animation: hjLand .4s cubic-bezier(.34,1.56,.64,1) both; }
+@-webkit-keyframes hjLand { 0% { -webkit-transform: scale(1.25, .8); } 40% { -webkit-transform: scale(.92, 1.08); } 100% { -webkit-transform: scale(1); } }
+@keyframes hjLand { 0% { transform: scale(1.25, .8); } 40% { transform: scale(.92, 1.08); } 100% { transform: scale(1); } }
+/* Crown Finale arena re-light: a warm overlay crossfade (no gradient animation) */
+.hj-ember { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at 50% 30%, rgba(255,120,40,.16), rgba(90,10,0,.28)); opacity: 0; -webkit-transition: opacity .6s; transition: opacity .6s; }
+.hj-ember.is-on { opacity: 1; }
+/* ambient life + spirit shimmer on the modern tier */
+.hj-hi .tv-swc.is-caught .tv-swc-art { -webkit-animation: hjBreath 3.2s ease-in-out infinite; animation: hjBreath 3.2s ease-in-out infinite; }
+@-webkit-keyframes hjBreath { 50% { -webkit-transform: scale(1.025, .985); } } @keyframes hjBreath { 50% { transform: scale(1.025, .985); } }
+@media (prefers-reduced-motion: reduce) {
+  .hj-hi .tv-swc.is-caught .tv-swc-art { -webkit-animation: none !important; animation: none !important; }
+  .hj-banner.is-go .hj-s, .hj-wipe { display: none; }
+}
