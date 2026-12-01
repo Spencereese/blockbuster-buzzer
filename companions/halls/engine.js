@@ -1509,7 +1509,7 @@
       hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: eff, t: info.typ, nw: isNew ? 1 : 0 });
       if (isNew && eff !== 0) {
         if (eff > 0 && !learnFirst) learnFirst = a;
-        lines.push({ t: "learn", u: a.uid, txt: eff > 0 ? "Found it! " + W.TYPES[info.typ].name + " cuts deep into " + W.TYPES[b.typ].name + "." : W.TYPES[b.typ].name + " shrugs off " + W.TYPES[info.typ].name + "." });
+        lines.push({ t: "learn", u: a.uid, txt: eff > 0 ? "CRIT! " + W.TYPES[info.typ].name + " cuts deep into " + W.TYPES[b.typ].name + "." : "RESIST! " + W.TYPES[b.typ].name + " shrugs off " + W.TYPES[info.typ].name + "." });
       }
       var txt = p.n + "'s " + label(c) + (name ? " uses " + name + "! " : " strikes. ") + dmg + " damage" +
         (tm > 1 ? ", super strong" : tm < 1 ? ", resisted" : "") + (crit ? ", critical!" : "") + ".";

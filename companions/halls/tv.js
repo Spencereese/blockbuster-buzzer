@@ -980,8 +980,8 @@
     if (c.team && c.team.ok) tags += '<span class="ar-tag is-team">' + ico("team") + (TEAM_OK[c.team.k] || "TEAM MOVE!") + "</span>";
     var strongH = null, weakH = null;
     (c.hits || []).forEach(function (h) { if (h.d && h.eff > 0 && (!strongH || h.nw)) strongH = h; if (h.d && h.eff < 0 && !weakH) weakH = h; });
-    if (strongH) tags += '<span class="ar-tag is-strong">' + (strongH.t ? typeDot(strongH.t) : ico("bolt")) + (strongH.nw ? "FOUND IT! " : "") + "BULLSEYE!</span>";
-    if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "▼ SHRUGGED OFF</span>";
+    if (strongH) tags += '<span class="ar-tag is-strong">' + (strongH.t ? typeDot(strongH.t) : ico("bolt")) + "CRIT!</span>";
+    if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "▼ RESIST</span>";
     if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
     if (!c.dmg && !c.taken) tags += '<span class="ar-tag">' + ico("shield") + "Held!</span>";
     var mid = call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + sayBubble(S.boss.name, c.say, true) + banterBox(c.bt);
@@ -1267,7 +1267,7 @@
       jClass(art, best === "hit" ? "hj-hit" : "hj-hit-crit");
       J.burst(best === "weak" ? "sparkw" : "spark", pt.x, pt.y, best === "hit" ? 14 : 26, { speed: best === "hit" ? 500 : 800, life: 0.6 });
       var dull = (c.hits || []).some(function (h) { return h.d && h.eff < 0; });
-      if (best === "weak") J.slam(c.lrn ? "FOUND IT!" : "BULLSEYE!", "strong");
+      if (best === "weak") J.slam("CRIT!", "strong");
       else if (dull) { J.burst("dust", pt.x, pt.y, 12, { speed: 160, g: -40, life: 0.9 }); jClass(art, "hj-dull"); }
     } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
     if (combo) J.ring(pt.x, pt.y, "#ffd166");

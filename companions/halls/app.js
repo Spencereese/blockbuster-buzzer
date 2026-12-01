@@ -774,7 +774,7 @@ function clashView() {
   const bt = c.bt && c.bt.u === uid && c.bt.txt ? `<p class="say my-bt">${esc(c.bt.nm)}: “${esc(c.bt.txt)}”</p>` : "";
   const myHit = (c.hits || []).filter((h) => h.u === uid && h.d).reduce((n, h) => n + h.d, 0);
   const tags = (myHit ? `<span class="clash-tag is-me">${ico("sword")}${myHit}</span>` : "") + (c.team && c.team.ok ? `<span class="clash-tag">${ico("team")}TEAM MOVE</span>` : "") +
-    ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}BULLSEYE!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">▼ SHRUGGED OFF</span>` : "") +
+    ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}CRIT!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">▼ RESIST</span>` : "") +
     (c.lines.some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + (c.lines.some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}BLOOM</span>` : "");
   return keeperCard() + chartHtml() + top + (tags ? `<p class="clash-tags">${tags}</p>` : "") + (c.say ? `<p class="say">“${esc(c.say)}”</p>` : "") + bt + teamHtml(me());
 }
