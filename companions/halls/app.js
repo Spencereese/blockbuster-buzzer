@@ -1239,6 +1239,7 @@ function render() {
     if (stage === "battle" && S.boss && S.boss.intent && (S.boss.intent.u === uid || S.boss.intent.u2 === uid) && !myInput()) beep(300, 160, "sawtooth", 0.04);
   }
   paintLive(stage);
+  keepAwake(stage);
   if (dexOpen) paintDex();
 }
 /* v5e: "your moment" cues. Haptics + a full-screen border pulse fire at the host's cue time
@@ -1263,6 +1264,16 @@ function cueFire(k, pattern, color) {
     if (late <= 80 && pattern) buzz(pattern);
     cuePulse(color);
   }, Math.max(0, delay));
+}
+/* v5e: keep the phone screen on during a run so "your moment" pulses are seen (released in the lobby) */
+let wake = null, wakeBusy = false;
+function keepAwake(stage) {
+  const want = stage !== "lobby" && document.visibilityState === "visible";
+  if (!("wakeLock" in navigator)) return;
+  if (want && !wake && !wakeBusy) {
+    wakeBusy = true;
+    navigator.wakeLock.request("screen").then((w) => { wake = w; w.addEventListener("release", () => { wake = null; }); }).catch(() => {}).then(() => { wakeBusy = false; });
+  } else if (!want && wake) { try { wake.release(); } catch (e) {} wake = null; }
 }
 function hapticsFor(stage) {
   const k = stage + ":" + (S ? S.a : "");
@@ -1813,7 +1824,7 @@ function bind() {
   });
   paintSound();
   paintBig();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && code) { markPresent(); lastHb = 0; } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && code) { markPresent(); lastHb = 0; } try { keepAwake(currentStage()); } catch (e) {} });
   setInterval(() => {
     if (!room || !code) return;
     const stage = currentStage();
