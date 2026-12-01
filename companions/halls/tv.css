@@ -781,7 +781,7 @@ body.tv {
 .tv-shy { position: relative; height: 3.4rem; margin: 0.4rem 0; }
 .tv-shy-hush, .tv-shy-now { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 2.4rem; font-weight: 900; letter-spacing: 0.1em; }
 .tv-shy-hush { color: #d8c8ff; -webkit-animation: tvShyOut 0.01s linear both; animation: tvShyOut 0.01s linear both; }
-.tv-shy-now { color: #ffe18a; opacity: 0; -webkit-animation: tvShyIn 0.25s ease-out both; animation: tvShyIn 0.25s ease-out both; }
+.tv-shy-now { color: #ffe18a; opacity: 0; -webkit-animation: tvShyIn 0.12s ease-out both; animation: tvShyIn 0.12s ease-out both; }
 @-webkit-keyframes tvShyOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes tvShyOut { from { opacity: 1; } to { opacity: 0; } }
 @-webkit-keyframes tvShyIn { from { opacity: 0; -webkit-transform: scale(0.6); } to { opacity: 1; -webkit-transform: scale(1); } }
