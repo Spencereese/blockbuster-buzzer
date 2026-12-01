@@ -84,16 +84,20 @@
   }
 
   function tileHtml(game, way, tab) {
-    var mark = icons[game.icon] || esc(game.mark || game.title.slice(0, 2));
-    return '<div class="card-row tile" data-companion="' + esc(game.id) + '" data-way="' + esc(tab) + '"' + style(game) + ">" +
-      '<a class="card" href="' + esc(way.href) + '">' +
-      '<span class="mark" aria-hidden="true">' + mark + "</span>" +
+    var art = (window.HubTileArt || {})[game.id];
+    var mark = art
+      ? '<span class="tile-emblem" aria-hidden="true">' + art.emblem + "</span>"
+      : '<span class="mark" aria-hidden="true">' + (icons[game.icon] || esc(game.mark || game.title.slice(0, 2))) + "</span>";
+    return '<div class="card-row tile' + (art ? " has-art" : "") + '" data-companion="' + esc(game.id) + '" data-way="' + esc(tab) + '"' + style(game) + ">" +
+      (art && art.motif ? '<span class="tile-motif" aria-hidden="true">' + art.motif + "</span>" : "") +
+      '<a class="card" href="' + esc(way.href) + '">' + mark +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
       '<span class="card-blurb">' + esc(way.blurb || game.blurb) + "</span></span></a></div>";
   }
 
   function chipHtml(game) {
-    return '<a class="helper-chip" data-companion="' + esc(game.id) + '" href="' + esc(game.href) + '">' + esc(game.title) + "</a>";
+    var icon = icons[game.icon] ? '<span class="chip-icon" aria-hidden="true">' + icons[game.icon] + "</span>" : "";
+    return '<a class="helper-chip" data-companion="' + esc(game.id) + '" href="' + esc(game.href) + '">' + icon + esc(game.title) + "</a>";
   }
 
   function onMenu(kind) {
