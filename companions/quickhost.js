@@ -158,6 +158,13 @@ export function mountTvRow(el, opts) {
     say("");
     if (!form.hidden) setTimeout(() => { try { input.focus(); } catch (e) {} }, 0);
   });
+  /* Opened from the home "On the TV" tab (?tv=1): the TV step starts open. */
+  try {
+    if (new URLSearchParams(location.search).get("tv") === "1" && !(opts.hasTv && opts.hasTv())) {
+      form.hidden = false;
+      tvBtn.setAttribute("aria-expanded", "true");
+    }
+  } catch (e) {}
   if (boardBtn) boardBtn.addEventListener("click", () => { boardBtn.disabled = true; Promise.resolve(opts.board.run()).catch(() => { boardBtn.disabled = false; }); });
   input.addEventListener("input", () => {
     const next = normalizeCode(input.value);

@@ -2,10 +2,6 @@
   var list = document.getElementById("companion-list");
   var gameList = document.getElementById("game-list");
   var version = document.getElementById("hub-version");
-  var dialog = document.getElementById("rules-dialog");
-  var heading = document.getElementById("rules-heading");
-  var body = document.getElementById("rules-body");
-  var note = document.getElementById("rules-note");
   if ((!list && !gameList) || !window.HUB) return;
 
   if (version) version.textContent = "Version " + window.HUB.version;
@@ -14,14 +10,6 @@
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
     });
-  }
-
-  function find(id) {
-    var companions = window.HUB.companions;
-    for (var i = 0; i < companions.length; i++) {
-      if (companions[i].id === id) return companions[i];
-    }
-    return null;
   }
 
   var icons = {
@@ -38,101 +26,166 @@
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
-  function cardHtml(game) {
+  /* Home: tabs by how you play tonight. Each tab lists only the games
+     that play that way, and each tile opens straight into that way of
+     playing, so nothing asks twice. One row per game; add a game here
+     and give it a `ways` entry per tab it supports.
+       board: real board / real cards (helper or basics buzzer)
+       phone: phones only, no TV and no board
+       tv:    host on this phone with "Show on TV" already open (?tv=1)
+     players / occasion are tags for later filters. Last tab is kept in
+     localStorage "gn-home-tab"; last played per game in "gn-last-played". */
+  var TABS = [
+    { id: "board", label: "Got the board", sub: "Real cards", note: "Tap a game for its buzzer, score pad or key card." },
+    { id: "phone", label: "Phones only", sub: "No board", note: "Pass one phone around. No TV needed." },
+    { id: "tv", label: "On the TV", sub: "Big screen", note: "Tap a game, then type the code the TV shows." }
+  ];
+  var HOME_GAMES = [
+    { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], ways: {
+      tv: { href: "companions/trivia/index.html?tv=1", blurb: "Pursuit, buzzer race and more." } } },
+    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], ways: {
+      board: { href: "companions/buzzer/index.html?host=1", blurb: "Buzzer and 15-second timer." },
+      tv: { href: "companions/buzzer/index.html?host=1&tv=1", blurb: "No board. The app runs it." } } },
+    { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], ways: {
+      board: { href: "companions/take5/index.html", blurb: "Score pad." },
+      tv: { href: "companions/take5tv/index.html?tv=1", blurb: "No cards needed." } } },
+    { id: "words", players: [4, 12], occasion: ["party"], ways: {
+      board: { href: "companions/codenames/index.html", blurb: "Key card for Codenames." },
+      tv: { href: "companions/words/index.html?tv=1", blurb: "Team word clues." } } },
+    { id: "halls", players: [1, 6], occasion: ["family", "couples"], ways: {
+      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } },
+    { id: "sneak", players: [3, 10], occasion: ["party"], ways: {
+      phone: { href: "companions/sneak/index.html", blurb: "Pitch a movie, sneak in a word." } } }
+  ];
+  var TAB_KEY = "gn-home-tab";
+
+  function lastPlayed() {
+    try { return JSON.parse(localStorage.getItem("gn-last-played") || "{}") || {}; } catch (e) { return {}; }
+  }
+
+  function markPlayed(id) {
+    try {
+      var seen = lastPlayed();
+      seen[id] = Date.now();
+      localStorage.setItem("gn-last-played", JSON.stringify(seen));
+    } catch (e) {}
+  }
+
+  function savedTab() {
+    var tab = "";
+    try { tab = localStorage.getItem(TAB_KEY) || ""; } catch (e) {}
+    for (var i = 0; i < TABS.length; i++) if (TABS[i].id === tab) return tab;
+    return "board";
+  }
+
+  function style(game) {
+    var css = window.HubTheme ? window.HubTheme.cardStyle(game.theme) : "";
+    return css ? ' style="' + css + '"' : "";
+  }
+
+  function tileHtml(game, way, tab) {
     var mark = icons[game.icon] || esc(game.mark || game.title.slice(0, 2));
-    var copy = '<span class="mark" aria-hidden="true">' + mark + "</span>" +
+    return '<div class="card-row tile" data-companion="' + esc(game.id) + '" data-way="' + esc(tab) + '"' + style(game) + ">" +
+      '<a class="card" href="' + esc(way.href) + '">' +
+      '<span class="mark" aria-hidden="true">' + mark + "</span>" +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
-      '<span class="card-blurb">' + esc(game.blurb) + "</span></span>";
-    var card = game.ready === false
-      ? '<div class="card" aria-disabled="true">' + copy + "</div>"
-      : '<a class="card" href="' + esc(game.href) + '">' + copy + "</a>";
-    var rules = rulesControl(game);
-    var style = window.HubTheme ? window.HubTheme.cardStyle(game.theme) : "";
-    return '<div class="card-row" data-companion="' + esc(game.id) + '"' +
-      (style ? ' style="' + style + '"' : "") + ">" + card + rules + "</div>";
+      '<span class="card-blurb">' + esc(way.blurb || game.blurb) + "</span></span></a></div>";
   }
 
-  function fillList(el, category) {
-    if (!el) return;
-    el.innerHTML = window.HUB.companions.filter(function (game) {
-      if (game.menu === false) return false;
-      var kind = game.category === "game" ? "game" : "companion";
-      return kind === category;
-    }).map(cardHtml).join("");
-    var heading = el.previousElementSibling;
-    var empty = !el.innerHTML;
-    el.hidden = empty;
-    if (heading && heading.classList && heading.classList.contains("section-label")) {
-      heading.hidden = empty;
+  function chipHtml(game) {
+    return '<a class="helper-chip" data-companion="' + esc(game.id) + '" href="' + esc(game.href) + '">' + esc(game.title) + "</a>";
+  }
+
+  function onMenu(kind) {
+    return window.HUB.companions.filter(function (game) {
+      if (game.menu === false || game.ready === false) return false;
+      return (game.category === "game" ? "game" : "companion") === kind;
+    });
+  }
+
+  var byId = {};
+  onMenu("game").forEach(function (game) { byId[game.id] = game; });
+  var tabsEl = document.getElementById("home-tabs");
+  var noteEl = document.getElementById("home-tab-note");
+  var helpers = onMenu("companion").map(chipHtml).join("");
+
+  function showTab(tab) {
+    if (tabsEl) {
+      var buttons = tabsEl.querySelectorAll("[data-tab]");
+      for (var i = 0; i < buttons.length; i++) {
+        var on = buttons[i].getAttribute("data-tab") === tab;
+        buttons[i].setAttribute("aria-selected", on ? "true" : "false");
+        buttons[i].tabIndex = on ? 0 : -1;
+      }
+    }
+    var info = TABS.filter(function (t) { return t.id === tab; })[0] || TABS[0];
+    if (noteEl) noteEl.textContent = info.note;
+    if (gameList) {
+      gameList.innerHTML = HOME_GAMES.filter(function (row) { return byId[row.id] && row.ways[tab]; }).map(function (row) {
+        return tileHtml(byId[row.id], row.ways[tab], tab);
+      }).join("");
+      gameList.setAttribute("aria-labelledby", "home-tab-" + tab);
+    }
+    if (list) {
+      var showHelpers = tab === "board" && !!helpers;
+      list.innerHTML = showHelpers ? helpers : "";
+      list.hidden = !showHelpers;
+      var heading = list.previousElementSibling;
+      if (heading && heading.classList.contains("section-label")) heading.hidden = !showHelpers;
     }
   }
 
-  fillList(gameList, "game");
-  fillList(list, "companion");
-
-  function rulesControl(game) {
-    var label = "How to play " + game.title;
-    var rules = game.rules || {};
-    if (rules.url) {
-      return '<a class="rules-btn" href="' + esc(rules.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(label) + ', opens in a new tab">?</a>';
-    }
-    return '<button type="button" class="rules-btn" data-rules="' + esc(game.id) + '" aria-label="' + esc(label) + '">?</button>';
-  }
-
-  var rulesRoot = list || gameList;
-  if (list && gameList && list.parentNode === gameList.parentNode) rulesRoot = list.parentNode;
-  rulesRoot.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-rules]");
-    if (!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    var game = find(button.getAttribute("data-rules"));
-    if (!game || !dialog) return;
-    var rules = game.rules || {};
-    heading.textContent = game.title;
-    var lines = rules.summary || ["No rules yet."];
-    body.innerHTML = lines.map(function (line) {
-      return "<li>" + esc(line) + "</li>";
+  if (tabsEl) {
+    tabsEl.innerHTML = TABS.map(function (t) {
+      return '<button type="button" role="tab" class="home-tab" id="home-tab-' + t.id + '" data-tab="' + t.id + '" aria-controls="game-list">' +
+        "<b>" + esc(t.label) + "</b><span>" + esc(t.sub) + "</span></button>";
     }).join("");
-    if (rules.note) {
-      note.hidden = false;
-      note.textContent = rules.note;
-    } else {
-      note.hidden = true;
-      note.textContent = "";
-    }
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
+    tabsEl.addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-tab]") : null;
+      if (!btn) return;
+      var tab = btn.getAttribute("data-tab");
+      try { localStorage.setItem(TAB_KEY, tab); } catch (e) {}
+      showTab(tab);
+    });
+    tabsEl.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      var ids = TABS.map(function (t) { return t.id; });
+      var at = ids.indexOf(savedTabNow());
+      var next = ids[(at + (event.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
+      try { localStorage.setItem(TAB_KEY, next); } catch (e) {}
+      showTab(next);
+      var el = document.getElementById("home-tab-" + next);
+      if (el) el.focus();
+    });
+  }
+  function savedTabNow() {
+    var sel = tabsEl && tabsEl.querySelector('[aria-selected="true"]');
+    return sel ? sel.getAttribute("data-tab") : savedTab();
+  }
+  showTab(savedTab());
+  if (gameList) gameList.addEventListener("click", function (event) {
+    var tile = event.target.closest ? event.target.closest(".tile") : null;
+    if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));
   });
+  window.HubHome = { tabs: TABS, games: HOME_GAMES, show: showTab, lastPlayed: lastPlayed };
 
-  var openJoin = document.getElementById("open-join");
-  var joinDialog = document.getElementById("join-dialog");
   var joinForm = document.getElementById("home-join");
   var joinCode = document.getElementById("home-join-code");
   var joinName = document.getElementById("home-join-name");
   var joinError = document.getElementById("home-join-error");
-  var joinCancel = document.getElementById("join-cancel");
-  if (openJoin && joinDialog && joinForm && joinCode && joinName) {
-    function showJoin() {
-      if (joinError) joinError.textContent = "";
-      if (!joinName.value) {
-        var known = savedName();
-        if (window.HubAuth && window.HubAuth.displayName) known = window.HubAuth.displayName() || known;
-        if (known) joinName.value = known;
-      }
-      if (typeof joinDialog.showModal === "function") joinDialog.showModal();
-      else joinDialog.setAttribute("open", "");
-      joinCode.focus();
-    }
-    function hideJoin() {
-      if (joinDialog.close) joinDialog.close();
-      else joinDialog.removeAttribute("open");
-    }
-    openJoin.addEventListener("click", showJoin);
-    if (joinCancel) joinCancel.addEventListener("click", hideJoin);
+  if (joinForm && joinCode && joinName) {
+    var fillName = function () {
+      if (joinName.value) return;
+      var known = savedName();
+      if (window.HubAuth && window.HubAuth.displayName) known = window.HubAuth.displayName() || known;
+      if (known) joinName.value = known;
+    };
+    fillName();
+    window.addEventListener("gn-auth", fillName);
     joinCode.addEventListener("input", function () {
       var next = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       if (joinCode.value !== next) joinCode.value = next;
+      if (joinError) joinError.textContent = "";
     });
     joinForm.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -141,10 +194,12 @@
       joinCode.value = code;
       if (code.length !== 4) {
         if (joinError) joinError.textContent = "Enter the 4-letter room code.";
+        joinCode.focus();
         return;
       }
       if (!name) {
         if (joinError) joinError.textContent = "Add a name.";
+        joinName.focus();
         return;
       }
       location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);

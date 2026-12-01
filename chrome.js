@@ -139,7 +139,8 @@
       } else if (params.get("host") === "1") {
         /* Opened from the Games list: the basics, already hosting a room.
            The button shows the code; tap it for the lobby. */
-        openRoom({ autoHost: true }, true);
+        /* ?tv=1 (home "On the TV" tab): open the lobby so the TV step shows. */
+        openRoom({ autoHost: true }, params.get("tv") !== "1");
       }
     } catch (e) {}
   }
