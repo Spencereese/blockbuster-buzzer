@@ -15,6 +15,7 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(c.castAppID, "AB12CD34")
         XCTAssertEqual(ShellConfig(info: ["GNSiteBase": "javascript:alert(1)", "GNCastAppID": "NOTSET"]).siteBase, ShellConfig.liveSiteBase)
         XCTAssertFalse(ShellConfig(info: ["GNCastAppID": "$(GN_CAST_APP_ID)"]).castEnabled)
+        XCTAssertTrue(ShellConfig(info: ["GNCastAppID": "1FD547EE"]).castEnabled) // the registered receiver (project.yml)
         XCTAssertFalse(ShellConfig(castAppID: "GN_CAST_APP_ID_TBD").castEnabled)
     }
     func testSitePage() {

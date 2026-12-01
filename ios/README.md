@@ -38,9 +38,9 @@ All of that logic lives in **GameNightCore**, a plain Swift package with no UIKi
 These are in `project.yml`, under the target's build settings:
 
 - `GN_SITE_BASE`: the live site. For testing, point a Debug build at a LAN test server.
-- `GN_CAST_APP_ID`: `NOTSET` keeps Cast off. After the Cast receiver is registered ($5, needs
-  Spencer's yes), put the 8-character app ID here and in `companions/cast-sender.js`. It also fills
-  `NSBonjourServices`.
+- `GN_CAST_APP_ID`: `1FD547EE`, the registered Custom Receiver "Game Night" (same ID as
+  `companions/cast-sender.js`). `NOTSET` turns Cast off. It also fills `NSBonjourServices`. While
+  the receiver is unpublished in the Cast console it only launches on registered test devices.
 - `DEVELOPMENT_TEAM` K4ZTXPQ8J9, bundle ID `io.github.spencereese.gamenight`, iOS 16+, iPhone only.
 
 ## Build on a Mac

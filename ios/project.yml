@@ -43,8 +43,9 @@ targets:
         # The live site. Point a Debug build at a test server by changing this.
         GN_SITE_BASE: "https://spencereese.github.io/blockbuster-buzzer/"
         # Cast receiver app ID from the Cast SDK Developer Console (8 hex chars).
-        # NOTSET keeps Cast off. Same ID goes in companions/cast-sender.js.
-        GN_CAST_APP_ID: NOTSET
+        # Custom Receiver "Game Night" (Spencer's personal Google account).
+        # NOTSET would turn Cast off. Same ID is in companions/cast-sender.js.
+        GN_CAST_APP_ID: 1FD547EE
 schemes:
   GameNight:
     build:

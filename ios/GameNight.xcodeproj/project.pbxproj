@@ -326,7 +326,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = K4ZTXPQ8J9;
 				GENERATE_INFOPLIST_FILE = NO;
-				GN_CAST_APP_ID = NOTSET;
+				GN_CAST_APP_ID = 1FD547EE;
 				GN_SITE_BASE = "https://spencereese.github.io/blockbuster-buzzer/";
 				INFOPLIST_FILE = GameNight/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -350,7 +350,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = K4ZTXPQ8J9;
 				GENERATE_INFOPLIST_FILE = NO;
-				GN_CAST_APP_ID = NOTSET;
+				GN_CAST_APP_ID = 1FD547EE;
 				GN_SITE_BASE = "https://spencereese.github.io/blockbuster-buzzer/";
 				INFOPLIST_FILE = GameNight/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
