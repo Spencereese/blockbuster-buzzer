@@ -638,7 +638,7 @@
       }
       return '<div class="tv-spot tv-sight is-' + esc(info.typ) + (w.sh ? " is-shimmer" : "") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(w.id, { shimmer: !!w.sh }) + '</span><span class="tv-charm-idle"></span></div>' +
-        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "The Wanderer!" : info.rarity >= 3 ? "A Wanderer!" : "Rare sighting!") + "</p>" +
+        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "This week's Wanderer!" : info.rarity >= 3 ? "A Wanderer!" : "Rare sighting!") + "</p>" +
         '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + Math.min(2, info.rarity) + '">' + (info.rarity >= 3 ? "Wanderer" : rarityWord(info.rarity)) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
         '<p class="tv-turn">' + (enc ? esc(enc.text) : ico("bolt") + "Everyone toss!") + "</p>" + shy +
         '<p class="tv-tossers">' + tossed + "</p>" + '<div class="tv-lanes">' + presentIds().slice(0, 6).map(function (pid) {
@@ -767,7 +767,7 @@
     ev = ev || { title: "Something odd", text: "", opts: ["Yes", "No"] };
     var np = presentIds().length;
     var html = '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("event") : "") + '</span><h1 class="tv-title">' + esc(ev.title) + '</h1><p class="tv-lede">' + esc(ev.text) + "</p>" +
-      (np > 1 && ev.id !== "tracks" ? '<p class="tv-small-line tv-agree">Talk it over! If everyone picks the same thing: <b>+1 coin each</b>.</p>' : "") + '</div><div class="tv-opts' + (ev.opts.length > 2 ? " is-three" : "") + '">';
+      (np > 1 && ev.id !== "tracks" ? '<p class="tv-small-line tv-agree">' + ico("team") + 'All agree: <b>+1c each</b></p>' : "") + '</div><div class="tv-opts' + (ev.opts.length > 2 ? " is-three" : "") + '">';
     ev.opts.forEach(function (o, i) {
       var v = voters(i, "vote");
       var all = np > 1 && v.length === np;
@@ -848,7 +848,8 @@
     if (sc.hit && sc.pt) return '<p class="tv-secret is-found">' + ico("key") + typBadge(sc.pt) + " found!</p>";
     var tn = S.boss.tn || 0;
     var txt = sc.pt ? "weak to " + typBadge(sc.pt) :
-      (sc.ef || tn >= 3) && sc.hw ? who(sc.u) + " knows the spot · " + esc(sc.hw) :
+      sc.ef ? "Got lost" + (sc.hw ? " · hint: " + esc(sc.hw) : "") :
+      tn >= 3 && sc.hw ? who(sc.u) + " knows the spot · " + esc(sc.hw) :
       tn >= 2 ? who(sc.u) + " knows the spot" : "Who knows?";
     return '<p class="tv-secret' + (tn >= 2 || sc.pt ? " is-warm" : "") + '">' + ico("key") + txt + "</p>";
   }
@@ -967,7 +968,7 @@
     var c = S.clash || { lines: [] }, a = arena("clash");
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
     var tags = "";
-    if (c.team && c.team.ok) tags += '<span class="ar-tag is-team">' + ico("team") + "TEAM MOVE</span>";
+    if (c.team && c.team.ok) tags += '<span class="ar-tag is-team">' + ico("team") + (TEAM_OK[c.team.k] || "TEAM MOVE!") + "</span>";
     if (c.sec) tags += '<span class="ar-tag is-sec">' + ico("key") + "WEAK SPOT</span>";
     if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
     if (!c.dmg && !c.taken) tags += '<span class="ar-tag">' + ico("shield") + "Held!</span>";
@@ -1018,7 +1019,7 @@
     if (rc.awards && rc.awards.length) {
       html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
         var ac = a.u && S.P[a.u] ? starOf(S.P[a.u]) : null;
-        return '<div class="tv-award" style="border-color:' + colorOf(a.u) + '">' + (ac ? '<span class="tv-award-art">' + art(ac.id, { still: true, bloom: !!ac.bl, shimmer: !!ac.sh }) + "</span>" : "") + '<p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n" style="color:' + colorOf(a.u) + '">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + "</p></div>";
+        return '<div class="tv-award" style="border-color:' + colorOf(a.u) + '">' + (ac ? '<span class="tv-award-art">' + art(ac.id, { still: true, bloom: !!ac.bl, shimmer: !!ac.sh }) + "</span>" : "") + '<span class="tv-award-tx"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n" style="color:' + colorOf(a.u) + '">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + "</p></span></div>";
       }).join("") + "</div>";
     }
     var troph = 0;

@@ -1163,3 +1163,10 @@ body.tv {
 .tv-feat-card .tv-feat-art { width: 3.4rem; height: 3.4rem; }
 .tv-feat-card b { font-size: 1.3rem; }
 .tv-dexline .tv-wchip { font-size: 1.2rem; padding: 0.2rem 0.7rem; }
+/* v5f: recap fits the safe area: awards lay out art-left, stars shrink */
+.tv-award { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; padding: 0.4rem 0.9rem; }
+.tv-award-art, .tv-awards.is-many .tv-award-art { width: 3.6rem; height: 3.6rem; margin: 0 0.5rem 0 0; }
+.tv-award-tx { display: block; text-align: left; min-width: 0; }
+.tv-award-n { margin: 0; font-size: 1.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-star .tv-svg { width: 5.2rem; height: 5.2rem; }
+.tv-recap-chips { margin-bottom: 0.2rem; }

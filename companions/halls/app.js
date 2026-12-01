@@ -454,7 +454,7 @@ function secretHtml() {
   const st = secType();
   const t = typeInfo(st || "ember");
   if (sc.hit) return `<p class="secret is-found">${ico("key")}<b>${esc(t.name)}</b> weak spot found!</p>`;
-  if (sc.u === uid && !st && sc.ef) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>Lost! Watch the TV</span></div>`;
+  if (sc.u === uid && !st && sc.ef) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>Got lost! Watch the TV</span></div>`;
   if (sc.u === uid && !st) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>arriving…</span></div>`;
   if (sc.u === uid) return `<div class="secret is-mine">${ico("key")}<b>SECRET</b><span>Weak to <b style="color:${t.color}">${esc(t.name)}</b> ×1.5 · say it!</span></div>`;
   return `<p class="secret">${ico("key")}Who has the secret?</p>`;
@@ -703,7 +703,7 @@ function battleView() {
   if (sel < 0 || !p.team[sel] || p.team[sel].cap || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? (E.bestSlot ? E.bestSlot(p.team, S.boss && S.boss.typ) : live[0]) : -1;
   if (mine) {
     const c = mine.v === "spirit" || mine.v === "wisp" || mine.v === "cheer" && !live.length ? null : p.team[parseInt(mine.s, 10)];
-    html += `<p class="h-line locked">${ico("check")}${esc(actName(mine, c))}</p><p class="fine" id="ready"></p>` + teamHtml(p);
+    html += `<p class="h-line locked">${ico("check")}Locked in: ${esc(actName(mine, c))}</p><p class="fine" id="ready"></p>` + teamHtml(p);
     return html;
   }
   if (!live.length) {
