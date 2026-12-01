@@ -138,6 +138,7 @@
     paintSound();
     if (soundOn) tone([660, 990], 90);
   }
+  var master = null;
   function tone(freqs, ms, type, vol) {
     if (!soundOn) return;
     try {
@@ -146,16 +147,19 @@
       if (!audio) audio = new Ctx();
       if (audio.state === "suspended" && audio.resume) audio.resume();
       var t = audio.currentTime;
+      /* v5e: one compressor on the master so stacked stingers don't clip; +/-6% pitch so repeats don't fatigue */
+      if (!master) { try { master = audio.createDynamicsCompressor(); master.connect(audio.destination); } catch (e) { master = audio.destination; } }
+      var pv = 0.94 + Math.random() * 0.12;
       for (var i = 0; i < freqs.length; i++) {
         var o = audio.createOscillator();
         var g = audio.createGain();
         o.type = type || "triangle";
-        o.frequency.value = freqs[i];
+        o.frequency.value = freqs[i] * pv;
         var at = t + i * (ms / 1000);
         g.gain.setValueAtTime(0.0001, t);
         g.gain.setValueAtTime(vol || 0.07, at);
         g.gain.exponentialRampToValueAtTime(0.0001, at + ms / 1000 + 0.05);
-        o.connect(g); g.connect(audio.destination);
+        o.connect(g); g.connect(master);
         o.start(at); o.stop(at + ms / 1000 + 0.08);
       }
     } catch (e) {}
@@ -803,9 +807,10 @@
     var big = it && (it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.mir);
     var dm = "";
     if (hit && S.clash && S.clash.hits) {
+      var lead = cueLead();
       S.clash.hits.forEach(function (h, k) {
         if (!h.d) return;
-        dm += '<span class="tv-dmg' + (h.crit ? " is-crit" : h.eff > 0 ? " is-eff" : "") + (h.sec ? " is-sec" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + 'left:' + (10 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18) + "s;animation-delay:" + (k * 0.18) + 's">' + esc(h.d) + "</span>";
+        dm += '<span class="tv-dmg' + (h.crit ? " is-crit" : h.eff > 0 ? " is-eff" : "") + (h.sec ? " is-sec" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + 'left:' + (10 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + esc(h.d) + "</span>";
       });
     }
     return '<div class="tv-keeper' + (hit && S.clash && S.clash.dmg > 0 ? " is-hit" : "") + ' tv-clash-top">' +
@@ -1114,6 +1119,88 @@
     else document.body.appendChild(rxBox);
     return rxBox;
   }
+  /* ---------- v5e juice: big moments fire on the host's cue time (server clock) ---------- */
+  function cueAt() { return S && S.cue && S.cue.a === S.a && typeof S.cue.at === "number" ? S.cue.at : serverNow(); }
+  function cueLead() {
+    /* seconds until the cue, captured once per state so re-renders don't shift the damage pops */
+    if (!S) return 0;
+    if (leadKey !== S.a) { leadKey = S.a; leadVal = Math.max(0, Math.min(0.6, (cueAt() - serverNow()) / 1000)); leadVal = Math.round(leadVal * 100) / 100; }
+    return leadVal;
+  }
+  var leadKey = -1, leadVal = 0, jStage = "", finSeen = {};
+  var TEAM_NAME = { stampede: "STAMPEDE STOPPED!", shell: "SHELL CRACKED!", howl: "HOWL DROWNED OUT!", pincer: "PINCER BLOCKED!", crown: "THE CROWN SHAKES!" };
+  var WIPE_STAGES = { open: 1, map: 1, intro: 1, hallwin: 1, camp: 1, shop: 1, event: 1, victory: 1, defeat: 1 };
+  function jq(sel) { return els["tv-view"] ? els["tv-view"].querySelector(sel) : null; }
+  function jClass(node, cls) { if (!node) return; node.className = node.className.replace(/\s*hj-[a-z-]+\b/g, ""); void node.offsetWidth; node.className += " " + cls; }
+  function clashFx() {
+    var J = window.HJ, c = S && S.clash;
+    if (!J || !c || S.stage !== "clash") return;
+    var art = jq(".tv-keeper-art");
+    var pt = J.center(art);
+    var best = "", kos = 0, blooms = 0, combo = 0;
+    (c.hits || []).forEach(function (h) {
+      if (!h.d) return;
+      var k = h.eff > 0 || h.sec ? "weak" : h.crit ? "crit" : "hit";
+      if (k === "weak" || (k === "crit" && best !== "weak") || !best) best = k;
+    });
+    (c.lines || []).forEach(function (l) { if (l.t === "ko") kos++; else if (l.t === "bloom") blooms++; else if (l.t === "combo") combo++; });
+    if (c.dmg > 0) {
+      J.kick(kos && best !== "weak" ? "ko" : best || "hit");
+      jClass(art, best === "hit" ? "hj-hit" : "hj-hit-crit");
+      J.burst(best === "weak" ? "sparkw" : "spark", pt.x, pt.y, best === "hit" ? 14 : 26, { speed: best === "hit" ? 500 : 800, life: 0.6 });
+    } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
+    if (combo) J.ring(pt.x, pt.y, "#ffd166");
+    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); }
+    if (kos) J.rise(window.innerWidth * 0.4, window.innerHeight * 0.85, 15);
+    if (c.team && c.team.ok) {
+      var tk = c.team.k;
+      J.banner(TEAM_NAME[tk] || "TEAM MOVE!", c.team.got + " of you together", tk === "crown" ? "#ffb070" : "#ffd166", tk);
+      if (tk === "stampede") J.burst("leaf", 0, window.innerHeight * 0.7, 18, { speed: 900, g: 200, up: false, life: 0.8 });
+      tone([523, 659, 784, 1047], 110, "triangle", 0.07);
+    } else if (c.team && c.team.k === "crown" && !c.team.ok && S.boss && S.boss.intent && S.boss.intent.step === 3) J.kick("quake");
+  }
+  function catchFx() {
+    var J = window.HJ;
+    if (!J || !S || S.stage !== "result" || revealPending()) return;
+    if (S.sres) {
+      var spot = jq(".tv-spot-art"), pt = J.center(spot);
+      if (S.sres.ok) {
+        J.kick("catch");
+        J.ring(pt.x, pt.y, S.sres.sh ? "#bff" : "#ffd166");
+        J.burst("spark", pt.x, pt.y, 40, { speed: 700, life: 0.8 });
+        J.burst("leaf", pt.x, pt.y, 10, { speed: 400, g: 300, life: 1.2 });
+        jClass(spot, "hj-pop");
+        jClass(jq(".tv-big-name"), "hj-slamin");
+      } else J.burst("mote", pt.x, pt.y, 10, { speed: 260, g: -40, life: 0.9 });
+      return;
+    }
+    var cards = els["tv-view"] ? els["tv-view"].querySelectorAll(".tv-swc.is-caught") : [];
+    if (cards.length) J.kick("catch");
+    for (var i = 0; i < cards.length && i < 6; i++) {
+      var p = J.center(cards[i]);
+      J.ring(p.x, p.y, "#ffd166");
+      J.burst("spark", p.x, p.y, 12, { speed: 520, life: 0.7 });
+      jClass(cards[i], "hj-slamin");
+    }
+  }
+  function moments(stage) {
+    var J = window.HJ;
+    if (!J || !S) return;
+    var fin = !!(S.boss && S.boss.fin && (stage === "battle" || stage === "clash"));
+    J.ember(fin); J.letterbox(fin);
+    J.idle(stage !== "victory" && stage !== "defeat");
+    if (stage !== jStage) { if (jStage && WIPE_STAGES[stage]) J.wipe(); jStage = stage; }
+    var key = code + ":" + (S.t0 || 0) + ":" + S.a, at = cueAt();
+    if (stage === "clash") J.at("c" + key, at, serverNow, clashFx);
+    else if (stage === "result") J.at("r" + key, Math.max(at, revealPending() ? S.rt + revealMs() + 140 : 0), serverNow, catchFx);
+    else if (stage === "hallwin") J.at("h" + key, at, serverNow, function () { J.kick("big"); J.slam("HALL CLEARED!", "clear"); J.rain(150, 2.5); });
+    else if (stage === "victory") J.at("v" + key, at, serverNow, function () { J.kick("big"); J.slam(S.crown ? "THE CROWN IS YOURS!" : "VICTORY!", "win"); J.rain(150, 2.5); });
+    else if (stage === "battle" && fin) {
+      var fk = code + ":" + (S.t0 || 0) + ":" + S.boss.n;
+      if (!finSeen[fk]) { finSeen[fk] = 1; J.at("f" + key, at, serverNow, function () { J.kick("big"); J.slam("CROWN FINALE", "crown"); tone([196, 247, 294, 392], 160, "sawtooth", 0.05); }); }
+    } else if (stage === "battle" && S.boss && S.boss.intent && S.boss.intent.need) J.at("b" + key, at, serverNow, function () { J.pulse("#ffd166"); });
+  }
+
   function render() {
     if (!room) return;
     var h = halls();
@@ -1223,6 +1310,7 @@
       }
       paintStart(players, again, $("tv-again-note"));
     }
+    try { moments(stage); } catch (e) {}
   }
 
   function paintStart(players, btn, note) {
@@ -1488,6 +1576,7 @@
       offset = typeof value === "number" ? value : 0;
     });
     keepAwake();
+    if (window.HJ) window.HJ.init(document.querySelector(".tv-main"));
     makeRxBox();
     paintSound();
     startClock();

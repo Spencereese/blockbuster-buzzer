@@ -432,3 +432,11 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .hero-small .crit-hero { padding: 0.35rem 0.6rem; }
 .hero-small .crit-hero .wh-art { width: 4.2rem; height: 4.2rem; vertical-align: middle; margin-right: 0.4rem; }
 .hero-small .crit-hero .crit-name { display: inline-block; font-size: 1.15rem; vertical-align: middle; }
+
+/* ---------- v5e: cue pulse + tap feedback ---------- */
+.cue-pulse { position: fixed; left: 0; top: 0; right: 0; bottom: 0; border: 10px solid #e8b84a; pointer-events: none; opacity: 0; z-index: 90; }
+.cue-pulse.is-go { animation: cuePulse 0.26s ease-out both; }
+@keyframes cuePulse { 35% { opacity: 0.8; } 100% { opacity: 0; } }
+#view .btn:not(.big-btn), #view .chip, #view .opt, #view .seg-btn { transition: transform 0.12s cubic-bezier(.34,1.56,.64,1); }
+#view .btn:not(.big-btn):not(:disabled):active, #view .chip:not(:disabled):active, #view .opt:not(:disabled):active, #view .seg-btn:not(:disabled):active { transform: scale(0.94); transition-duration: 0.06s; }
+@media (prefers-reduced-motion: reduce) { .cue-pulse.is-go { animation-duration: 0.4s; } #view .btn:active, #view .chip:active, #view .opt:active { transform: none; } }

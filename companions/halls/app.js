@@ -1227,20 +1227,53 @@ function render() {
   paintLive(stage);
   if (dexOpen) paintDex();
 }
+/* v5e: "your moment" cues. Haptics + a full-screen border pulse fire at the host's cue time
+   (server clock) so every phone twitches with the TV. Haptics more than 80 ms late are dropped;
+   iPhones (no vibrate) get the visual pulse only. */
+const CUE_LEAD = 350;
+window.__cueLog = window.__cueLog || [];
+function cueAtPhone() { return S && S.cue && S.cue.a === S.a && typeof S.cue.at === "number" ? S.cue.at : serverNow(); }
+function cuePulse(color) {
+  let el = $("cue-pulse");
+  if (!el) { el = document.createElement("div"); el.id = "cue-pulse"; el.className = "cue-pulse"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
+  el.style.borderColor = color || "#e8b84a";
+  el.classList.remove("is-go"); void el.offsetWidth; el.classList.add("is-go");
+}
+function cueFire(k, pattern, color) {
+  const at = cueAtPhone();
+  const delay = at - serverNow();
+  if (delay < -600) return;
+  setTimeout(() => {
+    const late = Math.round(serverNow() - at);
+    if (window.__cueLog.length < 500) window.__cueLog.push({ k, at, late });
+    if (late <= 80 && pattern) buzz(pattern);
+    cuePulse(color);
+  }, Math.max(0, delay));
+}
 function hapticsFor(stage) {
   const k = stage + ":" + (S ? S.a : "");
   if (k === buzzKey) return;
   const first = !buzzKey;
   buzzKey = k;
   if (first || !S) return;
-  if (stage === "catch" && myWild()) buzz(60);
-  else if (stage === "result" && ((S.res && S.res[uid] && S.res[uid].ok) || (S.sres && S.sres.ok && S.sres.u === uid))) buzz([40, 40, 120]);
-  else if (stage === "battle" && S.boss && S.boss.intent && (S.boss.intent.u === uid || S.boss.intent.u2 === uid)) buzz([180]);
-  else if (stage === "clash" && S.clash && (S.clash.lines || []).some((l) => l.t === "ko" && l.u === uid)) buzz([80, 60, 80]);
-  else if (stage === "clash" && S.clash && (S.clash.duo || (S.clash.lines || []).some((l) => l.t === "teamcombo"))) buzz([30, 30, 30, 30, 90]);
+  const c = S.clash;
+  if (stage === "catch" && myWild()) cueFire(k, [60], "#7fd1ff");
+  else if (stage === "result" && ((S.res && S.res[uid] && S.res[uid].ok) || (S.sres && S.sres.ok && (S.sres.u === uid || (S.sres.got || []).indexOf(uid) !== -1)))) {
+    /* your catch landed: wait for the slow reveal like the TV does */
+    const at = revealPending() ? S.rt + revealMs() + 140 : cueAtPhone();
+    const delay = at - serverNow();
+    setTimeout(() => { const late = Math.round(serverNow() - at); window.__cueLog.push({ k, at, late }); if (late <= 80) buzz([30, 40, 60]); cuePulse("#7ee08a"); }, Math.max(0, delay));
+  }
+  else if (stage === "battle" && S.boss && S.boss.intent && (S.boss.intent.u === uid || S.boss.intent.u2 === uid)) cueFire(k, [180], "#ff7a6a");
+  else if (stage === "battle" && S.boss && S.boss.fin && S.boss.intent && S.boss.intent.k === "crown") cueFire(k, [30, 40, 30, 40, 120], "#ffb070");
+  else if (stage === "battle") cueFire(k, [18], "#e8b84a");
+  else if (stage === "clash" && c && (c.lines || []).some((l) => l.t === "ko" && l.u === uid)) cueFire(k, [80, 60, 80], "#b9c6ff");
+  else if (stage === "clash" && c && c.team && c.team.ok) cueFire(k, [30, 40, 60], "#e8b84a");
+  else if (stage === "clash" && c && (c.duo || (c.lines || []).some((l) => l.t === "teamcombo"))) cueFire(k, [30, 30, 30, 30, 90], "#e8b84a");
+  else if (stage === "clash" && c && c.dmg > 0) cueFire(k, [18], "");
   else if (stage === "camp") buzz(60);
-  else if (stage === "hallwin") buzz([60, 40, 60, 40, 200]);
-  else if (stage === "victory") buzz([80, 50, 80, 50, 80, 50, 300]);
+  else if (stage === "hallwin") cueFire(k, [60, 40, 60, 40, 200], "#e8b84a");
+  else if (stage === "victory") cueFire(k, [80, 50, 80, 50, 80, 50, 300], "#e8b84a");
 }
 function metaText(stage) {
   if (!S || stage === "lobby") return "Lobby";
@@ -1389,6 +1422,8 @@ async function hostWrite(next, extra) {
     }
     if (hostSec.ef && !sc.ef) sc.ef = 1;
   }
+  /* v5e cue bus: every new state carries a cue a few hundred ms ahead on the server clock */
+  if (next && (!S || next.a !== S.a || !next.cue)) next.cue = { a: next.a, at: Math.round(serverNow()) + CUE_LEAD };
   const raw = JSON.stringify(E.publicState ? E.publicState(next) : next);
   const patch = Object.assign({
     "halls/s": raw,
