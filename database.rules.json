@@ -513,7 +513,7 @@
               ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
             },
             "m": {
-              ".validate": "newData.isString() && newData.val().matches(/^(free|daily)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(free|daily|first)$/)"
             },
             "$other": {
               ".validate": false
@@ -550,6 +550,11 @@
               ".validate": "$uid === auth.uid && newData.isBoolean()"
             }
           },
+          "fresh": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.isBoolean() && newData.parent().parent().parent().child('players').child($uid).exists()"
+            }
+          },
           "nick": {
             "$uid": {
               ".validate": "$uid === auth.uid && newData.hasChildren(['s', 'n', 'at']) && newData.parent().parent().parent().child('players').child($uid).exists()",
@@ -558,6 +563,20 @@
               },
               "n": {
                 ".validate": "newData.isString() && newData.val().length <= 12 && !newData.val().matches(/[<>]/)"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "rx": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['e', 'at']) && newData.parent().parent().parent().child('players').child($uid).exists() && (!data.exists() || data.child('at').val() <= now - 1200)",
+              "e": {
+                ".validate": "newData.isString() && newData.val().matches(/^(wow|nice|haha|nooo|go|love)$/)"
               },
               "at": {
                 ".validate": "newData.val() === now"

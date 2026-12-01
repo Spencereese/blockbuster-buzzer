@@ -44,7 +44,7 @@
     <div class="tv-lobby-copy">
       <p class="tv-kicker">Room code</p>
       <p class="tv-code" id="tv-code-big"></p>
-      <p class="tv-steps">Scan to join on your phone, or open <b>Game Night</b>, tap <b>Join</b> and type the code. The first phone in hosts, or tap <b>I'm hosting</b>.</p>
+      <p class="tv-steps">Scan, or <b>Game Night</b> › <b>Join</b></p>
       <p class="tv-link" id="tv-link"></p>
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
       <ul class="tv-chips" id="tv-chips"></ul>
@@ -53,10 +53,10 @@
           <button type="button" class="tv-seg tv-focus" data-cfg="d:cozy">Cozy</button><button type="button" class="tv-seg tv-focus" data-cfg="d:standard">Standard</button><button type="button" class="tv-seg tv-focus" data-cfg="d:wild">Wild</button>
         </div>
         <div class="tv-cfg-row"><span class="tv-cfg-label">Length</span>
-          <button type="button" class="tv-seg tv-focus" data-cfg="l:4">Quick · 4 halls · ~12 min</button><button type="button" class="tv-seg tv-focus" data-cfg="l:6">Full · 6 halls · ~22 min</button>
+          <button type="button" class="tv-seg tv-focus" data-cfg="l:4">Quick · ~12m</button><button type="button" class="tv-seg tv-focus" data-cfg="l:6">Full · ~22m</button>
         </div>
         <div class="tv-cfg-row"><span class="tv-cfg-label">Trail</span>
-          <button type="button" class="tv-seg tv-focus" data-cfg="m:free">Fresh trail</button><button type="button" class="tv-seg tv-focus" data-cfg="m:daily">Daily trail</button>
+          <button type="button" class="tv-seg tv-focus" data-cfg="m:free">Fresh</button><button type="button" class="tv-seg tv-focus" data-cfg="m:daily">Daily</button><button type="button" class="tv-seg tv-focus" data-cfg="m:first">First · 6m</button>
         </div>
       </div>
       <div class="tv-start-row">
@@ -66,9 +66,11 @@
       <div class="tv-dexline" id="tv-dexline"></div>
     </div>
     <div class="tv-qr-box">
-      <canvas id="tv-qr" class="tv-qr" width="10" height="10" aria-label="QR code to join"></canvas>
-      <p class="tv-qr-cap">Scan with your phone camera</p>
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap">Scan to join</p>
+      <div class="tv-album" id="tv-album"></div>
     </div>
+    <div class="tv-album-full" id="tv-album-full" hidden></div>
   </section>
 
   <section class="tv-panel tv-game" id="tv-game" hidden>
@@ -96,6 +98,7 @@
 <script src="companions/halls/bestiary.js"></script>
 <script src="companions/halls/art.js"></script>
 <script src="companions/halls/engine.js"></script>
+<script src="companions/halls/juice.js"></script>
 <script src="companions/halls/tv.js"></script>
 </body>
 </html>
