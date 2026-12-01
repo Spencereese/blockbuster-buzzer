@@ -545,12 +545,26 @@ function howCard(kind) {
 }
 function gameName(g) { return g === "rhythm" ? "rhythm toss" : g === "aim" ? "aimed toss" : "timing toss"; }
 
+/* v5e: the thrower's phone counts the same three wobble beats as the TV (server-timed off S.rt) */
+function holdBeat() { return Math.max(150, Math.round(revealMs() / 3.4)); }
+function holdOff() { return Math.max(0, serverNow() - (S.rt || serverNow())); }
+function holdBuzz() {
+  const r = S.sres || (S.res && S.res[uid]);
+  const mine = S.sres ? S.sres.u === uid || (S.sres.as || []).indexOf(uid) !== -1 : !!r;
+  if (!mine) return;
+  for (let k = 0; k < 3; k++) {
+    const d = S.rt + k * holdBeat() + Math.round(holdBeat() * 0.25) - serverNow();
+    if (d > -80) setTimeout(() => { if (revealPending()) buzz([18 + k * 8]); }, Math.max(0, d));
+  }
+}
 function suspenseView() {
+  holdBuzz();
   const r = S.sres || (S.res && S.res[uid]) || null;
   const id = r ? r.id : "";
   const info = creature(id) || { name: "It", typ: "ember" };
   return `<div class="crit-hero is-${esc(info.typ)} is-wobble">` + (id ? artHtml(id, { shimmer: !!r.sh, still: true }) : "") +
     `<span class="charm-wobble" aria-hidden="true"></span><span class="crit-name">${esc(info.name)}</span></div>` +
+    `<p class="knots" aria-hidden="true">${[0, 1, 2].map((k) => `<i style="animation-delay:${k * holdBeat() - holdOff()}ms;animation-duration:${holdBeat() * 3}ms"></i>`).join("")}</p>` +
     `<p class="h-line big">Will it hold...?</p><p class="fine">Watch the TV!</p>`;
 }
 function resultView() {
@@ -1230,7 +1244,7 @@ function render() {
 /* v5e: "your moment" cues. Haptics + a full-screen border pulse fire at the host's cue time
    (server clock) so every phone twitches with the TV. Haptics more than 80 ms late are dropped;
    iPhones (no vibrate) get the visual pulse only. */
-const CUE_LEAD = 350;
+const CUE_LEAD = 400;
 window.__cueLog = window.__cueLog || [];
 function cueAtPhone() { return S && S.cue && S.cue.a === S.a && typeof S.cue.at === "number" ? S.cue.at : serverNow(); }
 function cuePulse(color) {

@@ -217,11 +217,14 @@
   }
 
   /* ---------- flash banner for big moments ---------- */
+  /* v5e: these moments get the juice kit's own banner / stamp / nameplate slam instead of the flash */
+  var JUICE_COVERS = { tb: 1, sr: 1, hw: 1, v: 1, bl: 1 };
   function flash(key, text, kind) {
     if (!key || key === flashKey) return;
     var first = !flashKey;
     flashKey = key;
     if (first) return;
+    if (window.HJ && JUICE_COVERS[(key.match(/^[a-z]+/) || [""])[0]]) return;
     var el = els["tv-flash"];
     el.className = "tv-flash" + (kind ? " is-" + kind : "");
     el.innerHTML = "<span>" + esc(text) + "</span>";
@@ -611,13 +614,34 @@
       who.map(function (pid) { return '<span class="tv-rchip is-done">' + dot(pid) + esc(nameOf(pid)) + "</span>"; }).join("") +
       (met ? "<span>Ready!</span>" : "<span>Talk it out!</span>") + "</div>";
   }
+  /* v5e "Will it hold?": three escalating wobbles with dead-still pauses, timed off the server's reveal
+     start (S.rt) so the TV and the thrower's phone count "one... two... three" together. */
+  function holdBeat() { return Math.max(150, Math.round(revealMs() / 3.4)); }
+  function holdSync(k) {
+    var beat = holdBeat(), off = Math.max(0, serverNow() - (S.rt || serverNow()));
+    var dur = k == null ? beat * 3 : beat * 3, del = (k == null ? 0 : k * beat) - off;
+    return ' style="-webkit-animation-duration:' + dur + "ms;animation-duration:" + dur + "ms;-webkit-animation-delay:" + del + "ms;animation-delay:" + del + 'ms"';
+  }
+  var holdTicked = "";
+  function holdTicks() {
+    var hk = code + ":" + S.a;
+    if (holdTicked === hk) return;
+    holdTicked = hk;
+    var beat = holdBeat();
+    for (var k = 0; k < 3; k++) (function (k) {
+      var at = S.rt + k * beat + Math.round(beat * 0.25), d = at - serverNow();
+      if (d > -40) setTimeout(function () { if (revealPending()) tone([660 * Math.pow(2, k / 6)], 70, "square", 0.04); }, Math.max(0, d));
+    })(k);
+  }
   function viewHold() {
+    holdTicks();
     var list = [];
     if (S.sres) list.push(S.sres);
     else (S.order || []).forEach(function (pid) { var o = S.res && S.res[pid]; if (o && o.q > 0 && ((creature(o.id) || {}).rarity >= 2 || o.sh)) list.push(o); });
     var cards = list.slice(0, 3).map(function (o) {
       var ci = creature(o.id) || { name: "?", typ: "ember" };
-      return '<div class="tv-hold-c is-' + esc(ci.typ) + '"><span class="tv-hold-art">' + art(o.id, { shimmer: !!o.sh, still: true }) + '</span><span class="tv-hold-charm"></span><p class="tv-swc-n">' + esc(ci.name) + "</p></div>";
+      return '<div class="tv-hold-c is-' + esc(ci.typ) + '"><span class="tv-hold-art">' + art(o.id, { shimmer: !!o.sh, still: true }) + '</span><span class="tv-hold-charm"' + holdSync() + '></span>' +
+        '<span class="tv-knots"><i' + holdSync(0) + '></i><i' + holdSync(1) + '></i><i' + holdSync(2) + '></i></span><p class="tv-swc-n">' + esc(ci.name) + "</p></div>";
     }).join("");
     return '<div class="tv-center tv-hold"><p class="tv-kicker">' + (S.sres ? "The charm is thrown" : "Rare toss") + '</p><h1 class="tv-title">Will it hold…?</h1><div class="tv-hold-row">' + cards + "</div></div>";
   }
@@ -711,7 +735,7 @@
         '<div class="tv-spot-art"><span class="tv-anim">' + art(r.id, { shimmer: !!r.sh }) + "</span>" +
         (r.n ? '<span class="tv-charm-fly"></span>' : "") + (r.ok ? '<span class="tv-sparkle"></span>' : "") + "</div>" +
         '<div class="tv-spot-info"><p class="tv-kicker">' + (r.ok ? "Caught together" : "Slipped away") + "</p>" +
-        '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) +
+        '<p class="tv-big-name' + (catchFxA === S.a ? " hj-slamin" : "") + '">' + esc(info.name) + "</p>" + typBadge(info.typ) +
         '<p class="tv-turn">' + (r.ok ? dot(r.u) + "<b>" + esc(nameOf(r.u)) + "</b> catches it!" : esc(r.j)) + "</p>" +
         (r.ok ? '<p class="tv-small-line">' + esc(r.j) + "</p>" + catchBanter(r.id, r.u) : "") +
         (r.n && r.ch ? '<p class="tv-small-line">Best toss ' + esc(r.q) + " · " + esc(r.ch) + "% chance" + (as ? " · assists: " + as : "") + "</p>" : "") + spk + "</div></div>";
@@ -1127,7 +1151,7 @@
     if (leadKey !== S.a) { leadKey = S.a; leadVal = Math.max(0, Math.min(0.6, (cueAt() - serverNow()) / 1000)); leadVal = Math.round(leadVal * 100) / 100; }
     return leadVal;
   }
-  var leadKey = -1, leadVal = 0, jStage = "", finSeen = {};
+  var catchFxA = -1, leadKey = -1, leadVal = 0, jStage = "", finSeen = {};
   var TEAM_NAME = { stampede: "STAMPEDE STOPPED!", shell: "SHELL CRACKED!", howl: "HOWL DROWNED OUT!", pincer: "PINCER BLOCKED!", crown: "THE CROWN SHAKES!" };
   var WIPE_STAGES = { open: 1, map: 1, intro: 1, hallwin: 1, camp: 1, shop: 1, event: 1, victory: 1, defeat: 1 };
   function jq(sel) { return els["tv-view"] ? els["tv-view"].querySelector(sel) : null; }
@@ -1150,7 +1174,7 @@
       J.burst(best === "weak" ? "sparkw" : "spark", pt.x, pt.y, best === "hit" ? 14 : 26, { speed: best === "hit" ? 500 : 800, life: 0.6 });
     } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
     if (combo) J.ring(pt.x, pt.y, "#ffd166");
-    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); }
+    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok)) J.slam("BLOOM!", "bloom"); }
     if (kos) J.rise(window.innerWidth * 0.4, window.innerHeight * 0.85, 15);
     if (c.team && c.team.ok) {
       var tk = c.team.k;
@@ -1169,6 +1193,7 @@
         J.ring(pt.x, pt.y, S.sres.sh ? "#bff" : "#ffd166");
         J.burst("spark", pt.x, pt.y, 40, { speed: 700, life: 0.8 });
         J.burst("leaf", pt.x, pt.y, 10, { speed: 400, g: 300, life: 1.2 });
+        catchFxA = S.a;
         jClass(spot, "hj-pop");
         jClass(jq(".tv-big-name"), "hj-slamin");
       } else J.burst("mote", pt.x, pt.y, 10, { speed: 260, g: -40, life: 0.9 });
@@ -1193,11 +1218,11 @@
     var key = code + ":" + (S.t0 || 0) + ":" + S.a, at = cueAt();
     if (stage === "clash") J.at("c" + key, at, serverNow, clashFx);
     else if (stage === "result") J.at("r" + key, Math.max(at, revealPending() ? S.rt + revealMs() + 140 : 0), serverNow, catchFx);
-    else if (stage === "hallwin") J.at("h" + key, at, serverNow, function () { J.kick("big"); J.slam("HALL CLEARED!", "clear"); J.rain(150, 2.5); });
-    else if (stage === "victory") J.at("v" + key, at, serverNow, function () { J.kick("big"); J.slam(S.crown ? "THE CROWN IS YOURS!" : "VICTORY!", "win"); J.rain(150, 2.5); });
+    else if (stage === "hallwin") J.at("h" + key, at, serverNow, function () { setTimeout(function () { J.kick("big"); J.slam("HALL CLEARED!", "clear"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
+    else if (stage === "victory") J.at("v" + key, at, serverNow, function () { var crown = S.crown; setTimeout(function () { J.kick("big"); J.slam(crown ? "THE CROWN IS YOURS!" : "VICTORY!", "win"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
     else if (stage === "battle" && fin) {
       var fk = code + ":" + (S.t0 || 0) + ":" + S.boss.n;
-      if (!finSeen[fk]) { finSeen[fk] = 1; J.at("f" + key, at, serverNow, function () { J.kick("big"); J.slam("CROWN FINALE", "crown"); tone([196, 247, 294, 392], 160, "sawtooth", 0.05); }); }
+      if (!finSeen[fk]) { finSeen[fk] = 1; J.at("f" + key, at, serverNow, function () { J.kick("big"); J.burst("ember", window.innerWidth / 2, window.innerHeight * 0.9, 40, { up: true, spread: 2.4, speed: 700, g: 120, life: 1.6 }); tone([196, 247, 294, 392], 160, "sawtooth", 0.05); }); }
     } else if (stage === "battle" && S.boss && S.boss.intent && S.boss.intent.need) J.at("b" + key, at, serverNow, function () { J.pulse("#ffd166"); });
   }
 

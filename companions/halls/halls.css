@@ -440,3 +440,6 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 #view .btn:not(.big-btn), #view .chip, #view .opt, #view .seg-btn { transition: transform 0.12s cubic-bezier(.34,1.56,.64,1); }
 #view .btn:not(.big-btn):not(:disabled):active, #view .chip:not(:disabled):active, #view .opt:not(:disabled):active, #view .seg-btn:not(:disabled):active { transform: scale(0.94); transition-duration: 0.06s; }
 @media (prefers-reduced-motion: reduce) { .cue-pulse.is-go { animation-duration: 0.4s; } #view .btn:active, #view .chip:active, #view .opt:active { transform: none; } }
+.knots { margin: 0.4rem 0 0; text-align: center; }
+.knots i { display: inline-block; width: 16px; height: 16px; margin: 0 6px; border-radius: 30%; background: #ffe18a; transform: rotate(45deg); opacity: 0.15; animation-name: hjKnot; animation-fill-mode: both; animation-timing-function: steps(1, end); }
+@keyframes hjKnot { 0% { opacity: 0.15; } 6%, 100% { opacity: 1; } }

@@ -672,7 +672,7 @@ body.tv {
 .tv-hold-c { position: relative; width: 16rem; margin: 0 1rem; text-align: center; }
 .tv-hold-art { display: block; width: 12rem; height: 12rem; margin: 0 auto; opacity: 0.55; }
 .tv-hold-art .tv-svg { display: block; width: 100%; height: 100%; }
-.tv-hold-charm { position: absolute; left: 50%; top: 4rem; width: 5rem; height: 5rem; margin-left: -2.5rem; border-radius: 50%;
+.tv-hold-charm { position: absolute; left: 50%; top: 4rem; width: 4.4rem; height: 5.4rem; margin-left: -2.2rem; border-radius: 42% 42% 48% 48% / 30% 30% 70% 70%;
   background: radial-gradient(circle at 35% 35%, #fff6c8, #e8b84a 55%, #8a6a1a); box-shadow: 0 0 2rem rgba(255, 225, 138, 0.7);
   -webkit-animation: tvWobble 0.75s ease-in-out infinite; animation: tvWobble 0.75s ease-in-out infinite; }
 @-webkit-keyframes tvWobble { 0%, 100% { -webkit-transform: rotate(0); } 25% { -webkit-transform: rotate(-18deg); } 75% { -webkit-transform: rotate(18deg); } }
@@ -889,6 +889,7 @@ body.tv {
 .hj-slam { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 11vh; font-weight: 900; line-height: 1; color: #ffd166; letter-spacing: .03em; text-shadow: 0 .6vh 0 rgba(0,0,0,.55); opacity: 0; }
 .hj-slam.is-crown { color: #ffb070; }
 .hj-slam.is-clear { color: #fff2c4; }
+.hj-slam.is-bloom { color: #ff9ed2; }
 .hj-slam.is-go { -webkit-animation: hjSlam 1.9s cubic-bezier(.34,1.56,.64,1) both; animation: hjSlam 1.9s cubic-bezier(.34,1.56,.64,1) both; }
 .hj-slam.is-clear.is-go, .hj-slam.is-win.is-go { -webkit-animation-name: hjStamp; animation-name: hjStamp; -webkit-animation-duration: 2.2s; animation-duration: 2.2s; }
 @-webkit-keyframes hjSlam { 0% { opacity: 0; -webkit-transform: scale(2.2); } 16% { opacity: 1; -webkit-transform: scale(1); } 80% { opacity: 1; -webkit-transform: scale(1); } 100% { opacity: 0; -webkit-transform: scale(.96); } }
@@ -935,3 +936,16 @@ body.tv {
   .hj-hi .tv-swc.is-caught .tv-swc-art { -webkit-animation: none !important; animation: none !important; }
   .hj-banner.is-go .hj-s, .hj-wipe { display: none; }
 }
+
+/* v5e: 3-beat seal wobble (overrides the old endless wiggle) + vine-knot lights */
+.tv-hold-charm { -webkit-animation-name: hjHold; animation-name: hjHold; -webkit-animation-timing-function: linear; animation-timing-function: linear; -webkit-animation-iteration-count: 1; animation-iteration-count: 1; -webkit-animation-fill-mode: both; animation-fill-mode: both; }
+@-webkit-keyframes hjHold { 0% { -webkit-transform: rotate(0); } 6% { -webkit-transform: rotate(-14deg) scale(1.04,.96); } 12% { -webkit-transform: rotate(10deg); } 16% { -webkit-transform: rotate(-4deg); } 18%, 33% { -webkit-transform: rotate(0); }
+  39% { -webkit-transform: rotate(-17deg) scale(1.05,.95); } 45% { -webkit-transform: rotate(12deg); } 49% { -webkit-transform: rotate(-5deg); } 51%, 66% { -webkit-transform: rotate(0); }
+  72% { -webkit-transform: rotate(-20deg) scale(1.06,.94); } 78% { -webkit-transform: rotate(14deg); } 82% { -webkit-transform: rotate(-6deg); } 84%, 100% { -webkit-transform: rotate(0); } }
+@keyframes hjHold { 0% { transform: rotate(0); } 6% { transform: rotate(-14deg) scale(1.04,.96); } 12% { transform: rotate(10deg); } 16% { transform: rotate(-4deg); } 18%, 33% { transform: rotate(0); }
+  39% { transform: rotate(-17deg) scale(1.05,.95); } 45% { transform: rotate(12deg); } 49% { transform: rotate(-5deg); } 51%, 66% { transform: rotate(0); }
+  72% { transform: rotate(-20deg) scale(1.06,.94); } 78% { transform: rotate(14deg); } 82% { transform: rotate(-6deg); } 84%, 100% { transform: rotate(0); } }
+.tv-knots { display: block; margin: .6rem auto 0; height: 1.4rem; }
+.tv-knots i { display: inline-block; width: 1.2rem; height: 1.2rem; margin: 0 .35rem; border-radius: 30%; background: #ffe18a; opacity: .15; -webkit-transform: rotate(45deg); transform: rotate(45deg);
+  -webkit-animation-name: hjKnot; animation-name: hjKnot; -webkit-animation-fill-mode: both; animation-fill-mode: both; -webkit-animation-timing-function: steps(1, end); animation-timing-function: steps(1, end); }
+@-webkit-keyframes hjKnot { 0% { opacity: .15; } 6%, 100% { opacity: 1; } } @keyframes hjKnot { 0% { opacity: .15; } 6%, 100% { opacity: 1; } }

@@ -16,7 +16,9 @@
   var debug = /[?&]debug=1/.test(q);
   var reduced = false;
   try { reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
-  var old = cv > 0 && cv < 80;
+  if (!cv) cv = parseInt((ua.match(/\b(\d{2,3})\.0\.\d{4}\.\d+/) || [])[1] || "0", 10);
+  /* no Web Animations getAnimations() = older than Chrome 84: use the old-TV tier */
+  var old = (cv > 0 && cv < 80) || !(window.Element && Element.prototype && "getAnimations" in Element.prototype);
   var tier = lite ? "lite" : old ? "old" : stick ? "stick" : "hi";
   var CAP0 = lite || old ? 80 : stick ? 150 : 300;
   if (reduced) CAP0 = Math.min(CAP0, 30);
@@ -28,7 +30,7 @@
   var P = [], n = 0, SPR = {};
   var frames = [], allFrames = [], win = [], winSum = 0;
   var dbg = null, dbgAt = 0, idle = false, moteT = 0;
-  var cueSeen = {}, cueLog = [];
+  var cueSeen = {}, cueLog = [], stops = 0;
   window.__juiceFrames = allFrames;
   window.__cueLog = cueLog;
 
@@ -212,6 +214,7 @@
     if (reduced) tr = Math.min(tr, 0.3);
     trauma = Math.min(reduced ? 0.3 : 1, Math.max(trauma, tr));
     if (!reduced && stageEl) {
+      stops++;
       stopUntil = now() + pr[0];
       if (stageEl.className.indexOf("hj-stop") === -1) stageEl.className += " hj-stop";
     }
@@ -296,5 +299,6 @@
     return { avg: a.length ? Math.round(sum / a.length * 10) / 10 : 0, p95: a.length ? Math.round(a[Math.floor(a.length * 0.95)] * 10) / 10 : 0, max: a.length ? Math.round(a[a.length - 1] * 10) / 10 : 0, n: a.length, parts: n, cap: cap, tier: tier, reduced: reduced };
   };
   J.parts = function () { return n; };
+  J.stops = function () { return stops; };
   J.cap = function () { return cap; };
 })();
