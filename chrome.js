@@ -126,6 +126,9 @@
       var code = String(params.get("room") || params.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       if (code.length === 4) {
         openRoom({ joinCode: code, joinName: params.get("name") || "" });
+      } else if (params.get("host") === "1") {
+        /* Opened from the Games list: straight to this phone's room. */
+        openRoom({ autoHost: true });
       }
     } catch (e) {}
   }

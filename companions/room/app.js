@@ -494,6 +494,10 @@ function watchRoom(code) {
     }
     if (role === "host" && typeof room.createdAt === "number") remember(code, room.createdAt);
     if (role === "host") clearStaleBuzzes(code, room);
+    if (role === "player" && TV_GAMES.indexOf(room.game) !== -1 && room.game !== gameId) {
+      location.replace(gameUrl(room.game, code, myName));
+      return;
+    }
     applyRoomGame(room.game || gameId);
     render();
   }, () => {
@@ -547,6 +551,38 @@ function enterHost(code) {
   emitStatus();
   setError("");
   watchRoom(code);
+  mountQuick(code);
+}
+
+/* Blockbuster basics: the same room can switch to the app-run game or
+   go up on a TV (the TV version is the app-run game). */
+const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words"];
+function gameUrl(game, code, name) {
+  const url = new URL("../" + game + "/index.html", location.href);
+  url.searchParams.set("room", code);
+  if (name) url.searchParams.set("name", name);
+  try { if (new URLSearchParams(location.search).get("emu") === "1") url.searchParams.set("emu", "1"); } catch (e) {}
+  return url.href;
+}
+function mountQuick(code) {
+  const slot = $("qh-slot");
+  if (!slot || gameId !== "buzzer") return;
+  import("../quickhost.js").then((qh) => {
+    const toGame = () => ({ game: "blockbuster", "blockbuster/stage": "lobby" });
+    const go = () => { location.href = gameUrl("blockbuster", activeCode, qh.hostName()); };
+    qh.mountTvRow(slot, {
+      getCode: () => activeCode,
+      board: {
+        label: "Play without a board",
+        run: async () => {
+          await update(ref(db, "rooms/" + activeCode), toGame());
+          go();
+        }
+      },
+      beforeTv: toGame,
+      afterTv: () => { setTimeout(go, 600); }
+    });
+  }).catch(() => {});
 }
 
 async function createRoom() {
@@ -1256,7 +1292,19 @@ async function beginRound() {
 }
 
 function bindUi() {
-  hostCreateBtn.addEventListener("click", () => { createRoom(); });
+  hostCreateBtn.addEventListener("click", async () => {
+    if (await resumeHost()) return;
+    createRoom();
+  });
+  const lobbyJoin = $("lobby-join");
+  if (lobbyJoin) lobbyJoin.addEventListener("click", () => {
+    if (unwatch) unwatch();
+    unwatch = null;
+    showGate();
+    prefillCode();
+    setGateBusy(false);
+    try { if (joinCodeInput) joinCodeInput.focus(); } catch (e) {}
+  });
   joinForm.addEventListener("submit", onJoin);
   joinCodeInput.addEventListener("input", () => {
     const next = normalizeCode(joinCodeInput.value);
@@ -1358,10 +1406,12 @@ function mountRoom(root) {
     '<p class="room-code" id="room-code" aria-labelledby="code-label"></p>',
     '<p class="room-hint">Others tap Join on the home screen.</p>',
     '<p class="room-age" id="room-age"></p>',
+    '<div id="qh-slot"></div>',
     '<div id="lobby-view">',
     '<h2 class="section-label" id="lobby-players-label">Players</h2>',
     '<ul class="score-list people" id="lobby-people" aria-labelledby="lobby-players-label"></ul>',
     '<button type="button" class="btn btn-gold" id="lobby-start">Start</button>',
+    '<button type="button" class="text-btn qh-join" id="lobby-join">Join someone else\'s room</button>',
     "</div>",
     '<div id="round-panel" hidden>',
     '<p class="phase" id="phase">Round 1 · Ready</p>',
@@ -1464,7 +1514,7 @@ async function resumeHost() {
   try {
     const snap = await get(ref(db, "rooms/" + hostCode));
     const data = snap.val();
-    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt)) {
+    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && (data.game || "room") === gameId) {
       enterHost(hostCode);
       return true;
     }

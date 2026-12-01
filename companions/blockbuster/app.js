@@ -1055,6 +1055,18 @@ function remoteHtml() {
   return bits.join("");
 }
 
+/* A phone-made room has no TV yet: the host can pair one by its code. */
+function paintTvRow(stage) {
+  const slot = $("qh-slot");
+  if (!slot) return;
+  const want = isHost() && stage === "lobby" && !room.tvId;
+  slot.hidden = !want;
+  if (!want || slot.dataset.qh) return;
+  import("../quickhost.js").then((qh) => {
+    qh.mountTvRow(slot, { getCode: () => code });
+  }).catch(() => {});
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -1072,6 +1084,7 @@ function render() {
   else if (stage === "trade") html = renderTrade();
   else if (stage === "over") html = renderOver();
   els.view.innerHTML = html;
+  paintTvRow(stage);
   show(els.react, !!uid && stage !== "lobby");
   if (els.react && !els.react.dataset.ready) {
     els.react.innerHTML = REACTIONS.map((r) => `<button type="button" data-react="${r.id}" aria-label="${esc(r.label)}">${r.emoji}</button>`).join("");

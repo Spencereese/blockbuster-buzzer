@@ -34,7 +34,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.24.0",
+  version: "2.25.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -239,7 +239,7 @@ window.HUB = {
       id: "blockbuster",
       title: "Blockbuster",
       blurb: "Name movies on the TV, no board needed.",
-      href: "companions/blockbuster/index.html",
+      href: "companions/buzzer/index.html?host=1",
       mark: "BB",
       icon: "clapper",
       ready: true,

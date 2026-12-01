@@ -1332,11 +1332,38 @@
         message("Room " + code + " is a different game.");
         return;
       }
+      if (followGo(data)) return;
       room = data;
       render();
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
+  }
+
+  /* A host phone typed this TV's code: it points rooms/{tv code}/go at its
+     own room and names this TV as that room's tvId. Move over to it. */
+  var going = "";
+  function followGo(data) {
+    var next = data && data.go;
+    if (!next || !uid || data.tvId !== uid || next === code || going === next) return false;
+    if (!/^[A-Z]{4}$/.test(next)) return false;
+    going = next;
+    var from = code;
+    db.ref("rooms/" + next).once("value", function (snap) {
+      var target = snap.val();
+      going = "";
+      if (from !== code) return;
+      var ok = target && target.tvId === uid &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words") &&
+        !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
+      if (roomRef) roomRef.child("go").remove().catch(function () {});
+      if (!ok) return;
+      saveRoom(next);
+      watch(next);
+    }, function () {
+      going = "";
+    });
+    return false;
   }
 
   /* ---------- remote control ---------- */
