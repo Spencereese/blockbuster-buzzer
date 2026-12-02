@@ -356,7 +356,7 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
 
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; }
 
-#rules-dialog, #settings-dialog {
+#rules-dialog, #settings-dialog, #icon-dialog {
   width: min(420px, calc(100vw - max(14px, var(--safe-left)) - max(14px, var(--safe-right))));
   max-height: calc(100dvh - max(24px, var(--safe-top)) - max(24px, var(--safe-bottom)));
   overflow: auto;
@@ -368,7 +368,7 @@ body.hub *, body.feedback *, body.companion * { box-sizing: border-box; }
   color: var(--ink);
 }
 
-#rules-dialog::backdrop, #settings-dialog::backdrop { background: rgba(8, 6, 12, 0.78); }
+#rules-dialog::backdrop, #settings-dialog::backdrop, #icon-dialog::backdrop { background: rgba(8, 6, 12, 0.78); }
 
 #rules-dialog h2, #settings-dialog h2 {
   margin: 0 0 10px;
@@ -1444,8 +1444,8 @@ body.welcome-open { overflow: hidden; }
 .gn-ico { display: inline-block; margin-right: 0.3em; font-style: normal; }
 .account span.is-icon { font-size: 18px; }
 .avatar.is-icon { font-size: 38px; }
-.avatar-edit { cursor: pointer; padding: 0; color: inherit; font: inherit; }
-#icon-dialog { width: min(420px, calc(100vw - 28px)); }
+.avatar-edit { cursor: pointer; padding: 0; color: inherit; -webkit-appearance: none; appearance: none; }
+.avatar-edit:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #icon-dialog .icon-grid { margin-bottom: 14px; }
 #icon-dialog .btn { width: 100%; }
 @media (max-height: 640px) {

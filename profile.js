@@ -17,6 +17,8 @@
   var avatar = document.getElementById("avatar");
   var accountState = document.getElementById("account-state");
   var signOutBtn = document.getElementById("sign-out");
+  var welcomeLink = document.getElementById("open-welcome");
+  var iconDialog = document.getElementById("icon-dialog");
   var signinCard = document.getElementById("signin-card");
   var signinError = document.getElementById("signin-error");
   var signApple = document.getElementById("sign-apple");
@@ -75,8 +77,21 @@
     if (stats) renderStats();
   }
 
+  function storedIcon() {
+    try {
+      var v = String(localStorage.getItem("gn-icon") || "");
+      return v && v.length <= 4 ? v : "";
+    } catch (e) { return ""; }
+  }
+
   function paintAvatar(name, photo) {
     avatar.textContent = "";
+    var icon = storedIcon();
+    avatar.classList.toggle("is-icon", !!icon);
+    if (icon) {
+      avatar.textContent = icon;
+      return;
+    }
     if (photo) {
       var img = document.createElement("img");
       img.alt = "";
@@ -101,6 +116,7 @@
     var label = providerLabel(live.provider);
     accountState.textContent = signed && label ? "Signed in with " + label : "Guest";
     signOutBtn.hidden = !signed;
+    if (welcomeLink) welcomeLink.hidden = !!signed;
   }
 
   function favorite(view) {
@@ -299,6 +315,18 @@
     event.preventDefault();
     history.pushState(null, "", location.pathname + location.search);
     show("profile");
+  });
+  /* Tap the picture to pick an icon. */
+  avatar.addEventListener("click", function () {
+    import("./gn-icons.js").then(function (icons) {
+      var picker = icons.mountPicker(document.getElementById("icon-grid"), icons.getIcon(), function (icon) {
+        import("./auth.js").then(function (mod) { mod.setMyIcon(icon); }).catch(function () { icons.saveIcon(icon); });
+        renderProfile();
+      });
+      picker.set(icons.getIcon());
+      if (iconDialog.showModal) iconDialog.showModal();
+      else iconDialog.setAttribute("open", "");
+    }).catch(function () {});
   });
   nameInput.addEventListener("change", saveName);
   nameInput.addEventListener("blur", saveName);
