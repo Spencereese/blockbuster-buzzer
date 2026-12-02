@@ -81,6 +81,7 @@ var ASSETS = [
   "./companions/halls/tv.js",
   "./companions/halls/tv.css",
   "./companions/halls/juice.js",
+  "./companions/halls/music.js",
   "./companions/halls/qrcode.min.js",
   "./companions/wheel/index.html",
   "./companions/wheel/app.js",

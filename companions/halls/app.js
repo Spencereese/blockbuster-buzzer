@@ -42,6 +42,24 @@ const E = window.WILD_HALLS_ENGINE || {};
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-halls";
 const SOUND_KEY = "gn-halls-sound";
+const SOUND_VOL_KEY = "gn-halls-sound-vol";
+const SOUND_LEVELS = ["Sound off", "Sound low", "Sound on", "Sound high"];
+function readSoundLevel() {
+  try {
+    const v = localStorage.getItem(SOUND_VOL_KEY);
+    if (v === "0" || v === "1" || v === "2" || v === "3") return +v;
+    if (localStorage.getItem(SOUND_KEY) === "off") return 0;
+  } catch (e) {}
+  return 2;
+}
+function writeSoundLevel(n) {
+  try {
+    localStorage.setItem(SOUND_VOL_KEY, String(n));
+    localStorage.setItem(SOUND_KEY, n === 0 ? "off" : "on");
+  } catch (e) {}
+}
+let soundLevel = readSoundLevel();
+function readSound() { return soundLevel > 0; }
 const PARTNER_KEY = "gn-halls-partner";
 const RECORD_KEY = "gn-halls-record";
 const TIPS_KEY = "gn-halls-tips";
@@ -109,7 +127,6 @@ function fast() { return !!(window.__hallsFast && EMULATOR); }
 function readJson(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
 }
-function readSound() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; } }
 /* Haptics where the phone supports them (Android Chrome; iPhones ignore it).
    The sound toggle turns buzzing off too. */
 function buzz(pattern) {
@@ -170,7 +187,7 @@ function beep(freq, ms, type, vol) {
     const g = audio.createGain();
     o.type = type || "sine";
     o.frequency.value = freq;
-    g.gain.setValueAtTime(vol || 0.08, audio.currentTime);
+    g.gain.setValueAtTime(vol || [0, 0.05, 0.1, 0.16][soundLevel] || 0.1, audio.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
     o.connect(g); g.connect(audio.destination);
     o.start(); o.stop(audio.currentTime + ms / 1000 + 0.02);
@@ -181,7 +198,7 @@ function chime(ok) {
   else { beep(330, 160, "triangle"); setTimeout(() => beep(220, 240, "triangle"), 150); }
 }
 function paintSound() {
-  setText(els["sound-toggle"], soundOn ? "Sound on" : "Sound off");
+  setText(els["sound-toggle"], SOUND_LEVELS[soundLevel] || (soundOn ? "Sound on" : "Sound off"));
   els["sound-toggle"].setAttribute("aria-pressed", soundOn ? "true" : "false");
 }
 
@@ -1274,8 +1291,12 @@ function cueFire(k, pattern, color) {
 }
 /* v5e: keep the phone screen on during a run so "your moment" pulses are seen (released in the lobby) */
 let wake = null, wakeBusy = false;
+function kickWake() {
+  try { if (window.GNWake && GNWake.start) GNWake.start(); } catch (e) {}
+}
 function keepAwake(stage) {
-  const want = stage !== "lobby" && document.visibilityState === "visible";
+  const want = document.visibilityState === "visible";
+  if (want) kickWake();
   if (!("wakeLock" in navigator)) return;
   if (want && !wake && !wakeBusy) {
     wakeBusy = true;
@@ -1817,14 +1838,19 @@ function bind() {
     if (dexOpen) paintDex();
   });
   els["sound-toggle"].addEventListener("click", () => {
-    soundOn = !soundOn;
-    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    soundLevel = (soundLevel + 1) % 4;
+    writeSoundLevel(soundLevel);
+    soundOn = soundLevel > 0;
     paintSound();
+    kickWake();
     if (soundOn) beep(660, 80);
   });
   paintSound();
   paintBig();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && code) { markPresent(); lastHb = 0; } try { keepAwake(currentStage()); } catch (e) {} });
+  ["pointerdown", "mousedown", "touchstart", "touchend", "keydown", "keyup", "click"].forEach((ev) => {
+    document.addEventListener(ev, kickWake, true);
+  });
   setInterval(() => {
     if (!room || !code) return;
     const stage = currentStage();

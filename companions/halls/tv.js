@@ -127,15 +127,39 @@
 
   /* ---------- sound: tiny WebAudio blips, off switch saved on the TV ---------- */
   function readSound() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; } }
+  function kickMedia() {
+    try { if (window.GNWake && GNWake.start) GNWake.start(); } catch (e) {}
+    try { if (window.HallsAudio && HallsAudio.start) HallsAudio.start(); } catch (e) {}
+  }
   function paintSound() {
-    setText(els["tv-sound"], soundOn ? "Sound on" : "Sound off");
-    els["tv-sound"].setAttribute("aria-pressed", soundOn ? "true" : "false");
+    var on = window.HallsAudio ? HallsAudio.on() : soundOn;
+    var label = (window.HallsAudio && HallsAudio.label()) || (on ? "Sound on" : "Sound off");
+    setText(els["tv-sound"], label);
+    els["tv-sound"].setAttribute("aria-pressed", on ? "true" : "false");
+    soundOn = on;
   }
   function toggleSound() {
-    soundOn = !soundOn;
-    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    if (window.HallsAudio) {
+      HallsAudio.cycle();
+      soundOn = HallsAudio.on();
+    } else {
+      soundOn = !soundOn;
+      try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+      if (soundOn) tone([660, 990], 90);
+    }
     paintSound();
-    if (soundOn) tone([660, 990], 90);
+    kickMedia();
+  }
+  function musicFor(st) {
+    if (st === "catch" || st === "hold" || st === "result") return "catch";
+    if (st === "battle") return "battle";
+    if (st === "intro" || st === "clash") return "boss";
+    if (st === "victory" || st === "hallwin") return "victory";
+    if (st === "defeat") return "defeat";
+    return "lobby";
+  }
+  function playSfx(name, key) {
+    try { if (window.HallsAudio && HallsAudio.sfx) HallsAudio.sfx(name, key); } catch (e) {}
   }
   var master = null;
   function tone(freqs, ms, type, vol) {
@@ -143,10 +167,13 @@
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
+      if (window.HallsAudio && HallsAudio.start) HallsAudio.start();
+      if (window.HallsAudio && HallsAudio.ctx()) audio = HallsAudio.ctx();
       if (!audio) audio = new Ctx();
       if (audio.state === "suspended" && audio.resume) audio.resume();
       var t = audio.currentTime;
       /* v5e: one compressor on the master so stacked stingers don't clip; +/-6% pitch so repeats don't fatigue */
+      if (window.HallsAudio && HallsAudio.dest()) master = HallsAudio.dest();
       if (!master) { try { master = audio.createDynamicsCompressor(); master.connect(audio.destination); } catch (e) { master = audio.destination; } }
       var pv = 0.94 + Math.random() * 0.12;
       for (var i = 0; i < freqs.length; i++) {
@@ -156,7 +183,7 @@
         o.frequency.value = freqs[i] * pv;
         var at = t + i * (ms / 1000);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.setValueAtTime(vol || 0.07, at);
+        g.gain.setValueAtTime(vol || 0.12, at);
         g.gain.exponentialRampToValueAtTime(0.0001, at + ms / 1000 + 0.05);
         o.connect(g); g.connect(master);
         o.start(at); o.stop(at + ms / 1000 + 0.08);
@@ -193,6 +220,7 @@
     } catch (e) {}
   }
   function stageSound(st) {
+    try { if (window.HallsAudio && st) HallsAudio.setTrack(musicFor(st)); } catch (e) {}
     var k = st && S ? st + ":" + S.a : "";
     if (st === "result" && soundKey === "hold:" + (S && S.a) && revealPending()) return;
     if (!k || k === soundKey) return;
@@ -202,7 +230,8 @@
     if (st === "catch") tone([520, 780], 70);
     else if (st === "result") {
       if (revealPending()) { tone([262, 277, 262, 294], 300, "triangle", 0.05); soundKey = "hold:" + S.a; return; }
-      if (anyCaught()) tone([660, 830, 990, 1320], 90); else tone([440, 330], 140, "sawtooth", 0.05);
+      if (anyCaught()) { tone([660, 830, 990, 1320], 90); playSfx(anyShimmer() ? "rare" : "catch", "c" + S.a); }
+      else tone([440, 330], 140, "sawtooth", 0.05);
     }
     else if (st === "map" || st === "event") tone([392, 523], 90);
     else if (st === "shop") tone([880, 1175], 70);
@@ -1286,6 +1315,16 @@
     (c.lines || []).forEach(function (l) { if (l.t === "rise") rises++; else if (l.t === "swap") swaps++; });
     if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); J.slam("EVOLVE!", "rise"); }
     else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); J.slam("SWAP!", "swap"); }
+    if (c.dmg > 0) {
+      playSfx("hit", "h" + S.a);
+      if (best === "weak") playSfx("crit", "cr" + S.a);
+      else if (dull) playSfx("resist", "rs" + S.a);
+    }
+    if (blooms) playSfx("levelup", "lv" + S.a);
+    if (rises) playSfx("evolve", "ev" + S.a);
+    else if (swaps) playSfx("swap", "sw" + S.a);
+    if (kos) playSfx("ko", "ko" + S.a);
+    if ((c.lines || []).some(function (l) { return l.t === "status"; })) playSfx("status", "st" + S.a);
     if (kos) J.rise(window.innerWidth * 0.4, window.innerHeight * 0.85, 15);
     if (c.team && c.team.ok) {
       var tk = c.team.k;
@@ -1301,6 +1340,7 @@
       var spot = jq(".tv-spot-art"), pt = J.center(spot);
       if (S.sres.ok) {
         J.kick("catch");
+        playSfx(S.sres.sh ? "rare" : "catch", "sr" + S.a);
         J.ring(pt.x, pt.y, S.sres.sh ? "#bff" : "#ffd166");
         J.burst("spark", pt.x, pt.y, 40, { speed: 700, life: 0.8 });
         J.burst("leaf", pt.x, pt.y, 10, { speed: 400, g: 300, life: 1.2 });
@@ -1311,7 +1351,7 @@
       return;
     }
     var cards = els["tv-view"] ? els["tv-view"].querySelectorAll(".tv-swc.is-caught") : [];
-    if (cards.length) J.kick("catch");
+    if (cards.length) { J.kick("catch"); playSfx(anyShimmer() ? "rare" : "catch", "swc" + S.a); }
     for (var i = 0; i < cards.length && i < 6; i++) {
       var p = J.center(cards[i]);
       J.ring(p.x, p.y, "#ffd166");
@@ -1658,8 +1698,14 @@
 
   els["tv-change"].addEventListener("click", leave);
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
-  els["tv-start"].addEventListener("click", askStart);
+  els["tv-start"].addEventListener("click", function () { kickMedia(); askStart(); });
   els["tv-sound"].addEventListener("click", toggleSound);
+  /* gn-wake and music both need a user gesture on TVs that block autoplay.
+     The TV often never gets a click if the game is started from a phone, so
+     also hook remote keys and any pointer. */
+  ["pointerdown", "mousedown", "click", "touchstart", "touchend", "keydown", "keyup"].forEach(function (ev) {
+    document.addEventListener(ev, kickMedia, true);
+  });
   wireCfg(els["tv-lobby"]);
   if (els["tv-album"]) els["tv-album"].addEventListener("click", function (ev) {
     var t = ev.target;
@@ -1705,6 +1751,7 @@
     if (window.HJ) window.HJ.init(document.querySelector(".tv-main"));
     makeRxBox();
     paintSound();
+    kickMedia();
     startClock();
     var first = normalizeCode(param("room") || param("code"));
     message(first.length === 4 ? "Connecting…" : "Opening a room…");
