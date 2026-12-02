@@ -272,17 +272,40 @@
 
   var CROWN = '<svg class="tv-crown" viewBox="0 0 24 24" aria-label="Leader"><path d="M2 8.5l5.2 4L12 5l4.8 7.5L22 8.5 19.6 19H4.4z" fill="#ffc83d" stroke="#8a5a00" stroke-width="1"/></svg>';
 
+  var countFrom = {};
+  /* Count a bumped score up from its old total in ten quick steps. Only the
+     text changes, so the list's saved HTML (and FLIP) are untouched. */
+  function countUp(list) {
+    var items = list.querySelectorAll(".tv-pts.is-up[data-to]");
+    for (var i = 0; i < items.length; i++) {
+      (function (node) {
+        if (node.__counting) return;
+        node.__counting = true;
+        var from = Number(node.getAttribute("data-from")) || 0;
+        var to = Number(node.getAttribute("data-to")) || 0;
+        var step = 0;
+        node.textContent = String(from);
+        function tick() {
+          step += 1;
+          node.textContent = String(step >= 10 ? to : Math.round(from + (to - from) * step / 10));
+          if (step < 10) setTimeout(tick, 55);
+        }
+        setTimeout(tick, 55);
+      })(items[i]);
+    }
+  }
+
   function scoresHtml(rows, limit) {
     if (!rows.length) return '<li class="tv-empty">No players yet</li>';
     var top = rows[0].score;
     return rows.slice(0, limit).map(function (row, i) {
       var lead = row.score === top && top > 0;
-      if (typeof lastScores[row.pid] === "number" && row.score > lastScores[row.pid]) bumpAt[row.pid] = Date.now();
+      if (typeof lastScores[row.pid] === "number" && row.score > lastScores[row.pid]) { bumpAt[row.pid] = Date.now(); countFrom[row.pid] = lastScores[row.pid]; }
       var up = Date.now() - (bumpAt[row.pid] || 0) < 900;
       var trivia = (room && room.trivia) || {};
       var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
       return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + (row.off ? " is-off" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? ' <span class="tv-ghost" aria-label="ghost">\ud83d\udc7b</span>' : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
+        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? ' <span class="tv-ghost" aria-label="ghost">\ud83d\udc7b</span>' : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '"' + (up && typeof countFrom[row.pid] === "number" ? ' data-from="' + countFrom[row.pid] + '" data-to="' + row.score + '"' : "") + ">" + row.score + "</span></li>";
     }).join("");
   }
 
@@ -625,7 +648,7 @@
       var r = results[row.pid];
       var total = (r.pts || 0) + (r.k || 0) + (r.b || 0);
       var tags = "";
-      if (r.s >= 2) tags += '<span class="tv-lock-tag">\ud83d\udd25' + r.s + "</span>";
+      if (r.s >= 2) tags += '<span class="tv-lock-tag is-streak">\ud83d\udd25' + r.s + "</span>";
       if (typeof r.k === "number" && r.k) tags += '<span class="tv-lock-tag">\ud83d\udca5' + signed(r.k) + "</span>";
       if (r.g) tags += '<span class="tv-lock-tag">\ud83d\udc7b</span>';
       if (r.b) tags += '<span class="tv-lock-tag">survived</span>';
@@ -737,6 +760,7 @@
     var how = stage === "vote" ? "Vote on your phone" : stage === "fwrite" ? "Write a fake" : stage === "fvote" ? "Spot the truth" : stage === "vreveal" ? "The votes are in" : "The reveal";
     setText(els["tv-meta"], partyName(trivia) + "  \u00b7  " + (trivia.bluff ? "" : (n + 1) + (total ? " of " + total : "") + "  \u00b7  ") + how);
     flipHtml(els["tv-scores"], scoresHtml(players, 8));
+    countUp(els["tv-scores"]);
     rememberScores(players);
 
     var fib = trivia.mode === "fib";
