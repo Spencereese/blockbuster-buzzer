@@ -640,10 +640,10 @@
     }, function () { createRoom(0); });
   }
   function goHubMenu() {
-    var q = ["menu=1"];
+    var q = [];
     if (EMU) q.push("emu=1");
     if (VIA) q.push("via=" + VIA);
-    location.replace("../../tv.html?" + q.join("&"));
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
   }
   function stageNow() { return gNode().stage || "lobby"; }
   function lifeCtx() {

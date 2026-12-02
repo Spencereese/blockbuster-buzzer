@@ -1590,6 +1590,15 @@
     return out;
   }
 
+  /* Remote Back: same as the on-screen Back button (mid-game, gn-life.js asks Pause or Quit first). */
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    event.preventDefault();
+    leave();
+  });
+
   document.addEventListener("keydown", function (event) {
     var key = event.key || "";
     var kc = event.keyCode;

@@ -578,10 +578,10 @@
   }
 
   function goHubMenu() {
-    var q = ["menu=1"];
+    var q = [];
     if (EMU) q.push("emu=1");
     if (VIA) q.push("via=" + VIA);
-    location.replace("../../tv.html?" + q.join("&"));
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
   }
 
   function stageNow() { return wheelNode().stage || "lobby"; }
@@ -724,6 +724,15 @@
     }
     return out;
   }
+  /* Remote Back: same as the on-screen Back button (mid-game, gn-life.js asks Pause or Quit first). */
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    event.preventDefault();
+    leave();
+  });
+
   document.addEventListener("keydown", function (event) {
     var key = event.key || "";
     var kc = event.keyCode;
