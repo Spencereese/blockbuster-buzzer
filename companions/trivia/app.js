@@ -655,6 +655,7 @@ async function closeAnswers() {
 /* Runs on every room update and every clock tick on the host phone. */
 function hostFlow() {
   if (role !== "host" || !room || !offsetKnown) return;
+  if (window.GnLife && window.GnLife.frozen()) return;
   const t = trivia();
   const stage = t.stage || "lobby";
   const step = t.step;
@@ -867,6 +868,38 @@ function setGateBusy(on) {
   els["join-submit"].disabled = on || !uid;
 }
 
+/* Room lifecycle (gn-life.js). A Pause from the TV or any phone runs the
+   host's own trivia pause, so clocks and auto steps hold. */
+let lifeOwnPause = false;
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = trivia().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "trivia", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: role === "host", name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "trivia",
+    write: (patch) => update(ref(db, roomPath()), patch),
+    hostPause: () => { if (!trivia().paused) { lifeOwnPause = true; togglePause().catch(() => {}); } },
+    shift: (lp) => {
+      if (lifeOwnPause && trivia().paused) { lifeOwnPause = false; togglePause().catch(() => {}); return {}; }
+      lifeOwnPause = false;
+      const patch = window.GnLife._shiftPatch(lp);
+      const sdl = trivia().sdl || {};
+      Object.keys(sdl).forEach((pid) => { if (typeof sdl[pid] === "number" && sdl[pid] > lp.at) patch["trivia/sdl/" + pid] = sdl[pid] + lp.ms; });
+      return patch;
+    }
+  });
+}
+
+/* One short tip per mode, once per phone (tips.js). */
+function triviaTip() {
+  if (!window.TriviaTips || !room || !code) return;
+  /* While answering, the tip sits at the bottom, clear of the question. */
+  const answering = ["question", "pcard", "vote", "fwrite", "fvote", "wager"].indexOf(trivia().stage) !== -1;
+  const open = document.getElementById("gn-tip");
+  if (open && answering) open.classList.remove("is-top");
+  window.TriviaTips.show(trivia(), uid, { bottom: answering });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   const watching = code;
@@ -894,6 +927,8 @@ function watchRoom() {
     showRole();
     render();
     if (role === "host") hostAuto();
+    lifeSync();
+    triviaTip();
   }, () => setError("Lost the room connection. Check your connection."));
   watchBeat();
   watchPc();
@@ -2228,7 +2263,7 @@ function puPanelHtml(t, stage) {
     const locked = !!(t.locked || {})[uid];
     const mateIn = !locked && Object.keys(t.locked || {}).some((pid) => (t.who || {})[pid]);
     const line = answering
-      ? (locked ? "Locked in. Watch the TV." : mateIn ? "Your team locked in." : !t.open ? "Time's up." : P.fin ? "Right wins the game!" : "Lock in your answer below.")
+      ? (locked ? "Locked in." : mateIn ? "Your team locked in." : !t.open ? "Time's up." : P.fin ? "Right wins the game!" : "")
       : who + " is answering…";
     html = kick("Pursuit · " + (answering ? (teamUp ? "Your team's question" : "Your question") : who + "'s question")) + band +
       '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub(line);  } else if (stage === "pcat") {
@@ -2722,6 +2757,8 @@ function undoToast(text, fn) {
   }
   box.innerHTML = '<span class="t-undo-text">' + esc(text) + '</span><button type="button" class="t-undo-btn">Undo</button>';
   box.hidden = false;
+  /* A tip toast would sit on top of Undo; the host needs Undo more. */
+  if (window.GnLife && window.GnLife.hideTip) window.GnLife.hideTip();
   box.querySelector("button").onclick = () => {
     box.hidden = true;
     clearTimeout(undoTimer);
@@ -2896,14 +2933,14 @@ function paintPad(prefix, t, stage) {
       setText(els[prefix + "-wager-max"], "0 to " + max);
     }
     const bet = lockKey.indexOf("w:" + t.attempt + ":") === 0 ? lockKey.split(":")[2] : "";
-    setText(note, locked ? "Bet locked" + (bet ? ": " + bet : "") + ". Watch the TV." : max ? "Bet secretly. Right adds it, wrong takes it away." : "You have 0 points, so your bet is 0. Lock it in.");
+    setText(note, locked ? "Bet locked" + (bet ? ": " + bet : "") + "." : max ? "" : "You have 0 points, so your bet is 0.");
     return;
   }
   const locked = !!(t.locked || {})[uid];
   const busyNow = sending && pickKey2;
   if (locked || busyNow) {
     const label = myPickLabel(t);
-    setText(note, (busyNow && !locked ? "Locking in…" : "Locked in") + (label ? ": " + label : "") + ". Watch the TV.");
+    setText(note, (busyNow && !locked ? "Locking in…" : "Locked in") + (label ? ": " + label : "") + ".");
     return;
   }
   if (!t.open || t.paused) {
@@ -3197,6 +3234,7 @@ function hostAuto() {
 }
 
 function hostClockTick() {
+  if (window.GnLife && window.GnLife.frozen()) return;
   const t = trivia();
   if (role !== "host" || (t.stage !== "question" && t.stage !== "pcard") || !t.timer || t.timer.status !== "run" || !t.open) return;
   const left = timerLeft(t.timer);
@@ -3746,7 +3784,7 @@ function renderPlayerWedges(t, stage) {
     gap = win ? win.name + " collected every wedge" : winnerLine(playerRows(true));
   } else {
     place = "You're in";
-    gap = "Watch the TV. The host starts the game.";
+    gap = "The host starts the game.";
   }
   setText(els.place, place);
   setText(els.gap, gap);
@@ -3765,7 +3803,7 @@ async function pickCategory(cat) {
   try {
     await set(ref(db, roomPath("trivia/pick")), { uid: uid, cat: cat });
     els["p-cats"].hidden = true;
-    setText(els.gap, "Picked " + catInfo(cat).name + ". Watch the TV.");
+    setText(els.gap, "Picked " + catInfo(cat).name + ".");
   } catch (e) {
     setError(friendlyError(e));
   }
@@ -3804,10 +3842,10 @@ function renderPlayerPhone(t, stage) {
       gap = (r.pts >= 0 ? "+" : "") + r.pts + (t.final ? " from your bet" : " points") + extra;
     } else if (r && typeof r.p !== "undefined") {
       place = r.g ? "👻 You're a ghost" : "Not this time";
-      gap = (t.final && r.w ? "−" + r.w + " from your bet" : r.g ? "Half points from here on." : "Watch the TV for who got it.") + extra;
+      gap = (t.final && r.w ? "−" + r.w + " from your bet" : r.g ? "Half points from here on." : "") + extra;
     } else {
       place = r && r.g ? "👻 You're a ghost" : "No answer";
-      gap = (r && r.g ? "Half points from here on." : "Watch the TV for who got it.") + extra;
+      gap = (r && r.g ? "Half points from here on." : "") + extra;
     }
   } else if (t.paused) {
     place = "Paused";
@@ -3871,7 +3909,7 @@ function renderPlayer() {
     gap = hostRow ? showName(hostRow.name) + " is hosting." : "Waiting for a host. Tap I'm hosting to run the game.";
   } else if (stage === "intro") {
     place = "Get ready";
-    gap = "Buzz when you know the answer.";
+    gap = "";
   } else if (stage === "round") {
     place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : "Round " + (t.rnd || 1);
     gap = t.rkind === "bluff" ? "Write a fake answer, then spot the truth." : t.rkind === "ghost" ? "Double points. Miss once and you're a ghost (half points). Survive for +" + SURVIVE_PTS + "." : (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
@@ -4546,34 +4584,34 @@ function paintPartyPad(prefix, t, stage) {
     if ((t.voted || {})[uid] || (partySending && myVoteValue("v", t) !== null)) {
       const pick = myVoteValue("v", t);
       const row = pick && room.players[pick];
-      msg = (partySending ? "Sending…" : "Vote in") + (row ? ": " + showName(row.name) : "") + ". Watch the TV.";
+      msg = (partySending ? "Sending…" : "Vote in") + (row ? ": " + showName(row.name) : "") + ".";
     } else if (!t.open) {
       msg = "Voting is closed.";
     } else {
       html = voteButtonsHtml(t);
-      msg = partyNote || "Vote for anyone (yourself too). Match the room for +" + VOTE_PTS + ".";
+      msg = partyNote || "";
     }
   } else if (stage === "fwrite") {
     const fake = myFake();
     if ((t.fdone || {})[uid]) {
-      msg = "Fake in" + (fake && fake.n === t.n ? ": \u201c" + fake.t + "\u201d" : "") + ". Watch the TV.";
+      msg = "Fake in" + (fake && fake.n === t.n ? ": \u201c" + fake.t + "\u201d" : "") + ".";
     } else if (!t.open) {
       msg = "Writing is closed.";
     } else {
       form.hidden = false;
       const redo = (t.redo || {})[uid] === t.n;
-      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "Fool someone for +" + foolPts(t) + ".");
+      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "");
     }
   } else if (stage === "fvote") {
     if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
       const pick = myVoteValue("fv", t);
       const text = pick !== null ? (t.opts || {})[pick] : "";
-      msg = (partySending ? "Sending…" : "Vote in") + (text ? ": " + OPT_LETTERS[Number(pick)] + ". " + text : "") + ". Watch the TV.";
+      msg = (partySending ? "Sending…" : "Vote in") + (text ? ": " + OPT_LETTERS[Number(pick)] + ". " + text : "") + ".";
     } else if (!t.open) {
       msg = "Voting is closed.";
     } else {
       html = fibButtonsHtml(t);
-      msg = partyNote || "Which one is true? +" + truthPts(t) + " if you find it.";
+      msg = partyNote || "";
     }
   }
   if (html) {
@@ -4608,7 +4646,7 @@ function partyResultLine(t, stage) {
   }
   if (fooled) gap = (gap ? gap + " " : "") + "You fooled " + fooled + (fooled === 1 ? " player" : " players") + ".";
   if (r && r.pts) gap = (gap ? gap + " " : "") + "+" + r.pts + " points.";
-  if (!gap) gap = "Watch the TV.";
+  if (!gap) gap = "";
   return { place: place, gap: gap };
 }
 

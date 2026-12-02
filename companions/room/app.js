@@ -474,6 +474,17 @@ function showGate() {
   prefillJoinName();
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit and the Home button. */
+function lifeSync() {
+  if (!window.GnLife || !room || !activeCode || !role) return;
+  window.GnLife.sync(room, {
+    side: "phone", code: activeCode, uid, game: room.game || gameId, stage: "play",
+    inGame: Object.keys(room.players || {}).length > 0, over: false,
+    isHost: role === "host", name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: () => Date.now() + serverOffset, node: "timer",
+    write: (patch) => update(ref(db, "rooms/" + activeCode), patch)
+  });
+}
+
 function watchRoom(code) {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -500,6 +511,7 @@ function watchRoom(code) {
     }
     applyRoomGame(room.game || gameId);
     render();
+    lifeSync();
   }, () => {
     setError("Lost the room connection. Check your connection.");
   });

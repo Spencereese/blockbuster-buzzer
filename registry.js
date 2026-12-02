@@ -37,7 +37,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.39.0",
+  version: "2.40.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -164,27 +164,14 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On the TV's web browser, open Game Night's tv.html. It opens a room with a code and a QR code.",
-          "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts, or tap I'm hosting.",
-          "The host plays too. The lobby shows who's in, a Settings link (game, questions, extras) and Start. Anyone can also press Start on the TV.",
-          "The host shows each question. The first buzz answers out loud.",
-          "The host's phone hides the answer until someone else buzzes. After seeing it, the host sits that question out.",
-          "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
-          "Category mix (the default): in the lobby everyone picks up to 3 favorite categories on their phone. Questions mix every category, with the room's picks showing up more, and each category flashes on the TV.",
-          "Every few questions there's a short themed mini-round (\"Movies round\") with its own card on the TV.",
-          "Wedges: your first right answer in a category earns you that wedge, shown as a ring around your avatar on the TV. Turn on Win with every wedge to end the game when someone has them all.",
-          "With a single pack, questions come in rounds of up to 5 and the TV shows a card before each round.",
-          "The host's phone is the remote: one big button for the next step, plus Pause, Skip, Timer and More (final wager, Fix scores, End game).",
-          "If the host's phone drops mid-game, any player can tap Take over hosting and carry on from the same question. Players who drop off are skipped until they're back.",
-          "Pursuit (Settings, then Game): the board game on your TV. Roll on your phone, pick where to land, and the next player reads your card and taps Right or Wrong. Wedges only come from the 6 HQs, a right answer keeps your turn, and roll-again spaces give a free roll. With all 6 wedges, land in the hub on an exact roll and answer a final question in a category another player picks. Quick board or Classic board.",
-          "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
-          "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
-          "Most likely to: the TV asks who is most likely to do something and everyone votes on their phone (yourself counts). Voting with the room scores 50.",
-          "Fib Hunt: the TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. Finding the truth scores 100, and each player your fake fools scores you 50.",
-          "Pick a color when you join. Tap the emoji buttons on your phone to send reactions to the TV.",
-          "Classic (board game) setting, off by default: take turns picking one of 6 colored categories on the Category wheel. Answer right to win that wedge. First to collect all 6 wins.",
-          "Add your own questions under Settings, My questions. They stay on the host's phone.",
-          "A room expires 12 hours after it was opened."
+          "Pick TV Trivia on the TV. Scan the QR code to join. The first phone in hosts and still plays.",
+          "Quiz: everyone locks in an answer on their phone before the clock runs out. Fast answers and streaks score more.",
+          "Twists: last place gets the Screw (a rival gets 6 seconds), Bluff rounds (write a fake, spot the truth: +600, +300 per player fooled) and a final: Ghost (double points, miss once for half points, survive for +1000), Double or Wager (bet up to your score).",
+          "Pursuit: the board game. Roll, move and answer on your phone. Win a wedge at each HQ, then roll into the hub for the final.",
+          "Category wheel: take turns picking a category. Answer right to win its wedge. First to all 6 wins.",
+          "Most Likely To: vote for who fits best, yourself included. Vote with the room for +50.",
+          "Fib Hunt: write a fake answer, then find the real one. +100 for the truth, +50 per player you fool.",
+          "Pause or quit from the TV's Back button or the phone's back arrow. The host can flip a wrong call and undo it."
         ]
       }
     },

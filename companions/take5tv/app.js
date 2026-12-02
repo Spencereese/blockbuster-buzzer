@@ -229,6 +229,17 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = t5().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: GAME, stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: GAME,
+    write: (patch) => update(ref(db, path()), patch)
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -239,6 +250,7 @@ function watchRoom() {
     watchMyPick();
     if (isHost()) { watchAllHands(); watchPicks(); pumpEngine(); }
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -289,10 +301,16 @@ function watchPicks() {
 
 function clearArm() { if (armedTimer) { clearTimeout(armedTimer); armedTimer = 0; } armedKey = ""; }
 function arm(key, at, fn) {
+  /* The time is part of the key, so a resumed pause (moved times) re-arms. */
+  key = key + "@" + at;
   if (armedKey === key) return;
   clearArm();
   armedKey = key;
-  armedTimer = setTimeout(() => { armedTimer = 0; armedKey = ""; fn(); }, Math.max(60, at - serverNow()) + 60);
+  armedTimer = setTimeout(() => {
+    armedTimer = 0; armedKey = "";
+    if (window.GnLife && window.GnLife.frozen()) return;
+    fn();
+  }, Math.max(60, at - serverNow()) + 60);
 }
 function once(key) { if (done[key]) return false; done[key] = true; return true; }
 
@@ -476,6 +494,7 @@ async function finish() {
 
 async function pumpEngine() {
   if (!isHost()) return;
+  if (window.GnLife && window.GnLife.frozen()) return;
   if (engineBusy) { engineAgain = true; return; }
   engineBusy = true;
   try {
