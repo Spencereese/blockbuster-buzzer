@@ -82,10 +82,10 @@
     { id: "words-trap", game: "words", name: "Trap Door", text: "Your team hits the trap word.", icon: "\ud83d\udc80", ev: "words.done", test: function (i) { return i.trap; } },
     { id: "words-run", game: "words", name: "Hat Trick", text: "As captain, find 3 words in one turn.", icon: "\ud83c\udfa9", ev: "words.run", test: function (i) { return i.n >= 3; } },
 
-    { id: "halls-trail", game: "halls", name: "First Trail", text: "Finish the First Trail.", icon: "\ud83e\udd7e", ev: "halls.run", test: function (i) { return i.first && i.won; } },
-    { id: "halls-crown", game: "halls", name: "Wild Crown", text: "Win a Wild Halls run.", icon: "\ud83d\udc51", ev: "halls.run", test: function (i) { return i.won && !i.first; } },
-    { id: "halls-catch", game: "halls", name: "Gotta Catch Some", text: "Catch 5 creatures in one run.", icon: "\ud83e\udeb6", ev: "halls.run", test: function (i) { return i.caught >= 5; } },
-    { id: "halls-shimmer", game: "halls", name: "Shimmer Spotter", text: "Catch a shimmer.", icon: "\u2728", ev: "halls.run", test: function (i) { return i.shimmer >= 1; } },
+    { id: "halls-trail", game: "halls", name: "First Trail", text: "Finish the First Trail.", icon: "\ud83e\udd7e", ev: "halls.done", test: function (i) { return i.first && i.won; } },
+    { id: "halls-crown", game: "halls", name: "Wild Crown", text: "Win a Wild Halls run.", icon: "\ud83d\udc51", ev: "halls.done", test: function (i) { return i.won && !i.first; } },
+    { id: "halls-catch", game: "halls", name: "Gotta Catch Some", text: "Catch 5 creatures in one run.", icon: "\ud83e\udeb6", ev: "halls.done", test: function (i) { return i.caught >= 5; } },
+    { id: "halls-shimmer", game: "halls", name: "Shimmer Spotter", text: "Catch a shimmer.", icon: "\u2728", ev: "halls.done", test: function (i) { return i.shimmer >= 1; } },
 
     { id: "dice-20", game: "dice", name: "Natural 20", text: "Roll a natural 20.", icon: "\ud83c\udfb2", stat: function (v) { return v.nat20 >= 1; } },
     { id: "dice-1", game: "dice", name: "Critical Fail", text: "Roll a natural 1.", icon: "\ud83e\udd21", stat: function (v) { return v.nat1 >= 1; } }
@@ -365,7 +365,7 @@
       ".gn-ach-toast.is-in{transform:translate(-50%,0);opacity:1}" +
       ".gn-ach-medal{flex:0 0 auto;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:21px;line-height:1;background:linear-gradient(145deg,var(--accent-hi,#ffd0b0),var(--accent,#ff8a5b));box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}" +
       ".gn-ach-text{min-width:0;display:flex;flex-direction:column}" +
-      ".gn-ach-kick{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-hi,#ffd0b0);font-weight:700}" +
+      ".gn-ach-kick{white-space:nowrap;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-hi,#ffd0b0);font-weight:700}" +
       ".gn-ach-name{font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "@media (prefers-reduced-motion:reduce){.gn-ach-toast{transition:opacity .2s}}";
     (document.head || document.documentElement).appendChild(s);
