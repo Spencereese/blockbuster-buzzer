@@ -1355,3 +1355,102 @@ body.hub .account { margin-right: -6px; }
 .qh-cast { display: inline-flex; align-items: center; }
 .qh-cast[hidden] { display: none; }
 .qh-cast-ico { margin-right: 6px; flex: 0 0 auto; }
+
+/* Welcome (first open) and icons */
+html.gn-wp body > .wrap, html.gn-wp body > .lights { visibility: hidden; }
+body.welcome-open { overflow: hidden; }
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: max(20px, var(--safe-top, 0px)) max(20px, var(--safe-right, 0px)) max(20px, var(--safe-bottom, 0px)) max(20px, var(--safe-left, 0px));
+  background: radial-gradient(120% 70% at 50% 0%, var(--bg-glow) 0%, var(--bg) 62%, var(--bg-deep) 100%);
+  color: var(--ink);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.wl-body { width: 100%; max-width: 420px; margin: 0 auto; text-align: center; }
+.wl-logo { display: block; width: 96px; height: 96px; margin: 0 auto 14px; border-radius: 22px; box-shadow: 0 0 28px var(--glow); }
+.wl-title {
+  margin: 0 0 26px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--title);
+}
+.wl-actions { display: flex; flex-direction: column; gap: 10px; }
+.wl-actions .btn { min-height: 52px; }
+.btn-google {
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #fff;
+  font-family: -apple-system, "Helvetica Neue", var(--body), sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  gap: 8px;
+}
+.btn-google svg { width: 18px; height: 18px; display: block; flex: 0 0 auto; }
+.wl-body .error { margin: 12px 0 0; }
+.wl-body .error:empty { display: none; }
+.wl-setup .wl-title { margin-bottom: 14px; font-size: 26px; }
+.wl-me {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  line-height: 1;
+}
+.wl-name {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  margin: 0 0 14px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  text-align: center;
+}
+.wl-setup .btn { margin-top: 16px; min-height: 52px; }
+.icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.icon-grid button {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--surface);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon-grid button.is-on { border-color: var(--accent); background: var(--surface-2); box-shadow: 0 0 12px var(--glow); }
+.icon-grid button:active { transform: scale(0.94); }
+.gn-ico { display: inline-block; margin-right: 0.3em; font-style: normal; }
+.account span.is-icon { font-size: 18px; }
+.avatar.is-icon { font-size: 38px; }
+.avatar-edit { cursor: pointer; padding: 0; color: inherit; font: inherit; }
+#icon-dialog { width: min(420px, calc(100vw - 28px)); }
+#icon-dialog .icon-grid { margin-bottom: 14px; }
+#icon-dialog .btn { width: 100%; }
+@media (max-height: 640px) {
+  .wl-logo { width: 72px; height: 72px; margin-bottom: 8px; }
+  .wl-title { margin-bottom: 16px; }
+  .wl-me { width: 64px; height: 64px; font-size: 34px; margin-bottom: 10px; }
+  .icon-grid button { font-size: 22px; }
+}

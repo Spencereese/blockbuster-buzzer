@@ -238,11 +238,23 @@
 
   var person = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 12.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM5.2 19.2c.6-2.8 3.2-4.4 6.8-4.4s6.2 1.6 6.8 4.4c.1.6-.3 1-1 1H6.2c-.7 0-1.1-.4-1-1z"/></svg>';
 
+  function savedIcon() {
+    try {
+      var v = String(localStorage.getItem("gn-icon") || "");
+      return v && v.length <= 4 ? v : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function paintAccount(name) {
     var mark = document.getElementById("account-mark");
     if (!mark) return;
+    var icon = savedIcon();
     var letters = initials(name);
-    if (letters) mark.textContent = letters;
+    mark.classList.toggle("is-icon", !!icon);
+    if (icon) mark.textContent = icon;
+    else if (letters) mark.textContent = letters;
     else mark.innerHTML = person;
   }
 
@@ -251,4 +263,5 @@
     var detail = event.detail || {};
     paintAccount(detail.displayName || savedName());
   });
+  window.addEventListener("gn-icon", function () { paintAccount(savedName()); });
 })();
