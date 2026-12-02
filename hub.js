@@ -57,7 +57,7 @@
       board: { href: "companions/codenames/index.html", blurb: "Key card for Codenames." },
       tv: { href: "companions/words/index.html?tv=1", blurb: "Team word clues." } } },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], ways: {
-      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } },
+      tv: { href: "companions/halls/index.html?tv=1", blurb: "Co-op creature run." } } },
     { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], ways: {
       tv: { href: "companions/wheel/index.html?tv=1", blurb: "Spin, solve, and dodge Misfortune." } } },
     { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], ways: {

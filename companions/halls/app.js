@@ -70,7 +70,7 @@ const $ = (id) => document.getElementById(id);
 const els = {};
 [
   "connect", "error", "gate", "join-form", "join-code", "join-name", "join-host", "join-submit",
-  "play", "code-label", "room-code", "hint", "meta", "me-bar", "clock", "view", "dex", "dex-toggle",
+  "play", "qh-slot", "code-label", "room-code", "hint", "meta", "me-bar", "clock", "view", "dex", "dex-toggle",
   "sound-toggle", "leave"
 ].forEach((id) => { els[id] = $(id); });
 
@@ -1216,6 +1216,7 @@ function render() {
   document.body.setAttribute("data-stage", stage);
   setText(els["room-code"], code);
   const inLobby = stage === "lobby";
+  paintQuick(stage);
   els["code-label"].hidden = !inLobby;
   els["room-code"].hidden = !inLobby;
   const p = me();
@@ -1694,6 +1695,35 @@ async function leaveRoom() {
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
 }
+/* Phone-hosted room, like the other games (quickhost.js): the home "On the TV"
+   tile opens this page with no room, the phone makes one and hosts it, and
+   "Show on TV" pairs a TV by the code that TV shows. */
+let qh = null;
+function paintQuick(stage) {
+  const slot = els["qh-slot"];
+  const on = role === "host" && stage === "lobby" && !room.tvId;
+  if (!slot || (!on && slot.hidden)) return;
+  if (!on) { slot.hidden = true; return; }
+  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId) });
+  if (qh) go(qh); else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
+}
+async function quickHost() {
+  try {
+    const mod = qh || await import("../quickhost.js");
+    qh = mod;
+    if (!mod.wantsQuickHost()) return false;
+    els.connect.hidden = false;
+    const next = await mod.quickHostRoom("halls");
+    uid = (await mod.settledUid()) || uid;
+    els.connect.hidden = true;
+    if (await joinRoom(next, mod.hostName(), true)) return true;
+  } catch (e) {
+    setError(e && e.message ? e.message : "Couldn't open a room. Try again.");
+  }
+  els.connect.hidden = true;
+  showGate(els.error.textContent);
+  return false;
+}
 function showGate(message) {
   role = "";
   code = "";
@@ -1916,6 +1946,7 @@ function boot() {
       else els["join-name"].focus();
       return;
     }
+    if (await quickHost()) return;
     if (!(await resume())) showGate("");
   }).catch((error) => {
     els.connect.hidden = true;

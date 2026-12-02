@@ -49,6 +49,7 @@ export async function createHostRoom(uid, game, init) {
 /* Starting shapes for a phone-made room, matching what tv.html makes. */
 export const INIT = {
   trivia: { phase: "locked", round: 1, trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" } },
+  halls: { phase: "locked", round: 1, halls: { stage: "lobby" } },
   blockbuster: { blockbuster: { stage: "lobby" } },
   take5tv: { take5tv: { stage: "lobby" } },
   words: { words: { stage: "lobby" } },

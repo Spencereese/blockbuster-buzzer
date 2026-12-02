@@ -103,6 +103,20 @@
   }
   var EMU = useEmulator();
 
+  /* ?via= shells (Cast receiver, iPhone AirPlay screen, Fire TV app, TV hub
+     menu). Same handling as the Wheel TV page: carry ?via on, hide the buttons
+     on no-input screens, and tell the shell this room's code (gn-bridge.js). */
+  var VIA = (function () {
+    var v = String(param("via") || "").toLowerCase();
+    return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
+  })();
+  var NOINPUT = VIA === "cast" || VIA === "airplay";
+  var BRIDGE = window.GNBridge || null;
+  if (VIA && (" " + document.body.className + " ").indexOf(" via-" + VIA + " ") === -1) {
+    document.body.className += " via-" + VIA + (NOINPUT ? " is-noinput" : "");
+  }
+  function viaQuery() { return VIA ? "&via=" + VIA : ""; }
+
   function baseDir() {
     return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, "");
   }
@@ -1385,6 +1399,7 @@
     setText(els["tv-room"], "Room " + code);
     setText(els["tv-join-small"], "Join: " + code);
     var stage = S ? S.stage : (h.stage || "lobby");
+    tellShell(stage, false);
 
     if (stage === "lobby" || !S) {
       screen("tv-lobby");
@@ -1499,6 +1514,7 @@
     if (!players.length) text = "Waiting for players to join";
     else if (!hostIn) text = "Waiting for a host";
     else if (pending) text = "Starting on the host's phone…";
+    else if (NOINPUT) text = "The host starts from their phone";
     btn.disabled = !players.length || !hostIn || !!pending;
     if (note) setText(note, text);
     if (btn.disabled && document.activeElement === btn) { try { btn.blur(); } catch (e) {} }
@@ -1629,29 +1645,91 @@
     if (roomRef) roomRef.off();
     code = next;
     room = null;
-    try { history.replaceState(null, "", location.pathname + "?room=" + code + (EMU ? "&emu=1" : "")); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + (EMU ? "&emu=1" : "") + viaQuery()); } catch (e) {}
     message("Finding room " + code + "…");
     roomRef = db.ref("rooms/" + code);
     roomRef.on("value", function (snap) {
       if (!snap.exists()) {
         room = null;
-        message("No room " + code + ". Press Change room to open a new one.");
+        deadRoom("No room " + code + ".");
         return;
       }
       var data = snap.val() || {};
       if (typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) {
-        message("Room " + code + " has expired. Press Change room to open a new one.");
+        deadRoom("Room " + code + " has expired.");
         return;
       }
       if (data.game !== "halls") {
-        message("Room " + code + " isn't a Wild Halls room.");
+        /* Another game's room (a typed code, or a phone that paired this TV): the main TV page shows those. */
+        if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
+        deadRoom("Room " + code + " is a different game.");
         return;
       }
+      clearTimeout(deadTimer);
+      if (followGo(data)) return;
       room = data;
       render();
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
+  }
+
+  /* Another game's room: tv.html (the main TV page) shows it. */
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, wheel: 1, close: 1 };
+  function toRootTv(roomCode) {
+    location.replace("tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+
+  /* A room that ended or never existed. With a remote, the viewer presses
+     Change room. With ?via (no input), open a fresh room after a moment. */
+  var deadTimer = 0;
+  function deadRoom(text) {
+    clearTimeout(deadTimer);
+    if (!VIA) { message(text + " Press Change room to open a new one."); return; }
+    message(text + " Opening a new room…");
+    var from = code;
+    deadTimer = setTimeout(function () {
+      if (code !== from) return;
+      if (roomRef) roomRef.off();
+      roomRef = null;
+      room = null;
+      createRoom(0);
+    }, 3000);
+  }
+
+  var bridgeSent = "";
+  function tellShell(stage, force) {
+    if (!BRIDGE || !code || !room) return;
+    var key = code + "|halls|" + stage;
+    if (!force && key === bridgeSent) return;
+    bridgeSent = key;
+    BRIDGE.send("tv-room", { code: code, url: joinUrl(code), game: "halls", stage: stage, via: VIA || "browser" });
+  }
+  if (BRIDGE) BRIDGE.on("hello", function () { tellShell((room && (S ? S.stage : halls().stage)) || "lobby", true); });
+
+  /* A host phone typed this TV's code: it points rooms/{tv code}/go at its own
+     room and names this TV as that room's tvId. Move over to it. */
+  var going = "";
+  function followGo(data) {
+    var next = data && data.go;
+    if (!next || !uid || data.tvId !== uid || next === code || going === next) return false;
+    if (!/^[A-Z]{4}$/.test(next)) return false;
+    going = next;
+    var from = code;
+    db.ref("rooms/" + next).once("value", function (snap) {
+      var target = snap.val();
+      going = "";
+      if (from !== code) return;
+      var ok = target && target.tvId === uid && !(target.life && target.life.closed) &&
+        (target.game === "halls" || ROOT_GAMES[target.game]) &&
+        !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
+      if (roomRef) roomRef.child("go").remove().catch(function () {});
+      if (!ok) return;
+      if (target.game !== "halls") { toRootTv(next); return; }
+      saveRoom(next);
+      watch(next);
+    }, function () { going = ""; });
+    return false;
   }
 
   function focusables() {
