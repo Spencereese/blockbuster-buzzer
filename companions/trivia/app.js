@@ -775,6 +775,50 @@ function timerLeft(timer) {
   if (timer.status === "pause" && typeof timer.remainMs === "number") return Math.max(0, timer.remainMs);
   return null;
 }
+/* Tiny phone sounds for the Pursuit answer clock. Audio starts on the
+   first tap (phones need a gesture); no files. */
+let sfxCtx = null;
+document.addEventListener("pointerdown", () => {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!sfxCtx && C) sfxCtx = new C();
+  else if (sfxCtx && sfxCtx.state === "suspended") sfxCtx.resume();
+}, true);
+function beep(freq, dur, vol, type) {
+  if (!sfxCtx || sfxCtx.state !== "running") return;
+  const o = sfxCtx.createOscillator();
+  const g = sfxCtx.createGain();
+  const t0 = sfxCtx.currentTime;
+  o.type = type || "sine";
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.1, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g);
+  g.connect(sfxCtx.destination);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+let sfxKey = "";
+let sfxSec = 99;
+/* Ticks for the last five seconds and a buzz at time up, only on the
+   phone that is answering the Pursuit card. */
+function puClockSfx(t, left) {
+  if (t.mode !== "pursuit" || t.stage !== "pcard" || left === null || !(t.who || {})[uid] || (t.locked || {})[uid]) return;
+  const key = t.step + ":" + t.q;
+  if (key !== sfxKey) { sfxKey = key; sfxSec = 99; }
+  const sec = Math.ceil(left / 1000);
+  if (t.open && sec >= 1 && sec <= 5 && sec < sfxSec) { sfxSec = sec; beep(1250, 0.05, 0.08, "square"); }
+  if (sec <= 0 && sfxSec > 0) {
+    sfxSec = 0;
+    beep(200, 0.4, 0.14, "sawtooth");
+    if (navigator.vibrate) navigator.vibrate(300);
+  }
+}
+/* A shrinking bar under the clock (CSS reads --tf). */
+function clockBar(node, left, t) {
+  const len = t.timer && t.timer.len ? t.timer.len : 0;
+  node.style.setProperty("--tf", len ? String(Math.max(0, Math.min(1, left / len))) : "1");
+}
 function formatClock(ms) {
   const sec = Math.ceil(ms / 1000);
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
@@ -2057,7 +2101,7 @@ function puLastLine(t) {
   if (last.again) return mine ? "Roll-again space!" : nameOf(last.u) + " landed on roll again.";
   if (last.skip) return nameOf(last.u) + "'s turn was skipped.";
   if (last.ok === true) return (mine ? "Right! " : nameOf(last.u) + " got it. ") + (t.answer ? "Answer: " + t.answer : "");
-  if (last.ok === false) return (mine ? "Not quite. " : nameOf(last.u) + " missed. ") + (last.p ? "Picked " + last.p + ". " : "") + (t.answer ? "Answer: " + t.answer : "");
+  if (last.ok === false) return (last.p ? (mine ? "Not quite. " : nameOf(last.u) + " missed. ") + "Picked " + last.p + ". " : (mine ? "Time's up. " : nameOf(last.u) + " ran out of time. ")) + (t.answer ? "Answer: " + t.answer : "");
   return "";
 }
 function puPanelHtml(t, stage) {
@@ -2156,8 +2200,22 @@ function puPanelHtml(t, stage) {
   }
   return html + puMeHtml();
 }
+let puWasMine = false;
+function puMineNow(t, stage) {
+  if (t.paused || stage === "over") return "";
+  const P = puState();
+  const team = !!puTeamCount();
+  if ((stage === "proll" || stage === "pmove") && isMyTurn(t)) return team ? "Your team's turn!" : "Your turn!";
+  if (stage === "pcard" && (t.who || {})[uid] && !(t.locked || {})[uid]) return team ? "Your team's question!" : "Your question!";
+  if (stage === "pcat" && (P.picker === uid || (team && unitOf(uid) === P.picker))) return "Your pick!";
+  return "";
+}
 function paintPu(el, t, stage) {
-  const html = PB ? puPanelHtml(t, stage) : '<p class="t-pu-sub">The board didn\'t load. Reload this page.</p>';
+  const mineLine = PB ? puMineNow(t, stage) : "";
+  el.classList.toggle("is-mine", !!mineLine);
+  if (!!mineLine && !puWasMine && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  puWasMine = !!mineLine;
+  const html = (mineLine ? '<p class="t-pu-yours">' + esc(mineLine) + "</p>" : "") + (PB ? puPanelHtml(t, stage) : '<p class="t-pu-sub">The board didn\'t load. Reload this page.</p>');
   if (el.__html !== html) {
     el.innerHTML = html;
     el.__html = html;
@@ -3759,11 +3817,13 @@ function paintClock() {
   let left = asking ? timerLeft(t.timer) : null;
   const mine = (t.sdl || {})[uid];
   if (left !== null && typeof mine === "number" && !(t.locked || {})[uid]) left = Math.min(left, Math.max(0, mine - serverNow()));
+  puClockSfx(t, left);
   const hc = els["h-clock"];
   if (hc) {
     hc.hidden = role !== "host" || left === null || !t.open;
     if (!hc.hidden) {
       setText(hc, formatClock(left));
+      clockBar(hc, left, t);
       hc.classList.toggle("is-urgent", left <= 5000);
     }
   }
@@ -3771,6 +3831,7 @@ function paintClock() {
     els["p-clock"].hidden = left === null || !t.open;
     if (!els["p-clock"].hidden) {
       setText(els["p-clock"], formatClock(left));
+      clockBar(els["p-clock"], left, t);
       els["p-clock"].classList.toggle("is-urgent", left <= 5000);
     }
     return;
@@ -3786,6 +3847,7 @@ function paintClock() {
     els["p-clock"].hidden = left === null;
     if (left !== null) {
       setText(els["p-clock"], formatClock(left));
+      clockBar(els["p-clock"], left, t);
       els["p-clock"].classList.toggle("is-urgent", left <= 5000);
     }
   }

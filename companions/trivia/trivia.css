@@ -335,3 +335,22 @@ body.t-sheet-open { overflow: hidden; }
 /* Finale gets its own row so Ghost / Double / Wager fit on a phone. */
 .t-opts { flex-wrap: wrap; }
 #finale-opt { flex: 1 1 100%; }
+
+/* Pursuit: answer-clock bar and the "Your turn" banner. */
+#p-clock::after, #h-clock::after {
+  content: ""; display: block; height: 8px; margin: 6px auto 0; max-width: 260px; border-radius: 4px;
+  background: var(--accent-hi); transform-origin: 0 50%; transform: scaleX(var(--tf, 1)); transition: transform 0.2s linear;
+}
+#p-clock.is-urgent::after, #h-clock.is-urgent::after { background: #ff6b6b; }
+.t-pu-yours {
+  margin: 6px 0 4px; padding: 10px 22px; border-radius: 999px; background: var(--accent); color: #17141f;
+  font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: 0.04em; text-transform: uppercase;
+  animation: t-pu-yours 1s ease-in-out infinite alternate;
+}
+@keyframes t-pu-yours { from { transform: scale(1); opacity: 1; } to { transform: scale(1.06); opacity: 0.85; } }
+.t-pu-opt { position: relative; }
+.t-pu-opt:not([disabled])::after {
+  content: ""; position: absolute; inset: -4px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 18px var(--c, #ffffff); animation: t-pu-opt 0.9s ease-in-out infinite alternate;
+}
+@keyframes t-pu-opt { from { opacity: 0.2; } to { opacity: 1; } }

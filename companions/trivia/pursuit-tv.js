@@ -23,6 +23,7 @@
   var flyKey = "";
   var hubKey = "";
   var cardKey = "";
+  var turnKey = "";
   var dieKey = "";
   var streakKey = "";
 
@@ -35,6 +36,8 @@
   }
 
   function $(id) { return document.getElementById(id); }
+  var heardOnce = false;
+  function sfx(name, n) { if (heardOnce && window.GnSound && window.GnSound.play) window.GnSound.play(name, n); }
   function catInfo(id) {
     for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i];
     return null;
@@ -168,7 +171,7 @@
       if (built !== key || !tokenEls[pid]) { moving[pid] = false; return; }
       if (i >= path.length) { moving[pid] = false; done(); return; }
       var p = pts[path[i]];
-      if (p) placeToken(pid, p.x, p.y, true);
+      if (p) { placeToken(pid, p.x, p.y, true); sfx("tick"); }
       i += 1;
       setTimeout(next, HOP_MS);
     }
@@ -203,11 +206,13 @@
       var g = tokenEls[row.pid];
       if (!g) {
         var wrap = el("g", { "class": "pu-token is-new" }, layer);
+        var halo = el("circle", { r: tr + 20, "class": "pu-halo" }, wrap);
         var body = el("g", { "class": "pu-tk" }, wrap);
         el("ellipse", { cx: 0, cy: tr * 0.55, rx: tr * 1.05, ry: tr * 0.55, fill: "#000000", "fill-opacity": 0.4 }, body);
         g = {
           g: wrap,
           body: body,
+          halo: halo,
           ring: el("circle", { r: tr + 8, fill: "none", stroke: "#ffffff", "stroke-width": 5, "class": "pu-turn-ring" }, body),
           dot: el("circle", { r: tr, stroke: "#f7f2ea", "stroke-width": 4 }, body)
         };
@@ -218,6 +223,7 @@
         (function (node) { setTimeout(function () { node.setAttribute("class", node.getAttribute("class").replace(" is-new", "")); }, 80); })(wrap);
       }
       g.dot.setAttribute("fill", row.color);
+      g.halo.setAttribute("fill", row.color);
       setText(g.ini, String(row.name || "?").charAt(0).toUpperCase());
       setClass(g.g, "pu-token" + (/ is-new/.test(g.g.getAttribute("class") || "") ? " is-new" : "") + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : ""));
       g.ring.setAttribute("stroke-opacity", row.pid === turn ? "1" : "0");
@@ -248,11 +254,11 @@
     });
   }
 
-  function paintHighlights(board, P, stage) {
+  function paintHighlights(board, P, stage, color) {
     var opts = stage === "pmove" && P.opts ? P.opts : null;
     var ids = [];
     if (opts) for (var i = 0; i < 3; i++) if (opts[i] && PB.valid(board, opts[i].s)) ids.push(opts[i].s);
-    var key = ids.join(",");
+    var key = ids.join(",") + ":" + color;
     if (key === hlKey) return;
     hlKey = key;
     var layer = layers.hl;
@@ -261,7 +267,12 @@
       var p = pts[id];
       var sp = board.spaces[id];
       var rr = sp.kind === "hub" ? SIZE * 0.07 + 16 : sp.kind === "hq" ? layers.r * 1.45 + 12 : layers.r + 10;
-      el("circle", { cx: p.x, cy: p.y, r: rr, fill: "none", stroke: "#ffffff", "stroke-width": 7, "class": "pu-spot" }, layer);
+      var sg = el("g", { "class": "pu-spot-g" }, layer);
+      sg.style.webkitTransform = "translate(" + Math.round(p.x) + "px," + Math.round(p.y) + "px)";
+      sg.style.transform = "translate(" + Math.round(p.x) + "px," + Math.round(p.y) + "px)";
+      var inner = el("g", { "class": "pu-spot" }, sg);
+      el("circle", { r: rr + 6, fill: color || "#ffffff", "fill-opacity": 0.4 }, inner);
+      el("circle", { r: rr, fill: "none", stroke: "#ffffff", "stroke-width": 7 }, inner);
     });
   }
 
@@ -370,7 +381,9 @@
     var have = (trivia.wedges || {})[turn] || {};
     var full = PB.hasAll(have);
     paintTokens(board, units, P, turn, units);
-    paintHighlights(board, P, stage);
+    var turnColor = "#ffffff";
+    for (var uc = 0; uc < units.length; uc++) if (units[uc].pid === turn) turnColor = units[uc].color;
+    paintHighlights(board, P, stage, turnColor);
     var hub = $("pu-hub");
     if (hub) hub.setAttribute("class", (full && (stage === "proll" || stage === "pmove")) || P.fin ? "pu-hub is-hot" : "pu-hub");
 
@@ -392,8 +405,8 @@
       if (last && typeof last.ok === "boolean" && trivia.q) {
         card = true;
         answer = trivia.answer || "";
-        cardNote = last.ok ? "Right!" : "Not quite";
-        if (!last.ok) sub = nameOf(everyone, last.u) + (last.p ? " picked " + last.p + ". " : " missed. ") + who + " rolls next.";
+        cardNote = last.ok ? "Right!" : last.p ? "Not quite" : "Time\u2019s up";
+        if (!last.ok) sub = nameOf(everyone, last.u) + (last.p ? " picked " + last.p + ". " : " ran out of time. ") + who + " rolls next.";
         else sub = "Right! " + who + " keeps rolling.";
       }
       if (last && last.skip) sub = nameOf(everyone, last.u) + "'s turn was skipped. " + sub;
@@ -409,6 +422,7 @@
             var flySp = P.sp;
             var flyC = wc ? wc.color : "#f5c518";
             setTimeout(function () { flyWedge(board, flySp, flyU, flyC); }, 60);
+            sfx("ding", 2);
           }
         }
       }
@@ -452,6 +466,20 @@
       }
     }
     if (flyKey === "") flyKey = "seen";
+    var turnU = null;
+    for (var tu = 0; tu < units.length; tu++) if (units[tu].pid === turn) turnU = units[tu];
+    var turnEl = $("tv-pu-turn");
+    var turnOn = !!turnU && stage !== "over";
+    show(turnEl, turnOn);
+    if (turnOn) {
+      setText($("tv-pu-turn-tk"), String(turnU.name || "?").charAt(0).toUpperCase());
+      setText($("tv-pu-turn-name"), turnU.name + "\u2019s turn");
+      turnEl.style.background = turnU.color;
+      if (turnKey !== turn) { turnKey = turn; replay(turnEl, "tv-pu-turn", "is-new"); }
+    }
+    if (stage === "proll") title = full ? "Head for the hub" : last && typeof last.ok === "boolean" ? (last.ok ? "Right! Roll again" : "Next up") : "Time to roll";
+    else if (stage === "pmove") title = "Rolled a " + (die === null ? "" : die) + ": pick a space";
+    else if (stage === "pcard") title = P.fin ? "Final question!" : "Question time";
     var streak = P.streak && typeof P.streak.n === "number" && P.streak.n >= 3 && P.streak.u === turn ? P.streak.n : 0;
     var streakEl = $("tv-pu-streak");
     show(streakEl, !!streak && !trivia.paused);
@@ -473,7 +501,10 @@
       var wasQ = cardKey === "q:" + trivia.q;
       cardKey = ck;
       if (card && !answer) replay(cardEl, "tv-pu-card", "is-flip");
-      else if (card) replay(cardEl, "tv-pu-card", (wasQ ? "" : "is-flip ") + (last && last.ok ? "is-right" : "is-wrong"));
+      else if (card) {
+        replay(cardEl, "tv-pu-card", (wasQ ? "" : "is-flip ") + (last && last.ok ? "is-right" : "is-wrong"));
+        sfx(last && last.ok ? "correct" : "wrong");
+      }
     }
     if (card) {
       var band = $("tv-pu-cat");
@@ -501,6 +532,7 @@
       show(chEl, !!chHtml);
     }
     tickTime();
+    heardOnce = true;
     var pies = $("tv-pu-pies");
     var html = piesHtml(ctx, units, trivia, turn);
     if (pies.__html !== html) { pies.innerHTML = html; pies.__html = html; }
@@ -518,6 +550,16 @@
     if (t && t.status === "run" && typeof t.endsAt === "number" && lastCtx.serverNow) left = Math.max(0, t.endsAt - lastCtx.serverNow());
     else if (t && t.status === "pause" && typeof t.remainMs === "number") left = t.remainMs;
     show(el, left !== null);
+    var bar = $("tv-pu-bar");
+    show(bar, left !== null);
+    if (left !== null && bar) {
+      var frac = t.len ? Math.max(0, Math.min(1, left / t.len)) : 1;
+      var fill = $("tv-pu-bar-fill");
+      var tf = "scaleX(" + frac.toFixed(3) + ")";
+      fill.style.webkitTransform = tf;
+      fill.style.transform = tf;
+      setClass(bar, "tv-pu-bar" + (left <= 5000 ? " is-urgent" : ""));
+    }
     if (left !== null) {
       setText(el, String(Math.ceil(left / 1000)));
       setClass(el, "tv-pu-time" + (left <= 5000 ? " is-urgent" : ""));
