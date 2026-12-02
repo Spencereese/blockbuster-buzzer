@@ -25,7 +25,7 @@
 
   var els = {};
   ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
-    "tv-menu", "tv-menu-grid", "tv-menu-detail", "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
+    "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
@@ -153,18 +153,12 @@
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-menu", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
-    show(els["tv-change"], id !== "tv-entry" && id !== "tv-menu");
+    show(els["tv-change"], id !== "tv-entry");
     if (id === "tv-entry") {
       setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
-    }
-    if (id === "tv-menu") {
-      setTimeout(function () {
-        var first = els["tv-menu-grid"] && els["tv-menu-grid"].querySelector(".tv-focus");
-        try { if (first) first.focus(); } catch (e) {}
-      }, 0);
     }
   }
 
@@ -1596,6 +1590,15 @@
     return out;
   }
 
+  /* Remote Back: same as the on-screen Back button (mid-game, gn-life.js asks Pause or Quit first). */
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    event.preventDefault();
+    leave();
+  });
+
   document.addEventListener("keydown", function (event) {
     var key = event.key || "";
     var kc = event.keyCode;
@@ -1606,28 +1609,11 @@
     if (!left && !right && !up && !down) return;
     var active = document.activeElement;
     if (active && active.tagName === "INPUT" && (left || right) && active.value) return;
-    var onMenu = els["tv-menu"] && !els["tv-menu"].hidden;
-    var list = onMenu ? (els["tv-menu-grid"] ? els["tv-menu-grid"].querySelectorAll(".tv-focus") : []) : focusables();
-    if (onMenu) {
-      var tiles = [];
-      for (var i = 0; i < list.length; i++) tiles.push(list[i]);
-      list = tiles;
-    }
+    var list = focusables();
     if (!list.length) return;
     var at = list.indexOf(active);
-    var next;
-    if (onMenu) {
-      var cols = menuCols();
-      if (at < 0) next = 0;
-      else if (left) next = at % cols === 0 ? at + Math.min(cols, list.length - at) - 1 : at - 1;
-      else if (right) next = (at % cols === cols - 1 || at === list.length - 1) ? at - (at % cols) : at + 1;
-      else if (up) next = at - cols < 0 ? at + cols * (Math.ceil(list.length / cols) - 1) : at - cols;
-      else next = at + cols >= list.length ? at % cols : at + cols;
-      if (next < 0 || next >= list.length) next = (at + (right || down ? 1 : -1) + list.length) % list.length;
-    } else {
-      var fwd = right || down;
-      next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
-    }
+    var fwd = right || down;
+    var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
     list[next].focus();
     event.preventDefault();
   });
@@ -1697,16 +1683,6 @@
   });
 
 
-  var TV_GAMES = [
-    { id: 'trivia', title: 'TV Trivia', tag: 'Buzz in and score', players: '2–8', blurb: 'Buzz in on your phone. The TV shows the questions.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#3a2458"/><rect x="18" y="16" width="70" height="64" rx="5" fill="#f7f2ea"/><text x="53" y="62" text-anchor="middle" font-size="44" font-weight="800" font-family="Arial,sans-serif" fill="#5c3d78">?</text><circle class="tv-art-glow" cx="118" cy="48" r="22" fill="#c0392b"/><circle cx="118" cy="48" r="14" fill="#e74c3c"/><circle cx="118" cy="48" r="6" fill="#f5d0cc"/></svg>' },
-    { id: 'wheel', title: 'Wheel of Misfortune', tag: 'Spin, guess, solve', players: '2–8', blurb: 'A puzzle on the TV. Spin and call letters on your phone.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#1a1030"/><g transform="translate(80 50)"><circle r="34" fill="#17141f" stroke="#f5c518" stroke-width="3"/><g class="tv-art-spin"><path d="M0 0L0-31A31 31 0 0 1 26.8-15.5Z" fill="#e23b3b"/><path d="M0 0L26.8-15.5A31 31 0 0 1 26.8 15.5Z" fill="#f5c518"/><path d="M0 0L26.8 15.5A31 31 0 0 1 0 31Z" fill="#2f7fd8"/><path d="M0 0L0 31A31 31 0 0 1-26.8 15.5Z" fill="#3aa55d"/><path d="M0 0L-26.8 15.5A31 31 0 0 1-26.8-15.5Z" fill="#e8508f"/><path d="M0 0L-26.8-15.5A31 31 0 0 1 0-31Z" fill="#7a3a9a"/></g><circle r="7" fill="#17141f" stroke="#f5c518" stroke-width="2"/></g><path d="M80 12l5 10h-10z" fill="#fff"/></svg>' },
-    { id: 'close', title: 'Close Enough', tag: 'Guess the weird number', players: '2–10', blurb: 'Weird number questions. Closest without going over wins.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#0e2233"/><rect x="14" y="58" width="132" height="5" rx="2.5" fill="#2ec4b6"/><rect x="104" y="58" width="42" height="5" rx="2.5" fill="#ef476f"/><g class="tv-art-glow"><circle cx="40" cy="60.5" r="5" fill="#ffa94d" stroke="#0e2233" stroke-width="2"/><circle cx="72" cy="60.5" r="5" fill="#4dabf7" stroke="#0e2233" stroke-width="2"/><circle cx="122" cy="60.5" r="5" fill="#f783ac" stroke="#0e2233" stroke-width="2"/></g><rect x="85" y="34" width="4" height="34" rx="2" fill="#fff"/><rect x="66" y="16" width="42" height="18" rx="5" fill="#fff"/><text x="87" y="30" text-anchor="middle" font-size="13" font-weight="800" font-family="sans-serif" fill="#0e2233">1,234</text><text x="80" y="86" text-anchor="middle" font-size="11" font-weight="800" font-family="sans-serif" fill="#ff9f1c" letter-spacing="2">DON\u2019T GO OVER</text></svg>' },
-    { id: 'halls', title: 'Wild Halls', tag: 'Catch creatures together', players: '2–8', blurb: 'Catch creatures, pick a route, and beat the keepers together.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#141810"/><path d="M20 88V44L80 16l60 28v44H20z" fill="#2a3a1c" stroke="#e8b84a" stroke-width="2.5"/><path d="M58 88V50h44v38" fill="#1a2414"/><ellipse class="tv-art-glow" cx="80" cy="62" rx="10" ry="12" fill="#e8b84a"/><circle cx="74" cy="58" r="3" fill="#141810"/><circle cx="86" cy="58" r="3" fill="#141810"/><path d="M72 70c4 5 12 5 16 0" fill="none" stroke="#141810" stroke-width="2"/></svg>' },
-    { id: 'blockbuster', title: 'Blockbuster', tag: 'Buzz the movie', players: '2–8', blurb: 'A buzzer for the real board, or play with no board.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#0a1224"/><g class="tv-art-clap" transform="translate(28 22)"><rect x="0" y="22" width="104" height="50" rx="4" fill="#121c32" stroke="#f5c518" stroke-width="2.5"/><path d="M0 22l16-18h88L88 22H0z" fill="#f5c518"/><path d="M22 8l12 14M42 6l12 16M62 6l12 16M82 8l8 14" stroke="#0a1224" stroke-width="5"/><rect x="14" y="34" width="76" height="10" rx="2" fill="#f5c518"/><rect x="14" y="50" width="48" height="8" rx="2" fill="#9aa6c0"/></g></svg>' },
-    { id: 'take5tv', title: 'Take 5', tag: 'Play without the cards', players: '2–8', blurb: 'Play Take 5 on the TV. No cards needed.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#f2c431"/><g class="tv-art-card"><rect x="22" y="16" width="40" height="58" rx="4" fill="#fffdf8" stroke="#9a0c22" stroke-width="2.5"/><text x="42" y="54" text-anchor="middle" font-size="26" font-weight="800" font-family="Arial,sans-serif" fill="#9a0c22">5</text><rect x="58" y="22" width="40" height="58" rx="4" fill="#fffdf8" stroke="#9a0c22" stroke-width="2.5"/><text x="78" y="60" text-anchor="middle" font-size="26" font-weight="800" font-family="Arial,sans-serif" fill="#9a0c22">11</text><rect x="94" y="18" width="40" height="58" rx="4" fill="#9a0c22"/><text x="114" y="56" text-anchor="middle" font-size="26" font-weight="800" font-family="Arial,sans-serif" fill="#fff8ee">66</text></g></svg>' },
-    { id: 'words', title: 'Secret Words', tag: "Clue your team's words", players: '4–8', blurb: "Find your team's words from one-word clues.", art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#1d2a4a"/><g transform="translate(28 18)"><rect x="0" y="0" width="22" height="18" rx="2" fill="#3a4558"/><rect class="tv-art-tile" x="26" y="0" width="22" height="18" rx="2" fill="#f5c518"/><rect x="52" y="0" width="22" height="18" rx="2" fill="#3a4558"/><rect x="78" y="0" width="22" height="18" rx="2" fill="#3a4558"/><rect x="0" y="22" width="22" height="18" rx="2" fill="#3a4558"/><rect x="26" y="22" width="22" height="18" rx="2" fill="#2f6fe0"/><rect x="52" y="22" width="22" height="18" rx="2" fill="#f5c518"/><rect x="78" y="22" width="22" height="18" rx="2" fill="#3a4558"/><rect x="0" y="44" width="22" height="18" rx="2" fill="#1a1030"/><rect x="26" y="44" width="22" height="18" rx="2" fill="#3a4558"/><rect x="52" y="44" width="22" height="18" rx="2" fill="#2f6fe0"/><rect x="78" y="44" width="22" height="18" rx="2" fill="#3a4558"/></g></svg>' }
-  ];
-
   function pageQuery() {
     var q = [];
     if (EMU) q.push("emu=1");
@@ -1714,6 +1690,8 @@
     return q.length ? "?" + q.join("&") : "";
   }
 
+  /* The game menu is tv-picker.html. Anything that used to show the old
+     menu (Back from a lobby, ?menu=1) goes there instead. */
   function showMenu() {
     if (window.GnLife) window.GnLife.reset();
     if (reactRef) { reactRef.off(); reactRef = null; }
@@ -1722,11 +1700,8 @@
     room = null;
     code = "";
     qrFor = "";
-    setText(els["tv-room"], "");
-    if (els["tv-brand-game"]) setText(els["tv-brand-game"], "");
-    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "") + viaQuery()); } catch (e) {}
-    screen("tv-menu");
-    setMenuFocus((document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-game")) || TV_GAMES[0].id);
+    message("Opening the game menu\u2026");
+    location.replace(baseDir() + "tv-picker.html" + pageQuery());
   }
 
   function startPickedGame(id) {
@@ -1743,51 +1718,6 @@
       return;
     }
     createRoom(0, id);
-  }
-
-  function gameById(id) {
-    for (var i = 0; i < TV_GAMES.length; i++) if (TV_GAMES[i].id === id) return TV_GAMES[i];
-    return null;
-  }
-  function setMenuFocus(id) {
-    var grid = els["tv-menu-grid"];
-    if (!grid) return;
-    var tiles = grid.querySelectorAll(".tv-menu-tile");
-    for (var i = 0; i < tiles.length; i++) {
-      var on = tiles[i].getAttribute("data-game") === id;
-      tiles[i].className = "tv-menu-tile tv-focus" + (on ? " is-on" : "");
-    }
-    var g = gameById(id);
-    if (els["tv-menu-detail"]) setText(els["tv-menu-detail"], g ? g.blurb : "");
-  }
-  /* Three cards a row; four once there are more than six, so all fit on one screen. */
-  function menuCols() { return TV_GAMES.length > 6 ? 4 : 3; }
-  function buildMenu() {
-    var grid = els["tv-menu-grid"];
-    if (!grid || grid.getAttribute("data-ready")) return;
-    var html = "";
-    for (var i = 0; i < TV_GAMES.length; i++) {
-      var g = TV_GAMES[i];
-      html += '<button type="button" class="tv-menu-tile tv-focus" data-game="' + g.id + '">' +
-        '<span class="tv-menu-art" aria-hidden="true">' + g.art + "</span>" +
-        '<span class="tv-menu-name">' + g.title + "</span>" +
-        '<span class="tv-menu-tag">' + g.tag + "</span>" +
-        '<span class="tv-menu-players">' + g.players + " players</span></button>";
-    }
-    grid.innerHTML = html;
-    if (TV_GAMES.length > 6) grid.className += " is-many";
-    grid.setAttribute("data-ready", "1");
-    grid.addEventListener("click", function (ev) {
-      var btn = ev.target;
-      while (btn && btn !== grid && !btn.getAttribute("data-game")) btn = btn.parentNode;
-      if (btn && btn.getAttribute) startPickedGame(btn.getAttribute("data-game"));
-    });
-    grid.addEventListener("focusin", function (ev) {
-      var btn = ev.target;
-      while (btn && btn !== grid && !btn.getAttribute("data-game")) btn = btn.parentNode;
-      if (btn && btn.getAttribute) setMenuFocus(btn.getAttribute("data-game"));
-    });
-    setMenuFocus(TV_GAMES[0].id);
   }
 
   /* ---------- boot ---------- */
@@ -1867,16 +1797,19 @@
     });
     watchNet();
     startClock();
-    buildMenu();
     var first = normalizeCode(param("room") || param("code"));
     var wantMenu = param("menu") === "1";
-    message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : "Pick a game"));
+    /* ?pick=<game>: opened by tv-picker.html. Open a fresh room for that game. */
+    var pick = param("pick");
+    if (pick !== "trivia" && pick !== "blockbuster" && pick !== "take5tv" && pick !== "words") pick = "";
+    message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : (pick ? "Opening a room…" : "Opening the game menu…")));
     var started = false;
     auth.onAuthStateChanged(function (user) {
       if (!user || started) return;
       started = true;
       uid = user.uid;
       if (first.length === 4) watch(first);
+      else if (pick) startPickedGame(pick);
       else if (NOINPUT && !wantMenu) openRoom();
       else showMenu();
     });

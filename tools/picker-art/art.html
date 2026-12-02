@@ -1,0 +1,137 @@
+<!doctype html>
+<!-- Source for the TV picker art (picker-art/*.jpg). Not shipped to players.
+     Rebuild: node tools/picker-art/build.js (needs Playwright and the Google
+     fonts named below installed on the machine). All shapes are drawn here;
+     no outside images. Fonts are SIL OFL and only baked into the JPEGs. -->
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}svg{display:block;width:100vw;height:100vh}</style>
+</head><body>
+<script>
+var q = new URLSearchParams(location.search);
+var G = q.get("g"), MODE = q.get("mode") || "card";
+var NOISE = '<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.07 0"/></filter>' +
+  '<filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.45"/></filter>' +
+  '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>' +
+  '<radialGradient id="vig" cx="50%" cy="45%" r="75%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.55"/></radialGradient>';
+function finish(defs, body, title) {
+  return '<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><defs>' + NOISE + defs + '</defs>' + body +
+    '<rect width="1600" height="900" fill="url(#vig)"/><rect width="1600" height="900" filter="url(#n)"/>' + (MODE === "card" ? title : "") + '</svg>';
+}
+function rays(cx, cy, n, col) {
+  var s = "", i, a0, a1;
+  for (i = 0; i < n; i += 2) {
+    a0 = i / n * Math.PI * 2; a1 = (i + 1) / n * Math.PI * 2;
+    s += '<path d="M' + cx + ' ' + cy + 'L' + (cx + Math.cos(a0) * 2000) + ' ' + (cy + Math.sin(a0) * 2000) + 'L' + (cx + Math.cos(a1) * 2000) + ' ' + (cy + Math.sin(a1) * 2000) + 'Z" fill="' + col + '"/>';
+  }
+  return s;
+}
+var D = {
+  trivia: function () {
+    return finish('<radialGradient id="bg" cx="72%" cy="40%" r="80%"><stop offset="0" stop-color="#8d3cf0"/><stop offset="0.45" stop-color="#3d1288"/><stop offset="1" stop-color="#14062e"/></radialGradient>' +
+      '<radialGradient id="btn" cx="40%" cy="30%" r="70%"><stop offset="0" stop-color="#ff8a7a"/><stop offset="0.5" stop-color="#e5243b"/><stop offset="1" stop-color="#8f0f20"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1150, 380, 28, "rgba(255,255,255,0.045)") +
+      '<circle cx="1150" cy="380" r="260" fill="#ffc93c" opacity="0.35" filter="url(#glow)"/>' +
+      '<g font-family="Titan One" text-anchor="middle">' +
+      '<text x="1500" y="250" font-size="190" fill="#ff5fa2" opacity="0.55" transform="rotate(18 1500 250)">?</text>' +
+      '<text x="860" y="300" font-size="150" fill="#3ee0ff" opacity="0.5" transform="rotate(-20 860 300)">?</text>' +
+      '<text x="1420" y="800" font-size="130" fill="#3ee0ff" opacity="0.45" transform="rotate(12 1420 800)">?</text>' +
+      '<text x="1160" y="610" font-size="560" fill="#ffc93c" filter="url(#sh)" transform="rotate(8 1160 610)">?</text></g>' +
+      '<g transform="translate(1330 720)"><ellipse cx="0" cy="40" rx="150" ry="42" fill="#2a0b4d"/><rect x="-150" y="0" width="300" height="40" fill="#3a1166"/><ellipse cx="0" cy="0" rx="150" ry="42" fill="#4d1a80"/><ellipse cx="0" cy="-18" rx="112" ry="34" fill="url(#btn)"/><ellipse cx="-30" cy="-30" rx="40" ry="10" fill="#fff" opacity="0.45"/></g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="110" y="640" font-size="120" fill="#ffc93c">TV</text><text x="104" y="800" font-size="200" fill="#fff">TRIVIA</text></g>');
+  },
+  halls: function () {
+    var leaves = "", i;
+    var L = [[60, 120, -30, 1.3], [180, 40, 20, 1], [1540, 860, 150, 1.4], [1420, 900, 200, 1.1], [30, 880, 60, 1.2], [1580, 120, 120, 1]];
+    for (i = 0; i < L.length; i++) leaves += '<g transform="translate(' + L[i][0] + ' ' + L[i][1] + ') rotate(' + L[i][2] + ') scale(' + L[i][3] + ')"><path d="M0 0C60-70 160-70 230 0C160 70 60 70 0 0Z" fill="#2f7d3a"/><path d="M0 0L230 0" stroke="#1b4d22" stroke-width="6"/></g>';
+    var flies = "";
+    var F = [[820, 300], [900, 520], [1480, 380], [1260, 160], [980, 760], [1530, 620], [760, 640]];
+    for (i = 0; i < F.length; i++) flies += '<circle cx="' + F[i][0] + '" cy="' + F[i][1] + '" r="22" fill="#ffe28a" opacity="0.35" filter="url(#glow)"/><circle cx="' + F[i][0] + '" cy="' + F[i][1] + '" r="6" fill="#fff3c4"/>';
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c2416"/><stop offset="0.6" stop-color="#174a29"/><stop offset="1" stop-color="#0a1c11"/></linearGradient>' +
+      '<linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05110a"/><stop offset="1" stop-color="#0d2414"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1150" cy="420" r="330" fill="#e8b84a" opacity="0.3" filter="url(#glow)"/>' +
+      '<g transform="translate(1150 0)"><path d="M-330 900V430A330 330 0 0 1 330 430V900Z" fill="#4b5a3a"/><path d="M-280 900V440A280 280 0 0 1 280 440V900Z" fill="#6b7a52"/>' +
+      '<path d="M-230 900V450A230 230 0 0 1 230 450V900Z" fill="url(#door)"/>' +
+      '<g fill="#3d4a2e"><rect x="-330" y="560" width="50" height="34"/><rect x="280" y="620" width="50" height="34"/><rect x="-330" y="720" width="50" height="34"/><rect x="280" y="480" width="50" height="34"/></g>' +
+      '<ellipse cx="-62" cy="610" rx="34" ry="24" fill="#ffd34d"/><ellipse cx="62" cy="610" rx="34" ry="24" fill="#ffd34d"/><ellipse cx="-56" cy="612" rx="12" ry="18" fill="#05110a"/><ellipse cx="68" cy="612" rx="12" ry="18" fill="#05110a"/>' +
+      '<circle cx="-62" cy="610" r="70" fill="#ffd34d" opacity="0.25" filter="url(#glow)"/><circle cx="62" cy="610" r="70" fill="#ffd34d" opacity="0.25" filter="url(#glow)"/></g>' + flies + leaves,
+      '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="104" y="650" font-size="200" fill="#ffe9a8">WILD</text><text x="104" y="830" font-size="200" fill="#ffe9a8">HALLS</text></g>');
+  },
+  blockbuster: function () {
+    var holes = "", i;
+    for (i = -2; i < 22; i++) holes += '<rect x="' + (i * 90) + '" y="14" width="44" height="34" rx="6" fill="#26345e"/><rect x="' + (i * 90) + '" y="182" width="44" height="34" rx="6" fill="#26345e"/>';
+    var stars = "";
+    var S = [[700, 120], [980, 90], [1300, 150], [1520, 70], [860, 260], [1450, 300], [620, 60]];
+    for (i = 0; i < S.length; i++) stars += '<circle cx="' + S[i][0] + '" cy="' + S[i][1] + '" r="' + (3 + i % 3) + '" fill="#fff" opacity="0.8"/>';
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#040922"/><stop offset="1" stop-color="#10255e"/></linearGradient>' +
+      '<linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.55"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="0.55" stop-color="#ffc21a"/><stop offset="1" stop-color="#e08e00"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + stars +
+      '<path d="M980 900L760 0H900L1060 900Z" fill="url(#beam)"/><path d="M1300 900L1420 0H1560L1380 900Z" fill="url(#beam)"/><path d="M1140 900L1180 0H1260L1210 900Z" fill="url(#beam)" opacity="0.6"/>' +
+      '<g transform="translate(560 470) rotate(-14)"><rect x="-300" y="0" width="2200" height="230" fill="#0b0f1e"/>' + holes +
+      '<g fill="#1b2a55"><rect x="60" y="62" width="240" height="106" rx="6"/><rect x="330" y="62" width="240" height="106" rx="6"/><rect x="600" y="62" width="240" height="106" rx="6"/><rect x="870" y="62" width="240" height="106" rx="6"/><rect x="1140" y="62" width="240" height="106" rx="6"/></g>' +
+      '<g fill="#f5c518" opacity="0.85"><circle cx="450" cy="115" r="30"/><path d="M700 85l30 30-30 30z"/><rect x="960" y="95" width="60" height="40" rx="6"/></g></g>' +
+      '<g transform="translate(1300 330) rotate(-8)" filter="url(#sh)"><rect x="0" y="40" width="260" height="150" rx="10" fill="#151b2e" stroke="#f5c518" stroke-width="8"/><path d="M0 40L30 -20H260L230 40Z" fill="#f5c518"/><path d="M60 -20L90 40M120 -20L150 40M180 -20L210 40" stroke="#151b2e" stroke-width="22"/></g>',
+      '<g filter="url(#sh)" font-family="Anton"><text x="100" y="800" font-size="240" letter-spacing="4" fill="url(#gold)">BLOCKBUSTER</text></g>');
+  },
+  take5tv: function () {
+    var dots = "", x, y;
+    for (y = 20; y < 900; y += 40) for (x = (y / 40 % 2) * 20; x < 1600; x += 40) dots += '<circle cx="' + x + '" cy="' + y + '" r="5"/>';
+    function card(cx, cy, rot, n, red) {
+      return '<g transform="translate(' + cx + ' ' + cy + ') rotate(' + rot + ')" filter="url(#sh)"><rect x="-120" y="-170" width="240" height="340" rx="22" fill="' + (red ? "#b0102a" : "#fffaf0") + '" stroke="#b0102a" stroke-width="8"/>' +
+        '<text x="0" y="110" text-anchor="middle" font-family="Bungee" font-size="' + (n.length > 1 ? 120 : 150) + '" fill="' + (red ? "#fffaf0" : "#b0102a") + '">' + n + '</text>' +
+        '<path d="M-40 -110c-30 -10 -40 -40 -30 -60c10 30 40 30 70 30c30 0 60 0 70 -30c10 20 0 50 -30 60c0 30 -20 50 -40 50s-40 -20 -40 -50z" fill="' + (red ? "#fffaf0" : "#b0102a") + '" opacity="0.9" transform="scale(0.8) translate(0 -20)"/></g>';
+    }
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset="1" stop-color="#f08a00"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><g fill="#b0102a" opacity="0.07">' + dots + '</g>' +
+      card(980, 430, -18, "5", false) + card(1170, 400, -4, "11", false) + card(1360, 430, 10, "23", false) + card(1500, 520, 24, "66", true),
+      '<g filter="url(#sh)" font-family="Bungee"><text x="100" y="800" font-size="230" fill="#b0102a" stroke="#fffaf0" stroke-width="10" paint-order="stroke">TAKE 5</text></g>');
+  },
+  words: function () {
+    var W = ["MOON", "SPY", "APPLE", "TRAIN", "GHOST", "ROBOT", "PIANO", "SHARK", "CROWN", "LASER", "OCEAN", "CAKE", "KNIGHT", "HONEY", "COMET", "BRIDGE", "TIGER", "MAGIC", "ROCKET", "DRAGON"];
+    var C = ["#f4ead2", "#2f6fe0", "#f4ead2", "#e0384a", "#f4ead2", "#f4ead2", "#e0384a", "#2f6fe0", "#f4ead2", "#2f6fe0", "#e0384a", "#f4ead2", "#f4ead2", "#2f6fe0", "#f4ead2", "#1c1a24", "#e0384a", "#f4ead2", "#2f6fe0", "#f4ead2"];
+    var t = "", i, r, c;
+    for (i = 0; i < 20; i++) {
+      r = Math.floor(i / 5); c = i % 5;
+      var dark = C[i] !== "#f4ead2";
+      t += '<g transform="translate(' + (c * 250) + ' ' + (r * 150) + ')"><rect width="230" height="130" rx="14" fill="' + C[i] + '"/><text x="115" y="80" text-anchor="middle" font-family="Archivo Black" font-size="34" fill="' + (dark ? "#fff" : "#2a2633") + '">' + W[i] + '</text></g>';
+    }
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f1e4a"/><stop offset="0.55" stop-color="#1a2e6e"/><stop offset="1" stop-color="#5a1424"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1200" cy="380" r="320" fill="#3b7bff" opacity="0.25" filter="url(#glow)"/>' +
+      '<g transform="translate(720 -40) rotate(-12) skewX(-6)" filter="url(#sh)" opacity="0.95">' + t + '</g>',
+      '<g filter="url(#sh)" font-family="Archivo Black"><text x="100" y="650" font-size="150" fill="#fff">SECRET</text><text x="100" y="810" font-size="150" fill="#ffd54a">WORDS</text></g>');
+  },
+  wheel: function () {
+    var cols = ["#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#7a3a9a", "#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#1c1030"];
+    var s = "", i, a0, a1, R = 470, cx = 1460, cy = 450;
+    for (i = 0; i < 12; i++) {
+      a0 = (i / 12) * Math.PI * 2 - 0.2; a1 = ((i + 1) / 12) * Math.PI * 2 - 0.2;
+      s += '<path d="M' + cx + ' ' + cy + 'L' + (cx + Math.cos(a0) * R) + ' ' + (cy + Math.sin(a0) * R) + 'A' + R + ' ' + R + ' 0 0 1 ' + (cx + Math.cos(a1) * R) + ' ' + (cy + Math.sin(a1) * R) + 'Z" fill="' + cols[i] + '" stroke="#1a0826" stroke-width="6"/>';
+    }
+    var bulbs = "";
+    for (i = 0; i < 36; i++) { a0 = i / 36 * Math.PI * 2; bulbs += '<circle cx="' + (cx + Math.cos(a0) * (R + 26)) + '" cy="' + (cy + Math.sin(a0) * (R + 26)) + '" r="9" fill="' + (i % 2 ? "#fff6c8" : "#ffd54a") + '"/>'; }
+    return finish('<radialGradient id="bg" cx="70%" cy="50%" r="80%"><stop offset="0" stop-color="#6d1b8a"/><stop offset="1" stop-color="#1a0626"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="' + cx + '" cy="' + cy + '" r="560" fill="#ff5fa2" opacity="0.25" filter="url(#glow)"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R + 46) + '" fill="#2a0a3a" stroke="#f5c518" stroke-width="10"/>' + s + bulbs +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="70" fill="#1a0826" stroke="#f5c518" stroke-width="10"/>' +
+      '<path d="M' + (cx - R - 90) + ' ' + (cy - 30) + 'L' + (cx - R + 10) + ' ' + cy + 'L' + (cx - R - 90) + ' ' + (cy + 30) + 'Z" fill="#fff" filter="url(#sh)"/>',
+      '<g filter="url(#sh)"><text x="104" y="620" font-family="Outfit" font-weight="800" font-size="90" letter-spacing="10" fill="#ffd54a">WHEEL OF</text><text x="96" y="790" font-family="Shrikhand" font-size="128" fill="#fff">Misfortune</text></g>');
+  },
+  close: function () {
+    var ticks = "", i;
+    for (i = 0; i <= 24; i++) ticks += '<rect x="' + (700 + i * 36) + '" y="' + (i % 4 ? 560 : 540) + '" width="6" height="' + (i % 4 ? 40 : 80) + '" fill="#e6fffb" opacity="0.7"/>';
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062b35"/><stop offset="0.6" stop-color="#0b5a62"/><stop offset="1" stop-color="#073640"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1300" cy="300" r="300" fill="#ff9f1c" opacity="0.3" filter="url(#glow)"/>' +
+      '<text x="1560" y="420" text-anchor="end" font-family="Russo One" font-size="330" fill="none" stroke="#e6fffb" stroke-width="5" opacity="0.18">1,234</text>' +
+      '<rect x="700" y="575" width="870" height="12" rx="6" fill="#2ec4b6"/><rect x="1330" y="575" width="240" height="12" rx="6" fill="#ef476f"/>' + ticks +
+      '<text x="1450" y="660" text-anchor="middle" font-family="Russo One" font-size="40" fill="#ef476f">OVER</text>' +
+      '<g filter="url(#sh)"><path d="M900 470v100" stroke="#ffa94d" stroke-width="10"/><circle cx="900" cy="450" r="34" fill="#ffa94d"/>' +
+      '<path d="M1080 500v70" stroke="#4dabf7" stroke-width="10"/><circle cx="1080" cy="480" r="30" fill="#4dabf7"/>' +
+      '<path d="M1270 430v140" stroke="#ffd54a" stroke-width="12"/><circle cx="1270" cy="400" r="42" fill="#ffd54a"/>' +
+      '<path d="M1420 490v80" stroke="#f783ac" stroke-width="10"/><circle cx="1420" cy="470" r="30" fill="#f783ac"/></g>' +
+      '<rect x="1180" y="230" width="190" height="96" rx="20" fill="#fff" filter="url(#sh)"/><text x="1275" y="296" text-anchor="middle" font-family="Russo One" font-size="54" fill="#0b3c49">1,200</text><path d="M1262 326l13 20 13-20z" fill="#fff"/>',
+      '<g filter="url(#sh)" font-family="Russo One"><text x="100" y="650" font-size="150" fill="#fff">CLOSE</text><text x="100" y="810" font-size="150" fill="#ff9f1c">ENOUGH</text></g>');
+  }
+};
+document.body.innerHTML = D[G] ? D[G]() : "unknown game";
+</script>
+</body></html>

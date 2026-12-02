@@ -12,6 +12,8 @@
       "film", "stage", or "bull". Optional icon is "clapper",
       "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", "wheel", or "gauge" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
+      Optional players: [min, max] and mins (typical minutes) feed the
+      TV picker preview (tv-picker.html).
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
       One tile per game: a helper for the same game played with real
@@ -37,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.46.0",
+  version: "2.47.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -149,6 +151,8 @@ window.HUB = {
       id: "trivia",
       title: "TV Trivia",
       blurb: "Pursuit, buzzer race and more.",
+      players: [2, 8],
+      mins: 20,
       href: "companions/trivia/index.html",
       mark: "TV",
       icon: "tv",
@@ -180,6 +184,8 @@ window.HUB = {
       id: "halls",
       title: "Wild Halls",
       blurb: "Catch creatures, pick a route, and beat the keepers together.",
+      players: [2, 8],
+      mins: 30,
       href: "companions/halls/index.html",
       mark: "Hall",
       icon: "hall",
@@ -230,6 +236,8 @@ window.HUB = {
       id: "blockbuster",
       title: "Blockbuster",
       blurb: "Buzzer for the real board, or no board.",
+      players: [2, 8],
+      mins: 30,
       href: "companions/buzzer/index.html?host=1",
       mark: "BB",
       icon: "clapper",
@@ -283,6 +291,8 @@ window.HUB = {
       id: "take5tv",
       title: "Take 5",
       blurb: "Play on the TV, no cards needed.",
+      players: [2, 8],
+      mins: 20,
       href: "companions/take5tv/index.html",
       mark: "66",
       icon: "bull",
@@ -334,6 +344,8 @@ window.HUB = {
       id: "words",
       title: "Secret Words",
       blurb: "Find your team's words from one-word clues.",
+      players: [4, 8],
+      mins: 20,
       href: "companions/words/index.html",
       mark: "Words",
       icon: "grid",
@@ -362,6 +374,8 @@ window.HUB = {
       id: "wheel",
       title: "Wheel of Misfortune",
       blurb: "Spin, call letters, and solve the puzzle. Watch out for Misfortune.",
+      players: [2, 8],
+      mins: 25,
       href: "companions/wheel/index.html",
       mark: "Spin",
       icon: "wheel",
@@ -412,6 +426,8 @@ window.HUB = {
       id: "close",
       title: "Close Enough",
       blurb: "Guess the weird number. Closest without going over wins.",
+      players: [2, 10],
+      mins: 15,
       href: "companions/close/index.html",
       mark: "#?",
       icon: "gauge",

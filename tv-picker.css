@@ -1,0 +1,72 @@
+/* TV picker preview. Sized in vw so 720p and 1080p (16:9) match. No grid,
+   gap or clamp (older Tizen). Only transform and opacity animate. */
+@font-face { font-family: "Outfit"; font-weight: 500; src: url(fonts/outfit-500.woff2) format("woff2"); }
+@font-face { font-family: "Outfit"; font-weight: 800; src: url(fonts/outfit-800.woff2) format("woff2"); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; }
+body { color: #f4f1f8; font: 500 1.25vw/1.35 "Outfit", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+p, h1 { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; }
+button:focus { outline: none; }
+[hidden] { display: none !important; }
+
+/* Backdrop: focused game's art, right side, fading into the page. */
+.pk-back { position: absolute; top: 0; right: 0; width: 74vw; height: 41.6vw; overflow: hidden; }
+.pk-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
+.pk-bg.is-on { opacity: 1; }
+.pk-back:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(11,10,16,.8) 0%, rgba(11,10,16,0) 20%),
+              linear-gradient(rgba(11,10,16,.18), rgba(11,10,16,.18)),
+              linear-gradient(90deg, #0b0a10 0%, rgba(11,10,16,.85) 18%, rgba(11,10,16,0) 55%),
+              linear-gradient(0deg, #0b0a10 0%, rgba(11,10,16,.7) 22%, rgba(11,10,16,0) 50%); }
+
+/* Top bar */
+.pk-top { position: absolute; top: 2.6vw; left: 5vw; right: 5vw; height: 2.8vw; }
+.pk-brand { float: left; font-weight: 800; font-size: 1.35vw; line-height: 2.8vw; letter-spacing: .02em; opacity: .9; }
+.pk-filters { float: right; white-space: nowrap; }
+.pk-count { display: inline-block; text-shadow: 0 0 .6vw #0b0a10; vertical-align: middle; margin-right: 1vw; color: #b8b2c6; font-size: 1.1vw; }
+.pk-pill { display: inline-block; vertical-align: middle; height: 2.6vw; line-height: 2.6vw; padding: 0 1.2vw; margin-left: .6vw; border-radius: 1.3vw;
+  background: rgba(30,27,40,.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #e9e5f0; font-size: 1.1vw; white-space: nowrap;
+  -webkit-transition: -webkit-transform .18s ease, background-color .18s ease, color .18s ease; transition: transform .18s ease, background-color .18s ease, color .18s ease; }
+.pk-pill b { font-weight: 800; color: #fff; }
+.pk-pill.is-set { background: rgba(70,64,88,.85); }
+.pk-pill:focus { background: #fff; color: #15121c; -webkit-transform: scale(1.06); transform: scale(1.06); }
+.pk-pill:focus b { color: #15121c; }
+
+/* Hero: what the focused game is */
+.pk-hero { position: absolute; left: 5vw; top: 8.6vw; width: 40vw; -webkit-transition: opacity .2s ease; transition: opacity .2s ease; }
+.pk-hero.is-swap { opacity: 0; -webkit-transition: none; transition: none; }
+.pk-title { font-weight: 800; font-size: 4.4vw; line-height: 1.02; letter-spacing: -.01em; text-shadow: 0 .2vw 1.4vw rgba(0,0,0,.5); }
+.pk-meta { margin-top: .9vw; font-size: 1.35vw; color: #e2ddea; }
+.pk-meta i { font-style: normal; opacity: .5; margin: 0 .5vw; }
+.pk-blurb { margin-top: .5vw; max-width: 34vw; font-size: 1.25vw; color: #b8b2c6; max-height: 3.4vw; overflow: hidden; }
+.pk-note { margin-top: .5vw; font-size: 1.15vw; color: #ffc35a; min-height: 1.6vw; }
+.pk-acts { margin-top: .6vw; white-space: nowrap; }
+.pk-ok { display: inline-block; vertical-align: middle; font-size: 1.15vw; color: #e2ddea; margin-right: .8vw; }
+.pk-ok b { display: inline-block; vertical-align: middle; background: #fff; color: #15121c; font-weight: 800; font-size: .95vw; line-height: 1.8vw; padding: 0 .55vw; border-radius: .4vw; margin-right: .5vw; }
+.pk-fav { margin-left: 0; }
+.pk-fav.is-on { color: #ff8fb1; }
+.pk-fav.is-on:focus { color: #c2185b; }
+
+/* Rows of art cards */
+.pk-rows { position: absolute; left: 0; right: 0; top: 29.4vw; bottom: 0; overflow: hidden; }
+.pk-rows-in { -webkit-transition: -webkit-transform .3s ease; transition: transform .3s ease; }
+.pk-row { height: 14.2vw; -webkit-transition: opacity .25s ease; transition: opacity .25s ease; }
+.pk-row.is-above { opacity: 0; }
+.pk-row-h { margin-left: 5vw; height: 2.6vw; line-height: 2.6vw; font-weight: 800; font-size: 1.3vw; color: #e9e5f0; }
+.pk-row.is-cur .pk-row-h { color: #fff; }
+.pk-track { padding-left: 5vw; white-space: nowrap; height: 11vw; -webkit-transition: -webkit-transform .3s ease; transition: transform .3s ease; }
+.pk-card { position: relative; display: inline-block; vertical-align: top; width: 17vw; height: 9.56vw; margin: .5vw 1.4vw 0 0; border-radius: .7vw; overflow: hidden;
+  background: #221e2c; box-shadow: 0 .4vw 1vw rgba(0,0,0,.35);
+  -webkit-transition: -webkit-transform .18s ease, box-shadow .18s ease, opacity .25s ease; transition: transform .18s ease, box-shadow .18s ease, opacity .25s ease; }
+.pk-card img { display: block; width: 100%; height: 100%; }
+.pk-card:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: .7vw; box-shadow: inset 0 0 0 .22vw rgba(255,255,255,0); -webkit-transition: box-shadow .18s ease; transition: box-shadow .18s ease; }
+.pk-card:focus { -webkit-transform: scale(1.08); transform: scale(1.08); box-shadow: 0 1.2vw 2.6vw rgba(0,0,0,.6); z-index: 2; }
+.pk-card:focus:after { box-shadow: inset 0 0 0 .22vw #fff; }
+.pk-card.is-off { opacity: .32; }
+.pk-card.is-off:focus { opacity: .75; }
+.pk-heart { position: absolute; top: .55vw; right: .55vw; width: 1.9vw; height: 1.9vw; line-height: 1.95vw; text-align: center; border-radius: 50%;
+  background: rgba(11,10,16,.65); color: #ff8fb1; font-size: 1.1vw; }
+
+/* Opening a game */
+.pk-go { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(11,10,16,.92); z-index: 9; }
+.pk-go p { position: absolute; top: 50%; left: 0; right: 0; margin-top: -1.5vw; text-align: center; font-weight: 800; font-size: 2.2vw; }

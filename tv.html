@@ -8,12 +8,26 @@
 <meta name="color-scheme" content="dark">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<script>
+/* tv.html with no room is the game menu, which is now tv-picker.html. Redirect
+   before anything loads. A room, a code, ?pick=, or a Cast/AirPlay screen
+   (no remote, opens its own room) stays here. Old links keep working. */
+(function () {
+  var q = location.search;
+  if (/[?&](room|code|pick)=/.test(q)) return;
+  if (/[?&]via=(cast|airplay)(&|$)/i.test(q) && !/[?&]menu=1(&|$)/.test(q)) return;
+  q = q.replace(/([?&])menu=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  location.replace("tv-picker.html" + q);
+})();
+</script>
 <link rel="stylesheet" href="companions/trivia/tv.css">
 <link rel="stylesheet" href="companions/blockbuster/tv.css">
 <link rel="stylesheet" href="companions/take5tv/tv.css">
 <link rel="stylesheet" href="companions/words/tv.css">
 </head>
-<!-- TV view for TV Trivia. Built for Samsung Tizen browsers (Chromium 56+):
+<!-- TV view for TV Trivia, Blockbuster, Take 5 and Secret Words. With no room
+     this redirects to tv-picker.html, the game menu (see the script above).
+     Built for Samsung Tizen browsers (Chromium 56+):
      ES5 script, Firebase 8 namespaced SDK (ES5), no CSS grid/gap/clamp,
      remote-only navigation, no sound.
      ?via=cast|airplay|firetv|browser: opened by a shell (Cast receiver,
@@ -41,13 +55,6 @@
       <button type="submit" class="tv-btn tv-focus" id="tv-go">Show room</button>
     </form>
     <button type="button" class="tv-btn tv-gold tv-focus tv-new" id="tv-new">New room</button>
-  </section>
-
-  <section class="tv-panel tv-menu" id="tv-menu" hidden>
-    <h1 class="tv-menu-title">Pick a game</h1>
-    <p class="tv-menu-sub">Use the remote, or tap a game to start.</p>
-    <div class="tv-menu-grid" id="tv-menu-grid"></div>
-    <p class="tv-menu-detail" id="tv-menu-detail" aria-live="polite"></p>
   </section>
 
   <section class="tv-panel" id="tv-msg" hidden>
