@@ -190,6 +190,7 @@
   }
 
   function unlockOne(id) {
+    store = read(owner);
     var a = BY_ID[id];
     if (!a || store.u[id]) return [];
     store.u[id] = Date.now();
@@ -200,6 +201,7 @@
   function event(game, name, info) {
     info = info || {};
     refreshOwner();
+    store = read(owner);
     if (info.key) {
       var key = game + "." + name + ":" + info.key;
       if (store.k.indexOf(key) !== -1) return [];
@@ -235,6 +237,7 @@
 
   function fromStats(view) {
     if (!view) return;
+    store = read(owner);
     var fresh = [];
     ACH.forEach(function (a) {
       if (store.u[a.id] || !a.stat) return;
