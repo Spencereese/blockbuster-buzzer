@@ -267,11 +267,13 @@
     if (!uid || typeof uid !== "string") return;
     var target = "u:" + uid;
     if (owner === target) { cloudWatch(uid); return; }
-    var guest = read("g:" + guestId());
     var acct = read(target);
-    if (owner.charAt(0) === "u") acct = fold(acct, store, true);
-    fold(acct, guest, true);
-    lsDel(NS + "g:" + guestId());
+    /* Only a guest folds in. Going straight from one account to another
+       keeps them apart. */
+    if (owner.charAt(0) === "g") {
+      fold(acct, store, true);
+      lsDel(NS + owner);
+    }
     setOwner(target);
     store = acct;
     var fresh = sweep();
