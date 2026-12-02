@@ -455,7 +455,16 @@ async function finishDirect() {
   const which = pending ? pending.which : "apple";
   const providerError = params.get("error");
   if (providerError) {
-    if (providerError === "user_cancelled_authorize" || providerError === "access_denied") return true;
+    let fromWelcome = false;
+    try {
+      fromWelcome = localStorage.getItem(GO_HOME_KEY) === "1";
+      localStorage.removeItem(GO_HOME_KEY);
+    } catch (e) {}
+    if (providerError === "user_cancelled_authorize" || providerError === "access_denied") {
+      /* Backed out of Apple/Google from the welcome screen: back to it. */
+      if (fromWelcome) location.replace("index.html");
+      return true;
+    }
     throw directError(which, providerError, "Sign-in said: " + providerError);
   }
   const idToken = params.get("id_token");
