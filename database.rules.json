@@ -1839,6 +1839,36 @@
             ".validate": false
           }
         },
+        "achievements": {
+          "u": {
+            "$id": {
+              ".validate": "$id.matches(/^[a-z0-9-]{3,32}$/) && newData.isNumber() && newData.val() > 0"
+            }
+          },
+          "c": {
+            "$id": {
+              ".validate": "$id.matches(/^[a-z0-9-]{3,32}$/) && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 100000"
+            }
+          },
+          "p": {
+            "$game": {
+              ".validate": "$game.matches(/^[a-z0-9]{2,20}$/) && newData.val() === 1"
+            }
+          },
+          "w": {
+            "$game": {
+              ".validate": "$game.matches(/^[a-z0-9]{2,20}$/) && newData.val() === 1"
+            }
+          },
+          "d": {
+            "$day": {
+              ".validate": "$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.val() === 1"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "$other": {
           ".validate": false
         }

@@ -463,6 +463,25 @@ function paintQuick(stage) {
   if (qh) go(qh); else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
 }
 
+/* Achievements: my result on each reveal, and the final standing. */
+function noteAch() {
+  const A = window.GNAchieve;
+  if (!A || !S || !code) return;
+  const stage = gn().stage || "lobby";
+  if (S.ph === "reveal" && S.res && stage !== "lobby") {
+    const res = S.res;
+    const row = (res.rows || []).find((x) => x.p === uid);
+    const k = code + ":" + S.gid + ":" + S.id;
+    if (row && row.exact) A.event("close", "exact", { key: k });
+    if (row && row.pin) A.event("close", "pin", { key: k });
+    if (row && res.kind === "hilo" && row.streak >= 3) A.event("close", "streak", { key: k, n: row.streak });
+    if (row && row.perfect) A.event("close", "perfect", { key: k });
+  }
+  if (stage === "over" && S.o && S.o.indexOf(uid) !== -1) {
+    A.event("close", "done", { key: code + ":" + S.gid, host: isHost(), won: E.winners(S).indexOf(uid) !== -1 });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -482,6 +501,7 @@ function render() {
     if (S.ph === "over") rememberUsed();
   }
   if (stage === "over") rememberUsed();
+  noteAch();
   const html = stage === "lobby" ? renderLobby() : stage === "over" ? renderOver() : renderPlay();
   if (html !== lastHtml) {
     els.view.innerHTML = html;

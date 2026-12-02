@@ -876,6 +876,7 @@ async function gotIt() {
   if (!cur || bb().stage !== "movie") return;
   if (!(isHost() || isClueGiver())) return;
   await update(ref(db, path() + "/blockbuster"), { claim: { team: cur.team, method: cur.method, at: serverTimestamp() } });
+  if (window.GNAchieve && isClueGiver()) window.GNAchieve.event("blockbuster", "got", {});
 }
 
 function isClueGiver() {
@@ -888,6 +889,7 @@ async function submitTrade(genre, takeId) {
   const team = myTeam();
   if (!team || bb().stage !== "trade") return;
   await update(ref(db, path() + "/blockbuster"), { trade: { team, genre, takeId, at: serverTimestamp() } });
+  if (window.GNAchieve) window.GNAchieve.event("blockbuster", "trade", {});
 }
 
 async function sendReact(id) {
@@ -1100,10 +1102,24 @@ function paintTvRow(stage) {
   }).catch(() => {});
 }
 
+/* Achievements: winning a face-off and the final result. */
+function noteAch() {
+  const A = window.GNAchieve;
+  const b = bb();
+  if (!A || !uid || room.game !== "blockbuster") return;
+  const key = code + ":" + (b.start || 0) + ":" + (b.attempt || 0);
+  const face = b.face || {};
+  if (b.stage === "deal" && b.winner && face[b.winner] === uid) A.event("blockbuster", "duel", { key: key });
+  if (b.stage === "over" && (myTeam() || isHost())) {
+    A.event("blockbuster", "done", { key: key, host: isHost(), won: !!myTeam() && hasWon(b.collection || {}, myTeam()) });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const stage = (room.game === "blockbuster" ? (bb().stage || "lobby") : "lobby");
+  noteAch();
   if (els["room-code"]) els["room-code"].textContent = code;
   if (stage === "lobby") setHint("Pick Gold or Blue. The first phone in hosts.");
   else if (stage === "h2h") setHint("No sequels of a title already named.");

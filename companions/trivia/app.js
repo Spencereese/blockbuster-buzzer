@@ -3965,7 +3965,49 @@ function renderPlayer() {
   paintClock();
 }
 
+/* Achievements for this phone: right answers, streaks, wagers, the Ghost
+   final and winning. Keys keep a repaint or reload from counting twice. */
+function noteAch() {
+  const A = window.GNAchieve;
+  if (!A || !room || !code) return;
+  const t = trivia();
+  const stage = t.stage || "lobby";
+  const mine = !!(room.players && room.players[uid]);
+  if (!mine && role !== "host") return;
+  const base = code + ":" + (t.start || t.attempt || 0);
+  if (stage === "reveal" && t.mode !== "pursuit" && mine) {
+    const r = (t.results || {})[uid];
+    const k = base + ":" + (t.step || t.n || 0);
+    if (r && r.ok) A.event("trivia", "right", { key: k });
+    if (r && r.s >= 3) A.event("trivia", "streak", { key: k, n: r.s });
+    if (r && r.ok && t.final && r.w > 0) A.event("trivia", "bet", { key: k });
+    if (r && r.b) A.event("trivia", "survive", { key: k });
+  }
+  if (t.mode === "pursuit" && mine) {
+    const P = puState();
+    if (P.streak && P.streak.u === uid && P.streak.n >= 3) A.event("trivia", "streak", { key: base + ":pu:" + P.streak.n, n: P.streak.n });
+  }
+  if (stage === "over") {
+    const rows = playerRows(true);
+    let won = false;
+    let pie = false;
+    if (t.mode === "pursuit") {
+      const wteam = puState().wteam;
+      won = mine && (wteam ? unitOf(uid) === wteam : t.wwin === uid);
+      pie = won;
+    } else if (t.mode === "wedges") {
+      const w = wedgeWinner();
+      won = !!w && w.pid === uid;
+      pie = won;
+    } else if (mine && rows.length > 1 && rows[0].score > 0) {
+      won = rows.some((row) => row.pid === uid && row.score === rows[0].score);
+    }
+    A.event("trivia", "done", { key: base, host: role === "host", won: won, pie: pie });
+  }
+}
+
 function render() {
+  noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
   if (role === "host") renderHost();
