@@ -382,11 +382,12 @@ async function doMove(k, v) {
   const entry = { a: typeof w.a === "number" ? w.a : 0, k };
   if (typeof v === "string") entry.v = v.toUpperCase().replace(/[^A-Z '&!?.,-]/g, "").slice(0, 40);
   if (k === "spin" && spinArg && typeof spinArg.p === "number") entry.p = Math.max(1, Math.min(10, Math.round(spinArg.p)));
+  if (k === "spin" && spinArg && (spinArg.d === 1 || spinArg.d === -1)) entry.d = spinArg.d;
   if (k === "spin" && EMULATOR && typeof spinArg.w === "number") entry.w = spinArg.w;
   try {
     await set(ref(db, path() + "/wheel/in/" + uid), entry);
     const wedge = k === "spin" && typeof spinArg.w === "number" ? spinArg.w : forcedWedge();
-    await tickWheel({ wedge });
+    await tickWheel({ wedge, dir: spinArg && spinArg.d });
   } catch (e) {
     note = "That didn't go through. Try again.";
   }
@@ -469,6 +470,22 @@ function lettersHtml(set, kind) {
     `<button type="button" class="wl-key" data-${kind}="${ch}" ${rev.indexOf(ch) !== -1 ? "disabled" : ""}>${ch}</button>`).join("") + "</div>";
 }
 
+/* Large wheel peeking in from the right. The pointer sits on the visible
+   left edge (9 o'clock), so the disc is shown 90° behind the TV's top pointer. */
+const SIDE_OFFSET = 90;
+function sideWheelHtml(angle, extraClass) {
+  const disc = E.wheelSvg({ layer: "disc" });
+  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
+  const cls = "wl-sidewheel" + (extraClass ? " " + extraClass : "");
+  return `<div class="${cls}" id="wl-flick" role="slider" aria-label="Spin the wheel. Flick up or down.">
+    <div class="wl-sidewheel-clip">
+      <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${angle}">
+      <div class="wl-hub" aria-hidden="true"></div>
+    </div>
+    <div class="wl-side-tick" aria-hidden="true"></div>
+  </div>`;
+}
+
 function turnHtml() {
   const me = myTurn();
   const who = nameOf(E.current(S));
@@ -481,15 +498,8 @@ function turnHtml() {
     return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p><p class="fine t-left">${S.r >= S.n ? "Final scores coming up\u2026" : "Next round in a moment\u2026"}</p>`;
   }
   if (S.ph === "spun") {
-    const disc = E.wheelSvg({ layer: "disc" });
-    const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
-    return `<div class="wl-phone-wheel is-spin" id="wl-flick">
-      <div class="wl-wheel-stage">
-        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${E.spinAngle(S, serverNow())}">
-        <div class="wl-tick" aria-hidden="true"></div>
-        <div class="wl-hub" aria-hidden="true">SPIN</div>
-      </div>
-    </div><p class="bb-status">${me ? "Spinning\u2026" : esc(who) + " is spinning\u2026"}</p>`;
+    return sideWheelHtml(E.spinAngle(S, serverNow()), "is-spin") +
+      `<p class="bb-status">${me ? "Spinning\u2026" : esc(who) + " is spinning\u2026"}</p>`;
   }
   if (S.ph === "letter") {
     const wedge = E.WEDGES[S.w] || {};
@@ -513,16 +523,7 @@ function turnHtml() {
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
       <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>${waiting}`;
   }
-  const disc = E.wheelSvg({ layer: "disc" });
-  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
-  const bigWheel = noCons ? "" : `<p class="wl-flick-hint">Flick the wheel, or tap Spin</p>
-    <div class="wl-phone-wheel" id="wl-flick" role="button" aria-label="Spin the wheel">
-      <div class="wl-wheel-stage">
-        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${S.rot || 0}">
-        <div class="wl-tick" aria-hidden="true"></div>
-        <div class="wl-hub" aria-hidden="true">SPIN</div>
-      </div>
-    </div>`;
+  const bigWheel = noCons ? "" : `<p class="wl-flick-hint">Flick the wheel up or down, or tap Spin</p>${sideWheelHtml(S.rot || 0, "")}`;
   return `<p class="wl-yourturn">Your turn!</p>${tip}${bigWheel}
     <div class="wl-acts">
       <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
@@ -662,18 +663,56 @@ function render() {
   }
   show(els.remote, !!remote);
   sizePhoneBoard();
+  document.body.classList.toggle("wl-has-side", !!$("wl-flick"));
   spinLoop();
   bindFlick();
 }
 
 /* The phone's wheel follows the same CSS ease as the TV. */
 let spinArmed = "";
+function sideDisc() {
+  const box = $("wl-flick");
+  return !!(box && box.classList.contains("wl-sidewheel"));
+}
 function setDiscAngle(el, angle) {
   if (!el) return;
-  const t = "rotate(" + angle.toFixed(2) + "deg)";
+  const shown = (el.id === "ph-disc" && sideDisc()) ? angle - SIDE_OFFSET : angle;
+  const t = "rotate(" + shown.toFixed(2) + "deg)";
   el.style.webkitTransform = t;
   el.style.transform = t;
   el.setAttribute("data-angle", angle.toFixed(2));
+}
+function pegOf(ang) {
+  const a = ((-ang % 360) + 360) % 360;
+  return Math.floor((a + E.STEP / 2) / E.STEP) % E.WEDGES.length;
+}
+let lastPeg = null;
+let pegRaf = 0;
+function tickPeg(ang) {
+  const peg = pegOf(ang);
+  if (lastPeg === null) { lastPeg = peg; return; }
+  if (peg === lastPeg) return;
+  lastPeg = peg;
+  if (window.GnSound) {
+    try { window.GnSound.unlock(); window.GnSound.play("tick"); } catch (e) {}
+  }
+  if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+}
+function armPegTicks() {
+  if (pegRaf) return;
+  const step = () => {
+    pegRaf = 0;
+    const el = $("ph-disc");
+    if (!el || !S) { lastPeg = null; return; }
+    const ang = S.ph === "spun" ? E.spinAngle(S, serverNow()) : (parseFloat(el.getAttribute("data-angle") || "0") || 0);
+    tickPeg(ang);
+    if (S.ph === "spun" && S.at && serverNow() < S.at + 40) {
+      pegRaf = requestAnimationFrame(step);
+    } else if (S.ph !== "spun") {
+      lastPeg = null;
+    }
+  };
+  pegRaf = requestAnimationFrame(step);
 }
 function spinLoop() {
   const el = $("ph-disc") || $("ph-rot");
@@ -701,56 +740,68 @@ function spinLoop() {
   el.style.webkitTransition = "-webkit-transform " + left + "ms " + ease;
   el.style.transition = "transform " + left + "ms " + ease;
   setDiscAngle(el, to);
+  armPegTicks();
 }
 
+function eventY(ev) {
+  if (ev.clientY != null) return ev.clientY;
+  if (ev.touches && ev.touches[0]) return ev.touches[0].clientY;
+  if (ev.changedTouches && ev.changedTouches[0]) return ev.changedTouches[0].clientY;
+  return 0;
+}
 function bindFlick() {
   const box = $("wl-flick");
   const disc = $("ph-disc");
   if (!box || !disc || !S || S.ph !== "turn" || !myTurn()) return;
   if (box.dataset.bound) return;
   box.dataset.bound = "1";
-  let down = false, lastA = 0, lastT = 0, vel = 0, cur = S.rot || 0, moved = 0;
-  const angleAt = (ev) => {
-    const r = box.getBoundingClientRect();
-    const x = (ev.clientX != null ? ev.clientX : (ev.touches && ev.touches[0].clientX)) - (r.left + r.width / 2);
-    const y = (ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0].clientY)) - (r.top + r.height / 2);
-    return Math.atan2(y, x) * 180 / Math.PI;
-  };
+  let down = false, lastY = 0, lastT = 0, vel = 0, cur = S.rot || 0, moved = 0, startY = 0;
+  const radius = () => Math.max(120, (disc.getBoundingClientRect().width || 400) / 2);
   const start = (ev) => {
     if (!myTurn() || S.ph !== "turn") return;
     down = true; moved = 0; vel = 0;
-    lastA = angleAt(ev); lastT = performance.now();
+    lastY = startY = eventY(ev);
+    lastT = performance.now();
     cur = parseFloat(disc.getAttribute("data-angle") || "0") || 0;
+    lastPeg = pegOf(cur);
     box.classList.add("is-drag");
+    document.documentElement.classList.add("wl-dragging");
     disc.style.transition = "none";
     disc.style.webkitTransition = "none";
+    if (window.GnSound) { try { window.GnSound.unlock(); } catch (e) {} }
+    if (box.setPointerCapture && ev.pointerId != null) {
+      try { box.setPointerCapture(ev.pointerId); } catch (e) {}
+    }
     ev.preventDefault();
   };
   const move = (ev) => {
     if (!down) return;
-    const a = angleAt(ev);
+    const y = eventY(ev);
     const now = performance.now();
-    let d = a - lastA;
-    if (d > 180) d -= 360;
-    if (d < -180) d += 360;
+    const dy = y - lastY;
+    /* Finger up on the left rim is clockwise (positive CSS rotate). */
+    const d = -(dy / radius()) * (180 / Math.PI);
     cur += d;
     moved += Math.abs(d);
     const dt = Math.max(8, now - lastT);
     vel = d / dt;
-    lastA = a; lastT = now;
+    lastY = y; lastT = now;
     setDiscAngle(disc, cur);
+    tickPeg(cur);
     ev.preventDefault();
   };
   const end = (ev) => {
     if (!down) return;
     down = false;
     box.classList.remove("is-drag");
+    document.documentElement.classList.remove("wl-dragging");
     const speed = Math.abs(vel);
-    /* A tap on the wheel (or the hub that says SPIN) starts a spin too.
-       Flick speed only changes how hard it spins. */
-    const power = (moved < 8 && speed < 0.05) ? 5 : E.clamp(Math.round(1 + Math.min(speed * 40, 9)), 1, 10);
-    if (navigator.vibrate) { try { navigator.vibrate(20 + power * 4); } catch (e) {} }
-    doMove("spin", { p: power, w: forcedWedge() });
+    /* Weak flicks still count; speed only changes how hard it spins.
+       A short tap uses a medium default. Flicking the left rim up is clockwise. */
+    const power = (moved < 4 && speed < 0.04) ? 5 : E.clamp(Math.round(1 + Math.min(speed * 48, 9)), 1, 10);
+    const dir = vel === 0 ? 1 : (vel > 0 ? 1 : -1);
+    if (navigator.vibrate) { try { navigator.vibrate(16 + power * 3); } catch (e) {} }
+    doMove("spin", { p: power, d: dir, w: forcedWedge() });
     if (ev) ev.preventDefault();
   };
   box.addEventListener("pointerdown", start);
@@ -760,6 +811,7 @@ function bindFlick() {
   box.addEventListener("touchstart", start, { passive: false });
   box.addEventListener("touchmove", move, { passive: false });
   box.addEventListener("touchend", end);
+  box.addEventListener("touchcancel", end);
 }
 
 function bindView() {

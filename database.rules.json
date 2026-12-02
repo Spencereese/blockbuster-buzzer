@@ -1314,6 +1314,9 @@
               "w": {
                 ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 23"
               },
+              "d": {
+                ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === -1)"
+              },
               "$other": {
                 ".validate": false
               }
