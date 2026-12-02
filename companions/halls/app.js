@@ -1812,8 +1812,9 @@ function bind() {
   els["dex-toggle"].addEventListener("click", () => {
     dexOpen = !dexOpen;
     els.dex.hidden = !dexOpen;
+    document.body.classList.toggle("has-journal", dexOpen);
     setText(els["dex-toggle"], dexOpen ? "Hide journal" : "Field Journal");
-    if (dexOpen) { paintDex(); els.dex.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    if (dexOpen) paintDex();
   });
   els["sound-toggle"].addEventListener("click", () => {
     soundOn = !soundOn;

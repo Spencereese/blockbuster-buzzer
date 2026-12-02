@@ -124,7 +124,7 @@
     var oldId = c.id;
     c.id = nxt;
     recalc(c);
-    if (c.hp > 0) c.hp = c.mx;
+    /* recalc already adds the new max; don't also refill, or long Wild runs swing too easy. */
     if (lines) lines.push({ t: "rise", u: owner, id: c.id, from: oldId, txt: owner + "'s " + was + " RISES into " + label(c) + "!" });
     return true;
   }

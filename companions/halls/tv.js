@@ -1036,7 +1036,7 @@
       '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '</span><span class="tv-wchip">' + ico("clock") + mins + 'm</span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + "</span>" + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + "</span>" : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + "</span></p></div>" +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The keeper", rc.say, true) : "");
     var an = albumNew(), acount = albumCount();
-    html += '<p class="tv-album-new"><b>Album</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
+    html += '<p class="tv-album-new"><b>Journal</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
       (an.length ? " · <b>+" + esc(an.length) + " new</b>" : "") + (won && S.crown ? " · " + ico("crown") + "<b>Crown!</b>" : "") + "</p>";
     if (rc.awards && rc.awards.length) {
       html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
@@ -1285,7 +1285,7 @@
     var rises = 0, swaps = 0;
     (c.lines || []).forEach(function (l) { if (l.t === "rise") rises++; else if (l.t === "swap") swaps++; });
     if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); J.slam("RISE!", "rise"); }
-    else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); }
+    else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); J.slam("SWAP!", "swap"); }
     if (kos) J.rise(window.innerWidth * 0.4, window.innerHeight * 0.85, 15);
     if (c.team && c.team.ok) {
       var tk = c.team.k;
