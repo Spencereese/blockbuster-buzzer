@@ -1290,8 +1290,8 @@ body.hub .account { margin-right: -6px; }
 }
 .helper-chip:active { transform: scale(0.97); }
 
-.foot-links { display: flex; justify-content: center; }
-.foot-links .text-link { margin: 0 12px; }
+.foot-links { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+.foot-links .text-link { margin: 0 10px; }
 .hub-foot button.text-link {
   background: none;
   border: 0;
