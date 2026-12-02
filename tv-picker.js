@@ -152,6 +152,8 @@
     for (i = 0; i < games.length; i++) if (fits(games[i])) n++;
     els.count.textContent = filtered() ? n + " of " + games.length + " fit \u00B7 Back clears" : "";
     if (zone - 2 >= rows.length) zone = rows.length + 1;
+    /* Filters reorder All games: stay on the same game, not the same slot. */
+    if (zone >= 2 && current) { var at = indexOf(rows[zone - 2].ids, current); if (at !== -1) col = at; }
     place();
     showHero(current, true);
   }
