@@ -835,7 +835,8 @@
       screen("tv-lobby");
       setText(els["tv-code-big"], code);
       var url = joinUrl(code);
-      setText(els["tv-link"], url.replace(/^https?:\/\//, ""));
+      var site = baseDir().replace(/^https?:\/\//, "").replace(/\/$/, "");
+      setText(els["tv-link"], "Scan or go to " + site + " and enter the code");
       drawQr(url);
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
