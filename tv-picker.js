@@ -285,6 +285,8 @@
   /* Back clears the filters. With none set this is the top menu, so the
      key is left alone: the TV browser or the Fire TV app handles it (exit). */
   function back(ev) {
+    /* Up in the pills or the hero: Back drops to the games first. */
+    if (!filtered() && zone < 2 && rows.length) { zone = 2; col = 0; place(); return true; }
     if (!filtered()) return false;
     filter.players = 0;
     filter.time = 0;

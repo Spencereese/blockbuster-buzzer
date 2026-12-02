@@ -189,7 +189,7 @@
       going = "";
       db.ref("rooms/" + code + "/go").remove().catch(function () {});
       if (!t || t.tvId !== uid || expired(t) || (t.life && t.life.closed)) return;
-      asked("");
+      asked(""); closeEnter();
       if (t.game === "lobby") { watch(next); return; }
       if (START[t.game]) go(START[t.game], next);
     }, function () { going = ""; });
