@@ -1367,8 +1367,8 @@
       }
       var info = creature(c.id);
       var moves = W.knownMoves ? W.knownMoves(c) : (info && info.move ? [{ lv: 1, name: info.move.name, kind: info.move.kind }] : []);
-      var mi = inp && typeof inp.m === "number" ? inp.m : (moves.length ? moves.length - 1 : 0);
-      if (mi < 0 || mi >= moves.length) mi = moves.length ? moves.length - 1 : 0;
+      var mi = inp && typeof inp.m === "number" ? inp.m : 0;
+      if (mi < 0 || mi >= moves.length) mi = 0;
       if (act === "sig" && (c.cd > 0 || (c.fx && c.fx.hush > 0))) act = "strike";
       if (act === "bloom" && (!c.bl || c.bu || (c.fx && c.fx.hush > 0))) act = "strike";
       acts.push({ uid: uid, p: p, act: act, c: c, s: s, info: info, item: item, role: W.role ? W.role(c.id).id : "", mv: moves[mi] || null, mi: mi });
