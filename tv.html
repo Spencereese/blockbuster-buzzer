@@ -34,7 +34,6 @@
 
   <section class="tv-panel" id="tv-entry" hidden>
     <h1 class="tv-title">TV Trivia</h1>
-    <p class="tv-lede">Start a new room, or type a room code to go back to it.</p>
     <form id="tv-form" class="tv-form" autocomplete="off">
       <input id="tv-code" class="tv-input tv-focus" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" aria-label="Room code">
       <button type="submit" class="tv-btn tv-focus" id="tv-go">Show room</button>
@@ -48,10 +47,8 @@
 
   <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
     <div class="tv-lobby-copy">
-      <p class="tv-kicker">Room code</p>
       <p class="tv-code" id="tv-code-big"></p>
-      <p class="tv-steps">Scan to join, or tap <b>Join</b> in <b>Game Night</b> and type the code. Already hosting on a phone? Tap <b>Show on TV</b> there.</p>
-      <p class="tv-link" id="tv-link"></p>
+      <p class="tv-steps" id="tv-link"></p>
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
       <ul class="tv-chips" id="tv-chips"></ul>
       <p class="tv-pack" id="tv-pack"></p>
@@ -72,7 +69,6 @@
     </div>
     <div class="tv-qr-box">
       <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
-      <p class="tv-qr-cap">Scan with your phone camera</p>
     </div>
   </section>
 
