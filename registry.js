@@ -762,7 +762,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";
