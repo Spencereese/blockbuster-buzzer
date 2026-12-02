@@ -1870,13 +1870,17 @@
     buildMenu();
     var first = normalizeCode(param("room") || param("code"));
     var wantMenu = param("menu") === "1";
-    message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : "Pick a game"));
+    /* ?pick=<game>: opened by tv-picker.html. Open a fresh room for that game. */
+    var pick = param("pick");
+    if (pick !== "trivia" && pick !== "blockbuster" && pick !== "take5tv" && pick !== "words") pick = "";
+    message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : (pick ? "Opening a room…" : "Pick a game")));
     var started = false;
     auth.onAuthStateChanged(function (user) {
       if (!user || started) return;
       started = true;
       uid = user.uid;
       if (first.length === 4) watch(first);
+      else if (pick) startPickedGame(pick);
       else if (NOINPUT && !wantMenu) openRoom();
       else showMenu();
     });
