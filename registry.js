@@ -10,7 +10,7 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", or "wheel" (otherwise the card shows mark text).
+      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", "wheel", or "gauge" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
@@ -37,7 +37,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.40.0",
+  version: "2.43.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -409,6 +409,57 @@ window.HUB = {
       }
     },
     {
+      id: "close",
+      title: "Close Enough",
+      blurb: "Guess the weird number. Closest without going over wins.",
+      href: "companions/close/index.html",
+      mark: "#?",
+      icon: "gauge",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#0e2233",
+        bgGlow: "#1f6f78",
+        bgDeep: "#07131d",
+        surface: "#14324a",
+        surface2: "#0f2638",
+        ink: "#f6f1e7",
+        inkDim: "#b9cfd4",
+        accent: "#ff9f1c",
+        accentHi: "#ffc46b",
+        accentInk: "#0e2233",
+        line: "rgba(255, 159, 28, 0.55)",
+        danger: "#ef476f",
+        dangerHi: "#ff9fb2",
+        bar: "rgba(7, 19, 29, 0.94)",
+        barInk: "#ff9f1c",
+        glow: "rgba(255, 159, 28, 0.35)",
+        markFrom: "#2ec4b6",
+        markTo: "#1f6f78",
+        markInk: "#ffe3b0",
+        title: "#ffe3b0",
+        focus: "#ffc46b",
+        hot: "#ffc46b",
+        overBg: "#5a1830",
+        overInk: "#f6f1e7",
+        bannerBg: "rgba(14, 34, 51, 0.92)",
+        themeColor: "#0e2233",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #c2410c 0%, #1f6f78 55%, #0e2233 100%)"
+      },
+      rules: {
+        summary: [
+          "The TV asks a weird number question. Everyone types a hidden guess on their phone before the timer runs out.",
+          "Closest without going over wins 500. Dead on adds a 500 bonus. With 3 or more players, the runner-up gets 200. If everyone goes over, the lowest guess gets 200.",
+          "Range Bet: set a low and a high. The tightest range that holds the answer wins 600, other ranges that hold it get 250, and a pinpoint (low = high = answer) gets 1,000.",
+          "Higher or Lower: four quick calls against the TV's number. Right picks score 100, 200, 300, 400 as your streak grows. A miss resets it.",
+          "Fake-tip card: once per game, send another player a bad hint. It looks just like the real insider tips the game hands out.",
+          "The Showcase: the top two guess three numbers. Closest total without going over wins 1,500 (plus 1,000 if within 10%). Everyone else backs a finalist for 300.",
+          "Your Family pack: one player answers a question about themselves, everyone else guesses, and they score 100 for each guess that goes over."
+        ]
+      }
+    },
+    {
       id: "spontuneous",
       title: "Spontuneous",
       blurb: "Buzzer, timer, and scores.",
@@ -695,7 +746,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "buzzer", "spontuneous"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

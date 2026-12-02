@@ -1135,6 +1135,16 @@ body.tv {
   -webkit-animation: tv-art-bob 1.6s ease-in-out infinite;
   animation: tv-art-bob 1.6s ease-in-out infinite;
 }
+/* More than six games: four cards a row, a little shorter. */
+.tv-menu-grid.is-many .tv-menu-tile { width: 22.4%; margin-bottom: 1.1rem; }
+.tv-menu-grid.is-many .tv-menu-art { height: 8rem; }
+.tv-menu-grid.is-many .tv-menu-name { font-size: 1.6rem; white-space: nowrap; }
+.tv-menu-grid.is-many .tv-menu-tag { font-size: 1.2rem; }
+@media (max-width: 1400px) {
+  .tv-menu-grid.is-many .tv-menu-art { height: 6.4rem; }
+  .tv-menu-grid.is-many .tv-menu-name { font-size: 1.35rem; }
+  .tv-menu-grid.is-many .tv-menu-tag { font-size: 1.1rem; }
+}
 @media (max-width: 1400px) {
   .tv-menu-title { font-size: 3.2rem; }
   .tv-menu-sub { margin-bottom: 1rem; font-size: 1.35rem; }
