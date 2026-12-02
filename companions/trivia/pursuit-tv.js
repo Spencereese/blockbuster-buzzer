@@ -400,7 +400,7 @@
     lastCtx = ctx;
     if (stage === "proll") {
       title = who + "'s turn";
-      sub = full ? "Every wedge! Now an exact roll into the hub." : "Roll on your phone";
+      sub = full ? "Every wedge! Now an exact roll into the hub." : "";
       if (last && last.again) sub = "Roll-again space! " + sub;
       if (last && typeof last.ok === "boolean" && trivia.q) {
         card = true;
@@ -431,12 +431,12 @@
       die = typeof P.die === "number" ? P.die : null;
       var labels = [];
       for (var i = 0; i < 3; i++) if (P.opts && P.opts[i]) labels.push(optLabel(board, P.opts[i], have));
-      sub = labels.length ? "Choose on your phone: " + labels.join(", ") : "Choosing where to land";
+      sub = labels.length ? labels.join(", ") : "Choosing where to land";
     } else if (stage === "pcard") {
       title = P.fin ? "Final question for " + who + "!" : who + "'s question";
       var lockedIn = false;
       for (var lk in (trivia.locked || {})) if ((trivia.who || {})[lk]) lockedIn = true;
-      sub = trivia.paused ? "Paused" : lockedIn ? "Locked in!" : trivia.open ? who + " is answering on their phone" : "Time's up";
+      sub = trivia.paused ? "Paused" : lockedIn ? "Locked in!" : trivia.open ? who + " is answering" : "Time's up";
       card = true;
       choices = trivia.choices || null;
       var sp = board.spaces[P.sp];

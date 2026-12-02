@@ -183,6 +183,7 @@
   var tickBusy = false;
   function tickWheel() {
     if (!roomRef || tickBusy || !room) return;
+    if (window.GnLife && window.GnLife.frozen()) return;
     tickBusy = true;
     var now = serverNow();
     roomRef.child("wheel").transaction(function (cur) {
@@ -556,17 +557,22 @@
       if (error || !committed) { createRoom(tries + 1); return; }
       creating = false;
       saveRoom(next);
+      var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
+      if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "wheel" }).catch(function () {});
       watch(next);
     }, false);
   }
 
+  /* Picking Wheel from the TV menu always opens a fresh lobby. Only a
+     no-input shell (Cast, AirPlay, Fire TV) reloading mid-game picks its
+     last room back up, and never one that ended. */
   function openRoom() {
-    var last = savedRoom();
+    var last = VIA ? savedRoom() : "";
     if (last.length !== 4) { createRoom(0); return; }
     message("Opening a room\u2026");
     db.ref("rooms/" + last).once("value", function (snap) {
       var data = snap.val();
-      if (data && data.tvId === uid && data.game === "wheel" && !expired(data)) watch(last);
+      if (data && data.tvId === uid && data.game === "wheel" && !expired(data) && !(data.life && data.life.closed) && !(data.wheel && data.wheel.stage === "over")) watch(last);
       else createRoom(0);
     }, function () { createRoom(0); });
   }
@@ -578,7 +584,36 @@
     location.replace("../../tv.html?" + q.join("&"));
   }
 
+  function stageNow() { return wheelNode().stage || "lobby"; }
+  function lifeCtx() {
+    var st = stageNow();
+    return {
+      side: "tv", code: code, uid: uid, game: "wheel", stage: st,
+      inGame: st === "play", over: st === "over", isHost: false, now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  /* Ends this room (unless it already ended) and goes to the TV menu once
+     the write is through, so phones see it before the page changes. */
+  var leaving = false;
+  function leaveRoom(why) {
+    if (leaving) return;
+    leaving = true;
+    var from = code;
+    var ref = roomRef;
+    var done = false;
+    var go = function () { if (done) return; done = true; if (from && window.GnLife) window.GnLife.tvLeft(from); leaveNow(); };
+    if (ref && room && !(room.life && room.life.closed)) {
+      ref.child("life").update({ closed: serverNow(), why: why || (stageNow() === "over" ? "done" : "menu"), pause: null }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
+  }
   function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+  function leaveNow() {
     if (roomRef) roomRef.off();
     roomRef = null;
     room = null;
@@ -617,7 +652,13 @@
       clearTimeout(deadTimer);
       if (followGo(data)) return;
       room = data;
+      if (data.life && data.life.closed) {
+        if (VIA === "cast" || VIA === "airplay") { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
+        leaveRoom("");
+        return;
+      }
       render();
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
@@ -662,7 +703,7 @@
       var target = snap.val();
       going = "";
       if (from !== code) return;
-      var ok = target && target.tvId === uid && !expired(target) && (target.game === "wheel" || ROOT_GAMES[target.game]);
+      var ok = target && target.tvId === uid && !expired(target) && !(target.life && target.life.closed) && (target.game === "wheel" || ROOT_GAMES[target.game]);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
       if (target.game !== "wheel") { toRootTv(next); return; }

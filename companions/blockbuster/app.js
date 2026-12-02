@@ -194,6 +194,27 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js). The host's own pause freezes the clock. */
+let lifeOwnPause = false;
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = bb().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "blockbuster", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "blockbuster",
+    write: (patch) => update(ref(db, path()), patch),
+    hostPause: () => {
+      const s = bb();
+      if (!s.paused && s.timer && s.timer.status === "run") { lifeOwnPause = true; pauseToggle().catch(() => {}); }
+    },
+    shift: (lp) => {
+      if (lifeOwnPause && bb().paused) { lifeOwnPause = false; pauseToggle().catch(() => {}); return {}; }
+      lifeOwnPause = false;
+      return window.GnLife._shiftPatch(lp);
+    }
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -212,6 +233,7 @@ function watchRoom() {
     watchSecret();
     if (isHost()) pumpEngine();
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -295,10 +317,17 @@ function nextFace() {
 
 function clearExpire() { if (expireTimer) { window.clearTimeout(expireTimer); expireTimer = 0; } }
 
+let expireAt = 0;
 function armExpire(endsAt, fn) {
   clearExpire();
+  expireAt = endsAt;
   const wait = Math.max(50, endsAt - serverNow());
-  expireTimer = window.setTimeout(() => { expireTimer = 0; fn(); }, wait + 40);
+  expireTimer = window.setTimeout(() => {
+    expireTimer = 0;
+    /* Paused (gn-life.js): skip; the next update re-arms at the moved time. */
+    if (window.GnLife && window.GnLife.frozen()) { expireAt = 0; return; }
+    fn();
+  }, wait + 40);
 }
 
 async function writeTimer(ms) {
@@ -728,10 +757,10 @@ async function pumpEngine() {
       } else if (state.stage === "trade" && state.trade && state.trade.team) {
         await applyTrade(state.trade.team, state.trade.genre, state.trade.takeId);
       }
-      if (state.stage === "h2h" && state.timer && state.timer.status === "run" && state.timer.endsAt && !expireTimer) {
+      if (state.stage === "h2h" && state.timer && state.timer.status === "run" && state.timer.endsAt && (!expireTimer || expireAt !== state.timer.endsAt)) {
         armExpire(state.timer.endsAt, () => expireH2H());
       }
-      if (state.stage === "movie" && state.timer && state.timer.status === "run" && state.timer.endsAt && !expireTimer) {
+      if (state.stage === "movie" && state.timer && state.timer.status === "run" && state.timer.endsAt && (!expireTimer || expireAt !== state.timer.endsAt)) {
         armExpire(state.timer.endsAt, () => expireMovie());
       }
     } while (pumpEngine.again);

@@ -1322,6 +1322,60 @@
           "$other": {
             ".validate": false
           }
+        },
+        "life": {
+          ".validate": "newData.hasChildren() || !newData.exists()",
+          "closed": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 120000 && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)"
+          },
+          "why": {
+            ".validate": "newData.isString() && newData.val().matches(/^(quit|done|menu)$/) && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)"
+          },
+          "next": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{4}$/) && newData.val() !== $code && newData.parent().parent().child('tvId').val() === auth.uid && newData.parent().parent().parent().child(newData.val()).child('tvId').val() === auth.uid"
+          },
+          "nextGame": {
+            ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|words|wheel|halls)$/) && newData.parent().parent().child('tvId').val() === auth.uid"
+          },
+          "pause": {
+            ".validate": "newData.hasChildren(['at', 'by']) && auth != null",
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 120000"
+            },
+            "by": {
+              ".validate": "newData.isString() && (newData.val() === auth.uid || (newData.val() === 'tv' && newData.parent().parent().parent().child('tvId').val() === auth.uid))"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "lastPause": {
+            ".validate": "newData.hasChildren(['id', 'at', 'ms', 'end']) && auth != null",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "ms": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 43200000"
+            },
+            "end": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 120000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "shift": {
+            ".validate": "newData.isString() && newData.val().length <= 16 && newData.parent().parent().child('hostId').val() === auth.uid"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },

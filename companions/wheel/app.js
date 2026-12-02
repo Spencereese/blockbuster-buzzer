@@ -168,6 +168,17 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = wn().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "wheel", stage: st, inGame: st === "play", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "wheel",
+    write: (patch) => update(ref(db, path()), patch)
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -183,6 +194,7 @@ function watchRoom() {
     pump();
     noteDone();
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -224,6 +236,7 @@ async function commit(next, extra) {
 
 async function tickWheel(opts) {
   if (!code || !room) return false;
+  if (window.GnLife && window.GnLife.frozen()) return false;
   const order = joinOrder();
   const now = serverNow();
   const avoid = recentPuzzles();

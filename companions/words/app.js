@@ -175,6 +175,17 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = wd().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "words", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "words",
+    write: (patch) => update(ref(db, path()), patch)
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -184,6 +195,7 @@ function watchRoom() {
     watchKey();
     if (isHost()) pumpEngine();
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -218,6 +230,7 @@ function armExpire(endsAt) {
   expireTimer = window.setTimeout(() => {
     expireTimer = 0;
     const w = wd();
+    if (window.GnLife && window.GnLife.frozen()) { expireFor = 0; return; }
     if (isHost() && (w.stage === "clue" || w.stage === "guess") && w.tend === endsAt) {
       update(ref(db, path() + "/words"), endTurnPatch(w, "time")).catch((e) => console.warn(e));
     }
