@@ -10,11 +10,11 @@
 <link rel="preload" href="fonts/outfit-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tv-picker.css">
 </head>
-<!-- Preview of a TV game picker. Not linked from anywhere: open it by URL.
-     ES5, no CSS grid/clamp, remote-only navigation (arrows, OK, Back).
+<!-- The TV game menu. tv.html with no room redirects here. ES5, no CSS grid/clamp, remote-only navigation (arrows, OK, Back).
      Reads the game list from registry.js; art lives in picker-art/ (made by
      tools/picker-art). OK on a game starts it through the same TV start path
-     as tv.html. Add ?demo=1 to preview with sample recent and favorite games. -->
+     as the old menu did (tv.html?pick=<game>, or the game's own TV page). Keeps
+     ?emu=1 and ?via=. Add ?demo=1 to preview with sample recent and favorites. -->
 <body class="pk">
 <div class="pk-back" aria-hidden="true"><img class="pk-bg" id="pk-bg-a" alt=""><img class="pk-bg" id="pk-bg-b" alt=""></div>
 <header class="pk-top">
@@ -23,6 +23,7 @@
     <span class="pk-count" id="pk-count" aria-live="polite"></span>
     <button type="button" class="pk-f pk-pill" id="pk-pl" data-key="pl"></button>
     <button type="button" class="pk-f pk-pill" id="pk-tm" data-key="tm"></button>
+    <button type="button" class="pk-f pk-pill" id="pk-snd" data-key="snd"></button>
   </div>
 </header>
 <section class="pk-hero" id="pk-hero" aria-live="polite">
@@ -38,7 +39,9 @@
 <div class="pk-rows" id="pk-rows"><div class="pk-rows-in" id="pk-rows-in"></div></div>
 <div class="pk-go" id="pk-go" hidden><p id="pk-go-text">Opening a room…</p></div>
 <noscript><p style="padding:5vw">Game Night needs JavaScript.</p></noscript>
+<script src="gn-bridge.js"></script>
 <script src="gn-wake.js"></script>
+<script src="gn-sound.js"></script>
 <script src="registry.js"></script>
 <script src="tv-picker.js"></script>
 </body>

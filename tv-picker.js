@@ -109,7 +109,7 @@
   /* ---------- rows + focus model ---------- */
   var els = {};
   var rows = [];          /* [{ key, title, ids }] */
-  var zone = 2, col = 0;  /* zone 0 = filters, 1 = hero favorite, 2+ = rows */
+  var zone = 2, col = 0;  /* zone 0 = top pills (players, time, sound), 1 = hero favorite, 2+ = rows */
   var cols = {};          /* remembered column per row key */
   var current = games.length ? games[0].id : "";
   var STEP = 18.4;        /* card width + margin, in vw */
@@ -148,6 +148,7 @@
     els.tm.innerHTML = "Time <b>" + (filter.time ? filter.time + " min" : "Any") + "</b>";
     els.pl.className = "pk-f pk-pill" + (filter.players ? " is-set" : "");
     els.tm.className = "pk-f pk-pill" + (filter.time ? " is-set" : "");
+    paintSound();
     var n = 0;
     for (i = 0; i < games.length; i++) if (fits(games[i])) n++;
     els.count.textContent = filtered() ? n + " of " + games.length + " fit \u00B7 Back clears" : "";
@@ -169,7 +170,7 @@
       list[i].className = "pk-row" + (i === zone - 2 ? " is-cur" : (i < zone - 2 ? " is-above" : ""));
     }
     var el;
-    if (zone === 0) el = col ? els.tm : els.pl;
+    if (zone === 0) el = col === 2 ? els.snd : (col ? els.tm : els.pl);
     else if (zone === 1) el = els.fav;
     else {
       var row = rows[zone - 2];
@@ -193,8 +194,8 @@
 
   function move(dir) {
     if (zone === 0) {
-      if (dir === "left") col = 0;
-      else if (dir === "right") col = 1;
+      if (dir === "left") col = Math.max(0, col - 1);
+      else if (dir === "right") col = Math.min(2, col + 1);
       else if (dir === "down") { zone = 1; col = 0; }
     } else if (zone === 1) {
       if (dir === "up") { zone = 0; col = 0; }
@@ -255,6 +256,7 @@
   /* ---------- actions ---------- */
   function activate() {
     if (zone === 0) {
+      if (col === 2) { if (window.GnSound) window.GnSound.toggle(); paintSound(); return; }
       if (col === 0) filter.players = cycle(PLAYERS, filter.players);
       else filter.time = cycle(TIMES, filter.time);
       render();
@@ -277,23 +279,34 @@
     place();
   }
   function rowKeys() { var o = [], i; for (i = 0; i < rows.length; i++) o.push(rows[i].key); return o; }
-  function back() {
-    if (filtered()) {
-      filter.players = 0;
-      filter.time = 0;
-      render();
-      return;
-    }
-    location.href = "tv.html?menu=1" + extraQuery();
+  /* Back clears the filters. With none set this is the top menu, so the
+     key is left alone: the TV browser or the Fire TV app handles it (exit). */
+  function back(ev) {
+    if (!filtered()) return false;
+    filter.players = 0;
+    filter.time = 0;
+    render();
+    return true;
+  }
+  function paintSound() {
+    var off = !!(window.GnSound && window.GnSound.muted());
+    els.snd.innerHTML = "Sound <b>" + (off ? "Off" : "On") + "</b>";
+    els.snd.setAttribute("aria-pressed", off ? "true" : "false");
+  }
+  /* Same as tv.js: ?emu=1 sticks for the tab, ?via= names the shell. */
+  function emuOn() {
+    try {
+      if (param("emu") === "1") window.sessionStorage.setItem("gn-emu", "1");
+      return window.sessionStorage.getItem("gn-emu") === "1";
+    } catch (e) { return param("emu") === "1"; }
   }
   function extraQuery() {
     var q = "";
-    if (param("emu") === "1") q += "&emu=1";
-    var via = param("via");
-    if (via) q += "&via=" + encodeURIComponent(via);
+    if (emuOn()) q += "&emu=1";
+    var via = param("via").toLowerCase();
+    if (via === "cast" || via === "airplay" || via === "firetv" || via === "browser") q += "&via=" + via;
     return q;
   }
-
 
   var fsTried = false;
   function tryFullscreen() {
@@ -315,7 +328,7 @@
     else if (k === "ArrowUp" || kc === 38) move("up");
     else if (k === "ArrowDown" || kc === 40) move("down");
     else if (k === "Enter" || kc === 13) activate();
-    else if (k === "Escape" || k === "Backspace" || k === "GoBack" || kc === 27 || kc === 8 || kc === 10009 || kc === 461 || kc === 4) back();
+    else if (k === "Escape" || k === "Backspace" || k === "GoBack" || kc === 27 || kc === 8 || kc === 10009 || kc === 461 || kc === 4) used = back();
     else if (k === "f" || k === "F" || k === "h" || k === "H" || kc === 405 || kc === 406) favorite();
     else used = false;
     if (used) ev.preventDefault();
@@ -324,6 +337,7 @@
   function zoneOf(el) {
     if (el === els.pl) return [0, 0];
     if (el === els.tm) return [0, 1];
+    if (el === els.snd) return [0, 2];
     if (el === els.fav) return [1, 0];
     var sec = el.parentNode && el.parentNode.parentNode;
     if (sec && sec.getAttribute && sec.getAttribute("data-row") !== null) return [2 + parseInt(sec.getAttribute("data-row"), 10), parseInt(el.getAttribute("data-col"), 10)];
@@ -352,7 +366,7 @@
     els.go.hidden = false;
     var q = extraQuery().replace(/^&/, "");
     var url = START[id] === "hub" ? "tv.html?pick=" + id + (q ? "&" + q : "") : START[id] + (q ? "?" + q : "");
-    window.setTimeout(function () { location.assign(url); }, 180);
+    window.setTimeout(function () { location.replace(url); }, 180);
   }
   window.addEventListener("pageshow", function (ev) {
     if (!ev.persisted) return;
@@ -361,13 +375,15 @@
 
   /* ---------- boot ---------- */
   function boot() {
-    var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", count: "pk-count", hero: "pk-hero",
+    var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", count: "pk-count", hero: "pk-hero",
       title: "pk-title", meta: "pk-meta", blurb: "pk-blurb", note: "pk-note", fav: "pk-fav", bgA: "pk-bg-a", bgB: "pk-bg-b",
       go: "pk-go", goText: "pk-go-text" };
     for (var n in names) if (names.hasOwnProperty(n)) els[n] = $(names[n]);
     load();
     current = "";
     render();
+    /* Same ambient music as the old menu; keys and clicks unlock audio. */
+    if (window.GnSound) window.GnSound.music(true);
   }
   boot();
 })();
