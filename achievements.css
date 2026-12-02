@@ -32,3 +32,5 @@
 .ach-prog span { display: block; height: 100%; background: var(--accent); }
 .ach-tick { flex: 0 0 auto; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-hi); }
 .ach-tick.is-lock { color: var(--ink-dim); font-weight: 600; letter-spacing: 0; }
+
+.ach-hard { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; color: #1a1205; background: linear-gradient(135deg, #ffcf5a, #ff8a3d); white-space: nowrap; }

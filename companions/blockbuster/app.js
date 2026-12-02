@@ -1111,7 +1111,8 @@ function noteAch() {
   const face = b.face || {};
   if (b.stage === "deal" && b.winner && face[b.winner] === uid) A.event("blockbuster", "duel", { key: key });
   if (b.stage === "over" && (myTeam() || isHost())) {
-    A.event("blockbuster", "done", { key: key, host: isHost(), won: !!myTeam() && hasWon(b.collection || {}, myTeam()) });
+    const won = !!myTeam() && hasWon(b.collection || {}, myTeam());
+    A.event("blockbuster", "done", { key: key, host: isHost(), won: won, shutout: won && genresHeld(b.collection || {}, otherTeam(myTeam())).length === 0 });
   }
 }
 

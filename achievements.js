@@ -16,7 +16,7 @@
     var tag = got ? '<span class="ach-tick">Unlocked</span>' : a.n > 1 ? '<span class="ach-tick is-lock">' + a.progress + "/" + a.n + "</span>" : '<span class="ach-tick is-lock" aria-label="Locked">\ud83d\udd12</span>';
     return '<li class="ach-card ' + (got ? "is-got" : "is-locked") + '" data-id="' + esc(a.id) + '">' +
       '<span class="ach-medal" aria-hidden="true"><span>' + esc(a.icon) + "</span></span>" +
-      '<span class="ach-body"><span class="ach-name">' + esc(a.name) + '</span><span class="ach-text">' + esc(a.text) + "</span>" + prog + "</span>" + tag + "</li>";
+      '<span class="ach-body"><span class="ach-name">' + esc(a.name) + (a.hard ? ' <span class="ach-hard">Very hard</span>' : "") + '</span><span class="ach-text">' + esc(a.text) + "</span>" + prog + "</span>" + tag + "</li>";
   }
 
   function paint() {

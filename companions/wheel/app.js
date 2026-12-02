@@ -433,7 +433,7 @@ function noteDone() {
 function noteAch() {
   const e = S && S.e;
   if (!window.GNAchieve || !e || e.p !== uid || (e.k !== "solve" && e.k !== "cash" && e.k !== "bankrupt")) return;
-  window.GNAchieve.event("wheel", e.k, { key: code + ":" + (S.pz || []).join("") + ":" + S.r + ":" + e.id, amt: e.amt });
+  window.GNAchieve.event("wheel", e.k, { key: code + ":" + (S.pz || []).join("") + ":" + S.r + ":" + e.id, amt: e.amt, rev: (S.rev || "").length });
 }
 
 /* ---------- render ---------- */

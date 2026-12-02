@@ -49,6 +49,7 @@
     { id: "wheel-broke", game: "wheel", name: "Bankruptcy Club", text: "Go bankrupt. It happens.", icon: "\ud83d\udca5", ev: "wheel.bankrupt" },
     { id: "wheel-sweep", game: "wheel", name: "Clean Sweep", text: "Solve every puzzle in a game.", icon: "\ud83e\uddf9", ev: "wheel.done", test: function (i) { return i.sweep; } },
     { id: "wheel-win", game: "wheel", name: "Wheel Champ", text: "Win a Wheel game.", icon: "\ud83c\udfa1", ev: "wheel.done", test: function (i) { return i.won; } },
+    { id: "wheel-mind", game: "wheel", hard: true, name: "Mind Reader", text: "Solve a puzzle with 2 or fewer letters called.", icon: "\ud83d\udd2e", ev: "wheel.solve", test: function (i) { return i.rev <= 2; } },
 
     { id: "trivia-right", game: "trivia", name: "Quiz Whiz", text: "Get 10 answers right.", icon: "\ud83e\udde0", ev: "trivia.right", n: 10 },
     { id: "trivia-streak", game: "trivia", name: "On Fire", text: "Get 3 right in a row.", icon: "\ud83d\udd25", ev: "trivia.streak", test: function (i) { return i.n >= 3; } },
@@ -56,39 +57,47 @@
     { id: "trivia-ghost", game: "trivia", name: "Ghost Buster", text: "Survive the Ghost final.", icon: "\ud83d\udc7b", ev: "trivia.survive" },
     { id: "trivia-win", game: "trivia", name: "Trivia Champ", text: "Win a trivia game.", icon: "\ud83c\udf93", ev: "trivia.done", test: function (i) { return i.won; } },
     { id: "trivia-pie", game: "trivia", name: "Full Pie", text: "Collect every wedge and win.", icon: "\ud83e\udd67", ev: "trivia.done", test: function (i) { return i.won && i.pie; } },
+    { id: "trivia-perfect", game: "trivia", hard: true, name: "Flawless Quiz", text: "Get every question right in a 10+ question game.", icon: "\ud83d\udcaf", ev: "trivia.perfect" },
 
     { id: "close-dead", game: "close", name: "Dead On", text: "Guess the exact number.", icon: "\ud83c\udfaf", ev: "close.exact" },
     { id: "close-pin", game: "close", name: "Pinpoint", text: "Land a zero-width range.", icon: "\ud83d\udccd", ev: "close.pin" },
     { id: "close-streak", game: "close", name: "Higher, Lower, Hotter", text: "Get 3 Higher or Lower in a row.", icon: "\ud83d\udcc8", ev: "close.streak", test: function (i) { return i.n >= 3; } },
     { id: "close-perfect", game: "close", name: "Perfect Showcase", text: "Nail the Showcase within 10%.", icon: "\ud83d\udecd\ufe0f", ev: "close.perfect" },
     { id: "close-win", game: "close", name: "Close Enough!", text: "Win a Close Enough game.", icon: "\ud83e\udd47", ev: "close.done", test: function (i) { return i.won; } },
+    { id: "close-sharp", game: "close", hard: true, name: "Dead Eye", text: "Two exact guesses in one game.", icon: "\ud83d\udc41\ufe0f", ev: "close.sharp" },
 
     { id: "bb-duel", game: "blockbuster", name: "Face-Off Winner", text: "Win a head-to-head face-off.", icon: "\ud83e\udd4a", ev: "blockbuster.duel" },
     { id: "bb-got", game: "blockbuster", name: "Clue Master", text: "Get your team to guess a movie.", icon: "\ud83c\udfac", ev: "blockbuster.got" },
     { id: "bb-trade", game: "blockbuster", name: "Wheeler Dealer", text: "Make a trade.", icon: "\ud83e\udd1d", ev: "blockbuster.trade" },
     { id: "bb-win", game: "blockbuster", name: "Blockbuster!", text: "Win a Blockbuster game.", icon: "\ud83c\udf7f", ev: "blockbuster.done", test: function (i) { return i.won; } },
+    { id: "bb-shutout", game: "blockbuster", hard: true, name: "Shutout", text: "Win without the other team landing a single movie.", icon: "\ud83e\uddf1", ev: "blockbuster.done", test: function (i) { return i.won && i.shutout; } },
 
     { id: "buzz-first", game: "buzzer", name: "First!", text: "Be first to the buzzer.", icon: "\ud83d\udd14", stat: function (v) { return v.buzzFirst >= 1; } },
     { id: "buzz-streak", game: "buzzer", name: "Buzz Streak", text: "Buzz first 3 times in a row.", icon: "\u26a1", stat: function (v) { return v.buzzBest >= 3; } },
     { id: "buzz-quick", game: "buzzer", name: "Quick Draw", text: "Buzz in under 300 ms.", icon: "\ud83e\udd20", stat: function (v) { return v.fastestMs > 0 && v.fastestMs < 300; } },
+    { id: "buzz-ten", game: "buzzer", hard: true, name: "Untouchable", text: "Buzz first 10 times in a row.", icon: "\ud83e\udd77", stat: function (v) { return v.buzzBest >= 10; } },
 
     { id: "t5-win", game: "take5tv", name: "Low Score Wins", text: "Win a Take 5 game.", icon: "\ud83d\udc02", ev: "take5tv.done", test: function (i) { return i.won; } },
     { id: "t5-ouch", game: "take5tv", name: "Ouch!", text: "Take 10 or more bulls in one hand.", icon: "\ud83e\ude79", ev: "take5tv.hand", test: function (i) { return i.got >= 10; } },
     { id: "t5-clean", game: "take5tv", name: "Squeaky Clean", text: "Win with under 10 bulls.", icon: "\u2728", ev: "take5tv.done", test: function (i) { return i.won && i.bulls < 10; } },
     { id: "t5-vet", game: "take5tv", name: "Bull Rider", text: "Finish 5 Take 5 games.", icon: "\ud83e\udd20", ev: "take5tv.done", n: 5 },
+    { id: "t5-spotless", game: "take5tv", hard: true, name: "Spotless", text: "Win without taking a single bull (3+ hands).", icon: "\ud83e\uddfc", ev: "take5tv.done", test: function (i) { return i.won && i.bulls === 0 && i.hands >= 3; } },
 
     { id: "words-win", game: "words", name: "Word Nerds", text: "Win a Secret Words game.", icon: "\ud83d\udcda", ev: "words.done", test: function (i) { return i.won; } },
     { id: "words-spy", game: "words", name: "Master Spy", text: "Win as the clue-giver.", icon: "\ud83d\udd75\ufe0f", ev: "words.done", test: function (i) { return i.won && i.giver; } },
     { id: "words-trap", game: "words", name: "Trap Door", text: "Your team hits the trap word.", icon: "\ud83d\udc80", ev: "words.done", test: function (i) { return i.trap; } },
     { id: "words-run", game: "words", name: "Hat Trick", text: "As captain, find 3 words in one turn.", icon: "\ud83c\udfa9", ev: "words.run", test: function (i) { return i.n >= 3; } },
+    { id: "words-mind", game: "words", hard: true, name: "Telepathy", text: "As captain, find 5 words in one turn.", icon: "\ud83d\udd78\ufe0f", ev: "words.run", test: function (i) { return i.n >= 5; } },
 
     { id: "halls-trail", game: "halls", name: "First Trail", text: "Finish the First Trail.", icon: "\ud83e\udd7e", ev: "halls.done", test: function (i) { return i.first && i.won; } },
     { id: "halls-crown", game: "halls", name: "Wild Crown", text: "Win a Wild Halls run.", icon: "\ud83d\udc51", ev: "halls.done", test: function (i) { return i.won && !i.first; } },
     { id: "halls-catch", game: "halls", name: "Gotta Catch Some", text: "Catch 5 creatures in one run.", icon: "\ud83e\udeb6", ev: "halls.done", test: function (i) { return i.caught >= 5; } },
     { id: "halls-shimmer", game: "halls", name: "Shimmer Spotter", text: "Catch a shimmer.", icon: "\u2728", ev: "halls.done", test: function (i) { return i.shimmer >= 1; } },
+    { id: "halls-iron", game: "halls", hard: true, name: "Iron Team", text: "Win a Wild-difficulty run with no KOs.", icon: "\ud83d\udee1\ufe0f", ev: "halls.done", test: function (i) { return i.won && !i.first && i.diff === "wild" && i.ko === 0; } },
 
     { id: "dice-20", game: "dice", name: "Natural 20", text: "Roll a natural 20.", icon: "\ud83c\udfb2", stat: function (v) { return v.nat20 >= 1; } },
-    { id: "dice-1", game: "dice", name: "Critical Fail", text: "Roll a natural 1.", icon: "\ud83e\udd21", stat: function (v) { return v.nat1 >= 1; } }
+    { id: "dice-1", game: "dice", name: "Critical Fail", text: "Roll a natural 1.", icon: "\ud83e\udd21", stat: function (v) { return v.nat1 >= 1; } },
+    { id: "dice-max", game: "dice", hard: true, name: "Maxed Out", text: "Roll 4+ dice that all land on their top face (at least 24 in all).", icon: "\ud83c\udfb0", ev: "dice.roll", test: function (i) { return !!i.maxed; } },
   ];
   var BY_ID = {};
   ACH.forEach(function (a) { BY_ID[a.id] = a; if (a.n === undefined) a.n = 1; });
@@ -422,7 +431,7 @@
   function list() {
     return ACH.map(function (a) {
       var got = store.u[a.id] || 0;
-      return { id: a.id, game: a.game, gameName: GAMES[a.game], name: a.name, text: a.text, icon: a.icon, n: a.n, progress: got ? a.n : Math.min(a.n, store.c[a.id] || 0), unlocked: got };
+      return { id: a.id, game: a.game, hard: !!a.hard, gameName: GAMES[a.game], name: a.name, text: a.text, icon: a.icon, n: a.n, progress: got ? a.n : Math.min(a.n, store.c[a.id] || 0), unlocked: got };
     });
   }
 
