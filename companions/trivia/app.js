@@ -5346,6 +5346,11 @@ async function resume() {
   const saved = readJson(PLAYER_KEY, null);
   if (saved && /^[A-Z]{4}$/.test(saved.code) && cleanName(saved.name)) {
     try {
+      const data = (await get(ref(db, "rooms/" + saved.code))).val();
+      if (data && data.life && data.life.closed) {
+        localStorage.removeItem(PLAYER_KEY);
+        return false;
+      }
       if (await joinRoom(saved.code, cleanName(saved.name))) return true;
     } catch (e) {}
     localStorage.removeItem(PLAYER_KEY);

@@ -1631,7 +1631,38 @@
     location.replace("tv.html?" + q.join("&"));
   }
 
+  function stageNow() {
+    return (S && S.stage) || (halls().stage) || "lobby";
+  }
+  function midGame() {
+    var st = stageNow();
+    return st && st !== "lobby" && st !== "victory" && st !== "defeat";
+  }
+  function lifeCtx() {
+    var st = stageNow();
+    return {
+      side: "tv", code: code, uid: uid, game: "halls", stage: st,
+      inGame: midGame(), over: st === "victory" || st === "defeat", isHost: false, now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  var leaving = false;
+  function leaveRoom(why) {
+    if (leaving) return;
+    leaving = true;
+    var from = code, ref = roomRef, done = false;
+    var go = function () { if (done) return; done = true; if (from && window.GnLife) window.GnLife.tvLeft(from); leaveNow(); };
+    if (ref && room && !(room.life && room.life.closed)) {
+      ref.child("life").update({ closed: serverNow(), why: why || (midGame() ? "menu" : "done"), pause: null }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
+  }
   function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+  function leaveNow() {
     if (roomRef) roomRef.off();
     roomRef = null;
     room = null;
@@ -1668,7 +1699,13 @@
       clearTimeout(deadTimer);
       if (followGo(data)) return;
       room = data;
+      if (data.life && data.life.closed) {
+        if (NOINPUT) { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
+        leaveRoom("");
+        return;
+      }
       render();
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });

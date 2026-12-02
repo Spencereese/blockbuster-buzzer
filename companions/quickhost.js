@@ -83,8 +83,13 @@ export async function settledUid() {
   return auth.currentUser ? auth.currentUser.uid : "";
 }
 
-/* This phone's own room for `game`: the last one if it is still ours,
-   else a fresh one. */
+/* A closed room (Quit, TV Back, game over) must not be reused as a lobby. */
+export function isOpenRoom(data) {
+  return !!(data && !(data.life && data.life.closed));
+}
+
+/* This phone's own room for `game`: the last one if it is still ours and
+   still open, else a fresh one. */
 export async function quickHostRoom(game) {
   const uid = await settledUid();
   if (!uid) throw new Error("Couldn't connect. Check your internet.");
@@ -94,7 +99,7 @@ export async function quickHostRoom(game) {
   if (/^[A-Z]{4}$/.test(last)) {
     try {
       const data = (await get(ref(db, "rooms/" + last))).val();
-      if (data && data.hostId === uid && data.game === game && !(typeof data.createdAt === "number" && data.createdAt < Date.now() - TWELVE_HOURS + 600000)) return last;
+      if (isOpenRoom(data) && data.hostId === uid && data.game === game && !(typeof data.createdAt === "number" && data.createdAt < Date.now() - TWELVE_HOURS + 600000)) return last;
     } catch (e) {}
   }
   const next = await createHostRoom(uid, game, INIT[game]);

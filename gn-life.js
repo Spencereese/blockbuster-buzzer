@@ -4,7 +4,8 @@
    rooms/{code}/life:
      closed:    server ms when the game and its lobby ended (TV Back,
                 Quit, or leaving after game over). A closed room is never
-                reused: phones show "Game over" instead of rejoining.
+                reused as a lobby. Phones show Play again (a fresh room)
+                or Back to Game Night.
      why:       "quit" | "done" | "menu"
      next:      the TV's next room. Phones in this closed room follow it
                 (name carried over, the old host first so it stays host).
@@ -173,6 +174,7 @@
     else if (name === "keep") { sheetOpen = false; render(); }
     else if (name === "leave") { sheetOpen = false; leaveMe(); }
     else if (name === "home") leaveMe();
+    else if (name === "again") playAgain();
   }
   function homeUrl() {
     if (ctx && ctx.home) return ctx.home;
@@ -225,8 +227,30 @@
     var tv = !!(room && room.tvId);
     var html = "<h2>" + title + "</h2><p>" + line + "</p>";
     if (tv && now() - (L.closed || 0) < 30 * 60 * 1000) html += '<p><span class="gnl-wait"></span>Waiting for the TV to pick the next game…</p>';
-    html += btn("home", "Back to Game Night", !tv);
+    html += btn("again", "Play again", true) + btn("home", "Back to Game Night");
     paint("closed", html);
+  }
+
+  /* Fresh lobby in this mode. Forget the closed room so quick-host and
+     resume do not pull it back in. */
+  function playAgain() {
+    var game = (ctx && ctx.game) || "";
+    if (game) {
+      store("gn-qh-" + game, null);
+      store("gn-player-" + game, null);
+      store("gn-host-code-" + game, null);
+      if (game === "room" || game === "buzzer" || game === "spontuneous") {
+        store("gn-player", null);
+        store("gn-host-code", null);
+      }
+    }
+    allowLeave = true;
+    var folder = FOLDERS[game] || FOLDERS[(ctx && ctx.game)] || "room";
+    var here = location.pathname.replace(/[^\/]*$/, "");
+    var url = here.replace(/companions\/[^\/]+\/$/, "companions/" + folder + "/") + "index.html";
+    var q = [];
+    if (/[?&]emu=1/.test(location.search) || sload("gn-emu") === "1") q.push("emu=1");
+    location.replace(url + (q.length ? "?" + q.join("&") : ""));
   }
 
   /* Follow the TV to its next room: same name, old host goes first so it
