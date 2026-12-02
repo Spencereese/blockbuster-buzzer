@@ -254,6 +254,12 @@
     if (history.length > 20) history.length = 20;
     saveHistory();
     paintHistory();
+    if (window.GNAchieve) {
+      window.GNAchieve.event("dice", "roll", {
+        maxed: result.faces.length >= 4 && result.faces.every(function (face) { return face.value === face.sides; }) &&
+          result.faces.reduce(function (sum, face) { return sum + face.sides; }, 0) >= 24
+      });
+    }
     if (window.HubStats) {
       var faces = 0;
       var nat20 = 0;
@@ -263,9 +269,6 @@
         if (face.sides === 20 && face.value === 20) nat20 += 1;
         if (face.sides === 20 && face.value === 1) nat1 += 1;
       });
-      var maxed = result.faces.length >= 4 && result.faces.every(function (face) { return face.value === face.sides; }) &&
-        result.faces.reduce(function (sum, face) { return sum + face.sides; }, 0) >= 24;
-      if (window.GNAchieve) window.GNAchieve.event("dice", "roll", { maxed: maxed });
       window.HubStats.bump({
         game: "dice",
         rolls: 1,
