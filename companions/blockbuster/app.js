@@ -908,14 +908,19 @@ async function balanceTeams() {
 
 /* ---------- render ---------- */
 
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function playerName(pid) {
   const row = room.players && room.players[pid];
   return row && row.name ? row.name : "Someone";
 }
 
 function renderLobby() {
-  const gold = teamPlayers("gold").map((pid) => esc(playerName(pid))).join(", ") || "Waiting";
-  const blue = teamPlayers("blue").map((pid) => esc(playerName(pid))).join(", ") || "Waiting";
+  const gold = teamPlayers("gold").map((pid) => icoOf(pid) + esc(playerName(pid))).join(", ") || "Waiting";
+  const blue = teamPlayers("blue").map((pid) => icoOf(pid) + esc(playerName(pid))).join(", ") || "Waiting";
   const team = myTeam();
   const packs = PACK.packs || [];
   const on = packsOn();

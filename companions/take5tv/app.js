@@ -580,10 +580,15 @@ function handHtml(hand, canPick, picked) {
   }).join("") + "</div>";
 }
 
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function renderLobby() {
   const players = room.players || {};
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
-  const list = ids.map((id) => esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
+  const list = ids.map((id) => icoOf(id) + esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
   const host = isHost();
   const chips = (key, values, now, unit) => values.map((v) =>
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`

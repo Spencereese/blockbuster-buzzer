@@ -63,6 +63,11 @@ function myTeam() { return teamOf(uid); }
 function giverOf(team) { return (wd().givers || {})[team] || ""; }
 function capOf(team) { return (wd().caps || {})[team] || ""; }
 function isGiver() { return giverOf("gold") === uid || giverOf("blue") === uid; }
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function playerName(pid) {
   const row = room && room.players && room.players[pid];
   return row && row.name ? row.name : "Someone";
@@ -480,7 +485,7 @@ async function backToLobby() {
 
 function teamLine(team) {
   const g = giverOf(team);
-  const names = teamPlayers(team).map((pid) => esc(playerName(pid)) + (pid === g ? " <small>(clues)</small>" : "")).join(", ");
+  const names = teamPlayers(team).map((pid) => icoOf(pid) + esc(playerName(pid)) + (pid === g ? " <small>(clues)</small>" : "")).join(", ");
   return names || "Waiting";
 }
 
