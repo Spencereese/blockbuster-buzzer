@@ -262,7 +262,7 @@
     if (st === "clash" && S.clash && S.clash.duo) { flash("du" + S.a, "DUO: " + S.clash.duo + "!", "bloom"); return; }
     if (st === "clash" && S.clash && S.clash.raid && !hasLine(S.clash.lines, "teamcombo")) { flash("ra" + S.a, "TEAM RALLY!", "bloom"); return; }
     if (st === "catch" && S.sight) flash("si" + S.a, ((creature(S.sight.id) || {}).rarity >= 3 ? "Legendary sighted!" : "Rare sighting!"), "shimmer");
-    else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone toss!");
+    else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone throw!");
     else if (st === "result" && S.sres && S.sres.ok) flash("sr" + S.a, "Caught together!", "shimmer");
     else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Rare catch!", "shimmer");
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "teamcombo")) flash("tc" + S.a, "TEAM COMBO!", "bloom");
@@ -611,7 +611,7 @@
     var first = (S.runs || 1) === 1 || (S.cfg && S.cfg.m === "first");
     var edge = '<div class="tv-goals-b tv-edge"><p class="tv-goal">' + typBadge("ember") + " › " + typBadge("bramble") + " › " + typBadge("brine") + " › " + typBadge("ember") + '</p><p class="tv-goal">' + typBadge("glimmer") + " ‹›  " + typBadge("gloam") + "</p></div>";
     var how = first ? '<div class="tv-howto">' +
-      '<div class="tv-how"><span class="tv-how-n">1</span><span class="tv-how-ico"><span class="tv-lantern"></span></span><b>Toss</b><span>Time your throw</span></div>' +
+      '<div class="tv-how"><span class="tv-how-n">1</span><span class="tv-how-ico"><span class="tv-lantern"></span></span><b>Throw</b><span>Time your throw</span></div>' +
       '<div class="tv-how"><span class="tv-how-n">2</span><span class="tv-how-ico">' + (W.nodeIcon ? W.nodeIcon("patch") : "") + '</span><b>Vote</b><span>Pick the trail</span></div>' +
       '<div class="tv-how"><span class="tv-how-n">3</span><span class="tv-how-ico tv-how-trio">' + ico("sword") + ico("shield") + ico("star") + '</span><b>Team up</b><span>Beat the boss</span></div>' +
       "</div>" : "";
@@ -634,13 +634,13 @@
       if (w.k === "shy") {
         var wait = Math.max(0, ((S.tc || serverNow()) + (w.at || 3000)) - serverNow());
         var dl = (wait / 1000).toFixed(2) + "s";
-        shy = '<div class="tv-shy"><span class="tv-shy-hush" style="-webkit-animation-delay:' + dl + ";animation-delay:" + dl + '">SHHH… stay still</span><span class="tv-shy-now" style="-webkit-animation-delay:' + dl + ";animation-delay:" + dl + '">NOW! TOSS!</span></div>';
+        shy = '<div class="tv-shy"><span class="tv-shy-hush" style="-webkit-animation-delay:' + dl + ";animation-delay:" + dl + '">SHHH… stay still</span><span class="tv-shy-now" style="-webkit-animation-delay:' + dl + ";animation-delay:" + dl + '">NOW! THROW!</span></div>';
       }
       return '<div class="tv-spot tv-sight is-' + esc(info.typ) + (w.sh ? " is-shimmer" : "") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(w.id, { shimmer: !!w.sh }) + '</span><span class="tv-charm-idle"></span></div>' +
         '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "This week's featured!" : info.rarity >= 3 ? "A Legendary!" : "Rare sighting!") + "</p>" +
         '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + Math.min(2, info.rarity) + '">' + (info.rarity >= 3 ? "Legendary" : rarityWord(info.rarity)) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
-        '<p class="tv-turn">' + (enc ? esc(enc.text) : ico("bolt") + "Everyone toss!") + "</p>" + shy +
+        '<p class="tv-turn">' + (enc ? esc(enc.text) : ico("bolt") + "Everyone throw!") + "</p>" + shy +
         '<p class="tv-tossers">' + tossed + "</p>" + '<div class="tv-lanes">' + presentIds().slice(0, 6).map(function (pid) {
           return '<div class="tv-lane-row"><span class="tv-lane-n">' + dot(pid) + esc(nameOf(pid)) + "</span>" + lane(pid, w.g, ins[pid]) + "</div>";
         }).join("") + "</div></div></div>";
@@ -1015,7 +1015,7 @@
       if (!u || !S.P[u]) return;
       cards.push('<div class="tv-hl" style="border-color:' + colorOf(u) + ";-webkit-animation-delay:" + (0.5 + cards.length * 0.9) + "s;animation-delay:" + (0.5 + cards.length * 0.9) + 's"><p class="tv-hl-k">' + esc(k) + '</p><p class="tv-hl-big" style="color:' + colorOf(u) + '">' + esc(big) + '</p><p class="tv-hl-n">' + dot(u) + esc(nameOf(u)) + "</p>" + (sub ? '<p class="tv-hl-s">' + esc(sub) + "</p>" : "") + "</div>");
     }
-    if (hl.toss) card("Best toss", hl.toss.u, hl.toss.q + "%", "");
+    if (hl.toss) card("Best throw", hl.toss.u, hl.toss.q + "%", "");
     if (hl.hit) card("Biggest hit", hl.hit.u, String(hl.hit.d), "");
     if (hl.save) card("Clutch save", hl.save.u, "SAVE!", "");
     if (!cards.length) return "";
@@ -1032,7 +1032,7 @@
     var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
     var ft = !!rc.first;
     var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Defeat") + "</p>" +
-      '<h1 class="tv-title">' + (ft ? (won ? "Victory!" : "Nice try!") : won ? "Victory!" : "Defeat") + "</h1>" +
+      '<h1 class="tv-title">' + (ft ? (won ? "You're ready!" : "Nice try!") : won ? "Victory!" : "Defeat") + "</h1>" +
       '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '</span><span class="tv-wchip">' + ico("clock") + mins + 'm</span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + "</span>" + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + "</span>" : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + "</span></p></div>" +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The boss", rc.say, true) : "");
     var an = albumNew(), acount = albumCount();

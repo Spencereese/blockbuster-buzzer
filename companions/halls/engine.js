@@ -586,12 +586,12 @@
   }
   /* Funny one-liners the TV reads out over the results grid. # = name. */
   var QUIPS = {
-    perfect: ["# threw a PERFECT toss. Show-off.", "# didn't even look. Perfect.", "The crowd goes wild for #!", "# has done this before."],
+    perfect: ["# landed a PERFECT throw. Show-off.", "# didn't even look. Perfect.", "The crowd goes wild for #!", "# has done this before."],
     ok: ["# made it look easy.", "Got it! # does a little dance.", "# whispers 'welcome to the team'.", "Snack bribery works for #."],
     close: ["SO close, #!", "It wriggled free from #'s throw at the last second.", "# nearly had it. Nearly.", "It winked at # and ran."],
-    whiff: ["# threw it at a tree.", "Was that a toss, #?", "# hit themself with the throw.", "The wild creature laughed at #."],
-    none: ["# was busy with snacks.", "# forgot to toss. It got bored.", "# was still reading the rules.", "# blinked and it was gone."],
-    rebound: ["#'s perfect toss bounced over and helped!", "A lucky bounce off #'s throw!"]
+    whiff: ["# threw it at a tree.", "Was that a throw, #?", "# hit themself with the throw.", "The wild creature laughed at #."],
+    none: ["# was busy with snacks.", "# forgot to throw. It got bored.", "# was still reading the rules.", "# blinked and it was gone."],
+    rebound: ["#'s perfect throw bounced over and helped!", "A lucky bounce off #'s throw!"]
   };
   function quip(r, key, name) { return pick(r, QUIPS[key]).replace("#", name); }
   function tossOf(S, ctx, uid) {
@@ -701,7 +701,7 @@
       var a1 = tosses[0], a2 = tosses[1];
       if (!a1 || !a2) {
         tosses.forEach(function (t) { S.P[t.u].c += 1; });
-        o.j = "It takes two! Only one toss, and the pair skips away together.";
+        o.j = "It takes two! Only one throw, and the pair skips away together.";
       } else {
         var ch2 = clamp(catchChance(S, (a1.q + a2.q) / 2, w, a1.x || a2.x) - (a2.q < 40 ? 0.3 : 0), 0.03, 0.9);
         var ok2 = forced !== null ? forced : r() < ch2;
@@ -714,7 +714,7 @@
           o.j = S.P[a1.u].n + " and " + S.P[a2.u].n + " catch the pair together! One each.";
         } else {
           tosses.forEach(function (t) { S.P[t.u].c += 1; });
-          o.j = "The pair bolts! " + (a2.q < 40 ? S.P[a2.u].n + "'s toss was the weak link." : "So close.");
+          o.j = "The pair bolts! " + (a2.q < 40 ? S.P[a2.u].n + "'s throw was the weak link." : "So close.");
         }
       }
     } else {
@@ -723,7 +723,7 @@
       var good = tosses.filter(function (t) { return t.q > 0; });
       o.sp = spooked.map(function (t) { return t.u; });
       if (!good.length) {
-        o.j = spooked.length ? "Spooked! " + info.name + " vanishes into the ferns." : info.name + " tiptoes away. Nobody tossed!";
+        o.j = spooked.length ? "Spooked! " + info.name + " vanishes into the ferns." : info.name + " tiptoes away. Nobody threw!";
       } else {
         var lead = good[0];
         var helpers = good.slice(1).filter(function (t) { return t.q >= 50; });
@@ -753,7 +753,7 @@
     var lines = [];
     var o = { ok: 0, u: "", id: w.id, sh: w.sh, q: 0, as: [], ch: 0, n: tosses.length, lines: lines, j: "" };
     if (!tosses.length) {
-      o.j = info.name + " drifts away. Nobody tossed!";
+      o.j = info.name + " drifts away. Nobody threw!";
     } else {
       var lead = tosses[0];
       var helpers = tosses.slice(1).filter(function (t) { return t.q >= 50; });
@@ -779,7 +779,7 @@
       } else {
         tosses.forEach(function (t) { if (!helpers.some(function (h) { return h.u === t.u; })) S.P[t.u].c += 1; });
         o.j = info.name + " slips into the mist... and leaves glittering coins behind.";
-        lines.push("Everyone who tossed picks up a coin or two.");
+        lines.push("Everyone who threw picks up a coin or two.");
       }
     }
     S.sres = o;
@@ -1620,7 +1620,7 @@
       });
       if (raid) {
         total += raid;
-        lines.push({ t: "raid", txt: "ROSTER RALLY! " + raidN + " benched creature" + (raidN === 1 ? "" : "s") + " join in for +" + raid + "." });
+        lines.push({ t: "raid", txt: "TEAM RALLY! " + raidN + " benched creature" + (raidN === 1 ? "" : "s") + " join in for +" + raid + "." });
         hits.push({ u: "", d: raid, raid: 1 });
       }
     }

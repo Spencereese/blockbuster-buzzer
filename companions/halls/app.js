@@ -506,7 +506,7 @@ function catchView() {
   const vic = S.cr && S.cr.why === "victory";
   const nk = vic && S.cr.nk ? W.hallInfo(S.cr.nk) : null;
   if (enc) html += `<p class="sight-banner is-${esc(ek)}">${esc(enc.name)}</p>` + (how || "");
-  else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "FEATURED!" : (creature(w.id) || {}).rarity >= 3 ? "LEGENDARY!" : "RARE SIGHTING!"}</p><p class="fine">${ico("team")}Best toss throws</p>`;
+  else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "FEATURED!" : (creature(w.id) || {}).rarity >= 3 ? "LEGENDARY!" : "RARE SIGHTING!"}</p><p class="fine">${ico("team")}Best throw wins</p>`;
   else if (vic) html += `<p class="sight-banner is-free">FREED!</p>${nk ? `<p class="fine">${ico("sword")}${esc(nk.keeper)}</p>` : ""}`;
   /* v5d: in the new catch games the game itself comes first and the creature card shrinks, so it fits small phones. */
   const hero = enc ? `<div class="hero-small">${wildHero(w, { blurb: false })}</div>` : wildHero(w, { blurb: !S.sight });
@@ -526,7 +526,7 @@ function catchView() {
 const HOW = {
   net: ["HOLD the net", "Don't let go", "50%+ = catch"],
   shy: ["Hands OFF", "Wait for NOW", "Tap once"],
-  pair: ["Toss as usual", "Top 2 catch", "Both must land"]
+  pair: ["Throw as usual", "Top 2 catch", "Both must land"]
 };
 function howCard(kind) {
   const steps = HOW[kind];
@@ -805,8 +805,8 @@ function overView() {
   const rc = S.recap || { awards: [] };
   const p = me();
   const first = !!rc.first;
-  let html = first ? `<p class="winner-kicker">First Trail</p><p class="winner-name">${won ? "Ready for the halls!" : "Good practice!"}</p>` :
-    `<p class="winner-kicker">${won ? "The Wild Crown" : "Defeat"}</p><p class="winner-name">${won ? "Victory!" : "The boss stands"}</p>` +
+  let html = first ? `<p class="winner-kicker">First Trail</p><p class="winner-name">${won ? "You're ready!" : "Nice try!"}</p>` :
+    `<p class="winner-kicker">${won ? "The Wild Crown" : "Defeat"}</p><p class="winner-name">${won ? "Victory!" : "Defeat"}</p>` +
     `<p class="win-chips"><span class="chip-st">${W.nodeIcon ? `<span class="chip-node">${W.nodeIcon("hall")}</span>` : ""}${rc.halls}</span><span class="chip-st">${ico("clock")}${rc.turns}</span><span class="chip-st">${ico("star")}${rc.combos || 0}</span><span class="chip-st">${ico("team")}${rc.caught}</span></p>`;
   if (rc.say) html += `<p class="say">${esc(S.boss ? S.boss.name : "The boss")}: “${esc(rc.say)}”</p>`;
   if (rc.awards.length) html += `<div class="awards">` + rc.awards.map((a) => `<div class="award${a.u === uid || a.u2 === uid ? " is-me" : ""}"><b>${esc(a.title)}</b><span>${esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u))}</span></div>`).join("") + `</div>`;
@@ -850,7 +850,7 @@ function startCampMini() {
   if (!box || !S.camp) return null;
   const p = me();
   const lead = p && p.team && p.team[0];
-  const verbs = { meter: "Drop the berry", rhythm: "Drum", aim: "Toss" };
+  const verbs = { meter: "Drop the berry", rhythm: "Drum", aim: "Throw" };
   miniCtx = { g: S.camp.g, id: lead ? lead.id : "glowgrub", sh: 0, tx: S.camp.tx, ty: S.camp.ty, send: sendCamp, verb: verbs[S.camp.g] || "Go", kind: "camp" };
   if (S.camp.g === "rhythm") return rhythmGame(box);
   if (S.camp.g === "aim") return aimGame(box);
@@ -984,7 +984,7 @@ function shyGame(box) {
     done = true; clearTimeout(timer);
     let q = 0;
     if (open) { const rt = serverNow() - at; q = rt <= 400 ? 100 : Math.max(20, Math.round(100 - (rt - 400) / 15)); }
-    btn.disabled = true; btn.textContent = q ? "Tossed! (" + q + ")" : "Oops, you moved!";
+    btn.disabled = true; btn.textContent = q ? "Thrown! (" + q + ")" : "Oops, you moved!";
     beep(q ? 880 : 220, 140); buzz(q ? [30, 30, 60] : [100]);
     miniSend(q);
   });
@@ -1212,8 +1212,8 @@ function render() {
     stopMini();
     let html = "";
     if (stage === "lobby") html = lobbyView();
-    else if (stage === "open") html = (S.cfg && S.cfg.m === "first" ? `<div class="event-card first-card"><p class="kicker">${esc((W.FIRST || {}).name || "First Trail")}</p></div>` : "") + `<div class="event-card"><h2>${ico("bolt")}Swarm!</h2><p>Get ready to toss</p></div>` +
-      ((S.runs || 1) === 1 ? `<ol class="how-steps howto-row"><li><span class="tv-lan-mini big"></span><b>Toss</b></li><li>${W.nodeIcon ? `<span class="chip-node big">${W.nodeIcon("patch")}</span>` : ""}<b>Vote</b></li><li><span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span><b>Team up</b></li></ol>` : "") +
+    else if (stage === "open") html = (S.cfg && S.cfg.m === "first" ? `<div class="event-card first-card"><p class="kicker">${esc((W.FIRST || {}).name || "First Trail")}</p></div>` : "") + `<div class="event-card"><h2>${ico("bolt")}Swarm!</h2><p>Get ready to throw</p></div>` +
+      ((S.runs || 1) === 1 ? `<ol class="how-steps howto-row"><li><span class="tv-lan-mini big"></span><b>Throw</b></li><li>${W.nodeIcon ? `<span class="chip-node big">${W.nodeIcon("patch")}</span>` : ""}<b>Vote</b></li><li><span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span><b>Team up</b></li></ol>` : "") +
       goalsHtml(S.goals) + modCard() + manageHtml({ noGift: true, noPartnerNote: true });
     else if (stage === "catch") html = catchView();
     else if (stage === "result") html = resultView();

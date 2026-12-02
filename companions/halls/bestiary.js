@@ -292,7 +292,7 @@
         lose: ["The gate is open. Go on, then.", "Good. Come back and tell me stories."], win: ["Come back when you have grown some roots."] },
       dna: { b: "block", f: "antlers", t: "leaf", e: "sleepy", m: "flat", k: "rings", c: ["#6a5a3a", "#5a9a3a", "#b8a070"] } },
     { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 4, base: 18, per: 22, mech: "mirror",
-      line: "The floor is a shallow pool. Watch your step, and your toss.",
+      line: "The floor is a shallow pool. Watch your step, and your throw.",
       trick: "Tides: high tide every other turn makes its hits 30% stronger. At high tide it turns into whatever resists your best hitter, so swap creatures!",
       pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "ward", "hex", "charge", "swipe", "mend"]],
       ph: [{ at: 0.5, tide: 1, text: "The tide rushes in and stays high!" }],
@@ -365,7 +365,7 @@
   };
 
   var NODES = {
-    patch: { name: "Wild patch", text: "Everyone gets a toss at a wild creature." },
+    patch: { name: "Wild patch", text: "Everyone gets a throw at a wild creature." },
     grove: { name: "Rest grove", text: "Heal the whole team and wake resting creatures." },
     trader: { name: "Trader", text: "Spend coins on berries, lures, tonics and revives." },
     event: { name: "Mystery", text: "Something odd on the trail. The team decides." },
@@ -461,7 +461,7 @@
   var CAMP_GAMES = [
     { id: "meter", name: "Berry Drop", text: "Stop the berry in the gold zone." },
     { id: "rhythm", name: "Campfire Drums", text: "Tap along with the campfire beat." },
-    { id: "aim", name: "Lantern Toss", text: "Lock both lines on the lantern." }
+    { id: "aim", name: "Lantern Throw", text: "Lock both lines on the lantern." }
   ];
   /* The featured Wanderer changes every week (same for every room). */
   function featured(now) {
@@ -635,7 +635,7 @@
   var ENCOUNTERS = {
     net: { name: "Group Net", text: "A whole school! Everyone HOLD the net together. The more of you hold on, the better." },
     shy: { name: "Skittish!", text: "It spooks easily. Hands OFF your phones until NOW, then tap fast." },
-    pair: { name: "A pair!", text: "Two of them, and they only go together. The two best tosses both need to land." }
+    pair: { name: "A pair!", text: "Two of them, and they only go together. The two best throws both need to land." }
   };
   function bloomOf(id) {
     var c = byId[id];
