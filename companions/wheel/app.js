@@ -542,13 +542,69 @@ function takeoverHtml() {
   return `<p class="fine t-left"><button type="button" class="btn btn-ghost" id="take-over">Host from this phone</button></p>`;
 }
 
+/* Lean phone (a TV is connected): the TV shows the board, wheel result and
+   scores. This phone shows only what this player acts on, and who is up. */
+const lean = () => !!(window.GnHud && GnHud.tv());
+function waitHtml(pid, ic) {
+  return `<div class="gn-wait" role="status"><span class="gn-wait-dot" style="background:${avOf(pid)}"></span>
+    <p class="gn-wait-name">${esc(nameOf(pid))}</p>
+    <p class="gn-wait-sub" aria-label="Watch the TV">${window.GnHud ? GnHud.icon(ic || "eye") : ""}<span>TV</span></p></div>`;
+}
+function renderLean() {
+  const me = myTurn();
+  const turn = E.current(S);
+  let body;
+  if (S.ph === "solved") body = waitHtml(turn, "check");
+  else if (!me) body = waitHtml(turn);
+  else body = turnHtml();
+  return `<div class="wl-turn">${body}</div>${takeoverHtml()}`;
+}
+let lastEvt = "";
+function hudSync(stage) {
+  if (!window.GnHud) return;
+  const chips = [];
+  if (stage === "play" && S) {
+    const turn = E.current(S);
+    chips.push({ id: "round", icon: "flag", text: S.r + "/" + S.n, label: "Round " + S.r + " of " + S.n });
+    chips.push({ id: "cash", icon: "coin", text: E.money((S.rb || {})[uid] || 0), label: "Your money this round" });
+    if (S.ph !== "solved") {
+      chips.push(turn === uid ? { id: "name", icon: "star", text: "You", tone: "me", label: "Your turn" }
+        : { id: "name", dot: avOf(turn), text: nameOf(turn), label: nameOf(turn) + "'s turn" });
+    }
+  } else if (stage === "lobby") {
+    chips.push({ id: "users", icon: "users", text: String(joinOrder().length), label: "Players" });
+    if (code) chips.push({ id: "code", icon: "key", text: code, label: "Room code" });
+  }
+  GnHud.set({ tv: !!(room && room.tvId), ingame: stage !== "lobby", chips });
+  /* Events become short toasts instead of a persistent banner. */
+  if (stage === "play" && S && S.e) {
+    const key = S.r + ":" + S.e.id;
+    if (lastEvt && key !== lastEvt && GnHud.tv() && ["start", "round", "newpz", "spin", "cash"].indexOf(S.e.k) === -1) {
+      const info = E.describe(S.e, nameOf);
+      if (info && info.text) GnHud.toast(info.text, { tone: info.tone === "bad" ? "bad" : info.tone === "mis" ? "mis" : info.tone === "good" ? "good" : "" });
+    }
+    lastEvt = key;
+  } else if (stage !== "play") lastEvt = "";
+}
+
 function renderPlay() {
+  if (lean()) return renderLean();
   const mine = (S.rb || {})[uid] || 0;
   return `<p class="wl-round">Round ${S.r} of ${S.n} \u00b7 You: <b>${E.money(mine)}</b></p>
     ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${takeoverHtml()}`;
 }
 
+function renderLobbyLean() {
+  const order = joinOrder();
+  const ic = (n) => (window.GnHud ? GnHud.icon(n) : "");
+  const list = order.map((pid) => `<li class="${pid === uid ? "is-me" : ""}"><i style="background:${avOf(pid)}"></i>${esc(nameOf(pid))}${pid === room.hostId ? ic("crown") : ""}</li>`).join("");
+  return `<ul class="wl-people is-row">${list || "<li>Nobody yet</li>"}</ul>
+    <div class="wl-legend is-chips" aria-label="Wheel wedges"><b class="w-bk">Bankrupt</b><b class="w-lose">Lose a Turn</b><b class="w-swap">Swap Meet</b><b class="w-gift">Gift Card</b><b class="w-spoil">Spoiler</b></div>
+    <div class="bb-actions gn-dock"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>${ic("play")} Start</button></div>`;
+}
+
 function renderLobby() {
+  if (lean()) return renderLobbyLean();
   const order = joinOrder();
   const list = order.map((pid) => `<li><i style="background:${avOf(pid)}"></i>${esc(nameOf(pid))}${pid === room.hostId ? " <small>host</small>" : ""}${pid === uid ? " <small>you</small>" : ""}</li>`).join("");
   const legend = `<ul class="wl-legend">
@@ -580,6 +636,14 @@ function remoteHtml() {
   if (!isHost() || !S || wn().stage !== "play") return "";
   const who = nameOf(E.current(S));
   const solved = S.ph === "solved";
+  if (lean()) {
+    const b = (id, icn, label, cls) => `<button type="button" class="btn btn-ghost${cls ? " " + cls : ""}" id="${id}" aria-label="${esc(label)}" title="${esc(label)}">${GnHud.icon(icn)}</button>`;
+    return `<div class="gn-icons" role="group" aria-label="Host tools">
+      ${solved ? b("h-next", "skip", "Next round now") : b("h-skip", "skip", "Skip " + who + "'s turn")}
+      ${b("h-newpz", "shuffle", "New puzzle")}
+      ${!solved && S.o.length > 1 && E.current(S) !== uid ? b("h-drop", "user_x", "Remove " + who) : ""}
+      ${b("h-reset", "redo", resetArm > Date.now() ? "Tap again to reset" : "Reset game", "is-danger")}</div>`;
+  }
   return `<p class="wl-remote-label">Host tools</p><div class="wl-tools">
     ${solved ? `<button type="button" class="btn btn-ghost" id="h-next">Next round now</button>` : `<button type="button" class="btn btn-ghost" id="h-skip">Skip ${esc(who)}'s turn</button>`}
     <button type="button" class="btn btn-ghost" id="h-newpz">New puzzle</button>
@@ -622,6 +686,7 @@ function render() {
   let stage = w.stage || "lobby";
   if ((stage === "play" || stage === "over") && !S) stage = "lobby";
   els.play.classList.toggle("is-ingame", stage !== "lobby");
+  hudSync(stage);
   paintQuick(stage);
   setHint(stage === "lobby" ? (room.tvId ? "The TV is showing this room." : "Everyone joins with this code, or scans the TV's QR code.") : "");
   if (S && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
@@ -656,6 +721,7 @@ function render() {
     on("h-reset", () => {
       if (resetArm > Date.now()) { resetArm = 0; resetGame(); return; }
       resetArm = Date.now() + 4000;
+      if (window.GnHud) GnHud.toast("Tap again to reset", { tone: "bad", icon: "redo" });
       render();
       setTimeout(render, 4100);
     });

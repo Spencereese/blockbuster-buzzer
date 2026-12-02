@@ -941,11 +941,46 @@ function renderLobby() {
     <ul class="bb-list"><li>Gold: ${gold}</li><li>Blue: ${blue}</li></ul>
     <div class="bb-packs">${packBits}</div>
     ${modeBits}
-    ${isHost() ? `<button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
-      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>` : `<p class="bb-status">Waiting for the host to start.</p>`}`;
+    ${isHost() ? `<div class="gn-dock"><button type="button" class="btn btn-ghost" id="balance">${lic("shuffle")}${lean() ? "Balance" : "Balance teams"}</button>
+      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>${lic("play")}${lean() ? "Start" : "Start game"}</button></div>` : `<p class="bb-status gn-dock">${lic("clock")} Waiting for the host to start.</p>`}`;
+}
+
+/* Lean phone (TV connected): the TV shows the category, the two faces and the
+   clock. This phone is the buzzer, or a quiet "watch and mime" screen. */
+const lean = () => !!(window.GnHud && GnHud.tv());
+const ic = (n) => (window.GnHud ? GnHud.icon(n) : "");
+const lic = (n) => (lean() ? ic(n) : "");
+function hudSync(stage) {
+  if (!window.GnHud) return;
+  const chips = [];
+  const team = myTeam();
+  if (stage === "lobby") {
+    if (team) chips.push({ id: "team", tone: team, text: team === "blue" ? "Blue" : "Gold", label: "Your team" });
+    chips.push({ id: "users", icon: "users", text: String(Object.keys((room && room.players) || {}).length), label: "Players" });
+    if (code) chips.push({ id: "code", icon: "key", text: code, label: "Room code" });
+  } else if (stage !== "over") {
+    if (team) chips.push({ id: "team", tone: team, text: team === "blue" ? "Blue" : "Gold", label: "Your team" });
+    if (stage === "h2h" && isFace()) chips.push({ id: "face", icon: "bolt", text: "You", tone: "me", label: "You are in the face-off" });
+    else if (stage === "movie" && isClueGiver()) chips.push({ id: "face", icon: "key", text: "Clues", tone: "me", label: "You give the clues" });
+    const t = bb().timer;
+    if (t && t.status === "run" && typeof t.endsAt === "number" && !bb().paused) chips.push({ id: "timer", label: "Time left", ring: { endsAt: t.endsAt, total: (t.len || t.remainMs || 15000) / 1000, now: serverNow } });
+    else if (bb().paused) chips.push({ id: "paused", icon: "pause", label: "Paused" });
+  }
+  GnHud.set({ tv: !!(room && room.tvId), ingame: stage !== "lobby", chips });
+}
+function waitPanel(icn, label) {
+  return `<div class="gn-wait" role="status"><span class="gn-wait-big">${ic(icn)}</span><p class="gn-wait-sub">${esc(label)}</p></div>`;
+}
+function renderH2hLean() {
+  const myTurn = isFace() && (!bb().turn || teamOfPid(uid) === bb().turn) && bb().open && !bb().challenge && !bb().paused;
+  const canChal = !!bb().turn && !bb().challenge;
+  const chal = bb().challenge ? `<p class="bb-status">${ic("q")} Challenge in. Host decides.</p>` : canChal ? `<button type="button" class="btn btn-ghost" id="bb-challenge">${ic("q")} Challenge</button>` : "";
+  if (isFace()) return `<button type="button" class="bb-buzz" id="bb-buzz" ${myTurn ? "" : "disabled"}>Buzz</button>${chal}`;
+  return `${waitPanel("mute", "Watch and mime")}${chal}`;
 }
 
 function renderH2h() {
+  if (lean()) return renderH2hLean();
   const face = bb().face || {};
   const myTurn = isFace() && (!bb().turn || teamOfPid(uid) === bb().turn) && bb().open && !bb().challenge && !bb().paused;
   const canChal = !!bb().turn && !bb().challenge;
@@ -1018,7 +1053,7 @@ function renderMovie() {
     <p class="kicker">${steal ? "Steal" : "Movie round"} · ${active === "blue" ? "Blue" : "Gold"}</p>
     ${giver ? `<p class="fine">Your teammates guess out loud. Tap a movie, then Got it.</p>${cards}
       <button type="button" class="btn btn-gold" id="got-it" ${cur.method ? "" : "disabled"}>Got it</button>`
-      : `<p class="bb-status">Guess out loud. Don't look at the clue-giver's phone.</p>`}`;
+      : lean() ? waitPanel("mute", "Guess out loud") : `<p class="bb-status">Guess out loud. Don't look at the clue-giver's phone.</p>`}`;
 }
 
 function renderTrade() {
@@ -1067,6 +1102,20 @@ function renderOver() {
 function remoteHtml() {
   if (!isHost()) return "";
   const stage = bb().stage || "lobby";
+  if (lean()) {
+    const ib = (id, icn, label, cls) => `<button type="button" class="btn btn-ghost${cls ? " " + cls : ""}" id="${id}" aria-label="${label}" title="${label}">${ic(icn)}</button>`;
+    const tb = (id, icn, label) => `<button type="button" class="btn btn-gold is-wide" id="${id}">${ic(icn)} ${label}</button>`;
+    const out = [];
+    if (stage === "h2h") {
+      out.push(ib("h-skip", "skip", "Skip category"));
+      if (bb().challenge) { out.push(tb("h-valid", "check", "Valid")); out.push(`<button type="button" class="btn btn-ghost is-wide" id="h-invalid">${ic("cross")} Invalid</button>`); }
+    }
+    if (stage === "movie") out.push(tb("h-got", "check", "Got it"));
+    if (stage === "h2h" || stage === "movie") out.push(ib("h-pause", bb().paused ? "play" : "pause", bb().paused ? "Resume" : "Pause"));
+    if (stage === "trade") out.push(ib("h-skip-trade", "skip", "Skip trade"));
+    if (stage === "over") out.push(tb("h-again", "play", "Play again"));
+    return out.length ? `<div class="gn-icons" role="group" aria-label="Host tools">${out.join("")}</div>` : "";
+  }
   const bits = [];
   if (stage === "h2h") {
     bits.push(`<button type="button" class="btn btn-ghost" id="h-skip">Skip category</button>`);
@@ -1098,6 +1147,7 @@ function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const stage = (room.game === "blockbuster" ? (bb().stage || "lobby") : "lobby");
+  hudSync(stage);
   if (els["room-code"]) els["room-code"].textContent = code;
   if (stage === "lobby") setHint("Pick Gold or Blue. The first phone in hosts.");
   else if (stage === "h2h") setHint("No sequels of a title already named.");

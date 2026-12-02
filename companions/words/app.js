@@ -483,7 +483,89 @@ function teamLine(team) {
   return names || "Waiting";
 }
 
+/* Lean phone (TV connected): the TV shows the grid, the clue and the score.
+   Phones that act keep a (smaller) grid; everyone else gets a quiet panel. */
+const lean = () => !!(window.GnHud && GnHud.tv());
+const ic = (n) => (window.GnHud ? GnHud.icon(n) : "");
+const lic = (n) => (lean() ? ic(n) : "");
+function hudSync(stage) {
+  if (!window.GnHud) return;
+  const w = wd();
+  const chips = [];
+  const team = myTeam();
+  if (stage === "lobby") {
+    if (team) chips.push({ id: "team", tone: team, text: TEAM[team], label: "Your team" });
+    chips.push({ id: "users", icon: "users", text: String(Object.keys((room && room.players) || {}).length), label: "Players" });
+    if (code) chips.push({ id: "code", icon: "key", text: code, label: "Room code" });
+  } else if (stage === "clue" || stage === "guess") {
+    chips.push({ id: "g", tone: "gold", text: String(leftFor(w, "gold")), label: "Gold words left" });
+    chips.push({ id: "b", tone: "blue", text: String(leftFor(w, "blue")), label: "Blue words left" });
+    if (isGiver()) chips.push({ id: "role", icon: "key", tone: "me", text: "Clues", label: "You are a clue-giver" });
+    else if (team && capOf(team) === uid) chips.push({ id: "role", icon: "crown", tone: "me", text: "Cap", label: "You are the captain" });
+    else if (team) chips.push({ id: "role", icon: "users", text: TEAM[team], label: "Your team" });
+    if (w.tlen && typeof w.tend === "number") chips.push({ id: "timer", label: "Time left", ring: { endsAt: w.tend, total: w.tlen, now: serverNow } });
+  }
+  GnHud.set({ tv: !!(room && room.tvId), ingame: stage !== "lobby", chips });
+}
+function waitWords(turn, icn) {
+  const col = turn === "blue" ? "#3d7eff" : "#f5c518";
+  return `<div class="gn-wait" role="status"><span class="gn-wait-dot" style="background:${col}"></span><p class="gn-wait-name">${TEAM[turn] || ""}</p><p class="gn-wait-sub">${ic(icn || "clock")}<span>${icn === "eye" ? "TV" : ""}</span></p></div>`;
+}
+function renderPlayLean() {
+  const w = wd();
+  const team = myTeam();
+  const turn = w.turn || "gold";
+  const mineTurn = team === turn;
+  const giver = isGiver();
+  const cap = capOf(turn) === uid;
+  if (w.stage === "clue") {
+    if (giver && giverOf(turn) === uid) {
+      const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
+        `<button type="button" class="wd-num${clueDraft.n === n ? " is-on" : ""}" data-n="${n}">${n}</button>`).join("");
+      return `${key ? gridHtml("key") : `<p class="fine t-left">Loading the key\u2026</p>`}
+        <input id="clue-word" class="wd-lean-input" type="text" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="One-word clue" aria-label="One-word clue" value="${esc(clueDraft.w)}">
+        <div class="wd-nums" aria-label="How many words">${nums}</div>
+        <div class="gn-dock"><button type="button" class="btn btn-gold" id="send-clue">${ic("check")} Send clue</button></div>`;
+    }
+    if (giver) return gridHtml("key");
+    return waitWords(turn, "clock");
+  }
+  if (giver) return `${clueLine()}${gridHtml("key")}`;
+  if (cap) {
+    const grid = w.grid || {};
+    const label = pick >= 0 && !(w.rev || {})[pick] ? `Guess ${esc(String(grid[pick] || "").toUpperCase())}` : "Tap a word";
+    return `${clueLine()}${gridHtml("cap")}
+      <div class="gn-dock"><button type="button" class="btn btn-gold" id="confirm-guess" ${pick >= 0 ? "" : "disabled"}>${pick >= 0 ? ic("check") + " " : ""}${label}</button>
+      <button type="button" class="btn btn-ghost" id="pass" aria-label="End turn" title="End turn">${ic("skip")}</button></div>`;
+  }
+  if (mineTurn) return `${clueLine()}${gridHtml("sugg")}`;
+  return waitWords(turn, "eye");
+}
+
+function renderLobbyLean() {
+  const w = wd();
+  const team = myTeam();
+  const tlen = w.tlen || 0;
+  const startOk = teamPlayers("gold").length >= 2 && teamPlayers("blue").length >= 2;
+  const mineGiver = team && giverOf(team) === uid;
+  const giverBit = !team ? "" : mineGiver
+    ? `<p class="gn-wait-sub">${ic("key")} You give the clues</p>`
+    : `<button type="button" class="btn btn-ghost" id="claim-giver">${ic("key")} Give clues</button>`;
+  const timerBits = TIMERS.map((t) =>
+    `<button type="button" class="bb-mode${t === tlen ? " is-on" : ""}" data-tlen="${t}" ${isHost() ? "" : "disabled"}>${t ? t + "s" : "Off"}</button>`
+  ).join("");
+  return `<div class="bb-teams">
+      <button type="button" data-team="gold" class="${team === "gold" ? "is-on" : ""}">Gold</button>
+      <button type="button" data-team="blue" class="${team === "blue" ? "is-on" : ""}">Blue</button>
+    </div>
+    ${giverBit}
+    ${isHost() ? `<div class="t5-opt"><span class="t5-opt-ic" aria-label="Turn timer">${ic("clock")}</span><div class="bb-modes">${timerBits}</div></div>` : ""}
+    ${isHost() ? `<div class="gn-dock"><button type="button" class="btn btn-ghost" id="balance" aria-label="Balance teams" title="Balance teams">${ic("shuffle")}</button>
+      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>${ic("play")} Start</button></div>` : `<p class="gn-wait-sub gn-dock">${ic("clock")} Waiting for the host</p>`}`;
+}
+
 function renderLobby() {
+  if (lean()) return renderLobbyLean();
   const w = wd();
   const team = myTeam();
   const tlen = w.tlen || 0;
@@ -557,6 +639,7 @@ function timeBit() {
 }
 
 function renderPlay() {
+  if (lean()) return renderPlayLean();
   const w = wd();
   const team = myTeam();
   const turn = w.turn || "gold";
@@ -619,6 +702,7 @@ function renderOver() {
 function remoteHtml() {
   if (!isHost()) return "";
   const stage = wd().stage;
+  if (lean() && (stage === "clue" || stage === "guess")) return capOf(wd().turn) === uid && stage === "guess" ? "" : `<div class="gn-icons"><button type="button" class="btn btn-ghost" id="h-end" aria-label="End this turn" title="End this turn">${ic("skip")}</button></div>`;
   if (stage === "guess" && capOf(wd().turn) === uid) return "";
   if (stage === "clue" || stage === "guess") return `<button type="button" class="btn btn-ghost" id="h-end">Host: end this turn</button>`;
   return "";
@@ -668,6 +752,7 @@ function render() {
   const stage = w.stage || "lobby";
   const lobby = stage === "lobby";
   els.play.classList.toggle("is-ingame", !lobby);
+  hudSync(stage);
   paintQuick(stage);
   if (lobby) setHint("Pick Gold or Blue. The first phone in hosts.");
   else setHint("");
