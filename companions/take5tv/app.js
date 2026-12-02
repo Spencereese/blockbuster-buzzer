@@ -720,7 +720,7 @@ function noteAch() {
   if (s.stage === "over") {
     const ids = seatIds();
     const low = Math.min.apply(null, ids.map(bullsOf));
-    A.event("take5tv", "done", { key: key, host: isHost(), bulls: bullsOf(uid), won: ids.length > 1 && bullsOf(uid) === low });
+    A.event("take5tv", "done", { key: key, host: isHost(), bulls: bullsOf(uid), hands: s.hand || 0, won: ids.length > 1 && bullsOf(uid) === low });
   }
 }
 

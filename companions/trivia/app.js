@@ -3967,6 +3967,7 @@ function renderPlayer() {
 
 /* Achievements for this phone: right answers, streaks, wagers, the Ghost
    final and winning. Keys keep a repaint or reload from counting twice. */
+const triRun = { base: "", seen: {}, right: 0, count: 0 };
 function noteAch() {
   const A = window.GNAchieve;
   if (!A || !room || !code) return;
@@ -3975,6 +3976,16 @@ function noteAch() {
   const mine = !!(room.players && room.players[uid]);
   if (!mine && role !== "host") return;
   const base = code + ":" + (t.start || t.attempt || 0);
+  /* Per-game tally for Flawless Quiz. Not keyed on t.attempt: that bumps every question. */
+  const runKey = code + ":" + (t.start || 0);
+  if (triRun.base !== runKey || stage === "lobby" || (stage === "question" && !t.n)) { triRun.base = runKey; triRun.seen = {}; triRun.right = 0; triRun.count = 0; }
+  if (stage === "reveal" && t.mode !== "pursuit" && t.mode !== "wedges" && mine) {
+    const r0 = (t.results || {})[uid];
+    const k0 = t.step || t.n || 0;
+    triRun.seen[k0] = r0 && r0.ok ? 2 : 1;
+    triRun.count = Object.keys(triRun.seen).length;
+    triRun.right = Object.keys(triRun.seen).filter((q) => triRun.seen[q] === 2).length;
+  }
   if (stage === "reveal" && t.mode !== "pursuit" && mine) {
     const r = (t.results || {})[uid];
     const k = base + ":" + (t.step || t.n || 0);
@@ -4003,6 +4014,7 @@ function noteAch() {
       won = rows.some((row) => row.pid === uid && row.score === rows[0].score);
     }
     A.event("trivia", "done", { key: base, host: role === "host", won: won, pie: pie });
+    if (mine && triRun.count >= 10 && triRun.right === triRun.count) A.event("trivia", "perfect", { key: base });
   }
 }
 

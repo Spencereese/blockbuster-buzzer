@@ -464,6 +464,7 @@ function paintQuick(stage) {
 }
 
 /* Achievements: my result on each reveal, and the final standing. */
+const exactRun = { gid: "", ids: {} };
 function noteAch() {
   const A = window.GNAchieve;
   if (!A || !S || !code) return;
@@ -472,7 +473,12 @@ function noteAch() {
     const res = S.res;
     const row = (res.rows || []).find((x) => x.p === uid);
     const k = code + ":" + S.gid + ":" + S.id;
-    if (row && row.exact) A.event("close", "exact", { key: k });
+    if (row && row.exact) {
+      A.event("close", "exact", { key: k });
+      if (exactRun.gid !== S.gid) { exactRun.gid = S.gid; exactRun.ids = {}; }
+      exactRun.ids[S.id] = 1;
+      if (Object.keys(exactRun.ids).length >= 2) A.event("close", "sharp", { key: code + ":" + S.gid });
+    }
     if (row && row.pin) A.event("close", "pin", { key: k });
     if (row && res.kind === "hilo" && row.streak >= 3) A.event("close", "streak", { key: k, n: row.streak });
     if (row && row.perfect) A.event("close", "perfect", { key: k });
