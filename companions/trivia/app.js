@@ -3976,7 +3976,9 @@ function noteAch() {
   const mine = !!(room.players && room.players[uid]);
   if (!mine && role !== "host") return;
   const base = code + ":" + (t.start || t.attempt || 0);
-  if (triRun.base !== base) { triRun.base = base; triRun.seen = {}; triRun.right = 0; triRun.count = 0; }
+  /* Per-game tally for Flawless Quiz. Not keyed on t.attempt: that bumps every question. */
+  const runKey = code + ":" + (t.start || 0);
+  if (triRun.base !== runKey || stage === "lobby" || (stage === "question" && !t.n)) { triRun.base = runKey; triRun.seen = {}; triRun.right = 0; triRun.count = 0; }
   if (stage === "reveal" && t.mode !== "pursuit" && t.mode !== "wedges" && mine) {
     const r0 = (t.results || {})[uid];
     const k0 = t.step || t.n || 0;
