@@ -25,7 +25,7 @@
    whoever taps I'm hosting in the lobby. If the host's phone disconnects or
    stops its heartbeat mid-run, the earliest-joined phone that is still here
    takes over and the run carries on from the saved state. */
-import { db, auth, ensureUser, onUser, displayName, cleanName as authClean, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, cleanName as authClean, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref,
   get,
@@ -1798,7 +1798,7 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, { name, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp() });
+  await set(mineRef, { name, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), ...iconField() });
   let hostId = data.hostId || "";
   let note = "";
   if (!hostId || (wantHost && hostId !== uid)) {
@@ -1852,7 +1852,7 @@ function watchRoom() {
     room = snap.val() || {};
     if (isExpired(room.createdAt)) { dropRoom("That room has expired."); return; }
     if (room.players && !room.players[uid] && myName) {
-      set(ref(db, roomPath("players/" + uid)), { name: myName, joined: serverTimestamp() }).catch(() => {});
+      set(ref(db, roomPath("players/" + uid)), { name: myName, joined: serverTimestamp(), ...iconField() }).catch(() => {});
     }
     showRole();
     render();

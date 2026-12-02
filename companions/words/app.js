@@ -3,7 +3,7 @@
    secret/{code}/words/key, readable only by the two clue-givers and the host.
    Guessing: anyone on the team taps words to suggest; one captain per team
    confirms each guess, so there is no vote to settle and no double taps. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -149,7 +149,8 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   };
   if (previous && (previous.team === "gold" || previous.team === "blue")) row.team = previous.team;
   await set(mineRef, row);

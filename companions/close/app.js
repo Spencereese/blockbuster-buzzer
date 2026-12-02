@@ -4,7 +4,7 @@
    backgrounded host never blocks a round. Phones lock answers at
    close/in/{uid} (with q = the step id) and play their one fake-tip card at
    close/sab/{uid}. The phone stays lean: keypad, lock-in, a status chip. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -121,7 +121,7 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, { name, score: 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref });
+  await set(mineRef, { name, score: 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
   let hostId = data.hostId || "";
   if (!hostId || (wantHost && hostId !== uid)) {
     try { await set(ref(db, "rooms/" + value + "/hostId"), uid); hostId = uid; } catch (e) {}

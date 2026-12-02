@@ -4,7 +4,7 @@
    a backgrounded host never blocks a spin, vowel, or solve. Phones write
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -144,7 +144,8 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   });
   let hostId = data.hostId || "";
   let msg = "";

@@ -1,7 +1,7 @@
 /* Blockbuster: phone view and host engine for the TV-plus-phones game.
    Winner draws 4, keeps 2, gives 2. Loser draws 2, keeps 1, gives 1.
    The host phone holds the deck. Titles live in secret/{code}/bb/hands. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -165,7 +165,8 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   });
   if (previous && (previous.team === "gold" || previous.team === "blue")) {
     await update(mineRef, { team: previous.team });

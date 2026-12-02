@@ -95,7 +95,7 @@
      bluff:      a Bluff round (Fib Hunt rules) inside a Quiz game
      six:        the Classic Six names and colours are in use
      results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
-import { db, auth, ensureUser, onUser, displayName } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, iconField, validIcon } from "../../auth.js";
 import {
   ref,
   get,
@@ -1152,6 +1152,7 @@ async function joinRoom(value, name, wantHost, was) {
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
     av: avPref,
+    ...iconField(),
     on: true
   };
   if (was && data.players && data.players[was]) row.was = was;

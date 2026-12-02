@@ -29,7 +29,7 @@
    and the 12-hour expiry check). The host phone deletes rooms older
    than 12 hours when it creates a new one.
 */
-import { db, auth, ensureUser, displayName } from "../../auth.js";
+import { db, auth, ensureUser, displayName, iconField, validIcon } from "../../auth.js";
 import {
   ref,
   get,
@@ -660,7 +660,8 @@ async function joinRoom(code, name) {
   await set(playerRef, {
     name: name,
     score: score,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp()
+    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+    ...iconField()
   });
   myName = name;
   role = "player";
