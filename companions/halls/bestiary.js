@@ -32,7 +32,9 @@
     daze: "Hit, keeper may miss for 2 turns",
     mend: "Heal or revive the most hurt teammate",
     rally: "Fire up the team (+2 spirit)",
-    shield: "Guard the whole team this turn"
+    shield: "Guard the whole team this turn",
+    lull: "Hit, may lull the foe so it skips a turn",
+    blight: "Hit and blight: weaker blows, sap each turn"
   };
 
   /* Unlocked when a creature blooms (level 4). Once per hall. */
@@ -209,7 +211,69 @@
       "Swims through the night sky, humming low."),
     C("duskmantle", "Duskmantle", "gloam", 22, 6, 5, 3, "Long Night", "drain",
       { b: "wisp", f: "hood", t: "wisp", e: "one", m: "fang", k: "stars", au: 1, c: ["#3a2a6a", "#ff9ae0", "#7a6aaa"] },
-      "Pulls the evening over the hills like a blanket.")
+      "Pulls the evening over the hills like a blanket."),
+    /* v6: risen forms. These don't wander the trail on their own; a common
+       creature rises into one at level 5. Original forms, original names. */
+    C("cinderpaw", "Cinderpaw", "ember", 17, 4, 4, 0, "Cinder Rush", "burn",
+      { b: "tall", f: "ears", t: "flame", e: "wide", m: "fang", k: "stripes", c: ["#d45a28", "#ffc44a", "#ffe0b0"], ch: 1 },
+      "The pocket spark grew paws, and a bolder flame."),
+    C("glowmoth", "Glowmoth", "ember", 16, 4, 3, 0, "Lantern Veil", "daze",
+      { b: "bug", f: "antenna", t: "fluffy", e: "dot", m: "o", k: "stars", c: ["#e08028", "#ffe89a", "#fff6d8"] },
+      "Its blink became a wide, warm glow."),
+    C("coalfurn", "Coalfurn", "ember", 19, 5, 2, 0, "Furnace Hop", "blast",
+      { b: "block", f: "flame", t: "none", e: "sleepy", m: "flat", k: "rings", c: ["#4a3a38", "#ff7a2a", "#a08070"] },
+      "The little coal found a fire worth keeping."),
+    C("flintfang", "Flintfang", "ember", 16, 5, 5, 0, "Spark Bite", "pierce",
+      { b: "tall", f: "crystal", t: "flame", e: "wide", m: "fang", k: "stripes", c: ["#b84828", "#f8d8a8", "#f0c090"] },
+      "One snap, and the air itself clicks alight."),
+    C("brookdale", "Brookdale", "brine", 18, 4, 4, 0, "Brook Surge", "soak",
+      { b: "fish", f: "fin", t: "fin", e: "big", m: "smile", k: "rings", c: ["#2a7ab8", "#b8e8ff", "#e0f4ff"] },
+      "The trickle learned how to be a current."),
+    C("foamcrest", "Foamcrest", "brine", 17, 4, 5, 0, "Foam Crash", "blast",
+      { b: "round", f: "crest", t: "fishtail", e: "wide", m: "smile", k: "spots", c: ["#3a88c8", "#f0f8ff", "#c8e8f8"] },
+      "A walking whitecap with a proud little curl."),
+    C("kelpguard", "Kelpguard", "brine", 20, 4, 3, 0, "Kelp Bind", "snare",
+      { b: "long", f: "leaf", t: "leaf", e: "sleepy", m: "flat", k: "stripes", c: ["#2a6a68", "#68c8a0", "#d0f0e0"] },
+      "It stands in the shallows and holds the line."),
+    C("dewlance", "Dewlance", "brine", 16, 5, 5, 0, "Dew Point", "pierce",
+      { b: "tall", f: "crystal", t: "curl", e: "dot", m: "flat", k: "none", c: ["#4aa0d0", "#e8f8ff", "#c0e0f0"] },
+      "A drop of dew drawn out into a needle."),
+    C("thornwick", "Thornwick", "bramble", 18, 5, 3, 0, "Thorn Lash", "pierce",
+      { b: "tall", f: "horns", t: "leaf", e: "wide", m: "fang", k: "stripes", c: ["#3a6a2a", "#c8e070", "#b8c890"] },
+      "The seedling grew a proper set of barbs."),
+    C("burrback", "Burrback", "bramble", 20, 4, 2, 0, "Burr Roll", "blast",
+      { b: "block", f: "horns", t: "none", e: "dot", m: "flat", k: "spots", c: ["#5a6a38", "#c0d070", "#d8d8a8"] },
+      "It rolls in and everything comes along for the ride."),
+    C("ferncrown", "Ferncrown", "bramble", 19, 4, 3, 0, "Frond Wall", "shield",
+      { b: "round", f: "leaf", t: "leaf", e: "sleepy", m: "smile", k: "rings", c: ["#3a7a3a", "#b8e090", "#e0f0c8"] },
+      "A quiet fern that learned to shade its friends."),
+    C("ivycrown", "Ivycrown", "bramble", 17, 4, 4, 0, "Ivy Bind", "snare",
+      { b: "wisp", f: "leaf", t: "curl", e: "dot", m: "o", k: "stripes", c: ["#2a5a2a", "#80c860", "#d0e8b8"] },
+      "The whisper grew long enough to hold a door."),
+    C("dawnlance", "Dawnlance", "glimmer", 17, 5, 5, 0, "Morning Lance", "pierce",
+      { b: "tall", f: "crest", t: "fluffy", e: "wide", m: "flat", k: "stars", c: ["#f0c84a", "#fff6d0", "#ffe8a0"] },
+      "Morning, sharpened to a point."),
+    C("gleamwing", "Gleamwing", "glimmer", 16, 4, 5, 0, "Gleam Dust", "daze",
+      { b: "bird", f: "antenna", t: "fluffy", e: "dot", m: "beak", k: "stars", c: ["#f0d878", "#ffffff", "#fff8d8"] },
+      "The spark grew wings and a trail of gold."),
+    C("prismhorn", "Prismhorn", "glimmer", 18, 5, 3, 0, "Prism Rush", "blast",
+      { b: "block", f: "horns", t: "fluffy", e: "wide", m: "fang", k: "rings", c: ["#e8c04a", "#fff0c0", "#f8e8a8"] },
+      "Light pools in its horns, then leaps."),
+    C("wishkeeper", "Wishkeeper", "glimmer", 18, 4, 4, 0, "Kept Wish", "rally",
+      { b: "round", f: "bulb", t: "wisp", e: "big", m: "smile", k: "stars", c: ["#f4d070", "#fff8e0", "#ffe8b8"], ch: 1 },
+      "It holds a little hope the way a lantern holds a flame."),
+    C("duskveil", "Duskveil", "gloam", 17, 4, 5, 0, "Veil Drop", "lull",
+      { b: "wisp", f: "hood", t: "wisp", e: "one", m: "flat", k: "stars", c: ["#3a2a58", "#b8a0e0", "#7060a0"] },
+      "Evening, pulled over the eyes like a curtain."),
+    C("hushwing", "Hushwing", "gloam", 16, 4, 5, 0, "Quiet Hunt", "pierce",
+      { b: "bird", f: "hood", t: "fluffy", e: "mask", m: "beak", k: "none", c: ["#2a2a48", "#c0b0e8", "#686890"] },
+      "It flies so softly the night forgets it passed."),
+    C("murkfang", "Murkfang", "gloam", 19, 5, 3, 0, "Murk Bite", "drain",
+      { b: "tall", f: "ears", t: "fluffy", e: "wide", m: "fang", k: "spots", c: ["#3a2a50", "#8a70b8", "#706088"] },
+      "The little shadow grew a confident grin."),
+    C("dimshell", "Dimshell", "gloam", 21, 3, 2, 0, "Gloom Plate", "shield",
+      { b: "block", f: "none", t: "none", e: "sleepy", m: "flat", k: "rings", c: ["#3a3a58", "#9a90c0", "#7878a0"] },
+      "A walking dusk that lets friends rest behind it.")
   ];
 
   /* Keepers. pat: intent pattern per phase. ph: phase thresholds (share of
@@ -294,7 +358,7 @@
 
   var ITEMS = {
     berry: { id: "berry", name: "Sweetberry", price: 3, text: "Bait. Better odds on your next toss." },
-    gilded: { id: "gilded", name: "Gilded charm", price: 6, text: "A shiny charm. Much better odds on one toss." },
+    gilded: { id: "gilded", name: "Gilded charm", price: 6, text: "A bright charm. Much better odds on one toss." },
     tonic: { id: "tonic", name: "Tonic", price: 4, text: "In a hall: heal one creature a lot." },
     seed: { id: "seed", name: "Revive seed", price: 5, text: "In a hall: bring a resting creature back." },
     snack: { id: "snack", name: "Trail snack", price: 3, text: "Eat it now: +3 XP for every creature on your team." }
@@ -318,7 +382,7 @@
   /* One run modifier per run (the daily trail always gets the same one). */
   var MODS = [
     { id: "swarm", name: "Swarm Season", text: "An extra catch round at the start, and wild patches swarm twice." },
-    { id: "shimmer", name: "Shimmer Moon", text: "Shimmering creatures turn up three times as often." },
+    { id: "shimmer", name: "Glint Moon", text: "Glinting creatures turn up three times as often." },
     { id: "bold", name: "Bold Keepers", text: "Keepers hit harder, but every hall pays 3 extra coins." },
     { id: "kind", name: "Kind Trail", text: "Groves heal everything and keepers start a little weaker." },
     { id: "sharp", name: "Sharp Charms", text: "Every toss catches more easily." },
@@ -391,7 +455,7 @@
     { id: "cover", k: "cov", n: function () { return 3; }, text: function (n) { return "Cover a teammate " + n + " times"; } },
     { id: "bloom", k: "bloom", n: function (np) { return np >= 3 ? 3 : 2; }, text: function (n) { return "Bloom " + n + " creatures"; } },
     { id: "camp", k: "camp", n: function () { return 1; }, text: function () { return "Everyone scores 60+ in a Camp Game"; } },
-    { id: "shimmer", k: "sh", n: function () { return 1; }, text: function () { return "Catch a shimmering creature"; } }
+    { id: "shimmer", k: "sh", n: function () { return 1; }, text: function () { return "Catch a glinting creature"; } }
   ];
   /* Camp Games between halls: everyone plays the same little game at once. */
   var CAMP_GAMES = [
@@ -483,8 +547,88 @@
 
   function commons() {
     var out = [];
-    for (var k = 0; k < CREATURES.length; k++) if (CREATURES[k].rarity === 0) out.push(CREATURES[k]);
+    for (var k = 0; k < CREATURES.length; k++) if (CREATURES[k].rarity === 0 && !CREATURES[k].from) out.push(CREATURES[k]);
     return out;
+  }
+
+  /* v6: a common creature rises into a new form at level 5. */
+  var RISE = {
+    cinderkit: "cinderpaw", glowgrub: "glowmoth", coalhop: "coalfurn", flintling: "flintfang",
+    brookbit: "brookdale", foamlet: "foamcrest", kelpling: "kelpguard", dewdropper: "dewlance",
+    thornlet: "thornwick", burrbit: "burrback", fernlet: "ferncrown", ivywhisp: "ivycrown",
+    dawnmote: "dawnlance", gleamfly: "gleamwing", prismouse: "prismhorn", wishling: "wishkeeper",
+    duskmite: "duskveil", hushbat: "hushwing", murkpaw: "murkfang", dimsnail: "dimshell"
+  };
+  var FROM = {};
+  Object.keys(RISE).forEach(function (id) {
+    var nxt = RISE[id];
+    if (byId[nxt]) byId[nxt].from = id;
+  });
+  function riseOf(id) { return RISE[id] || ""; }
+  function originOf(id) {
+    var c = byId[id];
+    return (c && c.from) || id;
+  }
+
+  /* Learnsets: signature at 1, a second move at 3, risen form adds one at 5. */
+  var LEARN = {
+    cinderkit: [{ lv: 1, name: "Spark Pounce", kind: "burn" }, { lv: 3, name: "Pocket Ember", kind: "blast" }],
+    cinderpaw: [{ lv: 5, name: "Cinder Rush", kind: "burn" }],
+    glowgrub: [{ lv: 1, name: "Lantern Flicker", kind: "daze" }, { lv: 3, name: "Soft Glow", kind: "rally" }],
+    glowmoth: [{ lv: 5, name: "Lantern Veil", kind: "daze" }],
+    coalhop: [{ lv: 1, name: "Hot Coal Hop", kind: "blast" }, { lv: 3, name: "Hearth Kick", kind: "burn" }],
+    coalfurn: [{ lv: 5, name: "Furnace Hop", kind: "blast" }],
+    flintling: [{ lv: 1, name: "Flint Snap", kind: "pierce" }, { lv: 3, name: "Spark Flick", kind: "burn" }],
+    flintfang: [{ lv: 5, name: "Spark Bite", kind: "pierce" }],
+    brookbit: [{ lv: 1, name: "Brook Splash", kind: "soak" }, { lv: 3, name: "Rill Nudge", kind: "mend" }],
+    brookdale: [{ lv: 5, name: "Brook Surge", kind: "soak" }],
+    foamlet: [{ lv: 1, name: "Froth Pop", kind: "daze" }, { lv: 3, name: "Suds Rush", kind: "soak" }],
+    foamcrest: [{ lv: 5, name: "Foam Crash", kind: "blast" }],
+    kelpling: [{ lv: 1, name: "Kelp Lash", kind: "snare" }, { lv: 3, name: "Salt Mend", kind: "mend" }],
+    kelpguard: [{ lv: 5, name: "Kelp Bind", kind: "snare" }],
+    dewdropper: [{ lv: 1, name: "Morning Dew", kind: "mend" }, { lv: 3, name: "Bead Shot", kind: "pierce" }],
+    dewlance: [{ lv: 5, name: "Dew Point", kind: "pierce" }],
+    thornlet: [{ lv: 1, name: "Prickle Poke", kind: "pierce" }, { lv: 3, name: "Blight Tip", kind: "blight" }],
+    thornwick: [{ lv: 5, name: "Thorn Lash", kind: "pierce" }],
+    burrbit: [{ lv: 1, name: "Cling Burr", kind: "snare" }, { lv: 3, name: "Stick Tight", kind: "blight" }],
+    burrback: [{ lv: 5, name: "Burr Roll", kind: "blast" }],
+    fernlet: [{ lv: 1, name: "Unfurl", kind: "mend" }, { lv: 3, name: "Frond Fan", kind: "shield" }],
+    ferncrown: [{ lv: 5, name: "Frond Wall", kind: "shield" }],
+    ivywhisp: [{ lv: 1, name: "Ivy Twirl", kind: "daze" }, { lv: 3, name: "Leaf Drain", kind: "drain" }],
+    ivycrown: [{ lv: 5, name: "Ivy Bind", kind: "snare" }],
+    dawnmote: [{ lv: 1, name: "First Light", kind: "daze" }, { lv: 3, name: "Warm Beam", kind: "rally" }],
+    dawnlance: [{ lv: 5, name: "Morning Lance", kind: "pierce" }],
+    gleamfly: [{ lv: 1, name: "Glint Dart", kind: "pierce" }, { lv: 3, name: "Gold Loop", kind: "rally" }],
+    gleamwing: [{ lv: 5, name: "Gleam Dust", kind: "daze" }],
+    prismouse: [{ lv: 1, name: "Prism Squeak", kind: "rally" }, { lv: 3, name: "Color Flash", kind: "daze" }],
+    prismhorn: [{ lv: 5, name: "Prism Rush", kind: "blast" }],
+    wishling: [{ lv: 1, name: "Wish Spark", kind: "rally" }, { lv: 3, name: "Hope Mend", kind: "mend" }],
+    wishkeeper: [{ lv: 5, name: "Kept Wish", kind: "rally" }],
+    duskmite: [{ lv: 1, name: "Dusk Nip", kind: "drain" }, { lv: 3, name: "Dusk Dust", kind: "lull" }],
+    duskveil: [{ lv: 5, name: "Veil Drop", kind: "lull" }],
+    hushbat: [{ lv: 1, name: "Quiet Wing", kind: "daze" }, { lv: 3, name: "Quiet Lull", kind: "lull" }],
+    hushwing: [{ lv: 5, name: "Quiet Hunt", kind: "pierce" }],
+    murkpaw: [{ lv: 1, name: "Murk Swipe", kind: "pierce" }, { lv: 3, name: "Shade Lull", kind: "lull" }],
+    murkfang: [{ lv: 5, name: "Murk Bite", kind: "drain" }],
+    dimsnail: [{ lv: 1, name: "Slow Shadow", kind: "snare" }, { lv: 3, name: "Gloom Mend", kind: "mend" }],
+    dimshell: [{ lv: 5, name: "Gloom Plate", kind: "shield" }]
+  };
+  function movesOf(id, lv) {
+    var out = [], seen = {};
+    function add(list) {
+      (list || []).forEach(function (m) {
+        if ((lv == null || m.lv <= lv) && !seen[m.name]) { seen[m.name] = 1; out.push({ lv: m.lv, name: m.name, kind: m.kind }); }
+      });
+    }
+    var c = byId[id];
+    if (c && c.from) add(LEARN[c.from]);
+    add(LEARN[id]);
+    if (!out.length && c && c.move) out.push({ lv: 1, name: c.move.name, kind: c.move.kind });
+    out.sort(function (a, b) { return a.lv - b.lv; });
+    return out;
+  }
+  function knownMoves(c) {
+    return movesOf(c && c.id, (c && c.lv) || 1);
   }
 
   /* v5c catch encounters (the engine picks one sometimes instead of a plain toss). */
@@ -515,6 +659,14 @@
     EVENTS: EVENTS,
     ENCOUNTERS: ENCOUNTERS,
     bloomOf: bloomOf,
+    RISE: RISE,
+    RISE_LV: 5,
+    riseOf: riseOf,
+    originOf: originOf,
+    movesOf: movesOf,
+    knownMoves: knownMoves,
+    LEARN: LEARN,
+    GLINT_CATCH: 0.62,
     DIFFS: DIFFS,
     SPIRIT: SPIRIT,
     WISP: WISP,
