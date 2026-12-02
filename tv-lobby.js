@@ -189,7 +189,7 @@
       going = "";
       db.ref("rooms/" + code + "/go").remove().catch(function () {});
       if (!t || t.tvId !== uid || expired(t) || (t.life && t.life.closed)) return;
-      asked(""); closeEnter();
+      asked(""); if (closeEnter()) hush();
       if (t.game === "lobby") { watch(next); return; }
       if (START[t.game]) go(START[t.game], next);
     }, function () { going = ""; });
@@ -244,6 +244,10 @@
     asked("");
     try { els.input.focus(); } catch (e) {}
   }
+  /* Typing the 4th letter already joins; an OK pressed right after that
+     shouldn't reopen the entry or start a game. */
+  var hushUntil = 0;
+  function hush() { hushUntil = Date.now() + 1200; }
   function closeEnter() {
     if (!els.enter || els.enter.hidden) return false;
     els.enter.hidden = true;
@@ -305,7 +309,7 @@
     code: function () { return code; },
     openEnter: openEnter,
     closeEnter: closeEnter,
-    entering: function () { return !!(els.enter && !els.enter.hidden); },
+    entering: function () { return !!(els.enter && !els.enter.hidden) || Date.now() < hushUntil; },
     noInput: NOINPUT
   };
   boot();
