@@ -10,7 +10,8 @@
 <link rel="preload" href="fonts/outfit-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tv-picker.css">
 </head>
-<!-- The TV game menu. tv.html with no room redirects here. ES5, no CSS grid/clamp, remote-only navigation (arrows, OK, Back).
+<!-- The TV game menu and its room (tv-lobby.js: one code + QR, the phones join it,
+     the picked game runs in that same room). tv.html with no room redirects here. ES5, no CSS grid/clamp, remote-only navigation (arrows, OK, Back).
      Reads the game list from registry.js; art lives in picker-art/ (made by
      tools/picker-art). OK on a game starts it through the same TV start path
      as the old menu did (tv.html?pick=<game>, or the game's own TV page). Keeps
@@ -24,6 +25,7 @@
     <button type="button" class="pk-f pk-pill" id="pk-pl" data-key="pl"></button>
     <button type="button" class="pk-f pk-pill" id="pk-tm" data-key="tm"></button>
     <button type="button" class="pk-f pk-pill" id="pk-snd" data-key="snd"></button>
+    <button type="button" class="pk-f pk-pill pk-cd" id="pk-cd" data-key="cd" aria-label="Enter a room code"><span class="pk-cd-ico" aria-hidden="true">#</span>Code</button>
   </div>
 </header>
 <section class="pk-hero" id="pk-hero" aria-live="polite">
@@ -36,13 +38,26 @@
     <button type="button" class="pk-f pk-pill pk-fav" id="pk-fav" data-key="fav"></button>
   </div>
 </section>
+<aside class="pk-room is-wait" id="pk-room" aria-label="Room code">
+  <div class="pk-room-qr" id="pk-room-qr" role="img" aria-label="QR code to join"></div>
+  <p class="pk-room-code" id="pk-room-code"></p>
+  <ul class="pk-room-who" id="pk-room-who" aria-label="Players"></ul>
+</aside>
+<form class="pk-enter" id="pk-enter" autocomplete="off" hidden>
+  <input class="pk-enter-code" id="pk-enter-code" type="text" maxlength="4" placeholder="CODE" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+</form>
 <div class="pk-rows" id="pk-rows"><div class="pk-rows-in" id="pk-rows-in"></div></div>
 <div class="pk-go" id="pk-go" hidden><p id="pk-go-text">Opening a room…</p></div>
 <noscript><p style="padding:5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="companions/trivia/qrcode.min.js"></script>
 <script src="gn-bridge.js"></script>
 <script src="gn-wake.js"></script>
 <script src="gn-sound.js"></script>
 <script src="registry.js"></script>
+<script src="tv-lobby.js"></script>
 <script src="tv-picker.js"></script>
 </body>
 </html>
