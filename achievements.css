@@ -1,0 +1,34 @@
+/* Achievements page. Colors come from the hub theme variables. */
+.achievements .wrap { padding-top: 8px; padding-bottom: 28px; }
+.ach-sum { margin: 6px 0 4px; text-align: center; }
+.ach-count { margin: 0 0 8px; font-family: var(--display); font-size: 22px; letter-spacing: 0.04em; color: var(--title); }
+.ach-count b { font-size: 34px; color: var(--accent); }
+.ach-count span { color: var(--ink-dim); font-size: 15px; }
+.ach-bar { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.ach-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-hi)); transition: width 0.4s; }
+.ach-guest { margin: 10px 0 0; }
+.ach-guest a { color: var(--accent-hi); }
+.ach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ach-group-count { color: var(--ink-dim); font-weight: 600; margin-left: 6px; }
+.ach-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 16px;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.ach-card.is-locked { background: var(--surface-2); border-color: rgba(255, 255, 255, 0.14); }
+.ach-medal {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 24px; line-height: 1;
+  background: linear-gradient(145deg, var(--accent-hi), var(--accent));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+.ach-card.is-locked .ach-medal { background: var(--surface); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18); }
+.ach-card.is-locked .ach-medal span { filter: grayscale(1); opacity: 0.45; }
+.ach-body { min-width: 0; flex: 1; }
+.ach-name { display: block; font-weight: 800; font-size: 16px; line-height: 1.2; color: var(--ink); }
+.ach-text { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.35; color: var(--ink-dim); }
+.ach-card.is-locked .ach-name { color: var(--ink-dim); }
+.ach-prog { margin-top: 6px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.ach-prog span { display: block; height: 100%; background: var(--accent); }
+.ach-tick { flex: 0 0 auto; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-hi); }
+.ach-tick.is-lock { color: var(--ink-dim); font-weight: 600; letter-spacing: 0; }

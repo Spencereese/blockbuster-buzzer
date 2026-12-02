@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Achievements · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17141f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="achievements.css">
+<script src="pwa.js"></script>
+</head>
+<body class="hub profile achievements">
+<div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" id="bar-back" href="index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title" id="screen-title">Achievements</h1>
+  <div class="game-bar-tools"><span class="icon-spacer" aria-hidden="true"></span></div>
+</header>
+<div class="wrap">
+  <section class="ach-sum" aria-live="polite">
+    <p class="ach-count"><b id="ach-got">0</b> <span>of <span id="ach-total">0</span> unlocked</span></p>
+    <div class="ach-bar" aria-hidden="true"><span id="ach-fill"></span></div>
+    <p class="fine ach-guest" id="ach-guest" hidden>Playing as a guest. <a href="profile.html">Sign in</a> to keep these.</p>
+  </section>
+  <div id="ach-list"></div>
+</div>
+<div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<script src="settings.js"></script>
+<script src="registry.js"></script>
+<script src="stats.js"></script>
+<script src="gn-achieve.js"></script>
+<script type="module" src="auth.js"></script>
+<script src="achievements.js"></script>
+</body>
+</html>
