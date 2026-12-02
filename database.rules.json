@@ -598,6 +598,12 @@
               "n": {
                 ".validate": "newData.isString() && newData.val().length <= 12 && !newData.val().matches(/[<>]/)"
               },
+              "lv": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+              },
+              "xp": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+              },
               "$other": {
                 ".validate": false
               }

@@ -238,9 +238,9 @@ function critCard(c, opts) {
   const tag = o.button ? "button" : "div";
   const capd = !!c.cap;
   const attrs = o.button ? ` type="button" data-do="slot:${o.slot}"` : "";
-  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${capd ? " is-cap" : ""}${o.picked ? " is-picked" : ""}"${attrs}${capd && o.button ? " disabled" : ""}>` +
+  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${capd ? " is-cap" : ""}${o.picked ? " is-picked" : ""}${o.lead ? " is-lead" : ""}${info.from ? " is-risen" : ""}"${attrs}${capd && o.button ? " disabled" : ""}>` +
     artHtml(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) +
-    `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">★</span> ' : ""}${shown}${c.bl ? ` <span class="bloom-tag" title="Bloomed">${ico("flower")}</span>` : ""}${c.sh ? ' <span class="shim-tag">✦</span>' : ""}${c.loan ? ' <span class="loan-tag">Loan</span>' : ""}</span>` +
+    `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">★</span> ' : ""}${shown}${c.bl ? ` <span class="bloom-tag" title="Bloomed">${ico("flower")}</span>` : ""}${c.sh ? ' <span class="shim-tag" title="Glint">✦</span>' : ""}${info.from ? ' <span class="rise-tag" title="Risen">▲</span>' : ""}${c.loan ? ' <span class="loan-tag">Loan</span>' : ""}</span>` +
     `<span class="crit-sub">${typBadge(info.typ)} ${roleChip(c.id)} <span class="lv">Lv ${c.lv}</span> <span class="stat" title="Power">${ico("sword")}${c.pw}</span> <span class="stat" title="Speed">${ico("bolt")}${c.sp}</span></span>` +
     hpBar(c.hp, c.mx) +
     `<span class="hp-label">${capd ? "Grabbed!" : down ? "Resting" : ""}${fxChips(c.fx)}</span></span>` +
@@ -248,7 +248,7 @@ function critCard(c, opts) {
 }
 function teamHtml(p, opts) {
   if (!p || !p.team || !p.team.length) return `<p class="fine">${ico("team")}—</p>`;
-  return `<div class="roster">` + p.team.map((c, i) => critCard(c, Object.assign({ slot: i, picked: opts && opts.sel === i, button: opts && opts.pick }, {}))).join("") + `</div>`;
+  return `<div class="roster">` + p.team.map((c, i) => critCard(c, Object.assign({ slot: i, picked: opts && opts.sel === i, button: opts && opts.pick, lead: p.lead === i }, {}))).join("") + `</div>`;
 }
 function bagLine(p) {
   if (!p) return "";
@@ -308,6 +308,7 @@ function saveRecord() {
   if (S.stage === "victory" && !first) r.wins++;
   r.caught += p.st.cat || 0;
   r.shimmer += p.st.sh || 0;
+  try { syncJournal(); } catch (e) {}
   r.wan += p.st.wan || 0;
   if (!first) r.best = Math.max(r.best, S.win || 0);
   if (S.day) r.daily[S.day] = Math.max(r.daily[S.day] || 0, S.stage === "victory" ? 99 : S.win || 0);
@@ -492,7 +493,7 @@ function wildHero(w, opts) {
   const o = opts || {};
   return `<div class="crit-hero is-${esc(info.typ)}${w.sh ? " is-shimmer" : ""}${info.rarity >= 3 ? " is-wanderer" : ""}">` + artHtml(w.id, { shimmer: !!w.sh }) +
     `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}${info.rarity ? ` <span class="rar r${info.rarity}">${info.rarity >= 3 ? "Wanderer" : info.rarity >= 2 ? "★★" : "★"}</span>` : ""}` +
-    (w.sh ? ` <span class="shim-tag">✦</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` + `</div>`;
+    (w.sh ? ` <span class="shim-tag" title="Glint">✦ Glint</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` + `</div>`;
 }
 function catchView() {
   const w = myWild();
@@ -720,8 +721,16 @@ function battleView() {
       const tGuard = it0 && it0.need && it0.act === "guard" && (it0.k !== "pincer" || it0.u === uid || it0.u2 === uid) ? " is-team" : "";
       const tCheer = it0 && it0.need && it0.act === "cheer" ? " is-team" : "";
       html += `<button type="button" class="btn btn-gold act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Try it?</small>" : ""}</button>`;
-      html += `<button type="button" class="btn btn-gold act" data-do="act:sig"${c.cd > 0 || hushed ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(info.move.name)}</b>${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Hushed</small>" : ""}</button>`;
+      const moves = (W.knownMoves ? W.knownMoves(c) : (info.move ? [{ name: info.move.name, kind: info.move.kind, lv: 1 }] : []));
+      moves.forEach((m, mi) => {
+        const on = c.cd > 0 || hushed;
+        html += `<button type="button" class="btn btn-gold act" data-do="act:sig:${mi}"${on ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(m.name)}</b>${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Hushed</small>" : `<small>Lv ${m.lv}</small>`}</button>`;
+      });
       if (c.bl) html += `<button type="button" class="btn btn-bloom act" data-do="act:bloom"${c.bu || hushed ? " disabled" : ""}>${ico("flower", "act-ico")}<b>${esc(bm.name)}</b>${c.bu ? "<small>Used</small>" : ""}</button>`;
+      const liveSwap = (p.team || []).map((t, i) => (t && t.hp > 0 && i !== sel && !t.cap ? i : -1)).filter((i) => i >= 0);
+      if (liveSwap.length) {
+        html += `<button type="button" class="btn btn-ghost act" data-do="act:swap:${liveSwap[0]}">${ico("team", "act-ico")}<b>Swap</b><small>Send another</small></button>`;
+      }
       const isG = W.role && W.role(c.id).id === "guardian";
       html += `<button type="button" class="btn btn-ghost act${tGuard}" data-do="act:guard">${ico("shield", "act-ico")}<b>Guard</b>${isG ? "<small>Guardian</small>" : ""}</button>`;
       html += `<button type="button" class="btn btn-ghost act${tCheer}" data-do="act:cheer">${ico("star", "act-ico")}<b>Cheer</b></button>`;
@@ -762,7 +771,12 @@ function spiritWant(it) {
 function actName(inp, c) {
   const info = c ? creature(c.id) : null;
   const nm = c && c.nk ? c.nk : info ? info.name : "";
-  if (inp.v === "sig") return (info ? info.move.name : "Signature");
+  if (inp.v === "sig") {
+    const moves = W.knownMoves && c ? W.knownMoves(c) : [];
+    const m = moves[inp.m] || moves[moves.length - 1];
+    return (m && m.name) || (info ? info.move.name : "Move");
+  }
+  if (inp.v === "swap") return "Swap";
   if (inp.v === "bloom") return (c ? bloomFor(c.id).name : "Bloom");
   if (inp.v === "item") return (inp.x === "seed" ? "Revive" : "Tonic");
   if (inp.v === "wisp") return "Wisp guard";
@@ -776,7 +790,7 @@ function clashView() {
   const myHit = (c.hits || []).filter((h) => h.u === uid && h.d).reduce((n, h) => n + h.d, 0);
   const tags = (myHit ? `<span class="clash-tag is-me">${ico("sword")}${myHit}</span>` : "") + (c.team && c.team.ok ? `<span class="clash-tag">${ico("team")}TEAM MOVE</span>` : "") +
     ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}CRIT!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">▼ RESIST</span>` : "") +
-    (c.lines.some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + (c.lines.some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}BLOOM</span>` : "");
+    (c.lines.some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + (c.lines.some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}BLOOM</span>` : "") + (c.lines.some((l) => l.t === "rise" && l.u === uid) ? `<span class="clash-tag is-rise">▲ RISE</span>` : "") + (c.lines.some((l) => l.t === "swap" && l.u === uid) ? `<span class="clash-tag is-swap">SWAP</span>` : "");
   return keeperCard() + chartHtml() + top + (tags ? `<p class="clash-tags">${tags}</p>` : "") + (c.say ? `<p class="say">“${esc(c.say)}”</p>` : "") + bt + teamHtml(me());
 }
 function hallwinView() {
@@ -1378,17 +1392,46 @@ function ctxPlayers() {
 }
 
 /* ---------- bestiary ---------- */
-function paintDex() {
+const JOURNAL_KEY = "gn-halls-journal-v1";
+function readJournal() {
+  let j = null;
+  try { j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "null"); } catch (e) { j = null; }
+  if (!j || typeof j !== "object") j = {};
+  j.c = j.c && typeof j.c === "object" ? j.c : {};
+  return j;
+}
+function writeJournal(j) { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(j)); } catch (e) {} }
+function syncJournal() {
+  const j = readJournal();
   const dex = (S && S.dex) || {};
-  let caught = 0, seen = 0;
+  let ch = false;
+  Object.keys(dex).forEach((id) => {
+    if (dex[id] > (j.c[id] || 0)) { j.c[id] = dex[id]; ch = true; }
+  });
+  if (S && S.P) Object.keys(S.P).forEach((pid) => {
+    (S.P[pid].team || []).forEach((c) => {
+      const lv = c.sh ? 3 : 2;
+      if (lv > (j.c[c.id] || 0)) { j.c[c.id] = lv; ch = true; }
+    });
+  });
+  if (ch) writeJournal(j);
+  return j;
+}
+function paintDex() {
+  const j = syncJournal();
+  const dex = Object.assign({}, j.c, (S && S.dex) || {});
+  let caught = 0, seen = 0, glints = 0, risen = 0;
   const cells = (W.CREATURES || []).map((c) => {
     const lv = dex[c.id] || 0;
     if (lv >= 1) seen++;
     if (lv >= 2) caught++;
-    return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
-      `<span>${lv ? esc(c.name) : "???"}</span>${lv === 3 ? '<em>Shimmer</em>' : ""}</div>`;
+    if (lv === 3) glints++;
+    if (c.from && lv >= 2) risen++;
+    const mark = lv === 3 ? '<em>Glint ✦</em>' : c.from && lv >= 2 ? '<em>Risen</em>' : "";
+    return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}${c.from ? " is-form" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
+      `<span>${lv ? esc(c.name) : "???"}</span>${mark}</div>`;
   });
-  els.dex.innerHTML = `<p class="section-label">Room bestiary · ${caught} caught · ${seen} seen of ${(W.CREATURES || []).length}</p><div class="dex-grid">${cells.join("")}</div>`;
+  els.dex.innerHTML = `<p class="section-label">Field Journal · ${caught} caught · ${seen} seen · ${glints} glint · ${risen} risen of ${(W.CREATURES || []).length}</p><div class="dex-grid">${cells.join("")}</div>`;
 }
 
 /* ---------- host loop ---------- */
@@ -1544,7 +1587,7 @@ function onView(event) {
     if (parts[1] === "pt") {
       const cur = readPartner();
       if (cur && cur.id === c.id && !!cur.sh === !!c.sh) { try { localStorage.removeItem(PARTNER_KEY); } catch (e) {} remove(ref(db, roomPath("halls/pt/" + uid))).catch(() => {}); }
-      else { try { localStorage.setItem(PARTNER_KEY, JSON.stringify({ id: c.id, sh: c.sh ? 1 : 0, n: c.nk || "" })); } catch (e) {} }
+      else { try { localStorage.setItem(PARTNER_KEY, JSON.stringify({ id: c.id, sh: c.sh ? 1 : 0, n: c.nk || "", lv: c.lv || 1, xp: c.xp || 0 })); } catch (e) {} }
       ptSent = ""; sendPartner();
       beep(660, 70);
     } else {
@@ -1580,6 +1623,12 @@ function onView(event) {
     if (!p) return;
     let s = sel;
     const payload = { k: "act", v: parts[1], s: String(Math.max(0, s)) };
+    if (parts[1] === "sig" && parts[2] != null) payload.m = parseInt(parts[2], 10) || 0;
+    if (parts[1] === "swap") {
+      const dest = parts[2] != null ? parseInt(parts[2], 10) : (p.team || []).findIndex((t, i) => t && t.hp > 0 && i !== s);
+      payload.t = dest;
+      payload.s = String(Math.max(0, dest));
+    }
     if (parts[1] === "item") {
       payload.x = parts[2];
       if (parts[2] === "seed" && !(p.team[s] && p.team[s].hp <= 0)) {
@@ -1763,7 +1812,7 @@ function bind() {
   els["dex-toggle"].addEventListener("click", () => {
     dexOpen = !dexOpen;
     els.dex.hidden = !dexOpen;
-    setText(els["dex-toggle"], dexOpen ? "Hide bestiary" : "Bestiary");
+    setText(els["dex-toggle"], dexOpen ? "Hide journal" : "Field Journal");
     if (dexOpen) { paintDex(); els.dex.scrollIntoView({ behavior: "smooth", block: "start" }); }
   });
   els["sound-toggle"].addEventListener("click", () => {

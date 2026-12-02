@@ -522,3 +522,14 @@ html.wh-big .halls .fine, html.wh-big .halls .rar { font-size: 0.9rem; }
 .mu-cell.is-unknown { opacity: 0.55; }
 .clash-tag.is-strong { background: #2f7a45; color: #eaffef; }
 .clash-tag.is-weak { background: #4a4040; color: #d8cccc; }
+
+/* v6: Field Journal, lead, risen, glint, swap, statuses */
+.crit.is-lead { box-shadow: 0 0 0 2px #ffd166, 0 0 12px #ffd16666; }
+.rise-tag { font-weight: 900; color: #ffd166; margin-left: 0.2rem; }
+.shim-tag { letter-spacing: 0.02em; }
+.dex-cell em { display: block; font-style: normal; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #ffd166; }
+.dex-cell.is-form.is-caught { box-shadow: inset 0 0 0 1px #ffd16666; }
+.clash-tag.is-rise, .clash-tag.is-swap { background: #5a4a18; color: #ffe9a0; }
+.fx-lull, .fx.fx-lull { background: #3a2a68; color: #ddd0ff; }
+.fx-blight, .fx.fx-blight { background: #2a4a20; color: #c8e890; }
+.fx-burn, .fx.fx-burn { background: #6a3018; color: #ffc8a0; }

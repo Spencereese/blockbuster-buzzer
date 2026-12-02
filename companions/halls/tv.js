@@ -264,7 +264,7 @@
     if (st === "catch" && S.sight) flash("si" + S.a, ((creature(S.sight.id) || {}).rarity >= 3 ? "Wanderer sighted!" : "Rare sighting!"), "shimmer");
     else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone toss!");
     else if (st === "result" && S.sres && S.sres.ok) flash("sr" + S.a, "Caught together!", "shimmer");
-    else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Shimmering catch!", "shimmer");
+    else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Glint catch!", "shimmer");
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "teamcombo")) flash("tc" + S.a, "TEAM COMBO!", "bloom");
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "revive")) flash("rv" + S.a, "Back on their feet!", "bloom");
     else if (st === "intro" && S.boss) flash("in" + S.a, hallInfo(S.boss.n).final ? "Final keeper!" : "Keeper!", "boss");
@@ -375,7 +375,7 @@
   }
   /* ---------- v5d team album: meta progress across runs, kept on this TV ---------- */
   var ALBUM_KEY = "gn-halls-album-v1";
-  var TITLES = [[0, "Trail Rookies"], [8, "Patch Rangers"], [16, "Hall Breakers"], [26, "Keeper Friends"], [36, "Wild Wardens"], [46, "Crown Keepers"]];
+  var TITLES = [[0, "Trail Rookies"], [8, "Patch Rangers"], [16, "Hall Breakers"], [26, "Keeper Friends"], [36, "Wild Wardens"], [46, "Crown Keepers"], [58, "Journal Keepers"]];
   function albumRead() {
     var a = null;
     try { a = JSON.parse(localStorage.getItem(ALBUM_KEY) || "null"); } catch (e) { a = null; }
@@ -444,11 +444,11 @@
     var sig = n + "|" + album.cr + "|" + album.r + "|" + JSON.stringify(album.c).length;
     if (sig === albumPaint) return;
     albumPaint = sig;
-    box.innerHTML = '<p class="tv-kicker">Team album</p>' +
+    box.innerHTML = '<p class="tv-kicker">Field Journal</p>' +
       '<p class="tv-album-t"><b>' + esc(n) + "</b> / " + esc(tot) + ' found · <span class="tv-album-rank">' + esc(t.name) + "</span></p>" +
       '<div class="tv-adots">' + albumDots() + "</div>" +
       '<p class="tv-album-s">' + ico("crown") + esc(album.cr) + " · " + ico("clock") + esc(album.r) + (t.next ? " · next " + esc(t.next[0]) : "") + "</p>" +
-      '<button type="button" class="tv-btn tv-focus tv-album-open" id="tv-album-open">Open album</button>';
+      '<button type="button" class="tv-btn tv-focus tv-album-open" id="tv-album-open">Open journal</button>';
   }
   function openAlbum(on) {
     var o = els["tv-album-full"];
@@ -459,12 +459,13 @@
     var cards = (W.CREATURES || []).map(function (c) {
       var got = album.c[c.id];
       var pe = got && W.personaOf ? (W.PERSONAS[W.personaOf(c.id)] || {}).name : "";
-      return '<span class="tv-acard' + (got ? " is-" + esc(c.typ) : "") + (got === 2 ? " is-sh" : "") + '">' + (got ? esc(c.name) + (pe ? '<small>' + esc(pe) + "</small>" : "") : "???") + "</span>";
+      var tag = got === 2 ? "<small>Glint</small>" : (c.from && got ? "<small>Risen</small>" : (pe ? "<small>" + esc(pe) + "</small>" : ""));
+      return '<span class="tv-acard' + (got ? " is-" + esc(c.typ) : "") + (got === 2 ? " is-sh" : "") + (c.from && got ? " is-rise" : "") + '">' + (got ? esc(c.name) + tag : "???") + "</span>";
     }).join("");
-    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Team album · kept on this TV across every game</p>' +
+    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Field Journal · kept on this TV across every game</p>' +
       '<h1 class="tv-title">' + esc(t.name) + '</h1><p class="tv-lede">' + esc(n) + " of " + esc((W.CREATURES || []).length) + " creatures found · " + esc(album.cr) + " Wild Crown" + (album.cr === 1 ? "" : "s") + " · " + esc(album.w) + " wins in " + esc(album.r) + " runs</p>" +
       '<p class="tv-akeeps">' + keepers + '</p><div class="tv-acards">' + cards + "</div>" +
-      '<button type="button" class="tv-btn tv-gold tv-focus" id="tv-album-close">Close album</button></div>';
+      '<button type="button" class="tv-btn tv-gold tv-focus" id="tv-album-close">Close journal</button></div>';
     o.hidden = false;
     var cb = $("tv-album-close");
     if (cb) { cb.addEventListener("click", function () { openAlbum(false); }); cb.focus(); }
@@ -887,6 +888,14 @@
     for (var j = 0; j < 6; j++) sp += '<span class="tv-sp' + (j < spv ? " on" : "") + (j === spv - 1 && spirited ? " is-new" : "") + '"></span>';
     return '<p class="tv-spirit' + (spv >= 5 ? " is-roar" : spv >= 3 ? " is-loud" : "") + '">' + ico("star") + sp + (spv >= 5 ? '<span class="tv-sp-word">ROAR</span>' : "") + "</p>";
   }
+  function fxStrip(c) {
+    if (!c || !c.fx) return "";
+    var out = "", names = (typeof WILD_HALLS_ENGINE !== "undefined" && WILD_HALLS_ENGINE.STATUS_NAME) || {};
+    ["burn", "blight", "lull", "soak", "snare", "daze", "hush"].forEach(function (k) {
+      if (c.fx[k] > 0) out += '<span class="tv-fx is-' + k + '">' + esc(names[k] || k) + "</span>";
+    });
+    return out ? '<span class="tv-fxs">' + out + "</span>" : "";
+  }
   function teamStage(mode) {
     var ins = inputsNow(), it = S.boss && S.boss.intent, c = mode === "clash" ? S.clash : null;
     var lead = mode === "clash" ? cueLead() : 0;
@@ -899,12 +908,14 @@
     var ids = presentIds();
     return '<div class="ar-team n' + ids.length + '">' + ids.map(function (pid, i) {
       var p = S.P[pid], team = p.team || [], lc = null;
-      for (var j = 0; j < team.length; j++) if (team[j].hp > 0) { lc = team[j]; break; }
+      if (typeof p.lead === "number" && team[p.lead] && team[p.lead].hp > 0) lc = team[p.lead];
+      if (!lc) { for (var j = 0; j < team.length; j++) if (team[j].hp > 0) { lc = team[j]; break; } }
       var ghost = !lc && team.length > 0;
       lc = lc || team[0];
       var v = ins[pid];
       var inn = mode === "battle" ? !!(v && v.k === "act") : mode === "intro" ? !!(v && v.k === "vote" && v.v === "ready") : false;
-      var cls = "ar-mon" + (ghost ? " is-spirit" : "") + (inn ? " is-in" : "") + (it && mode === "battle" && (it.u === pid || it.u2 === pid) ? " is-target" : "");
+      var onLead = !!(lc && typeof p.lead === "number" && team[p.lead] === lc);
+      var cls = "ar-mon" + (ghost ? " is-spirit" : "") + (inn ? " is-in" : "") + (onLead ? " is-lead" : "") + (it && mode === "battle" && (it.u === pid || it.u2 === pid) ? " is-target" : "");
       var dl = "", anim = "";
       if (hitAt[pid] != null) { cls += " is-lunge"; dl = hitAt[pid] * 0.18 + lead; }
       else if (koU[pid] || allHit) { cls += " is-recoil"; dl = lead + 0.35; }
@@ -912,7 +923,7 @@
       var bob = ' style="-webkit-animation-delay:-' + (i * 0.37) + "s;animation-delay:-" + (i * 0.37) + 's"';
       return '<div class="' + cls + '"' + anim + '><span class="ar-mon-art"' + bob + ">" + (lc && W.art ? W.art(lc.id, { bloom: !!lc.bl, shimmer: !!lc.sh }) : "") + "</span>" +
         (ghost ? ico("ghost", "ar-ghost") : "") + (koU[pid] ? '<span class="ar-ko">' + ico("zz") + "</span>" : "") + (blU[pid] ? '<span class="ar-bloom">' + ico("flower") + "</span>" : "") +
-        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span></span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + "</div>";
+        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + fxStrip(lc) + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span>" + (lc && lc.sh ? "✦" : "") + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + "</div>";
     }).join("") + "</div>";
   }
   function hpBar(b, mode) {
@@ -1271,6 +1282,10 @@
     } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
     if (combo) J.ring(pt.x, pt.y, "#ffd166");
     if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok)) J.slam("BLOOM!", "bloom"); }
+    var rises = 0, swaps = 0;
+    (c.lines || []).forEach(function (l) { if (l.t === "rise") rises++; else if (l.t === "swap") swaps++; });
+    if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); J.slam("RISE!", "rise"); }
+    else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); }
     if (kos) J.rise(window.innerWidth * 0.4, window.innerHeight * 0.85, 15);
     if (c.team && c.team.ok) {
       var tk = c.team.k;
