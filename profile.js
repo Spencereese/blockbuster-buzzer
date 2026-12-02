@@ -320,8 +320,9 @@
   avatar.addEventListener("click", function () {
     import("./gn-icons.js").then(function (icons) {
       var picker = icons.mountPicker(document.getElementById("icon-grid"), icons.getIcon(), function (icon) {
-        import("./auth.js").then(function (mod) { mod.setMyIcon(icon); }).catch(function () { icons.saveIcon(icon); });
+        icons.saveIcon(icon);
         renderProfile();
+        import("./auth.js").then(function (mod) { mod.setMyIcon(icon); }).catch(function () {});
       });
       picker.set(icons.getIcon());
       if (iconDialog.showModal) iconDialog.showModal();
