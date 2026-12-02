@@ -4,7 +4,7 @@
    a backgrounded host never blocks a spin, vowel, or solve. Phones write
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -144,7 +144,8 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   });
   let hostId = data.hostId || "";
   let msg = "";
@@ -451,11 +452,17 @@ function bannerHtml() {
   return `<p class="wl-banner${info.tone ? " is-" + info.tone : ""}" role="status">${esc(info.text)}</p>`;
 }
 
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
+
 function scoresHtml() {
   const turn = E.current(S);
   return '<ol class="wl-scores">' + S.o.map((pid) =>
     `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
-    `<i style="background:${avOf(pid)}"></i><span>${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
+    `<i style="background:${avOf(pid)}"></i><span>${icoOf(pid)}${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
     `<b class="wl-score-rb">${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Bank ${E.money((S.tot || {})[pid] || 0)}</small></li>`).join("") + "</ol>";
 }
 
@@ -550,7 +557,7 @@ function renderPlay() {
 
 function renderLobby() {
   const order = joinOrder();
-  const list = order.map((pid) => `<li><i style="background:${avOf(pid)}"></i>${esc(nameOf(pid))}${pid === room.hostId ? " <small>host</small>" : ""}${pid === uid ? " <small>you</small>" : ""}</li>`).join("");
+  const list = order.map((pid) => `<li><i style="background:${avOf(pid)}"></i>${icoOf(pid)}${esc(nameOf(pid))}${pid === room.hostId ? " <small>host</small>" : ""}${pid === uid ? " <small>you</small>" : ""}</li>`).join("");
   const legend = `<ul class="wl-legend">
       <li><b class="w-bk">Bankrupt</b>Lose your round money.</li>
       <li><b class="w-lose">Lose a Turn</b>Pass the wheel.</li>

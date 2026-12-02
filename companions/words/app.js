@@ -3,7 +3,7 @@
    secret/{code}/words/key, readable only by the two clue-givers and the host.
    Guessing: anyone on the team taps words to suggest; one captain per team
    confirms each guess, so there is no vote to settle and no double taps. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -63,6 +63,11 @@ function myTeam() { return teamOf(uid); }
 function giverOf(team) { return (wd().givers || {})[team] || ""; }
 function capOf(team) { return (wd().caps || {})[team] || ""; }
 function isGiver() { return giverOf("gold") === uid || giverOf("blue") === uid; }
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function playerName(pid) {
   const row = room && room.players && room.players[pid];
   return row && row.name ? row.name : "Someone";
@@ -149,7 +154,8 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   };
   if (previous && (previous.team === "gold" || previous.team === "blue")) row.team = previous.team;
   await set(mineRef, row);
@@ -479,7 +485,7 @@ async function backToLobby() {
 
 function teamLine(team) {
   const g = giverOf(team);
-  const names = teamPlayers(team).map((pid) => esc(playerName(pid)) + (pid === g ? " <small>(clues)</small>" : "")).join(", ");
+  const names = teamPlayers(team).map((pid) => icoOf(pid) + esc(playerName(pid)) + (pid === g ? " <small>(clues)</small>" : "")).join(", ");
   return names || "Waiting";
 }
 
