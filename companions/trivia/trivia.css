@@ -332,3 +332,6 @@ body.t-sheet-open { overflow: hidden; }
 .t-screw-q { margin: 0 0 8px; font-weight: 800; }
 .t-screw-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .t-screw-list .btn { width: 100%; }
+/* Finale gets its own row so Ghost / Double / Wager fit on a phone. */
+.t-opts { flex-wrap: wrap; }
+#finale-opt { flex: 1 1 100%; }
