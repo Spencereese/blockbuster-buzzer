@@ -17,6 +17,7 @@
     wingspan: ["bird", "birds"]
   };
   var ICONS = {
+    clapper: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 7.5 5.2 4h2.4L4.8 7.5H2zm4.6 0 3.2-3.5h2.4L9.4 7.5H6.6zm4.8 0L14.6 4h2.4l-2.8 3.5h-2.8zm4.8 0L19.4 4H22l-2.2 3.5h-3.6zM3 9h18v9.2A1.8 1.8 0 0 1 19.2 20H4.8A1.8 1.8 0 0 1 3 18.2V9z"/></svg>',
     die: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.2" cy="8.2" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="15.8" cy="15.8" r="1.5" fill="currentColor"/></svg>',
     clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.5V12l3.2 2.2"/></svg>',
     score: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v14L16 16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5zm2 4v1.8h10V8.5H7zm0 4v1.8h7V12.5H7z"/></svg>',
@@ -59,7 +60,7 @@
     if (!g || g.ready === false) return null;
     return {
       id: id,
-      title: g.title,
+      title: ({ buzzer: "Blockbuster", codenames: "Codenames" }[id] || g.title),
       href: HREF[id] || g.href,
       icon: g.icon || "",
       hay: fold([g.title, g.id].concat(AKA[id] || []).join(" "))
