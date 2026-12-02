@@ -1158,7 +1158,8 @@ function questionPatch(deck, n, final) {
   const item = deck.items[n];
   if (item && item.kind === "bluff") return bluffPatch(deck, n);
   const t = trivia();
-  const phone = t.mode === "answer" || t.mode === "wedges" || !!final;
+  /* Coming out of a Bluff round the room is still in fib mode for this write. */
+  const phone = t.mode === "answer" || t.mode === "wedges" || !!t.bluff || !!final;
   const last = n === deck.items.length - 1;
   const ghost = deck.ghostFrom >= 0 && n >= deck.ghostFrom;
   const tok = screwHolder(deck, n);
