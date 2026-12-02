@@ -4,7 +4,7 @@
    It never shows again once both are done. Profile -> "Sign in or switch" opens
    it again with ?welcome=1. Guests keep everything on this phone. */
 import {
-  auth, firstName, cleanName, loginChoice, setLoginChoice, profileSet, setProfileSet,
+  auth, firstName, accountName, cleanName, loginChoice, setLoginChoice, profileSet, setProfileSet,
   syncProfile, setDisplayName, setMyIcon, myIcon, APPLE_SIGNIN_ENABLED, linkProvider
 } from "./auth.js";
 import { mountPicker, randomIcon } from "./gn-icons.js";
@@ -121,7 +121,7 @@ function stepSetup() {
   if (box) { box.remove(); box = null; }
   const el = open();
   const known = cleanName(localStorage.getItem("gn-display-name") || "") ||
-    firstName(auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.displayName : "");
+    firstName(accountName(auth.currentUser));
   let icon = myIcon() || randomIcon();
   el.innerHTML =
     '<div class="wl-body wl-setup">' +

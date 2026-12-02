@@ -94,6 +94,20 @@ export function firstName(full) {
   return cleanName(text.split(" ")[0]);
 }
 
+/* The name the provider gave us: the profile's own, else any linked provider's
+   (a freshly linked guest can have only the second). */
+export function accountName(user) {
+  if (!user || user.isAnonymous) return "";
+  const own = cleanName(user.displayName || "");
+  if (own) return own;
+  const data = user.providerData || [];
+  for (let i = 0; i < data.length; i += 1) {
+    const name = cleanName(data[i] && data[i].displayName || "");
+    if (name) return name;
+  }
+  return "";
+}
+
 /* How this phone got past the welcome screen: "account", "guest", or "". */
 export function loginChoice() {
   try {
@@ -151,7 +165,7 @@ export function setMyIcon(value) {
 let profileSync = { uid: "", promise: null };
 let pushTimer = 0;
 
-export function syncProfile() {
+export function syncProfile(preferRemote) {
   const user = auth.currentUser;
   if (!user || user.isAnonymous) return Promise.resolve(false);
   if (profileSync.uid === user.uid && profileSync.promise) return profileSync.promise;
@@ -167,8 +181,9 @@ export function syncProfile() {
     remote = remote && typeof remote === "object" ? remote : {};
     const remoteName = cleanName(remote.name || "");
     const remoteIcon = validIcon(remote.icon || "");
-    if (!readLocalName() && remoteName) writeLocalName(remoteName);
-    if (!getIcon() && remoteIcon) saveIcon(remoteIcon);
+    /* Fresh sign-in: what the account saved beats what this phone had as a guest. */
+    if (remoteName && (preferRemote || !readLocalName())) writeLocalName(remoteName);
+    if (remoteIcon && (preferRemote || !getIcon())) saveIcon(remoteIcon);
     const name = readLocalName();
     const icon = getIcon();
     const patch = {};
@@ -488,18 +503,32 @@ function reportError(error) {
   try { window.dispatchEvent(new CustomEvent("gn-auth-error", { detail: error })); } catch (e) {}
 }
 
+/* After any sign-in: saved profile first (it is what the player chose), then
+   the provider's first name for whatever is still blank, then push the result
+   up so the next phone gets it. Apple only sends the name on a first sign-in,
+   so this is where it is saved. */
+async function adoptAccount(user) {
+  profileSync = { uid: "", promise: null };
+  try { await syncProfile(true); } catch (e) {}
+  if (!readLocalName()) {
+    const first = firstName(accountName(user));
+    if (first) {
+      writeLocalName(first);
+      notify();
+    }
+  }
+  pushProfile();
+}
+
 async function keepLocalName() {
   const user = auth.currentUser;
   if (!user) return;
   if (!user.isAnonymous) setLoginChoice("account");
   const local = readLocalName();
-  const remote = cleanName(user.displayName || "");
-  if (local && local !== remote) {
+  if (local && local !== cleanName(user.displayName || "")) {
     try { await updateProfile(user, { displayName: local }); } catch (e) {}
-  } else if (!local && remote) writeLocalName(firstName(remote));
-  /* A new sign-in is a new profile sync. */
-  profileSync = { uid: "", promise: null };
-  try { await syncProfile(); } catch (e) {}
+  }
+  if (!user.isAnonymous) await adoptAccount(user);
 }
 
 export async function linkProvider(which) {
@@ -600,13 +629,13 @@ onAuthStateChanged(auth, function (user) {
     return;
   }
   const local = readLocalName();
-  const remote = cleanName(user.displayName || "");
-  if (local && local !== remote) updateProfile(user, { displayName: local }).catch(function () {});
-  else if (!local && remote) writeLocalName(firstName(remote));
+  const remote = accountName(user);
+  if (local && local !== cleanName(user.displayName || "")) updateProfile(user, { displayName: local }).catch(function () {});
   if (!user.isAnonymous) {
     if (loginChoice() !== "account") setLoginChoice("account");
-    syncProfile();
-  }
+    if (local) syncProfile();
+    else adoptAccount(user).catch(function () {});
+  } else if (!local && remote) writeLocalName(firstName(remote));
   notify();
   if (window.HubStats && window.HubStats.onAuth) window.HubStats.onAuth(user);
 });
