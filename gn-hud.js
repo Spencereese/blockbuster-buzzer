@@ -178,3 +178,50 @@
   };
   window.GnHud = api;
 })();
+
+/* QR landing: a phone that opens a game page with ?room=CODE (the TV's QR)
+   gets a bare join screen: game name, the code (already filled), your name
+   (remembered from last time), one big Join. No header, no explanations, no
+   colour or host options (the first phone in becomes host by itself). */
+(function () {
+  var root = document.documentElement;
+  if (!/[?&]room=[A-Za-z0-9]{4}/.test(location.search)) return;
+  var NAME_KEY = "gn-name";
+  root.className += " gn-land";
+  function remembered() { try { return localStorage.getItem(NAME_KEY) || ""; } catch (e) { return ""; } }
+  function setup() {
+    var gate = document.getElementById("gate");
+    var form = document.getElementById("join-form");
+    var code = document.getElementById("join-code");
+    var nameIn = document.getElementById("join-name");
+    if (!gate || !form || !code || !nameIn) return;
+    var game = (document.title.split(/\s[\u00b7|-]\s/)[0] || "Game Night").replace(/^TV\s+/, "").replace(/\s+TV$/, "");
+    var head = document.createElement("div");
+    head.className = "gn-land-head";
+    head.innerHTML = '<p class="gn-land-kicker">Join</p><h1 class="gn-land-title"></h1>';
+    head.lastChild.textContent = game;
+    gate.insertBefore(head, gate.firstChild);
+    /* Name from last time, in case the game page had nothing saved. */
+    function fill() {
+      if (!nameIn.value && remembered()) {
+        nameIn.value = remembered();
+        try { nameIn.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+      }
+    }
+    form.addEventListener("submit", function () {
+      var v = (nameIn.value || "").replace(/^\s+|\s+$/g, "");
+      if (v) { try { localStorage.setItem(NAME_KEY, v); } catch (e) {} }
+    }, true);
+    function sync() {
+      var on = !gate.hidden;
+      root.className = root.className.replace(/\sgn-gate\b/g, "") + (on ? " gn-gate" : "");
+      if (on) {
+        fill();
+        if (!nameIn.value) { try { nameIn.focus(); } catch (e) {} }
+      }
+    }
+    sync();
+    if (window.MutationObserver) new MutationObserver(sync).observe(gate, { attributes: true, attributeFilter: ["hidden"] });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
+})();

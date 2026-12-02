@@ -344,7 +344,7 @@ function lobbyPackTitle() {
   if (classicPref) return "Wheel";
   if (modePref === "pursuit") {
     const board = lenPref === "quick" ? "Quick" : "Classic";
-    if (!teamsPref && !csetPref) return "Pursuit · " + board + " board";
+    if (!teamsPref && !csetPref) return "Pursuit · " + board;
     const extras = (teamsPref ? " · " + teamsPref + " teams" : "") + (csetPref ? " · Classic Six" : "");
     /* The room's pack line holds 40 characters; the TV shows the board anyway. */
     return ("Pursuit · " + board + extras).length <= 40 ? "Pursuit · " + board + extras : "Pursuit" + extras;

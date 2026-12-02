@@ -188,7 +188,8 @@ main.trivia { width: min(560px, 100%); }
 .t-summary { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-dim); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .t-summary-text { flex: 1; min-width: 0; }
 .t-summary-link { flex: 0 0 auto; color: var(--accent-hi); font-weight: 800; font-size: 14px; }
-.t-summary-link::after { content: " \203A"; }
+.t-summary-link { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.06); }
+.t-summary-link svg { display: block; }
 
 /* Settings sheet */
 .t-sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(8, 6, 14, 0.66); }

@@ -217,3 +217,26 @@ html.gn-tv .trivia #host.is-playing #setup { display: none; }
 html.gn-tv .trivia #p-pu, html.gn-tv .trivia #h-pu { margin-top: 0; }
 html.gn-tv .trivia #host > #play, html.gn-tv .trivia #host #play { display: flex; flex-direction: column; flex: 1 1 auto; }
 html.gn-tv .trivia #host #advance, html.gn-tv .trivia #host #reveal { margin-top: auto; }
+
+/* ---------- QR landing (?room=CODE): a bare join screen ---------- */
+html.gn-land.gn-gate .game-bar, html.gn-land.gn-gate .game-lights { display: none; }
+html.gn-land.gn-gate body { min-height: 100vh; min-height: 100dvh; }
+html.gn-land.gn-gate #gate {
+  min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+html.gn-land.gn-gate main, html.gn-land.gn-gate .shell { padding-top: 0; padding-bottom: 0; }
+.gn-land-head { display: none; text-align: center; margin: 0 0 22px; }
+html.gn-land.gn-gate .gn-land-head { display: block; }
+.gn-land-kicker { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--ink, #fff); opacity: .6; }
+.gn-land-title { margin: 4px 0 0; font-size: 34px; line-height: 1.1; font-weight: 900; color: var(--ink, #fff); }
+html.gn-land.gn-gate #gate > .fine, html.gn-land.gn-gate #gate .t-tv-tip, html.gn-land.gn-gate #gate .or,
+html.gn-land.gn-gate #gate #host-create, html.gn-land.gn-gate #gate .t-check,
+html.gn-land.gn-gate #gate #join-av, html.gn-land.gn-gate #gate #av-label, html.gn-land.gn-gate #gate .gn-av { display: none !important; }
+/* The code reads as a big badge; tap it only if it needs fixing. */
+html.gn-land.gn-gate #gate label[for="join-code"] > span, html.gn-land.gn-gate #gate label[for="join-name"] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html.gn-land.gn-gate #join-code { text-align: center; font-size: 40px; font-weight: 900; letter-spacing: .3em; padding: 10px 0 10px .3em; height: auto; }
+html.gn-land.gn-gate #join-name { font-size: 22px; height: 60px; text-align: center; }
+html.gn-land.gn-gate #join-submit { min-height: 68px; font-size: 22px; margin-top: 8px; }
+html.gn-land.gn-gate #error { position: fixed; left: 16px; right: 16px; top: max(12px, env(safe-area-inset-top)); margin: 0; text-align: center; z-index: 5; }
+html.gn-land.gn-gate #error:empty { display: none; }
