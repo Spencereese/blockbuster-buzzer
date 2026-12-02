@@ -42,6 +42,24 @@ const E = window.WILD_HALLS_ENGINE || {};
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-halls";
 const SOUND_KEY = "gn-halls-sound";
+const SOUND_VOL_KEY = "gn-halls-sound-vol";
+const SOUND_LEVELS = ["Sound off", "Sound low", "Sound on", "Sound high"];
+function readSoundLevel() {
+  try {
+    const v = localStorage.getItem(SOUND_VOL_KEY);
+    if (v === "0" || v === "1" || v === "2" || v === "3") return +v;
+    if (localStorage.getItem(SOUND_KEY) === "off") return 0;
+  } catch (e) {}
+  return 2;
+}
+function writeSoundLevel(n) {
+  try {
+    localStorage.setItem(SOUND_VOL_KEY, String(n));
+    localStorage.setItem(SOUND_KEY, n === 0 ? "off" : "on");
+  } catch (e) {}
+}
+let soundLevel = readSoundLevel();
+function readSound() { return soundLevel > 0; }
 const PARTNER_KEY = "gn-halls-partner";
 const RECORD_KEY = "gn-halls-record";
 const TIPS_KEY = "gn-halls-tips";
@@ -109,7 +127,6 @@ function fast() { return !!(window.__hallsFast && EMULATOR); }
 function readJson(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
 }
-function readSound() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; } }
 /* Haptics where the phone supports them (Android Chrome; iPhones ignore it).
    The sound toggle turns buzzing off too. */
 function buzz(pattern) {
@@ -170,7 +187,7 @@ function beep(freq, ms, type, vol) {
     const g = audio.createGain();
     o.type = type || "sine";
     o.frequency.value = freq;
-    g.gain.setValueAtTime(vol || 0.08, audio.currentTime);
+    g.gain.setValueAtTime(vol || [0, 0.05, 0.1, 0.16][soundLevel] || 0.1, audio.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
     o.connect(g); g.connect(audio.destination);
     o.start(); o.stop(audio.currentTime + ms / 1000 + 0.02);
@@ -181,7 +198,7 @@ function chime(ok) {
   else { beep(330, 160, "triangle"); setTimeout(() => beep(220, 240, "triangle"), 150); }
 }
 function paintSound() {
-  setText(els["sound-toggle"], soundOn ? "Sound on" : "Sound off");
+  setText(els["sound-toggle"], SOUND_LEVELS[soundLevel] || (soundOn ? "Sound on" : "Sound off"));
   els["sound-toggle"].setAttribute("aria-pressed", soundOn ? "true" : "false");
 }
 
@@ -238,9 +255,9 @@ function critCard(c, opts) {
   const tag = o.button ? "button" : "div";
   const capd = !!c.cap;
   const attrs = o.button ? ` type="button" data-do="slot:${o.slot}"` : "";
-  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${capd ? " is-cap" : ""}${o.picked ? " is-picked" : ""}"${attrs}${capd && o.button ? " disabled" : ""}>` +
+  return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${capd ? " is-cap" : ""}${o.picked ? " is-picked" : ""}${o.lead ? " is-lead" : ""}${info.from ? " is-risen" : ""}"${attrs}${capd && o.button ? " disabled" : ""}>` +
     artHtml(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) +
-    `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">★</span> ' : ""}${shown}${c.bl ? ` <span class="bloom-tag" title="Bloomed">${ico("flower")}</span>` : ""}${c.sh ? ' <span class="shim-tag">✦</span>' : ""}${c.loan ? ' <span class="loan-tag">Loan</span>' : ""}</span>` +
+    `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">★</span> ' : ""}${shown}${c.bl ? ` <span class="bloom-tag" title="Level 4">${ico("flower")}</span>` : ""}${c.sh ? ' <span class="shim-tag" title="Rare">✦</span>' : ""}${info.from ? ' <span class="rise-tag" title="Evolved">▲</span>' : ""}${c.loan ? ' <span class="loan-tag">Loan</span>' : ""}</span>` +
     `<span class="crit-sub">${typBadge(info.typ)} ${roleChip(c.id)} <span class="lv">Lv ${c.lv}</span> <span class="stat" title="Power">${ico("sword")}${c.pw}</span> <span class="stat" title="Speed">${ico("bolt")}${c.sp}</span></span>` +
     hpBar(c.hp, c.mx) +
     `<span class="hp-label">${capd ? "Grabbed!" : down ? "Resting" : ""}${fxChips(c.fx)}</span></span>` +
@@ -248,7 +265,7 @@ function critCard(c, opts) {
 }
 function teamHtml(p, opts) {
   if (!p || !p.team || !p.team.length) return `<p class="fine">${ico("team")}—</p>`;
-  return `<div class="roster">` + p.team.map((c, i) => critCard(c, Object.assign({ slot: i, picked: opts && opts.sel === i, button: opts && opts.pick }, {}))).join("") + `</div>`;
+  return `<div class="roster">` + p.team.map((c, i) => critCard(c, Object.assign({ slot: i, picked: opts && opts.sel === i, button: opts && opts.pick, lead: p.lead === i }, {}))).join("") + `</div>`;
 }
 function bagLine(p) {
   if (!p) return "";
@@ -308,6 +325,7 @@ function saveRecord() {
   if (S.stage === "victory" && !first) r.wins++;
   r.caught += p.st.cat || 0;
   r.shimmer += p.st.sh || 0;
+  try { syncJournal(); } catch (e) {}
   r.wan += p.st.wan || 0;
   if (!first) r.best = Math.max(r.best, S.win || 0);
   if (S.day) r.daily[S.day] = Math.max(r.daily[S.day] || 0, S.stage === "victory" ? 99 : S.win || 0);
@@ -478,7 +496,7 @@ function lobbyView() {
 function featuredHtml() {
   const f = W.featured ? W.featured(serverNow()) : null;
   if (!f) return "";
-  return `<div class="partner-card feat-card">${artHtml(f.id, { still: true })}<span><b>Wanderer: ${esc(f.name)}</b></span></div>`;
+  return `<div class="partner-card feat-card">${artHtml(f.id, { still: true })}<span><b>Featured: ${esc(f.name)}</b></span></div>`;
 }
 function bigToggle() {
   return `<button type="button" class="chip big-toggle" data-do="big">${readBig() ? "Normal text" : "Bigger text"}</button>`;
@@ -491,8 +509,8 @@ function wildHero(w, opts) {
   const info = creature(w.id) || { name: "?", typ: "ember", rarity: 0, blurb: "" };
   const o = opts || {};
   return `<div class="crit-hero is-${esc(info.typ)}${w.sh ? " is-shimmer" : ""}${info.rarity >= 3 ? " is-wanderer" : ""}">` + artHtml(w.id, { shimmer: !!w.sh }) +
-    `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}${info.rarity ? ` <span class="rar r${info.rarity}">${info.rarity >= 3 ? "Wanderer" : info.rarity >= 2 ? "★★" : "★"}</span>` : ""}` +
-    (w.sh ? ` <span class="shim-tag">✦</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` + `</div>`;
+    `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}${info.rarity ? ` <span class="rar r${info.rarity}">${info.rarity >= 3 ? "Legendary" : info.rarity >= 2 ? "★★" : "★"}</span>` : ""}` +
+    (w.sh ? ` <span class="shim-tag" title="Rare">✦ Rare</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` + `</div>`;
 }
 function catchView() {
   const w = myWild();
@@ -505,17 +523,17 @@ function catchView() {
   const vic = S.cr && S.cr.why === "victory";
   const nk = vic && S.cr.nk ? W.hallInfo(S.cr.nk) : null;
   if (enc) html += `<p class="sight-banner is-${esc(ek)}">${esc(enc.name)}</p>` + (how || "");
-  else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "THE WANDERER!" : (creature(w.id) || {}).rarity >= 3 ? "WANDERER!" : "RARE SIGHTING!"}</p><p class="fine">${ico("team")}Best toss throws</p>`;
+  else if (S.sight) html += `<p class="sight-banner">${vic && S.feat === w.id ? "FEATURED!" : (creature(w.id) || {}).rarity >= 3 ? "LEGENDARY!" : "RARE SIGHTING!"}</p><p class="fine">${ico("team")}Best throw wins</p>`;
   else if (vic) html += `<p class="sight-banner is-free">FREED!</p>${nk ? `<p class="fine">${ico("sword")}${esc(nk.keeper)}</p>` : ""}`;
   /* v5d: in the new catch games the game itself comes first and the creature card shrinks, so it fits small phones. */
   const hero = enc ? `<div class="hero-small">${wildHero(w, { blurb: false })}</div>` : wildHero(w, { blurb: !S.sight });
   if (sent["toss:" + S.a] || myInput()) {
-    return html + hero + `<p class="h-line">${ico("check")}Tossed! Watch the TV</p><p class="fine" id="ready"></p>`;
+    return html + hero + `<p class="h-line">${ico("check")}Thrown! Watch the TV</p><p class="fine" id="ready"></p>`;
   }
   if (!enc) html += hero;
   const bag = (p && p.bag) || {};
   html += `<div class="items">` +
-    ["berry", "gilded"].map((k) => `<button type="button" class="chip${tossItem === k ? " is-on" : ""}" data-do="titem:${k}"${bag[k] > 0 ? "" : " disabled"}><span class="tv-lan-mini${k === "gilded" ? " is-gold" : ""}"></span>${k === "berry" ? "Berry" : "Gilded"} ×${bag[k] || 0}</button>`).join("") +
+    ["berry", "gilded"].map((k) => `<button type="button" class="chip${tossItem === k ? " is-on" : ""}" data-do="titem:${k}"${bag[k] > 0 ? "" : " disabled"}><span class="tv-lan-mini${k === "gilded" ? " is-gold" : ""}"></span>${k === "berry" ? "Berry" : "Gold"} ×${bag[k] || 0}</button>`).join("") +
     `</div>`;
   html += `<div class="mini" id="mini"></div><p class="fine" id="ready"></p>`;
   if (enc) html += hero;
@@ -525,7 +543,7 @@ function catchView() {
 const HOW = {
   net: ["HOLD the net", "Don't let go", "50%+ = catch"],
   shy: ["Hands OFF", "Wait for NOW", "Tap once"],
-  pair: ["Toss as usual", "Top 2 catch", "Both must land"]
+  pair: ["Throw as usual", "Top 2 catch", "Both must land"]
 };
 function howCard(kind) {
   const steps = HOW[kind];
@@ -539,7 +557,7 @@ function howCard(kind) {
   return `<div class="how-card is-${esc(kind)}"><ol class="how-steps">` +
     steps.map((t, i) => `<li><span class="how-n">${i + 1}</span><span class="how-ico how-ico-${esc(kind)}-${i + 1}" aria-hidden="true"></span><span class="how-t">${esc(t)}</span></li>`).join("") + `</ol></div>`;
 }
-function gameName(g) { return g === "rhythm" ? "rhythm toss" : g === "aim" ? "aimed toss" : "timing toss"; }
+function gameName(g) { return g === "rhythm" ? "rhythm throw" : g === "aim" ? "aimed throw" : "timing throw"; }
 
 /* v5e: the thrower's phone counts the same three wobble beats as the TV (server-timed off S.rt) */
 function holdBeat() { return Math.max(150, Math.round(revealMs() / 3.4)); }
@@ -561,7 +579,7 @@ function suspenseView() {
   return `<div class="crit-hero is-${esc(info.typ)} is-wobble">` + (id ? artHtml(id, { shimmer: !!r.sh, still: true }) : "") +
     `<span class="charm-wobble" aria-hidden="true"></span><span class="crit-name">${esc(info.name)}</span></div>` +
     `<p class="knots" aria-hidden="true">${[0, 1, 2].map((k) => `<i style="animation-delay:${k * holdBeat() - holdOff()}ms;animation-duration:${holdBeat() * 3}ms"></i>`).join("")}</p>` +
-    `<p class="h-line big">Will it hold...?</p>`;
+    `<p class="h-line big">Catching...</p>`;
 }
 function resultView() {
   if (revealPending()) return suspenseView();
@@ -647,12 +665,12 @@ function campResHtml() {
   if (!r) return "";
   const medal = ["1st", "2nd", "3rd"];
   return `<ol class="podium">` + (r.rows || []).map((row, i) => `<li class="${row.u === uid ? "is-me" : ""}">${dot(row.u)}<b>${esc(nameOf(row.u))}</b> ${esc(row.q)}` +
-    `<small>${i < 3 && (r.rows.length > 1) ? medal[i] + " · " : ""}${row.pr === "gilded" ? "Gilded charm + 2 coins" : row.pr === "berry" ? "Sweetberry + 1 coin" : "+1 coin"} · XP for the team</small></li>`).join("") + `</ol>`;
+    `<small>${i < 3 && (r.rows.length > 1) ? medal[i] + " · " : ""}${row.pr === "gilded" ? "Gold lure + 2 coins" : row.pr === "berry" ? "Berry + 1 coin" : "+1 coin"} · XP for the team</small></li>`).join("") + `</ol>`;
 }
 function nodeView() {
   const n = S.node || {};
   if (n.k === "camp") return `<div class="event-card camp-card">${W.nodeIcon ? W.nodeIcon("camp") : ""}<h2>Camp Game results</h2>${(n.lines || []).map((l) => `<p>${esc(l)}</p>`).join("")}</div>` + campResHtml() + manageHtml();
-  const title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "Trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Wanderer sighting" : "On the trail";
+  const title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "Trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Rare sighting" : "On the trail";
   return `<div class="event-card">${W.nodeIcon(n.k || "event")}<h2>${esc(title)}</h2>` +
     (n.lines || []).map((l) => `<p>${esc(l)}</p>`).join("") + `</div>` + manageHtml();
 }
@@ -693,7 +711,7 @@ function battleView() {
       `<div class="spirit-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp">${ico("shield", "act-ico")}<b>Wisp guard</b></button>` +
       `<button type="button" class="btn btn-ghost act${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Cheer</b></button></div></div>` +
       `<p class="hearts">${"♥".repeat(p.hrt || 0)}${"♡".repeat(Math.max(0, 2 - (p.hrt || 0)))} → wake up</p><p class="fine" id="ready"></p>` +
-      (p.bag.seed > 0 ? `<p class="spirit-alt"><button type="button" class="chip" data-do="act:item:seed">Revive seed ×${p.bag.seed}</button></p>` : "") + chartHtml();
+      (p.bag.seed > 0 ? `<p class="spirit-alt"><button type="button" class="chip" data-do="act:item:seed">Revive ×${p.bag.seed}</button></p>` : "") + chartHtml();
     html += teamHtml(p, { pick: true, sel });
     return html;
   }
@@ -719,9 +737,17 @@ function battleView() {
       const tStrike = it0 && it0.need && it0.act === "strike" ? " is-team" : "";
       const tGuard = it0 && it0.need && it0.act === "guard" && (it0.k !== "pincer" || it0.u === uid || it0.u2 === uid) ? " is-team" : "";
       const tCheer = it0 && it0.need && it0.act === "cheer" ? " is-team" : "";
-      html += `<button type="button" class="btn btn-gold act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Try it?</small>" : ""}</button>`;
-      html += `<button type="button" class="btn btn-gold act" data-do="act:sig"${c.cd > 0 || hushed ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(info.move.name)}</b>${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Hushed</small>" : ""}</button>`;
+      html += `<button type="button" class="btn btn-gold act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Unknown</small>" : ""}</button>`;
+      const moves = (W.knownMoves ? W.knownMoves(c) : (info.move ? [{ name: info.move.name, kind: info.move.kind, lv: 1 }] : []));
+      moves.forEach((m, mi) => {
+        const on = c.cd > 0 || hushed;
+        html += `<button type="button" class="btn btn-gold act" data-do="act:sig:${mi}"${on ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(m.name)}</b>${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Silenced</small>" : `<small>Lv ${m.lv}</small>`}</button>`;
+      });
       if (c.bl) html += `<button type="button" class="btn btn-bloom act" data-do="act:bloom"${c.bu || hushed ? " disabled" : ""}>${ico("flower", "act-ico")}<b>${esc(bm.name)}</b>${c.bu ? "<small>Used</small>" : ""}</button>`;
+      const liveSwap = (p.team || []).map((t, i) => (t && t.hp > 0 && i !== sel && !t.cap ? i : -1)).filter((i) => i >= 0);
+      if (liveSwap.length) {
+        html += `<button type="button" class="btn btn-ghost act" data-do="act:swap:${liveSwap[0]}">${ico("team", "act-ico")}<b>Swap</b><small>Send another</small></button>`;
+      }
       const isG = W.role && W.role(c.id).id === "guardian";
       html += `<button type="button" class="btn btn-ghost act${tGuard}" data-do="act:guard">${ico("shield", "act-ico")}<b>Guard</b>${isG ? "<small>Guardian</small>" : ""}</button>`;
       html += `<button type="button" class="btn btn-ghost act${tCheer}" data-do="act:cheer">${ico("star", "act-ico")}<b>Cheer</b></button>`;
@@ -762,7 +788,12 @@ function spiritWant(it) {
 function actName(inp, c) {
   const info = c ? creature(c.id) : null;
   const nm = c && c.nk ? c.nk : info ? info.name : "";
-  if (inp.v === "sig") return (info ? info.move.name : "Signature");
+  if (inp.v === "sig") {
+    const moves = W.knownMoves && c ? W.knownMoves(c) : [];
+    const m = moves[inp.m] || moves[moves.length - 1];
+    return (m && m.name) || (info ? info.move.name : "Move");
+  }
+  if (inp.v === "swap") return "Swap";
   if (inp.v === "bloom") return (c ? bloomFor(c.id).name : "Bloom");
   if (inp.v === "item") return (inp.x === "seed" ? "Revive" : "Tonic");
   if (inp.v === "wisp") return "Wisp guard";
@@ -776,14 +807,14 @@ function clashView() {
   const myHit = (c.hits || []).filter((h) => h.u === uid && h.d).reduce((n, h) => n + h.d, 0);
   const tags = (myHit ? `<span class="clash-tag is-me">${ico("sword")}${myHit}</span>` : "") + (c.team && c.team.ok ? `<span class="clash-tag">${ico("team")}TEAM MOVE</span>` : "") +
     ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}CRIT!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">▼ RESIST</span>` : "") +
-    (c.lines.some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + (c.lines.some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}BLOOM</span>` : "");
+    (c.lines.some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + (c.lines.some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}LEVEL UP</span>` : "") + (c.lines.some((l) => l.t === "rise" && l.u === uid) ? `<span class="clash-tag is-rise">▲ EVOLVE</span>` : "") + (c.lines.some((l) => l.t === "swap" && l.u === uid) ? `<span class="clash-tag is-swap">SWAP</span>` : "");
   return keeperCard() + chartHtml() + top + (tags ? `<p class="clash-tags">${tags}</p>` : "") + (c.say ? `<p class="say">“${esc(c.say)}”</p>` : "") + bt + teamHtml(me());
 }
 function hallwinView() {
   const hw = S.hw || { lines: [] };
-  return `<div class="event-card win"><p class="kicker">${esc(hw.hall || "")}</p><h2>${esc(hw.name || "Keeper")} beaten!</h2>` +
+  return `<div class="event-card win"><p class="kicker">${esc(hw.hall || "")}</p><h2>${esc(hw.name || "Boss")} beaten!</h2>` +
     (hw.say ? `<p class="say">“${esc(hw.say)}”</p>` : "") +
-    `<p class="win-chips"><span class="chip-st"><span class="coin-ico"></span>+${hw.coins || 0}</span><span class="chip-st">${ico("heart")}healed</span></p>` + (hw.nx ? `<p class="fine">Next: ${hw.fx === "feat" ? "the Wanderer!" : typBadge(hw.fx) + " " + ico("sword") + esc(W.hallInfo(hw.nx).keeper)}${hw.camp ? " · Camp" : ""}</p>` : "") +
+    `<p class="win-chips"><span class="chip-st"><span class="coin-ico"></span>+${hw.coins || 0}</span><span class="chip-st">${ico("heart")}healed</span></p>` + (hw.nx ? `<p class="fine">Next: ${hw.fx === "feat" ? "the featured!" : typBadge(hw.fx) + " " + ico("sword") + esc(W.hallInfo(hw.nx).keeper)}${hw.camp ? " · Camp" : ""}</p>` : "") +
     `</div>` + manageHtml();
 }
 function overView() {
@@ -791,10 +822,10 @@ function overView() {
   const rc = S.recap || { awards: [] };
   const p = me();
   const first = !!rc.first;
-  let html = first ? `<p class="winner-kicker">First Trail</p><p class="winner-name">${won ? "Ready for the halls!" : "Good practice!"}</p>` :
-    `<p class="winner-kicker">${won ? "The Wild Crown" : "Not this time"}</p><p class="winner-name">${won ? "The halls are yours!" : "The keeper stands"}</p>` +
+  let html = first ? `<p class="winner-kicker">First Trail</p><p class="winner-name">${won ? "You're ready!" : "Nice try!"}</p>` :
+    `<p class="winner-kicker">${won ? "The Wild Crown" : "Defeat"}</p><p class="winner-name">${won ? "Victory!" : "Defeat"}</p>` +
     `<p class="win-chips"><span class="chip-st">${W.nodeIcon ? `<span class="chip-node">${W.nodeIcon("hall")}</span>` : ""}${rc.halls}</span><span class="chip-st">${ico("clock")}${rc.turns}</span><span class="chip-st">${ico("star")}${rc.combos || 0}</span><span class="chip-st">${ico("team")}${rc.caught}</span></p>`;
-  if (rc.say) html += `<p class="say">${esc(S.boss ? S.boss.name : "The keeper")}: “${esc(rc.say)}”</p>`;
+  if (rc.say) html += `<p class="say">${esc(S.boss ? S.boss.name : "The boss")}: “${esc(rc.say)}”</p>`;
   if (rc.awards.length) html += `<div class="awards">` + rc.awards.map((a) => `<div class="award${a.u === uid || a.u2 === uid ? " is-me" : ""}"><b>${esc(a.title)}</b><span>${esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u))}</span></div>`).join("") + `</div>`;
   html += goalsHtml(rc.goals);
   const trophies = Object.keys(S.ach || {}).reduce((n, k) => n + (S.ach[k] || 0), 0);
@@ -814,7 +845,7 @@ function campView() {
   const p = me();
   const g = campInfo();
   const mine = myInput();
-  let html = coach("camp", "Top score wins a Gilded charm") +
+  let html = coach("camp", "Top score wins a Gold lure") +
     `<div class="event-card camp-card">${W.nodeIcon ? W.nodeIcon("camp") : ""}<h2>${esc(g.name)}</h2><p>${esc(g.text)}</p></div>`;
   if (!p) return html + `<p class="h-line">${ico("clock")}Next one!</p>`;
   const done = sent["camp:" + S.a] != null || (mine && typeof mine.q === "number");
@@ -836,7 +867,7 @@ function startCampMini() {
   if (!box || !S.camp) return null;
   const p = me();
   const lead = p && p.team && p.team[0];
-  const verbs = { meter: "Drop the berry", rhythm: "Drum", aim: "Toss" };
+  const verbs = { meter: "Drop the berry", rhythm: "Drum", aim: "Throw" };
   miniCtx = { g: S.camp.g, id: lead ? lead.id : "glowgrub", sh: 0, tx: S.camp.tx, ty: S.camp.ty, send: sendCamp, verb: verbs[S.camp.g] || "Go", kind: "camp" };
   if (S.camp.g === "rhythm") return rhythmGame(box);
   if (S.camp.g === "aim") return aimGame(box);
@@ -870,7 +901,7 @@ function startMini() {
   const box = $("mini");
   const w = myWild();
   if (!box || !w) return;
-  miniCtx = { g: w.g, id: w.id, sh: w.sh, tx: w.tx, ty: w.ty, send: sendToss, verb: "Toss the charm", kind: "toss" };
+  miniCtx = { g: w.g, id: w.id, sh: w.sh, tx: w.tx, ty: w.ty, send: sendToss, verb: "Throw", kind: "toss" };
   const g = w.g || "meter";
   setTimeout(fitMini, 60);
   if (g === "rhythm") return rhythmGame(box);
@@ -901,9 +932,9 @@ async function sendToss(quality) {
 }
 function meterGame(box) {
   const camp = miniCtx && miniCtx.kind === "camp";
-  box.innerHTML = `<p class="h-line">${camp ? "Tap when the berry is over the gold." : "Timing toss: tap when the mark is in the gold."}</p>` +
+  box.innerHTML = `<p class="h-line">${camp ? "Tap when the berry is over the gold." : "Tap when the mark is in the gold."}</p>` +
     `<div class="meter-track" aria-hidden="true"><span class="meter-ok"></span><span class="meter-sweet"></span><span class="meter-perfect"></span><span class="meter-puck" id="puck"></span></div>` +
-    `<button type="button" class="btn btn-gold big-btn" id="toss">${esc((miniCtx && miniCtx.verb) || "Toss the charm")}</button>`;
+    `<button type="button" class="btn btn-gold big-btn" id="toss">${esc((miniCtx && miniCtx.verb) || "Throw")}</button>`;
   const puck = $("puck");
   /* Toss meters run on the shared clock from the round start plus a
      per-player phase, so the TV shows the exact same puck. */
@@ -962,7 +993,7 @@ function shyGame(box) {
     `<button type="button" class="btn btn-ghost big-btn shy-btn" id="toss">shhh… wait…</button>`;
   const btn = $("toss");
   let done = false, open = false, timer = 0;
-  const arm = () => { open = true; btn.classList.add("is-now"); btn.classList.remove("btn-ghost"); btn.classList.add("btn-gold"); btn.textContent = "NOW! TOSS!"; buzz([60, 40, 60]); beep(990, 90); };
+  const arm = () => { open = true; btn.classList.add("is-now"); btn.classList.remove("btn-ghost"); btn.classList.add("btn-gold"); btn.textContent = "NOW! THROW!"; buzz([60, 40, 60]); beep(990, 90); };
   const wait = at - serverNow();
   if (wait <= 0) arm(); else timer = setTimeout(arm, wait);
   btn.addEventListener("click", () => {
@@ -970,7 +1001,7 @@ function shyGame(box) {
     done = true; clearTimeout(timer);
     let q = 0;
     if (open) { const rt = serverNow() - at; q = rt <= 400 ? 100 : Math.max(20, Math.round(100 - (rt - 400) / 15)); }
-    btn.disabled = true; btn.textContent = q ? "Tossed! (" + q + ")" : "Oops, you moved!";
+    btn.disabled = true; btn.textContent = q ? "Thrown! (" + q + ")" : "Oops, you moved!";
     beep(q ? 880 : 220, 140); buzz(q ? [30, 30, 60] : [100]);
     miniSend(q);
   });
@@ -1138,7 +1169,7 @@ function aimGame(box) {
     const q = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, dist - 3) * 4.2)));
     const hit = $("aim-hit");
     hit.style.left = lockX + "%"; hit.style.top = lockY + "%"; hit.hidden = false;
-    setText($("aim-line"), q >= 80 ? "Bullseye!" : q >= 50 ? "Close!" : "Wide...");
+    setText($("aim-line"), q >= 80 ? "Perfect!" : q >= 50 ? "Close!" : "Miss...");
     beep(q >= 70 ? 990 : 420, 140);
     buzz(q >= 70 ? [30, 30, 60] : 40);
     miniSend(q);
@@ -1198,8 +1229,8 @@ function render() {
     stopMini();
     let html = "";
     if (stage === "lobby") html = lobbyView();
-    else if (stage === "open") html = (S.cfg && S.cfg.m === "first" ? `<div class="event-card first-card"><p class="kicker">${esc((W.FIRST || {}).name || "First Trail")}</p></div>` : "") + `<div class="event-card"><h2>${ico("bolt")}Swarm!</h2><p>Get ready to toss</p></div>` +
-      ((S.runs || 1) === 1 ? `<ol class="how-steps howto-row"><li><span class="tv-lan-mini big"></span><b>Toss</b></li><li>${W.nodeIcon ? `<span class="chip-node big">${W.nodeIcon("patch")}</span>` : ""}<b>Vote</b></li><li><span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span><b>Team up</b></li></ol>` : "") +
+    else if (stage === "open") html = (S.cfg && S.cfg.m === "first" ? `<div class="event-card first-card"><p class="kicker">${esc((W.FIRST || {}).name || "First Trail")}</p></div>` : "") + `<div class="event-card"><h2>${ico("bolt")}Swarm!</h2><p>Get ready to throw</p></div>` +
+      ((S.runs || 1) === 1 ? `<ol class="how-steps howto-row"><li><span class="tv-lan-mini big"></span><b>Throw</b></li><li>${W.nodeIcon ? `<span class="chip-node big">${W.nodeIcon("patch")}</span>` : ""}<b>Vote</b></li><li><span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span><b>Team up</b></li></ol>` : "") +
       goalsHtml(S.goals) + modCard() + manageHtml({ noGift: true, noPartnerNote: true });
     else if (stage === "catch") html = catchView();
     else if (stage === "result") html = resultView();
@@ -1260,8 +1291,12 @@ function cueFire(k, pattern, color) {
 }
 /* v5e: keep the phone screen on during a run so "your moment" pulses are seen (released in the lobby) */
 let wake = null, wakeBusy = false;
+function kickWake() {
+  try { if (window.GNWake && GNWake.start) GNWake.start(); } catch (e) {}
+}
 function keepAwake(stage) {
-  const want = stage !== "lobby" && document.visibilityState === "visible";
+  const want = document.visibilityState === "visible";
+  if (want) kickWake();
   if (!("wakeLock" in navigator)) return;
   if (want && !wake && !wakeBusy) {
     wakeBusy = true;
@@ -1300,7 +1335,7 @@ function metaText(stage) {
     const why = S.cr && S.cr.why;
     if (S.sight) return "Sighting · the whole room";
     const rounds = S.cr && S.cr.n + S.cr.left > 1 ? " · round " + Math.min(S.cr.n + 1, S.cr.n + S.cr.left) + " of " + (S.cr.n + S.cr.left) : "";
-    return (why === "patch" ? "Wild swarm" : why === "event" ? "Something rare" : why === "sight" ? "Wanderer sighting" : why === "victory" ? "Freed from the hall" : "Gather your team") + rounds;
+    return (why === "patch" ? "Wild swarm" : why === "event" ? "Something rare" : why === "sight" ? "Rare sighting" : why === "victory" ? "Freed from the hall" : "Gather your team") + rounds;
   }
   if (stage === "map") return "The trail · stop " + (S.map.f + 1) + " of " + S.map.fl.length;
   if (stage === "shop") return "Trader";
@@ -1378,17 +1413,46 @@ function ctxPlayers() {
 }
 
 /* ---------- bestiary ---------- */
-function paintDex() {
+const JOURNAL_KEY = "gn-halls-journal-v1";
+function readJournal() {
+  let j = null;
+  try { j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "null"); } catch (e) { j = null; }
+  if (!j || typeof j !== "object") j = {};
+  j.c = j.c && typeof j.c === "object" ? j.c : {};
+  return j;
+}
+function writeJournal(j) { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(j)); } catch (e) {} }
+function syncJournal() {
+  const j = readJournal();
   const dex = (S && S.dex) || {};
-  let caught = 0, seen = 0;
+  let ch = false;
+  Object.keys(dex).forEach((id) => {
+    if (dex[id] > (j.c[id] || 0)) { j.c[id] = dex[id]; ch = true; }
+  });
+  if (S && S.P) Object.keys(S.P).forEach((pid) => {
+    (S.P[pid].team || []).forEach((c) => {
+      const lv = c.sh ? 3 : 2;
+      if (lv > (j.c[c.id] || 0)) { j.c[c.id] = lv; ch = true; }
+    });
+  });
+  if (ch) writeJournal(j);
+  return j;
+}
+function paintDex() {
+  const j = syncJournal();
+  const dex = Object.assign({}, j.c, (S && S.dex) || {});
+  let caught = 0, seen = 0, glints = 0, risen = 0;
   const cells = (W.CREATURES || []).map((c) => {
     const lv = dex[c.id] || 0;
     if (lv >= 1) seen++;
     if (lv >= 2) caught++;
-    return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
-      `<span>${lv ? esc(c.name) : "???"}</span>${lv === 3 ? '<em>Shimmer</em>' : ""}</div>`;
+    if (lv === 3) glints++;
+    if (c.from && lv >= 2) risen++;
+    const mark = lv === 3 ? '<em>Rare ✦</em>' : c.from && lv >= 2 ? '<em>Evolved</em>' : "";
+    return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}${c.from ? " is-form" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
+      `<span>${lv ? esc(c.name) : "???"}</span>${mark}</div>`;
   });
-  els.dex.innerHTML = `<p class="section-label">Room bestiary · ${caught} caught · ${seen} seen of ${(W.CREATURES || []).length}</p><div class="dex-grid">${cells.join("")}</div>`;
+  els.dex.innerHTML = `<p class="section-label">Creature Log · ${caught} caught · ${seen} seen · ${glints} rare · ${risen} evolved of ${(W.CREATURES || []).length}</p><div class="dex-grid">${cells.join("")}</div>`;
 }
 
 /* ---------- host loop ---------- */
@@ -1544,7 +1608,7 @@ function onView(event) {
     if (parts[1] === "pt") {
       const cur = readPartner();
       if (cur && cur.id === c.id && !!cur.sh === !!c.sh) { try { localStorage.removeItem(PARTNER_KEY); } catch (e) {} remove(ref(db, roomPath("halls/pt/" + uid))).catch(() => {}); }
-      else { try { localStorage.setItem(PARTNER_KEY, JSON.stringify({ id: c.id, sh: c.sh ? 1 : 0, n: c.nk || "" })); } catch (e) {} }
+      else { try { localStorage.setItem(PARTNER_KEY, JSON.stringify({ id: c.id, sh: c.sh ? 1 : 0, n: c.nk || "", lv: c.lv || 1, xp: c.xp || 0 })); } catch (e) {} }
       ptSent = ""; sendPartner();
       beep(660, 70);
     } else {
@@ -1580,6 +1644,12 @@ function onView(event) {
     if (!p) return;
     let s = sel;
     const payload = { k: "act", v: parts[1], s: String(Math.max(0, s)) };
+    if (parts[1] === "sig" && parts[2] != null) payload.m = parseInt(parts[2], 10) || 0;
+    if (parts[1] === "swap") {
+      const dest = parts[2] != null ? parseInt(parts[2], 10) : (p.team || []).findIndex((t, i) => t && t.hp > 0 && i !== s);
+      payload.t = dest;
+      payload.s = String(Math.max(0, dest));
+    }
     if (parts[1] === "item") {
       payload.x = parts[2];
       if (parts[2] === "seed" && !(p.team[s] && p.team[s].hp <= 0)) {
@@ -1763,18 +1833,24 @@ function bind() {
   els["dex-toggle"].addEventListener("click", () => {
     dexOpen = !dexOpen;
     els.dex.hidden = !dexOpen;
-    setText(els["dex-toggle"], dexOpen ? "Hide bestiary" : "Bestiary");
-    if (dexOpen) { paintDex(); els.dex.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    document.body.classList.toggle("has-journal", dexOpen);
+    setText(els["dex-toggle"], dexOpen ? "Hide log" : "Log");
+    if (dexOpen) paintDex();
   });
   els["sound-toggle"].addEventListener("click", () => {
-    soundOn = !soundOn;
-    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    soundLevel = (soundLevel + 1) % 4;
+    writeSoundLevel(soundLevel);
+    soundOn = soundLevel > 0;
     paintSound();
+    kickWake();
     if (soundOn) beep(660, 80);
   });
   paintSound();
   paintBig();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && code) { markPresent(); lastHb = 0; } try { keepAwake(currentStage()); } catch (e) {} });
+  ["pointerdown", "mousedown", "touchstart", "touchend", "keydown", "keyup", "click"].forEach((ev) => {
+    document.addEventListener(ev, kickWake, true);
+  });
   setInterval(() => {
     if (!room || !code) return;
     const stage = currentStage();
