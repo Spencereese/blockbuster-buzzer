@@ -1017,6 +1017,76 @@ body.tv {
 @-webkit-keyframes pu-pop { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pu-pop { from { opacity: 0; } to { opacity: 1; } }
 
+
+/* TV game menu: flex tiles, no grid/gap/clamp (Tizen / Chromium 56). */
+.tv-menu:not([hidden]) {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+.tv-menu-title {
+  margin: 0 0 0.4rem;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 4.6rem;
+  letter-spacing: 0.04em;
+  color: #ffd7c2;
+  line-height: 1;
+}
+.tv-menu-sub { margin: 0 0 2.2rem; font-size: 1.6rem; color: #cbbfae; }
+.tv-menu-grid { margin: 0 -0.8rem; }
+.tv-menu-tile {
+  display: inline-block;
+  vertical-align: top;
+  width: 30%;
+  margin: 0 1.5% 1.8rem 1.5%;
+  padding: 2rem 1.4rem 1.8rem;
+  min-height: 14rem;
+  box-sizing: border-box;
+  border-radius: 1.4rem;
+  border: 0.3rem solid rgba(255, 176, 140, 0.55);
+  background: #262233;
+  color: #f7f2ea;
+  text-align: left;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  font: inherit;
+}
+.tv-menu-tile:focus,
+.tv-menu-tile.is-on {
+  border-color: #ffd7c2;
+  background: #322c42;
+  box-shadow: 0 0 0 0.4rem rgba(255, 138, 91, 0.45), 0 0 2.4rem rgba(255, 138, 91, 0.35);
+  outline: none;
+}
+.tv-menu-icon {
+  display: block;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin: 0 0 1.1rem;
+  color: #ff8a5b;
+}
+.tv-menu-icon svg { display: block; width: 100%; height: 100%; }
+.tv-menu-name {
+  display: block;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 2.3rem;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  color: #ffd7c2;
+}
+@media (max-width: 1400px) {
+  .tv-menu-title { font-size: 3.6rem; }
+  .tv-menu-tile { min-height: 11.5rem; padding: 1.5rem 1.2rem 1.4rem; }
+  .tv-menu-name { font-size: 1.9rem; }
+  .tv-menu-icon { width: 3rem; height: 3rem; }
+}
+
 /* ---------- ?via= shells (tv.js VIA, gn-bridge.js) ----------
    cast / airplay: no remote, so no buttons; the host runs it from their
    phone. firetv: the app is already full screen. */
@@ -1031,3 +1101,5 @@ body.tv {
 .is-noinput .tv-start-note { display: block; margin: 0; }
 .is-noinput .tv-over .tv-noinput-note { text-align: center; margin-top: 2rem; }
 .via-firetv #tv-full { display: none; }
+
+.tv-link:empty { display: none; }

@@ -25,7 +25,7 @@
 
   var els = {};
   ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
-    "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
+    "tv-menu", "tv-menu-grid", "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
@@ -153,12 +153,18 @@
 
   /* ---------- screens ---------- */
 
-  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
+  var SCREENS = ["tv-entry", "tv-menu", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
-    show(els["tv-change"], id !== "tv-entry");
+    show(els["tv-change"], id !== "tv-entry" && id !== "tv-menu");
     if (id === "tv-entry") {
       setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
+    }
+    if (id === "tv-menu") {
+      setTimeout(function () {
+        var first = els["tv-menu-grid"] && els["tv-menu-grid"].querySelector(".tv-focus");
+        try { if (first) first.focus(); } catch (e) {}
+      }, 0);
     }
   }
 
@@ -827,6 +833,10 @@
     var puTeams = window.PursuitBoard && [2, 3, 4].indexOf(puInfo.teams) !== -1 ? window.PursuitBoard.TEAMS.slice(0, puInfo.teams) : [];
     show(els["tv-over-note"], false);
     setText(els["tv-room"], "Room " + code);
+    if (els["tv-brand-game"] && room) {
+      var titles = { trivia: "TV Trivia", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
+      setText(els["tv-brand-game"], titles[room.game] || "");
+    }
     setText(els["tv-join-small"], "Join with code " + code);
     if (stage !== "over") confetti(false);
     if (stage !== "question" && stage !== "reveal" && stage !== "vreveal" && stage !== "freveal") answerShown = "";
@@ -835,8 +845,7 @@
       screen("tv-lobby");
       setText(els["tv-code-big"], code);
       var url = joinUrl(code);
-      var site = baseDir().replace(/^https?:\/\//, "").replace(/\/$/, "");
-      setText(els["tv-link"], "Scan or go to " + site + " and enter the code");
+      setText(els["tv-link"], "Scan to join");
       drawQr(url);
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
@@ -1259,7 +1268,9 @@
 
   /* Make a fresh room owned by this TV. A transaction only claims a free
      code, so two TVs can never end up in the same room. */
-  function createRoom(tries) {
+  var pendingGame = "trivia";
+  function createRoom(tries, game) {
+    if (game) pendingGame = game;
     if (creating && !tries) return;
     creating = true;
     tries = tries || 0;
@@ -1270,17 +1281,22 @@
       return;
     }
     message("Opening a room…");
+    var kind = pendingGame || "trivia";
     var next = randomCode();
     db.ref("rooms/" + next).transaction(function (current) {
       if (current !== null) return undefined;
-      return {
+      var seed = {
         createdAt: firebase.database.ServerValue.TIMESTAMP,
         tvId: uid,
         phase: "locked",
         round: 1,
-        game: "trivia",
-        trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" }
+        game: kind
       };
+      if (kind === "blockbuster") seed.blockbuster = { stage: "lobby" };
+      else if (kind === "take5tv") seed.take5tv = { stage: "lobby" };
+      else if (kind === "words") seed.words = { stage: "lobby" };
+      else seed.trivia = { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" };
+      return seed;
     }, function (error, committed) {
       if (error || !committed) {
         createRoom(tries + 1);
@@ -1315,20 +1331,7 @@
     if (reactRef) reactRef.off();
     reactRef = null;
     confetti(false);
-    if (roomRef) roomRef.off();
-    roomRef = null;
-    room = null;
-    code = "";
-    qrFor = "";
-    setText(els["tv-room"], "");
-    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
-    if (VIA && VIA !== "browser") {
-      /* No entry screen inside a shell: open a fresh room instead. */
-      createRoom(0);
-      return;
-    }
-    screen("tv-entry");
-    els["tv-code"].value = "";
+    showMenu();
   }
 
   function watch(next) {
@@ -1351,6 +1354,7 @@
         return;
       }
       if (data.game === "wheel") { toWheel(code); return; }
+      if (data.game === "halls") { toHalls(code); return; }
       if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv" && data.game !== "words") {
         deadRoom("Room " + code + " is a different game.");
         return;
@@ -1370,6 +1374,9 @@
      Fire TV just follow it there. */
   function toWheel(roomCode) {
     location.replace(baseDir() + "companions/wheel/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toHalls(roomCode) {
+    location.replace(baseDir() + "halls.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }
 
   /* A room that ended or never existed. With a remote, the viewer presses
@@ -1419,11 +1426,12 @@
       going = "";
       if (from !== code) return;
       var ok = target && target.tvId === uid &&
-        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel") &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls") &&
         !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
       if (target.game === "wheel") { toWheel(next); return; }
+      if (target.game === "halls") { toHalls(next); return; }
       saveRoom(next);
       watch(next);
     }, function () {
@@ -1447,15 +1455,35 @@
   document.addEventListener("keydown", function (event) {
     var key = event.key || "";
     var kc = event.keyCode;
-    var back = key === "ArrowUp" || key === "ArrowLeft" || kc === 37 || kc === 38;
-    var fwd = key === "ArrowDown" || key === "ArrowRight" || kc === 39 || kc === 40;
-    if (!back && !fwd) return;
+    var left = key === "ArrowLeft" || kc === 37;
+    var right = key === "ArrowRight" || kc === 39;
+    var up = key === "ArrowUp" || kc === 38;
+    var down = key === "ArrowDown" || kc === 40;
+    if (!left && !right && !up && !down) return;
     var active = document.activeElement;
-    if (active && active.tagName === "INPUT" && (kc === 37 || kc === 39) && active.value) return;
-    var list = focusables();
+    if (active && active.tagName === "INPUT" && (left || right) && active.value) return;
+    var onMenu = els["tv-menu"] && !els["tv-menu"].hidden;
+    var list = onMenu ? (els["tv-menu-grid"] ? els["tv-menu-grid"].querySelectorAll(".tv-focus") : []) : focusables();
+    if (onMenu) {
+      var tiles = [];
+      for (var i = 0; i < list.length; i++) tiles.push(list[i]);
+      list = tiles;
+    }
     if (!list.length) return;
     var at = list.indexOf(active);
-    var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
+    var next;
+    if (onMenu) {
+      var cols = 3;
+      if (at < 0) next = 0;
+      else if (left) next = at % cols === 0 ? at + Math.min(cols, list.length - at) - 1 : at - 1;
+      else if (right) next = (at % cols === cols - 1 || at === list.length - 1) ? at - (at % cols) : at + 1;
+      else if (up) next = at - cols < 0 ? at + cols * (Math.ceil(list.length / cols) - 1) : at - cols;
+      else next = at + cols >= list.length ? at % cols : at + cols;
+      if (next < 0 || next >= list.length) next = (at + (right || down ? 1 : -1) + list.length) % list.length;
+    } else {
+      var fwd = right || down;
+      next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
+    }
     list[next].focus();
     event.preventDefault();
   });
@@ -1524,6 +1552,67 @@
     if (room) render();
   });
 
+
+  var TV_GAMES = [
+    { id: "trivia", title: "TV Trivia", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/><path fill="currentColor" d="M10.6 8.2h2.2c1.5 0 2.4.8 2.4 2 0 .9-.5 1.4-1.3 1.8l-.3.2v.8h-1.8v-1.6l.8-.4c.5-.2.7-.4.7-.7 0-.3-.3-.5-.7-.5h-2v-1.6zm1.2 5.4h1.8V15h-1.8z"/></svg>' },
+    { id: "wheel", title: "Wheel of Misfortune", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.2a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6z"/><path fill="currentColor" d="M11 4.5h2v15h-2zM4.5 11h15v2h-15zM6.3 7.7l1.4-1.4 10 10-1.4 1.4zM16.3 6.3l1.4 1.4-10 10-1.4-1.4z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>' },
+    { id: "halls", title: "Wild Halls", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20V11l8-7 8 7v9h-5.2v-6.2H9.2V20H4zm7.2-1.6h1.6V14h3.4v4.4H18V11.3L12 6.1l-6 5.2V20h1.8V14h3.4v4.4z"/></svg>' },
+    { id: "blockbuster", title: "Blockbuster", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 7.5 5.2 4h2.4L4.8 7.5H2zm4.6 0 3.2-3.5h2.4L9.4 7.5H6.6zm4.8 0L14.6 4h2.4l-2.8 3.5h-2.8zm4.8 0L19.4 4H22l-2.2 3.5h-3.6zM3 9h18v9.2A1.8 1.8 0 0 1 19.2 20H4.8A1.8 1.8 0 0 1 3 18.2V9z"/></svg>' },
+    { id: "take5tv", title: "Take 5", icon: '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M18 33 8 12l9 4 6 14-5 3zm28 0 10-21-9 4-6 14 5 3zM32 28c-7.6 0-13 6.6-13 15 0 8.6 5.6 15 13 15s13-6.4 13-15c0-8.4-5.4-15-13-15zm-6 14.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zm12 0a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z"/></svg>' },
+    { id: "words", title: "Secret Words", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h5v5H3zm6.5 0h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zm6.5 0h5v5h-5zm6.5 0h5v5h-5zM3 16h5v5H3zm6.5 0h5v5h-5zm6.5 0h5v5h-5z" opacity=".55"/><path fill="currentColor" d="M3 3h5v5H3zm13 6.5h5v5h-5zM9.5 16h5v5h-5z"/></svg>' }
+  ];
+
+  function pageQuery() {
+    var q = [];
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    return q.length ? "?" + q.join("&") : "";
+  }
+
+  function showMenu() {
+    if (reactRef) { reactRef.off(); reactRef = null; }
+    if (roomRef) roomRef.off();
+    roomRef = null;
+    room = null;
+    code = "";
+    qrFor = "";
+    setText(els["tv-room"], "");
+    if (els["tv-brand-game"]) setText(els["tv-brand-game"], "");
+    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "") + viaQuery()); } catch (e) {}
+    screen("tv-menu");
+  }
+
+  function startPickedGame(id) {
+    if (id === "wheel") {
+      location.assign(baseDir() + "companions/wheel/tv.html" + pageQuery());
+      return;
+    }
+    if (id === "halls") {
+      location.assign(baseDir() + "halls.html" + pageQuery());
+      return;
+    }
+    createRoom(0, id);
+  }
+
+  function buildMenu() {
+    var grid = els["tv-menu-grid"];
+    if (!grid || grid.getAttribute("data-ready")) return;
+    var html = "";
+    for (var i = 0; i < TV_GAMES.length; i++) {
+      var g = TV_GAMES[i];
+      html += '<button type="button" class="tv-menu-tile tv-focus" data-game="' + g.id + '">' +
+        '<span class="tv-menu-icon" aria-hidden="true">' + g.icon + "</span>" +
+        '<span class="tv-menu-name">' + g.title + "</span></button>";
+    }
+    grid.innerHTML = html;
+    grid.setAttribute("data-ready", "1");
+    grid.addEventListener("click", function (ev) {
+      var btn = ev.target;
+      while (btn && btn !== grid && !btn.getAttribute("data-game")) btn = btn.parentNode;
+      if (btn && btn.getAttribute) startPickedGame(btn.getAttribute("data-game"));
+    });
+  }
+
   /* ---------- boot ---------- */
 
   /* Small corner hint while the TV's connection is down (after 1.5 s, so a
@@ -1568,15 +1657,18 @@
     });
     watchNet();
     startClock();
+    buildMenu();
     var first = normalizeCode(param("room") || param("code"));
-    message(first.length === 4 ? "Connecting…" : "Opening a room…");
+    var wantMenu = param("menu") === "1";
+    message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : "Pick a game"));
     var started = false;
     auth.onAuthStateChanged(function (user) {
       if (!user || started) return;
       started = true;
       uid = user.uid;
       if (first.length === 4) watch(first);
-      else openRoom();
+      else if (NOINPUT && !wantMenu) openRoom();
+      else showMenu();
     });
     auth.signInAnonymously().catch(function () {
       if (!started) message("Couldn't connect. Check the TV's internet, then reload.");

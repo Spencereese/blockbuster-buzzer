@@ -1335,7 +1335,7 @@
       screen("tv-lobby");
       setText(els["tv-code-big"], code);
       var url = joinUrl(code);
-      setText(els["tv-link"], "or " + baseDir().replace(/^https?:\/\//, "").replace(/\/$/, ""));
+      setText(els["tv-link"], "Scan to join");
       drawQr(url);
       setText(els["tv-count"], players.length ? players.length + " player" + (players.length === 1 ? "" : "s") + " in" : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
@@ -1553,6 +1553,13 @@
     });
   }
 
+  function goHubMenu() {
+    var q = ["menu=1"];
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("tv.html?" + q.join("&"));
+  }
+
   function leave() {
     if (roomRef) roomRef.off();
     roomRef = null;
@@ -1560,9 +1567,7 @@
     code = "";
     qrFor = "";
     setText(els["tv-room"], "");
-    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
-    screen("tv-entry");
-    els["tv-code"].value = "";
+    goHubMenu();
   }
 
   function watch(next) {
