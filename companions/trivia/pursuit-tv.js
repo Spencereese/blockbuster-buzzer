@@ -324,7 +324,9 @@
     var cardCat = catInfo(trivia.cat);
     var answer = "";
     var cardNote = "";
+    var choices = null;
     var last = P.last || null;
+    lastCtx = ctx;
     if (stage === "proll") {
       title = who + "'s turn";
       sub = full ? "Every wedge! Now an exact roll into the hub." : "Roll on your phone";
@@ -333,7 +335,7 @@
         card = true;
         answer = trivia.answer || "";
         cardNote = last.ok ? "Right!" : "Not quite";
-        if (!last.ok) sub = nameOf(everyone, last.u) + " missed. " + who + " rolls next.";
+        if (!last.ok) sub = nameOf(everyone, last.u) + (last.p ? " picked " + last.p + ". " : " missed. ") + who + " rolls next.";
         else sub = "Right! " + who + " keeps rolling.";
       }
       if (last && last.skip) sub = nameOf(everyone, last.u) + "'s turn was skipped. " + sub;
@@ -360,9 +362,11 @@
       sub = labels.length ? "Choose on your phone: " + labels.join(", ") : "Choosing where to land";
     } else if (stage === "pcard") {
       title = P.fin ? "Final question for " + who + "!" : who + "'s question";
-      var readerName = nameOf(everyone, P.reader);
-      sub = P.reader && P.reader !== turn ? readerName + " reads the card" : "Answer out loud";
+      var lockedIn = false;
+      for (var lk in (trivia.locked || {})) if ((trivia.who || {})[lk]) lockedIn = true;
+      sub = trivia.paused ? "Paused" : lockedIn ? "Locked in!" : trivia.open ? who + " is answering on their phone" : "Time's up";
       card = true;
+      choices = trivia.choices || null;
       var sp = board.spaces[P.sp];
       if (sp && sp.kind === "hq" && have[sp.cat] !== true) cardNote = "HQ \u00b7 wedge question";
       if (P.fin) cardNote = "Right wins the game";
@@ -415,11 +419,42 @@
       show(aEl, !!answer);
       setText(aEl, answer ? "Answer: " + answer : "");
     }
+    var chEl = $("tv-pu-choices");
+    var chHtml = "";
+    if (card && choices) {
+      for (var ci = 0; ci < 4; ci++) {
+        var ct = choices[ci] || choices[String(ci)];
+        if (typeof ct === "string") chHtml += '<li class="tv-pu-choice"><b>' + "ABCD".charAt(ci) + "</b> " + ctx.esc(ct) + "</li>";
+      }
+    }
+    if (chEl) {
+      if (chEl.__html !== chHtml) { chEl.innerHTML = chHtml; chEl.__html = chHtml; }
+      show(chEl, !!chHtml);
+    }
+    tickTime();
     var pies = $("tv-pu-pies");
     var html = piesHtml(ctx, units, trivia, turn);
     if (pies.__html !== html) { pies.innerHTML = html; pies.__html = html; }
     setClass(pies, "tv-pu-pies" + (units.length > 5 ? " has-many" : ""));
   }
+
+  /* The answer clock on the question card. */
+  var lastCtx = null;
+  function tickTime() {
+    var el = $("tv-pu-time");
+    if (!el) return;
+    var trivia = lastCtx && lastCtx.room && lastCtx.room.trivia;
+    var t = trivia && trivia.stage === "pcard" && trivia.open ? trivia.timer : null;
+    var left = null;
+    if (t && t.status === "run" && typeof t.endsAt === "number" && lastCtx.serverNow) left = Math.max(0, t.endsAt - lastCtx.serverNow());
+    else if (t && t.status === "pause" && typeof t.remainMs === "number") left = t.remainMs;
+    show(el, left !== null);
+    if (left !== null) {
+      setText(el, String(Math.ceil(left / 1000)));
+      setClass(el, "tv-pu-time" + (left <= 5000 ? " is-urgent" : ""));
+    }
+  }
+  setInterval(tickTime, 250);
 
   window.PursuitTV = { render: render };
 })();

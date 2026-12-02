@@ -262,10 +262,10 @@ body.t-sheet-open { overflow: hidden; }
 .score.is-off { opacity: 0.45; }
 
 /* ---------- Pursuit: one big action at a time ---------- */
-#play.is-pu > :not(#h-pu):not(#h-bar):not(#more):not(#fair),
-#player.is-pu > #p-meta, #player.is-pu > #p-question, #player.is-pu > #p-clock,
+#play.is-pu > :not(#h-pu):not(#h-bar):not(#more):not(#fair):not(#h-pad):not(#h-clock),
+#player.is-pu > #p-meta, #player.is-pu > #p-question,
 #player.is-pu > #place, #player.is-pu > #gap, #player.is-pu > #p-cats, #player.is-pu > #p-cvote,
-#player.is-pu > #p-pad, #player.is-pu > #p-party, #player.is-pu > #buzz, #player.is-pu > #p-answer,
+#player.is-pu > #p-party, #player.is-pu > #buzz, #player.is-pu > #p-answer,
 #player.is-pu > #board-label, #player.is-pu > #board, #player.is-pu > #claim-host { display: none !important; }
 .t-pu { display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; }
 .t-pu[hidden] { display: none; }
@@ -322,3 +322,13 @@ body.t-sheet-open { overflow: hidden; }
 .t-reclaim-q { margin: 6px 0 6px; font-family: var(--display); font-weight: 800; font-size: 26px; color: var(--ink); }
 .t-reclaim-sub { margin: 0 0 18px; color: var(--ink-dim); font-size: 15px; line-height: 1.4; }
 .t-reclaim .btn { width: 100%; margin-bottom: 10px; }
+
+/* ---------- Lock in and reveal (v2.34) ---------- */
+#h-clock { margin: 4px 0 0; }
+#h-clock[hidden], .t-screw[hidden] { display: none; }
+.t-screw { margin: 10px 0 0; text-align: center; }
+.t-screw-btn { width: 100%; background: #3a1420; border: 1px solid #ff6b6b; color: #ffd6d6; }
+.t-screw-hint { margin: 6px 0 0; color: var(--ink-dim); font-size: 13px; line-height: 1.35; }
+.t-screw-q { margin: 0 0 8px; font-weight: 800; }
+.t-screw-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.t-screw-list .btn { width: 100%; }

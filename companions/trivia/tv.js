@@ -282,7 +282,7 @@
       var trivia = (room && room.trivia) || {};
       var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
       return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + (row.off ? " is-off" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
+        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? ' <span class="tv-ghost" aria-label="ghost">\ud83d\udc7b</span>' : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
     }).join("");
   }
 
@@ -519,7 +519,7 @@
     if (window.Take5TV && window.Take5TV.tick) window.Take5TV.tick();
     var trivia = room && room.trivia;
     var el = els["tv-clock"];
-    var parts = trivia && trivia.stage === "question" ? clockParts(trivia.timer) : null;
+    var parts = trivia && (trivia.stage === "question" || (trivia.bluff && (trivia.stage === "fwrite" || trivia.stage === "fvote"))) ? clockParts(trivia.timer) : null;
     if (!parts) {
       show(el, false);
       return;
@@ -595,6 +595,26 @@
     return html;
   }
 
+  var TIERS = ["", "Easy", "Medium", "Hard"];
+  function diffTag(trivia) { return trivia.d === 1 || trivia.d === 2 || trivia.d === 3 ? "  \u00b7  " + TIERS[trivia.d] : ""; }
+  /* The Screw: "Sam screwed Alex!" while it's live. */
+  function screwLine(trivia, players) {
+    var s = trivia.screw || {};
+    var out = "";
+    for (var by in s) {
+      if (!s.hasOwnProperty(by) || !s[by] || s[by].n !== trivia.n) continue;
+      var a = "Someone";
+      var b = "someone";
+      for (var i = 0; i < players.length; i++) {
+        if (players[i].pid === by) a = players[i].name;
+        if (players[i].pid === s[by].t) b = players[i].name;
+      }
+      out = "\ud83d\udca5 " + a + " screwed " + b + "!";
+    }
+    return out;
+  }
+  function partyName(trivia) { return trivia.bluff ? "Bluff round" : partyTitle(trivia.mode); }
+
   function signed(n) { return (n > 0 ? "+" : n < 0 ? "\u2212" : "+") + Math.abs(n); }
 
   function resultsHtml(trivia, players) {
@@ -603,8 +623,14 @@
     rows.sort(function (a, b) { return (results[b.pid].pts - results[a.pid].pts) || (a.joined - b.joined); });
     return rows.map(function (row) {
       var r = results[row.pid];
+      var total = (r.pts || 0) + (r.k || 0) + (r.b || 0);
+      var tags = "";
+      if (r.s >= 2) tags += '<span class="tv-lock-tag">\ud83d\udd25' + r.s + "</span>";
+      if (typeof r.k === "number" && r.k) tags += '<span class="tv-lock-tag">\ud83d\udca5' + signed(r.k) + "</span>";
+      if (r.g) tags += '<span class="tv-lock-tag">\ud83d\udc7b</span>';
+      if (r.b) tags += '<span class="tv-lock-tag">survived</span>';
       return '<li class="tv-lock is-locked' + (r.ok ? " is-right" : " is-miss") + '">' + avatarHtml(row, "tv-av-lock") +
-        '<span class="tv-lock-name">' + esc(row.name) + '</span><span class="tv-lock-pts">' + (r.ok || r.pts ? signed(r.pts) : "0") + "</span></li>";
+        '<span class="tv-lock-name">' + esc(row.name) + '</span><span class="tv-lock-pts">' + (r.ok || total ? signed(total) : "0") + "</span>" + tags + "</li>";
     }).join("");
   }
 
@@ -709,7 +735,7 @@
     var n = typeof trivia.n === "number" ? trivia.n : 0;
     var total = typeof trivia.total === "number" ? trivia.total : 0;
     var how = stage === "vote" ? "Vote on your phone" : stage === "fwrite" ? "Write a fake" : stage === "fvote" ? "Spot the truth" : stage === "vreveal" ? "The votes are in" : "The reveal";
-    setText(els["tv-meta"], partyTitle(trivia.mode) + "  \u00b7  " + (n + 1) + (total ? " of " + total : "") + "  \u00b7  " + how);
+    setText(els["tv-meta"], partyName(trivia) + "  \u00b7  " + (trivia.bluff ? "" : (n + 1) + (total ? " of " + total : "") + "  \u00b7  ") + how);
     flipHtml(els["tv-scores"], scoresHtml(players, 8));
     rememberScores(players);
 
@@ -829,7 +855,7 @@
     var players = playerRows(room.players);
     var puInfo = trivia.mode === "pursuit" ? trivia.pursuit || {} : {};
     /* Classic Six renames and recolours the categories for a Pursuit game. */
-    if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(puInfo.cset === "six" ? "six" : "");
+    if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(puInfo.cset === "six" || trivia.six === true ? "six" : "");
     var puTeams = window.PursuitBoard && [2, 3, 4].indexOf(puInfo.teams) !== -1 ? window.PursuitBoard.TEAMS.slice(0, puInfo.teams) : [];
     show(els["tv-over-note"], false);
     setText(els["tv-room"], "Room " + code);
@@ -855,7 +881,9 @@
         for (var ti = 0; ti < puTeams.length; ti++) if (puTeams[ti].key === pick) tm = puTeams[ti];
         return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + (tm ? " has-team" : "") + '"' + (tm ? ' style="border-color:' + tm.color + '"' : "") + ">" + avatarHtml(row, "tv-av-chip") + esc(row.name) + (tm ? ' <span class="tv-host-tag" style="color:' + tm.color + '">' + esc(tm.short) + "</span>" : "") + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
+      var diffName = { easy: "Easy", mixed: "Mixed", hard: "Hard" }[trivia.diff] || "";
+      var finName = { ghost: "Ghost final", double: "Double final", wager: "Final wager" }[trivia.finale] || (trivia.wager ? "Final wager" : "");
+      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Wheel" + (diffName ? " \u00b7 " + diffName : "") : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") + (diffName ? " \u00b7 " + diffName : "") : "Quiz" + (trivia.pack ? " \u00b7 " + trivia.pack : "") + (diffName ? " \u00b7 " + diffName : "") + (finName ? " \u00b7 " + finName : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
       setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
       paintHtml(els["tv-cvote"], mixing ? cvoteHtml(trivia, players) : "");
@@ -900,7 +928,7 @@
     if (trivia.mode === "pursuit" && window.PursuitTV && stage !== "lobby") {
       window.PursuitTV.render({
         room: room, screen: screen, playerRows: playerRows, avatarHtml: avatarHtml,
-        avatarColor: avatarColor, esc: esc
+        avatarColor: avatarColor, esc: esc, serverNow: serverNow
       });
       return;
     }
@@ -976,7 +1004,7 @@
       screen("tv-round");
       var rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
       var rcat = trivia.rkind === "mini" ? catInfo(trivia.rcat) : null;
-      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : "Round " + rnd);
+      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : trivia.rkind === "bluff" ? "Twist" : trivia.rkind === "ghost" ? "\ud83d\udc7b Finale" : "Round " + rnd);
       var rtitle = trivia.rtitle || trivia.pack || "Trivia";
       setText(els["tv-round-title"], rtitle);
       /* Long titles (three picked categories, custom packs) drop a size so
@@ -988,7 +1016,9 @@
       var first = (typeof trivia.n === "number" ? trivia.n : 0) + 1;
       if (isParty(trivia.mode)) setText(els["tv-round-sub"], (trivia.total ? trivia.total + " prompts  \u00b7  " : "") + (trivia.mode === "fib" ? "Write a fake answer, then spot the truth" : "Vote on your phone"));
       else if (trivia.rkind === "mini") setText(els["tv-round-sub"], "Three " + (rcat ? rcat.name : "") + " questions  \u00b7  Question " + first + " of " + trivia.total);
-      else if (trivia.rkind === "mix") setText(els["tv-round-sub"], (trivia.total ? trivia.total + " questions, all mixed up  \u00b7  " : "") + "Win a wedge in each category");
+      else if (trivia.rkind === "mix") setText(els["tv-round-sub"], (trivia.total ? trivia.total + " questions, all mixed up  \u00b7  " : "") + "Lock in on your phone. Faster scores more");
+      else if (trivia.rkind === "bluff") setText(els["tv-round-sub"], "Write a fake answer, then spot the truth  \u00b7  +600 for the truth, +300 per player you fool");
+      else if (trivia.rkind === "ghost") setText(els["tv-round-sub"], "Double points. Miss once and you're a ghost (half points). Survive for +1000");
       else setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total + "  ·  " : "") + (trivia.mode === "answer" ? "Answer on your phone" : "Get your buzzers ready"));
       var key = rnd + ":" + first;
       if (roundShown !== key) {
@@ -1032,7 +1062,8 @@
     var total = typeof trivia.total === "number" ? trivia.total : 0;
     var phone = trivia.ask === "phone";
     setText(els["tv-meta"], trivia.final ? "Final question  \u00b7  Wagers are in" : (trivia.pack && !phone ? trivia.pack + "  ·  " : "") +
-      (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + (phone ? "  \u00b7  Answer on your phone" : ""));
+      (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + diffTag(trivia) +
+      (trivia.gf ? "  \u00b7  \ud83d\udc7b Ghost final" : trivia.x2 ? "  \u00b7  Double points" : phone ? "  \u00b7  Answer on your phone" : ""));
     if (trivia.mix) trackWedges(trivia, players); else lastWedges = null;
     flipHtml(board, scoresHtml(players, 8));
     rememberScores(players);
@@ -1096,12 +1127,13 @@
         name = lockedN + " of " + players.length + " locked in";
         paintHtml(lockList, lockedHtml(players, trivia.locked, "q" + trivia.attempt));
       }
+      var screwed = stage === "question" ? screwLine(trivia, players) : "";
       show(lockList, true);
       show(els["tv-order"], false);
-      show(els["tv-buzz-rest"], !!wedgeLine);
+      show(els["tv-buzz-rest"], !!(wedgeLine || screwed));
       setText(els["tv-buzz-kicker"], kicker);
       setText(els["tv-buzz-name"], name);
-      setText(els["tv-buzz-rest"], wedgeLine ? "Wedge: " + wedgeLine : "");
+      setText(els["tv-buzz-rest"], screwed || (wedgeLine ? "Wedge: " + wedgeLine : ""));
       els["tv-buzz-name"].className = "tv-buzz-name tv-lock-count";
       paintHtml(els["tv-order"], "");
       paintClock();
@@ -1160,7 +1192,7 @@
     for (var i = 0; i < players.length; i++) if (players[i].pid === trivia.turn) turnName = players[i].name;
     var cat = catInfo(trivia.cat);
     var result = trivia.result && trivia.result.n === trivia.n ? trivia.result : null;
-    setText(els["tv-meta"], "Category wheel  ·  " + (turnName ? turnName + "'s turn" : ""));
+    setText(els["tv-meta"], "Wheel  ·  " + (turnName ? turnName + "'s turn" : "") + (stage === "question" || stage === "reveal" ? diffTag(trivia) : ""));
     els["tv-order"].innerHTML = "";
     els["tv-order"].setAttribute("data-html", "");
     els["tv-scores"].innerHTML = wedgeHtml(players, trivia, 8);
@@ -1186,8 +1218,21 @@
       show(wheel, false);
       var text = String(trivia.q || "");
       setText(q, text);
-      q.className = "tv-question" + (text.length > 160 ? " is-long" : text.length > 90 ? " is-mid" : "");
-      if (stage === "reveal" && trivia.answer) {
+      var wChoices = trivia.ask === "phone" && !!trivia.choices;
+      q.className = "tv-question" + (text.length > 160 ? " is-long" : text.length > 90 ? " is-mid" : "") + (wChoices ? " has-choices" : "");
+      var wList = els["tv-choices"];
+      show(wList, wChoices);
+      if (wChoices) {
+        wList.className = "tv-choices";
+        paintHtml(wList, choicesHtml(trivia, stage, players));
+        if (stage === "reveal" && answerShown !== "c" + trivia.n) {
+          answerShown = "c" + trivia.n;
+          replay(wList, "is-revealing");
+        }
+      } else {
+        paintHtml(wList, "");
+      }
+      if (stage === "reveal" && trivia.answer && !wChoices) {
         setText(answer, trivia.answer);
         show(answer, true);
         var wKey = trivia.n + ":" + trivia.answer;
@@ -1207,7 +1252,8 @@
           name = "Next turn";
         }
       } else {
-        kicker = "Answering";
+        var wLocked = !!(trivia.locked || {})[trivia.turn];
+        kicker = trivia.paused ? "Paused" : wLocked ? "Locked in" : trivia.open ? "Answering on their phone" : "Time's up";
         name = turnName;
       }
     }
