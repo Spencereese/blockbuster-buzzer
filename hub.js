@@ -35,13 +35,13 @@
        phone: phones only, no TV and no board
        tv:    host on this phone with "Show on TV" already open (?tv=1)
      A tab with no games is hidden (Phones only, for now) and a remembered
-     hidden tab falls back to Got the board.
+     hidden tab falls back to Use my board game.
      players / occasion are tags for later filters. Last tab is kept in
      localStorage "gn-home-tab"; last played per game in "gn-last-played". */
   var TABS = [
-    { id: "board", label: "Got the board", sub: "Real cards", note: "Tap a game for its buzzer, score pad or key card." },
+    { id: "board", label: "Use my board game", sub: "Real cards", note: "Tap a game for its buzzer, score pad or key card." },
     { id: "phone", label: "Phones only", sub: "No board", note: "Pass one phone around. No TV needed." },
-    { id: "tv", label: "On the TV", sub: "Big screen", note: "Tap a game, then type the code the TV shows." }
+    { id: "tv", label: "Play on screen", sub: "Phone + TV", note: "Tap a game, then type the code the TV shows." }
   ];
   var HOME_GAMES = [
     { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], ways: {

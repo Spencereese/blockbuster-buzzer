@@ -344,7 +344,7 @@ function lobbyPackTitle() {
   if (classicPref) return "Wheel";
   if (modePref === "pursuit") {
     const board = lenPref === "quick" ? "Quick" : "Classic";
-    if (!teamsPref && !csetPref) return "Pursuit · " + board + " board";
+    if (!teamsPref && !csetPref) return "Pursuit · " + board;
     const extras = (teamsPref ? " · " + teamsPref + " teams" : "") + (csetPref ? " · Classic Six" : "");
     /* The room's pack line holds 40 characters; the TV shows the board anyway. */
     return ("Pursuit · " + board + extras).length <= 40 ? "Pursuit · " + board + extras : "Pursuit" + extras;
@@ -3962,6 +3962,44 @@ function renderPlayer() {
   paintClock();
 }
 
+/* Phone HUD: round, score, turn and a timer ring. With a TV connected the
+   question, scoreboard and instructions leave the phone (see hud.css). */
+function hudSync() {
+  if (!window.GnHud) return;
+  const t = trivia();
+  const stage = t.stage || "lobby";
+  const chips = [];
+  const me = room && room.players && room.players[uid];
+  const inRoom = !!me && (role === "host" || role === "player");
+  if (inRoom) {
+    if (stage === "lobby") {
+      chips.push({ id: "users", icon: "users", text: String(Object.keys(room.players || {}).length), label: "Players" });
+      if (code) chips.push({ id: "code", icon: "key", text: code, label: "Room code" });
+    } else if (stage !== "over" && !t.paused) {
+      const pursuit = isPursuitStage(stage);
+      if (pursuit) {
+        const unit = unitOf(uid);
+        if (t.turn) chips.push(isMyTurn(t) ? { id: "name", icon: "star", text: "You", tone: "me", label: "Your turn" } : { id: "name", icon: "eye", text: nameOf(t.turn), label: nameOf(t.turn) + "'s turn" });
+        if (unit && PB) chips.push({ id: "wedges", icon: "target", text: PB.countHave(haveOf(unit)) + "/6", label: "Your wedges" });
+      } else {
+        const n = typeof t.n === "number" ? t.n : 0;
+        const total = typeof t.total === "number" ? t.total : 0;
+        if (total) chips.push({ id: "q", icon: "flag", text: (n + 1) + "/" + total, label: "Question " + (n + 1) + " of " + total });
+        chips.push({ id: "score", icon: "star", text: String(typeof me.score === "number" ? me.score : 0), label: "Your score" });
+        if (role === "host" && t.ask === "phone" && stage === "question") {
+          const live = playerRows(false).length;
+          chips.push({ id: "lock", icon: "check", text: Object.keys(t.locked || {}).length + "/" + live, label: "Locked in" });
+        }
+      }
+      const tm = t.timer;
+      if (tm && tm.status === "run" && typeof tm.endsAt === "number" && tm.endsAt > serverNow() && (stage === "question" || stage === "pcard" || stage === "fwrite" || stage === "fvote")) {
+        chips.push({ id: "timer", label: "Time left", ring: { endsAt: tm.endsAt, total: ((tm.len || tm.remainMs || 20000) / 1000), now: serverNow } });
+      }
+    }
+  }
+  GnHud.set({ tv: !!(room && room.tvId) && inRoom, ingame: inRoom && stage !== "lobby", stage: inRoom ? stage : "", chips });
+}
+
 function render() {
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
@@ -3983,6 +4021,7 @@ function render() {
   /* Everyone is on 0 in the lobby: the TV already lists who's in. */
   els.board.hidden = role === "player" && stage === "lobby";
   els["board-label"].hidden = els.board.hidden;
+  hudSync();
   paintGone();
 }
 

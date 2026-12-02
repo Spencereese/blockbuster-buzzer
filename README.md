@@ -55,6 +55,10 @@ Stats are stored on the phone first, then copied to the Firebase account when th
 
 A co-op party game for 2 to 6 players. On the TV\'s browser, open `halls.html`. It opens a room with a code and a QR code. Phones join; the first one in hosts and also plays (if the host drops, another phone takes over). Catch 40 original creatures with phone minigames, vote on a branching route, and beat up to six hall keepers. The host phone runs the game engine (`companions/halls/engine.js`) and writes one state blob; the TV and other phones only show it. Creature art is drawn in code (`companions/halls/art.js`).
 
+## Phone HUD
+
+`gn-hud.js` and `hud.css` give every phone game one small top bar: a back button, chips (round, score, turn, room code, timer ring) and the `?` rules button. When a TV is connected (`room.tvId`), the page calls `GnHud.set({tv: true, ...})`. That puts `gn-tv` on `<html>` and the phone becomes a lean controller: no board, scoreboard, question or instruction text that the TV already shows, just the big buttons the player taps. Events show as short toasts (`GnHud.toast`). With no TV (phone-only play) the chips still show, but the full screens stay because the phone is the only screen. TV pages never load these files.
+
 ## Wheel of Misfortune
 
 A Wheel of Fortune-style party game for 2 to 8 players, 3 rounds. Host from the phone (Show on TV or Cast pairs a TV), or open `companions/wheel/tv.html` on the TV's browser for a room code and QR code. Spin for cash, call consonants, buy vowels for $250 and solve. Besides Bankrupt and Lose a Turn, three Misfortune wedges shake things up: Swap Meet, Gift Card and Spoiler. Like Wild Halls, the host phone runs the rules (`companions/wheel/engine.js`, ES5 so the TV can draw the board and wheel too) and writes one state blob to `rooms/{code}/wheel/s`; other phones send moves to `wheel/in/{uid}`. The puzzle bank is `companions/wheel/puzzles.js`. When a phone pairs a wheel room to `tv.html` (Cast receiver, AirPlay, Fire TV), `tv.html` hands off to the wheel TV page and keeps `?via`.

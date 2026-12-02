@@ -1213,9 +1213,27 @@ function renderPlayer() {
   scheduleSettle();
 }
 
+/* Phone-only room (no TV): the code stays big on the host screen, since it is
+   how people join. The HUD adds the count, the code and a countdown ring. */
+function hudSync() {
+  if (!window.GnHud || embeddedMode) return;
+  const chips = [];
+  if ((role === "host" || role === "player") && room) {
+    const n = Object.keys(room.players || {}).length;
+    chips.push({ id: "users", icon: "users", text: String(n), label: "Players" });
+    if (activeCode) chips.push({ id: "code", icon: "key", text: activeCode, label: "Room code" });
+    const t = room.timer;
+    if (t && t.status === "run" && typeof t.endsAt === "number" && t.endsAt > serverNow()) {
+      chips.push({ id: "timer", label: "Time left", ring: { endsAt: t.endsAt, total: (typeof t.remainMs === "number" && t.remainMs > 0 ? t.remainMs : fairSeconds * 1000) / 1000, now: serverNow } });
+    }
+  }
+  GnHud.set({ tv: false, ingame: false, chips });
+}
+
 function render() {
   if (role === "host") renderHost();
   else if (role === "player") renderPlayer();
+  hudSync();
   paintFair();
   emitStatus();
 }

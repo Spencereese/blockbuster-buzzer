@@ -579,6 +579,61 @@ function handHtml(hand, canPick, picked) {
   }).join("") + "</div>";
 }
 
+/* Lean phone (TV connected): the TV shows the four rows, scores and who
+   played what. This phone is the hand, one Lock in button and a timer. */
+const lean = () => !!(window.GnHud && GnHud.tv());
+const ic = (n) => (window.GnHud ? GnHud.icon(n) : "");
+function waitT5(icn, label, pid) {
+  const dot = pid ? `<span class="gn-wait-dot" style="background:${avColor(pid)}"></span>` : `<span class="gn-wait-big">${ic(icn)}</span>`;
+  return `<div class="gn-wait" role="status">${dot}${pid ? `<p class="gn-wait-name">${esc(nameOf(pid))}</p>` : ""}<p class="gn-wait-sub">${pid ? ic(icn) : ""}<span>${esc(label)}</span></p></div>`;
+}
+function avColor(pid) {
+  const row = room && room.players && room.players[pid];
+  return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0];
+}
+let lastAuto = "";
+function hudSync(stage) {
+  if (!window.GnHud) return;
+  const s = t5();
+  const chips = [];
+  if (stage === "lobby") {
+    chips.push({ id: "users", icon: "users", text: String(Object.keys(room.players || {}).length), label: "Players" });
+    if (code) chips.push({ id: "code", icon: "key", text: code, label: "Room code" });
+  } else if (isSeated() && stage !== "over") {
+    chips.push({ id: "turn", icon: "flag", text: (s.turn || 1) + "/" + R.HAND, label: "Turn " + (s.turn || 1) + " of " + R.HAND });
+    chips.push({ id: "bulls", icon: "bull", text: String(bullsOf(uid)), label: "Your bulls" });
+    const t = s.timer;
+    if ((stage === "pick" || stage === "row") && t && t.endsAt) chips.push({ id: "timer", label: "Time left", ring: { endsAt: t.endsAt, total: secs(), now: serverNow } });
+  }
+  GnHud.set({ tv: !!room.tvId, ingame: stage !== "lobby", chips });
+  const auto = stage === "place" && (s.auto || {})[uid] ? (s.n || 0) + ":" + (s.turn || 0) : "";
+  if (auto && auto !== lastAuto && GnHud.tv()) GnHud.toast("Time ran out. Played " + (cardsMap(s.shown)[uid] || "a random card"), { tone: "bad", icon: "clock" });
+  lastAuto = auto;
+}
+function renderPickLean() {
+  const s = t5();
+  if (!isSeated()) return renderPick(true);
+  if (myHand == null) return `<p class="t5-status">Loading your hand\u2026</p>`;
+  if ((s.n || 0) !== selN) { sel = 0; selN = s.n || 0; }
+  const waiting = seatIds().filter((id) => !(s.locked || {})[id]).length;
+  if (myPick != null) {
+    return `<p class="t5-status is-lean">${ic("check")} ${myPick} locked${waiting ? " \u00b7 " + waiting + " to go" : ""}</p>${handHtml(myHand, false, myPick)}`;
+  }
+  return `${handHtml(myHand, true, null)}
+    <div class="gn-dock"><button type="button" class="btn btn-gold t5-go" id="lock" ${sel ? "" : "disabled"}>${sel ? ic("check") + " Lock in " + sel : "Pick a card"}</button></div>`;
+}
+function renderRowLean() {
+  const s = t5();
+  const rows = rowsOf(s.rows);
+  if (s.chooser === uid) return `<p class="t5-status is-lean">${ic("bull")} Take a row</p>${miniRows(rows, true)}`;
+  return waitT5("eye", "Picking a row", s.chooser);
+}
+function renderScoredLean() {
+  const s = t5();
+  const got = (s.got || {})[uid] || 0;
+  return waitT5(got ? "bull" : "check", isSeated() ? (got ? "+" + got + " bull" + (got === 1 ? "" : "s") : "Safe") : "Hand done");
+}
+
 function renderLobby() {
   const players = room.players || {};
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
@@ -587,6 +642,14 @@ function renderLobby() {
   const chips = (key, values, now, unit) => values.map((v) =>
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`
   ).join("");
+  if (lean()) {
+    const pills = ids.map((id) => `<li class="${id === uid ? "is-me" : ""}"><i style="background:${avColor(id)}"></i>${esc(nameOf(id))}${id === room.hostId ? ic("crown") : ""}</li>`).join("");
+    return `<ul class="gn-people">${pills}</ul>
+      ${host ? `<div class="t5-opt"><span class="t5-opt-ic" aria-label="Play to">${ic("target")}</span><div class="t5-chips">${chips("target", TARGETS, target(), "")}</div></div>
+      <div class="t5-opt"><span class="t5-opt-ic" aria-label="Turn timer">${ic("clock")}</span><div class="t5-chips">${chips("secs", TIMERS, secs(), "s")}</div></div>` : `<p class="gn-wait-sub">${ic("target")} ${target()} \u00b7 ${ic("clock")} ${secs()}s</p>`}
+      ${host ? `<div class="gn-dock"><button type="button" class="btn btn-gold t5-go" id="start" ${ids.length >= 2 ? "" : "disabled"}>${ic("play")} Start</button></div>`
+      : `<p class="gn-wait-sub gn-dock">${ic("clock")} Waiting for the host</p>`}`;
+  }
   return `
     <p class="t5-status">${ids.length} in: ${list}</p>
     ${ids.length > MAX_SEATS ? `<p class="fine t-left">Up to ${MAX_SEATS} play. The first ${MAX_SEATS} in get seats.</p>` : ""}
@@ -599,7 +662,8 @@ function renderLobby() {
       : `<p class="t5-status">Waiting for the host to start.</p>`}`;
 }
 
-function renderPick() {
+function renderPick(noLean) {
+  if (lean() && !noLean) return renderPickLean();
   const s = t5();
   if (!isSeated()) return `<p class="t5-status">${seatIds().length >= MAX_SEATS ? "This game is full (10 players)." : "This game started before you joined."} You'll get a seat next game.</p>`;
   if (myHand == null) return `<p class="t5-status">Loading your hand…</p>`;
@@ -619,6 +683,7 @@ function renderPick() {
 }
 
 function renderRow() {
+  if (lean()) return renderRowLean();
   const s = t5();
   const shown = cardsMap(s.shown);
   const rows = rowsOf(s.rows);
@@ -633,6 +698,7 @@ function renderRow() {
 }
 
 function renderPlace() {
+  if (lean()) return waitT5("eye", "Watch the TV");
   const s = t5();
   const auto = (s.auto || {})[uid];
   return `<p class="t5-status">${auto ? "Time ran out, so you played " + (cardsMap(s.shown)[uid] || "a random card") + ". " : ""}Watch the TV.</p>
@@ -640,6 +706,7 @@ function renderPlace() {
 }
 
 function renderScored() {
+  if (lean()) return renderScoredLean();
   const s = t5();
   const got = (s.got || {})[uid] || 0;
   const ids = seatIds().slice().sort((a, b) => bullsOf(a) - bullsOf(b));
@@ -666,6 +733,12 @@ function renderOver() {
 function remoteHtml() {
   if (!isHost()) return "";
   const stage = t5().stage || "lobby";
+  if (lean()) {
+    /* End game is gone: the Back arrow already offers Pause or Quit. */
+    if (stage === "scored") return `<div class="gn-icons"><button type="button" class="btn btn-gold is-wide" id="h-next">${ic("skip")} Next hand</button></div>`;
+    if (stage === "over") return `<div class="gn-icons"><button type="button" class="btn btn-ghost is-wide" id="h-lobby">${ic("users")} Lobby</button></div>`;
+    return "";
+  }
   const bits = [];
   if (stage === "scored") bits.push(`<button type="button" class="btn btn-ghost" id="h-next">Next hand</button>`);
   if (stage === "over") bits.push(`<button type="button" class="btn btn-ghost" id="h-lobby">Back to lobby</button>`);
@@ -711,6 +784,7 @@ function render() {
   const stage = s.stage || "lobby";
   els["room-code"].textContent = "Room " + code;
   els["t5-me"].textContent = stage !== "lobby" && isSeated() ? "Your bulls: " + bullsOf(uid) : "";
+  hudSync(stage);
   paintQuick(stage);
   let html = "";
   if (stage === "pick") html = renderPick();
