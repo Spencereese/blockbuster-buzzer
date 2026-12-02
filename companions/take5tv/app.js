@@ -130,7 +130,8 @@ function showCodeInUrl(next) {
   } catch (e) {}
 }
 function goGame(game, value, name) {
-  const dir = game === "trivia" || game === "blockbuster" || game === "halls" || game === "words" ? game : "room";
+  const known = window.HUB && window.HUB.GAMES ? window.HUB.GAMES : ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "buzzer", "spontuneous"];
+  const dir = known.indexOf(game) !== -1 ? game : "room";
   const url = new URL("../" + dir + "/index.html", location.href);
   url.searchParams.set("room", value);
   if (name) url.searchParams.set("name", name);

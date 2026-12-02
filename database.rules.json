@@ -499,7 +499,7 @@
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber()"
           },
           "hb": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.val() === now"
+            ".validate": "(newData.val() === data.val()) || (newData.parent().parent().child('hostId').val() === auth.uid && newData.val() === now)"
           },
           "start": {
             ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
@@ -1182,19 +1182,19 @@
         },
         "wheel": {
           "stage": {
-            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || (newData.parent().parent().child('tvId').val() === auth.uid && newData.val() === 'lobby')) && newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists()) && newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
           },
           "s": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().length <= 30000"
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists()) && newData.isString() && newData.val().length <= 30000"
           },
           "a": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists()) && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
           },
           "hb": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.val() === now"
+            ".validate": "(data.exists() && newData.val() === data.val()) || (newData.parent().parent().child('hostId').val() === auth.uid && newData.val() === now)"
           },
           "start": {
-            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
+            ".validate": "(newData.val() === data.val()) || ((newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists()) && newData.val() === now)"
           },
           "in": {
             "$uid": {
@@ -1207,6 +1207,12 @@
               },
               "v": {
                 ".validate": "newData.isString() && newData.val().matches(/^[A-Z '&!?.,-]{0,40}$/)"
+              },
+              "p": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 10"
+              },
+              "w": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 23"
               },
               "$other": {
                 ".validate": false

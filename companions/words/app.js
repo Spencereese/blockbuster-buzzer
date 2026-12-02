@@ -95,6 +95,8 @@ function showCodeInUrl(next) {
   } catch (e) {}
 }
 function goTo(game) {
+  const hop = window.HUB && window.HUB.hop && window.HUB.hop(game, location.href, code, myName, EMULATOR);
+  if (hop) { location.replace(hop); return; }
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
   if (myName) url.searchParams.set("name", myName);
@@ -139,14 +141,7 @@ async function joinRoom(value, name, wantHost) {
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
   code = value;
   myName = name;
-  if (data.game === "trivia" || data.game === "blockbuster" || data.game === "take5tv") { goTo(data.game); return true; }
-  if (data.game !== "words") {
-    const url = new URL("../room/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
-    location.replace(url.href);
-    return true;
-  }
+  if (data.game && data.game !== "words") { goTo(data.game); return true; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
@@ -185,7 +180,7 @@ function watchRoom() {
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
-    if (room.game === "trivia" || room.game === "blockbuster" || room.game === "take5tv") { goTo(room.game); return; }
+    if (room.game && room.game !== "words") { goTo(room.game); return; }
     watchKey();
     if (isHost()) pumpEngine();
     render();

@@ -1,7 +1,8 @@
 /* Wheel of Misfortune: rules engine, board layout and the wheel drawing.
    ES5 on purpose: the TV page (old Chromium, Fire TV WebView 66) loads this
    file as well as the phones. Pure functions on a plain state object; the
-   host's phone runs them and writes the result to rooms/{code}/wheel/s.
+   any connected player or the TV can apply them (via a transaction on
+   rooms/{code}/wheel) so a backgrounded host never stalls the game.
 
    State (JSON in rooms/{code}/wheel/s):
      r, n      round (1-based) and rounds in the game
@@ -188,6 +189,9 @@
     var amt = Math.max(num(state.rb, pid), MIN_SOLVE);
     state.tot[pid] = num(state.tot, pid) + amt;
     state.sv[pid] = num(state.sv, pid) + 1;
+    /* Only the solver banks. Everyone else's round money is gone, like the show. */
+    var i;
+    for (i = 0; i < state.o.length; i++) state.rb[state.o[i]] = 0;
     state.ph = "solved";
     state.nx = now + NEXT_MS;
     event(state, { k: "solve", p: pid, amt: amt, last: state.r >= state.n }, now);
@@ -234,13 +238,33 @@
     return out;
   }
 
-  function targetRot(prev, idx, rng) {
+  function clamp(n, lo, hi) {
+    if (n < lo) return lo;
+    if (n > hi) return hi;
+    return n;
+  }
+
+  /* turns (full rotations) comes from a flick's strength; default 4. */
+  function targetRot(prev, idx, rng, turns) {
     rng = rng || Math.random;
+    var loops = typeof turns === "number" ? clamp(turns, 3, 10) : 4;
     var jitter = (rng() - 0.5) * (STEP - 4);
-    var base = prev + 360 * 4;
+    var base = prev + 360 * loops;
     var want = -idx * STEP + jitter;
     var delta = ((want - base) % 360 + 360) % 360;
     return Math.round((base + delta) * 10) / 10;
+  }
+
+  function spinOpts(v) {
+    if (v && typeof v === "object") return v;
+    if (typeof v === "number") return { w: v };
+    return {};
+  }
+
+  /* Flick power 1–10 → rotations and duration. */
+  function spinFeel(power) {
+    var p = typeof power === "number" ? clamp(power, 1, 10) : 5;
+    return { turns: 3 + Math.round((p - 1) * (5 / 9)), ms: Math.round(2600 + (p - 1) * 350) };
   }
 
   function wedgeAt(rot) {
@@ -290,11 +314,17 @@
     var answer = puzzleOf(s).answer;
     var ch = String(v || "").toUpperCase();
     if (k === "spin") {
-      var idx = typeof v === "number" && v >= 0 && v < WEDGES.length ? v : Math.floor(rng() * WEDGES.length);
+      var opts = spinOpts(v);
+      var idx = typeof opts.w === "number" && opts.w >= 0 && opts.w < WEDGES.length ? opts.w : Math.floor(rng() * WEDGES.length);
+      var feel = spinFeel(opts.p);
+      var turns = typeof opts.turns === "number" ? opts.turns : feel.turns;
+      var ms = typeof opts.ms === "number" ? opts.ms : feel.ms;
+      ms = clamp(ms, 2200, 8000);
       s.rf = s.rot || 0;
-      s.rot = targetRot(s.rf, idx, rng);
+      s.rot = targetRot(s.rf, idx, rng, turns);
       s.w = idx;
-      s.at = now + SPIN_MS;
+      s.sd = ms;
+      s.at = now + ms;
       s.ph = "spun";
       event(s, { k: "spin", p: pid, w: idx }, now);
       return { ok: true, state: s };
@@ -501,14 +531,114 @@
   }
 
   /* Ease out: fast start, long slow stop. */
+  function spinMs(state) {
+    var d = state && state.sd;
+    return d > 0 ? d : SPIN_MS;
+  }
+
   function spinAngle(state, now) {
     if (!state) return 0;
     if (state.ph !== "spun" || !state.at) return state.rot || 0;
-    var t = 1 - (state.at - now) / SPIN_MS;
+    var t = 1 - (state.at - now) / spinMs(state);
     if (t >= 1) return state.rot;
     if (t <= 0) return state.rf || 0;
     var e = 1 - Math.pow(1 - t, 3);
     return (state.rf || 0) + ((state.rot || 0) - (state.rf || 0)) * e;
+  }
+
+  function escTile(ch) {
+    return String(ch).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  /* 4 rows × 14 cells (12/14/14/12 playable). Same markup on the TV and phones. */
+  function boardRows(state, opts) {
+    opts = opts || {};
+    var cls = opts.tile || "wl-tile";
+    var grid = layout(puzzleOf(state).answer);
+    var rev = state && state.rev || "";
+    var all = !!(state && (state.ph === "solved" || state.ph === "over"));
+    var before = opts.before;
+    var delay = 0;
+    var html = "";
+    var r, c, cell, letter, open, fresh, style;
+    for (r = 0; r < 4; r++) {
+      html += '<div class="wl-row">';
+      for (c = 0; c < 14; c++) {
+        cell = grid[r] && c < grid[r].length ? grid[r][c] : "";
+        if (cell === "") { html += '<span class="' + cls + ' is-dead"></span>'; continue; }
+        if (cell === "_") { html += '<span class="' + cls + '"></span>'; continue; }
+        letter = isLetter(cell);
+        open = !letter || rev.indexOf(cell) !== -1 || all;
+        if (!open) { html += '<span class="' + cls + ' is-on"></span>'; continue; }
+        fresh = !!(opts.flip && letter && before != null && before.indexOf(cell) === -1 && (rev.indexOf(cell) !== -1 || all));
+        style = fresh ? ' style="-webkit-animation-delay:' + delay + "s;animation-delay:" + delay + 's"' : "";
+        if (fresh) delay = Math.min(delay + 0.12, 1.2);
+        html += '<span class="' + cls + " is-on" + (fresh ? " is-new" : "") + '"' + style + ">" + (open ? escTile(cell) : "") + "</span>";
+      }
+      html += "</div>";
+    }
+    return html;
+  }
+
+  function copyWheel(w) {
+    var out = {}, k;
+    for (k in w) if (Object.prototype.hasOwnProperty.call(w, k)) out[k] = w[k];
+    return out;
+  }
+
+  /* Apply one due host-side step to rooms/{code}/wheel. Safe for a transaction
+     on the TV or any phone: land a finished spin, apply the current player's
+     input, start a pending game, or advance after a solve. */
+  function tick(wheel, now, opts) {
+    opts = opts || {};
+    if (!wheel) return { changed: false, wheel: wheel };
+    var order = opts.order || [];
+    var rng = opts.rng || Math.random;
+    var stage = wheel.stage || "lobby";
+    var out, state, res, turn, move, a, feel, v;
+    if ((stage === "lobby" || stage === "over") && typeof wheel.start === "number" && wheel.start > now - 60000) {
+      if (!order.length) return { changed: false, wheel: wheel };
+      state = newGame(order, ((window.WheelEngine && window.WheelEngine.pickPuzzles) || pickPuzzles)(3, opts.avoid, rng), now);
+      out = copyWheel(wheel);
+      out.stage = "play";
+      out.s = JSON.stringify(state);
+      out.a = (typeof wheel.a === "number" ? wheel.a : 0) + 1;
+      out.start = null;
+      out.in = null;
+      if (out.hb !== undefined) delete out.hb;
+      return { changed: true, wheel: out };
+    }
+    if (stage !== "play" || !wheel.s) return { changed: false, wheel: wheel };
+    try { state = JSON.parse(wheel.s); } catch (e) { return { changed: false, wheel: wheel }; }
+    if (state.ph === "spun") {
+      if (now < state.at) return { changed: false, wheel: wheel };
+      state = land(state, now, rng);
+    } else if (state.ph === "solved") {
+      if (!state.nx || now < state.nx) return { changed: false, wheel: wheel };
+      state = nextRound(state, now, order);
+    } else {
+      turn = current(state);
+      a = typeof wheel.a === "number" ? wheel.a : 0;
+      move = turn && wheel.in ? wheel.in[turn] : null;
+      if (!move || move.a !== a || typeof move.k !== "string") return { changed: false, wheel: wheel };
+      if (move.k === "spin") {
+        feel = spinFeel(move.p);
+        v = { p: move.p, turns: feel.turns, ms: feel.ms };
+        if (typeof move.w === "number") v.w = move.w;
+        else if (typeof opts.wedge === "number") v.w = opts.wedge;
+      } else v = move.v;
+      res = act(state, turn, move.k, v, now, rng);
+      if (!res.ok) return { changed: false, wheel: wheel };
+      state = res.state;
+    }
+    out = copyWheel(wheel);
+    out.s = JSON.stringify(state);
+    out.a = (typeof wheel.a === "number" ? wheel.a : 0) + 1;
+    out.in = null;
+    if (state.ph === "over") out.stage = "over";
+    /* Do not rewrite hb: its rule requires a fresh server timestamp. */
+    if (out.hb !== undefined) delete out.hb;
+    return { changed: true, wheel: out };
   }
 
 
@@ -557,6 +687,7 @@
     pickPuzzles: pickPuzzles, newGame: newGame, nextRound: nextRound, winners: winners, why: why,
     act: act, land: land, skipTurn: skipTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer,
     targetRot: targetRot, wedgeAt: wedgeAt, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
+    spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
     money: money, describe: describe
   };
 })();
