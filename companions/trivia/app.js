@@ -882,7 +882,9 @@ function watchRoom() {
       return;
     }
     /* The TV picked another TV game: follow it. */
-    if (room.game === "blockbuster" || room.game === "take5tv" || room.game === "words") {
+    if (room.game && room.game !== "trivia") {
+      const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName);
+      if (hop) { location.replace(hop); return; }
       const next = new URL("../" + room.game + "/index.html", location.href);
       next.searchParams.set("room", code);
       if (myName) next.searchParams.set("name", myName);
@@ -1094,12 +1096,10 @@ async function joinRoom(value, name, wantHost, was) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
-  if (data.game === "blockbuster" || data.game === "take5tv" || data.game === "words") {
+  if (data.game && data.game !== "trivia") {
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, typeof EMULATOR !== "undefined" && EMULATOR);
+    if (hop) { location.replace(hop); return true; }
     location.replace(new URL("../" + data.game + "/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
-    return true;
-  }
-  if (data.game !== "trivia") {
-    location.replace(new URL("../room/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;
   }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);

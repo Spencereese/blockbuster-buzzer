@@ -162,7 +162,9 @@
   function acquire() {
     if (!wanted || skipped()) return;
     if (hidden()) return;
-    if (requestLock()) return;
+    /* Some TVs (webOS) ignore Wake Lock or grant it and still sleep.
+       Always also run the silent loop, and re-play after a remote tap. */
+    requestLock();
     playVideo();
   }
 
@@ -183,11 +185,11 @@
     document.addEventListener("click", acquire, true);
     document.addEventListener("keydown", acquire, true);
     document.addEventListener("touchstart", acquire, true);
+    document.addEventListener("pointerdown", acquire, true);
     setInterval(function () {
       if (!wanted || skipped() || hidden()) return;
-      if (lock) return;
       playVideo();
-    }, 20000);
+    }, 8000);
   }
 
   function mode() {

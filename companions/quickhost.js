@@ -13,7 +13,7 @@ import {
 import "../gn-bridge.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-export const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words", "wheel"];
+export const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel"];
 
 export function normalizeCode(value) {
   return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);

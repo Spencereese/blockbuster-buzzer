@@ -25,7 +25,7 @@
 
   var els = {};
   ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
-    "tv-menu", "tv-menu-grid", "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
+    "tv-menu", "tv-menu-grid", "tv-menu-detail", "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
     "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
@@ -560,7 +560,10 @@
 
   function startClock() {
     if (clockTimer) return;
-    clockTimer = setInterval(paintClock, 200);
+    clockTimer = setInterval(function () {
+      paintClock();
+      if (typeof tvSfx === "function") tvSfx();
+    }, 200);
   }
 
   /* ---------- render ---------- */
@@ -1433,6 +1436,7 @@
       if (followGo(data)) return;
       room = data;
       render();
+      tvSfx();
       tellShell(false);
     }, function () {
       message("Lost the connection. Check the TV's internet.");
@@ -1624,12 +1628,12 @@
 
 
   var TV_GAMES = [
-    { id: "trivia", title: "TV Trivia", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/><path fill="currentColor" d="M10.6 8.2h2.2c1.5 0 2.4.8 2.4 2 0 .9-.5 1.4-1.3 1.8l-.3.2v.8h-1.8v-1.6l.8-.4c.5-.2.7-.4.7-.7 0-.3-.3-.5-.7-.5h-2v-1.6zm1.2 5.4h1.8V15h-1.8z"/></svg>' },
-    { id: "wheel", title: "Wheel of Misfortune", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.2a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6z"/><path fill="currentColor" d="M11 4.5h2v15h-2zM4.5 11h15v2h-15zM6.3 7.7l1.4-1.4 10 10-1.4 1.4zM16.3 6.3l1.4 1.4-10 10-1.4-1.4z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>' },
-    { id: "halls", title: "Wild Halls", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20V11l8-7 8 7v9h-5.2v-6.2H9.2V20H4zm7.2-1.6h1.6V14h3.4v4.4H18V11.3L12 6.1l-6 5.2V20h1.8V14h3.4v4.4z"/></svg>' },
-    { id: "blockbuster", title: "Blockbuster", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 7.5 5.2 4h2.4L4.8 7.5H2zm4.6 0 3.2-3.5h2.4L9.4 7.5H6.6zm4.8 0L14.6 4h2.4l-2.8 3.5h-2.8zm4.8 0L19.4 4H22l-2.2 3.5h-3.6zM3 9h18v9.2A1.8 1.8 0 0 1 19.2 20H4.8A1.8 1.8 0 0 1 3 18.2V9z"/></svg>' },
-    { id: "take5tv", title: "Take 5", icon: '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M18 33 8 12l9 4 6 14-5 3zm28 0 10-21-9 4-6 14 5 3zM32 28c-7.6 0-13 6.6-13 15 0 8.6 5.6 15 13 15s13-6.4 13-15c0-8.4-5.4-15-13-15zm-6 14.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zm12 0a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z"/></svg>' },
-    { id: "words", title: "Secret Words", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h5v5H3zm6.5 0h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zm6.5 0h5v5h-5zm6.5 0h5v5h-5zM3 16h5v5H3zm6.5 0h5v5h-5zm6.5 0h5v5h-5z" opacity=".55"/><path fill="currentColor" d="M3 3h5v5H3zm13 6.5h5v5h-5zM9.5 16h5v5h-5z"/></svg>' }
+    { id: 'trivia', title: 'TV Trivia', tag: 'Buzz in and score', players: '2–8', blurb: 'Buzz in on your phone. The TV shows the questions.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#3a2458"/><rect x="18" y="16" width="70" height="64" rx="5" fill="#f7f2ea"/><text x="53" y="62" text-anchor="middle" font-size="44" font-weight="800" font-family="Arial,sans-serif" fill="#5c3d78">?</text><circle class="tv-art-glow" cx="118" cy="48" r="22" fill="#c0392b"/><circle cx="118" cy="48" r="14" fill="#e74c3c"/><circle cx="118" cy="48" r="6" fill="#f5d0cc"/></svg>' },
+    { id: 'wheel', title: 'Wheel of Misfortune', tag: 'Spin, guess, solve', players: '2–8', blurb: 'A puzzle on the TV. Spin and call letters on your phone.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#1a1030"/><g transform="translate(80 50)"><circle r="34" fill="#17141f" stroke="#f5c518" stroke-width="3"/><g class="tv-art-spin"><path d="M0 0L0-31A31 31 0 0 1 26.8-15.5Z" fill="#e23b3b"/><path d="M0 0L26.8-15.5A31 31 0 0 1 26.8 15.5Z" fill="#f5c518"/><path d="M0 0L26.8 15.5A31 31 0 0 1 0 31Z" fill="#2f7fd8"/><path d="M0 0L0 31A31 31 0 0 1-26.8 15.5Z" fill="#3aa55d"/><path d="M0 0L-26.8 15.5A31 31 0 0 1-26.8-15.5Z" fill="#e8508f"/><path d="M0 0L-26.8-15.5A31 31 0 0 1 0-31Z" fill="#7a3a9a"/></g><circle r="7" fill="#17141f" stroke="#f5c518" stroke-width="2"/></g><path d="M80 12l5 10h-10z" fill="#fff"/></svg>' },
+    { id: 'halls', title: 'Wild Halls', tag: 'Catch creatures together', players: '2–8', blurb: 'Catch creatures, pick a route, and beat the keepers together.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#141810"/><path d="M20 88V44L80 16l60 28v44H20z" fill="#2a3a1c" stroke="#e8b84a" stroke-width="2.5"/><path d="M58 88V50h44v38" fill="#1a2414"/><ellipse class="tv-art-glow" cx="80" cy="62" rx="10" ry="12" fill="#e8b84a"/><circle cx="74" cy="58" r="3" fill="#141810"/><circle cx="86" cy="58" r="3" fill="#141810"/><path d="M72 70c4 5 12 5 16 0" fill="none" stroke="#141810" stroke-width="2"/></svg>' },
+    { id: 'blockbuster', title: 'Blockbuster', tag: 'Buzz the movie', players: '2–8', blurb: 'A buzzer for the real board, or play with no board.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#0a1224"/><g class="tv-art-clap" transform="translate(28 22)"><rect x="0" y="22" width="104" height="50" rx="4" fill="#121c32" stroke="#f5c518" stroke-width="2.5"/><path d="M0 22l16-18h88L88 22H0z" fill="#f5c518"/><path d="M22 8l12 14M42 6l12 16M62 6l12 16M82 8l8 14" stroke="#0a1224" stroke-width="5"/><rect x="14" y="34" width="76" height="10" rx="2" fill="#f5c518"/><rect x="14" y="50" width="48" height="8" rx="2" fill="#9aa6c0"/></g></svg>' },
+    { id: 'take5tv', title: 'Take 5', tag: 'Play without the cards', players: '2–8', blurb: 'Play Take 5 on the TV. No cards needed.', art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#f2c431"/><g class="tv-art-card"><rect x="22" y="16" width="40" height="58" rx="4" fill="#fffdf8" stroke="#9a0c22" stroke-width="2.5"/><text x="42" y="54" text-anchor="middle" font-size="26" font-weight="800" font-family="Arial,sans-serif" fill="#9a0c22">5</text><rect x="58" y="22" width="40" height="58" rx="4" fill="#fffdf8" stroke="#9a0c22" stroke-width="2.5"/><text x="78" y="60" text-anchor="middle" font-size="26" font-weight="800" font-family="Arial,sans-serif" fill="#9a0c22">11</text><rect x="94" y="18" width="40" height="58" rx="4" fill="#9a0c22"/><text x="114" y="56" text-anchor="middle" font-size="26" font-weight="800" font-family="Arial,sans-serif" fill="#fff8ee">66</text></g></svg>' },
+    { id: 'words', title: 'Secret Words', tag: "Clue your team's words", players: '4–8', blurb: "Find your team's words from one-word clues.", art: '<svg class="tv-menu-svg" viewBox="0 0 160 96" aria-hidden="true"><rect width="160" height="96" rx="8" fill="#1d2a4a"/><g transform="translate(28 18)"><rect x="0" y="0" width="22" height="18" rx="2" fill="#3a4558"/><rect class="tv-art-tile" x="26" y="0" width="22" height="18" rx="2" fill="#f5c518"/><rect x="52" y="0" width="22" height="18" rx="2" fill="#3a4558"/><rect x="78" y="0" width="22" height="18" rx="2" fill="#3a4558"/><rect x="0" y="22" width="22" height="18" rx="2" fill="#3a4558"/><rect x="26" y="22" width="22" height="18" rx="2" fill="#2f6fe0"/><rect x="52" y="22" width="22" height="18" rx="2" fill="#f5c518"/><rect x="78" y="22" width="22" height="18" rx="2" fill="#3a4558"/><rect x="0" y="44" width="22" height="18" rx="2" fill="#1a1030"/><rect x="26" y="44" width="22" height="18" rx="2" fill="#3a4558"/><rect x="52" y="44" width="22" height="18" rx="2" fill="#2f6fe0"/><rect x="78" y="44" width="22" height="18" rx="2" fill="#3a4558"/></g></svg>' }
   ];
 
   function pageQuery() {
@@ -1650,6 +1654,7 @@
     if (els["tv-brand-game"]) setText(els["tv-brand-game"], "");
     try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "") + viaQuery()); } catch (e) {}
     screen("tv-menu");
+    setMenuFocus((document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-game")) || TV_GAMES[0].id);
   }
 
   function startPickedGame(id) {
@@ -1664,6 +1669,21 @@
     createRoom(0, id);
   }
 
+  function gameById(id) {
+    for (var i = 0; i < TV_GAMES.length; i++) if (TV_GAMES[i].id === id) return TV_GAMES[i];
+    return null;
+  }
+  function setMenuFocus(id) {
+    var grid = els["tv-menu-grid"];
+    if (!grid) return;
+    var tiles = grid.querySelectorAll(".tv-menu-tile");
+    for (var i = 0; i < tiles.length; i++) {
+      var on = tiles[i].getAttribute("data-game") === id;
+      tiles[i].className = "tv-menu-tile tv-focus" + (on ? " is-on" : "");
+    }
+    var g = gameById(id);
+    if (els["tv-menu-detail"]) setText(els["tv-menu-detail"], g ? g.blurb : "");
+  }
   function buildMenu() {
     var grid = els["tv-menu-grid"];
     if (!grid || grid.getAttribute("data-ready")) return;
@@ -1671,8 +1691,10 @@
     for (var i = 0; i < TV_GAMES.length; i++) {
       var g = TV_GAMES[i];
       html += '<button type="button" class="tv-menu-tile tv-focus" data-game="' + g.id + '">' +
-        '<span class="tv-menu-icon" aria-hidden="true">' + g.icon + "</span>" +
-        '<span class="tv-menu-name">' + g.title + "</span></button>";
+        '<span class="tv-menu-art" aria-hidden="true">' + g.art + "</span>" +
+        '<span class="tv-menu-name">' + g.title + "</span>" +
+        '<span class="tv-menu-tag">' + g.tag + "</span>" +
+        '<span class="tv-menu-players">' + g.players + " players</span></button>";
     }
     grid.innerHTML = html;
     grid.setAttribute("data-ready", "1");
@@ -1681,6 +1703,12 @@
       while (btn && btn !== grid && !btn.getAttribute("data-game")) btn = btn.parentNode;
       if (btn && btn.getAttribute) startPickedGame(btn.getAttribute("data-game"));
     });
+    grid.addEventListener("focusin", function (ev) {
+      var btn = ev.target;
+      while (btn && btn !== grid && !btn.getAttribute("data-game")) btn = btn.parentNode;
+      if (btn && btn.getAttribute) setMenuFocus(btn.getAttribute("data-game"));
+    });
+    setMenuFocus(TV_GAMES[0].id);
   }
 
   /* ---------- boot ---------- */
@@ -1709,7 +1737,40 @@
     });
   }
 
+
+  /* Shared TV sounds (gn-sound.js). Cheap cues only; Halls is not touched. */
+  var heardBuzz = "";
+  var heardStage = "";
+  var heardClock = 0;
+  function tvSfx() {
+    var sound = window.GnSound;
+    if (!sound || !room) return;
+    var trivia = room.trivia || {};
+    var stage = trivia.stage || "";
+    var buzzes = trivia.buzzes || {};
+    var ids = Object.keys(buzzes);
+    var top = ids.length ? ids.sort(function (a, b) { return (buzzes[a].at || 0) - (buzzes[b].at || 0); })[0] : "";
+    var key = top && buzzes[top] ? top + ":" + (buzzes[top].at || 0) : "";
+    if (key && key !== heardBuzz) { heardBuzz = key; sound.play("buzz"); }
+    if (stage && stage !== heardStage) {
+      heardStage = stage;
+      if (stage === "reveal" || stage === "freveal" || stage === "vreveal") sound.play("correct");
+      if (stage === "timeup") sound.play("timeup");
+    }
+    var parts, left;
+    if (trivia.timer && trivia.timer.status === "run" && typeof trivia.timer.endsAt === "number") {
+      left = Math.ceil((trivia.timer.endsAt - (typeof serverNow === "function" ? serverNow() : Date.now())) / 1000);
+      if (left <= 5 && left >= 1 && left !== heardClock) { heardClock = left; sound.play("timer"); }
+      if (left <= 0 && heardClock !== -1) { heardClock = -1; sound.play("timeup"); }
+    } else if (trivia.timer && trivia.timer.status === "pause" && trivia.timer.remainMs === 0 && heardClock > 0) {
+      heardClock = -1;
+      sound.play("timeup");
+    }
+  }
+
   function boot() {
+    if (window.GnSound) window.GnSound.music(true);
+
     if (!window.firebase) {
       message("Couldn't load. Check the TV's internet, then reload.");
       return;

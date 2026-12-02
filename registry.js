@@ -37,7 +37,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.36.0",
+  version: "2.39.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -703,4 +703,28 @@ window.HUB = {
       }
     }
   ]
+};
+
+/* Join routing: send a typed code to the matching companion, never a
+   fallback buzzer screen. Used by the home Join box (via the room page)
+   and by every game's own join field. */
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "buzzer", "spontuneous"];
+window.HUB.hop = function (game, href, code, name, emu) {
+  var list = window.HUB.GAMES;
+  if (!game || list.indexOf(game) === -1) return "";
+  var here = (document.body && document.body.getAttribute("data-companion")) || "";
+  if (here === game) return "";
+  try {
+    var url = new URL(href);
+    var path = url.pathname;
+    var cut = path.lastIndexOf("/companions/");
+    var root = cut === -1 ? path.replace(/[^/]+$/, "") : path.slice(0, cut + 1);
+    url.pathname = root + "companions/" + game + "/index.html";
+    url.search = "";
+    url.hash = "";
+    if (code) url.searchParams.set("room", code);
+    if (name) url.searchParams.set("name", name);
+    if (emu) url.searchParams.set("emu", "1");
+    return url.href;
+  } catch (e) { return ""; }
 };

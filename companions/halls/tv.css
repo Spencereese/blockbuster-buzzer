@@ -826,7 +826,7 @@ body.tv {
 .tv-adot.is-sh { box-shadow: 0 0 0 2px #fff6c0; }
 .tv-album-s { margin: 0.3rem 0 0.5rem; font-size: 1.05rem; color: #c4bba6; }
 .tv-album-open { font-size: 1.15rem; padding: 0.4rem 1.2rem; }
-.tv-album-full { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 40; background: rgba(8, 10, 6, 0.94); overflow: hidden; }
+.tv-album-full { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 80; background: #080a06; overflow: hidden; }
 .tv-album-box { position: absolute; left: 4%; right: 4%; top: 4%; bottom: 4%; text-align: center; }
 .tv-akeeps { margin: 0.4rem 0 0.8rem; }
 .tv-akeep { display: inline-block; margin: 0 0.4rem 0.4rem 0; padding: 0.2rem 0.8rem; border-radius: 0.8rem; background: rgba(255, 255, 255, 0.08); color: #8a8270; font-size: 1.1rem; }
@@ -1191,3 +1191,14 @@ body.tv {
 @-webkit-keyframes hjDull { 0% { -webkit-filter: grayscale(0); } 30% { -webkit-filter: grayscale(0.8) brightness(0.8); -webkit-transform: translateX(-0.3rem); } 100% { -webkit-filter: none; -webkit-transform: none; } }
 @keyframes hjDull { 0% { filter: grayscale(0); } 30% { filter: grayscale(0.8) brightness(0.8); transform: translateX(-0.3rem); } 100% { filter: none; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hj-dull { -webkit-animation: none; animation: none; } }
+
+/* v6: journal, lead, status, rise slam */
+.ar-mon.is-lead .ar-mon-art { box-shadow: 0 0 0 3px #ffd166, 0 8px 16px #0008; border-radius: 50%; }
+.tv-fxs { display: block; text-align: center; margin-top: 0.15rem; }
+.tv-fx { display: inline-block; margin: 0 0.1rem; padding: 0.05rem 0.35rem; border-radius: 0.6rem; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; background: #3a3020; color: #f0e4c8; }
+.tv-fx.is-burn, .tv-fx-burn { background: #6a3018; color: #ffc8a0; }
+.tv-fx.is-blight, .tv-fx-blight { background: #2a4a20; color: #c8e890; }
+.tv-fx.is-lull, .tv-fx-lull { background: #3a2a68; color: #ddd0ff; }
+.ar-tag.is-rise, .ar-tag.is-swap { background: #5a4a18; color: #ffe9a0; }
+.tv-acard.is-rise small { color: #ffd166; }
+.hj-slam.is-rise { color: #ffe28a; }
