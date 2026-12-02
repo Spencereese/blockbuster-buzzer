@@ -59,6 +59,10 @@ A co-op party game for 2 to 6 players. On the TV\'s browser, open `halls.html`. 
 
 A Wheel of Fortune-style party game for 2 to 8 players, 3 rounds. Host from the phone (Show on TV or Cast pairs a TV), or open `companions/wheel/tv.html` on the TV's browser for a room code and QR code. Spin for cash, call consonants, buy vowels for $250 and solve. Besides Bankrupt and Lose a Turn, three Misfortune wedges shake things up: Swap Meet, Gift Card and Spoiler. Like Wild Halls, the host phone runs the rules (`companions/wheel/engine.js`, ES5 so the TV can draw the board and wheel too) and writes one state blob to `rooms/{code}/wheel/s`; other phones send moves to `wheel/in/{uid}`. The puzzle bank is `companions/wheel/puzzles.js`. When a phone pairs a wheel room to `tv.html` (Cast receiver, AirPlay, Fire TV), `tv.html` hands off to the wheel TV page and keeps `?via`.
 
+## Close Enough
+
+A weird-numbers game for 2 to 10 players. The TV asks a number question (how many teeth does a snail have?). Everyone locks a hidden guess on their phone before the timer runs out, and the closest guess without going over wins. Twists (on by default, toggle in the gear): Range Bet rounds, Higher or Lower chains, a one-per-game fake-tip card, and a Showcase finale for the top two. Packs live in `companions/close/packs.js` with a source note for each fact; the Your Family pack has players answer about themselves. Open `companions/close/tv.html` on the TV, or pick it from the TV menu. The rules are in `companions/close/engine.js` (ES5). There is no host loop: the TV or any phone advances `rooms/{code}/close/g` in a transaction, so a phone going to sleep never stalls the game. Guesses go to `close/in/{uid}` and fake tips to `close/sab/{uid}`.
+
 ## Shipping an update
 
 Installed phones keep a cached copy. On every release:

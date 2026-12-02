@@ -16,7 +16,7 @@ const AV_KEY = "gn-wheel-av";
 const RECENT_KEY = "gn-wheel-recent";
 const DONE_KEY = "gn-wheel-done";
 const AVATARS = E.AVATARS;
-const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls"];
+const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls", "close"];
 
 const $ = (id) => document.getElementById(id);
 const els = {};

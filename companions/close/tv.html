@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Close Enough · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e2233">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Close Enough. Same rules as the other TV pages: ES5 script,
+     Firebase 8 namespaced SDK, no CSS grid/gap/clamp, remote-only
+     navigation (arrow keys + OK), and ?via=cast|airplay|firetv|browser. -->
+<body class="tv">
+<div class="ce-bulbs" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Close Enough</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <h1 class="ce-logo">Close <em>Enough</em></h1>
+      <p class="ce-sub">Guess the weird number. Closest without going over wins.</p>
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <p class="ce-cfg" id="ce-cfg"></p>
+      <div class="ce-gear" id="ce-gear" hidden>
+        <button type="button" class="tv-btn tv-focus ce-opt" id="ce-opt-pack"></button>
+        <button type="button" class="tv-btn tv-focus ce-opt" id="ce-opt-rounds"></button>
+        <button type="button" class="tv-btn tv-focus ce-opt" id="ce-opt-tw"></button>
+      </div>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+        <button type="button" class="tv-btn tv-focus ce-gear-btn" id="tv-gear" aria-expanded="false" aria-label="Game settings">&#9881; Settings</button>
+        <p class="tv-start-note" id="tv-start-note"></p>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap">Scan to join</p>
+    </div>
+  </section>
+
+  <section class="tv-panel ce-game" id="tv-game" hidden>
+    <div class="ce-top">
+      <p class="ce-round" id="ce-round"></p>
+      <p class="ce-type" id="ce-type"></p>
+    </div>
+    <div class="ce-stage" id="ce-stage"></div>
+    <div class="ce-timer" id="ce-timer"><i id="ce-timer-bar"></i></div>
+    <ol class="ce-board" id="ce-board"></ol>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <p class="tv-kicker">Final scores</p>
+    <h1 class="ce-winner" id="ce-winner"></h1>
+    <ol class="ce-final" id="ce-final"></ol>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+      <p class="tv-start-note" id="tv-again-note"></p>
+    </div>
+  </section>
+</div>
+<div class="ce-confetti" id="ce-confetti" aria-hidden="true"></div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="packs.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

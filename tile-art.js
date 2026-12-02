@@ -51,7 +51,20 @@
     return out + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.2).toFixed(2) + '" fill="#1a1030" stroke="#f5c518" stroke-width="1.5"/>';
   }
 
+  /* A game-show price dial: number line arc with a needle. */
+  function dial(cx, cy, r) {
+    var out = '<path d="M' + (cx - r) + " " + cy + "A" + r + " " + r + " 0 0 1 " + (cx + r) + " " + cy + '" fill="none" stroke="#2ec4b6" stroke-width="' + (r * 0.28).toFixed(1) + '"/>';
+    out += '<path d="M' + (cx + r * 0.5).toFixed(2) + " " + (cy - r * 0.866).toFixed(2) + "A" + r + " " + r + " 0 0 1 " + (cx + r) + " " + cy + '" fill="none" stroke="#ef476f" stroke-width="' + (r * 0.28).toFixed(1) + '"/>';
+    out += '<path d="M' + cx + " " + cy + "L" + (cx + r * 0.42).toFixed(2) + " " + (cy - r * 0.8).toFixed(2) + '" stroke="#ff9f1c" stroke-width="' + (r * 0.12).toFixed(1) + '" stroke-linecap="round"/>';
+    return out + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.14).toFixed(2) + '" fill="#ffe3b0"/>';
+  }
+
   window.HubTileArt = {
+    close: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#0e2233"/>' + dial(24, 31, 16) +
+        '<text x="24" y="44" text-anchor="middle" font-size="8" font-weight="800" font-family="system-ui,sans-serif" fill="#ffe3b0">#?</text>'),
+      motif: svg("0 0 100 100", dial(50, 70, 44))
+    },
     trivia: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#1c1630"/>' + '<circle cx="24" cy="24" r="17" fill="#fff"/>' + pie(24, 24, 15, PIE, "#fff")),
       motif: svg("0 0 100 100", pie(50, 50, 46, PIE, "rgba(0,0,0,0)"))

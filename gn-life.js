@@ -25,7 +25,7 @@
 (function () {
   if (window.GnLife) return;
 
-  var FOLDERS = { trivia: "trivia", wheel: "wheel", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", buzzer: "room", room: "room" };
+  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", buzzer: "room", room: "room" };
   var room = null;
   var ctx = null;
   var styled = false;
