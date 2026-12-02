@@ -1063,7 +1063,7 @@
     var phone = trivia.ask === "phone";
     setText(els["tv-meta"], trivia.final ? "Final question  \u00b7  Wagers are in" : (trivia.pack && !phone ? trivia.pack + "  ·  " : "") +
       (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + diffTag(trivia) +
-      (trivia.gf ? "  \u00b7  \ud83d\udc7b Ghost final" : trivia.x2 ? "  \u00b7  Double points" : phone ? "  \u00b7  Answer on your phone" : ""));
+      (trivia.gf ? "  \u00b7  \ud83d\udc7b Ghost final" : trivia.x2 ? "  \u00b7  Double points" : ""));
     if (trivia.mix) trackWedges(trivia, players); else lastWedges = null;
     flipHtml(board, scoresHtml(players, 8));
     rememberScores(players);
