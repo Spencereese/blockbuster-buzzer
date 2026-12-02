@@ -1,0 +1,619 @@
+/* Close Enough: phone view.
+   Rules live in engine.js (shared with the TV). Any connected phone or the
+   TV runs due steps in a transaction on rooms/{code}/close/g, so a
+   backgrounded host never blocks a round. Phones lock answers at
+   close/in/{uid} (with q = the step id) and play their one fake-tip card at
+   close/sab/{uid}. The phone stays lean: keypad, lock-in, a status chip. */
+import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import {
+  ref, get, set, update, onValue, serverTimestamp, runTransaction
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const E = window.CloseEngine;
+const PK = window.CloseEnoughPacks;
+const GAME = "close";
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const PLAYER_KEY = "gn-player-close";
+const AV_KEY = "gn-close-av";
+const RECENT_KEY = "gn-close-recent";
+const AVATARS = E.AVATARS;
+const ROUND_OPTS = [5, 8, 10, 12];
+const PROMPTS = PK.packs.family.prompts;
+
+const $ = (id) => document.getElementById(id);
+const els = {};
+["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
+  "play", "hud", "view", "sheet"].forEach((id) => { els[id] = $(id); });
+
+let uid = "";
+let code = "";
+let room = null;
+let S = null;
+let sRaw = "";
+let myName = "";
+let avPref = 0;
+let unwatch = null;
+let offset = 0;
+let lastHtml = "";
+let sheet = "";
+/* Typed drafts, reset each step. */
+let draftFor = -1;
+let draft = "";
+let slots = ["", "", ""];
+let slot = 0;
+let promptAt = -1;
+let sending = false;
+
+function setError(text) { if (els.error) els.error.textContent = text || ""; }
+function show(el, on) { if (el) el.hidden = !on; }
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
+function serverNow() { return Date.now() + offset; }
+function isExpired(createdAt) { return typeof createdAt === "number" && createdAt < serverNow() - TWELVE_HOURS; }
+function param(name) { return new URLSearchParams(location.search).get(name) || ""; }
+function path() { return "rooms/" + code; }
+function cn() { return (room && room.close) || {}; }
+function gn() { return cn().g || {}; }
+function cfg() { return E.cleanCfg(cn().cfg); }
+function isHost() { return !!(room && room.hostId === uid); }
+function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : "Someone"; }
+function avOf(pid) { const row = room && room.players && room.players[pid]; return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0]; }
+function joinOrder() {
+  const players = (room && room.players) || {};
+  return Object.keys(players).filter((pid) => players[pid] && players[pid].name)
+    .sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b));
+}
+function parseState() {
+  const raw = gn().s;
+  if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
+  if (raw === sRaw) return;
+  try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+}
+function buzz(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
+function goTo(game) {
+  const hop = window.HUB && window.HUB.hop && window.HUB.hop(game, location.href, code, myName, EMULATOR);
+  location.replace(hop || new URL("../room/index.html?room=" + code + (myName ? "&name=" + encodeURIComponent(myName) : ""), location.href).href);
+}
+function showCodeInUrl(next) {
+  try {
+    const url = new URL(location.href);
+    if (next) url.searchParams.set("room", next); else url.searchParams.delete("room");
+    if (EMULATOR) url.searchParams.set("emu", "1");
+    url.searchParams.delete("name");
+    url.searchParams.delete("host");
+    history.replaceState(null, "", url.pathname + url.search);
+  } catch (e) {}
+}
+
+onValue(ref(db, ".info/serverTimeOffset"), (snap) => { const v = snap.val(); offset = typeof v === "number" ? v : 0; });
+
+/* ---------- join ---------- */
+
+function paintAvatars() {
+  els["join-av"].innerHTML = AVATARS.map((color, i) =>
+    `<button type="button" data-av="${i}" class="${i === avPref ? "is-on" : ""}" style="background:${color}" aria-label="Color ${i + 1}"></button>`).join("");
+}
+function savedPlayer() { try { return JSON.parse(localStorage.getItem(PLAYER_KEY) || "null"); } catch (e) { return null; } }
+function showGate(prefCode) {
+  show(els.connect, false);
+  show(els.play, false);
+  show(els.gate, true);
+  if (prefCode) els["join-code"].value = prefCode;
+  const saved = savedPlayer();
+  if (!els["join-name"].value) els["join-name"].value = (saved && saved.name) || displayName() || "";
+  try { avPref = parseInt(localStorage.getItem(AV_KEY) || "0", 10) || 0; } catch (e) { avPref = 0; }
+  paintAvatars();
+  els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
+}
+
+async function joinRoom(value, name, wantHost) {
+  uid = (auth.currentUser && auth.currentUser.uid) || uid;
+  const snap = await get(ref(db, "rooms/" + value));
+  if (!snap.exists()) { setError("No room with that code."); return false; }
+  const data = snap.val() || {};
+  if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
+  code = value;
+  myName = name;
+  if (data.game !== GAME) { goTo(data.game); return true; }
+  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
+  const mine = await get(mineRef);
+  const previous = mine.exists() ? mine.val() : null;
+  await set(mineRef, { name, score: 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref });
+  let hostId = data.hostId || "";
+  if (!hostId || (wantHost && hostId !== uid)) {
+    try { await set(ref(db, "rooms/" + value + "/hostId"), uid); hostId = uid; } catch (e) {}
+  }
+  room = Object.assign({}, data, { hostId });
+  localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
+  showCodeInUrl(value);
+  document.title = name + " \u00b7 " + value;
+  setError("");
+  show(els.gate, false);
+  show(els.play, true);
+  watchRoom();
+  return true;
+}
+
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = gn().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: GAME, stage: st, inGame: st === "play", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow,
+    /* The engine moves its own clocks on after a pause (any device), so
+       the host has nothing extra to shift. */
+    shift: () => ({}),
+    write: (patch) => update(ref(db, path()), patch)
+  });
+}
+
+function watchRoom() {
+  if (unwatch) unwatch();
+  unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
+    if (!snap.exists()) { setError("The room closed."); return; }
+    room = snap.val() || {};
+    if (room.game !== GAME) { goTo(room.game); return; }
+    parseState();
+    pump();
+    render();
+    lifeSync();
+  }, () => setError("Lost the connection. Check your internet."));
+}
+
+/* ---------- steps (any device) ---------- */
+
+let busy = false;
+function recent() { try { const l = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+async function tick() {
+  if (!code || !room || busy) return false;
+  if (window.GnLife && window.GnLife.paused()) return false;
+  if (room.life && room.life.closed) return false;
+  const c = cn();
+  const opts = { order: joinOrder(), ins: c.in || {}, sabs: c.sab || {}, cfg: c.cfg, life: room.life || {}, avoid: recent(), rng: Math.random };
+  const now = serverNow();
+  busy = true;
+  try {
+    const result = await runTransaction(ref(db, path() + "/close/g"), (g) => {
+      if (!g) return g;
+      const res = E.tick(g, now, opts);
+      return res.changed ? res.g : undefined;
+    });
+    return !!(result && result.committed);
+  } catch (e) {
+    console.warn(e);
+    return false;
+  } finally {
+    busy = false;
+  }
+}
+function pump() {
+  if (!room) return;
+  const g = gn();
+  const st = g.stage || "lobby";
+  if ((st === "lobby" || st === "over") && typeof g.start === "number" && g.start > serverNow() - 60000) { tick(); return; }
+  if (st !== "play" || !S) return;
+  const now = serverNow();
+  if ((S.ph === "intro" || S.ph === "reveal") && now >= S.nx) { tick(); return; }
+  if ((S.ph === "guess" || S.ph === "tell") && (now >= S.dl || allIn())) { tick(); return; }
+  if (S.ph === "guess" && hasNewSab()) tick();
+}
+function allIn() {
+  const list = E.eligible(S, joinOrder());
+  const ins = cn().in || {};
+  if (S.early) return false;
+  return list.length > 0 && list.every((p) => E.locked(S, ins, p));
+}
+function hasNewSab() {
+  const sab = cn().sab || {};
+  return Object.keys(sab).some((k) => sab[k] && sab[k].q === S.id && !(S.su && S.su[k]));
+}
+
+function rememberUsed() {
+  if (!S || !S.used) return;
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent().concat(S.used).filter((v, i, a) => a.indexOf(v) === i).slice(-120))); } catch (e) {}
+}
+
+/* ---------- actions ---------- */
+
+async function startGame() {
+  try { await set(ref(db, path() + "/close/g/start"), serverTimestamp()); } catch (e) { setError("Couldn't start. Try again."); return; }
+  tick();
+}
+async function setCfg(patch) {
+  const c = cfg();
+  const next = Object.assign({ pack: c.pack, rounds: c.rounds, tw: c.tw }, patch);
+  if (EMULATOR && param("fast") === "1") next.fast = true;
+  try { await set(ref(db, path() + "/close/cfg"), next); } catch (e) { setError("Only the host or the TV can change settings."); }
+}
+async function lockIn(entry) {
+  if (!S || sending) return;
+  sending = true;
+  render();
+  buzz([20, 30, 50]);
+  try {
+    await set(ref(db, path() + "/close/in/" + uid), Object.assign({ q: S.id }, entry));
+    await tick();
+  } catch (e) {
+    setError("That didn't go through. Try again.");
+  }
+  sending = false;
+  render();
+}
+async function sendSab(to, dir) {
+  if (!S) return;
+  sheet = "";
+  try {
+    await set(ref(db, path() + "/close/sab/" + uid), { q: S.id, to, dir });
+    buzz(30);
+    await tick();
+  } catch (e) { setError("Couldn't send the card."); }
+  render();
+}
+async function resetLobby() {
+  if (!isHost()) return;
+  await update(ref(db, path() + "/close"), { "g/stage": "lobby", "g/s": null, "g/start": null, in: null, sab: null }).catch(() => {});
+}
+
+/* ---------- render ---------- */
+
+function resetDrafts() {
+  if (!S || draftFor === S.id) return;
+  draftFor = S.id;
+  draft = "";
+  slots = ["", "", ""];
+  slot = 0;
+  if (S.ph === "tell" && promptAt < 0) promptAt = Math.floor(Math.random() * PROMPTS.length);
+}
+function myInput() { return S ? E.inputOf(S, cn().in || {}, uid) : null; }
+function role() { return S ? E.role(S, uid) : ""; }
+function myScore() { return S ? (S.sc || {})[uid] || 0 : 0; }
+function needCount() {
+  const list = E.eligible(S, joinOrder());
+  const ins = cn().in || {};
+  return [list.filter((p) => E.locked(S, ins, p)).length, list.length];
+}
+
+function hudHtml(stage) {
+  const chips = [];
+  if (stage === "lobby") {
+    chips.push(`<span class="ce-chip">Room <b class="ce-code">${esc(code)}</b></span>`);
+  } else if (stage === "play" && S) {
+    chips.push(`<span class="ce-chip">${S.rt === "show" ? "Final" : "R" + S.r + "/" + S.n}</span>`);
+    if ((S.ph === "guess" || S.ph === "tell") && S.dl) {
+      const left = Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
+      chips.push(`<span class="ce-chip${left <= 5 ? " is-low" : ""}" id="hud-timer">\u23f1 <b>${left}</b></span>`);
+    }
+    chips.push(`<span class="ce-chip is-me"><i style="background:${avOf(uid)}"></i><b>${E.fmt(myScore())}</b></span>`);
+    if (S.tw && !(S.su && S.su[uid]) && S.rt !== "show") chips.push('<span class="ce-chip" title="Fake-tip card">\ud83c\udccf 1</span>');
+  } else if (stage === "over") {
+    chips.push(`<span class="ce-chip">Final <b>${E.fmt(myScore())}</b></span>`);
+  }
+  return chips.join("");
+}
+
+function padHtml() {
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "del"];
+  return '<div class="ce-pad">' + keys.map((k) =>
+    `<button type="button" class="ce-key${k === "del" || k === "000" ? " is-fn" : ""}" data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? "\u232b" : k}</button>`).join("") + "</div>";
+}
+/* Years print without commas. */
+const yr = () => !!(S && S.q && (S.q.y || (S.ph === "tell" && E.isYear(PROMPTS[promptAt]))));
+const nf = (n) => E.fmt(n, yr());
+function shown(v) { return v === "" ? "" : nf(Number(v)); }
+function tipHtml() {
+  const t = S.tips && S.tips[uid];
+  return t ? `<div class="ce-tip" id="ce-tip"><i>Insider tip</i><span>${esc(t.t)}</span></div>` : "";
+}
+function cardHtml() {
+  if (!S.tw || (S.su && S.su[uid]) || (S.rt !== "guess" && S.rt !== "range")) return "";
+  const others = E.eligible(S, joinOrder()).filter((p) => p !== uid);
+  if (!others.length) return "";
+  return '<button type="button" class="ce-card-btn" id="open-card">\ud83c\udccf Play your fake-tip card</button>';
+}
+function lockedHtml(label, value) {
+  const [n, of] = needCount();
+  return `<div class="ce-locked"><span>Locked in \ud83d\udd12</span><b>${esc(value)}</b><span style="color:var(--ink-dim)">${label || ""}</span></div>
+    <p class="ce-wait">${n} of ${of} locked<small>Eyes on the TV</small></p>`;
+}
+
+function renderPlay() {
+  resetDrafts();
+  const r = role();
+  const mine = myInput();
+  const q = S.q || {};
+  if (S.ph === "intro") {
+    const name = S.pk === "family" && S.rt === "guess" ? "Your Family" : E.NAMES[S.rt];
+    let line = S.rt === "show" ? (S.fin && S.fin.indexOf(uid) !== -1 ? "You're in the Showcase!" : "Back a finalist for points.") : "Get ready\u2026";
+    return `<div class="ce-intro"><b>${esc(name)}</b><span>${esc(line)}</span></div>`;
+  }
+  if (S.ph === "tell") {
+    if (r !== "tell") return `<p class="ce-wait">${esc(nameOf(q.teller))} is picking a number about themselves\u2026<small>Get ready to guess</small></p>`;
+    if (mine) return lockedHtml("Your secret number", nf(mine.tell));
+    return `<p class="ce-big">Your turn to answer</p><p class="ce-q is-tell" id="ce-prompt">${esc(PROMPTS[promptAt])}</p>
+      <button type="button" class="btn btn-ghost" id="shuffle" style="width:100%;min-height:40px;margin-bottom:8px">Another question</button>
+      <div class="ce-display${draft ? "" : " is-empty"}" id="ce-display"><small>True number</small>${draft ? shown(draft) : "0"}</div>
+      ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${draft === "" || sending ? "disabled" : ""}>Lock it in</button>`;
+  }
+  if (S.ph === "guess") {
+    const qline = q.fam ? `${esc(nameOf(q.teller))}: \u201c${esc(q.text)}\u201d` : esc(q.text || "");
+    if (r === "teller") return `<p class="ce-wait">Everyone's guessing your number: <b>${nf(q.a)}</b><small>You score for every guess that goes over</small></p>`;
+    if (r === "guess") {
+      if (mine) return lockedHtml(q.u || "", nf(mine.v));
+      return `<p class="ce-q">${qline}</p>${tipHtml()}
+        <div class="ce-display${draft ? "" : " is-empty"}" id="ce-display"><small>${esc(q.u || "Your guess")}</small>${draft ? shown(draft) : "0"}</div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${draft === "" || sending ? "disabled" : ""}>Lock in</button>${cardHtml()}`;
+    }
+    if (r === "range") {
+      if (mine) return lockedHtml("Your range", nf(mine.lo) + " \u2013 " + nf(mine.hi));
+      const ready = slots[0] !== "" && slots[1] !== "";
+      return `<p class="ce-q">${qline}</p>${tipHtml()}
+        <div class="ce-slots">${["Low", "High"].map((lbl, i) => `<button type="button" class="ce-slot${slot === i ? " is-on" : ""}${slots[i] === "" ? " is-empty" : ""}" data-slot="${i}"><small>${lbl}</small>${slots[i] === "" ? "\u2013" : shown(slots[i])}</button>`).join("")}</div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${!ready || sending ? "disabled" : ""}>Lock range</button>${cardHtml()}`;
+    }
+    if (r === "hilo") {
+      if (mine) return lockedHtml("", mine.hl === "hi" ? "Higher \u25b2" : "Lower \u25bc");
+      const streak = (S.st || {})[uid] || 0;
+      return `<p class="ce-q">${esc(q.text)}</p><p class="ce-dec">Higher or lower than<b>${E.fmt(q.dec)}</b></p>
+        <div class="ce-hl"><button type="button" class="btn btn-gold" id="hl-hi">Higher \u25b2</button><button type="button" class="btn btn-ghost" id="hl-lo">Lower \u25bc</button></div>
+        ${streak ? `<p class="ce-wait"><small>Streak x${streak}. Next right pick is worth ${E.PTS.hilo * (streak + 1)}</small></p>` : ""}`;
+    }
+    if (r === "final") {
+      if (mine) return lockedHtml("Your Showcase total", E.fmt(mine.vals[0] + mine.vals[1] + mine.vals[2]));
+      const ready = slots.every((v) => v !== "");
+      const part = q.parts[slot];
+      return `<p class="ce-big">The Showcase \u00b7 part ${slot + 1} of 3</p><p class="ce-q">${esc(part.q)}</p>
+        <div class="ce-slots">${[0, 1, 2].map((i) => `<button type="button" class="ce-slot${slot === i ? " is-on" : ""}${slots[i] === "" ? " is-empty" : ""}" data-slot="${i}"><small>Part ${i + 1}</small>${slots[i] === "" ? "\u2013" : shown(slots[i])}</button>`).join("")}</div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${!ready || sending ? "disabled" : ""}>${ready ? "Lock total " + E.fmt(slots.reduce((a, v) => a + Number(v), 0)) : "Fill all 3"}</button>`;
+    }
+    if (r === "pred") {
+      if (mine) return lockedHtml("You're backing", nameOf(mine.pick));
+      return `<p class="ce-big">The Showcase</p><p class="ce-wait">Who wins it?<small>Right pick: +${E.PTS.pred}</small></p>
+        <div class="ce-hl">${(S.fin || []).map((p) => `<button type="button" class="btn btn-gold" data-pick="${esc(p)}"><span class="ce-dot" style="background:${avOf(p)}"></span> ${esc(nameOf(p))}</button>`).join("")}</div>`;
+    }
+  }
+  if (S.ph === "reveal") return revealHtml();
+  return "";
+}
+
+function revealHtml() {
+  const res = S.res || {};
+  if (res.kind === "skip") return `<p class="ce-wait">${esc(nameOf(res.p))} ran out of time.<small>Next round coming up</small></p>`;
+  const row = (res.rows || []).find((x) => x.p === uid);
+  const pred = (res.preds || []).find((x) => x.p === uid);
+  let pts = (row && row.pts) || 0;
+  if (pred) pts += pred.pts;
+  if (res.teller && res.teller.p === uid) pts += res.teller.pts;
+  let line = "";
+  const unit = S.q && S.q.u;
+  if (res.kind === "guess" && row) line = row.exact ? "Dead on!" : row.over ? (row.win ? "Everyone went over. You were closest." : "Over by " + E.fmt(row.v - res.a)) : row.win ? "Closest without going over!" : "Under by " + E.fmt(res.a - row.v);
+  else if (res.kind === "range" && row) line = row.pin ? "Pinpoint!" : row.best ? "Tightest range!" : row.hit ? "Caught it." : "Missed it.";
+  else if (res.kind === "hilo" && row) line = row.ok ? "Right!" + (row.streak > 1 ? " Streak x" + row.streak : "") : row.hl ? "Wrong way." : "No pick.";
+  else if (res.kind === "show" && row) line = row.perfect ? "PERFECT SHOWCASE!" : row.win ? "You won the Showcase!" : row.over ? "Went over by " + E.fmt(row.tot - res.total) : "So close.";
+  else if (pred) line = pred.ok ? "You backed the winner!" : "Wrong finalist.";
+  else if (res.teller && res.teller.p === uid) line = "You stumped " + res.teller.n + "!";
+  else line = "No answer this time.";
+  const fooled = (res.sb || []).find((x) => x.to === uid);
+  const answer = res.kind === "show" ? "Total " + E.fmt(res.total) : "Answer " + E.withUnit(res.a, unit, yr());
+  return `<div class="ce-res${pts > 0 ? " is-win" : ""}"><span class="ce-pts">${pts > 0 ? "+" + E.fmt(pts) : "0"}</span><p>${esc(line)}</p><p>${esc(answer)}</p></div>
+    ${fooled ? `<p class="ce-wait"><small>That tip was fake! ${esc(nameOf(fooled.by))} got you.</small></p>` : ""}`;
+}
+
+function renderLobby() {
+  const order = joinOrder();
+  const c = cfg();
+  const people = order.map((p) => `<li><i style="background:${avOf(p)}"></i>${esc(nameOf(p))}${p === uid ? " (you)" : ""}${room.hostId === p ? " \u00b7 host" : ""}</li>`).join("");
+  const line = `${esc(PK.names[c.pack])} \u00b7 ${c.rounds} rounds \u00b7 Twists ${c.tw ? "on" : "off"}`;
+  const can = isHost() || !room.hostId;
+  return `<p class="ce-big">Room code</p><p class="ce-room">${esc(code)}</p>
+    <ul class="ce-people">${people || "<li>Nobody yet</li>"}</ul>
+    <p class="ce-cfgline">${line}</p>
+    ${can ? `<button type="button" class="btn btn-gold ce-start" id="start" ${order.length < 2 ? "disabled" : ""}>Start</button>
+      <div class="ce-row"><button type="button" class="btn btn-ghost" id="gear">\u2699 Settings</button></div>
+      ${order.length < 2 ? '<p class="ce-wait"><small>Need 2 or more players</small></p>' : ""}`
+    : `<p class="ce-wait">You're in!<small>The host or the TV starts the game</small></p>`}`;
+}
+
+function renderOver() {
+  const win = E.winners(S);
+  const order = E.ranked(S);
+  return `<p class="ce-win">${esc(win.length > 1 ? win.map(nameOf).join(" & ") + " tie!" : nameOf(win[0]) + " wins!")}</p>
+    <ol class="ce-final">${order.map((p, i) => `<li class="${win.indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. ${esc(nameOf(p))}</span><b>${E.fmt((S.sc || {})[p] || 0)}</b></li>`).join("")}</ol>
+    ${isHost() ? '<button type="button" class="btn btn-gold ce-start" id="again">Play again</button><div class="ce-row"><button type="button" class="btn btn-ghost" id="lobby">Lobby</button><button type="button" class="btn btn-ghost" id="gear">\u2699 Settings</button></div>' : '<p class="ce-wait"><small>The host can start another game</small></p>'}`;
+}
+
+function sheetHtml() {
+  if (sheet === "gear") {
+    const c = cfg();
+    const packBtns = PK.order.map((p) => `<button type="button" data-cfg-pack="${p}" class="${c.pack === p ? "is-on" : ""}">${esc(PK.names[p])}</button>`).join("");
+    const rBtns = ROUND_OPTS.map((n) => `<button type="button" data-cfg-rounds="${n}" class="${c.rounds === n ? "is-on" : ""}">${n}</button>`).join("");
+    return `<div class="ce-sheet-in"><h2>Settings</h2><p>Defaults are good. Change only what you want.</p>
+      <p class="ce-label">Pack</p><div class="ce-opts">${packBtns}</div>
+      <p class="ce-label">Rounds</p><div class="ce-opts">${rBtns}</div>
+      <p class="ce-label">Twists</p><div class="ce-opts"><button type="button" data-cfg-tw="1" class="${c.tw ? "is-on" : ""}">On</button><button type="button" data-cfg-tw="0" class="${!c.tw ? "is-on" : ""}">Off</button></div>
+      <p>Twists add Range Bets, Higher or Lower, fake-tip cards and the Showcase finale.</p>
+      <button type="button" class="btn btn-gold" id="sheet-close" style="width:100%">Done</button></div>`;
+  }
+  if (sheet === "card" && S) {
+    const others = E.eligible(S, joinOrder()).filter((p) => p !== uid);
+    return `<div class="ce-sheet-in"><h2>\ud83c\udccf Fake-tip card</h2><p>Send someone a bad hint. It looks just like a real insider tip. One per game.</p>
+      ${others.map((p) => `<p class="ce-label"><span class="ce-dot" style="background:${avOf(p)}"></span> ${esc(nameOf(p))}</p>
+        <div class="ce-opts"><button type="button" data-sab="${esc(p)}" data-dir="hi">Push them high \u25b2</button><button type="button" data-sab="${esc(p)}" data-dir="lo">Push them low \u25bc</button></div>`).join("")}
+      <button type="button" class="btn btn-ghost" id="sheet-close" style="width:100%">Keep it for later</button></div>`;
+  }
+  return "";
+}
+
+let seenTip = "";
+let lastPhase = "";
+let qh = null;
+function paintQuick(stage) {
+  const slotEl = $("qh-slot");
+  const on = isHost() && stage === "lobby" && !room.tvId;
+  if (!slotEl || (!on && slotEl.hidden)) return;
+  if (!on) { slotEl.hidden = true; return; }
+  const go = (mod) => mod.paintTvSlot(slotEl, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId) });
+  if (qh) go(qh); else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
+}
+
+function render() {
+  show(els.connect, false);
+  if (!code || !room) return;
+  let stage = gn().stage || "lobby";
+  if ((stage === "play" || stage === "over") && !S) stage = "lobby";
+  paintQuick(stage);
+  if (S && stage === "play") {
+    const ph = S.id + ":" + S.ph;
+    if (ph !== lastPhase) {
+      lastPhase = ph;
+      if (S.ph === "guess" || (S.ph === "tell" && role() === "tell")) buzz([30, 40, 30]);
+      if (S.ph !== "tell") promptAt = -1;
+    }
+    const t = S.tips && S.tips[uid];
+    const tipKey = t ? S.id + ":" + t.t : "";
+    if (tipKey && tipKey !== seenTip) { seenTip = tipKey; buzz([15, 40, 15, 40, 15]); }
+    if (S.ph === "over") rememberUsed();
+  }
+  if (stage === "over") rememberUsed();
+  const html = stage === "lobby" ? renderLobby() : stage === "over" ? renderOver() : renderPlay();
+  if (html !== lastHtml) {
+    els.view.innerHTML = html;
+    lastHtml = html;
+    bindView();
+  }
+  const hud = hudHtml(stage);
+  if (els.hud.__h !== hud) { els.hud.innerHTML = hud; els.hud.__h = hud; }
+  const sh = sheetHtml();
+  if (els.sheet.__h !== sh) { els.sheet.innerHTML = sh; els.sheet.__h = sh; bindSheet(); }
+  show(els.sheet, !!sh);
+}
+
+function typeKey(k) {
+  const r = role();
+  const multi = r === "range" || r === "final";
+  let cur = multi ? slots[slot] : draft;
+  if (k === "del") cur = cur.slice(0, -1);
+  else if (cur.length < 12) cur = (cur === "0" ? "" : cur) + k;
+  if (cur.length > 12) cur = cur.slice(0, 12);
+  if (/^0+$/.test(cur) && cur.length > 1) cur = "0";
+  if (multi) slots[slot] = cur; else draft = cur;
+  buzz(8);
+  render();
+}
+
+function bindView() {
+  const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
+  on("start", () => startGame());
+  on("again", () => startGame());
+  on("lobby", () => resetLobby());
+  on("gear", () => { sheet = "gear"; render(); });
+  on("open-card", () => { sheet = "card"; render(); });
+  on("shuffle", () => { promptAt = (promptAt + 1 + Math.floor(Math.random() * (PROMPTS.length - 1))) % PROMPTS.length; render(); });
+  on("hl-hi", () => lockIn({ hl: "hi" }));
+  on("hl-lo", () => lockIn({ hl: "lo" }));
+  on("lock", () => {
+    const r = role();
+    if (r === "tell") lockIn({ tell: Number(draft), pi: promptAt });
+    else if (r === "guess") lockIn({ v: Number(draft) });
+    else if (r === "range") lockIn({ lo: Number(slots[0]), hi: Number(slots[1]) });
+    else if (r === "final") lockIn({ p1: Number(slots[0]), p2: Number(slots[1]), p3: Number(slots[2]) });
+  });
+  els.view.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => typeKey(b.getAttribute("data-k"))));
+  els.view.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => { slot = Number(b.getAttribute("data-slot")); render(); }));
+  els.view.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => lockIn({ pick: b.getAttribute("data-pick") })));
+}
+function bindSheet() {
+  const close = $("sheet-close");
+  if (close) close.addEventListener("click", () => { sheet = ""; render(); });
+  els.sheet.querySelectorAll("[data-cfg-pack]").forEach((b) => b.addEventListener("click", () => setCfg({ pack: b.getAttribute("data-cfg-pack") })));
+  els.sheet.querySelectorAll("[data-cfg-rounds]").forEach((b) => b.addEventListener("click", () => setCfg({ rounds: Number(b.getAttribute("data-cfg-rounds")) })));
+  els.sheet.querySelectorAll("[data-cfg-tw]").forEach((b) => b.addEventListener("click", () => setCfg({ tw: b.getAttribute("data-cfg-tw") === "1" })));
+  els.sheet.querySelectorAll("[data-sab]").forEach((b) => b.addEventListener("click", () => sendSab(b.getAttribute("data-sab"), b.getAttribute("data-dir"))));
+}
+els.sheet.addEventListener("click", (ev) => { if (ev.target === els.sheet) { sheet = ""; render(); } });
+
+/* Hardware keyboard digits work too (desktop testing, iPad keyboards). */
+document.addEventListener("keydown", (ev) => {
+  if (!S || !$("lock") || (ev.target && ev.target.tagName === "INPUT")) return;
+  if (/^[0-9]$/.test(ev.key)) { typeKey(ev.key); ev.preventDefault(); }
+  else if (ev.key === "Backspace") { typeKey("del"); ev.preventDefault(); }
+  else if (ev.key === "Enter") { const b = $("lock"); if (b && !b.disabled) b.click(); }
+});
+
+els["join-av"].addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-av]");
+  if (!btn) return;
+  avPref = parseInt(btn.getAttribute("data-av"), 10) || 0;
+  try { localStorage.setItem(AV_KEY, String(avPref)); } catch (e) {}
+  paintAvatars();
+});
+["join-code", "join-name"].forEach((id) => {
+  els[id].addEventListener("input", () => {
+    if (id === "join-code") { const next = normalizeCode(els[id].value); if (els[id].value !== next) els[id].value = next; }
+    els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
+  });
+});
+els["join-form"].addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!uid) { try { const user = await ensureUser(); if (user) uid = user.uid; } catch (e) {} }
+  const value = normalizeCode(els["join-code"].value);
+  const name = cleanName(els["join-name"].value);
+  if (value.length !== 4 || !name) return;
+  els["join-submit"].disabled = true;
+  try { const ok = await joinRoom(value, name, els["join-host"].checked); if (!ok) els["join-submit"].disabled = false; }
+  catch (e) { setError("Couldn't join that room. Try again."); els["join-submit"].disabled = false; }
+});
+
+async function quickHost() {
+  try {
+    const mod = qh || await import("../quickhost.js");
+    qh = mod;
+    if (!mod.wantsQuickHost()) return false;
+    show(els.gate, false);
+    show(els.connect, true);
+    const next = await mod.quickHostRoom(GAME);
+    uid = (await mod.settledUid()) || uid;
+    if (await joinRoom(next, mod.hostName(), true)) return true;
+  } catch (e) {
+    setError(e && e.message ? e.message : "Couldn't open a room. Try again.");
+  }
+  showGate("");
+  return false;
+}
+
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pump(); render(); } });
+setInterval(() => {
+  pump();
+  const t = $("hud-timer");
+  if (t && S && S.dl) {
+    const left = Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
+    const b = t.querySelector("b");
+    if (b && b.textContent !== String(left)) { b.textContent = String(left); t.classList.toggle("is-low", left <= 5); els.hud.__h = ""; }
+  }
+}, 500);
+
+function boot() {
+  show(els.connect, true);
+  let started = false;
+  onUser((user) => {
+    if (!user || !user.uid || started) return;
+    started = true;
+    uid = user.uid;
+    const qCode = normalizeCode(param("room") || param("code"));
+    const qName = cleanName(param("name"));
+    if (qName && !els["join-name"].value) els["join-name"].value = qName;
+    showGate(qCode);
+    const saved = savedPlayer();
+    const name = qName || cleanName(saved && saved.code === qCode ? saved.name : "");
+    if (qCode.length === 4 && name) joinRoom(qCode, name, param("host") === "1");
+    else if (qCode.length !== 4) quickHost();
+  });
+  ensureUser().catch(() => {
+    show(els.connect, false);
+    setError("Couldn't connect. Check your internet.");
+    showGate(normalizeCode(param("room")));
+  });
+}
+boot();
