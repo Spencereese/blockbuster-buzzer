@@ -195,6 +195,9 @@
               "g": {
                 ".validate": "newData.isBoolean()"
               },
+              "ps": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
               "$other": {
                 ".validate": false
               }
@@ -481,6 +484,24 @@
                 "$other": {
                   ".validate": false
                 }
+              }
+            },
+            "undo": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.hasChildren(['k', 'ok', 'pre'])",
+              "k": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 100000000"
+              },
+              "ok": {
+                ".validate": "newData.isBoolean()"
+              },
+              "pre": {
+                ".validate": "newData.isString() && newData.val().length <= 20000"
+              },
+              "p": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "$other": {
+                ".validate": false
               }
             },
             "$other": {

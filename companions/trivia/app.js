@@ -1929,43 +1929,103 @@ async function applyPick(cat) {
   await puApply(patch);
 }
 
-async function applyVerdict(ok, pick) {
-  const t = trivia();
-  const P = puState();
+/* The board result of a card, worked out from a given trivia state. Both
+   outcomes write the same keys (best, the HQ wedge and score), so a flip
+   can restore the state from before the card exactly. */
+function verdictCore(t, ok, pick) {
+  const P = t.pursuit || {};
   const turn = t.turn;
-  const deck = readDeck();
-  const answer = (deck && deck.current && deck.current.a) || t.answer || "";
-  const sp = puBoard().spaces[P.sp];
-  const have = haveOf(turn);
+  const sp = PB.build(P.len).spaces[P.sp];
+  const have = (t.wedges || {})[turn] || {};
   const last = { u: turn, ok: !!ok };
   if (pick) last.p = pick;
-  const patch = Object.assign(puClear(), { "trivia/answer": answer ? cleanText(answer, 200) : null });
-  secretClear.then(() => remove(ref(db, "secret/" + code + "/pc"))).catch(() => {});
+  const patch = {};
   const streak = P.streak && P.streak.u === turn && typeof P.streak.n === "number" ? P.streak.n : 0;
   if (ok) {
     const n = Math.min(1000, streak + 1);
     patch["trivia/pursuit/streak"] = { u: turn, n: n };
-    if (!P.best || typeof P.best.n !== "number" || n > P.best.n) patch["trivia/pursuit/best"] = { u: turn, n: n };
+    patch["trivia/pursuit/best"] = !P.best || typeof P.best.n !== "number" || n > P.best.n ? { u: turn, n: n } : P.best;
   } else {
     patch["trivia/pursuit/streak"] = null;
+    patch["trivia/pursuit/best"] = P.best || null;
   }
   if (ok && P.fin) {
     last.win = true;
     patch["trivia/pursuit/last"] = last;
     if (/^team-/.test(turn)) patch["trivia/pursuit/wteam"] = turn;
     else patch["trivia/wwin"] = turn;
-    await endGame(patch);
-    return;
+    return { patch: patch, fin: true };
   }
-  if (ok && sp && sp.kind === "hq" && sp.cat === t.cat && have[sp.cat] !== true) {
-    patch["trivia/wedges/" + turn + "/" + sp.cat] = true;
-    puMembers(turn).forEach((pid) => { patch["players/" + pid + "/score"] = PB.countHave(have) + 1; });
-    last.w = sp.cat;
+  if (sp && sp.kind === "hq" && sp.cat === t.cat && have[sp.cat] !== true) {
+    const won = !!ok;
+    patch["trivia/wedges/" + turn + "/" + sp.cat] = won ? true : null;
+    puMembers(turn).forEach((pid) => { patch["players/" + pid + "/score"] = PB.countHave(have) + (won ? 1 : 0); });
+    if (won) last.w = sp.cat;
   }
   patch["trivia/stage"] = "proll";
   patch["trivia/turn"] = ok ? turn : nextUnit(turn);
   patch["trivia/pursuit/last"] = last;
+  return { patch: patch, fin: false };
+}
+
+async function applyVerdict(ok, pick) {
+  const t = trivia();
+  const P = puState();
+  const deck = readDeck();
+  const answer = (deck && deck.current && deck.current.a) || t.answer || "";
+  secretClear.then(() => remove(ref(db, "secret/" + code + "/pc"))).catch(() => {});
+  const core = verdictCore(t, ok, pick);
+  const patch = Object.assign(puClear(), { "trivia/answer": answer ? cleanText(answer, 200) : null }, core.patch);
+  if (core.fin) {
+    await endGame(patch);
+    return;
+  }
+  /* Remember the state from before the card, so the host can flip it. */
+  if (!P.fin) {
+    const pre = {};
+    Object.keys(patch).forEach((k) => { const v = getPath(room, k); pre[k] = v === undefined ? null : v; });
+    const undo = { k: (typeof t.step === "number" ? t.step : 0) + 1, ok: !!ok, pre: JSON.stringify(pre) };
+    if (pick) undo.p = pick;
+    if (undo.pre.length <= 20000) patch["trivia/pursuit/undo"] = undo;
+  }
   await puApply(patch);
+}
+
+/* Flip the last Pursuit card (right <-> wrong): put the room back as it was
+   before the card, then apply the other result, in one atomic write. The
+   token stays where it landed; the move came before the card. */
+function puFlipOk(t) {
+  const P = t.pursuit || {};
+  const U = P.undo;
+  return role === "host" && !!U && U.k === t.step && t.stage === "proll" && !t.paused && !(P.roll && P.roll.k === t.step) && !puRolling;
+}
+async function puFlip(quiet) {
+  let now = null;
+  const done = await atomicRoom((rm) => {
+    const t = rm.trivia || {};
+    const P = t.pursuit || {};
+    const U = P.undo;
+    if (!U || U.k !== t.step || t.stage !== "proll" || (P.roll && P.roll.k === t.step)) return null;
+    const pre = JSON.parse(U.pre);
+    const before = JSON.parse(JSON.stringify(rm));
+    Object.keys(pre).forEach((k) => setPath(before, k, pre[k]));
+    const core = verdictCore(before.trivia || {}, !U.ok, U.p || "");
+    if (core.fin) return null;
+    const patch = Object.assign({}, pre, puClear(), { "trivia/answer": t.answer || null }, core.patch);
+    const undo = { k: (typeof t.step === "number" ? t.step : 0) + 1, ok: !U.ok, pre: U.pre };
+    if (U.p) undo.p = U.p;
+    patch["trivia/pursuit/undo"] = undo;
+    now = { ok: !U.ok, u: U && core.patch["trivia/pursuit/last"] ? core.patch["trivia/pursuit/last"].u : "" };
+    return patch;
+  });
+  if (!done || !now) return;
+  if (!quiet) undoToast(nameOf(now.u) + ": marked " + (now.ok ? "Right" : "Wrong"), () => puFlip(true));
+}
+function puFlipHtml(t) {
+  if (!puFlipOk(t)) return "";
+  const U = t.pursuit.undo;
+  const who = nameOf(t.pursuit.last && t.pursuit.last.u);
+  return '<p class="t-pu-flip"><span>' + esc(who + ": marked " + (U.ok ? "Right" : "Wrong")) + '</span><button type="button" class="btn t-pu-flip-btn" data-pu="flip">Change to ' + (U.ok ? "Wrong" : "Right") + "</button></p>";
 }
 
 /* The players behind a unit (a team's members, or the player). */
@@ -2133,7 +2193,7 @@ function puPanelHtml(t, stage) {
   if (stage === "proll") {
     const last = puLastLine(t);
     const pending = P.roll && P.roll.k === t.step ? P.roll.v : null;
-    html = kick("Pursuit · " + (mineTurn ? (teamUp ? "Your team's turn" : "Your turn") : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "");
+    html = kick("Pursuit · " + (mineTurn ? (teamUp ? "Your team's turn" : "Your turn") : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "") + puFlipHtml(t);
     if (mineTurn) {
       const face = puRolling ? puRolling.face : pending;
       html += title(PB.hasAll(have) ? "Head for the hub" : "Your roll") +
@@ -2225,6 +2285,10 @@ function onPuClick(event) {
   const btn = event.target.closest("[data-pu]");
   if (!btn || btn.disabled) return;
   const act = btn.getAttribute("data-pu");
+  if (act === "flip") {
+    if (role === "host") puFlip(false);
+    return;
+  }
   const t = trivia();
   if (act === "roll") puRoll();
   else if (act === "dest" && t.stage === "pmove" && isMyTurn(t)) puIntent("dest", { i: Number(btn.getAttribute("data-i")) });
@@ -2555,10 +2619,11 @@ async function revealPhone() {
     rows.forEach((row) => {
       const mine = answers[row.pid];
       const g = graded[row.pid];
-      const streak = g.ok ? Math.min(1000, (deck.streaks[row.pid] || 0) + 1) : 0;
+      const before = Math.min(1000, deck.streaks[row.pid] || 0);
+      const streak = g.ok ? Math.min(1000, before + 1) : 0;
       deck.streaks[row.pid] = streak;
       let pts = 0;
-      const out = { ok: g.ok, pts: 0, s: streak };
+      const out = { ok: g.ok, pts: 0, s: streak, ps: before };
       if (t.final) {
         const bet = wagers[row.pid] && typeof wagers[row.pid].w === "number" ? Math.max(0, Math.min(wagers[row.pid].w, row.score)) : 0;
         pts = g.ok ? bet : -bet;
@@ -2609,25 +2674,97 @@ async function revealPhone() {
   }
 }
 
+/* One atomic change built from fresh room data. The patch and the next
+   trivia/step go out in a single multi-path update; the rules only accept
+   step = old + 1, so if anything moved in between the whole write is
+   rejected and rebuilt from the new data. Returns the patch, or null. */
+async function atomicRoom(build) {
+  for (let i = 0; i < 4; i += 1) {
+    const rm = await get(ref(db, roomPath())).then((snap) => snap.val()).catch(() => null);
+    if (!rm || !rm.trivia) return null;
+    const patch = build(rm);
+    if (!patch) return null;
+    patch["trivia/step"] = (typeof rm.trivia.step === "number" ? rm.trivia.step : 0) + 1;
+    try {
+      await update(ref(db, roomPath()), patch);
+      return patch;
+    } catch (e) {
+      /* Stale step: go round again with fresh data. */
+    }
+  }
+  setError("Couldn't change that call. Try again.");
+  return null;
+}
+function getPath(obj, path) {
+  return path.split("/").reduce((o, k) => (o && typeof o === "object" && k in o ? o[k] : null), obj);
+}
+function setPath(obj, path, value) {
+  const keys = path.split("/");
+  let o = obj;
+  for (let i = 0; i < keys.length - 1; i += 1) {
+    if (!o[keys[i]] || typeof o[keys[i]] !== "object") o[keys[i]] = {};
+    o = o[keys[i]];
+  }
+  if (value === null || value === undefined) delete o[keys[keys.length - 1]];
+  else o[keys[keys.length - 1]] = value;
+}
+
+/* "Marked Wrong · Undo" for five seconds. */
+let undoTimer = 0;
+function undoToast(text, fn) {
+  let box = document.getElementById("undo-toast");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "undo-toast";
+    box.className = "t-undo-toast";
+    box.setAttribute("role", "status");
+    document.body.appendChild(box);
+  }
+  box.innerHTML = '<span class="t-undo-text">' + esc(text) + '</span><button type="button" class="t-undo-btn">Undo</button>';
+  box.hidden = false;
+  box.querySelector("button").onclick = () => {
+    box.hidden = true;
+    clearTimeout(undoTimer);
+    fn();
+  };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { box.hidden = true; }, 5000);
+}
+
 /* Host override: flip a right/wrong call after the reveal (typed answers
    can be close calls). A flipped-right answer scores the base points. */
-async function flipResult(pid) {
-  const t = trivia();
-  const r = t.results && t.results[pid];
-  const player = room.players && room.players[pid];
-  if (t.stage !== "reveal" || !r || !player || t.mode === "wedges") return;
-  const ok = !r.ok;
-  const pts = t.final ? (ok ? (r.w || 0) : -(r.w || 0)) : (ok ? basePts(t.d) * (t.x2 ? 2 : 1) : 0);
-  const next = Object.assign({}, r, { ok: ok, pts: pts });
-  const score = typeof player.score === "number" ? player.score : 0;
-  const patch = {
-    ["trivia/results/" + pid]: next,
-    ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
-  };
-  const n = typeof t.n === "number" ? t.n : 0;
-  if (ok) addWedge(patch, pid, t.cat, n);
-  else dropWedge(patch, pid, t.cat, n);
-  await hostUpdate(patch);
+async function flipResult(pid, quiet) {
+  let flipped = null;
+  const done = await atomicRoom((rm) => {
+    const t = rm.trivia || {};
+    const r = t.results && t.results[pid];
+    const player = rm.players && rm.players[pid];
+    if (t.stage !== "reveal" || !r || !player || t.mode === "wedges") return null;
+    const ok = !r.ok;
+    const pts = t.final ? (ok ? (r.w || 0) : -(r.w || 0)) : (ok ? basePts(t.d) * (t.x2 ? 2 : 1) : 0);
+    const next = Object.assign({}, r, { ok: ok, pts: pts });
+    if (!t.final) next.s = ok ? Math.min(1000, (typeof r.ps === "number" ? r.ps : 0) + 1) : 0;
+    const score = typeof player.score === "number" ? player.score : 0;
+    const patch = {
+      ["trivia/results/" + pid]: next,
+      ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
+    };
+    const n = typeof t.n === "number" ? t.n : 0;
+    if (ok) addWedge(patch, pid, t.cat, n);
+    else dropWedge(patch, pid, t.cat, n);
+    /* Hold the reveal a moment so Undo is still possible. */
+    if (typeof t.due === "number") patch["trivia/due"] = Math.max(t.due, Math.round(serverNow() + 6000));
+    flipped = { ok: ok, s: next.s, final: !!t.final, name: player.name };
+    return patch;
+  });
+  if (!done || !flipped) return;
+  const deck = readDeck();
+  if (deck && !flipped.final && typeof flipped.s === "number") {
+    deck.streaks = deck.streaks || {};
+    deck.streaks[pid] = flipped.s;
+    saveDeck(deck);
+  }
+  if (!quiet) undoToast(showName(flipped.name) + ": marked " + (flipped.ok ? "Right" : "Wrong"), () => flipResult(pid, true));
 }
 
 /* ---------- Answer on phone: players ---------- */
