@@ -107,7 +107,7 @@
   /* ---------- rendering ---------- */
   var els = {};
   var current = games.length ? games[0].id : "";
-  var lastTile = null;
+  var lastKey = "";
 
   function tile(g, zone, small) {
     var cls = "pk-f pk-tile" + (small ? " pk-sm" : "") + (isFav(g.id) ? " is-fav" : "") + (fits(g) ? "" : " is-off");
@@ -204,10 +204,15 @@
       if (first) first.focus();
       return;
     }
-    if (cur === els.fav && dir === "left" && lastTile && lastTile.offsetWidth) { lastTile.focus(); return; }
+    if (cur === els.fav && dir === "left" && lastKey) {
+      var back = document.querySelector('[data-key="' + lastKey + '"]');
+      if (back && back.offsetWidth) { back.focus(); return; }
+    }
     var c = center(cur), best = null, bestScore = 1e9;
+    var rowH = cur.getBoundingClientRect().height;
+    var sideways = dir === "left" || dir === "right";
     for (var i = 0; i < list.length; i++) {
-      if (list[i] === cur) continue;
+      if (list[i] === cur || list[i] === els.fav) continue;
       var p = center(list[i]);
       var dx = p.x - c.x, dy = p.y - c.y, main, off;
       if (dir === "left") { main = -dx; off = Math.abs(dy); }
@@ -215,10 +220,12 @@
       else if (dir === "up") { main = -dy; off = Math.abs(dx); }
       else { main = dy; off = Math.abs(dx); }
       if (main < 4) continue;
+      if (sideways && off > rowH * 0.6) continue;
       var score = main + off * 3;
       if (score < bestScore) { bestScore = score; best = list[i]; }
     }
     if (best) best.focus();
+    else if (dir === "right" && cur !== els.fav) els.fav.focus();
   }
   function ensureVisible(el) {
     var box = els.left;
@@ -234,7 +241,7 @@
     var el = ev.target;
     if (!el || !el.getAttribute) return;
     var id = el.getAttribute("data-id");
-    if (id) { lastTile = el; updatePane(id); }
+    if (id) { lastKey = el.getAttribute("data-key"); updatePane(id); }
     if (el !== els.fav) ensureVisible(el);
   });
 

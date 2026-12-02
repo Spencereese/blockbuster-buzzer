@@ -10,7 +10,7 @@ body.pk {
 }
 .pk * { box-sizing: border-box; }
 .pk [hidden] { display: none !important; }
-.pk button { font: inherit; color: inherit; border: 0; padding: 0; margin: 0; background: none; text-align: left; cursor: pointer; }
+button { font: inherit; color: inherit; border: 0; padding: 0; margin: 0; background: none; text-align: left; cursor: pointer; }
 .pk-safe { position: absolute; left: 3vw; right: 3vw; top: 2.4vw; bottom: 1.6vw; display: flex; flex-direction: column; }
 
 .pk-head { display: flex; align-items: baseline; justify-content: space-between; height: 3.4vw; flex: none; }
@@ -21,15 +21,15 @@ body.pk {
 .pk-left { flex: none; width: 66vw; position: relative; overflow: hidden; padding: 0.6vw 0.8vw 0.8vw 0.8vw; margin: -0.6vw 0 0 -0.8vw; }
 .pk-h { margin: 0 0 0.6vw; font-size: 1.15vw; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #b9b0c9; }
 
-.pk-shelves { display: flex; margin-bottom: 1vw; }
+.pk-shelves { display: flex; margin-bottom: 1.2vw; }
 .pk-shelf { width: 32vw; }
 
 .pk-tiles { display: flex; flex-wrap: wrap; }
 .pk-tile { display: block; width: 14.8vw; margin: 0 1.2vw 1.2vw 0; border-radius: 0.9vw; background: #261f36; position: relative;
   transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.15s ease; outline: none; }
-.pk-art { display: block; position: relative; height: 7.4vw; border-radius: 0.9vw 0.9vw 0 0; overflow: hidden; }
+.pk-art { display: block; position: relative; height: 8.4vw; border-radius: 0.9vw 0.9vw 0 0; overflow: hidden; }
 .pk-art:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.38)); }
-.pk-emo { position: absolute; left: 0; right: 0; top: 50%; margin-top: -2.7vw; text-align: center; font-size: 4.4vw; line-height: 5.4vw; z-index: 1;
+.pk-emo { position: absolute; left: 0; right: 0; top: 50%; margin-top: -3.1vw; text-align: center; font-size: 5vw; line-height: 6.2vw; z-index: 1;
   text-shadow: 0 0.25vw 0.6vw rgba(0,0,0,0.35); }
 .pk-heart { position: absolute; right: 0.7vw; top: 0.45vw; z-index: 2; font-size: 1.7vw; line-height: 1; color: rgba(255,255,255,0.55); text-shadow: 0 0 0.4vw rgba(0,0,0,0.55); }
 .pk-tile.is-fav .pk-heart { color: #ff6f91; }
@@ -37,21 +37,22 @@ body.pk {
 .pk-facts { display: block; padding: 0.15vw 0.8vw 0.7vw; font-size: 1.1vw; color: #c7bedb; white-space: nowrap; }
 
 .pk-sm { width: 9.7vw; margin-right: 0.8vw; margin-bottom: 0.2vw; }
-.pk-sm .pk-art { height: 5vw; }
-.pk-sm .pk-emo { font-size: 3vw; margin-top: -1.8vw; line-height: 3.6vw; }
+.pk-sm .pk-art { height: 5.6vw; }
+.pk-sm .pk-emo { font-size: 3.3vw; margin-top: -2vw; line-height: 4vw; }
 .pk-sm .pk-heart { font-size: 1.2vw; right: 0.5vw; top: 0.3vw; }
 .pk-sm .pk-name { font-size: 1.1vw; padding: 0.45vw 0.6vw 0.55vw; }
 .pk-sm .pk-facts { display: none; }
 
+.pk-grid { margin-bottom: -1.2vw; }
 .pk-tile.is-off { opacity: 0.38; }
 .pk-tile:focus, .pk-chip:focus, .pk-fav:focus { outline: none; }
 .pk-tile:focus { transform: scale(1.07); z-index: 3; box-shadow: 0 0 0 0.3vw #fff, 0 0 0 0.55vw #ffd54a, 0 1vw 2.4vw rgba(0,0,0,0.55); opacity: 1; }
 
-.pk-filters { display: flex; align-items: center; flex-wrap: nowrap; margin: 0 0 1vw; height: 3.6vw; padding-left: 0.3vw; }
+.pk-filters { display: flex; align-items: center; flex-wrap: nowrap; margin: 0 0 1.2vw; height: 3.6vw; padding-left: 0.3vw; }
 .pk-fl { font-size: 1.15vw; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #b9b0c9; margin-right: 0.8vw; }
 .pk-fl2 { margin-left: 2.2vw; }
 .pk-chips { display: flex; }
-.pk-chip { min-width: 3.3vw; height: 2.8vw; padding: 0 0.9vw; margin-right: 0.45vw; border-radius: 1.4vw; background: #2f2742; color: #e5def2; font-size: 1.3vw; font-weight: 700; text-align: center; line-height: 2.8vw; }
+.pk-chip { min-width: 3vw; height: 2.8vw; padding: 0 0.75vw; margin-right: 0.4vw; white-space: nowrap; border-radius: 1.4vw; background: #2f2742; color: #e5def2; font-size: 1.25vw; font-weight: 700; text-align: center; line-height: 2.8vw; }
 .pk-chip.is-on { background: #ffd54a; color: #241a05; }
 .pk-chip:focus { box-shadow: 0 0 0 0.25vw #fff, 0 0 0 0.45vw #ffd54a; transform: scale(1.08); position: relative; z-index: 3; }
 
