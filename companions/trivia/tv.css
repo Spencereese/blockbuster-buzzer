@@ -986,8 +986,8 @@ body.tv {
   pointer-events: none;
 }
 .tv-pu-fly.is-going {
-  -webkit-transition: left 0.95s ease-in-out, top 0.95s ease-in-out;
-  transition: left 0.95s ease-in-out, top 0.95s ease-in-out;
+  -webkit-transition: -webkit-transform 0.95s ease-in-out, opacity 0.95s ease-in;
+  transition: transform 0.95s ease-in-out, opacity 0.95s ease-in;
 }
 @-webkit-keyframes tv-pu-pop { 0% { -webkit-transform: scale(1); } 40% { -webkit-transform: scale(1.45); } 100% { -webkit-transform: scale(1); } }
 @keyframes tv-pu-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
@@ -1162,3 +1162,77 @@ body.tv {
 .via-firetv #tv-full { display: none; }
 
 .tv-link:empty { display: none; }
+
+/* ---------- Lock in and reveal (v2.34) ---------- */
+.tv-ghost { margin-left: 0.3rem; }
+.tv-lock-tag { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 0.8rem; background: rgba(255, 255, 255, 0.12); font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
+.tv-pu-choices { list-style: none; margin: 0; padding: 0 1.3rem 0.8rem; }
+.tv-pu-choice { margin: 0 0 0.45rem; padding: 0.45rem 0.8rem; border-radius: 0.7rem; background: rgba(255, 255, 255, 0.08); font-size: 1.5rem; font-weight: 700; color: #ffffff; }
+.tv-pu-choice b { display: inline-block; min-width: 1.6rem; color: #ffd43b; }
+.tv-pu-time { margin: 0 1.3rem 0.9rem; font-size: 2rem; font-weight: 800; color: #f7f2ea; }
+.tv-pu-time.is-urgent { color: #ff6b6b; }
+
+/* Pursuit board upgrade: transform and opacity animations only. */
+.pu-token { -webkit-transition: -webkit-transform 0.2s ease-out; transition: transform 0.2s ease-out; }
+.pu-token.is-new { -webkit-transition: none; transition: none; }
+.pu-tk.is-hop { -webkit-animation: pu-hop 0.23s ease-out; animation: pu-hop 0.23s ease-out; }
+.pu-token.is-turn .pu-turn-ring { -webkit-animation: pu-pulse 0.8s ease-in-out infinite alternate; animation: pu-pulse 0.8s ease-in-out infinite alternate; }
+@-webkit-keyframes pu-hop { 0% { -webkit-transform: scale(1); } 45% { -webkit-transform: translateY(-14px) scale(1.18); } 100% { -webkit-transform: scale(1); } }
+@keyframes pu-hop { 0% { transform: scale(1); } 45% { transform: translateY(-14px) scale(1.18); } 100% { transform: scale(1); } }
+.tv-pu-side { -webkit-perspective: 1200px; perspective: 1200px; }
+.tv-pu-card { -webkit-transform-origin: 50% 0; transform-origin: 50% 0; box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.45); }
+.tv-pu-card.is-flip { -webkit-animation: tv-pu-flip 0.55s ease-out; animation: tv-pu-flip 0.55s ease-out; }
+@-webkit-keyframes tv-pu-flip { from { opacity: 0; -webkit-transform: rotateX(-75deg); } to { opacity: 1; -webkit-transform: rotateX(0); } }
+@keyframes tv-pu-flip { from { opacity: 0; transform: rotateX(-75deg); } to { opacity: 1; transform: rotateX(0); } }
+.tv-pu-card.is-right { border-color: #51cf66; }
+.tv-pu-card.is-wrong { border-color: #ff6b6b; }
+.tv-pu-card.is-right .tv-pu-a, .tv-pu-card.is-wrong .tv-pu-a { -webkit-animation: tv-pu-reveal 0.6s ease-out; animation: tv-pu-reveal 0.6s ease-out; }
+.tv-pu-card.is-wrong .tv-pu-a { color: #ffffff; }
+@-webkit-keyframes tv-pu-reveal { 0% { opacity: 0; -webkit-transform: scale(0.7); } 60% { opacity: 1; -webkit-transform: scale(1.08); } 100% { -webkit-transform: scale(1); } }
+@keyframes tv-pu-reveal { 0% { opacity: 0; transform: scale(0.7); } 60% { opacity: 1; transform: scale(1.08); } 100% { transform: scale(1); } }
+.tv-pu-a { -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
+.tv-pu-die.is-roll { -webkit-animation: tv-pu-roll 0.6s ease-out; animation: tv-pu-roll 0.6s ease-out; }
+@-webkit-keyframes tv-pu-roll { 0% { opacity: 0; -webkit-transform: rotate(-200deg) scale(0.4); } 70% { opacity: 1; -webkit-transform: rotate(15deg) scale(1.12); } 100% { -webkit-transform: rotate(0) scale(1); } }
+@keyframes tv-pu-roll { 0% { opacity: 0; transform: rotate(-200deg) scale(0.4); } 70% { opacity: 1; transform: rotate(15deg) scale(1.12); } 100% { transform: rotate(0) scale(1); } }
+.tv-pu-streak.is-flash, .tv-lock-tag.is-streak { -webkit-animation: tv-flash 0.5s ease-in-out 3 alternate; animation: tv-flash 0.5s ease-in-out 3 alternate; }
+@-webkit-keyframes tv-flash { from { opacity: 1; -webkit-transform: scale(1); } to { opacity: 0.55; -webkit-transform: scale(1.15); } }
+@keyframes tv-flash { from { opacity: 1; transform: scale(1); } to { opacity: 0.55; transform: scale(1.15); } }
+.tv-lock-tag.is-streak { display: inline-block; }
+
+/* Pursuit: whose turn, and the answer clock. Transform/opacity only. */
+.tv-pu-turn {
+  position: relative; display: inline-block; margin: 0.7rem 0 0; padding: 0.45rem 1.6rem 0.45rem 0.5rem; border-radius: 999px;
+  color: #120f19; font-size: 2.6rem; font-weight: 800; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.tv-pu-turn[hidden] { display: none; }
+.tv-pu-turn::after {
+  content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 999px;
+  box-shadow: 0 0 0 4px #ffffff, 0 0 2.2rem rgba(255, 255, 255, 0.7);
+  -webkit-animation: tv-pu-glow 1.1s ease-in-out infinite alternate; animation: tv-pu-glow 1.1s ease-in-out infinite alternate;
+}
+.tv-pu-turn-tk {
+  display: inline-block; width: 3rem; height: 3rem; margin-right: 0.8rem; border-radius: 50%; background: #ffffff; color: #120f19;
+  font-size: 1.7rem; line-height: 3rem; text-align: center; vertical-align: middle;
+}
+.tv-pu-turn-name { vertical-align: middle; }
+.tv-pu-turn.is-new { -webkit-animation: tv-pu-turn-in 0.5s ease-out; animation: tv-pu-turn-in 0.5s ease-out; }
+@-webkit-keyframes tv-pu-glow { from { opacity: 0.25; } to { opacity: 1; } }
+@keyframes tv-pu-glow { from { opacity: 0.25; } to { opacity: 1; } }
+@-webkit-keyframes tv-pu-turn-in { from { opacity: 0; -webkit-transform: translateX(-3rem) scale(0.9); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes tv-pu-turn-in { from { opacity: 0; transform: translateX(-3rem) scale(0.9); } to { opacity: 1; transform: none; } }
+.tv-pu-title { font-size: 2.3rem; margin-top: 0.7rem; }
+.pu-halo { opacity: 0; }
+.pu-token.is-turn .pu-halo { -webkit-animation: pu-halo 1s ease-in-out infinite alternate; animation: pu-halo 1s ease-in-out infinite alternate; }
+@-webkit-keyframes pu-halo { from { opacity: 0.15; -webkit-transform: scale(0.8); } to { opacity: 0.65; -webkit-transform: scale(1.15); } }
+@keyframes pu-halo { from { opacity: 0.15; transform: scale(0.8); } to { opacity: 0.65; transform: scale(1.15); } }
+.pu-spot { -webkit-animation: pu-spot 0.8s ease-in-out infinite alternate; animation: pu-spot 0.8s ease-in-out infinite alternate; }
+@-webkit-keyframes pu-spot { from { opacity: 1; -webkit-transform: scale(0.92); } to { opacity: 0.6; -webkit-transform: scale(1.12); } }
+@keyframes pu-spot { from { opacity: 1; transform: scale(0.92); } to { opacity: 0.6; transform: scale(1.12); } }
+.tv-pu-bar { height: 0.9rem; margin: 0 1.3rem 0.6rem; border-radius: 0.45rem; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.tv-pu-bar[hidden] { display: none; }
+.tv-pu-bar-fill {
+  display: block; height: 100%; background: #ffd43b; border-radius: 0.45rem;
+  -webkit-transform-origin: 0 50%; transform-origin: 0 50%;
+  -webkit-transition: -webkit-transform 0.25s linear; transition: transform 0.25s linear;
+}
+.tv-pu-bar.is-urgent .tv-pu-bar-fill { background: #ff6b6b; }

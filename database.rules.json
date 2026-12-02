@@ -183,6 +183,21 @@
               "w": {
                 ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000000"
               },
+              "s": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "k": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= -1000000 && newData.val() <= 1000000"
+              },
+              "b": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000000"
+              },
+              "g": {
+                ".validate": "newData.isBoolean()"
+              },
+              "ps": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
               "$other": {
                 ".validate": false
               }
@@ -190,7 +205,7 @@
           },
           "locked": {
             "$uid": {
-              ".validate": "$uid === auth.uid && newData.val() === true && !data.exists() && newData.parent().parent().child('stage').val() === 'question' && newData.parent().parent().child('ask').val() === 'phone' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('a').child(newData.parent().parent().child('n').val() + '').child($uid).exists()"
+              ".validate": "$uid === auth.uid && newData.val() === true && !data.exists() && (newData.parent().parent().child('stage').val() === 'question' || newData.parent().parent().child('stage').val() === 'pcard') && (!newData.parent().parent().child('who').exists() || newData.parent().parent().child('who').child($uid).val() === true) && newData.parent().parent().child('ask').val() === 'phone' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('a').child(newData.parent().parent().child('n').val() + '').child($uid).exists()"
             }
           },
           "wlocked": {
@@ -258,7 +273,7 @@
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
           },
           "rkind": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(mix|mini)$/)"
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(mix|mini|bluff|ghost)$/)"
           },
           "rcat": {
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
@@ -348,6 +363,9 @@
               },
               "win": {
                 ".validate": "newData.isBoolean()"
+              },
+              "p": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
               },
               "$other": {
                 ".validate": false
@@ -468,6 +486,24 @@
                 }
               }
             },
+            "undo": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.hasChildren(['k', 'ok', 'pre'])",
+              "k": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 100000000"
+              },
+              "ok": {
+                ".validate": "newData.isBoolean()"
+              },
+              "pre": {
+                ".validate": "newData.isString() && newData.val().length <= 20000"
+              },
+              "p": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
             "$other": {
               ".validate": false
             }
@@ -477,6 +513,70 @@
           },
           "tvx": {
             ".validate": "newData.isNumber() && newData.parent().parent().child('tvId').val() === auth.uid && newData.parent().child('stage').val() === 'question' && newData.parent().child('open').val() === false && newData.parent().child('timer/status').val() === 'run' && newData.val() === newData.parent().child('timer/endsAt').val() && newData.val() <= now"
+          },
+          "who": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.val() === true"
+            }
+          },
+          "diff": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(easy|mixed|hard)$/)"
+          },
+          "d": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 3"
+          },
+          "finale": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(double|wager|ghost)$/)"
+          },
+          "twists": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "x2": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "gf": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "bluff": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "six": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "due": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber()"
+          },
+          "tok": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.val() === true"
+            }
+          },
+          "ghost": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.val() === true"
+            }
+          },
+          "sdl": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.isNumber()"
+            }
+          },
+          "screw": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && !data.exists() && newData.hasChildren(['t', 'n', 'at']) && newData.parent().parent().child('tok').child($uid).val() === true && newData.parent().parent().child('stage').val() === 'question' && newData.parent().parent().child('ask').val() === 'phone' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().child('players').child($uid).exists() && !newData.parent().parent().child('locked').child($uid).exists()",
+              "t": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128 && newData.val() !== $uid && newData.parent().parent().parent().parent().child('players').child(newData.val()).exists() && !newData.parent().parent().parent().child('locked').child(newData.val()).exists() && !newData.parent().parent().parent().child('sdl').child(newData.val()).exists()"
+              },
+              "n": {
+                ".validate": "newData.isNumber() && newData.val() === newData.parent().parent().parent().child('n').val()"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
           },
           "$other": {
             ".validate": false
@@ -1233,7 +1333,7 @@
           "$n": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && !data.exists()",
-              ".validate": "$code.matches(/^[A-Z]{4}$/) && newData.hasChildren(['at']) && newData.hasChild('c') !== newData.hasChild('t') && root.child('rooms').child($code).child('players').child($uid).exists() && root.child('rooms').child($code).child('trivia').child('stage').val() === 'question' && root.child('rooms').child($code).child('trivia').child('ask').val() === 'phone' && root.child('rooms').child($code).child('trivia').child('open').val() === true && $n === root.child('rooms').child($code).child('trivia').child('n').val() + ''",
+              ".validate": "$code.matches(/^[A-Z]{4}$/) && newData.hasChildren(['at']) && newData.hasChild('c') !== newData.hasChild('t') && root.child('rooms').child($code).child('players').child($uid).exists() && (root.child('rooms').child($code).child('trivia').child('stage').val() === 'question' || root.child('rooms').child($code).child('trivia').child('stage').val() === 'pcard') && (!root.child('rooms').child($code).child('trivia').child('who').exists() || root.child('rooms').child($code).child('trivia').child('who').child($uid).val() === true) && (!root.child('rooms').child($code).child('trivia').child('sdl').child($uid).exists() || now <= root.child('rooms').child($code).child('trivia').child('sdl').child($uid).val()) && root.child('rooms').child($code).child('trivia').child('ask').val() === 'phone' && root.child('rooms').child($code).child('trivia').child('open').val() === true && $n === root.child('rooms').child($code).child('trivia').child('n').val() + ''",
               "c": {
                 ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 3 && root.child('rooms').child($code).child('trivia').child('choices').exists()"
               },

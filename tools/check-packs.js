@@ -3,7 +3,8 @@
    Fails (exit 1) on: duplicate questions, an answer that gives itself away
    in its own question, bad lengths (the database rules cap questions at 300
    and answers at 200), a bad category, broken wrong-answer lists, or fewer
-   than --min questions (default 40) in any category. Also checks the party
+   than --min questions (default 40) in any category, a missing difficulty
+   (1 easy, 2 medium, 3 hard) or a bad typed alias list. Also checks the party
    packs: Fib Hunt facts need one ____ blank, a real answer that isn't in the
    fact, and 3 different house fakes; no repeated facts or prompts. */
 "use strict";
@@ -14,7 +15,7 @@ const vm = require("vm");
 const dir = path.join(__dirname, "..", "companions", "trivia");
 const sandbox = { window: {} };
 vm.createContext(sandbox);
-for (const f of ["categories.js", "packs.js", "packs-six.js", "party-packs.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f });
+for (const f of ["categories.js", "packs.js", "packs-plus.js", "packs-six.js", "party-packs.js"]) vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f });
 const cats = sandbox.window.TRIVIA_CATEGORIES.map((c) => c.id);
 /* Game Night packs and the Classic Six set (Pursuit) are counted apart. */
 const packs = sandbox.window.TRIVIA_PACKS.map((pack) => Object.assign({ set: "night" }, pack))
@@ -45,6 +46,7 @@ const errors = [];
 const warnings = [];
 const seenQ = new Map();
 const counts = { night: {}, six: {} };
+const tiers = { night: { 1: 0, 2: 0, 3: 0 }, six: { 1: 0, 2: 0, 3: 0 } };
 Object.keys(counts).forEach((set) => cats.forEach((c) => { counts[set][c] = 0; }));
 let total = 0;
 packs.forEach((pack) => {
@@ -53,7 +55,13 @@ packs.forEach((pack) => {
     const where = pack.id + "#" + (i + 1);
     total += 1;
     if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string") { errors.push(where + ": not [question, answer, cat, wrong]"); return; }
-    const [q, a, cat, wrong] = row;
+    const [q, a, cat] = row;
+    const wrong = pack.set === "six" ? undefined : row[3];
+    const d = pack.set === "six" ? row[3] : row[4];
+    if ([1, 2, 3].indexOf(d) === -1) errors.push(where + ": difficulty must be 1, 2 or 3");
+    else tiers[pack.set][d] += 1;
+    const al = pack.set === "six" ? row[4] : undefined;
+    if (al !== undefined && (!Array.isArray(al) || !al.length || al.length > 6 || al.some((x) => typeof x !== "string" || !x.trim() || x.length > 60))) errors.push(where + ": aliases must be 1-6 short strings");
     if (!q.trim() || q.length > 300) errors.push(where + ": question length " + q.length + " (1..300)");
     if (!a.trim() || a.length > 200) errors.push(where + ": answer length " + a.length + " (1..200)");
     if (a.length > 60) warnings.push(where + ": long answer (" + a.length + " chars) is hard to read on a phone");
@@ -113,7 +121,8 @@ Object.keys(counts).forEach((set) => cats.forEach((c) => {
 }));
 
 console.log(total + " questions, " + fibs.length + " Fib Hunt facts, " + seenMlt.size + " Most Likely To prompts");
-Object.keys(counts).forEach((set) => console.log("  " + (set === "six" ? "Classic Six" : "Game Night") + ": " + cats.map((c) => c + " " + counts[set][c]).join(", ")));
+Object.keys(counts).forEach((set) => console.log("  " + (set === "six" ? "Classic Six" : "Game Night") + ": " + cats.map((c) => c + " " + counts[set][c]).join(", ") +
+  " | easy " + tiers[set][1] + ", medium " + tiers[set][2] + ", hard " + tiers[set][3]));
 warnings.forEach((w) => console.log("warn  " + w));
 errors.forEach((e) => console.log("ERROR " + e));
 console.log(errors.length ? errors.length + " problem(s)" : "Packs OK");
