@@ -482,9 +482,12 @@
       pegs += '<circle cx="' + pp[0] + '" cy="' + pp[1] + '" r="1.6" fill="#fff7d6"/>';
     }
     var rot = typeof opts.rot === "number" ? opts.rot : 0;
+    var disc = '<circle r="108" fill="#f5c518"/><circle r="104" fill="#17141f"/>' + body + pegs;
+    if (opts.layer === "disc") {
+      return '<svg class="wl-wheel-svg" viewBox="-110 -110 220 220" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">' + disc + "</svg>";
+    }
     return '<svg class="wl-wheel" viewBox="-112 -118 224 230" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">' +
-      '<circle r="108" fill="#f5c518"/><circle r="104" fill="#17141f"/>' +
-      '<g' + (opts.id ? ' id="' + opts.id + '"' : "") + ' transform="rotate(' + rot + ')">' + body + pegs + "</g>" +
+      '<g' + (opts.id ? ' id="' + opts.id + '"' : "") + ' transform="rotate(' + rot + ')">' + disc + "</g>" +
       '<circle r="17" fill="#17141f" stroke="#f5c518" stroke-width="3"/>' +
       '<text x="0" y="0" dy="0.36em" text-anchor="middle" font-size="8" font-weight="900" fill="#f5c518" font-family="Avenir Next, Helvetica Neue, Segoe UI, Roboto, Arial, sans-serif">SPIN</text>' +
       '<path d="M-9 -117L9 -117L0 -95Z" fill="#ffffff" stroke="#17141f" stroke-width="2" stroke-linejoin="round"/>' +

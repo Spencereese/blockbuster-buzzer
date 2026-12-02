@@ -24,21 +24,27 @@
 <div class="tv-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="tv-safe">
   <header class="tv-head">
-    <p class="tv-brand">Game Night <span id="tv-brand-game">TV Trivia</span></p>
+    <p class="tv-brand">Game Night <span id="tv-brand-game"></span></p>
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
-      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Change room</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
     </div>
   </header>
 
   <section class="tv-panel" id="tv-entry" hidden>
-    <h1 class="tv-title">TV Trivia</h1>
+    <h1 class="tv-title">Game Night</h1>
     <form id="tv-form" class="tv-form" autocomplete="off">
       <input id="tv-code" class="tv-input tv-focus" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" aria-label="Room code">
       <button type="submit" class="tv-btn tv-focus" id="tv-go">Show room</button>
     </form>
     <button type="button" class="tv-btn tv-gold tv-focus tv-new" id="tv-new">New room</button>
+  </section>
+
+  <section class="tv-panel tv-menu" id="tv-menu" hidden>
+    <h1 class="tv-menu-title">Pick a game</h1>
+    <p class="tv-menu-sub">Use the remote, or tap a game to start.</p>
+    <div class="tv-menu-grid" id="tv-menu-grid"></div>
   </section>
 
   <section class="tv-panel" id="tv-msg" hidden>

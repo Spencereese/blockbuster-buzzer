@@ -199,7 +199,7 @@
     var list = players();
     setText(els["tv-code-big"], code);
     var url = joinUrl(code);
-    setText(els["tv-link"], url.replace(/^https?:\/\//, ""));
+    setText(els["tv-link"], "Scan to join");
     drawQr(url);
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
     var chips = "";
@@ -320,6 +320,20 @@
   }
 
   function renderGame() {
+    mountWheel();
+    var now = serverNow();
+    var spinning = S.ph === "spun" && S.at && now < S.at;
+    if (spinning) {
+      if (!spinArmed) {
+        setText(els["wl-round"], "Round " + S.r + " of " + S.n);
+        setText(els["wl-turn"], nameOf(E.current(S)));
+        setText(els["wl-banner"], nameOf(E.current(S)) + " spins\u2026");
+        els["wl-banner"].className = "wl-banner";
+      }
+      armCssSpin();
+      return;
+    }
+    endCssSpin();
     renderBoard();
     renderUsed();
     renderScores();
@@ -327,39 +341,72 @@
     setText(els["wl-round"], "Round " + S.r + " of " + S.n);
     var turnName = S.ph === "solved" ? nameOf((S.e || {}).p) + " solved it!" : nameOf(E.current(S));
     setText(els["wl-turn"], turnName);
-    setHtml(els["wl-join"], "Join: <b>" + esc(code) + "</b>");
-    if (!els["wl-wheel-box"].firstChild) {
-      els["wl-wheel-box"].innerHTML = E.wheelSvg({ id: "wl-rot", rot: S.rot || 0 });
-    }
-    spinLoop();
   }
 
-  /* The wheel turns from rf to rot, easing out, ending at `at`. */
-  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (fn) { return setTimeout(fn, 33); };
-  var spinning = false;
-  var lastAngle = null;
-  function paintWheel() {
-    var g = $("wl-rot");
-    if (!g || !S) return false;
-    var now = serverNow();
-    var angle = E.spinAngle(S, now);
-    if (angle !== lastAngle) {
-      g.setAttribute("transform", "rotate(" + angle.toFixed(2) + ")");
-      lastAngle = angle;
-    }
-    var moving = S.ph === "spun" && now < S.at;
+  /* Render the wheel once as a bitmap (from the SVG) and spin it with a
+     single CSS transform transition. No per-frame JS, no filters. Built
+     for weak TV GPUs (webOS / Chromium 79 class). */
+  var spinArmed = "";
+  var spinDoneTimer = 0;
+  function mountWheel() {
     var box = els["wl-wheel-box"];
-    var cls = moving ? "wl-wheel-box is-spinning" : "wl-wheel-box";
-    if (box.className !== cls) box.className = cls;
-    return moving;
+    if (!box || box.getAttribute("data-ready")) return;
+    var svg = E.wheelSvg({ layer: "disc" });
+    var uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    box.innerHTML =
+      '<div class="wl-wheel-stage">' +
+        '<img class="wl-wheel-disc" id="wl-rot" alt="" width="440" height="440" src="' + uri + '">' +
+        '<div class="wl-tick" aria-hidden="true"></div>' +
+        '<div class="wl-hub" aria-hidden="true">SPIN</div>' +
+      "</div>";
+    box.setAttribute("data-ready", "1");
   }
-  function spinLoop() {
-    if (!paintWheel() || spinning) return;
-    spinning = true;
-    (function step() {
-      if (!paintWheel()) { spinning = false; return; }
-      raf(step);
-    })();
+  function setDiscAngle(el, angle) {
+    var t = "rotate(" + angle.toFixed(2) + "deg)";
+    el.style.webkitTransform = t;
+    el.style.transform = t;
+    el.setAttribute("data-angle", angle.toFixed(2));
+  }
+  function setSpinningClass(on) {
+    var has = (" " + document.body.className + " ").indexOf(" wl-is-spinning ") !== -1;
+    if (on && !has) document.body.className += " wl-is-spinning";
+    if (!on && has) document.body.className = document.body.className.replace(/\s*wl-is-spinning/g, "");
+  }
+  function armCssSpin() {
+    var el = $("wl-rot");
+    if (!el || !S || !S.at) return;
+    var key = String(S.at) + ":" + String(S.rot);
+    if (spinArmed === key) return;
+    spinArmed = key;
+    var now = serverNow();
+    var left = S.at - now;
+    var from = E.spinAngle(S, now);
+    var to = S.rot || 0;
+    el.style.webkitTransition = "none";
+    el.style.transition = "none";
+    setDiscAngle(el, from);
+    void el.offsetWidth;
+    if (left <= 16) { setDiscAngle(el, to); setSpinningClass(false); return; }
+    var ease = "cubic-bezier(0.215, 0.61, 0.355, 1)";
+    el.style.webkitTransition = "-webkit-transform " + left + "ms " + ease;
+    el.style.transition = "transform " + left + "ms " + ease;
+    setDiscAngle(el, to);
+    setSpinningClass(true);
+    clearTimeout(spinDoneTimer);
+    spinDoneTimer = setTimeout(function () {
+      endCssSpin();
+      if (room) render();
+    }, left + 40);
+  }
+  function endCssSpin() {
+    clearTimeout(spinDoneTimer);
+    spinArmed = "";
+    setSpinningClass(false);
+    var el = $("wl-rot");
+    if (!el || !S) return;
+    el.style.webkitTransition = "none";
+    el.style.transition = "none";
+    setDiscAngle(el, S.rot || 0);
   }
 
   function renderOver() {
@@ -452,6 +499,13 @@
     }, function () { createRoom(0); });
   }
 
+  function goHubMenu() {
+    var q = ["menu=1"];
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("../../tv.html?" + q.join("&"));
+  }
+
   function leave() {
     if (roomRef) roomRef.off();
     roomRef = null;
@@ -462,10 +516,7 @@
     qrFor = "";
     setText(els["tv-room"], "");
     confetti(false);
-    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
-    if (VIA && VIA !== "browser") { createRoom(0); return; }
-    screen("tv-entry");
-    els["tv-code"].value = "";
+    goHubMenu();
   }
 
   /* A different game in this room: the main TV page shows those. */
@@ -606,9 +657,6 @@
 
   window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
 
-  /* The banner text for a spin changes when the wheel stops, with no new
-     data from the room, so tick while a spin is live. */
-  setInterval(function () { if (room && S && S.ph === "spun") render(); }, 500);
 
   function watchNet() {
     var note = document.createElement("p");

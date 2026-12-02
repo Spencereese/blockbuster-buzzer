@@ -22,7 +22,7 @@
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
-      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Change room</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
     </div>
   </header>
 
@@ -44,7 +44,7 @@
     <div class="tv-lobby-copy">
       <p class="tv-kicker">Room code</p>
       <p class="tv-code" id="tv-code-big"></p>
-      <p class="tv-steps">Scan, or <b>Game Night</b> › <b>Join</b></p>
+      <p class="tv-steps" id="tv-steps">Scan to join</p>
       <p class="tv-link" id="tv-link"></p>
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
       <ul class="tv-chips" id="tv-chips"></ul>
@@ -56,14 +56,13 @@
     </div>
     <div class="tv-qr-box">
       <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
-      <p class="tv-qr-cap">Scan with your phone camera</p>
-    </div>
+          </div>
   </section>
 
   <section class="tv-panel tv-game" id="tv-game" hidden>
     <div class="wl-left">
-      <div class="wl-board" id="wl-board"></div>
       <p class="wl-cat" id="wl-cat"></p>
+      <div class="wl-board" id="wl-board"></div>
       <p class="wl-banner" id="wl-banner" role="status"></p>
       <ol class="wl-scores" id="wl-scores"></ol>
       <p class="wl-used" id="wl-used"></p>
@@ -72,7 +71,7 @@
       <p class="wl-round" id="wl-round"></p>
       <p class="wl-turn" id="wl-turn"></p>
       <div class="wl-wheel-box" id="wl-wheel-box"></div>
-      <p class="wl-join" id="wl-join"></p>
+      <p class="wl-join" id="wl-join" hidden></p>
     </div>
   </section>
 
