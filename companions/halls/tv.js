@@ -1751,7 +1751,10 @@
     if (window.HJ) window.HJ.init(document.querySelector(".tv-main"));
     makeRxBox();
     paintSound();
-    kickMedia();
+    /* Delay so document.currentScript is not tv.js. gn-wake.js uses
+       currentScript to find gn-wake.mp4, and a sync call from this file
+       would request companions/halls/tv.js.webm and 404. */
+    setTimeout(kickMedia, 0);
     startClock();
     var first = normalizeCode(param("room") || param("code"));
     message(first.length === 4 ? "Connecting…" : "Opening a room…");
