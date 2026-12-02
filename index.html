@@ -16,6 +16,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="stylesheet" href="hub.css">
 <script src="pwa.js"></script>
+<script>try{if(!(localStorage.getItem("gn-login")&&localStorage.getItem("gn-profile-set")==="1")||/[?&]welcome=1/.test(location.search)){document.documentElement.className+=" gn-wp"}}catch(e){}</script>
 </head>
 <body class="hub">
 <div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
@@ -77,5 +78,6 @@
 <script src="tile-art.js"></script>
 <script src="hub.js"></script>
 <script type="module" src="auth.js"></script>
+<script type="module" src="welcome.js"></script>
 </body>
 </html>

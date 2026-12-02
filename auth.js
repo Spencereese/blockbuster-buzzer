@@ -33,7 +33,10 @@ import {
   OAuthProvider,
   connectAuthEmulator
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getDatabase, ref, set, onValue, connectDatabaseEmulator } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getDatabase, ref, set, get, update, onValue, connectDatabaseEmulator } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { ICONS, validIcon, getIcon, saveIcon, guestId } from "./gn-icons.js";
+
+export { ICONS, validIcon, guestId };
 
 export const APPLE_SIGNIN_ENABLED = true;
 
@@ -47,6 +50,9 @@ export const firebaseConfig = {
 };
 
 const NAME_KEY = "gn-display-name";
+const LOGIN_KEY = "gn-login";
+const SETUP_KEY = "gn-profile-set";
+const GO_HOME_KEY = "gn-welcome-go";
 const APPLE_CLIENT_ID = "io.github.spencereese.gamenight.web";
 const APPLE_RETURN_URL = "https://spencereese.github.io/blockbuster-buzzer/profile.html";
 const APPLE_PENDING_KEY = "gn-apple-pending";
@@ -81,6 +87,132 @@ export function cleanName(value) {
   return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
 }
 
+/* "Spencer Reese" -> "Spencer". Not for an email-looking display name. */
+export function firstName(full) {
+  const text = cleanName(full);
+  if (!text || text.indexOf("@") !== -1) return "";
+  return cleanName(text.split(" ")[0]);
+}
+
+/* The name the provider gave us: the profile's own, else any linked provider's
+   (a freshly linked guest can have only the second). */
+export function accountName(user) {
+  if (!user || user.isAnonymous) return "";
+  const own = cleanName(user.displayName || "");
+  if (own) return own;
+  const data = user.providerData || [];
+  for (let i = 0; i < data.length; i += 1) {
+    const name = cleanName(data[i] && data[i].displayName || "");
+    if (name) return name;
+  }
+  return "";
+}
+
+/* How this phone got past the welcome screen: "account", "guest", or "". */
+export function loginChoice() {
+  try {
+    const v = localStorage.getItem(LOGIN_KEY) || "";
+    return v === "account" || v === "guest" ? v : "";
+  } catch (e) { return ""; }
+}
+
+export function setLoginChoice(value) {
+  try {
+    if (value) localStorage.setItem(LOGIN_KEY, value);
+    else localStorage.removeItem(LOGIN_KEY);
+  } catch (e) {}
+}
+
+export function profileSet() {
+  try { return localStorage.getItem(SETUP_KEY) === "1"; } catch (e) { return false; }
+}
+
+export function setProfileSet(on) {
+  try {
+    if (on) localStorage.setItem(SETUP_KEY, "1");
+    else localStorage.removeItem(SETUP_KEY);
+  } catch (e) {}
+}
+
+/* Who to attach stats and achievements to: the account when signed in,
+   otherwise this device's guest id. */
+export function profileKey() {
+  const user = auth.currentUser;
+  if (user && !user.isAnonymous) return "uid:" + user.uid;
+  return "guest:" + guestId();
+}
+
+export function myIcon() {
+  return getIcon();
+}
+
+/* Keys for a players/{uid} record: { icon } when this player picked one. */
+export function iconField() {
+  const icon = getIcon();
+  return icon ? { icon: icon } : {};
+}
+
+export function setMyIcon(value) {
+  const icon = saveIcon(value);
+  pushProfile();
+  return icon;
+}
+
+/* The signed-in player's profile lives at users/{uid}/profile = { name, icon }.
+   Guests keep theirs only on this device. A saved profile fills in whatever
+   this phone is missing; what this phone has fills in whatever the profile is
+   missing. A permission error (rules not deployed yet) is fine: local wins. */
+let profileSync = { uid: "", promise: null };
+let pushTimer = 0;
+
+export function syncProfile(preferRemote) {
+  const user = auth.currentUser;
+  if (!user || user.isAnonymous) return Promise.resolve(false);
+  if (profileSync.uid === user.uid && profileSync.promise) return profileSync.promise;
+  const uid = user.uid;
+  const run = (async function () {
+    let remote = null;
+    try {
+      const snap = await get(ref(db, "users/" + uid + "/profile"));
+      remote = snap.exists() ? snap.val() : null;
+    } catch (e) {
+      return false;
+    }
+    remote = remote && typeof remote === "object" ? remote : {};
+    const remoteName = cleanName(remote.name || "");
+    const remoteIcon = validIcon(remote.icon || "");
+    /* Fresh sign-in: what the account saved beats what this phone had as a guest. */
+    if (remoteName && (preferRemote || !readLocalName())) writeLocalName(remoteName);
+    if (remoteIcon && (preferRemote || !getIcon())) saveIcon(remoteIcon);
+    const name = readLocalName();
+    const icon = getIcon();
+    const patch = {};
+    if (name && name !== remoteName) patch.name = name;
+    if (icon && icon !== remoteIcon) patch.icon = icon;
+    if (Object.keys(patch).length) {
+      try { await update(ref(db, "users/" + uid + "/profile"), patch); } catch (e) {}
+    }
+    notify();
+    return true;
+  })();
+  profileSync = { uid: uid, promise: run };
+  return run;
+}
+
+export function pushProfile() {
+  const user = auth.currentUser;
+  if (!user || user.isAnonymous) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(function () {
+    const patch = {};
+    const name = readLocalName();
+    const icon = getIcon();
+    if (name) patch.name = name;
+    if (icon) patch.icon = icon;
+    if (Object.keys(patch).length) update(ref(db, "users/" + user.uid + "/profile"), patch).catch(function () {});
+  }, 300);
+}
+
 function readLocalName() {
   try { return cleanName(localStorage.getItem(NAME_KEY) || ""); }
   catch (e) { return ""; }
@@ -106,6 +238,7 @@ export function setDisplayName(name) {
     pending = updateProfile(user, { displayName: next }).catch(function () {});
   }
   notify();
+  pushProfile();
   return pending;
 }
 
@@ -126,6 +259,8 @@ export function snapshot() {
     uid: user ? user.uid : "",
     anonymous: !user || !!user.isAnonymous,
     displayName: displayName(),
+    icon: getIcon(),
+    key: profileKey(),
     photoURL: user && !user.isAnonymous && user.photoURL ? user.photoURL : "",
     provider: providerId(user)
   };
@@ -320,7 +455,16 @@ async function finishDirect() {
   const which = pending ? pending.which : "apple";
   const providerError = params.get("error");
   if (providerError) {
-    if (providerError === "user_cancelled_authorize" || providerError === "access_denied") return true;
+    let fromWelcome = false;
+    try {
+      fromWelcome = localStorage.getItem(GO_HOME_KEY) === "1";
+      localStorage.removeItem(GO_HOME_KEY);
+    } catch (e) {}
+    if (providerError === "user_cancelled_authorize" || providerError === "access_denied") {
+      /* Backed out of Apple/Google from the welcome screen: back to it. */
+      if (fromWelcome) location.replace("index.html");
+      return true;
+    }
     throw directError(which, providerError, "Sign-in said: " + providerError);
   }
   const idToken = params.get("id_token");
@@ -347,6 +491,13 @@ async function finishDirect() {
     await signInWithCredential(auth, credential);
   }
   await keepLocalName();
+  /* Signed in from the welcome screen: carry on to Home instead of Stats. */
+  try {
+    if (localStorage.getItem(GO_HOME_KEY) === "1") {
+      localStorage.removeItem(GO_HOME_KEY);
+      location.replace("index.html");
+    }
+  } catch (e) {}
   return true;
 }
 
@@ -361,16 +512,32 @@ function reportError(error) {
   try { window.dispatchEvent(new CustomEvent("gn-auth-error", { detail: error })); } catch (e) {}
 }
 
+/* After any sign-in: saved profile first (it is what the player chose), then
+   the provider's first name for whatever is still blank, then push the result
+   up so the next phone gets it. Apple only sends the name on a first sign-in,
+   so this is where it is saved. */
+async function adoptAccount(user) {
+  profileSync = { uid: "", promise: null };
+  try { await syncProfile(true); } catch (e) {}
+  if (!readLocalName()) {
+    const first = firstName(accountName(user));
+    if (first) {
+      writeLocalName(first);
+      notify();
+    }
+  }
+  pushProfile();
+}
+
 async function keepLocalName() {
   const user = auth.currentUser;
   if (!user) return;
+  if (!user.isAnonymous) setLoginChoice("account");
   const local = readLocalName();
-  const remote = cleanName(user.displayName || "");
-  if (local && local !== remote) {
+  if (local && local !== cleanName(user.displayName || "")) {
     try { await updateProfile(user, { displayName: local }); } catch (e) {}
-    return;
   }
-  if (!local && remote) writeLocalName(remote);
+  if (!user.isAnonymous) await adoptAccount(user);
 }
 
 export async function linkProvider(which) {
@@ -408,6 +575,8 @@ export async function linkProvider(which) {
 export async function signOutGuest() {
   if (window.HubStats && window.HubStats.prepareReset) window.HubStats.prepareReset();
   signingOut = true;
+  setLoginChoice("");
+  profileSync = { uid: "", promise: null };
   try {
     await signOut(auth);
     await signInAnonymously(auth);
@@ -469,9 +638,13 @@ onAuthStateChanged(auth, function (user) {
     return;
   }
   const local = readLocalName();
-  const remote = cleanName(user.displayName || "");
-  if (local && local !== remote) updateProfile(user, { displayName: local }).catch(function () {});
-  else if (!local && remote) writeLocalName(remote);
+  const remote = accountName(user);
+  if (local && local !== cleanName(user.displayName || "")) updateProfile(user, { displayName: local }).catch(function () {});
+  if (!user.isAnonymous) {
+    if (loginChoice() !== "account") setLoginChoice("account");
+    if (local) syncProfile();
+    else adoptAccount(user).catch(function () {});
+  } else if (!local && remote) writeLocalName(firstName(remote));
   notify();
   if (window.HubStats && window.HubStats.onAuth) window.HubStats.onAuth(user);
 });
@@ -480,6 +653,10 @@ window.HubAuth = {
   APPLE_SIGNIN_ENABLED: APPLE_SIGNIN_ENABLED,
   displayName: displayName,
   setDisplayName: setDisplayName,
+  icon: myIcon,
+  setIcon: setMyIcon,
+  guestId: guestId,
+  profileKey: profileKey,
   onUser: onUser,
   link: linkProvider,
   signOut: signOutGuest,

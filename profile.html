@@ -30,7 +30,7 @@
 <div class="wrap">
   <section id="profile-view">
     <div class="profile-card">
-      <div class="avatar" id="avatar" aria-hidden="true"></div>
+      <button type="button" class="avatar avatar-edit" id="avatar" aria-label="Change icon"></button>
       <p class="account-state" id="account-state">Guest</p>
       <label class="field" for="display-name">
         <span>Display name</span>
@@ -39,6 +39,7 @@
       <p class="fine name-note">Used when you join a room.</p>
     </div>
     <button type="button" class="btn btn-gold" id="open-stats">Stats</button>
+    <a class="btn btn-ghost" id="open-welcome" href="index.html?welcome=1" hidden>Sign in</a>
     <button type="button" class="btn btn-ghost" id="sign-out" hidden>Sign out</button>
   </section>
   <section id="stats-view" hidden>
@@ -60,6 +61,12 @@
   </section>
 </div>
 <div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<dialog id="icon-dialog" aria-label="Pick an icon">
+  <form method="dialog">
+    <div id="icon-grid"></div>
+    <button class="btn btn-gold" value="close">Done</button>
+  </form>
+</dialog>
 <script src="stats.js"></script>
 <script src="profile.js"></script>
 </body>

@@ -4,7 +4,7 @@
    backgrounded host never blocks a round. Phones lock answers at
    close/in/{uid} (with q = the step id) and play their one fake-tip card at
    close/sab/{uid}. The phone stays lean: keypad, lock-in, a status chip. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -60,6 +60,11 @@ function gn() { return cn().g || {}; }
 function cfg() { return E.cleanCfg(cn().cfg); }
 function isHost() { return !!(room && room.hostId === uid); }
 function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : "Someone"; }
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function avOf(pid) { const row = room && room.players && room.players[pid]; return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0]; }
 function joinOrder() {
   const players = (room && room.players) || {};
@@ -121,7 +126,7 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, { name, score: 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref });
+  await set(mineRef, { name, score: 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
   let hostId = data.hostId || "";
   if (!hostId || (wantHost && hostId !== uid)) {
     try { await set(ref(db, "rooms/" + value + "/hostId"), uid); hostId = uid; } catch (e) {}
@@ -404,7 +409,7 @@ function revealHtml() {
 function renderLobby() {
   const order = joinOrder();
   const c = cfg();
-  const people = order.map((p) => `<li><i style="background:${avOf(p)}"></i>${esc(nameOf(p))}${p === uid ? " (you)" : ""}${room.hostId === p ? " \u00b7 host" : ""}</li>`).join("");
+  const people = order.map((p) => `<li><i style="background:${avOf(p)}"></i>${icoOf(p)}${esc(nameOf(p))}${p === uid ? " (you)" : ""}${room.hostId === p ? " \u00b7 host" : ""}</li>`).join("");
   const line = `${esc(PK.names[c.pack])} \u00b7 ${c.rounds} rounds \u00b7 Twists ${c.tw ? "on" : "off"}`;
   const can = isHost() || !room.hostId;
   return `<p class="ce-big">Room code</p><p class="ce-room">${esc(code)}</p>

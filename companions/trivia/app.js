@@ -95,7 +95,7 @@
      bluff:      a Bluff round (Fib Hunt rules) inside a Quiz game
      six:        the Classic Six names and colours are in use
      results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
-import { db, auth, ensureUser, onUser, displayName } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, iconField, validIcon } from "../../auth.js";
 import {
   ref,
   get,
@@ -748,6 +748,7 @@ function playerRows(byScore) {
       score: typeof row.score === "number" ? row.score : 0,
       joined: typeof row.joined === "number" ? row.joined : 0,
       av: typeof row.av === "number" ? row.av : -1,
+      ico: validIcon(row.icon) ? row.icon + " " : "",
       off: row.on === false
     };
   });
@@ -1152,6 +1153,7 @@ async function joinRoom(value, name, wantHost, was) {
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
     av: avPref,
+    ...iconField(),
     on: true
   };
   if (was && data.players && data.players[was]) row.was = was;
@@ -3149,6 +3151,7 @@ function mergeSeats() {
   if (cleanName(from.name)) patch["players/" + pid + "/name"] = cleanName(from.name);
   if (typeof from.joined === "number") patch["players/" + pid + "/joined"] = from.joined;
   if (typeof from.av === "number") patch["players/" + pid + "/av"] = from.av;
+  if (validIcon(from.icon)) patch["players/" + pid + "/icon"] = from.icon;
   if (typeof from.team === "string") patch["players/" + pid + "/team"] = from.team;
   const moveKey = (path, obj) => {
     if (obj && Object.prototype.hasOwnProperty.call(obj, old)) {
@@ -3317,7 +3320,7 @@ function scoresHtml(rows, withControls) {
   if (trivia().mode === "wedges" || trivia().mode === "pursuit") {
     const turn = trivia().turn;
     return rows.map((row) => '<li class="score t-wrow' + (row.pid === uid ? " is-me" : "") + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : "") +
-      '"><span class="who">' + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
+      '"><span class="who">' + row.ico + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
   }
   const mixDots = !!trivia().mix && (trivia().stage || "lobby") !== "lobby";
   const fixStep = isParty(trivia().mode) ? 50 : 100;
@@ -3327,7 +3330,7 @@ function scoresHtml(rows, withControls) {
         '<span class="pts">' + row.score + "</span>" +
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="' + fixStep + '" aria-label="Give ' + fixStep + ' to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
-    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + esc(row.name) + ((trivia().ghost || {})[row.pid] ? " 👻" : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
+    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + row.ico + esc(row.name) + ((trivia().ghost || {})[row.pid] ? " 👻" : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
   }).join("");
 }
 
@@ -3598,7 +3601,7 @@ function lobbyHtml(rows) {
     const tm = teams.length && room.players[row.pid] ? teams.find((x) => x.key === room.players[row.pid].team) : null;
     return tm ? '<span class="t-tdot" style="--tc:' + tm.color + '" aria-label="' + esc(tm.name) + '"></span>' : "";
   };
-  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + dot(row) + esc(row.name) +
+  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + dot(row) + row.ico + esc(row.name) +
     (room && row.pid === room.hostId ? ' <small class="t-host-tag">host</small>' : "") + "</span></li>").join("");
 }
 

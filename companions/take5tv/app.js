@@ -5,7 +5,7 @@
    that it's your seat and the current turn, and that you only pick once.
    The host mirrors who has locked in (never the card) into the room, then
    reveals every card at once. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
 import {
   ref, get, set, update, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -204,7 +204,8 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   });
   let hostId = data.hostId || "";
   let note = "";
@@ -579,10 +580,15 @@ function handHtml(hand, canPick, picked) {
   }).join("") + "</div>";
 }
 
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function renderLobby() {
   const players = room.players || {};
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
-  const list = ids.map((id) => esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
+  const list = ids.map((id) => icoOf(id) + esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
   const host = isHost();
   const chips = (key, values, now, unit) => values.map((v) =>
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`

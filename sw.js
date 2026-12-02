@@ -20,6 +20,8 @@ var ASSETS = [
   "./settings.js",
   "./chrome.js",
   "./auth.js",
+  "./gn-icons.js",
+  "./welcome.js",
   "./stats.js",
   "./profile.html",
   "./profile.js",
