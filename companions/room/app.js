@@ -1504,7 +1504,7 @@ async function redirectToGame(code, name) {
   if (!data) return false;
   const game = data.game;
   const here = document.body && document.body.getAttribute("data-companion");
-  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words" || game === "wheel" || game === "close") && here !== game) {
+  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words" || game === "wheel" || game === "close" || game === "lobby") && here !== game) {
     const url = new URL("../" + game + "/index.html", location.href);
     url.searchParams.set("room", code);
     if (name) url.searchParams.set("name", name);

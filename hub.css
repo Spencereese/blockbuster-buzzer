@@ -1457,3 +1457,10 @@ body.welcome-open { overflow: hidden; }
   .wl-me { width: 64px; height: 64px; font-size: 34px; margin-bottom: 10px; }
   .icon-grid button { font-size: 22px; }
 }
+
+/* One-code home: TV button in the header, join name only when unknown. */
+.hero-top .hub-tv { margin-left: auto; margin-right: 10px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink, #fff); background: var(--surface, rgba(255,255,255,.08)); box-shadow: inset 0 0 0 1px var(--line, rgba(255,255,255,.2)); }
+.hero-top .hub-tv svg { width: 22px; height: 22px; }
+.join-box input[hidden] { display: none; }
+/* Hosting is automatic now (first phone in hosts), so the old opt-in is hidden. */
+label[for="join-host"] { display: none !important; }
