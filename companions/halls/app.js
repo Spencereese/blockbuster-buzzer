@@ -169,7 +169,7 @@ function playerRows() {
   const on = halls().on || {};
   Object.keys((room && room.players) || {}).forEach((pid) => {
     const row = room.players[pid] || {};
-    rows.push({ pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0, on: on[pid] !== false });
+    rows.push({ pid, name: cleanName(row.name), emo: validIcon(row.icon) ? row.icon + " " : "", joined: typeof row.joined === "number" ? row.joined : 0, on: on[pid] !== false });
   });
   rows.sort((a, b) => (a.joined - b.joined) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return rows;
@@ -469,7 +469,7 @@ function lobbyView() {
   const hostRow = room.hostId && room.players && room.players[room.hostId];
   const dm = E.dailyMod && W.mod ? W.mod(E.dailyMod(serverNow())) : null;
   let html = `<h2 class="section-label">Players</h2><ul class="score-list people">` +
-    (players.map((row) => `<li>${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
+    (players.map((row) => `<li>${row.emo}${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
   html += `<div class="wh-cfg"><p class="section-label">Difficulty</p><div class="seg">` +
     ["cozy", "standard", "wild"].map((k) => `<button type="button" class="seg-btn${d === k ? " is-on" : ""}" data-do="cfgd:${k}"${isHost ? "" : " disabled"}>${esc(W.DIFFS[k].name)}</button>`).join("") +
     `</div><p class="section-label">Length</p><div class="seg">` +

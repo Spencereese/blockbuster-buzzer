@@ -259,6 +259,7 @@ function playerRows(players) {
     rows.push({
       pid: pid,
       name: showName(row.name),
+      emo: validIcon(row.icon) ? row.icon + " " : "",
       score: typeof row.score === "number" ? row.score : 0,
       joined: typeof row.joined === "number" ? row.joined : 0
     });
@@ -1052,7 +1053,7 @@ function renderPeople(list, rows, withControls) {
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="1" aria-label="Add a point to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
     return '<li class="score" data-pid="' + esc(row.pid) + '" data-score="' + row.score + '"><span class="who">' +
-      esc(row.name) + "</span>" + controls + "</li>";
+      (row.emo || "") + esc(row.name) + "</span>" + controls + "</li>";
   }).join("");
 }
 
@@ -1086,7 +1087,7 @@ function renderHost() {
     const lobbyList = $("lobby-people");
     if (lobbyList) {
       lobbyList.innerHTML = people.length
-        ? people.map((row) => '<li class="score"><span class="who">' + esc(row.name) + "</span></li>").join("")
+        ? people.map((row) => '<li class="score"><span class="who">' + (row.emo || "") + esc(row.name) + "</span></li>").join("")
         : '<li class="score"><span class="who">Waiting for players.</span></li>';
     }
   }
