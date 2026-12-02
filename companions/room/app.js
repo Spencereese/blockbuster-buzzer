@@ -1239,7 +1239,8 @@ async function resume() {
   if (/^[A-Z]{4}$/.test(hostCode)) {
     try {
       const snap = await get(ref(db, "rooms/" + hostCode));
-      if (snap.exists() && snap.val() && snap.val().hostId === uid && !isExpired(snap.val().createdAt)) {
+      const data = snap.val();
+      if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && !(data.life && data.life.closed)) {
         enterHost(hostCode);
         return true;
       }
@@ -1249,6 +1250,11 @@ async function resume() {
   const saved = readPlayer();
   if (saved) {
     try {
+      const data = (await get(ref(db, "rooms/" + saved.code))).val();
+      if (data && data.life && data.life.closed) {
+        localStorage.removeItem(playerKey);
+        return false;
+      }
       const ok = await joinRoom(saved.code, saved.name);
       if (ok) return true;
     } catch (e) {}
@@ -1526,7 +1532,7 @@ async function resumeHost() {
   try {
     const snap = await get(ref(db, "rooms/" + hostCode));
     const data = snap.val();
-    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && (data.game || "room") === gameId) {
+    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && (data.game || "room") === gameId && !(data.life && data.life.closed)) {
       enterHost(hostCode);
       return true;
     }

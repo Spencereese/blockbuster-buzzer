@@ -1515,8 +1515,39 @@ async function startRun(over) {
   tossItem = "";
   await hostWrite(next);
 }
+/* Room lifecycle (gn-life.js): Pause / Quit, Play again, follow the TV. */
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = currentStage();
+  const over = st === "victory" || st === "defeat";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "halls", stage: st,
+    inGame: st !== "lobby" && !over, over,
+    isHost: role === "host", name: myName,
+    anon: !auth.currentUser || !!auth.currentUser.isAnonymous,
+    now: serverNow, node: "halls",
+    write: (patch) => update(ref(db, roomPath()), patch),
+    shift: (lp) => {
+      const patch = window.GnLife._shiftPatch(lp);
+      const raw = room && room.halls && room.halls.s;
+      if (typeof raw === "string" && raw) {
+        try {
+          const stt = JSON.parse(raw);
+          if (stt && typeof stt.endsAt === "number" && stt.endsAt > lp.at) {
+            stt.endsAt += lp.ms;
+            patch["halls/s"] = JSON.stringify(stt);
+            patch["halls/endsAt"] = stt.endsAt;
+          }
+        } catch (e) {}
+      }
+      return patch;
+    }
+  });
+}
+
 function hostLoop() {
   if (role !== "host" || !room || busy || !code) return;
+  if (window.GnLife && window.GnLife.frozen()) return;
   const h = halls();
   const stage = currentStage();
   const startAt = typeof h.start === "number" ? h.start : 0;
@@ -1826,6 +1857,7 @@ function watchRoom() {
     showRole();
     render();
     sendPartner();
+    lifeSync();
     if (role === "host") hostLoop();
   }, () => setError("Lost the room connection. Check your connection."));
 }
@@ -1896,7 +1928,14 @@ function queryJoin() {
 async function resume() {
   const saved = readJson(PLAYER_KEY, null);
   if (saved && /^[A-Z]{4}$/.test(saved.code) && cleanName(saved.name)) {
-    try { if (await joinRoom(saved.code, cleanName(saved.name))) return true; } catch (e) {}
+    try {
+      const data = (await get(ref(db, "rooms/" + saved.code))).val();
+      if (data && data.life && data.life.closed) {
+        localStorage.removeItem(PLAYER_KEY);
+        return false;
+      }
+      if (await joinRoom(saved.code, cleanName(saved.name))) return true;
+    } catch (e) {}
     localStorage.removeItem(PLAYER_KEY);
   }
   return false;
