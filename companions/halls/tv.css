@@ -1202,3 +1202,7 @@ body.tv {
 .ar-tag.is-rise, .ar-tag.is-swap { background: #5a4a18; color: #ffe9a0; }
 .tv-acard.is-rise small { color: #ffd166; }
 .hj-slam.is-rise { color: #ffe28a; }
+
+/* ?via= shells with no remote (Cast, AirPlay): hide the buttons. Fire TV has its own full screen. */
+.is-noinput .tv-tools, .is-noinput #tv-start, .is-noinput #tv-again { display: none !important; }
+.via-firetv #tv-full { display: none !important; }
