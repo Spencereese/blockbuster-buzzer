@@ -36,6 +36,7 @@ let mode = "";
 let solveDraft = "";
 let lastHtml = "";
 let sending = false;
+let sendingA = -1;
 let note = "";
 let resetArm = 0;
 
@@ -177,6 +178,8 @@ function watchRoom() {
       return;
     }
     parseState();
+    /* Previous move is already in state, so a new Spin tap can go through. */
+    if (sending && typeof wn().a === "number" && wn().a !== sendingA) sending = false;
     pump();
     noteDone();
     render();
@@ -344,17 +347,23 @@ function pump() {
 /* ---------- moves ---------- */
 
 async function doMove(k, v) {
-  if (!S || sending) return;
+  if (!S) return;
+  /* Don't drop a new spin/vowel after a hit just because the previous
+     write is still finishing. Firebase already applied it (a moved). */
+  const curA = typeof wn().a === "number" ? wn().a : 0;
+  if (sending && curA === sendingA) return;
   const spinArg = k === "spin" && v && typeof v === "object" ? v : (k === "spin" ? { w: forcedWedge() } : v);
   const whyV = k === "spin" ? undefined : v;
   const err = E.why(S, uid, k, whyV);
   if (err) { note = err; render(); return; }
   note = "";
-  /* Stay on the vowel keys after a buy so you can buy another. */
+  /* Stay on the vowel keys after a buy so you can buy another, but Spin
+     stays available on that screen too. */
   if (k !== "vowel") mode = "";
   if (k === "solve") solveDraft = "";
   if (navigator.vibrate) { try { navigator.vibrate(k === "spin" ? [20, 30, 40] : 15); } catch (e) {} }
   sending = true;
+  sendingA = curA;
   render();
   const w = wn();
   const entry = { a: typeof w.a === "number" ? w.a : 0, k };
@@ -479,7 +488,10 @@ function turnHtml() {
   const noVow = !E.hidden(answer, rev, E.VOWELS).length;
   if (mode === "vowel") {
     return `<p class="bb-status">Buy a vowel for ${E.money(E.VOWEL_COST)}.</p>${tip}${lettersHtml(E.VOWELS, "vowel")}
-      <button type="button" class="btn btn-ghost" id="cancel">Back</button>${waiting}`;
+      <div class="wl-acts">
+        <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
+        <button type="button" class="btn btn-ghost" id="cancel">Back</button>
+      </div>${waiting}`;
   }
   if (mode === "solve") {
     return `<p class="bb-status">Solve the puzzle.</p>${tip}
@@ -721,9 +733,9 @@ function bindFlick() {
     down = false;
     box.classList.remove("is-drag");
     const speed = Math.abs(vel);
-    /* Weak flicks still count; speed only changes how hard it spins. */
-    if (moved < 8 && speed < 0.05) return;
-    const power = E.clamp(Math.round(1 + Math.min(speed * 40, 9)), 1, 10);
+    /* A tap on the wheel (or the hub that says SPIN) starts a spin too.
+       Flick speed only changes how hard it spins. */
+    const power = (moved < 8 && speed < 0.05) ? 5 : E.clamp(Math.round(1 + Math.min(speed * 40, 9)), 1, 10);
     if (navigator.vibrate) { try { navigator.vibrate(20 + power * 4); } catch (e) {} }
     doMove("spin", { p: power, w: forcedWedge() });
     if (ev) ev.preventDefault();
