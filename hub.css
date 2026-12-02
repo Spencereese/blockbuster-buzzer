@@ -1193,11 +1193,14 @@ html[data-motif="table"] body.companion main {
 .qh-link { background: none; border: 0; padding: 8px 12px; color: var(--accent, #f5c518); font: inherit; font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .qh-link + .qh-link { border-left: 1px solid var(--line, rgba(255,255,255,0.3)); }
 .qh-link:disabled { opacity: 0.5; }
-.qh-tv { margin: 0 0 14px; text-align: center; }
-.qh-steps { margin: 0 0 8px; color: var(--ink-dim, #b9b0c9); font-size: 14px; line-height: 1.4; }
-.qh-pair { display: flex; justify-content: center; align-items: stretch; }
-.qh-code { width: 7.5em; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; padding: 8px; margin-right: 8px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,0.3)); background: var(--surface2, rgba(0,0,0,0.3)); color: var(--ink, #fff); }
-.qh-go { width: auto; padding-left: 22px; padding-right: 22px; margin: 0; }
+.qh-tv-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; border: 1.5px solid var(--line, rgba(255,255,255,0.3)) !important; border-radius: 999px; padding: 7px 14px; }
+.qh-tv-ico { flex: 0 0 auto; }
+.qh-tv-how { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; font-size: 14px; color: var(--ink-dim, #b9b0c9); }
+.qh-tv-how[hidden] { display: none; }
+.qh-how-step { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2, rgba(0,0,0,0.3)); color: var(--ink, #fff); font-weight: 700; }
+.qh-how-arrow { opacity: .6; }
+.qh-how-code { font-size: 18px; letter-spacing: .14em; color: var(--ink, #fff); }
+.qh-msg:empty { display: none; }
 .qh-msg { min-height: 1.3em; margin: 6px 0 0; font-size: 14px; color: var(--ink-dim, #b9b0c9); }
 .qh-msg.is-bad { color: var(--danger-hi, #ff8a7a); }
 .qh-join { display: block; margin: 14px auto 0; }
