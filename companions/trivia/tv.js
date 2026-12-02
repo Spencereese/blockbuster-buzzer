@@ -1475,6 +1475,7 @@
         deadRoom("Room " + code + " has expired.");
         return;
       }
+      if (data.game === "lobby") { toPicker(code); return; }
       if (data.game === "wheel") { toWheel(code); return; }
       if (data.game === "halls") { toHalls(code); return; }
       if (data.game === "close") { toClose(code); return; }
@@ -1508,6 +1509,10 @@
      Fire TV just follow it there. */
   function toWheel(roomCode) {
     location.replace(baseDir() + "companions/wheel/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  /* A lobby room (one code, no game yet) shows on the picker. */
+  function toPicker(roomCode) {
+    location.replace(baseDir() + "tv-picker.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }
   function toClose(roomCode) {
     location.replace(baseDir() + "companions/close/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
@@ -1563,10 +1568,11 @@
       going = "";
       if (from !== code) return;
       var ok = target && target.tvId === uid && !(target.life && target.life.closed) &&
-        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close") &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close" || target.game === "lobby") &&
         !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
+      if (target.game === "lobby") { toPicker(next); return; }
       if (target.game === "wheel") { toWheel(next); return; }
       if (target.game === "halls") { toHalls(next); return; }
       if (target.game === "close") { toClose(next); return; }
