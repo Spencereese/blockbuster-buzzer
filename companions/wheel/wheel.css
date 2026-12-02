@@ -113,3 +113,73 @@ body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 
 .wl-flick-hint { margin: 0 0 8px; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink-dim, #c4bba6); }
 .wl-score-rb { font-weight: 900; }
 .wl-score-tot { font-size: 12px; opacity: 0.8; }
+
+/* Side-peeking wheel: a large disc mostly off the right edge. Flick up or down. */
+html.wl-dragging,
+html.wl-dragging body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+body[data-companion="wheel"] #play.is-ingame {
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+}
+body.wl-has-side #view {
+  padding-right: 48vw;
+  box-sizing: border-box;
+}
+body.wl-has-side .wl-acts { max-width: 50vw; }
+.wl-flick-hint { margin: 0 0 8px; text-align: left; font-size: 14px; font-weight: 700; color: var(--ink-dim, #c4bba6); }
+.wl-sidewheel {
+  --d: min(155vw, 860px);
+  --hang: 0.70;
+  position: fixed;
+  right: 0;
+  top: 16%;
+  bottom: 12%;
+  width: 46vw;
+  z-index: 6;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.wl-sidewheel-clip {
+  position: absolute;
+  width: var(--d);
+  height: var(--d);
+  right: calc(var(--d) * -0.70);
+  top: 50%;
+  margin-top: calc(var(--d) * -0.5);
+  pointer-events: none;
+}
+.wl-sidewheel .wl-wheel-disc {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  will-change: transform;
+  pointer-events: none;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.wl-sidewheel .wl-hub {
+  position: absolute; left: 50%; top: 50%; z-index: 2;
+  width: 14%; height: 14%; margin: -7% 0 0 -7%; border-radius: 50%;
+  background: #17141f; border: 3px solid #f5c518;
+  pointer-events: none;
+}
+.wl-side-tick {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--d) * 0.30);
+  width: 0; height: 0; z-index: 3;
+  margin: -14px -2px 0 0;
+  border-top: 12px solid transparent;
+  border-bottom: 12px solid transparent;
+  border-left: 20px solid #fff;
+  filter: drop-shadow(0 0 3px #17141f);
+  pointer-events: none;
+}
+.wl-sidewheel.is-drag .wl-wheel-disc { transition: none !important; }
+.wl-sidewheel.is-spin .wl-wheel-disc { }

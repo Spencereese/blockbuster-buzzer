@@ -244,14 +244,18 @@
     return n;
   }
 
-  /* turns (full rotations) comes from a flick's strength; default 4. */
+  /* turns (full rotations) comes from a flick's strength; default 4.
+     A negative turns value spins the other way, but still lands on idx. */
   function targetRot(prev, idx, rng, turns) {
     rng = rng || Math.random;
-    var loops = typeof turns === "number" ? clamp(turns, 3, 10) : 4;
+    var dir = (typeof turns === "number" && turns < 0) ? -1 : 1;
+    var loops = typeof turns === "number" ? clamp(Math.abs(turns), 3, 10) : 4;
     var jitter = (rng() - 0.5) * (STEP - 4);
-    var base = prev + 360 * loops;
+    var base = prev + 360 * loops * dir;
     var want = -idx * STEP + jitter;
-    var delta = ((want - base) % 360 + 360) % 360;
+    var delta = dir > 0
+      ? ((want - base) % 360 + 360) % 360
+      : -(((base - want) % 360 + 360) % 360);
     return Math.round((base + delta) * 10) / 10;
   }
 
@@ -623,7 +627,7 @@
       if (!move || move.a !== a || typeof move.k !== "string") return { changed: false, wheel: wheel };
       if (move.k === "spin") {
         feel = spinFeel(move.p);
-        v = { p: move.p, turns: feel.turns, ms: feel.ms };
+        v = { p: move.p, turns: feel.turns * (move.d < 0 ? -1 : 1), ms: feel.ms };
         if (typeof move.w === "number") v.w = move.w;
         else if (typeof opts.wedge === "number") v.w = opts.wedge;
       } else v = move.v;
