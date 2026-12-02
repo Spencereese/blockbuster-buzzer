@@ -142,6 +142,12 @@
       tone(c, "triangle", 311, 0.24, 0.28, 0.18);
       return true;
     }
+    if (name === "achieve") {
+      tone(c, "sine", 659, 0, 0.12, 0.14);
+      tone(c, "sine", 880, 0.1, 0.12, 0.14);
+      tone(c, "sine", 1175, 0.2, 0.3, 0.15);
+      return true;
+    }
     if (name === "solve" || name === "fanfare") {
       tone(c, "sine", 523, 0, 0.18, 0.18);
       tone(c, "sine", 659, 0.14, 0.18, 0.18);
