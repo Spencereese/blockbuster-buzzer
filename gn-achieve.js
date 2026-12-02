@@ -107,9 +107,20 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
+  /* Same stable guest id as gn-icons.js guestId() / HubAuth.profileKey(): 16 hex
+     in "gn-guest-id". Made here if nothing has made it yet, same format. */
   function guestId() {
-    var id = lsGet(GUEST_KEY) || "";
-    if (!/^[a-z0-9]{12}$/.test(id)) { id = mint(); lsSet(GUEST_KEY, id); }
+    var id = lsGet("gn-guest-id") || "";
+    if (/^[a-f0-9]{16}$/.test(id)) return id;
+    var bytes = [], i;
+    try {
+      var a = new Uint8Array(8); crypto.getRandomValues(a);
+      for (i = 0; i < 8; i++) bytes.push((a[i] < 16 ? "0" : "") + a[i].toString(16));
+    } catch (e) {
+      for (i = 0; i < 8; i++) { var n = Math.floor(Math.random() * 256); bytes.push((n < 16 ? "0" : "") + n.toString(16)); }
+    }
+    id = bytes.join("");
+    lsSet("gn-guest-id", id);
     return id;
   }
   function day() {
