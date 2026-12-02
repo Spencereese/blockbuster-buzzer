@@ -1,8 +1,9 @@
 (function () {
   var list = document.getElementById("companion-list");
   var gameList = document.getElementById("game-list");
+  var assist = document.getElementById("assist-open");
   var version = document.getElementById("hub-version");
-  if ((!list && !gameList) || !window.HUB) return;
+  if ((!list && !gameList && !assist) || !window.HUB) return;
 
   if (version) version.textContent = "Version " + window.HUB.version;
 
@@ -43,12 +44,6 @@
     { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Team word clues." },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." }
   ];
-  /* Got the real board: these open straight into the tool. */
-  var BOARD_TOOLS = [
-    { id: "buzzer", label: "Blockbuster", href: "companions/buzzer/index.html?host=1", icon: "buzzer" },
-    { id: "take5", label: "Take 5", href: "companions/take5/index.html", icon: "" },
-    { id: "codenames", label: "Codenames", href: "companions/codenames/index.html", icon: "" }
-  ];
   var byId = {};
 
   function lastPlayed() {
@@ -80,10 +75,6 @@
       '<span class="card-blurb">' + esc(way.blurb || game.blurb) + "</span></span></a></div>";
   }
 
-  function chipHtml(game) {
-    var icon = icons[game.icon] ? '<span class="chip-icon" aria-hidden="true">' + icons[game.icon] + "</span>" : "";
-    return '<a class="helper-chip" data-companion="' + esc(game.id) + '" href="' + esc(game.href) + '">' + icon + esc(game.title) + "</a>";
-  }
 
   function onMenu(kind) {
     return window.HUB.companions.filter(function (game) {
@@ -93,28 +84,17 @@
   }
 
   onMenu("game").forEach(function (game) { byId[game.id] = game; });
-  var helpers = BOARD_TOOLS.filter(function (tool) {
-    return window.HUB.companions.some(function (g) { return g.id === tool.id && g.ready !== false; });
-  }).map(function (tool) {
-    var game = window.HUB.companions.filter(function (g) { return g.id === tool.id; })[0] || {};
-    return chipHtml({ id: tool.id, title: tool.label, href: tool.href, icon: game.icon });
-  }).concat(onMenu("companion").filter(function (game) {
-    return !BOARD_TOOLS.some(function (tool) { return tool.id === game.id; });
-  }).map(chipHtml)).join("");
   if (gameList) {
     gameList.innerHTML = HOME_GAMES.filter(function (row) { return byId[row.id]; }).map(function (row) {
       return tileHtml(byId[row.id], row);
     }).join("");
   }
-  if (list) {
-    list.innerHTML = helpers;
-    list.hidden = !helpers;
-  }
+  if (list) list.hidden = true;
   if (gameList) gameList.addEventListener("click", function (event) {
     var tile = event.target.closest ? event.target.closest(".tile") : null;
     if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));
   });
-  window.HubHome = { games: HOME_GAMES, tools: BOARD_TOOLS, lastPlayed: lastPlayed };
+  window.HubHome = { games: HOME_GAMES, lastPlayed: lastPlayed };
 
   var joinForm = document.getElementById("home-join");
   var joinCode = document.getElementById("home-join-code");

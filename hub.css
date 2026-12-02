@@ -1464,3 +1464,25 @@ body.welcome-open { overflow: hidden; }
 .join-box input[hidden] { display: none; }
 /* Hosting is automatic now (first phone in hosts), so the old opt-in is hidden. */
 label[for="join-host"] { display: none !important; }
+
+/* Home: one button that opens the board-game assist screen. */
+.assist-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 6px 0 18px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+.assist-open svg { width: 22px; height: 22px; flex: 0 0 auto; }
+.assist-open:active { transform: scale(0.98); }

@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.48.0",
+  version: "2.48.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -754,6 +754,46 @@ window.HUB = {
           "Split deals everyone into 2, 3, or 4 teams.",
           "Select two or more names, then Tiebreak picks one of them."
         ]
+      }
+    },
+    {
+      id: "timer",
+      title: "Timer",
+      blurb: "A countdown.",
+      href: "companions/timer/index.html",
+      mark: "1:00",
+      icon: "clock",
+      ready: true,
+      category: "companion",
+      menu: false,
+      theme: {
+        bg: "#1a1630",
+        accent: "#ffb45a",
+        accentHi: "#ffe0b0",
+        accentInk: "#2a1608",
+        themeColor: "#1a1630",
+        scheme: "dark",
+        title: "#ffe0b0"
+      }
+    },
+    {
+      id: "score",
+      title: "Score",
+      blurb: "Keep a tally.",
+      href: "companions/score/index.html",
+      mark: "+1",
+      icon: "score",
+      ready: true,
+      category: "companion",
+      menu: false,
+      theme: {
+        bg: "#14241c",
+        accent: "#7be0a8",
+        accentHi: "#d6ffe8",
+        accentInk: "#0b1c14",
+        themeColor: "#14241c",
+        scheme: "dark",
+        title: "#d6ffe8"
       }
     }
   ]

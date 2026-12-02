@@ -1,0 +1,14 @@
+.tm { max-width: 440px; margin: 0 auto; padding: 16px 18px calc(28px + var(--safe-bottom)); text-align: center; }
+.tm-time { margin: 18px 0 22px; font-family: var(--display); font-weight: 800; font-size: 92px; line-height: 1; letter-spacing: 0.02em; color: var(--ink); }
+.tm-time.is-low { color: var(--danger-hi); }
+.tm-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
+.tm-presets button {
+  min-width: 72px; min-height: 40px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+  font: 700 15px var(--body); cursor: pointer;
+}
+.tm-presets button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.tm-step { display: flex; justify-content: center; gap: 10px; margin: 0 0 18px; }
+.tm-step .btn { width: auto; min-width: 96px; margin: 0; }
+.tm #go, .tm #reset { max-width: 280px; margin-left: auto; margin-right: auto; }
+.tm #reset { margin-top: 8px; }
