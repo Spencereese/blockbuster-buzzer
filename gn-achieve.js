@@ -300,7 +300,7 @@
   /* Signed out: the next person on this phone starts as a new guest. */
   function unlink() {
     cloudStop();
-    lsSet(GUEST_KEY, mint());
+    lsDel("gn-guest-id"); /* next person: a new guest id everywhere */
     setOwner("g:" + guestId());
     emitChange();
   }
