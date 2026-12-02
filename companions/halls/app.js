@@ -304,6 +304,7 @@ function saveRecord() {
   r.last = key;
   r.runs++;
   const first = S.cfg && S.cfg.m === "first";
+  if (window.HubStats) window.HubStats.bump({ game: "halls", runs: 1, wins: S.stage === "victory" && !first ? 1 : 0 });
   if (S.stage === "victory" && !first) r.wins++;
   r.caught += p.st.cat || 0;
   r.shimmer += p.st.sh || 0;

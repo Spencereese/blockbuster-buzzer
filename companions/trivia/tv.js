@@ -1350,6 +1350,7 @@
         deadRoom("Room " + code + " has expired.");
         return;
       }
+      if (data.game === "wheel") { toWheel(code); return; }
       if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv" && data.game !== "words") {
         deadRoom("Room " + code + " is a different game.");
         return;
@@ -1362,6 +1363,13 @@
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
+  }
+
+  /* Wheel of Misfortune has its own TV page. Same TV, same sign-in (same
+     origin), and ?via carries over, so the Cast receiver frame, AirPlay and
+     Fire TV just follow it there. */
+  function toWheel(roomCode) {
+    location.replace(baseDir() + "companions/wheel/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }
 
   /* A room that ended or never existed. With a remote, the viewer presses
@@ -1411,10 +1419,11 @@
       going = "";
       if (from !== code) return;
       var ok = target && target.tvId === uid &&
-        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words") &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel") &&
         !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
+      if (target.game === "wheel") { toWheel(next); return; }
       saveRoom(next);
       watch(next);
     }, function () {

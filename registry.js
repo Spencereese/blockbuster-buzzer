@@ -10,7 +10,7 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", or "hall" (otherwise the card shows mark text).
+      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", or "wheel" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
@@ -37,7 +37,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.31.0",
+  version: "2.32.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -368,6 +368,56 @@ window.HUB = {
           "On your turn, the clue-giver types a one-word clue and a number. Teammates tap words to suggest them, and the captain confirms each guess.",
           "You can guess up to the number plus one. A bystander or the other team's word ends your turn. You can also end it yourself.",
           "Find all your words first to win. Hit the trap word and you lose right away. The host can turn on a turn timer. Wins add up across games."
+        ]
+      }
+    },
+    {
+      id: "wheel",
+      title: "Wheel of Misfortune",
+      blurb: "Spin, call letters, and solve the puzzle. Watch out for Misfortune.",
+      href: "companions/wheel/index.html",
+      mark: "Spin",
+      icon: "wheel",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#1a1030",
+        bgGlow: "#5b2a86",
+        bgDeep: "#0d0818",
+        surface: "#24163d",
+        surface2: "#1b1030",
+        ink: "#f7f2ea",
+        inkDim: "#c9bfd8",
+        accent: "#f5c518",
+        accentHi: "#ffe56a",
+        accentInk: "#1a1030",
+        line: "rgba(245, 197, 24, 0.55)",
+        danger: "#e23b3b",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(13, 8, 24, 0.94)",
+        barInk: "#f5c518",
+        glow: "rgba(245, 197, 24, 0.35)",
+        markFrom: "#e8508f",
+        markTo: "#5b2a86",
+        markInk: "#ffe9a8",
+        title: "#ffe9a8",
+        focus: "#ffe56a",
+        hot: "#ffe56a",
+        overBg: "#5a1820",
+        overInk: "#f7f2ea",
+        bannerBg: "rgba(26, 16, 48, 0.92)",
+        themeColor: "#1a1030",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #7a2a6a 0%, #3a1f5e 52%, #1a1030 100%)"
+      },
+      rules: {
+        summary: [
+          "Open Wheel of Misfortune on your phone to host. Tap Show on TV (or Cast) and type the code the TV shows, or open companions/wheel/tv.html on the TV and scan its QR code. Everyone else scans or taps Join.",
+          "On your turn: Spin, Buy a vowel for $250, or Solve. Land on cash and call a consonant: each one on the board pays the wedge value. A letter that isn't there passes the turn.",
+          "Bankrupt wipes your round money. Lose a Turn passes the wheel.",
+          "Misfortune wedges: Swap Meet trades your round money with the leader (or with last place if you lead). Gift Card hands up to $500 to whoever has the least. Spoiler gives everyone a free letter.",
+          "Solve to bank your round money (at least $1,000). A wrong solve passes the turn. After 3 rounds, the highest total wins.",
+          "The host's phone can skip a turn, swap in a new puzzle, or reset the game."
         ]
       }
     },
