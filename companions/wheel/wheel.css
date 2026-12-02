@@ -1,0 +1,85 @@
+/* Wheel of Misfortune, phone view. Shares hub.css, room.css and
+   blockbuster.css for the bar, fields and buttons. */
+.wl #play.is-ingame .room-code,
+.wl #play.is-ingame #code-label,
+.wl #play.is-ingame .room-hint { display: none; }
+.wl-round { margin: 2px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim, #c4bba6); }
+.wl-round b { color: var(--accent, #f5c518); font-size: 15px; letter-spacing: 0; }
+.wl-board {
+  padding: 6px 4px; border-radius: 10px; background: #0f3d2a;
+  border: 3px solid var(--accent, #f5c518); box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+}
+.wl-row { display: flex; justify-content: center; }
+.wl-t {
+  flex: 1 1 0; min-width: 0; max-width: 30px; aspect-ratio: 3 / 4; margin: 1px; border-radius: 3px;
+  background: #1f7a4d; color: #17141f; font-weight: 900; font-size: clamp(11px, 4.4vw, 22px);
+  display: flex; align-items: center; justify-content: center; line-height: 1;
+}
+.wl-t.is-dead { background: transparent; }
+.wl-t.is-on { background: #fbfaf5; }
+.wl-cat {
+  margin: 6px 0 0; padding: 4px 0; border-radius: 8px; text-align: center;
+  background: var(--surface, #24163d); border: 1px solid var(--line, rgba(245, 197, 24, 0.5));
+  font-size: 15px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: var(--title, #ffe9a8);
+}
+.wl-banner { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: 16px; font-weight: 800; text-align: center; min-height: 22px; }
+.wl-banner.is-good { background: rgba(58, 165, 93, 0.25); color: #d8ffe5; }
+.wl-banner.is-bad { background: #0b0a0e; color: #ff8a7a; border: 2px solid #e23b3b; }
+.wl-banner.is-mis { background: rgba(232, 80, 143, 0.3); color: #ffe0ee; border: 2px solid #e8508f; }
+.wl-turn { margin: 6px 0 10px; }
+.wl-yourturn { margin: 6px 0 8px; font-size: 26px; font-weight: 900; color: var(--accent, #f5c518); text-align: center; }
+.wl-landed { margin: 4px 0; font-size: 18px; font-weight: 800; text-align: center; }
+.wl-landed b { color: var(--accent, #f5c518); font-size: 24px; }
+.wl-note { margin: 4px 0 8px; color: var(--danger-hi, #ff8a7a); font-weight: 700; }
+.wl-acts { display: flex; flex-direction: column; gap: 10px; }
+.wl-acts .btn { width: 100%; min-height: 56px; font-size: 18px; }
+.wl-spin { min-height: 72px !important; font-size: 26px !important; letter-spacing: 0.12em; text-transform: uppercase; }
+.wl-act small { font-weight: 700; opacity: 0.8; margin-left: 6px; }
+.wl-act:disabled, .wl-spin:disabled { opacity: 0.45; }
+.wl-keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 8px 0 12px; }
+.wl-keys.is-vowel { grid-template-columns: repeat(5, 1fr); }
+.wl-key {
+  min-height: 50px; padding: 0; border-radius: 10px; border: 2px solid var(--line, rgba(245, 197, 24, 0.5));
+  background: var(--surface, #24163d); color: var(--ink, #f7f2ea); font-size: 22px; font-weight: 900;
+  touch-action: manipulation;
+}
+.wl-key:active { background: var(--accent, #f5c518); color: var(--accent-ink, #1a1030); }
+.wl-key:disabled { opacity: 0.25; text-decoration: line-through; }
+.wl-field input { font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
+.wl-mini { width: min(64vw, 260px); margin: 4px auto 6px; }
+.wl-mini svg { display: block; width: 100%; height: auto; }
+.wl-scores { list-style: none; margin: 8px 0 0; padding: 0; }
+.wl-scores li {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 8px 10px; border-radius: 10px;
+  background: var(--surface, #24163d); border: 2px solid transparent;
+}
+.wl-scores li.is-turn { border-color: var(--accent, #f5c518); }
+.wl-scores li i, .wl-people li i { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+.wl-scores li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.wl-scores li b { font-size: 17px; color: var(--title, #ffe9a8); }
+.wl-scores li small { min-width: 64px; text-align: right; color: var(--ink-dim, #c4bba6); font-weight: 700; }
+.wl-people { list-style: none; margin: 0 0 10px; padding: 0; }
+.wl-people li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 17px; font-weight: 700; }
+.wl-people small { color: var(--ink-dim, #c4bba6); font-weight: 700; }
+.wl-legend { list-style: none; margin: 0; padding: 0; }
+.wl-legend li { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: var(--ink-dim, #c4bba6); }
+.wl-legend b {
+  display: inline-block; min-width: 104px; margin-right: 8px; padding: 2px 6px; border-radius: 6px; text-align: center;
+  font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.w-bk { background: #0b0a0e; color: #fff; border: 1px solid #555; }
+.w-lose { background: #f4efe2; color: #17141f; }
+.w-swap { background: #e8508f; color: #fff; }
+.w-gift { background: #14b8a6; color: #0b0a0e; }
+.w-spoil { background: #ff8c14; color: #0b0a0e; }
+.wl-win { margin: 4px 0 8px; font-size: 34px; font-weight: 900; color: var(--accent, #f5c518); }
+.wl-final { list-style: none; margin: 8px 0 12px; padding: 0; }
+.wl-final li { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface, #24163d); font-size: 18px; font-weight: 800; }
+.wl-final li.is-win { border: 2px solid var(--accent, #f5c518); }
+.wl-remote-label { margin: 6px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim, #c4bba6); }
+.wl-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.wl-tools .btn { flex: 1 1 45%; min-height: 44px; font-size: 14px; }
+.wl-danger { color: var(--danger-hi, #ff8a7a) !important; }
+.wl .bb-actions .btn { flex: 1; }
+.wl-act { background: var(--surface, #24163d); color: var(--ink, #f7f2ea); border: 2px solid var(--line, rgba(245, 197, 24, 0.55)); }
+body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 0.04em; }

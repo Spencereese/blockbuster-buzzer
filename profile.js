@@ -111,7 +111,9 @@
       ["take5", Math.max(games.take5 && games.take5.games || 0, games.take5 && games.take5.rounds || 0)],
       ["dice", games.dice && games.dice.rolls || 0],
       ["picker", games.picker && games.picker.picks || 0],
-      ["room", games.room && games.room.rounds || 0]
+      ["room", games.room && games.room.rounds || 0],
+      ["halls", games.halls && games.halls.runs || 0],
+      ["wheel", games.wheel && games.wheel.games || 0]
     ];
     var best = 0;
     var id = "";
@@ -216,6 +218,8 @@
     if (g.dice.rolls) lines.push(["Dice", g.dice.rolls + " rolls"]);
     if (g.picker.picks) lines.push(["Picker", g.picker.picks + " picks"]);
     if (g.room.rounds) lines.push(["Buzzer rooms", g.room.rounds + " rounds"]);
+    if (g.halls && g.halls.runs) lines.push(["Wild Halls", g.halls.runs + (g.halls.runs === 1 ? " run" : " runs") + " \u00b7 " + g.halls.wins + " wins"]);
+    if (g.wheel && g.wheel.games) lines.push(["Wheel of Misfortune", g.wheel.games + (g.wheel.games === 1 ? " game" : " games") + " \u00b7 " + g.wheel.wins + " wins \u00b7 " + g.wheel.solves + " solves"]);
     games.innerHTML = "";
     gamesLabel.hidden = !lines.length;
     lines.forEach(function (row) {

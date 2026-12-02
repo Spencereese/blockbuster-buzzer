@@ -23,6 +23,7 @@
     bird: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 4.5a3 3 0 0 1 3 2.6l2.6.9-2.6 1.1c-.3 4.6-3.6 8.4-8.5 8.9l-1.6 3.5H7l1.2-3.6C5.3 17.4 3 15.4 2 12.5c2.4 1.2 4.8 1.5 7 .9-2-1-3.3-2.7-3.8-4.9 2.2 1.6 4.4 2.4 6.6 2.3l.7-2.8a3 3 0 0 1 3-3.5zm.4 2.1a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z"/></svg>',
     tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/><path fill="currentColor" d="M10.6 8.2h2.2c1.5 0 2.4.8 2.4 2 0 .9-.5 1.4-1.3 1.8l-.3.2v.8h-1.8v-1.6l.8-.4c.5-.2.7-.4.7-.7 0-.3-.3-.5-.7-.5h-2v-1.6zm1.2 5.4h1.8V15h-1.8z"/></svg>',
     hall: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20V11l8-7 8 7v9h-5.2v-6.2H9.2V20H4zm7.2-1.6h1.6V14h3.4v4.4H18V11.3L12 6.1l-6 5.2V20h1.8V14h3.4v4.4z"/></svg>',
+    wheel: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.2a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6z"/><path fill="currentColor" d="M11 4.5h2v15h-2zM4.5 11h15v2h-15zM6.3 7.7l1.4-1.4 10 10-1.4 1.4zM16.3 6.3l1.4 1.4-10 10-1.4-1.4z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>',
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
@@ -55,7 +56,9 @@
       board: { href: "companions/codenames/index.html", blurb: "Key card for Codenames." },
       tv: { href: "companions/words/index.html?tv=1", blurb: "Team word clues." } } },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], ways: {
-      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } }
+      tv: { href: "companions/halls/index.html", blurb: "Co-op creature run." } } },
+    { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], ways: {
+      tv: { href: "companions/wheel/index.html?tv=1", blurb: "Spin, solve, and dodge Misfortune." } } }
   ];
   var TAB_KEY = "gn-home-tab";
   var byId = {};

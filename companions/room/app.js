@@ -556,7 +556,7 @@ function enterHost(code) {
 
 /* Blockbuster basics: the same room can switch to the app-run game or
    go up on a TV (the TV version is the app-run game). */
-const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words"];
+const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words", "wheel"];
 function gameUrl(game, code, name) {
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
@@ -1484,7 +1484,7 @@ async function redirectToGame(code, name) {
   if (!data) return false;
   const game = data.game;
   const here = document.body && document.body.getAttribute("data-companion");
-  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words") && here !== game) {
+  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words" || game === "wheel") && here !== game) {
     const url = new URL("../" + game + "/index.html", location.href);
     url.searchParams.set("room", code);
     if (name) url.searchParams.set("name", name);

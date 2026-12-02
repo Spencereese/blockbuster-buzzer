@@ -39,6 +39,18 @@
   }
   var AGENTS = ["#d8c9a3", "#c8352e", "#d8c9a3", "#2f6db5", "#d8c9a3", "#c8352e", "#2f6db5", "#1b1b1f", "#d8c9a3"];
 
+  /* Twelve-wedge game-show wheel with a gold rim. */
+  var WHEEL = ["#e23b3b", "#f5c518", "#2f7fd8", "#0b0a0e", "#3aa55d", "#8b5cf6", "#e8508f", "#f07f22", "#2f7fd8", "#f5c518", "#14b8a6", "#e23b3b"];
+  function wheel(cx, cy, r) {
+    var out = '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 2) + '" fill="#f5c518"/>';
+    for (var i = 0; i < 12; i++) {
+      var a0 = (i * 30 - 90) * Math.PI / 180, a1 = ((i + 1) * 30 - 90) * Math.PI / 180;
+      out += '<path d="M' + cx + " " + cy + "L" + (cx + r * Math.cos(a0)).toFixed(2) + " " + (cy + r * Math.sin(a0)).toFixed(2) +
+        "A" + r + " " + r + " 0 0 1 " + (cx + r * Math.cos(a1)).toFixed(2) + " " + (cy + r * Math.sin(a1)).toFixed(2) + 'Z" fill="' + WHEEL[i] + '"/>';
+    }
+    return out + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.2).toFixed(2) + '" fill="#1a1030" stroke="#f5c518" stroke-width="1.5"/>';
+  }
+
   window.HubTileArt = {
     trivia: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#1c1630"/>' + '<circle cx="24" cy="24" r="17" fill="#fff"/>' + pie(24, 24, 15, PIE, "#fff")),
@@ -60,6 +72,11 @@
     words: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#2b2a33"/>' + grid(8, 8, 9.33, 2.67, AGENTS)),
       motif: svg("0 0 100 100", grid(4, 4, 28, 6, AGENTS))
+    },
+    wheel: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#1a1030"/>' + wheel(24, 25, 17) +
+        '<path d="M20 4h8l-4 7z" fill="#fff" stroke="#1a1030" stroke-width="1"/>'),
+      motif: svg("0 0 100 100", wheel(50, 50, 46))
     }
   };
 })();

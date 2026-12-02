@@ -13,7 +13,7 @@ import {
 import "../gn-bridge.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-export const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words"];
+export const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words", "wheel"];
 
 export function normalizeCode(value) {
   return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -51,7 +51,8 @@ export const INIT = {
   trivia: { phase: "locked", round: 1, trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" } },
   blockbuster: { blockbuster: { stage: "lobby" } },
   take5tv: { take5tv: { stage: "lobby" } },
-  words: { words: { stage: "lobby" } }
+  words: { words: { stage: "lobby" } },
+  wheel: { wheel: { stage: "lobby" } }
 };
 
 /* Opened from the home Games list with no room in the link. ?join=1 means
