@@ -322,6 +322,7 @@ function saveRecord() {
   r.runs++;
   const first = S.cfg && S.cfg.m === "first";
   if (window.HubStats) window.HubStats.bump({ game: "halls", runs: 1, wins: S.stage === "victory" && !first ? 1 : 0 });
+  if (window.GNAchieve) window.GNAchieve.event("halls", "run", { key: key, host: !!(room && room.hostId === uid), won: S.stage === "victory", first: !!first, caught: p.st.cat || 0, shimmer: p.st.sh || 0 });
   if (S.stage === "victory" && !first) r.wins++;
   r.caught += p.st.cat || 0;
   r.shimmer += p.st.sh || 0;

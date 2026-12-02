@@ -661,11 +661,41 @@ async function quickHost() {
   return false;
 }
 
+/* Achievements: captain runs, and the final result. */
+let wordsRun = 0;
+let wordsSig = "";
+let wordsTurn = "";
+function noteAch() {
+  const A = window.GNAchieve;
+  const w = wd();
+  if (!A || !uid || !myTeam()) return;
+  const key = code + ":" + (w.start || 0) + ":" + (w.round || 1);
+  const last = w.last;
+  const sig = last ? w.g + ":" + last.i : "";
+  if (!sig) wordsSig = "";
+  if (sig && sig !== wordsSig) {
+    wordsSig = sig;
+    if (capOf(last.team) === uid) {
+      wordsRun = last.c === last.team ? wordsRun + 1 : 0;
+      if (wordsRun >= 3) A.event("words", "run", { key: key + ":" + w.g, n: wordsRun });
+    }
+  }
+  if (w.turn !== wordsTurn) { wordsTurn = w.turn; wordsRun = 0; }
+  if (w.stage === "over") {
+    const mine = myTeam();
+    A.event("words", "done", {
+      key: key, host: isHost(), won: w.winner === mine,
+      giver: giverOf(mine) === uid, trap: w.why === "assassin" && w.winner !== mine
+    });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const w = wd();
   const stage = w.stage || "lobby";
+  noteAch();
   const lobby = stage === "lobby";
   els.play.classList.toggle("is-ingame", !lobby);
   paintQuick(stage);

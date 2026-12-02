@@ -704,11 +704,26 @@ async function quickHost() {
   return false;
 }
 
+/* Achievements: a painful hand, and the final standing. */
+function noteAch() {
+  const A = window.GNAchieve;
+  const s = t5();
+  if (!A || !uid || !isSeated()) return;
+  const key = code + ":" + (s.start || 0);
+  if (s.stage === "scored") A.event("take5tv", "hand", { key: key + ":" + (s.hand || 0), got: (s.got || {})[uid] || 0 });
+  if (s.stage === "over") {
+    const ids = seatIds();
+    const low = Math.min.apply(null, ids.map(bullsOf));
+    A.event("take5tv", "done", { key: key, host: isHost(), bulls: bullsOf(uid), won: ids.length > 1 && bullsOf(uid) === low });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const s = t5();
   const stage = s.stage || "lobby";
+  noteAch();
   els["room-code"].textContent = "Room " + code;
   els["t5-me"].textContent = stage !== "lobby" && isSeated() ? "Your bulls: " + bullsOf(uid) : "";
   paintQuick(stage);

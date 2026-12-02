@@ -193,6 +193,7 @@ function watchRoom() {
     if (sending && typeof wn().a === "number" && wn().a !== sendingA) sending = false;
     pump();
     noteDone();
+    noteAch();
     render();
     lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
@@ -422,6 +423,16 @@ function noteDone() {
   if (window.HubStats) {
     window.HubStats.bump({ game: "wheel", games: 1, wins: E.winners(S).indexOf(uid) !== -1 ? 1 : 0, solves: (S.sv || {})[uid] || 0 });
   }
+  if (window.GNAchieve) {
+    window.GNAchieve.event("wheel", "done", { key: key, host: isHost(), won: E.winners(S).indexOf(uid) !== -1, sweep: S.n > 0 && (S.sv || {})[uid] === S.n });
+  }
+}
+
+/* Achievements: my own spin results (solve, big wedge, bankrupt). */
+function noteAch() {
+  const e = S && S.e;
+  if (!window.GNAchieve || !e || e.p !== uid || (e.k !== "solve" && e.k !== "cash" && e.k !== "bankrupt")) return;
+  window.GNAchieve.event("wheel", e.k, { key: code + ":" + (S.pz || []).join("") + ":" + S.r + ":" + e.id, amt: e.amt });
 }
 
 /* ---------- render ---------- */
