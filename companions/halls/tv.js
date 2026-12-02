@@ -114,7 +114,7 @@
   function serverNow() { return Date.now() + offset; }
   function typeInfo(id) { return (W.typeInfo && W.typeInfo(id)) || { id: id, name: id, color: "#e8b84a", ink: "#2a1e08" }; }
   function creature(id) { return W.creature ? W.creature(id) : null; }
-  function hallInfo(n) { return (W.hallInfo && W.hallInfo(n)) || { name: "A hall", keeper: "The keeper", typ: "ember", ph: [], line: "", trick: "" }; }
+  function hallInfo(n) { return (W.hallInfo && W.hallInfo(n)) || { name: "A hall", keeper: "The boss", typ: "ember", ph: [], line: "", trick: "" }; }
   function halls() { return (room && room.halls) || {}; }
 
   var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game"];
@@ -250,7 +250,7 @@
     if (!S) return;
     var st = S.stage;
     if (S.ev && S.ev.at && serverNow() - S.ev.at < 6000 && flashKey !== "ev" + S.ev.at && flashKey) { flash("ev" + S.ev.at, S.ev.t === "goal" ? "Room goal done! +3c each" : S.ev.txt, S.ev.t === "goal" ? "bloom" : "gift"); return; }
-    if (st === "catch" && S.cr && S.cr.why === "victory" && S.sight && S.sight.id === S.feat) { flash("ft" + S.a, "This week's Wanderer!", "shimmer"); return; }
+    if (st === "catch" && S.cr && S.cr.why === "victory" && S.sight && S.sight.id === S.feat) { flash("ft" + S.a, "This week's featured!", "shimmer"); return; }
     if (st === "catch" && S.cr && S.cr.why === "victory" && !S.sight) { flash("fr" + S.a, "Freed from the hall!"); return; }
     if (st === "camp") { flash("cp" + S.a, "Camp Game!", "bloom"); return; }
     if (st === "result" && revealPending()) return;
@@ -260,16 +260,16 @@
     if (st === "clash" && S.clash && S.clash.team && S.clash.team.ok) { flash("tb" + S.a, TEAM_OK[S.clash.team.k] || "TEAM BLOCK!", "bloom"); crowd(0.9, "tb" + S.a); return; }
     if (st === "battle" && S.boss && S.boss.intent && S.boss.intent.need) { flash("tm" + S.a, "TEAM MOVE!", "boss"); return; }
     if (st === "clash" && S.clash && S.clash.duo) { flash("du" + S.a, "DUO: " + S.clash.duo + "!", "bloom"); return; }
-    if (st === "clash" && S.clash && S.clash.raid && !hasLine(S.clash.lines, "teamcombo")) { flash("ra" + S.a, "ROSTER RALLY!", "bloom"); return; }
-    if (st === "catch" && S.sight) flash("si" + S.a, ((creature(S.sight.id) || {}).rarity >= 3 ? "Wanderer sighted!" : "Rare sighting!"), "shimmer");
+    if (st === "clash" && S.clash && S.clash.raid && !hasLine(S.clash.lines, "teamcombo")) { flash("ra" + S.a, "TEAM RALLY!", "bloom"); return; }
+    if (st === "catch" && S.sight) flash("si" + S.a, ((creature(S.sight.id) || {}).rarity >= 3 ? "Legendary sighted!" : "Rare sighting!"), "shimmer");
     else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone toss!");
     else if (st === "result" && S.sres && S.sres.ok) flash("sr" + S.a, "Caught together!", "shimmer");
-    else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Glint catch!", "shimmer");
+    else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Rare catch!", "shimmer");
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "teamcombo")) flash("tc" + S.a, "TEAM COMBO!", "bloom");
-    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "revive")) flash("rv" + S.a, "Back on their feet!", "bloom");
-    else if (st === "intro" && S.boss) flash("in" + S.a, hallInfo(S.boss.n).final ? "Final keeper!" : "Keeper!", "boss");
-    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "bloom")) flash("bl" + S.a, "Bloom!", "bloom");
-    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "phase")) flash("ph" + S.a, "Phase shift!", "boss");
+    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "revive")) flash("rv" + S.a, "Revived!", "bloom");
+    else if (st === "intro" && S.boss) flash("in" + S.a, hallInfo(S.boss.n).final ? "Final boss!" : "Boss!", "boss");
+    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "bloom")) flash("bl" + S.a, "Level up!", "bloom");
+    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "phase")) flash("ph" + S.a, "Phase 2!", "boss");
     else if (st === "hallwin") flash("hw" + S.a, "Hall cleared!");
     else if (st === "victory") flash("v" + S.a, "Victory!");
     else if (st === "defeat") flash("d" + S.a, "The run ends", "boss");
@@ -322,7 +322,7 @@
     });
     return out;
   }
-  function gameName(g) { return g === "rhythm" ? "Rhythm toss: tap the beat" : g === "aim" ? "Aimed toss: lock the lines" : "Timing toss: stop in the gold"; }
+  function gameName(g) { return g === "rhythm" ? "Rhythm throw: tap the beat" : g === "aim" ? "Aimed throw: lock the lines" : "Timing throw: stop in the gold"; }
   function optLabel(o) {
     if (o.k === "patch") return "Wild swarm";
     if (o.k === "event") return "Mystery";
@@ -375,7 +375,7 @@
   }
   /* ---------- v5d team album: meta progress across runs, kept on this TV ---------- */
   var ALBUM_KEY = "gn-halls-album-v1";
-  var TITLES = [[0, "Trail Rookies"], [8, "Patch Rangers"], [16, "Hall Breakers"], [26, "Keeper Friends"], [36, "Wild Wardens"], [46, "Crown Keepers"], [58, "Journal Keepers"]];
+  var TITLES = [[0, "Trail Rookies"], [8, "Patch Rangers"], [16, "Hall Breakers"], [26, "Veterans"], [36, "Wild Wardens"], [46, "Champions"], [58, "Collectors"]];
   function albumRead() {
     var a = null;
     try { a = JSON.parse(localStorage.getItem(ALBUM_KEY) || "null"); } catch (e) { a = null; }
@@ -444,11 +444,11 @@
     var sig = n + "|" + album.cr + "|" + album.r + "|" + JSON.stringify(album.c).length;
     if (sig === albumPaint) return;
     albumPaint = sig;
-    box.innerHTML = '<p class="tv-kicker">Field Journal</p>' +
+    box.innerHTML = '<p class="tv-kicker">Creature Log</p>' +
       '<p class="tv-album-t"><b>' + esc(n) + "</b> / " + esc(tot) + ' found · <span class="tv-album-rank">' + esc(t.name) + "</span></p>" +
       '<div class="tv-adots">' + albumDots() + "</div>" +
       '<p class="tv-album-s">' + ico("crown") + esc(album.cr) + " · " + ico("clock") + esc(album.r) + (t.next ? " · next " + esc(t.next[0]) : "") + "</p>" +
-      '<button type="button" class="tv-btn tv-focus tv-album-open" id="tv-album-open">Open journal</button>';
+      '<button type="button" class="tv-btn tv-focus tv-album-open" id="tv-album-open">Open log</button>';
   }
   function openAlbum(on) {
     var o = els["tv-album-full"];
@@ -459,13 +459,13 @@
     var cards = (W.CREATURES || []).map(function (c) {
       var got = album.c[c.id];
       var pe = got && W.personaOf ? (W.PERSONAS[W.personaOf(c.id)] || {}).name : "";
-      var tag = got === 2 ? "<small>Glint</small>" : (c.from && got ? "<small>Risen</small>" : (pe ? "<small>" + esc(pe) + "</small>" : ""));
+      var tag = got === 2 ? "<small>Rare</small>" : (c.from && got ? "<small>Evolved</small>" : (pe ? "<small>" + esc(pe) + "</small>" : ""));
       return '<span class="tv-acard' + (got ? " is-" + esc(c.typ) : "") + (got === 2 ? " is-sh" : "") + (c.from && got ? " is-rise" : "") + '">' + (got ? esc(c.name) + tag : "???") + "</span>";
     }).join("");
-    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Field Journal · kept on this TV across every game</p>' +
+    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Creature Log · saved on this TV across every game</p>' +
       '<h1 class="tv-title">' + esc(t.name) + '</h1><p class="tv-lede">' + esc(n) + " of " + esc((W.CREATURES || []).length) + " creatures found · " + esc(album.cr) + " Wild Crown" + (album.cr === 1 ? "" : "s") + " · " + esc(album.w) + " wins in " + esc(album.r) + " runs</p>" +
       '<p class="tv-akeeps">' + keepers + '</p><div class="tv-acards">' + cards + "</div>" +
-      '<button type="button" class="tv-btn tv-gold tv-focus" id="tv-album-close">Close journal</button></div>';
+      '<button type="button" class="tv-btn tv-gold tv-focus" id="tv-album-close">Close log</button></div>';
     o.hidden = false;
     var cb = $("tv-album-close");
     if (cb) { cb.addEventListener("click", function () { openAlbum(false); }); cb.focus(); }
@@ -528,7 +528,7 @@
   function featLine() {
     var f = S && S.feat ? creature(S.feat) : (W.featured ? W.featured(serverNow()) : null);
     if (!f) return "";
-    return '<div class="tv-feat"><span class="tv-feat-art">' + art(f.id, { still: true }) + '</span><span><b>Wanderer: ' + esc(f.name) + "</b><br>Halfway up · catch it!</span></div>";
+    return '<div class="tv-feat"><span class="tv-feat-art">' + art(f.id, { still: true }) + '</span><span><b>Featured: ' + esc(f.name) + "</b><br>Halfway up · catch it!</span></div>";
   }
   function presentIds() {
     var on = halls().on || {};
@@ -602,7 +602,7 @@
       return '<div class="tv-hold-c is-' + esc(ci.typ) + '"><span class="tv-hold-art">' + art(o.id, { shimmer: !!o.sh, still: true }) + '</span><span class="tv-hold-charm"' + holdSync() + '></span>' +
         '<span class="tv-knots"><i' + holdSync(0) + '></i><i' + holdSync(1) + '></i><i' + holdSync(2) + '></i></span><p class="tv-swc-n">' + esc(ci.name) + "</p></div>";
     }).join("");
-    return '<div class="tv-center tv-hold"><p class="tv-kicker">' + (S.sres ? "The charm is thrown" : "Rare toss") + '</p><h1 class="tv-title">Will it hold…?</h1><div class="tv-hold-row">' + cards + "</div></div>";
+    return '<div class="tv-center tv-hold"><p class="tv-kicker">' + (S.sres ? "It's in the air" : "Rare throw") + '</p><h1 class="tv-title">Catching…</h1><div class="tv-hold-row">' + cards + "</div></div>";
   }
   function viewOpen() {
     var rounds = S.order.length <= 2 ? 3 : 2;
@@ -613,7 +613,7 @@
     var how = first ? '<div class="tv-howto">' +
       '<div class="tv-how"><span class="tv-how-n">1</span><span class="tv-how-ico"><span class="tv-lantern"></span></span><b>Toss</b><span>Time your throw</span></div>' +
       '<div class="tv-how"><span class="tv-how-n">2</span><span class="tv-how-ico">' + (W.nodeIcon ? W.nodeIcon("patch") : "") + '</span><b>Vote</b><span>Pick the trail</span></div>' +
-      '<div class="tv-how"><span class="tv-how-n">3</span><span class="tv-how-ico tv-how-trio">' + ico("sword") + ico("shield") + ico("star") + '</span><b>Team up</b><span>Beat the keeper</span></div>' +
+      '<div class="tv-how"><span class="tv-how-n">3</span><span class="tv-how-ico tv-how-trio">' + ico("sword") + ico("shield") + ico("star") + '</span><b>Team up</b><span>Beat the boss</span></div>' +
       "</div>" : "";
     return '<div class="tv-center' + (first ? " tv-open-first" : "") + '"><p class="tv-kicker">' + (S.cfg && S.cfg.m === "first" ? esc((W.FIRST || {}).name || "First Trail") + " · ~6 min" : "Run " + esc(S.runs || 1) + " · " + esc((W.DIFFS[S.cfg.d] || {}).name || "")) + "</p>" +
       '<h1 class="tv-title">' + (first ? "How to play" : "Into the wild") + '</h1><p class="tv-lede">' + ico("bolt") + "Swarm! " + rounds + " round" + (rounds === 1 ? "" : "s") + " · grab your phones</p>" +
@@ -638,8 +638,8 @@
       }
       return '<div class="tv-spot tv-sight is-' + esc(info.typ) + (w.sh ? " is-shimmer" : "") + '">' +
         '<div class="tv-spot-art"><span class="tv-anim">' + art(w.id, { shimmer: !!w.sh }) + '</span><span class="tv-charm-idle"></span></div>' +
-        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "This week's Wanderer!" : info.rarity >= 3 ? "A Wanderer!" : "Rare sighting!") + "</p>" +
-        '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + Math.min(2, info.rarity) + '">' + (info.rarity >= 3 ? "Wanderer" : rarityWord(info.rarity)) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
+        '<div class="tv-spot-info"><p class="tv-kicker tv-sight-k' + (enc ? " is-" + esc(w.k) : "") + '">' + (enc ? esc(enc.name) : featNow ? "This week's featured!" : info.rarity >= 3 ? "A Legendary!" : "Rare sighting!") + "</p>" +
+        '<p class="tv-big-name">' + esc(info.name) + "</p>" + typBadge(info.typ) + '<span class="tv-rar r' + Math.min(2, info.rarity) + '">' + (info.rarity >= 3 ? "Legendary" : rarityWord(info.rarity)) + '</span><span class="tv-lv">Lv ' + esc(w.lv || 1) + "</span>" +
         '<p class="tv-turn">' + (enc ? esc(enc.text) : ico("bolt") + "Everyone toss!") + "</p>" + shy +
         '<p class="tv-tossers">' + tossed + "</p>" + '<div class="tv-lanes">' + presentIds().slice(0, 6).map(function (pid) {
           return '<div class="tv-lane-row"><span class="tv-lane-n">' + dot(pid) + esc(nameOf(pid)) + "</span>" + lane(pid, w.g, ins[pid]) + "</div>";
@@ -659,7 +659,7 @@
     }).join("");
     var freed = S.cr && S.cr.why === "victory";
     var nk = freed && S.cr.nk ? hallInfo(S.cr.nk) : null;
-    var title = freed ? "Freed!" + (nk && S.cr.b ? " " + typBadge(S.cr.b) + " " + ico("sword") + esc(nk.keeper) : "") : ids.length > 1 ? ico("bolt") + "Swarm! Everyone toss" : ico("bolt") + "Toss your charm!";
+    var title = freed ? "Freed!" + (nk && S.cr.b ? " " + typBadge(S.cr.b) + " " + ico("sword") + esc(nk.keeper) : "") : ids.length > 1 ? ico("bolt") + "Swarm! Everyone throw" : ico("bolt") + "Throw!";
     return '<p class="tv-map-lede tv-swarm-title">' + title + "</p>" +
       '<div class="tv-swarm' + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
@@ -728,7 +728,7 @@
   function viewNode() {
     var n = S.node || {};
     if (n.k === "camp") return viewCampRes();
-    var title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "The trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Wanderer sighting" : "On the trail";
+    var title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "The trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Rare sighting" : "On the trail";
     return '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon(n.k || "event") : "") + "</span>" +
       '<h1 class="tv-title">' + esc(title) + "</h1>" + (n.lines || []).map(function (l) { return '<p class="tv-lede tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
   }
@@ -739,7 +739,7 @@
     g = g || { name: "Camp Game", text: "" };
     return '<div class="tv-center tv-camp"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("camp") : "") + "</span>" +
       '<p class="tv-kicker">Camp Game · everyone plays at once</p><h1 class="tv-title">' + esc(g.name) + "</h1>" +
-      '<p class="tv-lede">' + esc(g.text) + " Top score wins a Gilded charm. Everyone who plays gets XP. The camp cart is open on your phones.</p></div>" + readyLine("vote");
+      '<p class="tv-lede">' + esc(g.text) + " Top score wins a Gold lure. Everyone who plays gets XP. The camp cart is open on your phones.</p></div>" + readyLine("vote");
   }
   function viewCampRes() {
     var r = S.cres || { rows: [] };
@@ -747,7 +747,7 @@
     var podium = rows.map(function (row, i) {
       return '<div class="tv-pod' + (i === 0 && rows.length > 1 ? " is-first" : "") + '"><p class="tv-pod-n">' + (rows.length > 1 ? ["1st", "2nd", "3rd", "4th", "5th", "6th"][i] : "Score") + "</p>" +
         '<p class="tv-pod-p">' + dot(row.u) + esc(nameOf(row.u)) + '</p><p class="tv-pod-q">' + esc(row.q) + '</p><p class="tv-pod-pr">' +
-        (row.pr === "gilded" ? "Gilded charm" : row.pr === "berry" ? "Sweetberry" : "+1 coin") + "</p></div>";
+        (row.pr === "gilded" ? "Gold lure" : row.pr === "berry" ? "Berry" : "+1 coin") + "</p></div>";
     }).join("");
     return '<div class="tv-center tv-camp"><p class="tv-kicker">Camp Game results</p><h1 class="tv-title">' + esc(r.j || "") + '</h1><div class="tv-podium' + (rows.length > 4 ? " is-many" : "") + '">' + podium + "</div>" +
       ((S.node && S.node.lines) || []).slice(1, 3).map(function (l) { return '<p class="tv-small-line tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
@@ -1001,10 +1001,10 @@
     var hw = S.hw || { lines: [] };
     var hlh = highlights(hw.hl);
     return '<div class="tv-center tv-win' + (hlh ? " has-hl" : "") + '"><span class="tv-node-big">' + (W.keeperArt && hw.n ? W.keeperArt(hw.n, hallInfo(hw.n).typ, { still: true }) : "") + "</span>" +
-      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "Keeper") + " beaten!</h1>" +
-      sayBubble(hw.name || "The keeper", hw.say, true) +
+      '<p class="tv-kicker">' + esc(hw.hall || "") + '</p><h1 class="tv-title">' + esc(hw.name || "Boss") + " beaten!</h1>" +
+      sayBubble(hw.name || "The boss", hw.say, true) +
       '<p class="tv-lede tv-win-chips"><span class="tv-wchip"><span class="tv-coin"></span>+' + esc(hw.coins || 0) + ' each</span><span class="tv-wchip">' + ico("heart") + "team healed</span></p>" +
-      (hw.nx ? '<p class="tv-lede tv-next">Next: ' + (hw.fx === "feat" ? "<b>the Wanderer!</b>" : typBadge(hw.fx) + " " + ico("sword") + "<b>" + esc(hallInfo(hw.nx).keeper) + "</b>") + (hw.camp ? " · <b>Camp</b>" : "") + "</p>" : "") +
+      (hw.nx ? '<p class="tv-lede tv-next">Next: ' + (hw.fx === "feat" ? "<b>the featured!</b>" : typBadge(hw.fx) + " " + ico("sword") + "<b>" + esc(hallInfo(hw.nx).keeper) + "</b>") + (hw.camp ? " · <b>Camp</b>" : "") + "</p>" : "") +
       (hlh || "") + "</div>";
   }
   /* End-of-hall replay: best toss, biggest hit, clutch save. */
@@ -1031,12 +1031,12 @@
     var rc = S.recap || { awards: [] };
     var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
     var ft = !!rc.first;
-    var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Not this time") + "</p>" +
-      '<h1 class="tv-title">' + (ft ? (won ? "Ready for the halls!" : "Good practice!") : won ? "The halls are yours!" : "The keeper stands") + "</h1>" +
+    var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Defeat") + "</p>" +
+      '<h1 class="tv-title">' + (ft ? (won ? "Victory!" : "Nice try!") : won ? "Victory!" : "Defeat") + "</h1>" +
       '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '</span><span class="tv-wchip">' + ico("clock") + mins + 'm</span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + "</span>" + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + "</span>" : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + "</span></p></div>" +
-      (rc.say ? sayBubble(S.boss ? S.boss.name : "The keeper", rc.say, true) : "");
+      (rc.say ? sayBubble(S.boss ? S.boss.name : "The boss", rc.say, true) : "");
     var an = albumNew(), acount = albumCount();
-    html += '<p class="tv-album-new"><b>Journal</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
+    html += '<p class="tv-album-new"><b>Log</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
       (an.length ? " · <b>+" + esc(an.length) + " new</b>" : "") + (won && S.crown ? " · " + ico("crown") + "<b>Crown!</b>" : "") + "</p>";
     if (rc.awards && rc.awards.length) {
       html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
@@ -1281,10 +1281,10 @@
       else if (dull) { J.burst("dust", pt.x, pt.y, 12, { speed: 160, g: -40, life: 0.9 }); jClass(art, "hj-dull"); }
     } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
     if (combo) J.ring(pt.x, pt.y, "#ffd166");
-    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok)) J.slam("BLOOM!", "bloom"); }
+    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok)) J.slam("LEVEL UP!", "bloom"); }
     var rises = 0, swaps = 0;
     (c.lines || []).forEach(function (l) { if (l.t === "rise") rises++; else if (l.t === "swap") swaps++; });
-    if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); J.slam("RISE!", "rise"); }
+    if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); J.slam("EVOLVE!", "rise"); }
     else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); J.slam("SWAP!", "swap"); }
     if (kos) J.rise(window.innerWidth * 0.4, window.innerHeight * 0.85, 15);
     if (c.team && c.team.ok) {
@@ -1329,7 +1329,7 @@
     var key = code + ":" + (S.t0 || 0) + ":" + S.a, at = cueAt();
     if (stage === "clash") J.at("c" + key, at, serverNow, clashFx);
     else if (stage === "result") J.at("r" + key, Math.max(at, revealPending() ? S.rt + revealMs() + 140 : 0), serverNow, catchFx);
-    else if (stage === "hallwin") J.at("h" + key, at, serverNow, function () { setTimeout(function () { J.kick("big"); J.slam("HALL CLEARED!", "clear"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
+    else if (stage === "hallwin") J.at("h" + key, at, serverNow, function () { setTimeout(function () { J.kick("big"); J.slam("BOSS DOWN!", "clear"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
     else if (stage === "victory") J.at("v" + key, at, serverNow, function () { var crown = S.crown; setTimeout(function () { J.kick("big"); J.slam(crown ? "THE CROWN IS YOURS!" : "VICTORY!", "win"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
     else if (stage === "battle" && fin) {
       var fk = code + ":" + (S.t0 || 0) + ":" + S.boss.n;
@@ -1362,7 +1362,7 @@
       var ft = W.featured ? W.featured(serverNow()) : null;
       var tro = 0;
       if (S && S.ach) Object.keys(S.ach).forEach(function (k) { tro += S.ach[k] || 0; });
-      els["tv-dexline"].innerHTML = (ft ? '<div class="tv-feat-card"><span class="tv-feat-art">' + art(ft.id, {}) + '</span><span><span class="tv-feat-k">This week\'s Wanderer</span><b>' + esc(ft.name) + "</b></span></div>" : "") +
+      els["tv-dexline"].innerHTML = (ft ? '<div class="tv-feat-card"><span class="tv-feat-art">' + art(ft.id, {}) + '</span><span><span class="tv-feat-k">This week\'s featured</span><b>' + esc(ft.name) + "</b></span></div>" : "") +
         '<p class="tv-small-line tv-dex-chips"><span class="tv-wchip"><span class="tv-lantern"></span>' + esc((W.CREATURES || []).length) + '</span><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + "6</span>" + (tro ? '<span class="tv-wchip">' + ico("crown") + tro + "</span>" : "") + "</p>";
       paintStart(players, els["tv-start"], els["tv-start-note"]);
       albumSync();

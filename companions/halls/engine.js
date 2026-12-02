@@ -125,7 +125,7 @@
     c.id = nxt;
     recalc(c);
     /* recalc already adds the new max; don't also refill, or long Wild runs swing too easy. */
-    if (lines) lines.push({ t: "rise", u: owner, id: c.id, from: oldId, txt: owner + "'s " + was + " RISES into " + label(c) + "!" });
+    if (lines) lines.push({ t: "rise", u: owner, id: c.id, from: oldId, txt: owner + "'s " + was + " evolved into " + label(c) + "!" });
     return true;
   }
   function gainXp(c, amount, owner, lines, S) {
@@ -140,9 +140,9 @@
         c.bl = 1;
         recalc(c);
         if (c.hp > 0) c.hp = c.mx;
-        if (lines) lines.push({ t: "bloom", u: owner, id: c.id, txt: owner + "'s " + label(c) + " BLOOMS! New look, new move: " + (W.bloomOf ? W.bloomOf(c.id) : W.BLOOM_MOVES[(creature(c.id) || {}).typ || "ember"]).name + "." });
+        if (lines) lines.push({ t: "bloom", u: owner, id: c.id, txt: owner + "'s " + label(c) + " leveled up! New look, new move: " + (W.bloomOf ? W.bloomOf(c.id) : W.BLOOM_MOVES[(creature(c.id) || {}).typ || "ember"]).name + "." });
       } else if (lines) {
-        lines.push({ t: "level", u: owner, id: c.id, txt: owner + "'s " + label(c) + " grew to level " + c.lv + "." });
+        lines.push({ t: "level", u: owner, id: c.id, txt: owner + "'s " + label(c) + " leveled up to " + c.lv + "." });
       }
       if (tryRise(c, owner, lines) && S) mark(S, c.id, 2);
     }
@@ -588,10 +588,10 @@
   var QUIPS = {
     perfect: ["# threw a PERFECT toss. Show-off.", "# didn't even look. Perfect.", "The crowd goes wild for #!", "# has done this before."],
     ok: ["# made it look easy.", "Got it! # does a little dance.", "# whispers 'welcome to the team'.", "Snack bribery works for #."],
-    close: ["SO close, #!", "It wriggled free from #'s charm at the last second.", "# nearly had it. Nearly.", "It winked at # and ran."],
-    whiff: ["# tossed the charm at a tree.", "Was that a toss, #?", "# hit themself with the charm.", "The wild creature laughed at #."],
+    close: ["SO close, #!", "It wriggled free from #'s throw at the last second.", "# nearly had it. Nearly.", "It winked at # and ran."],
+    whiff: ["# threw it at a tree.", "Was that a toss, #?", "# hit themself with the throw.", "The wild creature laughed at #."],
     none: ["# was busy with snacks.", "# forgot to toss. It got bored.", "# was still reading the rules.", "# blinked and it was gone."],
-    rebound: ["#'s perfect toss bounced over and helped!", "A lucky bounce off #'s charm!"]
+    rebound: ["#'s perfect toss bounced over and helped!", "A lucky bounce off #'s throw!"]
   };
   function quip(r, key, name) { return pick(r, QUIPS[key]).replace("#", name); }
   function tossOf(S, ctx, uid) {
@@ -1053,7 +1053,7 @@
       if (choice === 0) { each(function (p) { p.bag.tonic = (p.bag.tonic || 0) + 1; }); lines.push("The trader turns up, grateful. A Tonic for everyone."); }
       else {
         each(function (p) {
-          if (r() < 0.5) { p.bag.gilded = (p.bag.gilded || 0) + 1; lines.push(p.n + " found a Gilded charm."); }
+          if (r() < 0.5) { p.bag.gilded = (p.bag.gilded || 0) + 1; lines.push(p.n + " found a Gold lure."); }
           else lines.push(p.n + " found only straw.");
         });
       }
@@ -1080,7 +1080,7 @@
       if (choice === 0) {
         each(function (p) { p.c += 2; });
         var lucky = pres.length ? pick(r, pres) : "";
-        if (lucky) { S.P[lucky].bag.seed = (S.P[lucky].bag.seed || 0) + 1; lines.push("The parent swoops down, grateful. +2 coins each, and " + S.P[lucky].n + " gets a Revive seed."); }
+        if (lucky) { S.P[lucky].bag.seed = (S.P[lucky].bag.seed || 0) + 1; lines.push("The parent swoops down, grateful. +2 coins each, and " + S.P[lucky].n + " gets a Revive."); }
       } else if (pres.length) {
         var who = pick(r, pres);
         var cm = W.CREATURES.filter(function (c) { return c.rarity <= 1; });
@@ -1102,13 +1102,13 @@
         else { each(function (p) { p.c = Math.max(0, p.c - 2); }); lines.push("Empty... and the door charges a toll. -2 coins each."); }
       } else { each(function (p, uid) { if (p.team[0]) gainXp(p.team[0], 5, p.n, lines); }); lines.unshift("A quiet library of old battles. Every lead creature gains 5 XP."); }
     } else if (ev === "fire") {
-      if (choice === 0) { S.kStart = 1; lines.push("The stories are SO scary that word reaches the next keeper. It starts the fight jumpy (dazed)."); }
+      if (choice === 0) { S.kStart = 1; lines.push("The stories are SO scary that word reaches the next boss. It starts the fight jumpy (dazed)."); }
       else { S.spStart = 2; lines.push("Everyone sings along. The team starts the next hall with 2 spirit."); }
     } else if (ev === "shrooms") {
       if (choice === 0) {
         if (r() < 0.55) { eachInst(S, function (c) { c.bh = (c.bh || 0) + 2; recalc(c); if (c.hp > 0) c.hp = Math.min(c.mx, c.hp + 2); }); lines.push("Delicious! Every creature gets +2 max HP for the run."); }
         else { eachInst(S, function (c) { if (c.hp > 0) c.hp = Math.max(1, c.hp - 3); }); lines.push("Ugh. Tummy aches all round. Everyone loses a little HP."); }
-      } else { each(function (p) { p.bag.berry = (p.bag.berry || 0) + 1; }); lines.push("Mushrooms make great bait. A Sweetberry for everyone."); }
+      } else { each(function (p) { p.bag.berry = (p.bag.berry || 0) + 1; }); lines.push("Mushrooms make great bait. A Berry for everyone."); }
     }
     S.node.lines = lines.map(function (l) { return typeof l === "string" ? l : l.txt; }).slice(0, 8);
     S.stage = "node";
@@ -1297,7 +1297,7 @@
     return S;
   }
   var STATUS_BY_TYPE = { ember: "burn", brine: "soak", bramble: "blight", glimmer: "daze", gloam: "lull" };
-  var STATUS_NAME = { burn: "seared", soak: "soaked", snare: "snared", daze: "dazzled", hush: "hushed", lull: "lulled", blight: "blighted" };
+  var STATUS_NAME = { burn: "burned", soak: "soaked", snare: "stunned", daze: "dazed", hush: "silenced", lull: "asleep", blight: "poisoned" };
 
   function resolveTurn(S, ctx) {
     var b = S.boss;
@@ -1450,8 +1450,8 @@
     var downPw = function (p) { var m = 0; p.team.forEach(function (t) { if ((t.pw || 0) > m) m = t.pw; }); return m || 3; };
     acts.forEach(function (a) {
       var p = a.p;
-      if (a.act === "snared") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is snared and can't move." }); return; }
-      if (a.act === "lulled") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is lulled and dozes through the turn." }); return; }
+      if (a.act === "snared") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is stunned and can't move." }); return; }
+      if (a.act === "lulled") { lines.push({ t: "status", u: a.uid, txt: p.n + "'s " + label(a.c) + " is asleep and skips the turn." }); return; }
       if (a.act === "swap") {
         var outn = a.out ? label(a.out) : "the last creature";
         lines.push({ t: "swap", u: a.uid, txt: p.n + " sends out " + label(a.c) + "!" + (a.out && a.out !== a.c ? " " + outn + " steps back." : "") });
@@ -1482,7 +1482,7 @@
             return;
           }
         }
-        lines.push({ t: "cheer", u: a.uid, txt: p.n + (a.act === "wisp" ? " floats a wisp shield." : " cheers from the sidelines.") + " Heart " + p.hrt + " of 2." });
+        lines.push({ t: "cheer", u: a.uid, txt: p.n + (a.act === "wisp" ? " puts up a spirit shield." : " cheers from the sidelines.") + " Heart " + p.hrt + " of 2." });
         return;
       }
       var c = a.c, info = a.info;
@@ -1491,7 +1491,7 @@
       if (a.act === "item") {
         p.bag[a.item]--;
         if (a.item === "tonic") { var hh = heal(c, 0.6, 0); p.st.heal += hh; lines.push({ t: "heal", u: a.uid, txt: p.n + " used a Tonic. " + label(c) + " heals " + hh + "." }); }
-        else { heal(c, 0, 0.5); p.st.heal += c.hp; lines.push({ t: "heal", u: a.uid, txt: p.n + " used a Revive seed. " + label(c) + " is back up!" }); }
+        else { heal(c, 0, 0.5); p.st.heal += c.hp; lines.push({ t: "heal", u: a.uid, txt: p.n + " used a Revive. " + label(c) + " is back up!" }); }
         return;
       }
       var kind = "strike", mult = 1, name = "";
@@ -1528,7 +1528,7 @@
         return;
       }
       if (kind === "thicket") { thicket = true; p.st.guard += 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " grows " + name + "!" }); return; }
-      if (kind === "prism") { b.fx.daze = 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " casts " + name + "! " + b.name + " is dazzled." }); return; }
+      if (kind === "prism") { b.fx.daze = 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " casts " + name + "! " + b.name + " is dazed." }); return; }
       if (kind === "blast") mult = 2;
       else if (kind === "drain") mult = 1.3;
       else if (kind === "pierce") mult = 1.4 * (b.chg ? 2 : 1);
@@ -1540,7 +1540,7 @@
       else if (kind === "blight") mult = 0.9;
       else if (kind === "sunflare") mult = 2.8;
       else if (kind === "eclipse") mult = 2;
-      if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazzled and misses." }); return; }
+      if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazed and misses." }); return; }
       var tm = W.typeMod(info.typ, b.typ);
       var combo = strikeTypes[info.typ] >= 2 ? 1.2 : 1;
       var crit = r() < 0.04 + (c.sp || 1) * 0.025 + (a.role === "swift" ? 0.05 : 0);
@@ -1573,13 +1573,13 @@
       if (kind === "burn") b.fx.burn = 2;
       if (kind === "soak") b.fx.soak = 2;
       if (kind === "daze") b.fx.daze = 2;
-      if (kind === "blight") { b.fx.blight = 2; lines.push({ t: "status", txt: b.name + " is blighted." }); }
-      if (kind === "lull" && r() < 0.6) { b.fx.lull = 2; b.fx.stun = 1; lines.push({ t: "status", txt: b.name + " is lulled." }); }
-      if (kind === "snare" && r() < 0.6) { b.fx.stun = 1; lines.push({ t: "status", txt: b.name + " is tangled up!" }); }
+      if (kind === "blight") { b.fx.blight = 2; lines.push({ t: "status", txt: b.name + " is poisoned." }); }
+      if (kind === "lull" && r() < 0.6) { b.fx.lull = 2; b.fx.stun = 1; lines.push({ t: "status", txt: b.name + " is asleep." }); }
+      if (kind === "snare" && r() < 0.6) { b.fx.stun = 1; lines.push({ t: "status", txt: b.name + " is stunned!" }); }
       if (thorns && kind !== "pierce" && c.hp > 0) {
         var prick = Math.max(1, Math.round(b.pw * 0.4));
         c.hp = Math.max(0, c.hp - prick);
-        if (c.hp <= 0) { p.st.ko++; lines.push({ t: "ko", u: a.uid, txt: label(c) + " is pricked by thorns and has to rest." }); }
+        if (c.hp <= 0) { p.st.ko++; lines.push({ t: "ko", u: a.uid, txt: label(c) + " is KO'd by the thorns." }); }
       }
     });
     /* Duo strike: two different players strike with a matching type pair.
@@ -1704,7 +1704,7 @@
       taken += amt;
       hits.push({ u: a.uid, t: amt });
       if (thicket) b.hp = Math.max(0, b.hp - Math.ceil(amt * 0.5));
-      if (c.hp <= 0) { a.p.st.ko++; if (!koFirst) koFirst = { w: a.p.n, c: label(c), id: c.id, u: a.uid }; lines.push({ t: "ko", u: a.uid, txt: a.p.n + "'s " + label(c) + " has to rest!" + (why || "") }); }
+      if (c.hp <= 0) { a.p.st.ko++; if (!koFirst) koFirst = { w: a.p.n, c: label(c), id: c.id, u: a.uid }; lines.push({ t: "ko", u: a.uid, txt: a.p.n + "'s " + label(c) + " is KO'd!" + (why || "") }); }
       return amt;
     }
     if (!bossDown) {
@@ -1837,21 +1837,21 @@
         if (!c.fx) c.fx = {};
         if (c.fx.burn > 0 && c.hp > 0) {
           c.hp = Math.max(0, c.hp - 2);
-          lines.push({ t: "status", u: uid, txt: label(c) + " is seared for 2." });
-          if (c.hp <= 0) { S.P[uid].st.ko++; lines.push({ t: "ko", u: uid, txt: label(c) + " is worn out by the sear." }); }
+          lines.push({ t: "status", u: uid, txt: label(c) + " is burned for 2." });
+          if (c.hp <= 0) { S.P[uid].st.ko++; lines.push({ t: "ko", u: uid, txt: label(c) + " is KO'd by the burn." }); }
         }
         if (c.fx.blight > 0 && c.hp > 0) {
           c.hp = Math.max(0, c.hp - 2);
-          lines.push({ t: "status", u: uid, txt: label(c) + " is sapped for 2." });
-          if (c.hp <= 0) { S.P[uid].st.ko++; lines.push({ t: "ko", u: uid, txt: label(c) + " is worn out by the blight." }); }
+          lines.push({ t: "status", u: uid, txt: label(c) + " is poisoned for 2." });
+          if (c.hp <= 0) { S.P[uid].st.ko++; lines.push({ t: "ko", u: uid, txt: label(c) + " is KO'd by the poison." }); }
         }
         ["burn", "soak", "snare", "daze", "hush", "lull", "blight"].forEach(function (k) { if (c.fx[k] > 0) c.fx[k]--; if (!c.fx[k]) delete c.fx[k]; });
         if (c.cd > 0 && !c.used) c.cd--;
         delete c.used;
       });
     });
-    if (b.fx.burn > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 3); lines.push({ t: "hit", txt: b.name + " is seared for 3." }); }
-    if (b.fx.blight > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 2); lines.push({ t: "hit", txt: b.name + " is sapped for 2." }); }
+    if (b.fx.burn > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 3); lines.push({ t: "hit", txt: b.name + " is burned for 3." }); }
+    if (b.fx.blight > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 2); lines.push({ t: "hit", txt: b.name + " is poisoned for 2." }); }
     if (crownHold && b.hp < 1 && !(b.fin > 3)) b.hp = 1;
     ["burn", "soak", "daze", "lull", "blight"].forEach(function (k) { if (b.fx[k] > 0) b.fx[k]--; });
 
@@ -1965,7 +1965,7 @@
     best("guard", "Stalwart", "# guards and shields");
     best("cheer", "Heart of the Team", "# cheers and rallies");
     best("heal", "Mender", "# HP healed");
-    best("cat", "Charm Ace", "# creatures caught");
+    best("cat", "Catch Ace", "# creatures caught");
     best("as", "Wingmate", "# sighting assists");
     best("cov", "Bodyguard", "# times covering a teammate");
     best("spk", "Brightest Spirit", "# spark damage as a Spirit");

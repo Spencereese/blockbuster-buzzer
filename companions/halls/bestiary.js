@@ -25,24 +25,24 @@
   var MOVE_KINDS = {
     blast: "Heavy hit",
     drain: "Hit and heal itself",
-    burn: "Hit and burn the keeper",
-    pierce: "Hit through thorns, double on a charging keeper",
-    snare: "Light hit, may stop the keeper's next move",
-    soak: "Hit, keeper takes more damage for 2 turns",
-    daze: "Hit, keeper may miss for 2 turns",
+    burn: "Hit and burn the boss",
+    pierce: "Hit through thorns, double on a charging boss",
+    snare: "Light hit, may stop the boss's next move",
+    soak: "Hit, the boss takes more damage for 2 turns",
+    daze: "Hit, the boss may miss for 2 turns",
     mend: "Heal or revive the most hurt teammate",
     rally: "Fire up the team (+2 spirit)",
     shield: "Guard the whole team this turn",
-    lull: "Hit, may lull the foe so it skips a turn",
-    blight: "Hit and blight: weaker blows, sap each turn"
+    lull: "Hit, may put the foe to sleep",
+    blight: "Hit and poison: weaker attacks, damage each turn"
   };
 
   /* Unlocked when a creature blooms (level 4). Once per hall. */
   var BLOOM_MOVES = {
     ember: { name: "Sunflare", kind: "sunflare", text: "A huge burst of heat" },
     brine: { name: "Tidewall", kind: "tidewall", text: "Heals the team and shields them" },
-    bramble: { name: "Thicket Wall", kind: "thicket", text: "Shields the team, thorns hit the keeper back" },
-    glimmer: { name: "Prism Veil", kind: "prism", text: "Dazzles the keeper, +2 spirit" },
+    bramble: { name: "Thicket Wall", kind: "thicket", text: "Shields the team, thorns hit the boss back" },
+    glimmer: { name: "Prism Veil", kind: "prism", text: "Dazes the boss, +2 spirit" },
     gloam: { name: "Eclipse", kind: "eclipse", text: "Big draining hit, heals the team" }
   };
 
@@ -162,10 +162,10 @@
       "Drifts by at midday, and shadows step aside."),
     C("wishling", "Wishling", "glimmer", 11, 2, 4, 0, "Wish Spark", "rally",
       { b: "pear", f: "halo", t: "curl", e: "big", m: "smile", k: "stars", c: ["#f8e6a0", "#ffb8e0", "#fffaf0"] },
-      "Grants tiny wishes, mostly about snacks.", { name: "Shooting Star", text: "Dazzles the keeper, +2 spirit" }),
+      "Grants tiny wishes, mostly about snacks.", { name: "Shooting Star", text: "Dazes the boss, +2 spirit" }),
     C("auroray", "Auroray", "glimmer", 18, 5, 4, 2, "Sky Ribbon", "daze",
       { b: "fish", f: "crest", t: "fin", e: "wide", m: "smile", k: "stripes", c: ["#7ae0c0", "#f0e070", "#e0fff4"] },
-      "Swims the night sky in green and gold ribbons.", { name: "Aurora Curtain", text: "Dazzles the keeper, +2 spirit" }),
+      "Swims the night sky in green and gold ribbons.", { name: "Aurora Curtain", text: "Dazes the boss, +2 spirit" }),
 
     C("duskmite", "Duskmite", "gloam", 10, 2, 4, 0, "Dusk Nip", "drain",
       { b: "bug", f: "antenna", t: "none", e: "one", m: "fang", k: "spots", c: ["#6a4a9a", "#c8a0ff", "#9a80c0"] },
@@ -280,8 +280,8 @@
      max HP) and what happens when one is crossed. */
   var HALLS = [
     { n: 1, id: "burr-gate", name: "Burr Gate", keeper: "Old Burr", typ: "bramble", power: 2.4, base: 11, per: 8,
-      line: "A hedge with a door in it, and a keeper who has all day.",
-      trick: "A gentle first keeper. Watch the Next move line: on a Thorns turn, strikers get pricked, so Guard or Cheer instead.",
+      line: "A hedge with a door in it, and a boss who has all day.",
+      trick: "A gentle first boss. Watch the Next move line: on a Thorns turn, strikers get pricked, so Guard or Cheer instead.",
       pat: [["swipe", "sweep", "swipe", "thorns"], ["thorns", "charge", "swipe", "sweep"]],
       ph: [{ at: 0.5, heal: 0.1, text: "Old Burr regrows its hedge and heals!" }],
       say: { aim: ["#! That one went right through my hedge.", "Ow! #, I will remember your face.", "#, was that really necessary?"], block: ["You all held together. Like roots. Annoying."], weak: ["Ow! That one went straight through my bark."],
@@ -305,7 +305,7 @@
       dna: { b: "tall", f: "crest", t: "fishtail", e: "mask", m: "flat", k: "stripes", c: ["#2a5a98", "#8ad0f0", "#c0e0f8"] } },
     { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5.25, base: 20, per: 25,
       line: "A loft full of lanterns that brighten when you hesitate.",
-      trick: "Dazzle: dazzled creatures may miss. At half health it splits: pop the Lantern Twin first and the keeper reels.",
+      trick: "Daze: dazed creatures may miss. At half health it splits: pop the Lantern Twin first and the boss reels.",
       pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "ward", "sweep", "charge", "swipe"]],
       ph: [{ at: 0.5, pw: 1, split: 1, text: "Every lamp in the loft blazes, and a Lantern Twin splits off!" }], mech: "split",
       say: { aim: ["#! My wick! You singed my wick!", "Bright idea, #. Too bright.", "#, I am dimming you on purpose now."], block: ["You stood together and my glare bounced off."], weak: ["Ugh. That burns brighter than I do."],
@@ -316,7 +316,7 @@
         lose: ["You outshone me. Take the stairs up."], win: ["The dark is cozy. Stay a while."] },
       dna: { b: "tall", f: "bulb", t: "wisp", e: "one", m: "smile", k: "stars", c: ["#e8c860", "#fff4c0", "#fff8e0"] } },
     { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5.25, base: 22, per: 27, mech: "steal",
-      line: "A warm, bright oven of a room with a stubborn keeper.",
+      line: "A warm, bright oven of a room with a stubborn boss.",
       trick: "Burn: burned creatures lose HP each turn. It grabs creatures into its oven: Guard when it reaches for you, or hit it hard together to rescue them.",
       pat: [["hex", "swipe", "sweep", "charge"], ["charge", "ward", "hex", "sweep", "swipe"]],
       ph: [{ at: 0.5, pw: 2, text: "The Kilnkeeper stokes the fire! Its power rises." }],
@@ -357,19 +357,19 @@
   ];
 
   var ITEMS = {
-    berry: { id: "berry", name: "Sweetberry", price: 3, text: "Bait. Better odds on your next toss." },
-    gilded: { id: "gilded", name: "Gilded charm", price: 6, text: "A bright charm. Much better odds on one toss." },
-    tonic: { id: "tonic", name: "Tonic", price: 4, text: "In a hall: heal one creature a lot." },
-    seed: { id: "seed", name: "Revive seed", price: 5, text: "In a hall: bring a resting creature back." },
+    berry: { id: "berry", name: "Berry", price: 3, text: "Better catch odds on your next throw." },
+    gilded: { id: "gilded", name: "Gold lure", price: 6, text: "Much better catch odds on one throw." },
+    tonic: { id: "tonic", name: "Tonic", price: 4, text: "In a fight: restore a lot of HP." },
+    seed: { id: "seed", name: "Revive", price: 5, text: "In a fight: revive a KO'd creature." },
     snack: { id: "snack", name: "Trail snack", price: 3, text: "Eat it now: +3 XP for every creature on your team." }
   };
 
   var NODES = {
     patch: { name: "Wild patch", text: "Everyone gets a toss at a wild creature." },
     grove: { name: "Rest grove", text: "Heal the whole team and wake resting creatures." },
-    trader: { name: "Trader", text: "Spend coins on bait, charms, tonics and seeds." },
+    trader: { name: "Trader", text: "Spend coins on berries, lures, tonics and revives." },
     event: { name: "Mystery", text: "Something odd on the trail. The team decides." },
-    sight: { name: "Wanderer sighting", text: "A rare Wanderer was spotted. The whole room chases it together." }
+    sight: { name: "Rare sighting", text: "A Legendary was spotted. The whole room chases it together." }
   };
 
   /* Trainer colors, handed out in join order. */
@@ -382,12 +382,12 @@
   /* One run modifier per run (the daily trail always gets the same one). */
   var MODS = [
     { id: "swarm", name: "Swarm Season", text: "An extra catch round at the start, and wild patches swarm twice." },
-    { id: "shimmer", name: "Glint Moon", text: "Glinting creatures turn up three times as often." },
-    { id: "bold", name: "Bold Keepers", text: "Keepers hit harder, but every hall pays 3 extra coins." },
-    { id: "kind", name: "Kind Trail", text: "Groves heal everything and keepers start a little weaker." },
-    { id: "sharp", name: "Sharp Charms", text: "Every toss catches more easily." },
+    { id: "shimmer", name: "Rare Moon", text: "Rare creatures show up three times as often." },
+    { id: "bold", name: "Tough Bosses", text: "Bosses hit harder, but every hall pays 3 extra coins." },
+    { id: "kind", name: "Kind Trail", text: "Groves heal everything and bosses start a little weaker." },
+    { id: "sharp", name: "Easy Catches", text: "Every throw catches more easily." },
     { id: "bargain", name: "Bargain Cart", text: "The trader knocks 1 coin off everything." },
-    { id: "wander", name: "Wanderer Weather", text: "An extra Wanderer sighting on the trail." }
+    { id: "wander", name: "Featured Weather", text: "An extra featured sighting on the trail." }
   ];
   var MOD_BY = {};
   for (var mi = 0; mi < MODS.length; mi++) MOD_BY[MODS[mi].id] = MODS[mi];
@@ -451,11 +451,11 @@
     { id: "catch", k: "cat", n: function (np) { return 3 * np + 2; }, text: function (n) { return "Catch " + n + " creatures as a room"; } },
     { id: "combo", k: "combos", n: function () { return 3; }, text: function (n) { return "Land " + n + " Team Combos"; } },
     { id: "duo", k: "duos", n: function () { return 3; }, text: function (n) { return "Fire " + n + " Duo strikes"; } },
-    { id: "wander", k: "wan", n: function () { return 1; }, text: function () { return "Catch a Wanderer"; } },
+    { id: "wander", k: "wan", n: function () { return 1; }, text: function () { return "Catch a Legendary"; } },
     { id: "cover", k: "cov", n: function () { return 3; }, text: function (n) { return "Cover a teammate " + n + " times"; } },
-    { id: "bloom", k: "bloom", n: function (np) { return np >= 3 ? 3 : 2; }, text: function (n) { return "Bloom " + n + " creatures"; } },
+    { id: "bloom", k: "bloom", n: function (np) { return np >= 3 ? 3 : 2; }, text: function (n) { return "Get " + n + " creatures to level 4"; } },
     { id: "camp", k: "camp", n: function () { return 1; }, text: function () { return "Everyone scores 60+ in a Camp Game"; } },
-    { id: "shimmer", k: "sh", n: function () { return 1; }, text: function () { return "Catch a glinting creature"; } }
+    { id: "shimmer", k: "sh", n: function () { return 1; }, text: function () { return "Catch a rare creature"; } }
   ];
   /* Camp Games between halls: everyone plays the same little game at once. */
   var CAMP_GAMES = [
@@ -472,7 +472,7 @@
   }
 
   /* v5: knocked-out trainers become Spirits and play a quick tap game each turn. */
-  var SPIRIT = { name: "Spirit Sparks", text: "Your creatures are resting. Tap the sparks to zap the keeper and build a heart." };
+  var SPIRIT = { name: "Spirit Sparks", text: "Your creatures are resting. Tap the sparks to zap the boss and build a heart." };
   /* v5d: a knocked-out player can float a wisp shield over the team instead. */
   var WISP = { name: "Wisp guard", text: "Float in front of the team: everyone takes less damage, and it counts as a guard for team blocks." };
   /* v5d: the hall 6 finale, three team steps. */
@@ -483,10 +483,10 @@
   ];
   /* v5d: creature personalities and their banter (original lines). */
   var PERSONAS = {
-    brave: { name: "Brave", hit: ["Is that all? Again!", "Stand behind me, friends!", "I was made for this!"], ko: ["I'll be back... braver.", "Tell them I didn't flinch."], cat: ["Finally, a real team!", "Point me at a keeper."], save: ["Nobody touches my friends!"] },
+    brave: { name: "Brave", hit: ["Is that all? Again!", "Stand behind me, friends!", "I was made for this!"], ko: ["I'll be back... braver.", "Tell them I didn't flinch."], cat: ["Finally, a real team!", "Point me at a boss."], save: ["Nobody touches my friends!"] },
     shy: { name: "Shy", hit: ["Oh! Did... did I do that?", "Sorry! Sorry! (not sorry)", "Um. Hi. Pow."], ko: ["I'll just... lie down here.", "That was a lot of people."], cat: ["Okay. You seem nice.", "Can I sit in the pocket?"], save: ["I-I got you!"] },
     goofy: { name: "Goofy", hit: ["BONK!", "Did you see my face? I made a face.", "Boop! Big boop!"], ko: ["I meant to do that.", "Nap time! Wake me for snacks."], cat: ["Wheee, new friends!", "Do you have snacks? You look like snacks people."], save: ["Shield hug!"] },
-    sleepy: { name: "Sleepy", hit: ["...zzz... oh, I hit it?", "Mmm. Five more hits.", "Yawn-punch!"], ko: ["Finally, a nap.", "Wake me after the keeper."], cat: ["You woke me. Fine. I'm in.", "Is there a bed on the team?"], save: ["Mm. Blocked. Back to sleep."] },
+    sleepy: { name: "Sleepy", hit: ["...zzz... oh, I hit it?", "Mmm. Five more hits.", "Yawn-punch!"], ko: ["Finally, a nap.", "Wake me after the boss."], cat: ["You woke me. Fine. I'm in.", "Is there a bed on the team?"], save: ["Mm. Blocked. Back to sleep."] },
     proud: { name: "Proud", hit: ["Obviously.", "Write that one down.", "Applause is welcome."], ko: ["I let it win. Barely.", "This is beneath me. Literally."], cat: ["You chose wisely.", "I accept your offer."], save: ["You're welcome, as always."] },
     grumpy: { name: "Grumpy", hit: ["Hmph. Stay down.", "That's for waking me up.", "Ugh. Fine. Hit."], ko: ["Great. Just great.", "I'm not mad. I'm resting angrily."], cat: ["I'm only here for the berries.", "Don't expect a hug."], save: ["Get behind me. Don't make it weird."] }
   };
@@ -504,7 +504,7 @@
     return { pe: pe, txt: list[Math.min(list.length - 1, Math.max(0, i))] };
   }
   /* v5: the short (~6 minute) First Trail for new rooms and new players. */
-  var FIRST = { name: "First Trail", text: "A short first game (about 6 minutes): two quick catch rounds, a Camp Game, a team huddle, and one friendly keeper." };
+  var FIRST = { name: "First Trail", text: "A short first game (about 6 minutes): two quick catch rounds, a minigame, a team huddle, and one friendly boss." };
   var DIFFS = {
     cozy: { id: "cozy", name: "Cozy", hp: 0.75, pw: 0.8, catchBonus: 0.08, shimmer: 18 },
     standard: { id: "standard", name: "Standard", hp: 1, pw: 1.1, catchBonus: 0, shimmer: 14 },
