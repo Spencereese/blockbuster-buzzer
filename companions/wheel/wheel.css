@@ -6,14 +6,17 @@
 .wl-round { margin: 2px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim, #c4bba6); }
 .wl-round b { color: var(--accent, #f5c518); font-size: 15px; letter-spacing: 0; }
 .wl-board {
+  width: 100%; box-sizing: border-box;
   padding: 8px 6px; border-radius: 12px; background: #0c3324;
   border: 3px solid var(--accent, #f5c518); box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.45);
 }
-.wl-row { display: flex; justify-content: center; }
+.wl-row { display: flex; width: 100%; justify-content: flex-start; }
 .wl-t {
-  flex: 1 1 0; min-width: 0; max-width: 32px; aspect-ratio: 3 / 4; margin: 1.5px; border-radius: 3px;
-  background: #1a6b43; color: #17141f; font-weight: 900; font-size: clamp(12px, 4.6vw, 22px);
+  flex: 1 1 0; min-width: 0; max-width: none; width: auto;
+  height: 28px; margin: 1.5px; border-radius: 3px;
+  background: #1a6b43; color: #17141f; font-weight: 900; font-size: 16px;
   display: flex; align-items: center; justify-content: center; line-height: 1;
+  box-sizing: border-box;
 }
 .wl-t.is-dead { background: transparent; }
 .wl-t.is-on { background: #fbfaf5; }
@@ -82,3 +85,31 @@
 .wl .bb-actions .btn { flex: 1; }
 .wl-act { background: var(--surface, #24163d); color: var(--ink, #f7f2ea); border: 2px solid var(--line, rgba(245, 197, 24, 0.55)); }
 body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 0.04em; }
+
+.wl-phone-wheel {
+  position: relative; width: min(92vw, 420px); margin: 8px auto 12px;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.wl-phone-wheel .wl-wheel-stage { position: relative; width: 100%; padding-bottom: 100%; }
+.wl-phone-wheel .wl-wheel-disc {
+  position: absolute; left: 4%; top: 4%; width: 92%; height: 92%;
+  will-change: transform; pointer-events: none;
+}
+.wl-phone-wheel .wl-tick {
+  position: absolute; left: 50%; top: 0; width: 0; height: 0; z-index: 2;
+  margin-left: -10px; border-left: 10px solid transparent; border-right: 10px solid transparent;
+  border-top: 22px solid #fff;
+  filter: drop-shadow(0 1px 0 #17141f);
+}
+.wl-phone-wheel .wl-hub {
+  position: absolute; left: 50%; top: 50%; z-index: 2;
+  width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+  background: #17141f; border: 3px solid #f5c518; color: #f5c518;
+  font-weight: 900; font-size: 12px; letter-spacing: 0.08em;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.wl-phone-wheel.is-drag .wl-wheel-disc { transition: none !important; }
+.wl-flick-hint { margin: 0 0 8px; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink-dim, #c4bba6); }
+.wl-score-rb { font-weight: 900; }
+.wl-score-tot { font-size: 12px; opacity: 0.8; }

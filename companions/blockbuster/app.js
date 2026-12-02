@@ -147,18 +147,14 @@ async function joinRoom(value, name, wantHost) {
   if (!snap.exists()) { setError("No room with that code."); return false; }
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
-  if (data.game === "trivia" || data.game === "words") {
-    const url = new URL("../" + data.game + "/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
-    if (EMULATOR) url.searchParams.set("emu", "1");
-    location.replace(url.href);
-    return true;
-  }
   if (data.game && data.game !== "blockbuster") {
-    const url = new URL("../room/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMULATOR);
+    const url = hop ? new URL(hop) : new URL("../" + (data.game === "room" ? "room" : data.game) + "/index.html", location.href);
+    if (!hop) {
+      url.searchParams.set("room", value);
+      url.searchParams.set("name", name);
+      if (EMULATOR) url.searchParams.set("emu", "1");
+    }
     location.replace(url.href);
     return true;
   }
@@ -203,7 +199,9 @@ function watchRoom() {
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
-    if (room.game === "trivia" || room.game === "take5tv" || room.game === "words") {
+    if (room.game && room.game !== "blockbuster") {
+      const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName, EMULATOR);
+      if (hop) { location.replace(hop); return; }
       const url = new URL("../" + room.game + "/index.html", location.href);
       url.searchParams.set("room", code);
       if (myName) url.searchParams.set("name", myName);

@@ -1,13 +1,12 @@
-/* Wheel of Misfortune: phone view and host engine.
-   The host's phone runs the rules (engine.js, shared with the TV) and owns
-   rooms/{code}/wheel: stage, s (the game state as JSON), a (move number)
-   and hb (heartbeat). Other phones send their move to wheel/in/{uid} with
-   the current a; the host applies it if it is that player's turn, then
-   bumps a, so old or doubled taps do nothing. The puzzle bank ships with
-   the page, like the trivia packs, so nothing here is secret. */
+/* Wheel of Misfortune: phone view.
+   Rules live in engine.js (shared with the TV). Any connected player or
+   the TV applies due steps with a transaction on rooms/{code}/wheel, so
+   a backgrounded host never blocks a spin, vowel, or solve. Phones write
+   a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
+   ships with the page. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp
+  ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const E = window.WheelEngine;
@@ -17,7 +16,7 @@ const AV_KEY = "gn-wheel-av";
 const RECENT_KEY = "gn-wheel-recent";
 const DONE_KEY = "gn-wheel-done";
 const AVATARS = E.AVATARS;
-const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words"];
+const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls"];
 
 const $ = (id) => document.getElementById(id);
 const els = {};
@@ -174,11 +173,11 @@ function watchRoom() {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
     if (room.game !== "wheel") {
-      if (ROOT_TV.indexOf(room.game) !== -1) goTo(room.game);
+      if (ROOT_TV.indexOf(room.game) !== -1 || room.game === "halls") goTo(room.game);
       return;
     }
     parseState();
-    if (isHost()) pump();
+    pump();
     noteDone();
     render();
   }, () => setError("Lost the connection. Check your internet."));
@@ -203,6 +202,7 @@ function forcedWedge() {
 }
 
 async function commit(next, extra) {
+  /* Host tools still write a full state (skip, new puzzle). Play moves use tickWheel. */
   const w = wn();
   const a = (typeof w.a === "number" ? w.a : 0) + 1;
   committedA = a - 1;
@@ -219,6 +219,34 @@ async function commit(next, extra) {
   }
 }
 
+async function tickWheel(opts) {
+  if (!code || !room) return false;
+  const order = joinOrder();
+  const now = serverNow();
+  const avoid = recentPuzzles();
+  const wedge = opts && typeof opts.wedge === "number" ? opts.wedge : forcedWedge();
+  busy = true;
+  try {
+    const result = await runTransaction(ref(db, path() + "/wheel"), (w) => {
+      if (!w) return w;
+      const res = E.tick(w, now, { order, wedge, avoid, rng: Math.random });
+      if (res.changed && res.wheel && res.wheel.s) {
+        try {
+          const st = JSON.parse(res.wheel.s);
+          if (st && st.pz) rememberPuzzles(st.pz);
+        } catch (e) {}
+      }
+      return res.changed ? res.wheel : undefined;
+    });
+    return !!(result && result.committed);
+  } catch (e) {
+    console.warn(e);
+    return false;
+  } finally {
+    busy = false;
+  }
+}
+
 function recentPuzzles() {
   try { const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(list) ? list : []; } catch (e) { return []; }
 }
@@ -228,15 +256,26 @@ function rememberPuzzles(list) {
 }
 
 async function startGame() {
-  if (!isHost() || busy) return;
+  if (busy) return;
   const order = joinOrder();
   if (!order.length) return;
-  const pz = E.pickPuzzles(3, recentPuzzles());
-  rememberPuzzles(pz);
-  const state = E.newGame(order, pz, serverNow());
+  /* Write start; tick (this phone or the TV) applies it once. */
+  try {
+    await set(ref(db, path() + "/wheel/start"), serverTimestamp());
+  } catch (e) {
+    if (isHost()) {
+      const pz = E.pickPuzzles(3, recentPuzzles());
+      rememberPuzzles(pz);
+      const state = E.newGame(order, pz, serverNow());
+      mode = "";
+      solveDraft = "";
+      await commit(state, { stage: "play", start: null, in: null });
+    }
+    return;
+  }
   mode = "";
   solveDraft = "";
-  await commit(state, { stage: "play", start: null, in: null, hb: serverTimestamp() });
+  await tickWheel();
 }
 
 async function resetGame() {
@@ -270,69 +309,62 @@ function armHeartbeat(on) {
 }
 
 async function advance() {
-  const next = E.nextRound(S, serverNow(), joinOrder());
-  const extra = next.ph === "over" ? { stage: "over" } : null;
-  await commit(next, extra);
+  await tickWheel();
 }
 
-/* Look at the room and do whatever the host owes it. */
+/* Land a finished spin, apply a waiting move, or start the next round.
+   Any phone (and the TV) can do this; the host does not have to be here. */
 function pump() {
-  if (!isHost() || busy || !room) return;
+  if (busy || !room) return;
   const w = wn();
   const stage = w.stage || "lobby";
-  armHeartbeat(stage === "play");
+  armHeartbeat(isHost() && stage === "play");
   if ((stage === "lobby" || stage === "over") && typeof w.start === "number" && w.start > serverNow() - 60000) {
-    startGame();
+    tickWheel();
     return;
   }
   if (stage !== "play" || !S) return;
-  const a = typeof w.a === "number" ? w.a : 0;
-  if (a === committedA) return;
   const now = serverNow();
   if (S.ph === "spun") {
-    if (now >= S.at) commit(E.land(S, now));
+    if (now >= S.at) tickWheel();
     else armLand(S.at);
     return;
   }
   if (S.ph === "solved") {
-    if (S.nx && now >= S.nx) advance();
+    if (S.nx && now >= S.nx) tickWheel();
     else if (S.nx) armNext(S.nx);
     return;
   }
   const turn = E.current(S);
-  const box = w.in || {};
-  const move = box[turn];
-  if (turn !== uid && move && move.a === a && typeof move.k === "string") {
-    const v = move.k === "spin" ? forcedWedge() : move.v;
-    const res = E.act(S, turn, move.k, v, now);
-    if (res.ok) commit(res.state);
-  }
+  const move = (w.in || {})[turn];
+  const a = typeof w.a === "number" ? w.a : 0;
+  if (move && move.a === a && typeof move.k === "string") tickWheel();
 }
 
 /* ---------- moves ---------- */
 
 async function doMove(k, v) {
   if (!S || sending) return;
-  const err = E.why(S, uid, k, v);
+  const spinArg = k === "spin" && v && typeof v === "object" ? v : (k === "spin" ? { w: forcedWedge() } : v);
+  const whyV = k === "spin" ? undefined : v;
+  const err = E.why(S, uid, k, whyV);
   if (err) { note = err; render(); return; }
   note = "";
-  mode = "";
+  /* Stay on the vowel keys after a buy so you can buy another. */
+  if (k !== "vowel") mode = "";
   if (k === "solve") solveDraft = "";
-  if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
-  if (isHost()) {
-    const res = E.act(S, uid, k, k === "spin" ? forcedWedge() : v, serverNow());
-    if (res.ok) await commit(res.state);
-    else note = res.err;
-    render();
-    return;
-  }
+  if (navigator.vibrate) { try { navigator.vibrate(k === "spin" ? [20, 30, 40] : 15); } catch (e) {} }
   sending = true;
   render();
   const w = wn();
   const entry = { a: typeof w.a === "number" ? w.a : 0, k };
   if (typeof v === "string") entry.v = v.toUpperCase().replace(/[^A-Z '&!?.,-]/g, "").slice(0, 40);
+  if (k === "spin" && spinArg && typeof spinArg.p === "number") entry.p = Math.max(1, Math.min(10, Math.round(spinArg.p)));
+  if (k === "spin" && EMULATOR && typeof spinArg.w === "number") entry.w = spinArg.w;
   try {
     await set(ref(db, path() + "/wheel/in/" + uid), entry);
+    const wedge = k === "spin" && typeof spinArg.w === "number" ? spinArg.w : forcedWedge();
+    await tickWheel({ wedge });
   } catch (e) {
     note = "That didn't go through. Try again.";
   }
@@ -374,23 +406,19 @@ function noteDone() {
 
 function boardHtml() {
   const pz = E.puzzleOf(S);
-  const grid = E.layout(pz.answer);
-  const rev = S.rev || "";
-  const all = S.ph === "solved" || S.ph === "over";
-  let html = '<div class="wl-board" aria-label="Puzzle board">';
-  for (const row of grid) {
-    html += '<div class="wl-row">';
-    for (const cell of row) {
-      if (cell === "") html += '<span class="wl-t is-dead"></span>';
-      else if (cell === "_") html += '<span class="wl-t"></span>';
-      else {
-        const open = !E.isLetter(cell) || rev.indexOf(cell) !== -1 || all;
-        html += `<span class="wl-t is-on">${open ? esc(cell) : ""}</span>`;
-      }
-    }
-    html += "</div>";
-  }
-  return html + `</div><p class="wl-cat">${esc(pz.cat)}</p>`;
+  return '<div class="wl-board" aria-label="Puzzle board">' + E.boardRows(S, { tile: "wl-t" }) +
+    `</div><p class="wl-cat">${esc(pz.cat)}</p>`;
+}
+function sizePhoneBoard() {
+  const board = els.view && els.view.querySelector(".wl-board");
+  if (!board) return;
+  const tiles = board.querySelectorAll(".wl-t");
+  if (!tiles.length) return;
+  const w = tiles[0].offsetWidth;
+  if (!w) return;
+  const h = Math.max(22, Math.round(w * 1.3));
+  const fs = Math.max(11, Math.round(w * 0.7));
+  tiles.forEach((el) => { el.style.height = h + "px"; el.style.fontSize = fs + "px"; });
 }
 
 function bannerHtml() {
@@ -406,7 +434,7 @@ function scoresHtml() {
   return '<ol class="wl-scores">' + S.o.map((pid) =>
     `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
     `<i style="background:${avOf(pid)}"></i><span>${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
-    `<b>${E.money((S.rb || {})[pid] || 0)}</b><small>${E.money((S.tot || {})[pid] || 0)}</small></li>`).join("") + "</ol>";
+    `<b class="wl-score-rb">${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Bank ${E.money((S.tot || {})[pid] || 0)}</small></li>`).join("") + "</ol>";
 }
 
 function wheelHtml() {
@@ -431,7 +459,15 @@ function turnHtml() {
     return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p><p class="fine t-left">${S.r >= S.n ? "Final scores coming up\u2026" : "Next round in a moment\u2026"}</p>`;
   }
   if (S.ph === "spun") {
-    return `${wheelHtml()}<p class="bb-status">${me ? "Spinning\u2026" : esc(who) + " is spinning\u2026"}</p>`;
+    const disc = E.wheelSvg({ layer: "disc" });
+    const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
+    return `<div class="wl-phone-wheel is-spin" id="wl-flick">
+      <div class="wl-wheel-stage">
+        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${E.spinAngle(S, serverNow())}">
+        <div class="wl-tick" aria-hidden="true"></div>
+        <div class="wl-hub" aria-hidden="true">SPIN</div>
+      </div>
+    </div><p class="bb-status">${me ? "Spinning\u2026" : esc(who) + " is spinning\u2026"}</p>`;
   }
   if (S.ph === "letter") {
     const wedge = E.WEDGES[S.w] || {};
@@ -452,7 +488,17 @@ function turnHtml() {
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
       <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>${waiting}`;
   }
-  return `<p class="wl-yourturn">Your turn!</p>${tip}
+  const disc = E.wheelSvg({ layer: "disc" });
+  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
+  const bigWheel = noCons ? "" : `<p class="wl-flick-hint">Flick the wheel, or tap Spin</p>
+    <div class="wl-phone-wheel" id="wl-flick" role="button" aria-label="Spin the wheel">
+      <div class="wl-wheel-stage">
+        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${S.rot || 0}">
+        <div class="wl-tick" aria-hidden="true"></div>
+        <div class="wl-hub" aria-hidden="true">SPIN</div>
+      </div>
+    </div>`;
+  return `<p class="wl-yourturn">Your turn!</p>${tip}${bigWheel}
     <div class="wl-acts">
       <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
       <button type="button" class="btn wl-act" id="act-vowel" ${noVow || mine < E.VOWEL_COST ? "disabled" : ""}>Buy a vowel <small>${E.money(E.VOWEL_COST)}</small></button>
@@ -463,9 +509,12 @@ function turnHtml() {
 
 function takeoverHtml() {
   const w = wn();
-  if (isHost() || w.stage !== "play") return "";
-  const hostGone = !(room.players && room.players[room.hostId]) || (typeof w.hb === "number" && w.hb < serverNow() - 15000);
-  return hostGone ? `<div class="bb-actions"><button type="button" class="btn btn-ghost" id="take-over">The host is away. Take over hosting</button></div>` : "";
+  if (isHost() || (w.stage !== "play" && w.stage !== "lobby")) return "";
+  /* Optional only, and only after a long absence. Play is never blocked. */
+  const stale = typeof w.hb === "number" && w.hb < serverNow() - 60000;
+  const missing = room.hostId && !(room.players && room.players[room.hostId]);
+  if (!stale && !missing) return "";
+  return `<p class="fine t-left"><button type="button" class="btn btn-ghost" id="take-over">Host from this phone</button></p>`;
 }
 
 function renderPlay() {
@@ -484,8 +533,8 @@ function renderLobby() {
       <li><b class="w-gift">Gift Card</b>${esc(E.MISFORTUNE.gift.replace(/^Gift Card: /, ""))}</li>
       <li><b class="w-spoil">Spoiler</b>${esc(E.MISFORTUNE.spoil.replace(/^Spoiler: /, ""))}</li></ul>`;
   return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
-    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>
-      <p class="fine t-left">${order.length < 2 ? "Best with 2 or more. " : ""}3 rounds. Highest total wins.</p>` : `<p class="bb-status">Waiting for the host to start.</p>`}
+    <div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>
+    <p class="fine t-left">${order.length < 2 ? "Best with 2 or more. " : ""}3 rounds. Highest total wins.</p>
     <h2 class="section-label">The wheel</h2>${legend}`;
 }
 
@@ -498,8 +547,8 @@ function renderOver() {
     <p class="wl-win">${esc(names.length > 1 ? names.join(" & ") + " tie!" : (names[0] || "Nobody") + " wins!")}</p>
     ${youWon ? '<p class="bb-status">That\'s you! Nice spinning.</p>' : ""}
     <ol class="wl-final">${order.map((pid, i) => `<li class="${win.indexOf(pid) !== -1 ? "is-win" : ""}"><span>${i + 1}. ${esc(nameOf(pid))}</span><b>${E.money((S.tot || {})[pid] || 0)}</b></li>`).join("")}</ol>
-    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="again">Play again</button>
-      <button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>` : `<p class="fine t-left">Waiting for the host.</p>`}`;
+    <div class="bb-actions"><button type="button" class="btn btn-gold" id="again">Play again</button>
+      <button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>`;
 }
 
 function remoteHtml() {
@@ -587,26 +636,105 @@ function render() {
     });
   }
   show(els.remote, !!remote);
+  sizePhoneBoard();
   spinLoop();
+  bindFlick();
 }
 
-/* The phone's wheel follows the same easing as the TV. */
-let spinning = false;
+/* The phone's wheel follows the same CSS ease as the TV. */
+let spinArmed = "";
+function setDiscAngle(el, angle) {
+  if (!el) return;
+  const t = "rotate(" + angle.toFixed(2) + "deg)";
+  el.style.webkitTransform = t;
+  el.style.transform = t;
+  el.setAttribute("data-angle", angle.toFixed(2));
+}
 function spinLoop() {
-  if (spinning || !S || S.ph !== "spun") return;
-  spinning = true;
-  const step = () => {
-    const g = $("ph-rot");
-    if (g && S) g.setAttribute("transform", "rotate(" + E.spinAngle(S, serverNow()).toFixed(2) + ")");
-    if (!S || S.ph !== "spun" || serverNow() >= S.at + 100) {
-      spinning = false;
-      lastHtml = "";
-      render();
-      return;
-    }
-    requestAnimationFrame(step);
+  const el = $("ph-disc") || $("ph-rot");
+  if (!el || !S) return;
+  if (S.ph !== "spun" || !S.at) {
+    spinArmed = "";
+    el.style.webkitTransition = "none";
+    el.style.transition = "none";
+    setDiscAngle(el, S.rot || 0);
+    return;
+  }
+  const key = String(S.at) + ":" + String(S.rot);
+  if (spinArmed === key) return;
+  spinArmed = key;
+  const now = serverNow();
+  const left = S.at - now;
+  const from = E.spinAngle(S, now);
+  const to = S.rot || 0;
+  el.style.webkitTransition = "none";
+  el.style.transition = "none";
+  setDiscAngle(el, from);
+  void el.offsetWidth;
+  if (left <= 16) { setDiscAngle(el, to); return; }
+  const ease = "cubic-bezier(0.215, 0.61, 0.355, 1)";
+  el.style.webkitTransition = "-webkit-transform " + left + "ms " + ease;
+  el.style.transition = "transform " + left + "ms " + ease;
+  setDiscAngle(el, to);
+}
+
+function bindFlick() {
+  const box = $("wl-flick");
+  const disc = $("ph-disc");
+  if (!box || !disc || !S || S.ph !== "turn" || !myTurn()) return;
+  if (box.dataset.bound) return;
+  box.dataset.bound = "1";
+  let down = false, lastA = 0, lastT = 0, vel = 0, cur = S.rot || 0, moved = 0;
+  const angleAt = (ev) => {
+    const r = box.getBoundingClientRect();
+    const x = (ev.clientX != null ? ev.clientX : (ev.touches && ev.touches[0].clientX)) - (r.left + r.width / 2);
+    const y = (ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0].clientY)) - (r.top + r.height / 2);
+    return Math.atan2(y, x) * 180 / Math.PI;
   };
-  requestAnimationFrame(step);
+  const start = (ev) => {
+    if (!myTurn() || S.ph !== "turn") return;
+    down = true; moved = 0; vel = 0;
+    lastA = angleAt(ev); lastT = performance.now();
+    cur = parseFloat(disc.getAttribute("data-angle") || "0") || 0;
+    box.classList.add("is-drag");
+    disc.style.transition = "none";
+    disc.style.webkitTransition = "none";
+    ev.preventDefault();
+  };
+  const move = (ev) => {
+    if (!down) return;
+    const a = angleAt(ev);
+    const now = performance.now();
+    let d = a - lastA;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    cur += d;
+    moved += Math.abs(d);
+    const dt = Math.max(8, now - lastT);
+    vel = d / dt;
+    lastA = a; lastT = now;
+    setDiscAngle(disc, cur);
+    ev.preventDefault();
+  };
+  const end = (ev) => {
+    if (!down) return;
+    down = false;
+    box.classList.remove("is-drag");
+    const speed = Math.abs(vel);
+    /* Weak flicks still count; speed only changes how hard it spins. */
+    if (moved < 8 && speed < 0.05) return;
+    const power = E.clamp(Math.round(1 + Math.min(speed * 40, 9)), 1, 10);
+    if (navigator.vibrate) { try { navigator.vibrate(20 + power * 4); } catch (e) {} }
+    doMove("spin", { p: power, w: forcedWedge() });
+    if (ev) ev.preventDefault();
+  };
+  box.addEventListener("pointerdown", start);
+  box.addEventListener("pointermove", move);
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+  box.addEventListener("touchstart", start, { passive: false });
+  box.addEventListener("touchmove", move, { passive: false });
+  box.addEventListener("touchend", end);
 }
 
 function bindView() {
@@ -666,8 +794,9 @@ els["join-form"].addEventListener("submit", async (event) => {
 
 /* The host's spin timer can be late when the phone sleeps; check again
    whenever the page comes back. */
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && isHost()) pump(); });
-setInterval(() => { if (isHost() && S && (S.ph === "spun" || S.ph === "solved")) pump(); if (S && wn().stage === "play" && !isHost()) render(); }, 2000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pump(); });
+setInterval(() => { pump(); }, 1000);
+window.addEventListener("resize", () => sizePhoneBoard());
 
 /* ---------- boot ---------- */
 

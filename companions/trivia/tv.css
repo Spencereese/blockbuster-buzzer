@@ -95,6 +95,7 @@ body.tv {
 .tv-room { color: #ff8a5b; font-size: 1.3rem; margin: 0 1.2rem; }
 .tv-tools { display: -webkit-flex; display: flex; }
 .tv-tools .tv-btn { margin-left: 0.8rem; }
+.tv-mute[aria-pressed="true"] { opacity: 0.55; }
 
 .tv-btn {
   min-height: 3.2rem;

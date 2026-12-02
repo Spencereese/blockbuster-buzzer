@@ -1,8 +1,8 @@
 /* Wheel of Misfortune: the TV view.
    ES5 on purpose (old Chromium on TVs, Fire TV WebView 66): var/function
-   only, Firebase 8 namespaced SDK. The TV never runs the rules; the host's
-   phone does (engine.js) and writes rooms/{code}/wheel/s. The TV draws the
-   board, spins the wheel to the angle in the state, and shows the scores.
+   only, Firebase 8 namespaced SDK. The TV draws the board, spins the
+   wheel, plays sounds, and also applies due game steps (land, the current
+   player's move, next round) so a backgrounded host never stalls play.
    Opening this page with no room makes one (the TV is rooms/{code}/tvId).
    ?via=cast|airplay|firetv|browser works like tv.html: no input needed. */
 (function () {
@@ -18,12 +18,12 @@
     messagingSenderId: "364430667607"
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1 };
   var E = window.WheelEngine;
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text", "tv-new",
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text", "tv-new",
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note",
     "tv-game", "tv-over", "tv-again", "tv-again-note", "wl-legend", "wl-board", "wl-cat", "wl-banner",
     "wl-scores", "wl-used", "wl-round", "wl-turn", "wl-wheel-box", "wl-join", "wl-winner", "wl-final", "wl-confetti"
@@ -165,11 +165,76 @@
     try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
   }
 
+  function joinOrder() {
+    var players = (room && room.players) || {};
+    var ids = [];
+    var k;
+    for (k in players) {
+      if (players[k] && players[k].name) ids.push(k);
+    }
+    ids.sort(function (a, b) {
+      var ja = players[a].joined || 0, jb = players[b].joined || 0;
+      if (ja !== jb) return ja - jb;
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+    return ids;
+  }
+
+  var tickBusy = false;
+  function tickWheel() {
+    if (!roomRef || tickBusy || !room) return;
+    tickBusy = true;
+    var now = serverNow();
+    roomRef.child("wheel").transaction(function (cur) {
+      if (!cur) return;
+      var res = E.tick(cur, now, { order: joinOrder() });
+      if (!res.changed) return;
+      return res.wheel;
+    }, function () { tickBusy = false; }, false);
+  }
+
+  var heardId = -1;
+  var tickTimer = 0;
+  function playSounds() {
+    var sound = window.WheelSound;
+    if (!sound || !S) return;
+    if (S.ph === "spun" && S.at && serverNow() < S.at) {
+      if (!tickTimer) {
+        function beat() {
+          if (!S || S.ph !== "spun" || serverNow() >= S.at) { clearInterval(tickTimer); tickTimer = 0; return; }
+          var left = S.at - serverNow();
+          sound.play("tick");
+          var wait = Math.max(60, Math.min(220, left / 8));
+          clearInterval(tickTimer);
+          tickTimer = setInterval(beat, wait);
+        }
+        tickTimer = setInterval(beat, 80);
+      }
+    } else if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+    var e = S.e || {};
+    if (e.id && e.id !== heardId) {
+      heardId = e.id;
+      sound.event(e);
+    }
+  }
+
+  function paintMute() {
+    var btn = els["tv-mute"];
+    var sound = window.WheelSound;
+    if (!btn || !sound) return;
+    var on = !sound.muted();
+    btn.setAttribute("aria-pressed", on ? "false" : "true");
+    btn.textContent = on ? "Sound on" : "Sound off";
+    btn.setAttribute("aria-label", on ? "Mute sounds" : "Unmute sounds");
+  }
+
   /* ---------- render ---------- */
 
   function render() {
     if (!room) return;
     parseState();
+    tickWheel();
+    playSounds();
     var w = wheelNode();
     var stage = w.stage || "lobby";
     setText(els["tv-room"], "Room " + code);
@@ -231,32 +296,38 @@
   /* Board: tiles flip in when their letter is first called. */
   var shownFor = "";
   var shownRev = "";
+  function sizeBoardTiles() {
+    var board = els["wl-board"];
+    if (!board) return;
+    var tiles = board.querySelectorAll(".wl-tile");
+    if (!tiles.length) return;
+    var w = tiles[0].offsetWidth;
+    if (!w) return;
+    var h = Math.max(18, Math.round(w * 1.32));
+    var fs = Math.max(10, Math.round(w * 0.68));
+    var i;
+    for (i = 0; i < tiles.length; i++) {
+      tiles[i].style.height = h + "px";
+      tiles[i].style.lineHeight = h + "px";
+      tiles[i].style.fontSize = fs + "px";
+    }
+    /* Every row must have 14 tiles, including dead corner cells. */
+    var rows = board.querySelectorAll(".wl-row");
+    for (i = 0; i < rows.length; i++) {
+      if (rows[i].querySelectorAll(".wl-tile").length !== 14) {
+        /* Force a redraw with the shared layout if an old paint slipped through. */
+        board.__sig = "";
+      }
+    }
+  }
+
   function renderBoard() {
     var pz = E.puzzleOf(S);
-    var grid = E.layout(pz.answer);
     var rev = S.rev || "";
     var all = S.ph === "solved" || S.ph === "over";
     var key = (S.r || 1) + "|" + pz.answer;
     var before = key === shownFor ? shownRev : null;
-    var html = "";
-    var delay = 0;
-    for (var r = 0; r < grid.length; r++) {
-      html += '<div class="wl-row">';
-      for (var c = 0; c < grid[r].length; c++) {
-        var cell = grid[r][c];
-        if (cell === "") { html += '<span class="wl-tile is-dead"></span>'; continue; }
-        if (cell === "_") { html += '<span class="wl-tile"></span>'; continue; }
-        var letter = E.isLetter(cell);
-        var open = !letter || rev.indexOf(cell) !== -1 || all;
-        if (!open) { html += '<span class="wl-tile is-on"></span>'; continue; }
-        var fresh = letter && before !== null && before.indexOf(cell) === -1 && (rev.indexOf(cell) !== -1 || all);
-        var style = fresh ? ' style="-webkit-animation-delay:' + delay + "s;animation-delay:" + delay + 's"' : "";
-        if (fresh) delay = Math.min(delay + 0.12, 1.2);
-        html += '<span class="wl-tile is-on' + (fresh ? " is-new" : "") + '"' + style + ">" + esc(cell) + "</span>";
-      }
-      html += "</div>";
-    }
-    /* Only repaint (and replay the flip) when something changed. */
+    var html = E.boardRows(S, { tile: "wl-tile", flip: true, before: before });
     var sig = key + "|" + rev + "|" + all;
     if (els["wl-board"].__sig !== sig) {
       els["wl-board"].innerHTML = html;
@@ -265,6 +336,7 @@
     shownFor = key;
     shownRev = all ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : rev;
     setText(els["wl-cat"], pz.cat);
+    sizeBoardTiles();
   }
 
   function renderUsed() {
@@ -290,7 +362,7 @@
       html += '<li class="wl-score' + (pid === turn && S.ph !== "solved" && S.ph !== "over" ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
         '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
         '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
-        '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) + "</p></li>";
+        '<p class="wl-score-tot">Bank ' + E.money((S.tot || {})[pid] || 0) + "</p></li>";
     }
     setHtml(els["wl-scores"], html);
   }
@@ -641,6 +713,16 @@
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
+  if (els["tv-mute"]) {
+    paintMute();
+    els["tv-mute"].addEventListener("click", function () {
+      if (window.WheelSound) window.WheelSound.toggle();
+      if (window.WheelSound) window.WheelSound.unlock();
+      paintMute();
+    });
+  }
+  setInterval(function () { if (room) tickWheel(); }, 1000);
+
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
     var doc = document;
@@ -690,6 +772,10 @@
       offset = typeof value === "number" ? value : 0;
     });
     watchNet();
+    if (window.GnSound) {
+      window.GnSound.music(true);
+      window.GnSound.paint();
+    }
     var first = normalizeCode(param("room") || param("code"));
     message(first.length === 4 ? "Connecting\u2026" : "Opening a room\u2026");
     var started = false;

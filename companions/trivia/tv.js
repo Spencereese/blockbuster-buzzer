@@ -537,7 +537,10 @@
 
   function startClock() {
     if (clockTimer) return;
-    clockTimer = setInterval(paintClock, 200);
+    clockTimer = setInterval(function () {
+      paintClock();
+      if (typeof tvSfx === "function") tvSfx();
+    }, 200);
   }
 
   /* ---------- render ---------- */
@@ -1363,6 +1366,7 @@
       if (followGo(data)) return;
       room = data;
       render();
+      tvSfx();
       tellShell(false);
     }, function () {
       message("Lost the connection. Check the TV's internet.");
@@ -1663,7 +1667,37 @@
     });
   }
 
+
+  /* Shared TV sounds (gn-sound.js). Cheap cues only; Halls is not touched. */
+  var heardBuzz = "";
+  var heardStage = "";
+  var heardClock = 0;
+  function tvSfx() {
+    var sound = window.GnSound;
+    if (!sound || !room) return;
+    var trivia = room.trivia || {};
+    var stage = trivia.stage || "";
+    var buzzes = trivia.buzzes || {};
+    var ids = Object.keys(buzzes);
+    var top = ids.length ? ids.sort(function (a, b) { return (buzzes[a].at || 0) - (buzzes[b].at || 0); })[0] : "";
+    var key = top && buzzes[top] ? top + ":" + (buzzes[top].at || 0) : "";
+    if (key && key !== heardBuzz) { heardBuzz = key; sound.play("buzz"); }
+    if (stage && stage !== heardStage) {
+      heardStage = stage;
+      if (stage === "reveal" || stage === "freveal" || stage === "vreveal") sound.play("correct");
+      if (stage === "timeup") sound.play("timeup");
+    }
+    var parts, left;
+    if (trivia.timer && trivia.timer.status === "run" && typeof trivia.timer.endsAt === "number") {
+      left = Math.ceil((trivia.timer.endsAt - (typeof serverNow === "function" ? serverNow() : Date.now())) / 1000);
+      if (left <= 5 && left >= 1 && left !== heardClock) { heardClock = left; sound.play("timer"); }
+      if (left <= 0 && heardClock !== -1) { heardClock = -1; sound.play("timeup"); }
+    }
+  }
+
   function boot() {
+    if (window.GnSound) window.GnSound.music(true);
+
     if (!window.firebase) {
       message("Couldn't load. Check the TV's internet, then reload.");
       return;
