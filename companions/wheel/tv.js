@@ -39,7 +39,6 @@
   var uid = "";
   var creating = false;
   var qrFor = "";
-  var wakeLock = null;
   var startAsked = 0;
   var ROOM_KEY = "gn-wheel-tv-room";
 
@@ -605,16 +604,6 @@
     } catch (e) {}
   });
 
-  function keepAwake() {
-    try {
-      if (!navigator.wakeLock || !navigator.wakeLock.request || wakeLock) return;
-      navigator.wakeLock.request("screen").then(function (lock) {
-        wakeLock = lock;
-        lock.addEventListener("release", function () { wakeLock = null; });
-      }).catch(function () {});
-    } catch (e) {}
-  }
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") keepAwake(); });
   window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
 
   /* The banner text for a spin changes when the wheel stops, with no new
@@ -653,7 +642,6 @@
       offset = typeof value === "number" ? value : 0;
     });
     watchNet();
-    keepAwake();
     var first = normalizeCode(param("room") || param("code"));
     message(first.length === 4 ? "Connecting\u2026" : "Opening a room\u2026");
     var started = false;

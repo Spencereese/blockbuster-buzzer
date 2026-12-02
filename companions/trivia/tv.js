@@ -41,7 +41,6 @@
   var room = null;
   var clockTimer = 0;
   var qrFor = "";
-  var wakeLock = null;
   var uid = "";
   var creating = false;
   var startAsked = 0;
@@ -1519,21 +1518,6 @@
     } catch (e) {}
   });
 
-  /* Keep the screen awake where the Wake Lock API exists (Chromium 84+).
-     Older TVs ignore this; their own screen saver settings apply. */
-  function keepAwake() {
-    try {
-      if (!navigator.wakeLock || !navigator.wakeLock.request || wakeLock) return;
-      navigator.wakeLock.request("screen").then(function (lock) {
-        wakeLock = lock;
-        lock.addEventListener("release", function () { wakeLock = null; });
-      }).catch(function () {});
-    } catch (e) {}
-  }
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") keepAwake();
-  });
-
   window.addEventListener("resize", function () {
     qrFor = "";
     if (room) render();
@@ -1582,7 +1566,6 @@
       offset = typeof value === "number" ? value : 0;
     });
     watchNet();
-    keepAwake();
     startClock();
     var first = normalizeCode(param("room") || param("code"));
     message(first.length === 4 ? "Connecting…" : "Opening a room…");
