@@ -1028,63 +1028,121 @@ body.tv {
   justify-content: center;
 }
 .tv-menu-title {
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.3rem;
   font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
   font-weight: 800;
-  font-size: 4.6rem;
+  font-size: 4rem;
   letter-spacing: 0.04em;
   color: #ffd7c2;
   line-height: 1;
 }
-.tv-menu-sub { margin: 0 0 2.2rem; font-size: 1.6rem; color: #cbbfae; }
-.tv-menu-grid { margin: 0 -0.8rem; }
+.tv-menu-sub { margin: 0 0 1.4rem; font-size: 1.5rem; color: #cbbfae; }
+.tv-menu-grid { margin: 0 -0.7rem; }
 .tv-menu-tile {
   display: inline-block;
   vertical-align: top;
-  width: 30%;
-  margin: 0 1.5% 1.8rem 1.5%;
-  padding: 2rem 1.4rem 1.8rem;
-  min-height: 14rem;
+  width: 30.4%;
+  margin: 0 1.3% 1.3rem 1.3%;
+  padding: 0 0 1.1rem;
   box-sizing: border-box;
-  border-radius: 1.4rem;
-  border: 0.3rem solid rgba(255, 176, 140, 0.55);
-  background: #262233;
+  border-radius: 1.2rem;
+  border: 0.28rem solid rgba(255, 176, 140, 0.45);
+  background: #221e2e;
   color: #f7f2ea;
   text-align: left;
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
   font: inherit;
+  overflow: hidden;
+  -webkit-transform: scale(1);
+  transform: scale(1);
+  -webkit-transition: -webkit-transform 0.18s ease-out, border-color 0.18s ease-out;
+  transition: transform 0.18s ease-out, border-color 0.18s ease-out;
 }
 .tv-menu-tile:focus,
 .tv-menu-tile.is-on {
   border-color: #ffd7c2;
-  background: #322c42;
-  box-shadow: 0 0 0 0.4rem rgba(255, 138, 91, 0.45), 0 0 2.4rem rgba(255, 138, 91, 0.35);
   outline: none;
+  -webkit-transform: scale(1.06);
+  transform: scale(1.06);
+  -webkit-transform-origin: 50% 50%;
+  transform-origin: 50% 50%;
 }
-.tv-menu-icon {
+.tv-menu-art {
   display: block;
-  width: 3.6rem;
-  height: 3.6rem;
-  margin: 0 0 1.1rem;
-  color: #ff8a5b;
+  width: 100%;
+  height: 9.2rem;
+  margin: 0 0 0.75rem;
+  overflow: hidden;
+  background: #17141f;
 }
-.tv-menu-icon svg { display: block; width: 100%; height: 100%; }
+.tv-menu-art .tv-menu-svg,
+.tv-menu-art svg { display: block; width: 100%; height: 100%; }
 .tv-menu-name {
   display: block;
+  margin: 0 1.1rem 0.15rem;
   font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
   font-weight: 800;
-  font-size: 2.3rem;
+  font-size: 2.05rem;
   letter-spacing: 0.04em;
   line-height: 1.15;
   color: #ffd7c2;
 }
+.tv-menu-tag {
+  display: block;
+  margin: 0 1.1rem 0.2rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  color: #f7f2ea;
+}
+.tv-menu-players {
+  display: block;
+  margin: 0 1.1rem;
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbbfae;
+}
+.tv-menu-detail {
+  margin: 0.2rem 1.3% 0;
+  min-height: 2.4rem;
+  font-size: 1.7rem;
+  line-height: 1.35;
+  color: #f7f2ea;
+}
+/* Preview motion only on the focused card, so old TVs are not painting six loops. */
+@-webkit-keyframes tv-art-spin { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+@keyframes tv-art-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@-webkit-keyframes tv-art-bob { 0%, 100% { -webkit-transform: translateY(0); } 50% { -webkit-transform: translateY(-3px); } }
+@keyframes tv-art-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.tv-menu-tile:focus .tv-art-spin,
+.tv-menu-tile.is-on .tv-art-spin {
+   -webkit-transform-origin: 0 0;
+   transform-origin: 0 0;
+  -webkit-animation: tv-art-spin 10s linear infinite;
+  animation: tv-art-spin 10s linear infinite;
+}
+.tv-menu-tile:focus .tv-art-clap,
+.tv-menu-tile.is-on .tv-art-clap,
+.tv-menu-tile:focus .tv-art-card,
+.tv-menu-tile.is-on .tv-art-card,
+.tv-menu-tile:focus .tv-art-glow,
+.tv-menu-tile.is-on .tv-art-glow,
+.tv-menu-tile:focus .tv-art-tile,
+.tv-menu-tile.is-on .tv-art-tile {
+  -webkit-animation: tv-art-bob 1.6s ease-in-out infinite;
+  animation: tv-art-bob 1.6s ease-in-out infinite;
+}
 @media (max-width: 1400px) {
-  .tv-menu-title { font-size: 3.6rem; }
-  .tv-menu-tile { min-height: 11.5rem; padding: 1.5rem 1.2rem 1.4rem; }
-  .tv-menu-name { font-size: 1.9rem; }
-  .tv-menu-icon { width: 3rem; height: 3rem; }
+  .tv-menu-title { font-size: 3.2rem; }
+  .tv-menu-sub { margin-bottom: 1rem; font-size: 1.35rem; }
+  .tv-menu-tile { margin-bottom: 1rem; }
+  .tv-menu-art { height: 7.2rem; }
+  .tv-menu-name { font-size: 1.7rem; margin-left: 0.9rem; margin-right: 0.9rem; }
+  .tv-menu-tag { font-size: 1.2rem; margin-left: 0.9rem; margin-right: 0.9rem; }
+  .tv-menu-players { font-size: 1.05rem; margin-left: 0.9rem; margin-right: 0.9rem; }
+  .tv-menu-detail { font-size: 1.45rem; min-height: 2.1rem; }
 }
 
 /* ---------- ?via= shells (tv.js VIA, gn-bridge.js) ----------
