@@ -65,6 +65,7 @@
   }
 
   function tileHtml(game, way) {
+    if (window.GnTeaser && window.GnTeaser.has(game.id)) return menuTile(game);
     var art = (window.HubTileArt || {})[game.id];
     var mark = art
       ? '<span class="tile-emblem" aria-hidden="true">' + art.emblem + "</span>"
@@ -76,6 +77,19 @@
       '<span class="card-blurb">' + esc(way.blurb || game.blurb) + "</span></span></a></div>";
   }
 
+  /* Console-style card: the game's looping teaser, its name, and icon chips
+     (players, minutes). A tap opens that game's menu (menu.html). */
+  function menuTile(game) {
+    var T = window.GnTeaser, p = game.players || [2, 8], m = game.mins || 20, mt = T.meta(game.id) || {};
+    return '<div class="card-row tile gm-card" data-companion="' + esc(game.id) + '" style="--gm-accent:' + (mt.accent || "#f5c518") + ";--gm-ink:" + (mt.ink || "#1a1020") + '">' +
+      '<a class="card" href="menu.html?g=' + esc(game.id) + '">' +
+      '<span class="gm-art" aria-hidden="true">' + T.html(game.id) + "</span>" +
+      '<span class="gm-shade" aria-hidden="true"></span>' +
+      '<span class="gm-info"><span class="card-title gm-title">' + esc(game.title) + "</span>" +
+      '<span class="gm-chips"><span class="gm-chip">' + T.icon("people") + p[0] + "\u2013" + p[1] + "</span>" +
+      '<span class="gm-chip">' + T.icon("clock") + m + "</span></span></span>" +
+      '<span class="gm-go" aria-hidden="true">' + T.icon("play") + "</span></a></div>";
+  }
 
   function onMenu(kind) {
     return window.HUB.companions.filter(function (game) {
@@ -91,6 +105,7 @@
     }).join("");
   }
   if (list) list.hidden = true;
+  if (gameList && window.GnTeaser) window.GnTeaser.watch(gameList);
   if (gameList) gameList.addEventListener("click", function (event) {
     var tile = event.target.closest ? event.target.closest(".tile") : null;
     if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));

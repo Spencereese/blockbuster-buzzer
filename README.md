@@ -72,3 +72,13 @@ Installed phones keep a cached copy. On every release:
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 
 The new service worker deletes older caches, calls `skipWaiting` and `clients.claim`, and the page reloads once. HTML is fetched network-first, so the first open after a deploy picks up the new shell. A short "Updated" toast confirms the reload.
+
+## Game menus
+
+The home and the TV picker work like a console game menu. Each game has a looping animated teaser (`gn-teaser.js` draws it, `gn-teaser.css` animates it with transform and opacity only) and a three-picture "how to play" strip, with almost no words.
+
+- **Phone home** (`index.html`, `hub.js`, `gn-menu.css`): one big teaser card per game with players and minutes as icon chips. A tap opens `menu.html?g=<id>`.
+- **Phone game menu** (`menu.html`, `menu.js`): the teaser, then a big icon list: Play, How to play (three pictures), Sound (Quiet mode) and Back. Play opens the same page the home tile used to open. Touch, or arrows, Enter and Escape on a keyboard. Every move ticks, and Quiet mode silences it.
+- **TV picker** (`tv-picker.html`, `tv-picker.js`): the focused game's teaser plays behind the hero. OK on a game opens its menu: Play, Favorite, How to play (the pictures show while it is focused) and Back. The remote and the host phone's lobby remote use the same key path. `GnPicker.play(id)` still starts a game directly.
+
+To add a game to the menus, add a scene, steps and META entry in `gn-teaser.js`, then run `node tools/menu-kit-test.js`.
