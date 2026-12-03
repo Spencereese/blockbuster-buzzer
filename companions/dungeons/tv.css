@@ -42,7 +42,7 @@ body.tv {
 .tv-icon svg { width: 1.35rem; height: 1.35rem; display: block; margin: 0 auto; }
 .tv-mute .slash { display: none; }
 .tv-mute.is-muted .waves { display: none; }
-.tv-mute.is-muted .slash { display: block; }
+.tv-mute.is-muted .slash { display: inline; }
 .tv-btn {
   min-height: 2.4rem;
   padding: 0 1.1rem;
