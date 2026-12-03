@@ -77,3 +77,15 @@
 .ce-opts button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--surface, #14324a); color: var(--ink, #f6f1e7); font-weight: 800; font-size: 15px; }
 .ce-opts button.is-on { border-color: var(--accent, #ff9f1c); background: #3b2a12; color: #ffe3b0; }
 .ce-sheet .ce-label { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent, #ff9f1c); }
+
+.ce-lockmark { display: block; width: 22px; height: 22px; margin: 0 auto 8px; border-radius: 4px; border: 3px solid #2ec4b6; position: relative; }
+.ce-lockmark:before { content: ""; position: absolute; left: 4px; right: 4px; top: -10px; height: 10px; border: 3px solid #2ec4b6; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.ce-dots { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.ce-dots i { width: 12px; height: 12px; border-radius: 50%; opacity: 0.28; }
+.ce-dots i.is-on { opacity: 1; box-shadow: 0 0 0 2px rgba(46, 196, 182, 0.45); }
+.ce-next { width: 100%; min-height: 64px; margin-top: 12px; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ce-pulse { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
+.ce-pulse i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #ff9f1c); animation: ce-pulse 1.2s ease-in-out infinite; }
+.ce-pulse i:nth-child(2) { animation-delay: 0.2s; }
+.ce-pulse i:nth-child(3) { animation-delay: 0.4s; }
+.ce-dot-lg { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255,255,255,0.15); }
