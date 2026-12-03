@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.50.0",
+  version: "2.64.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -757,6 +757,57 @@ window.HUB = {
       }
     },
     {
+      id: "dungeons",
+      title: "Epstein Dungeons",
+      blurb: "Created by Caleb",
+      players: [1, 8],
+      mins: 15,
+      href: "companions/dungeons/index.html",
+      mark: "ED",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#140c1c",
+        bgGlow: "#5b2a86",
+        bgDeep: "#0c0612",
+        surface: "#241430",
+        surface2: "#1a0e24",
+        ink: "#fff6ea",
+        inkDim: "#d9cbb8",
+        accent: "#f0c14a",
+        accentHi: "#ffe7a8",
+        accentInk: "#2a1a06",
+        line: "rgba(240, 193, 74, 0.55)",
+        danger: "#e23b4a",
+        dangerHi: "#ff8a96",
+        bar: "rgba(12, 6, 18, 0.94)",
+        barInk: "#f0c14a",
+        glow: "rgba(240, 193, 74, 0.35)",
+        markFrom: "#f0c14a",
+        markTo: "#5b2a86",
+        markInk: "#2a1a06",
+        title: "#ffe7a8",
+        focus: "#ffe7a8",
+        hot: "#ffe7a8",
+        overBg: "#4a1830",
+        overInk: "#fff6ea",
+        bannerBg: "rgba(20, 12, 28, 0.92)",
+        themeColor: "#140c1c",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #6a3a12 0%, #3a2060 48%, #140c1c 100%)"
+      },
+      rules: {
+        summary: [
+          "Open Epstein Dungeons on the TV. It shows a room code and a QR code.",
+          "Everyone joins on their phone, picks a color, and taps Join. Any number of players can play. The TV runs the fight.",
+          "Move with the stick. Attack swings a sword. Ability pops a star that hurts nearby monsters and helps a downed friend.",
+          "Clear the rooms of cartoon monsters. They poof into smoke. The last room is a goofy dungeon lord in a top hat.",
+          "Hearts show how you're doing. Stand next to a downed friend to bring them back. If everyone is down, the run ends.",
+          "A room expires 12 hours after it was opened."
+        ]
+      }
+    },
+    {
       id: "timer",
       title: "Timer",
       blurb: "A countdown.",
@@ -802,7 +853,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

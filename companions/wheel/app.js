@@ -144,7 +144,7 @@ async function joinRoom(value, name, wantHost) {
   const previous = mine.exists() ? mine.val() : null;
   await set(mineRef, {
     name,
-    score: 0,
+    score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
     av: avPref,
     ...iconField()

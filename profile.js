@@ -3,6 +3,7 @@
 (function () {
   var preview = window.__GN_AUTH_PREVIEW || null;
   var appleOn = true;
+  var emailOn = false;
   var live = {
     anonymous: true,
     displayName: "",
@@ -22,6 +23,11 @@
   var signinCard = document.getElementById("signin-card");
   var signinError = document.getElementById("signin-error");
   var signApple = document.getElementById("sign-apple");
+  var methods = document.getElementById("methods");
+  var methodsError = document.getElementById("methods-error");
+  var methodEmail = document.getElementById("method-email");
+  var emailBox = document.getElementById("email-box");
+  var signEmail = document.getElementById("sign-email");
   var reopen = document.getElementById("signin-reopen");
   var grid = document.getElementById("stats-grid");
   var games = document.getElementById("stats-games");
@@ -61,6 +67,7 @@
   function providerLabel(id) {
     if (id === "google.com") return "Google";
     if (id === "apple.com") return "Apple";
+    if (id === "password") return "Email";
     return "";
   }
 
@@ -117,6 +124,52 @@
     accountState.textContent = signed && label ? "Signed in with " + label : "Guest";
     signOutBtn.hidden = !signed;
     if (welcomeLink) welcomeLink.hidden = !!signed;
+    renderMethods(!!signed);
+  }
+
+  /* Sign-in methods on the signed-in account: what's linked, and Add for the rest. */
+  function renderMethods(signed) {
+    methods.hidden = !signed;
+    if (!signed) {
+      methodEmail.hidden = true;
+      methodEmail.innerHTML = "";
+      return;
+    }
+    var have = live.providers || [];
+    Array.prototype.forEach.call(methods.querySelectorAll(".method"), function (row) {
+      var id = row.getAttribute("data-method");
+      var on = have.indexOf(id) !== -1;
+      if (id === "apple.com") row.hidden = !appleOn;
+      if (id === "password") row.hidden = !emailOn && !on;
+      row.querySelector("b").textContent = on ? (id === "password" && live.email ? live.email : "\u2713") : "";
+      row.querySelector("button").hidden = on;
+    });
+  }
+
+  function addMethod(which) {
+    methodsError.textContent = "";
+    if (which === "email") {
+      methodEmail.hidden = false;
+      import("./gn-email.js").then(function (mod) {
+        mod.mountEmailForm(methodEmail, {
+          add: true,
+          onDone: function () {
+            methodEmail.hidden = true;
+            methodEmail.innerHTML = "";
+          }
+        }).focus();
+      }).catch(function () {});
+      return;
+    }
+    var buttons = methods.querySelectorAll("button");
+    for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = true;
+    import("./auth.js").then(function (mod) {
+      return mod.addProvider(which).catch(function (error) {
+        methodsError.textContent = mod.signInMessage(error);
+      });
+    }).catch(function () {}).then(function () {
+      for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = false;
+    });
   }
 
   function favorite(view) {
@@ -192,6 +245,7 @@
     var showCard = guest && !dismissed();
     signinCard.hidden = !showCard;
     if (signApple) signApple.hidden = !appleOn;
+    signEmail.hidden = !emailOn;
     reopen.hidden = !guest || showCard;
     if (!view) return;
     var played = (view.nights && view.nights.length) || view.hosted || view.buzzFirst || view.dice || view.picked;
@@ -271,6 +325,13 @@
   /* Apple's return lands on #id_token=... or #error=...; treat it as Stats. */
   function startView() {
     var hash = location.hash || "";
+    try {
+      var back = localStorage.getItem("gn-return-view");
+      if (back) {
+        localStorage.removeItem("gn-return-view");
+        if (/[#&](id_token|error)=/.test(hash)) return back;
+      }
+    } catch (e) {}
     return hash === "#stats" || /[#&](id_token|error)=/.test(hash) ? "stats" : "profile";
   }
 
@@ -278,10 +339,12 @@
     var code = error && error.code || "";
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
     if (!signinError) return;
-    var text = "Couldn't sign in. Try again.";
-    if (!navigator.onLine) text = "You're offline.";
-    else if (code === "auth/redirect-lost") text = "Sign-in didn't come back to the app. Try again.";
-    if (code) text += " (" + code.replace(/^auth\//, "") + ")";
+    var text = window.HubAuth && window.HubAuth.signInMessage ? window.HubAuth.signInMessage(error) : "Couldn't sign in. Try again.";
+    if (!text) return;
+    if (!profileView.hidden && !methods.hidden) {
+      methodsError.textContent = text;
+      return;
+    }
     signinError.textContent = text;
     if (signinCard.hidden) {
       try { sessionStorage.removeItem("gn-signin-hide"); } catch (e) {}
@@ -340,6 +403,15 @@
     });
   });
   document.getElementById("sign-google").addEventListener("click", function () { signIn("google"); });
+  document.getElementById("sign-email").addEventListener("click", function () {
+    emailBox.hidden = false;
+    import("./gn-email.js").then(function (mod) {
+      mod.mountEmailForm(emailBox, { onDone: function () { emailBox.hidden = true; emailBox.innerHTML = ""; renderStats(); } }).focus();
+    }).catch(function () {});
+  });
+  Array.prototype.forEach.call(methods.querySelectorAll("[data-add]"), function (btn) {
+    btn.addEventListener("click", function () { addMethod(btn.getAttribute("data-add")); });
+  });
   signApple.addEventListener("click", function () { signIn("apple"); });
   document.getElementById("not-now").addEventListener("click", function () {
     try { sessionStorage.setItem("gn-signin-hide", "1"); } catch (e) {}
@@ -365,6 +437,7 @@
       provider: preview.provider || ""
     };
     appleOn = !!preview.apple;
+    emailOn = !!preview.email;
     show(startView());
     render();
     return;
@@ -375,6 +448,8 @@
   render();
   import("./auth.js").then(function (mod) {
     appleOn = !!mod.APPLE_SIGNIN_ENABLED;
+    emailOn = !!mod.EMAIL_SIGNIN_ENABLED;
+    render();
     if (mod.takeLastError) {
       var early = mod.takeLastError();
       if (early) showError(early);
