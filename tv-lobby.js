@@ -127,6 +127,7 @@
     }, function (err, ok) {
       if (err || !ok) { create(tries + 1); return; }
       store(KEY_ROOM, next);
+      if (window.GnLife) { window.GnLife.tvTrack(next); window.GnLife.tvSweep(db, uid, next); }
       callPhonesOver(next);
       watch(next);
     }, false);
@@ -142,7 +143,7 @@
     var last = normalizeCode(load(KEY_ROOM));
     if (last.length !== 4) { create(0); return; }
     db.ref("rooms/" + last).once("value", function (s) {
-      if (alive(s.val())) { callPhonesOver(last); watch(last); } else create(0);
+      if (alive(s.val())) { if (window.GnLife) { window.GnLife.tvTrack(last); window.GnLife.tvSweep(db, uid, last); } callPhonesOver(last); watch(last); } else create(0);
     }, function () { create(0); });
   }
 

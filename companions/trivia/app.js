@@ -1052,6 +1052,7 @@ function showGate(message) {
   role = "";
   code = "";
   room = null;
+  if (window.GnLife && window.GnLife.reset) window.GnLife.reset();
   showOnly("gate");
   document.title = "TV Trivia · Game Night";
   if (!els["join-name"].value) els["join-name"].value = displayName() || "";
@@ -1084,7 +1085,7 @@ function lifeSync() {
   const st = trivia().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: "trivia", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
-    isHost: role === "host", name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "trivia",
+    isHost: role === "host", onLeave: () => leaveRoom(true), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "trivia",
     write: (patch) => update(ref(db, roomPath()), patch),
     hostPause: () => { if (!trivia().paused) { lifeOwnPause = true; togglePause().catch(() => {}); } },
     shift: (lp) => {
@@ -1164,6 +1165,8 @@ function hostWatch() {
   const wait = G.nextExpiry(room, serverNow());
   if (wait) expiryTimer = setTimeout(() => { if (room) { render(); hostWatch(); } }, wait);
   if (!me || handoffBusy || !offsetKnown) return;
+  /* A finished or closed game has nothing left to host. */
+  if ((room.life && room.life.closed) || (room.trivia && room.trivia.stage === "over")) return;
   handoffBusy = true;
   autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
 }
@@ -1200,6 +1203,7 @@ function paintGone() {
 }
 async function takeOver() {
   if (!code || !hostGone()) return;
+  hostPopOkAt = Date.now() + 8000;
   syncUid();
   els["take-over"].disabled = true;
   try {
@@ -1257,24 +1261,55 @@ function hostPlays() { return !!(room && room.players && room.players[uid]); }
 /* Only the signed-in uid that matches rooms/{code}/hostId is the host.
    An empty uid must never win this check, or every phone looks like the host. */
 function iAmHost() {
-  return !!(uid && !tabAway && room && typeof room.hostId === "string" && room.hostId === uid);
+  return !!(uid && !tabAway && room && !(room.life && room.life.closed) && typeof room.hostId === "string" && room.hostId === uid);
 }
 
-/* One tab per phone: the same browser shares one player, so the newest tab
-   for a room takes the seat and older tabs step aside behind "Play here". */
+/* One tab per phone: the same browser shares one player, so the tab that
+   already holds the room keeps it and a newly opened tab waits behind
+   "Play here". Tapping it moves the seat over and the other tab steps aside. */
 const TAB_ID = Math.random().toString(36).slice(2, 10);
 let tabAway = false;
 let tabChan = null;
+let tabHello = null;
+let hostPopOkAt = 0;
 try { tabChan = typeof BroadcastChannel === "function" ? new BroadcastChannel("gn-trivia-tab") : null; } catch (e) { tabChan = null; }
-function claimTab() {
+function tabSay(msg) { if (tabChan) { try { tabChan.postMessage(msg); } catch (e) {} } }
+function claimTab(passive) {
   tabAway = false;
-  paintTabAway();
-  if (tabChan && code) { try { tabChan.postMessage({ k: "claim", code: code, id: TAB_ID }); } catch (e) {} }
+  if (!tabChan || !code) { paintTabAway(); return Promise.resolve(); }
+  if (!passive) {
+    paintTabAway();
+    tabSay({ k: "claim", code: code, id: TAB_ID });
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (away) => {
+      if (done) return;
+      done = true;
+      tabHello = null;
+      if (away) { tabAway = true; flowStop(); }
+      paintTabAway();
+      resolve();
+    };
+    tabHello = finish;
+    setTimeout(() => finish(false), 350);
+    tabSay({ k: "hello", code: code, id: TAB_ID });
+  });
 }
 if (tabChan) {
   tabChan.onmessage = (ev) => {
     const m = (ev && ev.data) || {};
-    if (m.k !== "claim" || m.id === TAB_ID || !m.code || m.code !== code || tabAway) return;
+    if (m.id === TAB_ID || !m.code || m.code !== code) return;
+    if (m.k === "hello") {
+      if (!tabAway && role) tabSay({ k: "here", code: code, id: TAB_ID, to: m.id });
+      return;
+    }
+    if (m.k === "here") {
+      if (m.to === TAB_ID && tabHello) tabHello(true);
+      return;
+    }
+    if (m.k !== "claim" || tabAway) return;
     tabAway = true;
     flowStop();
     paintTabAway();
@@ -1292,7 +1327,8 @@ function paintTabAway() {
       '<button type="button" class="btn btn-gold" id="tab-here">Play here</button></div>';
     document.body.appendChild(el);
     el.querySelector("#tab-here").addEventListener("click", () => {
-      claimTab();
+      hostPopOkAt = Date.now() + 8000;
+      claimTab(false);
       showRole();
       render();
       if (role === "host") hostAuto();
@@ -1322,6 +1358,8 @@ function showRole() {
     claimArmed = 0;
   }
   if (role === "host") {
+    /* The host seat moved to this phone (the host left): a crown pops. */
+    if (was === "player" && Date.now() > hostPopOkAt && trivia().stage !== "over" && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
     hostSince = Date.now();
     beat();
     if ((trivia().stage || "lobby") !== "lobby") restoreDeck();
@@ -1345,6 +1383,7 @@ function showRole() {
 let claimArmed = 0;
 async function claimHost() {
   if (!code || !room) return;
+  hostPopOkAt = Date.now() + 8000;
   syncUid();
   const h = window.GnHost.host(room);
   const hostHere = h.id && h.seat && !window.GnHost.isGone(room.players[h.id], serverNow());
@@ -1364,26 +1403,45 @@ async function claimHost() {
   render();
 }
 
-async function leaveRoom() {
+/* Leave buttons ask "Leave?" first, same as the back arrow. */
+function askLeave() {
+  if (window.GnLife && window.GnLife.back && window.GnLife.back()) return;
+  leaveRoom();
+}
+async function leaveRoom(home) {
   const was = code;
-  const wasHost = role === "host";
   const leaving = room;
+  const wasHost = !!(leaving && leaving.hostId === uid);
   localStorage.removeItem(PLAYER_KEY);
   showCodeInUrl("");
   showGate("");
   if (!was) return;
   await markLeaving(was);
-  /* The host leaving an empty room with no TV ends it: nothing is left behind. */
-  const others = leaving && leaving.players ? Object.keys(leaving.players).filter((pid) => pid !== uid) : [];
-  if (wasHost && leaving && !leaving.tvId && !others.length) {
+  const now = serverNow();
+  const players = (leaving && leaving.players) || {};
+  const alive = Object.keys(players).filter((pid) => pid !== uid && !window.GnHost.isGone(players[pid], now));
+  const stage = (leaving && leaving.trivia && leaving.trivia.stage) || "lobby";
+  const tv = !!(leaving && leaving.tvId);
+  const closed = !!(leaving && leaving.life && leaving.life.closed);
+  /* Nobody else is here (and no TV is watching): the room goes with them. */
+  if (leaving && !tv && !alive.length) {
     try {
-      await remove(ref(db, "secret/" + was));
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "beats/" + was)).catch(() => {});
       await remove(ref(db, "rooms/" + was));
       return;
     } catch (e) {}
   }
   try {
-    if (wasHost) await handOff(was, uid, leaving, serverNow());
+    if (wasHost) {
+      /* After the game the host leaving ends it for everyone. Mid-game or in
+         the lobby the next player takes over and gets a crown. */
+      if (stage === "over" && !tv && !closed) {
+        await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
+      }
+      /* The seat passes on either way, so whoever is last out can clear the room. */
+      await handOff(was, uid, leaving, now);
+    }
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
 }
@@ -1432,6 +1490,18 @@ async function answerReclaim(mine) {
   }
 }
 
+/* Two phones never get the same color: a taken one moves to the next free one. */
+function freeAv(players, want) {
+  const n = AVATARS.length;
+  if (!n) return want;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => { const r = players[pid]; if (pid !== uid && r && typeof r.av === "number") used[r.av] = true; });
+  for (let i = 0; i < n; i += 1) {
+    const c = (want + i) % n;
+    if (!used[c]) return c;
+  }
+  return want;
+}
 async function joinRoom(value, name, wantHost, was) {
   syncUid();
   const snap = await get(ref(db, "rooms/" + value));
@@ -1444,10 +1514,11 @@ async function joinRoom(value, name, wantHost, was) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
-  /* A finished game whose host has gone (or a closed room) can't be rejoined. */
-  const endedHost = data.hostId && data.players ? data.players[data.hostId] : null;
+  /* A finished or closed game can't be rejoined by someone who left it. A
+     phone still seated (a reload) just comes back to its own results. */
+  const seated = !!(data.players && data.players[uid]);
   if ((data.life && typeof data.life.closed === "number") ||
-      (data.trivia && data.trivia.stage === "over" && (!endedHost || endedHost.on === false))) {
+      (data.trivia && data.trivia.stage === "over" && !seated)) {
     setError("That game has ended. Ask for a new code.");
     return false;
   }
@@ -1471,7 +1542,7 @@ async function joinRoom(value, name, wantHost, was) {
     name: name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref,
+    av: freeAv(data.players, avPref),
     ...iconField(),
     on: true
   };
@@ -1491,7 +1562,7 @@ async function joinRoom(value, name, wantHost, was) {
   room = Object.assign({}, data, { hostId: hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name: name }));
   showCodeInUrl(value);
-  claimTab();
+  await claimTab(true);
   showRole();
   document.title = name + " · " + value;
   setError(note);
@@ -4391,11 +4462,12 @@ function renderPlayer() {
   if (els["p-wait"]) {
     els["p-wait"].hidden = !waiting;
     if (waiting) {
-      const hostRow = room && room.hostId && room.players && room.players[room.hostId];
+      /* Your own face while you wait, not the host's. */
+      const meRow = room && room.players && room.players[uid];
       const av = els["p-wait-av"];
-      const icon = hostRow && validIcon(hostRow.icon) ? hostRow.icon : "";
-      av.textContent = icon || (hostRow ? (showName(hostRow.name).charAt(0) || "") : "");
-      av.style.background = hostRow ? avColor({ pid: room.hostId, av: typeof hostRow.av === "number" ? hostRow.av : -1 }) : "var(--surface, #2a2434)";
+      const icon = meRow && validIcon(meRow.icon) ? meRow.icon : "";
+      av.textContent = icon || (meRow ? (showName(meRow.name).charAt(0) || "") : "");
+      av.style.background = meRow ? avColor({ pid: uid, av: typeof meRow.av === "number" ? meRow.av : -1 }) : "var(--surface, #2a2434)";
     }
   }
   if (els["p-meta"]) els["p-meta"].hidden = waiting;
@@ -4926,7 +4998,8 @@ async function revealFib() {
       "trivia/open": false,
       "trivia/ri": shown.ri,
       "trivia/answer": cleanText(deck.items[n].a, 200) || "-",
-      "trivia/due": dueIn(VOTE_REVEAL_MS),
+      /* Fib Hunt waits for Next so the breakdown can be read; Bluff rounds keep their timer. */
+      "trivia/due": t.bluff ? dueIn(VOTE_REVEAL_MS) : null,
       "trivia/timer": null
     };
     const fauth = {};
@@ -4939,7 +5012,9 @@ async function revealFib() {
     const results = {};
     rows.forEach((row) => {
       if ((t.fhit || {})[row.pid]) {
+        const hitGain = truthPts(t) + (gain[row.pid] || 0);
         results[row.pid] = { ok: true, pts: truthPts(t), hit: true };
+        patch["players/" + row.pid + "/score"] = row.score + hitGain;
         return;
       }
       const g = gain[row.pid] || 0;
@@ -4998,7 +5073,7 @@ async function fibCheck() {
         patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
         patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
         if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
-        if (row && !(t.fhit || {})[pid]) patch["rooms/" + code + "/players/" + pid + "/score"] = row.score + truthPts(t);
+        /* Points wait for the reveal (revealFib); the star shows it is pending. */
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
@@ -5196,7 +5271,7 @@ function paintPartyPad(prefix, t, stage) {
     /* Sent: your fake (or pick) sits in a chip under the mark while others finish. */
     const fake = myFake();
     const sentText = stage === "fwrite" && fake && fake.n === t.n && mark === "in" ? fake.t : "";
-    state.setAttribute("data-pts", mark === "ready" ? "+" + truthPts(t) : "");
+    state.setAttribute("data-pts", "");
     state.setAttribute("data-sent", sentText);
     state.hidden = !mark;
     state.classList.toggle("is-pending", mark === "pending");
@@ -6026,8 +6101,8 @@ function bind() {
     if (btn) changeScore(btn.getAttribute("data-pid"), Number(btn.getAttribute("data-d")));
   });
   els.buzz.addEventListener("click", () => { buzz(); });
-  els["host-leave"].addEventListener("click", () => { openSettings(false); leaveRoom(); });
-  els["play-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["host-leave"].addEventListener("click", () => { openSettings(false); askLeave(); });
+  els["play-leave"].addEventListener("click", () => { askLeave(); });
   els["settings-open"].addEventListener("click", () => { openSettings(true); });
   els["settings-done"].addEventListener("click", () => { openSettings(false); });
   els.settings.addEventListener("click", (event) => { if (event.target === els.settings) openSettings(false); });
@@ -6058,7 +6133,7 @@ function bind() {
     localStorage.setItem(AV_KEY, String(avPref));
     els["join-av"].querySelectorAll("[data-av]").forEach((b) => b.setAttribute("aria-checked", String(b === btn)));
   });
-  els["player-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["player-leave"].addEventListener("click", () => { askLeave(); });
   bindParty();
 }
 
