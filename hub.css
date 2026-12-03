@@ -1213,6 +1213,33 @@ body.hub .hero-top { justify-content: space-between; }
 body.hub .brand { margin: 0; font-size: 30px; }
 body.hub .account { margin-right: -6px; }
 
+#home-resume.resume-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 12px;
+  padding: 16px 18px;
+  min-height: 88px;
+  border-radius: 22px;
+  text-decoration: none;
+  color: inherit;
+  border: 2px solid var(--accent, #f5c518);
+  box-shadow: 0 10px 28px rgba(0,0,0,.28);
+  background: var(--surface);
+}
+#home-resume.resume-card[hidden] { display: none; }
+#home-resume .resume-code {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 32px;
+  letter-spacing: 0.18em;
+  text-indent: 0.08em;
+  margin-left: auto;
+}
+#home-resume .mark,
+#home-resume .tile-emblem { width: 56px; height: 56px; flex: 0 0 56px; }
+#home-resume .tile-motif { pointer-events: none; }
+
 .join-box {
   margin: 10px 0 4px;
   padding: 14px;
@@ -1486,3 +1513,33 @@ label[for="join-host"] { display: none !important; }
 }
 .assist-open svg { width: 22px; height: 22px; flex: 0 0 auto; }
 .assist-open:active { transform: scale(0.98); }
+
+/* Email sign-in form and the profile's sign-in methods */
+.email-form { display: flex; flex-direction: column; gap: 8px; margin: 0 0 4px; }
+.email-form .btn, .email-form .text-btn { margin: 0; }
+.email-in {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 16px;
+}
+.email-msg { margin: 0; min-height: 0; }
+.email-msg:empty { display: none; }
+.email-msg.is-ok { color: var(--ink-dim); }
+.signin-card #email-box, .wl-body #wl-email-box { margin: 8px 0 0; }
+.methods { margin: 0 0 14px; padding: 4px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.method { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.method + .method { border-top: 1px solid var(--line); }
+.method[hidden] { display: none; }
+.method span { font-weight: 700; }
+.method b { flex: 1; min-width: 0; text-align: right; color: var(--ink-dim); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.method .text-btn { width: auto; margin: 0; }
+.method .text-btn[hidden] { display: none; }
+.methods #method-email { padding: 0 0 8px; }
+.methods #methods-error:empty { display: none; }
+.methods #methods-error { margin: 0 0 8px; }
