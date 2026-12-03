@@ -98,6 +98,8 @@
     save();
   }
 
+  function topMax() { return window.GnTvLobby && window.GnTvLobby.noInput ? 2 : 3; }
+
   /* ---------- filters ---------- */
   var filter = { players: 0, time: 0 };
   function failsPlayers(g) { return filter.players && (filter.players < g.min || filter.players > g.max); }
@@ -170,7 +172,7 @@
       list[i].className = "pk-row" + (i === zone - 2 ? " is-cur" : (i < zone - 2 ? " is-above" : ""));
     }
     var el;
-    if (zone === 0) el = col === 2 ? els.snd : (col ? els.tm : els.pl);
+    if (zone === 0) el = col === 3 ? els.cd : col === 2 ? els.snd : (col ? els.tm : els.pl);
     else if (zone === 1) el = els.fav;
     else {
       var row = rows[zone - 2];
@@ -195,7 +197,7 @@
   function move(dir) {
     if (zone === 0) {
       if (dir === "left") col = Math.max(0, col - 1);
-      else if (dir === "right") col = Math.min(2, col + 1);
+      else if (dir === "right") col = Math.min(topMax(), col + 1);
       else if (dir === "down") { zone = 1; col = 0; }
     } else if (zone === 1) {
       if (dir === "up") { zone = 0; col = 0; }
@@ -256,6 +258,7 @@
   /* ---------- actions ---------- */
   function activate() {
     if (zone === 0) {
+      if (col === 3) { if (window.GnTvLobby) window.GnTvLobby.openEnter(); return; }
       if (col === 2) { if (window.GnSound) window.GnSound.toggle(); paintSound(); return; }
       if (col === 0) filter.players = cycle(PLAYERS, filter.players);
       else filter.time = cycle(TIMES, filter.time);
@@ -282,6 +285,8 @@
   /* Back clears the filters. With none set this is the top menu, so the
      key is left alone: the TV browser or the Fire TV app handles it (exit). */
   function back(ev) {
+    /* Up in the pills or the hero: Back drops to the games first. */
+    if (!filtered() && zone < 2 && rows.length) { zone = 2; col = 0; place(); return true; }
     if (!filtered()) return false;
     filter.players = 0;
     filter.time = 0;
@@ -320,15 +325,36 @@
     } catch (e) {}
   }
 
+  /* One key path for the remote and for the host phone's lobby remote
+     (tv-lobby.js passes lobby/key here). */
+  function key(name) {
+    if (window.GnTvLobby && window.GnTvLobby.entering()) { if (name === "back") window.GnTvLobby.closeEnter(); return true; }
+    if (name === "left" || name === "right" || name === "up" || name === "down") { move(name); return true; }
+    if (name === "ok") { activate(); return true; }
+    if (name === "back") return back();
+    return false;
+  }
+  window.GnPicker = {
+    key: key,
+    play: function (id) { if (byId[id]) { focusGame(id); play(id); } },
+    refocus: function () { place(); }
+  };
+  function focusGame(id) {
+    var r = indexOf(rowKeys(), "all");
+    if (r === -1) return;
+    zone = r + 2;
+    col = Math.max(0, indexOf(rows[r].ids, id));
+    place();
+  }
   document.addEventListener("keydown", function (ev) {
     var k = ev.key || "", kc = ev.keyCode, used = true;
     tryFullscreen();
-    if (k === "ArrowLeft" || kc === 37) move("left");
-    else if (k === "ArrowRight" || kc === 39) move("right");
-    else if (k === "ArrowUp" || kc === 38) move("up");
-    else if (k === "ArrowDown" || kc === 40) move("down");
-    else if (k === "Enter" || kc === 13) activate();
-    else if (k === "Escape" || k === "Backspace" || k === "GoBack" || kc === 27 || kc === 8 || kc === 10009 || kc === 461 || kc === 4) used = back();
+    if (k === "ArrowLeft" || kc === 37) key("left");
+    else if (k === "ArrowRight" || kc === 39) key("right");
+    else if (k === "ArrowUp" || kc === 38) key("up");
+    else if (k === "ArrowDown" || kc === 40) key("down");
+    else if (k === "Enter" || kc === 13) key("ok");
+    else if (k === "Escape" || k === "Backspace" || k === "GoBack" || kc === 27 || kc === 8 || kc === 10009 || kc === 461 || kc === 4) used = key("back");
     else if (k === "f" || k === "F" || k === "h" || k === "H" || kc === 405 || kc === 406) favorite();
     else used = false;
     if (used) ev.preventDefault();
@@ -338,6 +364,7 @@
     if (el === els.pl) return [0, 0];
     if (el === els.tm) return [0, 1];
     if (el === els.snd) return [0, 2];
+    if (el === els.cd) return [0, 3];
     if (el === els.fav) return [1, 0];
     var sec = el.parentNode && el.parentNode.parentNode;
     if (sec && sec.getAttribute && sec.getAttribute("data-row") !== null) return [2 + parseInt(sec.getAttribute("data-row"), 10), parseInt(el.getAttribute("data-col"), 10)];
@@ -364,6 +391,8 @@
     pushRecent(id);
     els.goText.textContent = "Opening " + g.title + "\u2026";
     els.go.hidden = false;
+    /* The picker's room becomes this game: same code, phones follow. */
+    if (window.GnTvLobby && window.GnTvLobby.ready() && window.GnTvLobby.start(id)) return;
     var q = extraQuery().replace(/^&/, "");
     var url = START[id] === "hub" ? "tv.html?pick=" + id + (q ? "&" + q : "") : START[id] + (q ? "?" + q : "");
     window.setTimeout(function () { location.replace(url); }, 180);
@@ -377,7 +406,7 @@
   function boot() {
     var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", count: "pk-count", hero: "pk-hero",
       title: "pk-title", meta: "pk-meta", blurb: "pk-blurb", note: "pk-note", fav: "pk-fav", bgA: "pk-bg-a", bgB: "pk-bg-b",
-      go: "pk-go", goText: "pk-go-text" };
+      go: "pk-go", goText: "pk-go-text", cd: "pk-cd" };
     for (var n in names) if (names.hasOwnProperty(n)) els[n] = $(names[n]);
     load();
     current = "";

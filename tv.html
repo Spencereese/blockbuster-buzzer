@@ -10,12 +10,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <script>
 /* tv.html with no room is the game menu, which is now tv-picker.html. Redirect
-   before anything loads. A room, a code, ?pick=, or a Cast/AirPlay screen
-   (no remote, opens its own room) stays here. Old links keep working. */
+   before anything loads. A room, a code or ?pick= stays here. Cast and AirPlay screens
+   go to the picker too: it opens the room and the host phone drives it. Old links keep working. */
 (function () {
   var q = location.search;
   if (/[?&](room|code|pick)=/.test(q)) return;
-  if (/[?&]via=(cast|airplay)(&|$)/i.test(q) && !/[?&]menu=1(&|$)/.test(q)) return;
   q = q.replace(/([?&])menu=[^&]*&?/, "$1").replace(/[?&]$/, "");
   location.replace("tv-picker.html" + q);
 })();

@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v73";
+var CACHE = "blockbuster-hub-v75";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -16,6 +16,9 @@ var ASSETS = [
   "./theme.js",
   "./feedback.html",
   "./feedback.js",
+  "./assist.html",
+  "./assist.css",
+  "./assist.js",
   "./pwa.js",
   "./settings.js",
   "./chrome.js",
@@ -40,12 +43,21 @@ var ASSETS = [
   "./companions/room/index.html",
   "./companions/room/room.css",
   "./companions/room/app.js",
+  "./companions/lobby/index.html",
+  "./companions/lobby/lobby.css",
+  "./companions/lobby/app.js",
   "./companions/quickhost.js",
   "./companions/dice/index.html",
   "./companions/dice/dice.css",
   "./companions/dice/app.js",
   "./companions/picker/index.html",
   "./companions/picker/app.js",
+  "./companions/timer/index.html",
+  "./companions/timer/timer.css",
+  "./companions/timer/app.js",
+  "./companions/score/index.html",
+  "./companions/score/score.css",
+  "./companions/score/app.js",
   "./companions/sheet.js",
   "./companions/codenames/index.html",
   "./companions/codenames/codenames.css",
@@ -58,6 +70,7 @@ var ASSETS = [
   "./tv-picker.html",
   "./tv-picker.css",
   "./tv-picker.js",
+  "./tv-lobby.js",
   "./fonts/outfit-500.woff2",
   "./fonts/outfit-800.woff2",
   "./picker-art/trivia-card.jpg",
@@ -227,7 +240,7 @@ function isHtml(request) {
    The Cast sender SDK (www.gstatic.com/cv/js/sender/...) and the CAF
    receiver SDK (www.gstatic.com/cast/sdk/...) are covered by gstatic.com;
    Cast device and console traffic by google.com and googleapis.com. Only
-   same-origin GETs are ever cached (see the fetch handler). */
+   same-origin GETs are ever cached (see the fetch handler).
    Never cache gstatic, googleapis, firebaseio, accounts.google.com,
    or Apple sign-in responses, including the long-poll fallback.
    WebSockets are not fetch events. */

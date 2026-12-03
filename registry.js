@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.47.0",
+  version: "2.48.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -755,6 +755,46 @@ window.HUB = {
           "Select two or more names, then Tiebreak picks one of them."
         ]
       }
+    },
+    {
+      id: "timer",
+      title: "Timer",
+      blurb: "A countdown.",
+      href: "companions/timer/index.html",
+      mark: "1:00",
+      icon: "clock",
+      ready: true,
+      category: "companion",
+      menu: false,
+      theme: {
+        bg: "#1a1630",
+        accent: "#ffb45a",
+        accentHi: "#ffe0b0",
+        accentInk: "#2a1608",
+        themeColor: "#1a1630",
+        scheme: "dark",
+        title: "#ffe0b0"
+      }
+    },
+    {
+      id: "score",
+      title: "Score",
+      blurb: "Keep a tally.",
+      href: "companions/score/index.html",
+      mark: "+1",
+      icon: "score",
+      ready: true,
+      category: "companion",
+      menu: false,
+      theme: {
+        bg: "#14241c",
+        accent: "#7be0a8",
+        accentHi: "#d6ffe8",
+        accentInk: "#0b1c14",
+        themeColor: "#14241c",
+        scheme: "dark",
+        title: "#d6ffe8"
+      }
     }
   ]
 };
@@ -762,7 +802,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

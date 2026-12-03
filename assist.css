@@ -1,0 +1,37 @@
+/* Board game assist: basics, a search, the game list, and Request a game. */
+.assist-main { max-width: 440px; margin: 0 auto; padding: 12px 18px calc(28px + var(--safe-bottom)); }
+#assist-q {
+  display: block; width: 100%; height: 52px; margin: 4px 0 16px; padding: 0 16px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); font: 700 18px var(--body);
+}
+#assist-q::-webkit-search-cancel-button { -webkit-appearance: none; }
+#assist-basics[hidden], #assist-games[hidden] { display: none; }
+.assist-basics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.assist-basic {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; min-height: 84px; padding: 10px 4px 8px; border-radius: 16px;
+  background: var(--surface); color: var(--ink); text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--line); font: 700 13px/1.15 var(--body); text-align: center;
+}
+.assist-basic svg { width: 28px; height: 28px; }
+.assist-basic:active { transform: scale(0.96); }
+.assist-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.assist-list li { border-bottom: 1px solid var(--line); }
+.assist-list a {
+  display: flex; align-items: center; gap: 14px; min-height: 56px;
+  color: var(--ink); text-decoration: none; font-family: var(--display);
+  font-weight: 800; font-size: 18px;
+}
+.assist-list a:active { opacity: .8; }
+.assist-ico { width: 28px; height: 28px; flex: 0 0 auto; }
+.assist-request {
+  display: block; text-align: center; margin: 22px 0 8px; min-height: 48px;
+  line-height: 48px; border-radius: 16px; color: var(--accent);
+  font-family: var(--display); font-weight: 800; font-size: 16px; text-decoration: none;
+}
+.assist-request.is-empty {
+  margin-top: 36px; background: var(--accent); color: var(--accent-ink);
+  box-shadow: 0 0 16px var(--glow);
+}
+.assist-request:active { transform: scale(0.98); }

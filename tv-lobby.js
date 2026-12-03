@@ -1,0 +1,316 @@
+/* The TV picker's room. ES5 (Chromium 65 / WebView 66), Firebase 8.10.1.
+
+   One room, one code: as soon as the picker opens it owns a lobby room
+   (rooms/{code}, game "lobby", tvId = this TV) and shows its code and QR in
+   a corner card. Phones scan or type it and land on companions/lobby/; the
+   first phone in is the host. Picking a game switches that SAME room to the
+   game (game + its starting shape) and opens the game's TV page with
+   ?room=, and the phones follow the room's game, so nobody retypes.
+
+   Who drives the picker:
+     TV browser / Fire TV / LG  the remote (D-pad, OK, Back), as before.
+     Cast / AirPlay             the host phone's lobby remote: it writes
+                                lobby/key {k, n} and lobby/pick {id, n}.
+                                Real key events still work if a receiver
+                                gets them.
+   Other ways in:
+     ?room=CODE  show that room (a phone-made lobby this TV was paired to).
+     go          a host phone paired this TV (Cast, AirPlay, or the code
+                 typed on the TV): follow it to the phone's room.
+     Enter code  the remote types a phone's room code: we write
+                 rooms/{that}/tvAsk = our code, the host phone pairs us. */
+(function () {
+  "use strict";
+  var CONFIG = {
+    apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
+    authDomain: "game-night-hub-sr.firebaseapp.com",
+    databaseURL: "https://game-night-hub-sr-default-rtdb.firebaseio.com",
+    projectId: "game-night-hub-sr",
+    appId: "1:364430667607:web:3ca3a4ee880d5a86519812",
+    messagingSenderId: "364430667607"
+  };
+  var TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  var KEY_ROOM = "gn-tv-lobby";
+  var START = {
+    trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", halls: "halls.html"
+  };
+  /* Same starting shapes the game TV pages make for their own rooms. */
+  function seed(id) {
+    if (id === "trivia") return { phase: "locked", round: 1, trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" } };
+    if (id === "blockbuster") return { phase: "locked", round: 1, blockbuster: { stage: "lobby" } };
+    if (id === "take5tv") return { phase: "locked", round: 1, take5tv: { stage: "lobby" } };
+    if (id === "words") return { phase: "locked", round: 1, words: { stage: "lobby" } };
+    if (id === "wheel") return { wheel: { stage: "lobby" } };
+    if (id === "close") return { close: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 8, tw: true } } };
+    if (id === "halls") return { phase: "locked", round: 1, halls: { stage: "lobby" } };
+    return null;
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function param(name) {
+    var m = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
+  }
+  function normalizeCode(v) { return String(v || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+  function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function emu() {
+    var h = location.hostname;
+    if (h !== "localhost" && h !== "127.0.0.1") return false;
+    try { if (param("emu") === "1") sessionStorage.setItem("gn-emu", "1"); return sessionStorage.getItem("gn-emu") === "1"; } catch (e) { return param("emu") === "1"; }
+  }
+  var EMU = emu();
+  var VIA = (function () { var v = param("via").toLowerCase(); return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : ""; })();
+  var NOINPUT = VIA === "cast" || VIA === "airplay";
+  var BRIDGE = window.GNBridge || null;
+  function baseDir() { return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, ""); }
+  function query() { var q = []; if (EMU) q.push("emu=1"); if (VIA) q.push("via=" + VIA); return q.join("&"); }
+  function joinUrl(c) { return baseDir() + "companions/lobby/?room=" + c + (EMU ? "&emu=1" : ""); }
+
+  var db = null, uid = "", offset = 0;
+  var code = "", roomRef = null, room = null;
+  var seenKey = -1, seenPick = -1, leaving = false, going = "";
+  function now() { return Date.now() + offset; }
+  function expired(d) { return d && typeof d.createdAt === "number" && d.createdAt < now() - TWELVE_HOURS; }
+  function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+
+  /* ---------- corner card ---------- */
+  var els = {};
+  var qrFor = "";
+  function drawQr(text) {
+    if (qrFor === text || typeof window.qrcode !== "function") return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var n = qr.getModuleCount(), quiet = 2, total = n + quiet * 2, d = "";
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) d += "M" + (c + quiet) + " " + (r + quiet) + "h1v1h-1z";
+    els.qr.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total + '" width="100%" height="100%" shape-rendering="crispEdges" focusable="false" aria-hidden="true">' +
+      '<rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + d + '" fill="#0b0a10"/></svg>';
+    els.qr.setAttribute("data-url", text);
+    qrFor = text;
+  }
+  var COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
+  function people() {
+    var out = [], p = (room && room.players) || {}, k;
+    for (k in p) if (p.hasOwnProperty(k) && p[k] && p[k].name) out.push({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 });
+    out.sort(function (a, b) { return (a.joined - b.joined) || (a.id < b.id ? -1 : 1); });
+    return out;
+  }
+  function paint() {
+    if (!els.card) return;
+    if (!code) { els.card.className = "pk-room is-wait"; return; }
+    els.card.className = "pk-room";
+    els.code.textContent = code;
+    drawQr(joinUrl(code));
+    var list = people(), html = "", i, max = Math.min(list.length, 8);
+    for (i = 0; i < max; i++) {
+      var me = list[i], host = room && room.hostId === me.id;
+      var mark = me.icon ? esc(me.icon) : esc(me.name.charAt(0).toUpperCase());
+      html += '<li class="pk-who' + (host ? " is-host" : "") + '" title="' + esc(me.name) + '"><span style="background:' + COLORS[i % COLORS.length] + '">' + mark + "</span></li>";
+    }
+    if (list.length > max) html += '<li class="pk-who pk-more"><span>+' + (list.length - max) + "</span></li>";
+    els.who.innerHTML = html;
+  }
+
+  /* ---------- room ---------- */
+  function randomCode() { var o = ""; for (var i = 0; i < 4; i++) o += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length)); return o; }
+  function create(tries) {
+    tries = tries || 0;
+    if (tries > 8) { setTimeout(function () { create(0); }, 8000); return; }
+    var next = randomCode();
+    db.ref("rooms/" + next).transaction(function (cur) {
+      if (cur !== null) return undefined;
+      return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: "lobby", lobby: { stage: "lobby" } };
+    }, function (err, ok) {
+      if (err || !ok) { create(tries + 1); return; }
+      store(KEY_ROOM, next);
+      callPhonesOver(next);
+      watch(next);
+    }, false);
+  }
+  /* The TV came back from a game: phones in that ended room follow here. */
+  function callPhonesOver(next) {
+    var prev = "";
+    try { prev = sessionStorage.getItem("gn-tv-prev") || ""; sessionStorage.removeItem("gn-tv-prev"); } catch (e) {}
+    if (/^[A-Z]{4}$/.test(prev) && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "lobby" }).catch(function () {});
+  }
+  function alive(d) { return d && d.tvId === uid && d.game === "lobby" && !expired(d) && !(d.life && d.life.closed); }
+  function openOwn() {
+    var last = normalizeCode(load(KEY_ROOM));
+    if (last.length !== 4) { create(0); return; }
+    db.ref("rooms/" + last).once("value", function (s) {
+      if (alive(s.val())) { callPhonesOver(last); watch(last); } else create(0);
+    }, function () { create(0); });
+  }
+
+  function watch(next) {
+    if (roomRef) roomRef.off();
+    code = next;
+    room = null;
+    seenKey = -1;
+    seenPick = -1;
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + (query() ? "&" + query() : "")); } catch (e) {}
+    roomRef = db.ref("rooms/" + code);
+    roomRef.on("value", function (snap) {
+      var d = snap.val();
+      if (!d || expired(d) || (d.life && d.life.closed) || d.tvId !== uid) {
+        if (code !== next) return;
+        roomRef.off(); roomRef = null; room = null; code = ""; paint();
+        create(0);
+        return;
+      }
+      if (followGo(d)) return;
+      if (d.game !== "lobby") { toGame(d.game); return; }
+      room = d;
+      var L = d.lobby || {};
+      if (L.key && typeof L.key.n === "number") {
+        if (seenKey === -1) seenKey = L.key.n;
+        else if (L.key.n !== seenKey) { seenKey = L.key.n; if (api()) api().key(L.key.k); }
+      } else if (seenKey === -1) seenKey = 0;
+      if (L.pick && typeof L.pick.n === "number") {
+        if (seenPick === -1) seenPick = L.pick.n;
+        else if (L.pick.n !== seenPick) { seenPick = L.pick.n; if (api()) api().play(L.pick.id); }
+      } else if (seenPick === -1) seenPick = 0;
+      paint();
+      tellShell();
+    }, function () {});
+  }
+  function api() { return window.GnPicker || null; }
+
+  /* A phone paired this TV to its room. */
+  function followGo(d) {
+    var next = d && d.go;
+    if (!next || !/^[A-Z]{4}$/.test(next) || next === code || going === next) return false;
+    going = next;
+    db.ref("rooms/" + next).once("value", function (s) {
+      var t = s.val();
+      going = "";
+      db.ref("rooms/" + code + "/go").remove().catch(function () {});
+      if (!t || t.tvId !== uid || expired(t) || (t.life && t.life.closed)) return;
+      asked(""); if (closeEnter()) hush();
+      if (t.game === "lobby") { watch(next); return; }
+      if (START[t.game]) go(START[t.game], next);
+    }, function () { going = ""; });
+    return true;
+  }
+  function go(page, roomCode) {
+    if (leaving) return;
+    leaving = true;
+    if (roomRef) roomRef.off();
+    var q = query();
+    location.replace(baseDir() + page + "?room=" + roomCode + (q ? "&" + q : ""));
+  }
+  function toGame(game) { if (START[game]) go(START[game], code); }
+
+  /* OK on a game: this room becomes that game, same code. */
+  function start(id) {
+    if (!roomRef || !room || !START[id] || leaving) return false;
+    var patch = seed(id);
+    if (!patch) return false;
+    patch.game = id;
+    patch.lobby = null;
+    roomRef.update(patch).then(function () { toGame(id); }, function () { leaving = false; });
+    return true;
+  }
+
+  /* ---------- the TV types a phone's code ---------- */
+  var askTimer = 0;
+  function asked(state) {
+    if (!els.enter) return;
+    clearTimeout(askTimer);
+    els.enter.className = "pk-enter" + (state ? " is-" + state : "");
+    if (state === "bad") askTimer = setTimeout(function () { asked(""); }, 2500);
+  }
+  function ask(value) {
+    var c = normalizeCode(value);
+    if (c.length !== 4 || !code || !db) { asked("bad"); return; }
+    if (c === code) { asked(""); closeEnter(); return; }
+    asked("wait");
+    db.ref("rooms/" + c).once("value", function (s) {
+      var t = s.val();
+      if (!t || expired(t) || (t.life && t.life.closed)) { asked("bad"); return; }
+      if (t.tvId === uid) { closeEnter(); if (t.game === "lobby") watch(c); else if (START[t.game]) go(START[t.game], c); return; }
+      db.ref("rooms/" + c + "/tvAsk").set(code).then(function () {
+        askTimer = setTimeout(function () { asked("bad"); }, 15000);
+      }, function () { asked("bad"); });
+    }, function () { asked("bad"); });
+  }
+  function openEnter() {
+    if (!els.enter) return;
+    els.enter.hidden = false;
+    els.input.value = "";
+    asked("");
+    try { els.input.focus(); } catch (e) {}
+  }
+  /* Typing the 4th letter already joins; an OK pressed right after that
+     shouldn't reopen the entry or start a game. */
+  var hushUntil = 0;
+  function hush() { hushUntil = Date.now() + 1200; }
+  function closeEnter() {
+    if (!els.enter || els.enter.hidden) return false;
+    els.enter.hidden = true;
+    asked("");
+    if (api()) api().refocus();
+    return true;
+  }
+
+  var shellSent = "";
+  function tellShell() {
+    if (!BRIDGE || !code) return;
+    if (shellSent === code) return;
+    shellSent = code;
+    BRIDGE.send("tv-room", { code: code, url: joinUrl(code), game: "lobby", stage: "lobby", via: VIA || "browser" });
+  }
+  if (BRIDGE) BRIDGE.on("hello", function () { shellSent = ""; tellShell(); });
+
+  function boot() {
+    els.card = $("pk-room"); els.code = $("pk-room-code"); els.qr = $("pk-room-qr"); els.who = $("pk-room-who");
+    els.enter = $("pk-enter"); els.input = $("pk-enter-code");
+    if (NOINPUT) document.body.className += " is-noinput";
+    if (els.enter) {
+      els.enter.addEventListener("submit", function (e) { e.preventDefault(); ask(els.input.value); });
+      els.input.addEventListener("input", function () { var v = normalizeCode(els.input.value); if (v !== els.input.value) els.input.value = v; if (v.length === 4) ask(v); });
+      els.input.addEventListener("keydown", function (e) {
+        var k = e.key || "", kc = e.keyCode;
+        if (k === "Escape" || k === "GoBack" || kc === 27 || kc === 10009 || kc === 461 || (kc === 8 && !els.input.value)) { e.preventDefault(); e.stopPropagation(); closeEnter(); }
+        else e.stopPropagation();
+      });
+    }
+    paint();
+    if (!window.firebase) return;
+    var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(CONFIG);
+    var auth = firebase.auth(app);
+    db = firebase.database(app);
+    if (EMU) { auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true }); db.useEmulator("127.0.0.1", 9000); }
+    db.ref(".info/serverTimeOffset").on("value", function (s) { var v = s.val(); offset = typeof v === "number" ? v : 0; });
+    var started = false;
+    auth.onAuthStateChanged(function (user) {
+      if (!user || started) return;
+      started = true;
+      uid = user.uid;
+      var first = normalizeCode(param("room") || param("code"));
+      if (first.length === 4) {
+        db.ref("rooms/" + first).once("value", function (s) {
+          var t = s.val();
+          if (t && t.tvId === uid && !expired(t) && !(t.life && t.life.closed)) {
+            if (t.game === "lobby") watch(first); else if (START[t.game]) go(START[t.game], first); else openOwn();
+          } else openOwn();
+        }, openOwn);
+      } else openOwn();
+    });
+    auth.signInAnonymously().catch(function () {});
+  }
+
+  window.GnTvLobby = {
+    start: start,
+    ready: function () { return !!(roomRef && room); },
+    code: function () { return code; },
+    openEnter: openEnter,
+    closeEnter: closeEnter,
+    entering: function () { return !!(els.enter && !els.enter.hidden) || Date.now() < hushUntil; },
+    noInput: NOINPUT
+  };
+  boot();
+})();
