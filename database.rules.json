@@ -1300,7 +1300,19 @@
             ".validate": "(data.exists() && newData.val() === data.val()) || (newData.parent().parent().child('hostId').val() === auth.uid && newData.val() === now)"
           },
           "start": {
-            ".validate": "(newData.val() === data.val()) || ((newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists()) && newData.val() === now)"
+            ".validate": "(newData.val() === data.val()) || ((newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now)"
+          },
+          "cfg": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid || newData.val() === data.val()",
+            "turnSec": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 10 && newData.val() <= 90"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "drop": {
+            ".validate": "!newData.exists() || newData.val() === null || (newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.parent().parent().child('players').child(newData.val()).exists() && newData.parent().parent().child('players').child(newData.val()).child('on').val() === false && (!newData.parent().parent().child('players').child(newData.val()).child('offAt').exists() || now - newData.parent().parent().child('players').child(newData.val()).child('offAt').val() > 20000))"
           },
           "in": {
             "$uid": {
@@ -1319,6 +1331,9 @@
               },
               "w": {
                 ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 23"
+              },
+              "d": {
+                ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === -1)"
               },
               "$other": {
                 ".validate": false

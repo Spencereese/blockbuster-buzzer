@@ -161,14 +161,16 @@
     return out;
   }
 
-  function newGame(order, pz, now) {
+  function newGame(order, pz, now, sec) {
     var rb = {};
     var tot = {};
     var sv = {};
     for (var i = 0; i < order.length; i++) { rb[order[i]] = 0; tot[order[i]] = 0; sv[order[i]] = 0; }
+    var ts = turnSec(sec);
     return {
       v: 1, r: 1, n: pz.length, o: order.slice(), t: 0, pz: pz.slice(), rev: "",
       rb: rb, tot: tot, sv: sv, ph: "turn", w: -1, rot: 0, rf: 0, at: 0, nx: 0,
+      ts: ts, td: now + ts * 1000,
       e: { id: 1, k: "start", at: now }
     };
   }
@@ -180,9 +182,10 @@
     state.e = e;
   }
 
-  function pass(state) {
+  function pass(state, now) {
     state.t = state.o.length ? (state.t + 1) % state.o.length : 0;
     state.ph = "turn";
+    if (typeof now === "number") armTurn(state, now);
   }
 
   function finishRound(state, pid, now) {
@@ -223,6 +226,7 @@
     s.t = (s.r - 1) % s.o.length;
     s.ph = "turn";
     s.nx = 0;
+    armTurn(s, now);
     event(s, { k: "round", r: s.r }, now);
     return s;
   }
@@ -244,15 +248,45 @@
     return n;
   }
 
-  /* turns (full rotations) comes from a flick's strength; default 4. */
+  var DEFAULT_TURN_SEC = 30;
+  function turnSec(v) {
+    var n = typeof v === "number" && isFinite(v) ? v : DEFAULT_TURN_SEC;
+    return clamp(Math.round(n), 10, 90);
+  }
+  function armTurn(state, now) {
+    if (!state) return state;
+    state.ts = turnSec(state.ts);
+    state.td = now + state.ts * 1000;
+    return state;
+  }
+  function turnLeft(state, now) {
+    if (!state || typeof state.td !== "number") return 0;
+    return Math.max(0, state.td - now);
+  }
+  function turnFrac(state, now) {
+    var ms = turnSec(state && state.ts) * 1000;
+    if (!ms) return 0;
+    return clamp(turnLeft(state, now) / ms, 0, 1);
+  }
+
+  /* turns (full rotations) comes from a flick's strength; default 4.
+     Deterministic: lands on the center of wedge `idx`, in the sign of
+     `turns`, with at least |turns| rotations and no idle jitter. */
   function targetRot(prev, idx, rng, turns) {
-    rng = rng || Math.random;
-    var loops = typeof turns === "number" ? clamp(turns, 3, 10) : 4;
-    var jitter = (rng() - 0.5) * (STEP - 4);
-    var base = prev + 360 * loops;
-    var want = -idx * STEP + jitter;
-    var delta = ((want - base) % 360 + 360) % 360;
-    return Math.round((base + delta) * 10) / 10;
+    var dir = (typeof turns === "number" && turns < 0) ? -1 : 1;
+    var n = typeof turns === "number" ? clamp(Math.abs(turns), 2, 10) : 4;
+    var start = prev || 0;
+    var want = -idx * STEP;
+    var landed = start + 360 * n * dir;
+    var adj, final;
+    if (dir > 0) {
+      adj = ((want - landed) % 360 + 360) % 360;
+      final = landed + adj;
+    } else {
+      adj = ((landed - want) % 360 + 360) % 360;
+      final = landed - adj;
+    }
+    return Math.round(final * 10) / 10;
   }
 
   function spinOpts(v) {
@@ -339,9 +373,10 @@
         s.ph = "turn";
         event(s, { k: "hit", p: pid, l: ch, n: n, amt: amt }, now);
         if (allShown(answer, s.rev)) finishRound(s, pid, now);
+        else armTurn(s, now);
       } else {
         event(s, { k: "miss", p: pid, l: ch }, now);
-        pass(s);
+        pass(s, now);
       }
       return { ok: true, state: s };
     }
@@ -352,9 +387,10 @@
       if (vn > 0) {
         event(s, { k: "vowel", p: pid, l: ch, n: vn }, now);
         if (allShown(answer, s.rev)) finishRound(s, pid, now);
+        else armTurn(s, now);
       } else {
         event(s, { k: "vmiss", p: pid, l: ch }, now);
-        pass(s);
+        pass(s, now);
       }
       return { ok: true, state: s };
     }
@@ -425,7 +461,7 @@
         event(s, { k: "spoil", p: pid, l: "", n: 0 }, now);
       }
     }
-    pass(s);
+    pass(s, now);
     return s;
   }
 
@@ -434,7 +470,17 @@
     if (!state || state.ph === "over" || state.ph === "solved") return state;
     var s = clone(state);
     event(s, { k: "skip", p: current(s) }, now);
-    pass(s);
+    pass(s, now);
+    return s;
+  }
+
+  /* The turn clock ran out. Same pass as a miss; not a host skip. */
+  function expireTurn(state, now) {
+    if (!state || (state.ph !== "turn" && state.ph !== "letter")) return state;
+    if (typeof state.td !== "number" || now < state.td) return state;
+    var s = clone(state);
+    event(s, { k: "time", p: current(s) }, now);
+    pass(s, now);
     return s;
   }
 
@@ -446,6 +492,7 @@
     for (var i = 0; i < s.o.length; i++) s.rb[s.o[i]] = 0;
     s.ph = "turn";
     s.nx = 0;
+    armTurn(s, now);
     event(s, { k: "newpz", p: current(s) }, now);
     return s;
   }
@@ -595,10 +642,10 @@
     var order = opts.order || [];
     var rng = opts.rng || Math.random;
     var stage = wheel.stage || "lobby";
-    var out, state, res, turn, move, a, feel, v;
+    var out, state, res, turn, move, a, feel, v, prev;
     if ((stage === "lobby" || stage === "over") && typeof wheel.start === "number" && wheel.start > now - 60000) {
       if (!order.length) return { changed: false, wheel: wheel };
-      state = newGame(order, ((window.WheelEngine && window.WheelEngine.pickPuzzles) || pickPuzzles)(3, opts.avoid, rng), now);
+      state = newGame(order, ((window.WheelEngine && window.WheelEngine.pickPuzzles) || pickPuzzles)(3, opts.avoid, rng), now, wheel.cfg && wheel.cfg.turnSec);
       out = copyWheel(wheel);
       out.stage = "play";
       out.s = JSON.stringify(state);
@@ -610,6 +657,7 @@
     }
     if (stage !== "play" || !wheel.s) return { changed: false, wheel: wheel };
     try { state = JSON.parse(wheel.s); } catch (e) { return { changed: false, wheel: wheel }; }
+    if (wheel.cfg && typeof wheel.cfg.turnSec === "number") state.ts = turnSec(wheel.cfg.turnSec);
     if (state.ph === "spun") {
       if (now < state.at) return { changed: false, wheel: wheel };
       state = land(state, now, rng);
@@ -620,21 +668,32 @@
       turn = current(state);
       a = typeof wheel.a === "number" ? wheel.a : 0;
       move = turn && wheel.in ? wheel.in[turn] : null;
-      if (!move || move.a !== a || typeof move.k !== "string") return { changed: false, wheel: wheel };
-      if (move.k === "spin") {
-        feel = spinFeel(move.p);
-        v = { p: move.p, turns: feel.turns, ms: feel.ms };
-        if (typeof move.w === "number") v.w = move.w;
-        else if (typeof opts.wedge === "number") v.w = opts.wedge;
-      } else v = move.v;
-      res = act(state, turn, move.k, v, now, rng);
-      if (!res.ok) return { changed: false, wheel: wheel };
-      state = res.state;
+      if (move && move.a === a && typeof move.k === "string") {
+        if (move.k === "spin") {
+          feel = spinFeel(move.p);
+          v = { p: move.p, turns: feel.turns * (move.d === -1 ? -1 : 1), ms: feel.ms };
+          if (typeof move.w === "number") v.w = move.w;
+          else if (typeof opts.wedge === "number") v.w = opts.wedge;
+        } else v = move.v;
+        res = act(state, turn, move.k, v, now, rng);
+        if (!res.ok) return { changed: false, wheel: wheel };
+        state = res.state;
+      } else if (typeof wheel.drop === "string" && (opts.drop === wheel.drop || opts.canDrop)) {
+        prev = state;
+        state = dropPlayer(state, wheel.drop, now);
+        if (state === prev) return { changed: false, wheel: wheel };
+        if (state.ph === "turn" || state.ph === "letter") armTurn(state, now);
+      } else if ((state.ph === "turn" || state.ph === "letter") && typeof state.td === "number" && now >= state.td) {
+        state = expireTurn(state, now);
+      } else {
+        return { changed: false, wheel: wheel };
+      }
     }
     out = copyWheel(wheel);
     out.s = JSON.stringify(state);
     out.a = (typeof wheel.a === "number" ? wheel.a : 0) + 1;
     out.in = null;
+    if (out.drop !== undefined) delete out.drop;
     if (state.ph === "over") out.stage = "over";
     /* Do not rewrite hb: its rule requires a fresh server timestamp. */
     if (out.hb !== undefined) delete out.hb;
@@ -671,6 +730,7 @@
       case "wrong": return { text: "Not quite, " + who + ". Turn passes.", tone: "" };
       case "solve": return { text: who + " solved it! +" + money(e.amt), tone: "good" };
       case "round": return { text: "Round " + e.r + ". New puzzle!", tone: "" };
+      case "time": return { text: "", tone: "" };
       case "skip": return { text: "The host skipped " + who + "'s turn.", tone: "" };
       case "newpz": return { text: "New puzzle!", tone: "" };
       case "drop": return { text: who + " left the game.", tone: "" };
@@ -682,10 +742,11 @@
   window.WheelEngine = {
     AVATARS: AVATARS, VOWELS: VOWELS, CONSONANTS: CONSONANTS, WEDGES: WEDGES, SPECIAL: SPECIAL, MISFORTUNE: MISFORTUNE,
     SPIN_MS: SPIN_MS, VOWEL_COST: VOWEL_COST, MIN_SOLVE: MIN_SOLVE, GIFT: GIFT, NEXT_MS: NEXT_MS, STEP: STEP,
+    DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, turnSec: turnSec, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn,
     isLetter: isLetter, isVowel: isVowel, isConsonant: isConsonant, letters: letters, count: count,
     hidden: hidden, allShown: allShown, layout: layout, puzzleOf: puzzleOf, current: current,
     pickPuzzles: pickPuzzles, newGame: newGame, nextRound: nextRound, winners: winners, why: why,
-    act: act, land: land, skipTurn: skipTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer,
+    act: act, land: land, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, pass: pass,
     targetRot: targetRot, wedgeAt: wedgeAt, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
     spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
     money: money, describe: describe

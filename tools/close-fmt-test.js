@@ -12,23 +12,34 @@ function ok(c, m, x) {
 }
 
 console.log("fmt");
-ok(E.fmt(480000000) === "480,000,000", "alveoli commas");
-ok(E.fmt(150000000) === "150,000,000", "hot dogs commas");
+ok(E.fmt(480000000) === "480 million", "alveoli as million");
+ok(E.fmt(150000000) === "150 million", "hot dogs as million");
 ok(E.fmt(1969, true) === "1969", "year plain");
-ok(E.fmt(1969) === "1,969", "year with commas when not plain");
+ok(E.fmt(1969) === "1,969", "under a million still uses commas");
 ok(E.fmt(0) === "0", "zero");
-ok(E.fmt(-1234567) === "-1,234,567", "negative");
-ok(E.fmt("1.2e+21") === "1,200,000,000,000,000,000,000", "sci string expanded");
-ok(E.fmt(1.2e21) === "1,200,000,000,000,000,000,000", "sci number expanded, no exponent");
+ok(E.fmt(-1234567) === "-1.23 million", "negative million");
+ok(E.fmt(1000000) === "1 million", "exact million");
+ok(E.fmt(1200000) === "1.2 million", "one decimal million");
+ok(E.fmt(1250000) === "1.25 million", "two decimal million");
+ok(E.fmt(1234000) === "1.23 million", "trims and rounds to two decimals");
+ok(E.fmt(1235000) === "1.24 million", "rounds half up");
+ok(E.fmt(999995000) === "1 billion", "999.995 million steps up a scale");
+ok(E.fmt(1200000000) === "1.2 billion", "billion");
+ok(E.fmt(3000000000000) === "3 trillion", "trillion");
+ok(E.fmt("1e15") === "1 quadrillion", "quadrillion from exp string");
+ok(E.fmt("2.5e18") === "2.5 quintillion", "quintillion");
+ok(E.fmt("1.2e+21") === "1,200,000,000,000,000,000,000", "beyond quintillion is full digits");
+ok(E.fmt(1.2e21) === "1,200,000,000,000,000,000,000", "sci number beyond quintillion is full digits");
 ok(!/e/i.test(E.fmt(1.2e21)) && !/e/i.test(E.fmt("4.8e+8")), "never emits exponent letters");
-ok(E.fmt("4.8e+8") === "480,000,000", "lowercase e string");
-ok(E.fmt("1,234,567") === "1,234,567", "already grouped string");
-ok(E.fmt("-001234.5600") === "-1,234.56", "signed decimal string");
+ok(E.fmt("4.8e+8") === "480 million", "lowercase e string as million");
+ok(E.fmt("1,234,567") === "1.23 million", "grouped string");
+ok(E.fmt("-001234.5600") === "-1,234.56", "signed decimal under a million");
 ok(E.fmt(1.5) === "1.5", "decimal number");
 ok(E.fmt("1.23e-4") === "0.000123", "negative exponent");
 ok(E.fmt("  +42 ") === "42", "whitespace and plus");
 ok(E.fmt(null) === "" && E.fmt(Infinity) === "" && E.fmt("abc") === "", "invalid is empty");
-ok(E.withUnit(480000000, "air sacs") === "480,000,000 air sacs", "withUnit uses fmt");
+ok(E.withUnit(480000000, "air sacs") === "480 million air sacs", "withUnit uses word form");
+ok(E.fmt(999999, true) === "999999" && E.fmt(1000000, true) === "1000000", "plain skips words and commas");
 ok(String(Math.round(1.2e21)).indexOf("e") !== -1, "baseline: raw String() uses scientific notation (the old bug)");
 
 console.log("timers");
