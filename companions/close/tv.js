@@ -29,7 +29,7 @@
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-gear", "ce-gear", "ce-opt-pack", "ce-opt-rounds", "ce-opt-tw",
     "ce-cfg", "tv-game", "ce-round", "ce-type", "ce-stage", "ce-timer", "ce-timer-bar", "ce-board", "tv-over",
-    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti"
+    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -191,12 +191,18 @@
 
   /* ---------- render ---------- */
 
-  function render() {
+  var paintKey = "";
+  function render(force) {
     if (!room) return;
     parseState();
-    tickClose();
+    if (force) tickClose();
     sounds();
     var stage = gNode().stage || "lobby";
+    var g = gNode();
+    var list = players();
+    var stamp = (g.a || 0) + "|" + stage + "|" + (S && S.ph) + "|" + (S && S.id) + "|" + (S && S.link) + "|" + list.length + "|" + (room.hostId || "") + "|" + cfg().pack + "|" + cfg().rounds + "|" + cfg().tw;
+    if (!force && stamp === paintKey && stage === "play") { renderTimer(); paintNext(); return; }
+    paintKey = stamp;
     setText(els["tv-room"], "Room " + code);
     if (stage === "play" && S) { renderGame(); screen("tv-game"); }
     else if (stage === "over" && S) { renderOver(); screen("tv-over"); }
@@ -241,6 +247,24 @@
     if (!btn.disabled && (!active || active === document.body) && !NOINPUT) { try { btn.focus(); } catch (e2) {} }
   }
 
+  function paintNext() {
+    var btn = els["tv-next"];
+    if (!btn) return;
+    var on = !NOINPUT && S && (S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && stageNow() === "play";
+    show(btn, on);
+  }
+  function askAdvance() {
+    if (!roomRef || !S) return;
+    var now = serverNow();
+    var opts = { order: joinOrder(), ins: node()["in"] || {}, sabs: node().sab || {}, cfg: cfg(), life: (room && room.life) || {}, rng: Math.random, adv: true };
+    tickBusy = true;
+    roomRef.child("close/g").transaction(function (cur) {
+      if (!cur) return cur;
+      var res = E.tick(cur, now, opts);
+      return res.changed ? res.g : undefined;
+    }, function () { tickBusy = false; render(true); }, false);
+  }
+
   var BLURB = {
     guess: "Lock a number on your phone. Closest without going over wins. Hit it dead on for a bonus.",
     range: "Set a low and a high. The tightest range that catches the answer wins.",
@@ -261,18 +285,30 @@
     setText(els["ce-type"], S.ph === "intro" ? "" : typeName());
     var key = S.r + "|" + S.ph + "|" + S.id + "|" + S.link;
     if (key !== stageKey) {
+      var prev = stageKey;
+      var keep = S.ph === "board" && prev === [S.r, "reveal", S.id, S.link].join("|") && $("ce-rv");
       stageKey = key;
-      clearReveal();
-      var html = "";
-      if (S.ph === "intro") html = introHtml();
-      else if (S.ph === "tell") html = tellHtml();
-      else if (S.ph === "guess") html = questionHtml();
-      else if (S.ph === "reveal") html = '<div class="ce-reveal" id="ce-rv"></div>';
-      els["ce-stage"].innerHTML = html;
-      if (S.ph === "reveal") runReveal();
+      if (keep) {
+        addClass(els["ce-stage"], "is-board");
+        addClass($("ce-say"), "is-in");
+        addClass($("ce-ans"), "is-in");
+        finishReveal(S.res);
+      } else {
+        delClass(els["ce-stage"], "is-board");
+        clearReveal();
+        var html = "";
+        if (S.ph === "intro") html = introHtml();
+        else if (S.ph === "tell") html = tellHtml();
+        else if (S.ph === "guess") html = questionHtml();
+        else if (S.ph === "reveal" || S.ph === "board") html = '<div class="ce-reveal" id="ce-rv"></div>';
+        els["ce-stage"].innerHTML = html;
+        if (S.ph === "reveal" || S.ph === "board") runReveal();
+        if (S.ph === "board") addClass(els["ce-stage"], "is-board");
+      }
     }
     renderTimer();
     renderBoard();
+    paintNext();
   }
 
   function introHtml() {
@@ -315,16 +351,19 @@
   var timerFor = "";
   function renderTimer() {
     var box = els["ce-timer"], bar = els["ce-timer-bar"];
-    var on = (S.ph === "guess" || S.ph === "tell") && S.dl;
+    var end = 0, startAt = S.at || 0;
+    if ((S.ph === "guess" || S.ph === "tell") && S.dl) end = S.dl;
+    else if ((S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && S.nx) end = S.nx;
+    var on = !!end;
     if (!on) { delClass(box, "is-on"); delClass(box, "is-low"); timerFor = ""; return; }
     addClass(box, "is-on");
     var now = serverNow();
-    var left = Math.max(0, S.dl - now);
+    var left = Math.max(0, end - now);
     if (left <= 5000) addClass(box, "is-low"); else delClass(box, "is-low");
-    var key = S.id + ":" + S.dl;
+    var key = S.id + ":" + S.ph + ":" + end;
     if (timerFor === key) return;
     timerFor = key;
-    var span = Math.max(1, S.dl - (S.at || now));
+    var span = Math.max(1, end - (startAt || now));
     var frac = Math.max(0, Math.min(1, left / span));
     bar.style.webkitTransition = "none";
     bar.style.transition = "none";
@@ -350,8 +389,10 @@
       var waiting = need.indexOf(pid) !== -1;
       var lk = waiting && E.locked(S, ins, pid);
       var cls = (lk ? "is-locked" : "") + (off ? " is-off" : "") + (S.rt === "show" && S.fin && S.fin.indexOf(pid) !== -1 ? " is-fin" : "");
-      var status = waiting ? (lk ? '<span class="ce-lock">Locked</span>' : '<span class="ce-lock" style="color:#9fb6bf">\u2026</span>') : "";
-      if (S.ph === "tell" && S.q && S.q.teller === pid) status = lk ? '<span class="ce-lock">Ready</span>' : '<span class="ce-lock" style="color:#ffd166">Thinking</span>';
+      var status = "";
+      if (waiting) status = '<span class="ce-lock' + (lk ? " is-on" : "") + '"></span>';
+      if (S.ph === "tell" && S.q && S.q.teller === pid) status = '<span class="ce-lock' + (lk ? " is-on" : " is-think") + '"></span>';
+      if ((S.ph === "reveal" || S.ph === "board") && isClosest(pid)) cls += " is-closest";
       html += '<li class="' + cls + '" data-pid="' + esc(pid) + '"><span class="ce-dot" style="background:' + avOf(pid) + '"></span>' +
         esc(nameOf(pid)) + "<b>" + E.fmt((S.sc || {})[pid] || 0) + "</b>" + status + "</li>";
     }
@@ -485,8 +526,7 @@
       }
     }
     var aPos = sc(res.a);
-    html += '<div class="ce-ans" id="ce-ans" style="left:' + pct(aPos) + '"><span class="ce-bar"></span><span class="ce-val"><small>' + (showParts ? "Real total" : "Real answer") + "</small>" +
-      esc(E.withUnit(res.a, showParts ? "" : S.q.u, !showParts && S.q.y)) + "</span></div>";
+    html += '<div class="ce-ans" id="ce-ans" style="left:' + pct(aPos) + '"><span class="ce-bar"></span><span class="ce-val"><small>' + (showParts ? "Real total" : "Real answer") + "</small><b id=\"ce-anum\"></b></span></div>";
     html += '<span class="ce-tickl">' + "</span></div>";
     html += '<p class="ce-say" id="ce-say">' + sayHtml(res) + "</p>";
     box.innerHTML = html;
@@ -495,10 +535,13 @@
     var step = 320;
     var nRows = res.kind === "range" ? rows.length : items.length;
     var tAns = t0 + nRows * step + 600;
-    var tWin = tAns + 1000;
+    var countMs = 2200;
+    var tWin = tAns + countMs + 200;
     var sp = S.sp || 1;
     var skip = since > tWin * sp + 400;
     var at = function (ms) { return skip ? 0 : ms * sp - since; };
+    var unit = showParts ? "" : (S.q && S.q.u);
+    var plain = !showParts && !!(S.q && S.q.y);
     if (showParts) {
       for (i = 0; i < 3; i++) (function (k) { later(function () { addClass($("ce-pa" + k), "is-in"); if (!skip && snd) snd.play("ding"); }, at(600 + k * 900)); })(i);
     }
@@ -514,22 +557,75 @@
         if (!skip && snd) snd.play("tick");
       }, at(t0 + k * step));
     })(i);
-    later(function () { addClass($("ce-ans"), "is-in"); if (!skip && snd) snd.play("buzz"); }, at(tAns));
     later(function () {
-      var anyWin = false;
-      if (res.kind === "range") {
-        for (var k = 0; k < rows.length; k++) { var rg = $("ce-rg" + k); if (rg) { rg.style.opacity = rows[k].hit ? (rows[k].best ? "1" : "0.8") : "0.3"; if (rows[k].best) addClass(rg, "is-best"); } if (rows[k].best) anyWin = true; }
-      } else {
-        for (var j = 0; j < items.length; j++) {
-          var mk = $("ce-mk" + j);
-          if (!mk) continue;
-          if (items[j].r.over && !items[j].r.win) addClass(mk, "is-over");
-          if (items[j].r.win) { addClass(mk, "is-win"); anyWin = true; }
+      addClass($("ce-ans"), "is-in");
+      if (!skip && snd) snd.play("buzz");
+      countUp($("ce-anum"), res.a, unit, plain, skip ? 0 : countMs * sp);
+    }, at(tAns));
+    later(function () {
+      finishReveal(res);
+      addClass($("ce-say"), "is-in");
+      if (!skip && snd) snd.play(anyWin(res) ? (/DEAD ON|PINPOINT|PERFECT/.test(sayHtml(res)) ? "fanfare" : "correct") : "miss");
+    }, at(tWin));
+  }
+
+  function anyWin(res) {
+    var rows = (res && res.rows) || [], i;
+    for (i = 0; i < rows.length; i++) if (isWinRow(rows[i])) return true;
+    return false;
+  }
+  function isWinRow(r) {
+    return !!(r && (r.win || r.exact || r.pin || r.perfect || r.best || r.closest));
+  }
+  function isClosest(pid) {
+    var res = S && S.res, i;
+    if (!res || !res.rows) return false;
+    for (i = 0; i < res.rows.length; i++) if (res.rows[i].p === pid && isWinRow(res.rows[i])) return true;
+    return false;
+  }
+  function finishReveal(res) {
+    if (!res) return;
+    var rows = res.rows || [], k, mk, rg;
+    if (res.kind === "range") {
+      for (k = 0; k < rows.length; k++) {
+        rg = $("ce-rg" + k);
+        if (rg) {
+          rg.style.opacity = rows[k].hit ? (rows[k].best ? "1" : "0.8") : "0.3";
+          if (rows[k].best) addClass(rg, "is-best");
         }
       }
-      addClass($("ce-say"), "is-in");
-      if (!skip && snd) snd.play(anyWin ? (/DEAD ON|PINPOINT|PERFECT/.test(sayHtml(res)) ? "fanfare" : "correct") : "miss");
-    }, at(tWin));
+    } else if (res.kind !== "hilo" && res.kind !== "skip") {
+      for (k = 0; k < rows.length; k++) {
+        mk = $("ce-mk" + k);
+        if (!mk) continue;
+        if (rows[k].over && !rows[k].win) addClass(mk, "is-over");
+        if (isWinRow(rows[k])) addClass(mk, "is-win");
+      }
+    }
+    var anum = $("ce-anum");
+    if (anum && S && S.q) {
+      var showParts = res.kind === "show";
+      anum.textContent = E.withUnit(res.a, showParts ? "" : S.q.u, !showParts && S.q.y);
+    }
+  }
+  function countUp(el, target, unit, plain, dur) {
+    if (!el) return;
+    var finalText = E.withUnit(target, unit, plain);
+    if (!dur || dur < 40) { el.textContent = finalText; return; }
+    var start = Date.now();
+    var from = 0;
+    var safe = typeof target === "number" && isFinite(target) && Math.abs(target) <= 1e15;
+    function frame() {
+      var t = Math.min(1, (Date.now() - start) / dur);
+      var eased = 1 - Math.pow(1 - t, 3);
+      if (!safe) { el.textContent = finalText; return; }
+      el.textContent = E.withUnit(Math.round(from + (target - from) * eased), unit, plain);
+      if (t < 1) {
+        if (window.requestAnimationFrame) requestAnimationFrame(frame);
+        else setTimeout(frame, 16);
+      } else el.textContent = finalText;
+    }
+    frame();
   }
 
   function revealHilo(box, res, since) {
@@ -541,10 +637,14 @@
         (r.hl === "hi" ? "\u25b2" : r.hl === "lo" ? "\u25bc" : "\u2013") + (r.ok ? " \u2713 +" + r.pts : " \u2717") + (r.streak > 1 ? "<em>x" + r.streak + "</em>" : "") + "</li>";
     }
     box.innerHTML = '<div class="ce-hilo" id="ce-hl"><p class="ce-rq">' + esc(S.q.text) + '</p><div class="ce-pair"><div class="ce-num"><small>The TV said</small>' + E.fmt(S.q.dec) +
-      '</div><div class="ce-arrow">' + (right ? "HIGHER \u25b2" : "LOWER \u25bc") + '</div><div class="ce-num is-ans"><small>Real answer</small>' + esc(E.withUnit(res.a, S.q.u)) +
+      '</div><div class="ce-arrow">' + (right ? "HIGHER \u25b2" : "LOWER \u25bc") + '</div><div class="ce-num is-ans"><small>Real answer</small><b id="ce-anum"></b>' +
       '</div></div><ul class="ce-picks">' + picks + "</ul></div>";
     var snd = window.GnSound;
-    later(function () { addClass($("ce-hl"), "is-in"); if (since < 900 && snd) snd.play("buzz"); }, since > 900 ? 0 : 700 - since);
+    later(function () {
+      addClass($("ce-hl"), "is-in");
+      countUp($("ce-anum"), res.a, S.q.u, !!(S.q && S.q.y), since > 900 ? 0 : 1800);
+      if (since < 900 && snd) snd.play("buzz");
+    }, since > 900 ? 0 : 700 - since);
   }
 
   function renderOver() {
@@ -702,7 +802,7 @@
         leaveRoom("");
         return;
       }
-      render();
+      render(true);
       if (window.GnLife) window.GnLife.sync(room, lifeCtx());
     }, function () { message("Lost the connection. Check the TV's internet."); });
   }
@@ -796,6 +896,7 @@
     setCfg({ rounds: ROUND_OPTS[(at + 1) % ROUND_OPTS.length] });
   });
   els["ce-opt-tw"].addEventListener("click", function () { setCfg({ tw: !cfg().tw }); });
+  if (els["tv-next"]) els["tv-next"].addEventListener("click", function () { askAdvance(); });
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement, doc = document;
     if (doc.fullscreenElement || doc.webkitFullscreenElement) {
@@ -806,7 +907,7 @@
   });
   window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
   setInterval(function () { if (room) { tickClose(); sounds(); if (S && stageNow() === "play") renderTimer(); } }, 500);
-  setInterval(function () { if (room) render(); }, 2000);
+  setInterval(function () { if (room) render(false); }, 2000);
 
   function watchNet() {
     var note = document.createElement("p");
