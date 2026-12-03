@@ -1,7 +1,7 @@
 /* Question sets for TV Trivia: the host's own sets plus shared ones, each a
    Trivia category of its own.
 
-   A set: { id, name, emoji, shared, at, items: [{ q, a, cat }] }
+   A set: { id, name, emoji, shared, at, items: [{ q, a, cat, wrong? }] }
    - Guests keep sets on this phone only (localStorage "gn-trivia-sets").
    - Signed-in players keep them at users/{uid}/questionSets/{id} and in a
      per-account cache ("gn-trivia-sets:uid:{uid}").
@@ -18,6 +18,7 @@
    copy of the app adds there is folded in again. "gn-trivia-custom-bak"
    keeps the first original. */
 import { db, auth } from "../../auth.js";
+import { cleanWrong } from "./mc.js";
 import {
   ref, get as dbGet, set as dbSet, update as dbUpdate, remove as dbRemove, onValue, onDisconnect
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -37,6 +38,8 @@ const ID_RE = /^[a-z0-9]{3,12}$/;
 
 const listeners = [];
 const editors = [];
+const fill = {};
+let fillUnsub = null;
 let queue = Promise.resolve();
 let pushTimer = 0;
 let cloud = "local"; /* "local" (guest) | "pending" | "synced" | "error" */
@@ -66,21 +69,6 @@ function cleanItem(raw) {
   const t = Number(raw.t);
   if (TIMES.indexOf(t) !== -1) out.t = t;
   return out;
-}
-/* Three different wrong answers, none equal to the answer, or null. */
-export function cleanWrong(raw, answer) {
-  const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.keys(raw).sort((x, y) => Number(x) - Number(y)).map((k) => raw[k]) : [];
-  const ban = cleanText(answer, 200).toLowerCase();
-  const seen = {};
-  const out = [];
-  list.forEach((v) => {
-    const t = cleanText(v, 200);
-    const k = t.toLowerCase();
-    if (!t || k === ban || seen[k] || out.length >= 3) return;
-    seen[k] = 1;
-    out.push(t);
-  });
-  return out.length === 3 ? out : null;
 }
 function extraSig(i) {
   return (i && i.wrong ? i.wrong.join("\u0001") : "") + "\u0002" + (i && i.t ? i.t : "");
@@ -132,7 +120,10 @@ function union(a, b) {
   const out = [];
   a.concat(b).forEach((i) => {
     const k = itemKey(i);
-    if (seen[k] != null) { out[seen[k]] = mergeItem(out[seen[k]], i); return; }
+    if (seen[k] != null) {
+      out[seen[k]] = mergeItem(out[seen[k]], i);
+      return;
+    }
     if (out.length < MAX_ITEMS) { seen[k] = out.length; out.push(i); }
   });
   return out;
@@ -220,6 +211,7 @@ export function initSets() {
   ensureLegacy();
   adoptGuest();
   cloud = signedUid() ? "pending" : "local";
+  watchFills();
   emit();
 }
 
@@ -308,7 +300,8 @@ function toDb(s) {
     at: s.at || Date.now(),
     items: s.items.map((i) => {
       const row = { q: i.q, a: i.a, c: i.cat };
-      if (i.wrong) row.w = i.wrong;
+      const w = cleanWrong(i.wrong, i.a);
+      if (w) row.w = w;
       if (i.t) row.t = i.t;
       return row;
     })
@@ -338,6 +331,7 @@ async function runSync() {
   const uid = signedUid();
   if (!uid) { cloud = "local"; return false; }
   try {
+    watchFills();
     ensureLegacy();
     adoptGuest();
     const base = "users/" + uid + "/questionSets";
@@ -456,3 +450,50 @@ export async function loadShared(owner, id) {
   return s ? s.items : [];
 }
 export function myUid() { return signedUid(); }
+
+/* ---------- fill-in-answers requests (bot-written choices) ---------- */
+
+function newReqId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return "r" + Array.prototype.map.call(bytes, (b) => (b % 36).toString(36)).join("");
+}
+export function fillState(setId) { return fill[setId] || null; }
+export function watchFills() {
+  if (fillUnsub) { try { fillUnsub(); } catch (e) {} fillUnsub = null; }
+  Object.keys(fill).forEach((k) => { delete fill[k]; });
+  const uid = signedUid();
+  if (!uid) return;
+  fillUnsub = onValue(ref(db, "users/" + uid + "/fillStatus"), (snap) => {
+    const raw = snap.val() || {};
+    Object.keys(fill).forEach((k) => { delete fill[k]; });
+    Object.keys(raw).forEach((id) => {
+      const row = raw[id];
+      if (!row || typeof row !== "object") return;
+      const status = row.status === "Ready" ? "Ready" : row.status === "pending" ? "pending" : "";
+      if (!status) return;
+      fill[id] = { rid: String(row.rid || ""), status: status, at: typeof row.at === "number" ? row.at : 0 };
+    });
+    emit();
+  }, () => {});
+}
+export async function requestFill(id) {
+  const uid = signedUid();
+  const s = getSet(id);
+  if (!uid) return { error: "sign-in" };
+  if (!s || !s.items.length) return { error: "empty" };
+  const have = fill[id];
+  if (have && have.status === "pending") return have;
+  const rid = newReqId();
+  const at = Date.now();
+  const path = "users/" + uid + "/questionSets/" + id;
+  try {
+    await dbSet(ref(db, "fillRequests/" + rid), { uid: uid, setId: id, status: "pending", at: at, path: path });
+    await dbSet(ref(db, "users/" + uid + "/fillStatus/" + id), { rid: rid, status: "pending", at: at });
+    fill[id] = { rid: rid, status: "pending", at: at };
+    emit();
+    return fill[id];
+  } catch (err) {
+    return { error: "write" };
+  }
+}

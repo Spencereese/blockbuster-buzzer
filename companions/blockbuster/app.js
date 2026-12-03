@@ -2,6 +2,7 @@
    Winner draws 4, keeps 2, gives 2. Loser draws 2, keeps 1, gives 1.
    The host phone holds the deck. Titles live in secret/{code}/bb/hands. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -171,16 +172,11 @@ async function joinRoom(value, name, wantHost) {
   if (previous && (previous.team === "gold" || previous.team === "blue")) {
     await update(mineRef, { team: previous.team });
   }
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here
+     (compare-and-set), and this phone shows what the database says. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
-  }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
   code = value;
   myName = name;
   room = Object.assign({}, data, { hostId });

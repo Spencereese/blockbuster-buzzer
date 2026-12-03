@@ -70,7 +70,15 @@
     </div>
     <div class="wl-right">
       <p class="wl-round" id="wl-round"></p>
-      <p class="wl-turn" id="wl-turn"></p>
+      <div class="wl-turn-row">
+        <p class="wl-turn" id="wl-turn"></p>
+        <div class="wl-ring" id="wl-ring" hidden>
+          <svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+            <circle class="wl-ring-track" cx="18" cy="18" r="15.5"></circle>
+            <circle class="wl-ring-val" cx="18" cy="18" r="15.5" stroke-dasharray="97.389" stroke-dashoffset="0"></circle>
+          </svg>
+        </div>
+      </div>
       <div class="wl-wheel-box" id="wl-wheel-box"></div>
       <p class="wl-join" id="wl-join" hidden></p>
     </div>
@@ -95,6 +103,7 @@
 <script src="../../gn-wake.js"></script>
 <script src="../../gn-sound.js"></script>
 <script src="../../gn-life.js"></script>
+<script src="../../gn-host.js"></script>
 <script src="../trivia/qrcode.min.js"></script>
 <script src="puzzles.js"></script>
 <script src="engine.js"></script>

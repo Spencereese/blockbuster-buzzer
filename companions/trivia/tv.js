@@ -208,7 +208,7 @@
         score: typeof row.score === "number" ? row.score : 0,
         joined: typeof row.joined === "number" ? row.joined : 0,
         av: typeof row.av === "number" && row.av >= 0 && row.av < AVATARS.length ? row.av : -1,
-        off: row.on === false
+        off: !!(window.GnHost && window.GnHost.isGone(row, serverNow()))
       });
     });
     rows.sort(function (a, b) {
@@ -1457,6 +1457,15 @@
     leaveRoom("");
   }
 
+  /* A name greys only after GnHost.GONE_MS off the network. No database event
+     arrives at that moment, so redraw once when the next one tips over. */
+  var expiryTimer = 0;
+  function redrawAtExpiry() {
+    clearTimeout(expiryTimer);
+    var wait = window.GnHost ? window.GnHost.nextExpiry(room, serverNow()) : 0;
+    if (wait) expiryTimer = setTimeout(function () { if (room) { render(); redrawAtExpiry(); } }, wait);
+  }
+
   function watch(next) {
     if (roomRef) roomRef.off();
     code = next;
@@ -1496,6 +1505,7 @@
       }
       room = data;
       render();
+      redrawAtExpiry();
       tvSfx();
       tellShell(false);
       if (window.GnLife) window.GnLife.sync(room, lifeCtx());

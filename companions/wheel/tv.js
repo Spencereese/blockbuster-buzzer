@@ -26,7 +26,7 @@
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text", "tv-new",
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note",
     "tv-game", "tv-over", "tv-again", "tv-again-note", "wl-legend", "wl-board", "wl-cat", "wl-banner",
-    "wl-scores", "wl-used", "wl-round", "wl-turn", "wl-wheel-box", "wl-join", "wl-winner", "wl-final", "wl-confetti"
+    "wl-scores", "wl-used", "wl-round", "wl-turn", "wl-ring", "wl-wheel-box", "wl-join", "wl-winner", "wl-final", "wl-confetti"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -188,10 +188,45 @@
     var now = serverNow();
     roomRef.child("wheel").transaction(function (cur) {
       if (!cur) return;
-      var res = E.tick(cur, now, { order: joinOrder() });
+      var drop = cur && typeof cur.drop === "string" ? cur.drop : "";
+      var canDrop = !!(drop && window.GnHost && window.GnHost.isGone((room.players || {})[drop], now));
+      var res = E.tick(cur, now, { order: joinOrder(), drop: drop, canDrop: canDrop });
       if (!res.changed) return;
       return res.wheel;
     }, function () { tickBusy = false; }, false);
+  }
+
+  var expireTimer = 0;
+  var expireFor = 0;
+  function armExpire(at) {
+    if (expireFor === at && expireTimer) return;
+    clearTimeout(expireTimer);
+    expireFor = at;
+    expireTimer = setTimeout(function () { expireTimer = 0; tickWheel(); }, Math.max(30, at - serverNow()) + 40);
+  }
+  var RING = 97.389;
+  function paintRing() {
+    var el = els["wl-ring"];
+    var val = el ? el.querySelector(".wl-ring-val") : null;
+    if (!el || !val) return;
+    var ticking = !!(S && (S.ph === "turn" || S.ph === "letter") && typeof S.td === "number");
+    if (!ticking) { el.hidden = true; val.style.webkitTransition = "none"; val.style.transition = "none"; return; }
+    el.hidden = false;
+    var now = serverNow();
+    var left = E.turnLeft(S, now);
+    var frac = E.turnFrac(S, now);
+    el.className = "wl-ring" + (frac < 0.2 ? " is-low" : "");
+    val.style.webkitTransition = "none";
+    val.style.transition = "none";
+    val.setAttribute("stroke-dashoffset", ((1 - frac) * RING).toFixed(2));
+    void el.offsetWidth;
+    if (left > 40) {
+      var trans = "stroke-dashoffset " + left + "ms linear";
+      val.style.webkitTransition = trans;
+      val.style.transition = trans;
+      val.setAttribute("stroke-dashoffset", String(RING));
+    }
+    armExpire(S.td);
   }
 
   var heardId = -1;
@@ -359,7 +394,8 @@
     var html = "";
     for (var i = 0; i < S.o.length; i++) {
       var pid = S.o[i];
-      var off = !(room.players && room.players[pid]) || room.players[pid].on === false;
+      var row = room.players && room.players[pid];
+      var off = !row || (window.GnHost ? window.GnHost.isGone(row, serverNow()) : row.on === false);
       html += '<li class="wl-score' + (pid === turn && S.ph !== "solved" && S.ph !== "over" ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
         '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
         '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
@@ -403,6 +439,7 @@
         setText(els["wl-banner"], nameOf(E.current(S)) + " spins\u2026");
         els["wl-banner"].className = "wl-banner";
       }
+      paintRing();
       armCssSpin();
       return;
     }
@@ -414,6 +451,7 @@
     setText(els["wl-round"], "Round " + S.r + " of " + S.n);
     var turnName = S.ph === "solved" ? nameOf((S.e || {}).p) + " solved it!" : nameOf(E.current(S));
     setText(els["wl-turn"], turnName);
+    paintRing();
   }
 
   /* Render the wheel once as a bitmap (from the SVG) and spin it with a

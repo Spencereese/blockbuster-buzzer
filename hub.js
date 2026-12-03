@@ -42,7 +42,8 @@
     { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/buzzer/index.html?host=1&tv=1", blurb: "No board. The app runs it." },
     { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "No cards needed." },
     { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Team word clues." },
-    { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." }
+    { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." },
+    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Created by Caleb" }
   ];
   var byId = {};
 

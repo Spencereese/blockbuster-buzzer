@@ -229,6 +229,7 @@
             <span class="sr-only">Name</span>
             <input id="set-name" type="text" maxlength="24" placeholder="Name" aria-label="Set name">
           </label>
+          <span id="set-saved" class="t-set-saved" aria-live="polite" hidden></span>
         </form>
         <div class="k-colors" id="set-colors" role="radiogroup" aria-label="Colour"></div>
         <div class="kinds t-set-vis k-vis" id="set-vis" role="radiogroup" aria-label="Who can see it">
@@ -236,6 +237,10 @@
           <button type="button" role="radio" data-vis="shared" aria-label="Shared">👥</button>
         </div>
         <a class="t-set-nudge k-nudge" id="set-nudge" href="../../profile.html" aria-label="Sign in to share" hidden>🔑</a>
+        <button type="button" class="btn btn-ghost t-fill" id="set-mc" hidden aria-label="Fill in answers">
+          <span class="t-fill-label">Fill in answers</span>
+          <span class="t-fill-mark" aria-hidden="true"></span>
+        </button>
         <div class="k-rows" id="qrows"></div>
         <button type="button" class="k-add" id="q-add" aria-label="Add a question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" class="k-del" id="set-del" aria-label="Delete set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
@@ -272,6 +277,7 @@
           <input id="h-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
           <button type="submit" class="btn btn-gold">Send fake</button>
         </form>
+        <span class="t-state" id="h-party-state" hidden aria-hidden="true"><span class="t-state-mark"></span></span>
         <p class="t-lock-note" id="h-party-note" aria-live="polite"></p>
       </div>
       <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
@@ -324,9 +330,12 @@
 
   <section id="player" hidden>
     <p class="phase" id="p-meta"></p>
+    <div class="t-wait" id="p-wait" hidden>
+      <span class="t-wait-av" id="p-wait-av" aria-hidden="true"></span>
+    </div>
     <p class="t-question t-small" id="p-question" hidden></p>
     <p class="player-fair" id="p-clock" hidden></p>
-    <p class="player-place" id="place" aria-live="polite">Ready</p>
+    <p class="player-place" id="place" aria-live="polite"></p>
     <p class="player-gap" id="gap"></p>
     <div class="t-gone" id="host-gone" hidden>
       <p class="t-gone-text" id="host-gone-name">The host's phone went quiet.</p>
@@ -360,6 +369,7 @@
         <input id="p-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
         <button type="submit" class="btn btn-gold">Send fake</button>
       </form>
+      <span class="t-state" id="p-party-state" hidden aria-hidden="true"><span class="t-state-mark"></span></span>
       <p class="t-lock-note" id="p-party-note" aria-live="polite"></p>
     </div>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
@@ -375,6 +385,7 @@
 </noscript>
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>
+<script src="../../gn-host.js"></script>
 <script src="../../gn-life.js"></script>
 <script src="../../stats.js"></script>
 <script src="../../gn-achieve.js"></script>

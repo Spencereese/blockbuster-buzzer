@@ -98,6 +98,7 @@
 import { db, auth, ensureUser, onUser, displayName, iconField, validIcon, guestId } from "../../auth.js";
 import * as Sets from "./sets.js";
 import { TEMPLATES, THEMES } from "./kit.js";
+import * as Mc from "./mc.js";
 import {
   normalizeList,
   syncCustom,
@@ -114,6 +115,7 @@ import {
   onDisconnect,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { joinHost, takeHost, handOff, autoHost, markOnline as presenceOn, markLeaving as presenceOff } from "../hostsync.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-trivia";
@@ -141,10 +143,10 @@ const els = {};
 [
   "connect", "error", "gate", "host", "player", "join-host", "tv-tip", "h-buzz", "h-me", "claim-host", "join-form", "join-code", "join-name",
   "join-submit", "room-code", "tv-hint", "setup", "final", "final-winner", "lobby-players", "packs",
-  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "custom-row", "tpl-view", "tpl-list", "tpl-back", "set-colors", "set-cloud", "set-play", "qrows", "q-add", "end-actions", "end-again", "end-new", "end-menu", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "custom-done", "play", "q-meta", "h-question", "h-answer",
+  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "custom-row", "tpl-view", "tpl-list", "tpl-back", "set-colors", "set-cloud", "set-play", "qrows", "q-add", "end-actions", "end-again", "end-new", "end-menu", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "set-mc", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
-  "p-meta", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
+  "p-meta", "p-wait", "p-wait-av", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
   "mode", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
   "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
@@ -335,6 +337,25 @@ function builtInPacks() { return Array.isArray(window.TRIVIA_PACKS) ? window.TRI
 function packItem(row) {
   return { q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null, d: tierOf(row[4]) };
 }
+function fromSetItem(i) {
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const w = Mc.cleanWrong(i.wrong, i.a);
+  if (w) out.wrong = w;
+  if (i.t) out.t = i.t;
+  return out;
+}
+function choicePool() { return Mc.packPool(window.TRIVIA_PACKS || []); }
+function readFormWrongs(answer) {
+  if (!els["custom-w0"] || !els["custom-w1"] || !els["custom-w2"]) return null;
+  return Mc.cleanWrong([els["custom-w0"].value, els["custom-w1"].value, els["custom-w2"].value], answer);
+}
+function writeFormWrongs(wrong) {
+  if (!els["custom-w0"] || !els["custom-w1"] || !els["custom-w2"]) return;
+  const w = wrong || ["", "", ""];
+  els["custom-w0"].value = w[0] || "";
+  els["custom-w1"].value = w[1] || "";
+  els["custom-w2"].value = w[2] || "";
+}
 /* Classic Six rows: [q, a, slot, d, [other accepted answers]]. */
 function sixItem(row) {
   return { q: cleanText(row[0], 300), a: cleanText(row[1], 200), cat: row[2], d: tierOf(row[3]), al: Array.isArray(row[4]) ? row[4].slice(0, 6) : null };
@@ -367,8 +388,9 @@ let customBackupChain = Promise.resolve();
    (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
 function pushCustomBackup() {
   clearTimeout(customBackupTimer);
+  setCloudTick("saving");
   customBackupTimer = setTimeout(function () {
-    customBackupChain = customBackupChain.then(pushCustomExact).catch(function () {});
+    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { setCloudTick("saved"); }).catch(function () {});
   }, 300);
 }
 async function pushCustomExact() {
@@ -381,6 +403,7 @@ async function pushCustomExact() {
 }
 
 function syncCustomBackup() {
+  setCloudTick("saving");
   const run = customBackupChain.then(async function () {
     const user = auth.currentUser;
     const gid = guestId();
@@ -402,7 +425,7 @@ function syncCustomBackup() {
         }
       }
     });
-    if (result && result.uploaded) paintCustomSaved(true);
+    if (result && (result.uploaded || (result.path && result.merged && result.merged.length))) paintCustomSaved(true);
     if (result && result.localChanged) {
       try { Sets.pullLegacy(); } catch (e) {}
       try { if (editSetId) renderSets(); } catch (e) {}
@@ -415,7 +438,8 @@ function syncCustomBackup() {
 }
 function setItem(i) {
   const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
-  if (i.wrong) out.wrong = i.wrong;
+  const w = Mc.cleanWrong(i.wrong, i.a);
+  if (w) out.wrong = w;
   if (i.t) out.t = i.t;
   return out;
 }
@@ -488,7 +512,8 @@ function refreshSets() {
   if (key === setsUser) return;
   setsUser = key;
   Sets.initSets();
-  Sets.syncCloud().then((saved) => { if (saved) paintCustomSaved(true); if (role === "host") renderSetupControls(); });
+  if (Sets.canShare()) setCloudTick("saving");
+  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") setCloudTick("saved"); if (role === "host") renderSetupControls(); });
   if (code) Sets.publishToRoom(code);
 }
 function lobbyPackTitle() {
@@ -1088,12 +1113,37 @@ function watchRoom() {
     if (role === "host") hostAuto();
     lifeSync();
     triviaTip();
+    hostWatch();
   }, () => setError("Lost the room connection. Check your connection."));
   watchBeat();
   watchPc();
   watchSets();
   startClock();
 }
+/* ---------- one host, one source of truth ---------- */
+let presenceFixedAt = 0;
+let expiryTimer = 0;
+let handoffBusy = false;
+/* Runs on every room update. The host is room.hostId and nothing else; this
+   only (1) repairs my own presence if the database says I'm off while I'm
+   connected, (2) moves the host on when the host really left, and (3) redraws
+   once when a name tips into "gone". */
+function hostWatch() {
+  if (!room || !code || !uid) return;
+  const G = window.GnHost;
+  const me = room.players && room.players[uid];
+  if (me && me.on === false && connected && Date.now() - presenceFixedAt > 3000) {
+    presenceFixedAt = Date.now();
+    markOnline();
+  }
+  clearTimeout(expiryTimer);
+  const wait = G.nextExpiry(room, serverNow());
+  if (wait) expiryTimer = setTimeout(() => { if (room) { render(); hostWatch(); } }, wait);
+  if (!me || handoffBusy || !offsetKnown) return;
+  handoffBusy = true;
+  autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
+}
+
 /* ---------- never lose a game ---------- */
 function watchBeat() {
   if (unbeat) unbeat();
@@ -1129,7 +1179,8 @@ async function takeOver() {
   syncUid();
   els["take-over"].disabled = true;
   try {
-    await set(ref(db, roomPath("hostId")), uid);
+    const got = await takeHost(code, uid, room);
+    if (!got.ok) throw new Error("host changed");
     setError("");
     /* Keep playing the same kind of game when someone taps Play again. */
     const t = trivia();
@@ -1147,17 +1198,16 @@ async function takeOver() {
     els["take-over"].disabled = false;
   }
 }
-function presenceRef() {
-  return ref(db, "rooms/" + code + "/players/" + uid + "/on");
-}
+/* on = connected. The server stamps offAt when the connection drops, and
+   screens only grey a name after a grace (gn-host.js), so a lock screen or
+   an app switch never reads as "gone". */
 function markOnline() {
   if (!code || !uid || !connected) return;
-  const mine = presenceRef();
-  onDisconnect(mine).set(false).then(() => set(mine, true)).catch(() => {});
+  presenceOn(code, uid);
 }
 function markLeaving(roomCode) {
   if (!roomCode || !uid) return Promise.resolve();
-  return onDisconnect(ref(db, "rooms/" + roomCode + "/players/" + uid + "/on")).cancel().catch(() => {});
+  return presenceOff(roomCode, uid);
 }
 function paintNet() {
   clearTimeout(netTimer);
@@ -1180,17 +1230,31 @@ function dropRoom(message) {
 
 function hostPlays() { return !!(room && room.players && room.players[uid]); }
 
+/* Only the signed-in uid that matches rooms/{code}/hostId is the host.
+   An empty uid must never win this check, or every phone looks like the host. */
+function iAmHost() {
+  return !!(uid && room && typeof room.hostId === "string" && room.hostId === uid);
+}
+
 /* Everyone joins as a player; the phone whose uid is hostId also gets the
    host controls. Re-checked on every room update, so a hand-off in the
    lobby (I'm hosting) switches both phones. */
 function showRole() {
-  const next = room && room.hostId === uid ? "host" : "player";
+  if (!room || !uid) return;
+  const next = iAmHost() ? "host" : "player";
   if (next === role) return;
   const was = role;
   role = next;
   /* Ignore a refused claim that flickered this phone to host for a moment. */
   if (was === "host" && role === "player" && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
     setError("Someone else took over hosting while your phone was away.");
+  }
+  if (was === "host" && role === "player") {
+    /* Someone else is hosting now: put this phone's host sheets away so a
+       settings screen can't sit open behind the player view. */
+    openSettings(false);
+    els["end-confirm"].hidden = true;
+    claimArmed = 0;
   }
   if (role === "host") {
     hostSince = Date.now();
@@ -1210,27 +1274,42 @@ function showRole() {
   }
 }
 
+/* Host instead: a takeover is only ever this tap. With a host in the room it
+   takes two taps (the second within 4 s), and it only lands if that host is
+   still who you were looking at. */
+let claimArmed = 0;
 async function claimHost() {
-  if (!code) return;
+  if (!code || !room) return;
   syncUid();
+  const h = window.GnHost.host(room);
+  const hostHere = h.id && h.seat && !window.GnHost.isGone(room.players[h.id], serverNow());
+  if (hostHere && h.id !== uid && Date.now() > claimArmed) {
+    claimArmed = Date.now() + 4000;
+    setTimeout(() => { if (Date.now() >= claimArmed) { claimArmed = 0; render(); } }, 4100);
+    render();
+    return;
+  }
+  claimArmed = 0;
   try {
-    await set(ref(db, roomPath("hostId")), uid);
-    setError("");
+    const got = await takeHost(code, uid, room);
+    setError(got.ok ? "" : "Someone else is hosting now.");
   } catch (e) {
     setError("Someone is already hosting, and the game has started.");
   }
+  render();
 }
 
 async function leaveRoom() {
   const was = code;
   const wasHost = role === "host";
+  const leaving = room;
   localStorage.removeItem(PLAYER_KEY);
   showCodeInUrl("");
   showGate("");
   if (!was) return;
   await markLeaving(was);
   try {
-    if (wasHost) await remove(ref(db, "rooms/" + was + "/hostId"));
+    if (wasHost) await handOff(was, uid, leaving, serverNow());
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
 }
@@ -1317,17 +1396,13 @@ async function joinRoom(value, name, wantHost, was) {
   };
   if (was && data.players && data.players[was]) row.was = was;
   await set(mineRef, row);
-  /* First phone in hosts. I'm hosting takes over in the lobby; the rules
-     refuse a takeover once the game has started. */
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here. */
+  /* The host seat is only taken if nobody holds it (compare-and-set), and
+     this phone shows whatever the database says, not what it hoped for. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) {
+    note = "Someone is already hosting. You're in as a player.";
   }
   role = "";
   code = value;
@@ -1373,6 +1448,7 @@ function isStep(patch) {
     Object.prototype.hasOwnProperty.call(patch, "trivia/stage") || Object.prototype.hasOwnProperty.call(patch, "trivia/n");
 }
 async function hostUpdate(patch) {
+  if (!iAmHost()) return false;
   let step = 0;
   if (isStep(patch)) {
     const last = trivia().step;
@@ -2510,6 +2586,7 @@ function renderPlayerPursuit(t, stage) {
 }
 
 async function startGame() {
+  if (!iAmHost()) return;
   if (modePref === "pursuit" && !classicPref) {
     await startPursuit();
     return;
@@ -3502,8 +3579,22 @@ function scoresHtml(rows, withControls) {
 }
 
 const MODE_NAMES = { answer: "Quiz", wheel: "Wheel", pursuit: "Pursuit", vote: "Most likely", fib: "Fib Hunt" };
+function allFibPacks() {
+  const fibs = Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : [];
+  const built = [{
+    id: "fibs",
+    title: "Fib Hunt",
+    items: fibs.map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })),
+    shuffle: true,
+    count: fibs.length
+  }];
+  return built.concat(allPacks().filter((pack) => pack.mine || /^set:/.test(pack.id)));
+}
+
 function renderSetupControls() {
-  const packs = allPacks();
+
+  const fib = modePref === "fib" && !classicPref;
+  const packs = fib ? allFibPacks() : allPacks();
   if (!packs.some((pack) => pack.id === packId)) packId = packs[0].id;
   const pick = (box, attr, value) => box.querySelectorAll("button").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.getAttribute(attr) === String(value)));
@@ -3633,8 +3724,43 @@ function rowHtml(d, i) {
     '<div class="k-tm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9v4l3 2M9 3h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' +
     [10, 20, 30].map((n) => '<button type="button" data-t="' + n + '" aria-pressed="' + (d.t === n) + '">' + n + '</button>').join("") + '</div></div>';
 }
+let fillWas = {};
+function paintFillBtn(btn, setId, count, need) {
+  if (!btn) return;
+  const signed = !!Sets.myUid();
+  const st = setId ? Sets.fillState(setId) : null;
+  const pending = !!(st && st.status === "pending");
+  const ready = !!(st && st.status === "Ready" && !need);
+  const hide = !count || !signed || (!need && !pending && !ready);
+  btn.hidden = hide;
+  btn.classList.toggle("is-pending", pending);
+  btn.classList.toggle("is-ready", ready);
+  const was = fillWas[setId] || "";
+  if (ready && was === "pending") {
+    btn.classList.add("is-sparkle");
+    setTimeout(() => { btn.classList.remove("is-sparkle"); }, 900);
+  }
+  if (setId) fillWas[setId] = st ? st.status : "";
+  if (pending) {
+    btn.setAttribute("aria-busy", "true");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = true;
+  } else if (ready) {
+    btn.removeAttribute("aria-busy");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = true;
+  } else {
+    btn.removeAttribute("aria-busy");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = false;
+  }
+}
 function renderRows() {
   els.qrows.innerHTML = drafts.map(rowHtml).join("");
+  const cur = editSetId ? Sets.getSet(editSetId) : null;
+  const list = cur ? cur.items : [];
+  const need = list.some((item) => !Mc.hasChoices(item));
+  paintFillBtn(els["set-mc"], editSetId, list.length, need);
 }
 /* Questions the builder can save: a question and its right answer; the three wrongs only when all are filled. */
 function draftItems() {
@@ -4154,10 +4280,23 @@ function renderPlayer() {
   let state = "locked";
   const mine = rows.find((row) => row.pid === uid);
   const result = t.result && t.result.n === n ? t.result : null;
-  if (stage === "lobby") {
-    const hostRow = room.hostId && room.players && room.players[room.hostId];
-    place = "You're in";
-    gap = hostRow ? showName(hostRow.name) + " is hosting." : "Waiting for a host. Tap I'm hosting to run the game.";
+  const waiting = stage === "lobby";
+  if (els["p-wait"]) {
+    els["p-wait"].hidden = !waiting;
+    if (waiting) {
+      const hostRow = room && room.hostId && room.players && room.players[room.hostId];
+      const av = els["p-wait-av"];
+      const icon = hostRow && validIcon(hostRow.icon) ? hostRow.icon : "";
+      av.textContent = icon || (hostRow ? (showName(hostRow.name).charAt(0) || "") : "");
+      av.style.background = hostRow ? avColor({ pid: room.hostId, av: typeof hostRow.av === "number" ? hostRow.av : -1 }) : "var(--surface, #2a2434)";
+    }
+  }
+  if (els["p-meta"]) els["p-meta"].hidden = waiting;
+  if (els.place) els.place.hidden = waiting;
+  if (els.gap) els.gap.hidden = waiting;
+  if (waiting) {
+    place = "";
+    gap = "";
   } else if (stage === "intro") {
     place = "Get ready";
     gap = "";
@@ -4267,12 +4406,13 @@ function noteAch() {
 }
 
 function render() {
+  showRole();
   const tNow = trivia();
   syncTypedAnswerFields(tNow, tNow.stage || "lobby");
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
-  if (role === "host") renderHost();
+  if (iAmHost()) renderHost();
   else if (role === "player") renderPlayer();
   if (room) {
     paintTeam("h", trivia(), role === "host" ? trivia().stage || "lobby" : "");
@@ -4284,9 +4424,12 @@ function render() {
   const stage = trivia().stage || "lobby";
   els["claim-host"].hidden = role !== "player" || !(stage === "lobby" || !(room && room.hostId));
   /* With a host already running things, taking over is a quiet link. */
-  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]);
+  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]) && !window.GnHost.isGone(room.players[room.hostId], serverNow());
   els["claim-host"].className = quiet ? "text-btn t-claim is-quiet" : "btn btn-ghost t-claim";
-  setText(els["claim-host"], quiet ? "Host instead" : "I'm hosting");
+  const armed = quiet && Date.now() < claimArmed;
+  const hostRow = quiet ? room.players[room.hostId] : null;
+  setText(els["claim-host"], armed ? "Take over from " + showName(hostRow && hostRow.name) + "?" : quiet ? "Host instead" : "I'm hosting");
+  els["claim-host"].classList.toggle("is-armed", armed);
   /* Everyone is on 0 in the lobby: the TV already lists who's in. */
   els.board.hidden = role === "player" && stage === "lobby";
   els["board-label"].hidden = els.board.hidden;
@@ -4423,6 +4566,7 @@ function countFlags(flags) {
   return playerRows(false).filter((row) => (flags || {})[row.pid]).length;
 }
 async function rootUpdate(patch) {
+  if (!iAmHost()) return false;
   /* Same step guard as hostUpdate for party steps written from the root. */
   const T = "rooms/" + code + "/trivia/";
   let step = 0;
@@ -4452,20 +4596,11 @@ async function startParty() {
     return;
   }
   let items;
-  let custom = null;
-  if (fib && /^(set:|rs:)/.test(packId)) {
-    let pk = findPack(packId);
-    if (pk.theirs && !pk.items.length) {
-      try { sharedCache[pk.owner + "/" + pk.sid] = await Sets.loadShared(pk.owner, pk.sid); } catch (e) {}
-      pk = findPack(packId);
-    }
-    if (pk.mine && pk.items.length) custom = pk;
-  }
-  if (fib && custom) {
-    items = shuffled(custom.items).map((i) => ({ q: i.q, a: i.a, fakes: Array.isArray(i.wrong) ? i.wrong.slice(0, 3) : [] }));
-    if (countPref > 0) items = items.slice(0, countPref);
-  } else if (fib) {
-    items = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })));
+  if (fib) {
+    const pack = allFibPacks().find((p) => p.id === packId) || allFibPacks()[0];
+    items = freshOrder((pack && pack.items ? pack.items : []).map((it) => ({
+      q: it.q, a: it.a, fakes: Array.isArray(it.fakes) && it.fakes.length ? it.fakes.slice(0, 3) : (Array.isArray(it.wrong) ? it.wrong.slice(0, 3) : [])
+    })).filter((it) => it.q && it.a));
     if (countPref > 0) items = items.slice(0, countPref);
   } else {
     const mine = readPrompts().map((p) => ({ q: p }));
@@ -4478,8 +4613,9 @@ async function startParty() {
     setError("No prompts to play.");
     return;
   }
-  const title = custom ? cleanText(custom.title, 24) || partyTitle(modePref) : partyTitle(modePref);
-  saveDeck({ code: code, mode: modePref, pack: title, items: items, rounds: [title], shown: null, custom: !!custom });
+  const pack = fib ? (allFibPacks().find((p) => p.id === packId) || allFibPacks()[0]) : null;
+  const title = (fib && pack && pack.id !== "fibs" && pack.title) ? pack.title : partyTitle(modePref);
+  saveDeck({ code: code, mode: modePref, pack: title, items: items, rounds: [title], shown: null });
   await clearSecret();
   await offsetReady;
   const patch = {
@@ -4506,7 +4642,7 @@ async function startParty() {
 function partyClear(t) {
   const R = "rooms/" + code + "/trivia/";
   const out = {};
-  ["answer", "kn", "voted", "fdone", "fvoted", "tally", "opts", "ri", "fauth", "redo", "results", "timer", "paused", "cat",
+  ["answer", "voted", "fdone", "fvoted", "fhit", "tally", "opts", "ri", "fauth", "redo", "results", "timer", "paused", "cat",
     "choices", "ci", "ask", "locked", "wlocked", "final", "qAt", "buzzes", "out", "result", "due"].forEach((k) => { out[R + k] = null; });
   out[R + "attempt"] = (typeof t.attempt === "number" ? t.attempt : 0) + 1;
   return out;
@@ -4693,6 +4829,10 @@ async function revealFib() {
     patch["trivia/fauth"] = Object.keys(fauth).length ? fauth : null;
     const results = {};
     rows.forEach((row) => {
+      if ((t.fhit || {})[row.pid]) {
+        results[row.pid] = { ok: true, pts: truthPts(t), hit: true };
+        return;
+      }
       const g = gain[row.pid] || 0;
       const has = typeof picks[row.pid] === "number";
       if (!has && !g) return;
@@ -4717,8 +4857,8 @@ function partyReveal() {
   else if (stage === "fvote") revealFib();
 }
 
-/* Host phone: close voting when everyone's in, bounce fakes that are too
-   close to the truth, and move on to voting once every fake is in. */
+/* Host phone: if a fake matches the real answer, award points and skip
+   that player ahead. Move on to voting once every remaining fake is in. */
 async function fibCheck() {
   const t = trivia();
   const deck = readDeck();
@@ -4743,13 +4883,13 @@ async function fibCheck() {
         return;
       }
       fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt] = true;
-      if (typedMatches(f.t, item.a) && deck.custom) {
-        patch["rooms/" + code + "/trivia/kn/" + pid] = true;
-      } else if (typedMatches(f.t, item.a)) {
+      if (typedMatches(f.t, item.a)) {
+        const row = playerRows(false).find((r) => r.pid === pid);
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
-        patch["rooms/" + code + "/trivia/fdone/" + pid] = null;
-        patch["rooms/" + code + "/trivia/redo/" + pid] = n;
-        delete fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt];
+        patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
+        patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
+        if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
+        if (row && !(t.fhit || {})[pid]) patch["rooms/" + code + "/players/" + pid + "/score"] = row.score + truthPts(t);
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
@@ -4804,8 +4944,12 @@ async function submitFake(text) {
   const clean = cleanText(text, 40);
   const k = fibKey(clean);
   if (!clean || !k) {
-    partyNote = "Write a fake answer first.";
-    render();
+    const form = els[(role === "host" ? "h" : "p") + "-fib"];
+    if (form) {
+      form.classList.remove("is-shake");
+      void form.offsetWidth;
+      form.classList.add("is-shake");
+    }
     return;
   }
   if (partySending || t.stage !== "fwrite" || !t.open || (t.fdone || {})[uid]) return;
@@ -4903,46 +5047,50 @@ function paintPartyPad(prefix, t, stage) {
   form.hidden = true;
   if (!active) {
     setText(note, "");
+    const state = document.getElementById(prefix + "-party-state");
+    if (state) state.hidden = true;
     return;
   }
   let html = "";
-  let msg = "";
+  let msg = partyNote || "";
+  let mark = "";
   if (stage === "vote") {
     if ((t.voted || {})[uid] || (partySending && myVoteValue("v", t) !== null)) {
-      const pick = myVoteValue("v", t);
-      const row = pick && room.players[pick];
-      msg = (partySending ? "Sending…" : "Vote in") + (row ? ": " + showName(row.name) : "") + ".";
-    } else if (!t.open) {
-      msg = "Voting is closed.";
-    } else {
+      mark = partySending ? "pending" : "in";
+    } else if (t.open) {
       html = voteButtonsHtml(t);
-      msg = partyNote || "";
+    } else {
+      mark = "in";
     }
   } else if ((stage === "fwrite" || stage === "fvote") && (t.kn || {})[uid]) {
     html = '<div class="k-nailed" role="img" aria-label="Got it">\u2B50</div>';
   } else if (stage === "fwrite") {
-    const fake = myFake();
-    if ((t.fdone || {})[uid]) {
-      msg = "Fake in" + (fake && fake.n === t.n ? ": \u201c" + fake.t + "\u201d" : "") + ".";
-    } else if (!t.open) {
-      msg = "Writing is closed.";
-    } else {
+    if ((t.fhit || {})[uid]) {
+      mark = "ready";
+    } else if ((t.fdone || {})[uid]) {
+      mark = "in";
+    } else if (t.open) {
       form.hidden = false;
-      const redo = (t.redo || {})[uid] === t.n;
-      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "");
+      if (partySending) mark = "pending";
     }
   } else if (stage === "fvote") {
-    if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
-      const pick = myVoteValue("fv", t);
-      const text = pick !== null ? (t.opts || {})[pick] : "";
-      msg = (partySending ? "Sending…" : "Vote in") + (text ? ": " + OPT_LETTERS[Number(pick)] + ". " + text : "") + ".";
-    } else if (!t.open) {
-      msg = "Voting is closed.";
-    } else {
+    if ((t.fhit || {})[uid]) {
+      mark = "ready";
+    } else if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
+      mark = partySending ? "pending" : "in";
+    } else if (t.open) {
       html = fibButtonsHtml(t);
-      msg = partyNote || "";
     }
   }
+  const state = document.getElementById(prefix + "-party-state");
+  if (state) {
+    state.hidden = !mark;
+    state.classList.toggle("is-pending", mark === "pending");
+    state.classList.toggle("is-ready", mark === "ready");
+    state.classList.toggle("is-in", mark === "in");
+    state.classList.toggle("is-sparkle", mark === "ready");
+  }
+  if (mark) msg = "";
   if (html) {
     if (list.getAttribute("data-html") !== html) {
       list.innerHTML = html;
@@ -4967,7 +5115,7 @@ function partyResultLine(t, stage) {
     const x = t.results[pid];
     return typeof x.p === "number" && ((t.fauth || {})[x.p] || {})[uid];
   }).length;
-  let place = r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
+  let place = r && r.hit ? "" : r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
   let gap = "";
   if (r && typeof r.p === "number" && !r.ok) {
     const authors = Object.keys((t.fauth || {})[r.p] || {}).map((pid) => showName(room.players[pid] && room.players[pid].name));
@@ -4996,17 +5144,17 @@ function renderPlayerParty(t, stage) {
   let gap = "";
   if (stage === "round") {
     place = partyName(t);
-    gap = t.mode === "fib" ? "Write a fake answer, then spot the real one." : "Vote for who fits each prompt best.";
+    gap = "";
   } else if (stage === "vreveal" || stage === "freveal") {
     const line = partyResultLine(t, stage);
     place = line.place;
     gap = line.gap;
   } else if (stage === "vote") {
-    place = (t.voted || {})[uid] ? "Voted" : t.open ? "Your vote" : "Votes are in";
+    place = (t.voted || {})[uid] ? "" : t.open ? "Your vote" : "";
   } else if (stage === "fwrite") {
-    place = (t.fdone || {})[uid] ? "Fake in" : t.open ? "Write a fake" : "Fakes are in";
+    place = "";
   } else if (stage === "fvote") {
-    place = (t.fvoted || {})[uid] ? "Voted" : t.open ? "Spot the truth" : "Votes are in";
+    place = (t.fhit || {})[uid] || (t.fvoted || {})[uid] ? "" : t.open ? "Spot the truth" : "";
   }
   setText(els.place, place);
   setText(els.gap, gap);
@@ -5412,6 +5560,11 @@ function bind() {
     const picked = btn.getAttribute("data-mode");
     classicPref = picked === "wheel";
     modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "answer";
+    if (modePref === "fib" && !classicPref) {
+      if (!allFibPacks().some((pack) => pack.id === packId)) packId = "fibs";
+    } else if (modePref === "answer" && packId === "fibs") {
+      packId = "mix";
+    }
     savePrefs();
     renderSetupControls();
     lobbySync();
@@ -5499,6 +5652,7 @@ function bind() {
     });
   });
   els.start.addEventListener("click", () => {
+    if (!iAmHost()) return;
     if (trivia().stage === "over") backToLobby();
     else startGame();
   });
@@ -5633,6 +5787,12 @@ function bind() {
       row.querySelectorAll("[data-t]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-t")) === d.t)));
       saveDrafts();
     }
+  });
+  els["set-mc"].addEventListener("click", () => {
+    if (!editSetId || !Sets.myUid()) return;
+    const st = Sets.fillState(editSetId);
+    if (st && st.status === "pending") return;
+    Sets.requestFill(editSetId).then(() => { renderRows(); }).catch(() => { renderRows(); });
   });
   els["q-add"].addEventListener("click", () => {
     drafts.push(blankDraft());
@@ -5789,6 +5949,27 @@ function boot() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
   onUser((snap) => { if (snap && snap.uid) uid = snap.uid; syncCustomBackup(); refreshSets(); });
   Sets.onChange(() => { if (code) Sets.publishToRoom(code); if (role === "host") renderSetupControls(); paintCloud(); });
+  const fillSeen = {};
+  Sets.onChange(() => {
+    let pull = false;
+    Sets.listSets().forEach((stSet) => {
+      const st = Sets.fillState(stSet.id);
+      const now = st ? st.status : "";
+      if (now === "Ready" && fillSeen[stSet.id] === "pending") pull = true;
+      fillSeen[stSet.id] = now;
+    });
+    if (pull) Sets.syncCloud().then(() => {
+      if (editSetId) {
+        const cur = Sets.getSet(editSetId);
+        if (cur) {
+          drafts = cur.items.map((i) => ({ q: i.q, c: [i.a].concat(i.wrong || []).concat(["", "", ""]).slice(0, 4), k: 0, t: i.t || 0, cat: i.cat }));
+          if (!drafts.length) drafts.push(blankDraft());
+        }
+        renderRows();
+        renderSets();
+      }
+    });
+  });
   Sets.onDefaultEdit(pushCustomBackup);
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;

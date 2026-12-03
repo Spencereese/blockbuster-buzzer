@@ -182,3 +182,17 @@ body.tv {
 @keyframes ce-fall { to { transform: translateY(115vh) rotate(720deg); } }
 .tv-net { position: fixed; right: 2rem; bottom: 2rem; margin: 0; padding: 0.6rem 1.4rem; border-radius: 999px; background: #ef476f; color: #fff; font-size: 1.2rem; font-weight: 700; }
 .tv-net.is-hidden { display: none; }
+
+/* Closest player, count-up answer, visual lock, Next. */
+.ce-mark.is-win .ce-pin { box-shadow: 0 0 0 0.28rem #ffe3b0, 0 0 1.8rem #ff9f1c; -webkit-transform: scale(1.25); transform: scale(1.25); }
+.ce-range.is-best { box-shadow: 0 0 1.4rem #ff9f1c; z-index: 3; }
+.ce-ans .ce-val b { display: block; font-weight: 800; }
+.ce-board li.is-closest { background: #ff9f1c; color: #0e2233; border-color: #ffe3b0; box-shadow: 0 0 1.2rem rgba(255, 159, 28, 0.55); }
+.ce-board li.is-closest b { color: #0e2233; }
+.ce-board li .ce-lock { display: inline-block; width: 0.85rem; height: 0.85rem; margin-left: 0.6rem; border-radius: 50%; border: 0.18rem solid rgba(159, 182, 191, 0.8); background: transparent; font-size: 0; vertical-align: middle; }
+.ce-board li .ce-lock.is-on { border-color: #2ec4b6; background: #2ec4b6; box-shadow: 0 0 0.5rem #2ec4b6; }
+.ce-board li .ce-lock.is-think { border-color: #ffd166; background: #ffd166; -webkit-animation: ce-bulb 1s infinite; animation: ce-bulb 1s infinite; }
+.ce-stage.is-board .ce-say { font-size: 2.6rem; }
+.ce-game { position: relative; }
+.ce-next { position: absolute; right: 0; bottom: 0.4rem; z-index: 5; width: auto; min-width: 9rem; -webkit-align-self: flex-end; align-self: flex-end; }
+.is-noinput .ce-next { display: none !important; }

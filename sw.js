@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v91";
+var CACHE = "blockbuster-hub-v107";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -23,8 +23,10 @@ var ASSETS = [
   "./settings.js",
   "./chrome.js",
   "./auth.js",
+  "./gn-email.js",
   "./gn-icons.js",
   "./welcome.js",
+  "./resume.js",
   "./stats.js",
   "./profile.html",
   "./profile.js",
@@ -87,6 +89,8 @@ var ASSETS = [
   "./picker-art/wheel-back.jpg",
   "./picker-art/close-card.jpg",
   "./picker-art/close-back.jpg",
+  "./picker-art/dungeons-card.jpg",
+  "./picker-art/dungeons-back.jpg",
   "./gn-bridge.js",
   "./gn-wake.js",
   "./gn-sound.js",
@@ -96,6 +100,8 @@ var ASSETS = [
   "./achievements.css",
   "./companions/trivia/tips.js",
   "./gn-life.js",
+  "./gn-host.js",
+  "./companions/hostsync.js",
   "./gn-wake.mp4",
   "./gn-wake.webm",
   "./cast-receiver.html",
@@ -107,6 +113,7 @@ var ASSETS = [
   "./companions/trivia/kit.js",
   "./companions/trivia/custom.css",
   "./companions/trivia/lofi.mp3",
+  "./companions/trivia/mc.js",
   "./companions/trivia/trivia.css",
   "./companions/trivia/packs.js",
   "./companions/trivia/packs-plus.js",
