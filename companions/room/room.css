@@ -139,7 +139,10 @@ main.room, .phone-mount {
   min-width: 0;
   font-family: var(--body);
   font-weight: 700;
-  overflow-wrap: anywhere;
+  /* One line; a long name ends in "…" instead of breaking mid-word. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .order .gap, .pts {

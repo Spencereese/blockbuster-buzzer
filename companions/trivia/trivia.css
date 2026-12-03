@@ -576,3 +576,90 @@ body.t-sheet-open { overflow: hidden; }
 .t-pack-plus { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent-hi); background: transparent; color: var(--accent-hi); font-family: var(--display); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; font-size: 13px; }
 .t-set-saved { color: var(--accent-hi); font-weight: 700; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 .t-pack-title .t-set-saved { margin-left: 6px; vertical-align: middle; }
+
+/* Errors float as a small toast so nothing below them jumps (2.81). */
+.room.trivia > #error {
+  position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 62px); z-index: 60;
+  max-width: 440px; margin: 0 auto; min-height: 0; padding: 10px 14px; border-radius: 14px;
+  background: #3a1620; border: 1px solid rgba(255, 120, 140, .45); color: #ffd9de; font-size: 14px; font-weight: 700;
+  text-align: center; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); pointer-events: none;
+  animation: t-err-in .22s ease-out;
+}
+.room.trivia > #error:empty { display: none; }
+@keyframes t-err-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Party marks, big enough to read across the couch (2.81). */
+.t-party .t-state { width: auto; height: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 18px auto 10px; }
+.t-party .t-state[hidden] { display: none; }
+.t-party .t-state .t-state-mark { position: relative; width: 64px; height: 64px; border-radius: 50%; transform: none; }
+.t-party .t-state.is-pending .t-state-mark { border-width: 5px; }
+.t-party .t-state.is-in .t-state-mark {
+  background: #1d3a2a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%2369db7c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 36px no-repeat;
+  box-shadow: 0 0 0 3px rgba(105, 219, 124, .45);
+}
+.t-party .t-state.is-in .t-state-mark::after {
+  content: ""; position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px; border-radius: 50%;
+  border: 3px dotted rgba(255, 255, 255, .32); animation: t-spin 4s linear infinite;
+}
+.t-party .t-state.is-ready { color: #ffd43b; }
+.t-party .t-state.is-ready .t-state-mark { width: 72px; height: 72px; border-radius: 0; }
+.t-party .t-state[data-pts]:not([data-pts=""])::after {
+  content: attr(data-pts); font-family: var(--display); font-weight: 900; font-size: 30px; color: #ffd43b; letter-spacing: .02em;
+  animation: t-pop-in .35s ease-out;
+}
+.t-party .t-state[data-sent]:not([data-sent=""])::after {
+  content: attr(data-sent); max-width: 280px; padding: 8px 16px; border-radius: 999px; border: 1px dashed rgba(255, 255, 255, .35);
+  background: rgba(255, 255, 255, .06); font-weight: 700; font-size: 16px; color: #f7f0e6; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@keyframes t-pop-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Fib reveal breakdown: truth first, then fakes, with who wrote and who picked. */
+.t-fbreak { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 10px 0 6px; }
+.t-fbreak[hidden] { display: none; }
+.t-fb-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
+.t-fb-row.is-truth { background: rgba(47, 157, 100, .22); border-color: #69db7c; box-shadow: 0 0 18px rgba(105, 219, 124, .25); }
+.t-fb-letter { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; background: rgba(255, 255, 255, .12); }
+.t-fb-row.is-truth .t-fb-letter { background: #69db7c; color: #10301d; }
+.t-fb-text { flex: 1; min-width: 0; font-weight: 800; font-size: 16px; line-height: 1.2; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.t-fb-by { display: inline-flex; gap: 3px; }
+.t-fb-votes { flex: none; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
+.t-fb-chip { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #1a1422; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+.t-fb-chip.is-by { width: 20px; height: 20px; font-size: 11px; opacity: .85; }
+.t-fb-chip.is-me { box-shadow: 0 0 0 2px #fff; }
+
+/* Quiz reveal recap on the phone: the right answer lights, a miss is crossed. */
+.t-choices.is-recap .t-choice { opacity: .3; transform: scale(.97); transition: opacity .3s, transform .3s; position: relative; }
+.t-choices.is-recap .t-choice.is-right { opacity: 1; transform: none; box-shadow: 0 0 0 3px #69db7c, 0 0 22px rgba(105, 219, 124, .55); }
+.t-choices.is-recap .t-choice.is-miss { opacity: .7; }
+.t-choices.is-recap .t-choice.is-right::after, .t-choices.is-recap .t-choice.is-miss::after {
+  position: absolute; top: -9px; right: -9px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 16px; color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+.t-choices.is-recap .t-choice.is-right::after { content: "\2713"; background: #2f9d64; }
+.t-choices.is-recap .t-choice.is-miss::after { content: "\2715"; background: #e03131; }
+.t-choices.is-recap .t-choice.is-mine { outline: 3px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
+
+/* Lobby: the host's avatar with a crown and three bouncing dots = waiting on the host. */
+.t-wait { flex-direction: column; gap: 16px; }
+.t-wait-av { position: relative; }
+.t-wait-av::before {
+  content: ""; position: absolute; top: -22px; left: 50%; width: 34px; height: 22px; margin-left: -17px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 22'%3E%3Cpath fill='%23ffd43b' stroke='%231a1422' stroke-width='1.5' stroke-linejoin='round' d='M2 20 4 5l8 7 5-10 5 10 8-7 2 15z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.t-wait-dots { display: flex; gap: 8px; }
+.t-wait-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent-hi, #ff8a5b); animation: t-wait-dot 1.2s ease-in-out infinite; }
+.t-wait-dots i:nth-child(2) { animation-delay: .15s; }
+.t-wait-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes t-wait-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-9px); opacity: 1; } }
+
+/* The leave button sits top right; keep the question line clear of it. */
+#host.is-playing #q-meta { padding: 0 50px; }
+
+#gate input.is-bad { border-color: #ff6b6b; box-shadow: 0 0 0 3px rgba(255, 107, 107, .35); animation: t-shake .35s ease; }
+
+/* Another tab took this room: step aside until "Play here". */
+.t-tab-away { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, .88); }
+.t-tab-away[hidden] { display: none; }
+.t-tab-card { display: flex; flex-direction: column; align-items: center; gap: 22px; color: #ffd8a8; }
+.t-tab-ico { width: 120px; height: 90px; }

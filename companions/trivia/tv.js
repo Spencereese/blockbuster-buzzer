@@ -906,9 +906,11 @@
       }).join("");
       var diffName = { easy: "Easy", mixed: "Mixed", hard: "Hard" }[trivia.diff] || "";
       var finName = { ghost: "Ghost final", double: "Double final", wager: "Final wager" }[trivia.finale] || (trivia.wager ? "Final wager" : "");
-      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Wheel" + (diffName ? " \u00b7 " + diffName : "") : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") + (diffName ? " \u00b7 " + diffName : "") : "Quiz" + (trivia.pack ? " \u00b7 " + trivia.pack : "") + (diffName ? " \u00b7 " + diffName : "") + (finName ? " \u00b7 " + finName : "");
+      /* Lobby line: the game and pack in plain words, e.g. "Movie Night quiz · Easy". */
+      var quizName = trivia.pack && trivia.pack !== "Quiz" && trivia.pack !== "TV Trivia" ? trivia.pack + " quiz" : "Quiz";
+      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Wheel" + (diffName ? " \u00b7 " + diffName : "") : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") + (diffName ? " \u00b7 " + diffName : "") : quizName + (diffName ? " \u00b7 " + diffName : "") + (finName ? " \u00b7 " + finName : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
-      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : "") : "");
+      setText(els["tv-pack"], modeName ? modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : "") : "");
       paintHtml(els["tv-cvote"], mixing ? cvoteHtml(trivia, players) : "");
       show(els["tv-cvote"], mixing);
       var lobbyEl = els["tv-lobby"];

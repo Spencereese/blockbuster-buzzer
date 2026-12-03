@@ -182,6 +182,16 @@ function setText(el, text) {
 function setError(message) {
   setText(errorEl, message || "");
 }
+/* A missing field shakes and glows red in place; nothing else moves. */
+function badField(input) {
+  if (!input) return;
+  input.classList.remove("is-bad");
+  void input.offsetWidth;
+  input.classList.add("is-bad");
+  try { input.focus(); } catch (e) {}
+  const clear = () => { input.classList.remove("is-bad"); input.removeEventListener("input", clear); };
+  input.addEventListener("input", clear);
+}
 
 function randomCode() {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -688,11 +698,11 @@ async function onJoin(event) {
   const name = cleanName(joinNameInput.value);
   joinCodeInput.value = code;
   if (code.length !== 4) {
-    setError("Enter the 4-letter room code.");
+    badField(joinCodeInput);
     return;
   }
   if (!name) {
-    setError("Add a name.");
+    badField(joinNameInput);
     return;
   }
   setGateBusy(true);

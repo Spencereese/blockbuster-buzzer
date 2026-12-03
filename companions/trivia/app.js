@@ -262,7 +262,13 @@ function esc(value) {
   }[ch]));
 }
 function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
-function setError(message) { setText(els.error, message || ""); }
+/* Errors float over the page (no layout shift) and clear themselves. */
+let errorTimer = 0;
+function setError(message) {
+  setText(els.error, message || "");
+  if (errorTimer) clearTimeout(errorTimer);
+  errorTimer = message ? setTimeout(() => { errorTimer = 0; setText(els.error, ""); }, 4500) : 0;
+}
 function readJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -804,16 +810,23 @@ function pickText(t, p) {
 
 let flowKey = "";
 let flowTimer = 0;
+/* An auto step the rules turned down is never retried on its own (a rejected
+   write flips the room back, which would re-arm it forever). The host's own
+   button still works. */
+let flowRunning = "";
+const flowDead = {};
 function flowLater(key, ms, fn) {
-  if (flowKey === key) return;
+  if (flowKey === key || flowDead[key]) return;
   flowKey = key;
   if (flowTimer) clearTimeout(flowTimer);
   flowTimer = setTimeout(() => {
     flowTimer = 0;
     if (flowKey !== key || role !== "host") return;
-    Promise.resolve().then(fn).catch(() => {});
+    flowRunning = key;
+    Promise.resolve().then(fn).catch(() => {}).then(() => { if (flowRunning === key) flowRunning = ""; });
   }, Math.max(0, ms));
 }
+function flowRejected() { if (flowRunning) flowDead[flowRunning] = true; }
 function flowStop() {
   flowKey = "";
   if (flowTimer) clearTimeout(flowTimer);
@@ -1048,6 +1061,17 @@ function showGate(message) {
   setGateBusy(false);
 }
 
+/* A missing field shakes and glows red in place; nothing else moves. */
+function badField(input) {
+  if (!input) return;
+  input.classList.remove("is-bad");
+  void input.offsetWidth;
+  input.classList.add("is-bad");
+  try { input.focus(); } catch (e) {}
+  const clear = () => { input.classList.remove("is-bad"); input.removeEventListener("input", clear); };
+  input.addEventListener("input", clear);
+}
+
 function setGateBusy(on) {
   els["join-submit"].disabled = on || !uid;
 }
@@ -1081,7 +1105,7 @@ function triviaTip() {
   const answering = ["question", "pcard", "vote", "fwrite", "fvote", "wager"].indexOf(trivia().stage) !== -1;
   const open = document.getElementById("gn-tip");
   if (open && answering) open.classList.remove("is-top");
-  window.TriviaTips.show(trivia(), uid, { bottom: answering });
+  window.TriviaTips.show(trivia(), uid, { bottom: true, ms: answering ? 5000 : 7000 });
 }
 
 function watchRoom() {
@@ -1233,7 +1257,48 @@ function hostPlays() { return !!(room && room.players && room.players[uid]); }
 /* Only the signed-in uid that matches rooms/{code}/hostId is the host.
    An empty uid must never win this check, or every phone looks like the host. */
 function iAmHost() {
-  return !!(uid && room && typeof room.hostId === "string" && room.hostId === uid);
+  return !!(uid && !tabAway && room && typeof room.hostId === "string" && room.hostId === uid);
+}
+
+/* One tab per phone: the same browser shares one player, so the newest tab
+   for a room takes the seat and older tabs step aside behind "Play here". */
+const TAB_ID = Math.random().toString(36).slice(2, 10);
+let tabAway = false;
+let tabChan = null;
+try { tabChan = typeof BroadcastChannel === "function" ? new BroadcastChannel("gn-trivia-tab") : null; } catch (e) { tabChan = null; }
+function claimTab() {
+  tabAway = false;
+  paintTabAway();
+  if (tabChan && code) { try { tabChan.postMessage({ k: "claim", code: code, id: TAB_ID }); } catch (e) {} }
+}
+if (tabChan) {
+  tabChan.onmessage = (ev) => {
+    const m = (ev && ev.data) || {};
+    if (m.k !== "claim" || m.id === TAB_ID || !m.code || m.code !== code || tabAway) return;
+    tabAway = true;
+    flowStop();
+    paintTabAway();
+    render();
+  };
+}
+function paintTabAway() {
+  let el = document.getElementById("tab-away");
+  if (!tabAway) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "tab-away";
+    el.className = "t-tab-away";
+    el.innerHTML = '<div class="t-tab-card"><svg class="t-tab-ico" viewBox="0 0 64 48" aria-hidden="true"><rect x="4" y="10" width="38" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="3.5" opacity=".45"/><rect x="20" y="4" width="40" height="32" rx="5" fill="#241e33" stroke="currentColor" stroke-width="3.5"/><path d="M34 14l10 6-10 6z" fill="currentColor"/></svg>' +
+      '<button type="button" class="btn btn-gold" id="tab-here">Play here</button></div>';
+    document.body.appendChild(el);
+    el.querySelector("#tab-here").addEventListener("click", () => {
+      claimTab();
+      showRole();
+      render();
+      if (role === "host") hostAuto();
+    });
+  }
+  el.hidden = false;
 }
 
 /* Everyone joins as a player; the phone whose uid is hostId also gets the
@@ -1246,7 +1311,7 @@ function showRole() {
   const was = role;
   role = next;
   /* Ignore a refused claim that flickered this phone to host for a moment. */
-  if (was === "host" && role === "player" && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
+  if (was === "host" && role === "player" && !tabAway && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
     setError("Someone else took over hosting while your phone was away.");
   }
   if (was === "host" && role === "player") {
@@ -1308,6 +1373,15 @@ async function leaveRoom() {
   showGate("");
   if (!was) return;
   await markLeaving(was);
+  /* The host leaving an empty room with no TV ends it: nothing is left behind. */
+  const others = leaving && leaving.players ? Object.keys(leaving.players).filter((pid) => pid !== uid) : [];
+  if (wasHost && leaving && !leaving.tvId && !others.length) {
+    try {
+      await remove(ref(db, "secret/" + was));
+      await remove(ref(db, "rooms/" + was));
+      return;
+    } catch (e) {}
+  }
   try {
     if (wasHost) await handOff(was, uid, leaving, serverNow());
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
@@ -1370,6 +1444,13 @@ async function joinRoom(value, name, wantHost, was) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
+  /* A finished game whose host has gone (or a closed room) can't be rejoined. */
+  const endedHost = data.hostId && data.players ? data.players[data.hostId] : null;
+  if ((data.life && typeof data.life.closed === "number") ||
+      (data.trivia && data.trivia.stage === "over" && (!endedHost || endedHost.on === false))) {
+    setError("That game has ended. Ask for a new code.");
+    return false;
+  }
   if (data.game && data.game !== "trivia") {
     const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, typeof EMULATOR !== "undefined" && EMULATOR);
     if (hop) { location.replace(hop); return true; }
@@ -1410,6 +1491,7 @@ async function joinRoom(value, name, wantHost, was) {
   room = Object.assign({}, data, { hostId: hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name: name }));
   showCodeInUrl(value);
+  claimTab();
   showRole();
   document.title = name + " · " + value;
   setError(note);
@@ -1424,8 +1506,8 @@ async function onJoin(event) {
   const value = normalizeCode(els["join-code"].value);
   const name = cleanName(els["join-name"].value);
   els["join-code"].value = value;
-  if (value.length !== 4) { setError("Enter the 4-letter room code."); return; }
-  if (!name) { setError("Add a name."); return; }
+  if (value.length !== 4) { badField(els["join-code"]); return; }
+  if (!name) { badField(els["join-name"]); return; }
   setGateBusy(true);
   setText(els["join-submit"], "Joining…");
   try {
@@ -1465,6 +1547,7 @@ async function hostUpdate(patch) {
       const now = await get(ref(db, roomPath("trivia/step"))).then((snap) => snap.val()).catch(() => null);
       if (typeof now === "number" && now >= step) return false;
     }
+    flowRejected();
     setError(friendlyError(e));
     return false;
   }
@@ -1617,7 +1700,7 @@ function buildRounds(items) {
       mixed.push.apply(mixed, list);
       return;
     }
-    chunks.push({ title: (catInfo(key) || { name: "Wild Card" }).name, list: list });
+    chunks.push({ title: (catInfo(key) || { name: "General" }).name, list: list });
   });
   if (mixed.length) chunks.push({ title: "Mixed Bag", list: mixed });
   const out = [];
@@ -3152,12 +3235,30 @@ function paintPad(prefix, t, stage) {
   const inGame = !!me;
   const phoneQ = t.ask === "phone" && (stage === "question" || stage === "pcard") && inGame && (!t.who || t.who[uid] === true);
   const wagerQ = stage === "wager" && inGame;
-  pad.hidden = !(phoneQ || wagerQ);
+  /* Reveal recap: the four answers stay up, the right one lights, a miss is crossed. */
+  const recap = stage === "reveal" && t.ask === "phone" && inGame && !!t.choices && typeof t.ci === "number";
+  pad.hidden = !(phoneQ || wagerQ || recap);
   els[prefix + "-choices"].hidden = true;
+  els[prefix + "-choices"].classList.toggle("is-recap", recap);
   els[prefix + "-type"].hidden = true;
   els[prefix + "-wager"].hidden = true;
   const note = els[prefix + "-lock-note"];
   paintScrew(prefix, t, phoneQ && stage === "question" && !!t.open && !t.paused && !(t.locked || {})[uid] && !sending);
+  if (recap) {
+    const r = (t.results || {})[uid];
+    const mine = r && typeof r.p === "number" ? r.p : -1;
+    const list = els[prefix + "-choices"];
+    const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
+      ? '<button type="button" disabled class="t-choice k-c' + i + (i === t.ci ? " is-right" : "") + (i === mine && i !== t.ci ? " is-miss" : "") + (i === mine ? " is-mine" : "") + '"><span class="t-choice-letter">' + "\u25B2\u25C6\u25CF\u25A0"[i] + "</span>" + esc(t.choices[i]) + "</button>"
+      : "").join("");
+    if (list.getAttribute("data-html") !== html) {
+      list.innerHTML = html;
+      list.setAttribute("data-html", html);
+    }
+    list.hidden = false;
+    setText(note, "");
+    return;
+  }
   if (!phoneQ && !wagerQ) return;
   if (wagerQ) {
     const locked = !!(t.wlocked || {})[uid];
@@ -3390,8 +3491,9 @@ function mergeSeats() {
   patch["players/" + pid + "/score"] = typeof from.score === "number" ? from.score : 0;
   if (cleanName(from.name)) patch["players/" + pid + "/name"] = cleanName(from.name);
   if (typeof from.joined === "number") patch["players/" + pid + "/joined"] = from.joined;
-  if (typeof from.av === "number") patch["players/" + pid + "/av"] = from.av;
-  if (validIcon(from.icon)) patch["players/" + pid + "/icon"] = from.icon;
+  /* The phone that reclaimed the seat keeps the look it picked. */
+  if (typeof from.av === "number" && typeof players[pid].av !== "number") patch["players/" + pid + "/av"] = from.av;
+  if (validIcon(from.icon) && !validIcon(players[pid].icon)) patch["players/" + pid + "/icon"] = from.icon;
   if (typeof from.team === "string") patch["players/" + pid + "/team"] = from.team;
   const moveKey = (path, obj) => {
     if (obj && Object.prototype.hasOwnProperty.call(obj, old)) {
@@ -4240,6 +4342,11 @@ function renderPlayerPhone(t, stage) {
 function renderPlayer() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  /* The lobby's waiting-for-host avatar never carries into a game. */
+  if (stage !== "lobby") {
+    if (els["p-wait"]) els["p-wait"].hidden = true;
+    ["p-meta", "place", "gap"].forEach((id) => { if (els[id]) els[id].hidden = false; });
+  }
   els.player.classList.remove("is-pu");
   els["p-pu"].hidden = true;
   els["p-pad"].hidden = true;
@@ -4397,7 +4504,7 @@ function noteAch() {
       const w = wedgeWinner();
       won = !!w && w.pid === uid;
       pie = won;
-    } else if (mine && rows.length > 1 && rows[0].score > 0) {
+    } else if (mine && rows.length > 1 && rows[0].score > 0 && !isParty(t.mode)) {
       won = rows.some((row) => row.pid === uid && row.score === rows[0].score);
     }
     A.event("trivia", "done", { key: base, host: role === "host", won: won, pie: pie });
@@ -4516,6 +4623,7 @@ const FAKE_KEY = "gn-trivia-fake";
 const OPT_LETTERS = "ABCDEFGHIJKL";
 let partyBusy = false;
 let partySending = false;
+let reactGuard = 0;
 let partyNote = "";
 let myVote = "";
 const fibChecked = {};
@@ -4583,6 +4691,7 @@ async function rootUpdate(patch) {
       const now = await get(ref(db, T + "step")).then((snap) => snap.val()).catch(() => null);
       if (typeof now === "number" && now >= step) return false;
     }
+    flowRejected();
     setError(friendlyError(e));
     return false;
   }
@@ -5084,6 +5193,11 @@ function paintPartyPad(prefix, t, stage) {
   }
   const state = document.getElementById(prefix + "-party-state");
   if (state) {
+    /* Sent: your fake (or pick) sits in a chip under the mark while others finish. */
+    const fake = myFake();
+    const sentText = stage === "fwrite" && fake && fake.n === t.n && mark === "in" ? fake.t : "";
+    state.setAttribute("data-pts", mark === "ready" ? "+" + truthPts(t) : "");
+    state.setAttribute("data-sent", sentText);
     state.hidden = !mark;
     state.classList.toggle("is-pending", mark === "pending");
     state.classList.toggle("is-ready", mark === "ready");
@@ -5115,7 +5229,7 @@ function partyResultLine(t, stage) {
     const x = t.results[pid];
     return typeof x.p === "number" && ((t.fauth || {})[x.p] || {})[uid];
   }).length;
-  let place = r && r.hit ? "" : r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
+  let place = r && r.hit ? "You found it!" : r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
   let gap = "";
   if (r && typeof r.p === "number" && !r.ok) {
     const authors = Object.keys((t.fauth || {})[r.p] || {}).map((pid) => showName(room.players[pid] && room.players[pid].name));
@@ -5125,6 +5239,50 @@ function partyResultLine(t, stage) {
   if (r && r.pts) gap = (gap ? gap + " " : "") + "+" + r.pts + " points.";
   if (!gap) gap = "";
   return { place: place, gap: gap };
+}
+
+/* Fib reveal on the phones: each answer with who wrote it and who picked it. */
+function fibBreakdownHtml(t) {
+  const opts = optsList(t);
+  const res = t.results || {};
+  const fauth = t.fauth || {};
+  const players = (room && room.players) || {};
+  const chip = (pid, cls) => {
+    const p = players[pid] || {};
+    const row = { pid: pid, av: typeof p.av === "number" ? p.av : -1 };
+    const ico = validIcon(p.icon) ? p.icon : showName(p.name).charAt(0).toUpperCase();
+    return '<span class="t-fb-chip' + (cls || "") + (pid === uid ? " is-me" : "") + '" style="background:' + avColor(row) + '" title="' + esc(showName(p.name)) + '">' + esc(ico) + "</span>";
+  };
+  const rows = opts.map((o) => {
+    const truth = o.i === t.ri;
+    const voters = Object.keys(res).filter((pid) => res[pid] && res[pid].p === o.i && !res[pid].hit);
+    if (truth) Object.keys(res).forEach((pid) => { if (res[pid] && res[pid].hit && voters.indexOf(pid) === -1) voters.push(pid); });
+    const authors = Object.keys(fauth[o.i] || {});
+    return { o: o, truth: truth, voters: voters, authors: authors };
+  }).filter((x) => x.truth || x.voters.length || x.authors.length);
+  rows.sort((a, b) => (b.truth ? 1 : 0) - (a.truth ? 1 : 0) || b.voters.length - a.voters.length);
+  return rows.map((x) => '<div class="t-fb-row' + (x.truth ? " is-truth" : "") + '">' +
+    '<span class="t-fb-letter">' + (x.truth ? "\u2713" : OPT_LETTERS[x.o.i]) + "</span>" +
+    '<span class="t-fb-text">' + esc(x.o.t) + (x.authors.length ? '<span class="t-fb-by">' + x.authors.map((pid) => chip(pid, " is-by")).join("") + "</span>" : "") + "</span>" +
+    '<span class="t-fb-votes">' + x.voters.map((pid) => chip(pid)).join("") + "</span></div>").join("");
+}
+function paintFibBreakdown(prefix, t, stage) {
+  const anchor = els[prefix + "-answer"];
+  let box = document.getElementById(prefix + "-fbreak");
+  if (!box && anchor) {
+    box = document.createElement("div");
+    box.id = prefix + "-fbreak";
+    box.className = "t-fbreak";
+    anchor.parentNode.insertBefore(box, anchor.nextSibling);
+  }
+  if (!box) return;
+  const show = t.mode === "fib" || t.bluff ? stage === "freveal" && typeof t.ri === "number" : false;
+  box.hidden = !show;
+  const html = show ? fibBreakdownHtml(t) : "";
+  if (box.getAttribute("data-html") !== html) {
+    box.innerHTML = html;
+    box.setAttribute("data-html", html);
+  }
 }
 
 function renderPlayerParty(t, stage) {
@@ -5159,6 +5317,7 @@ function renderPlayerParty(t, stage) {
   setText(els.place, place);
   setText(els.gap, gap);
   paintPartyPad("p", t, stage);
+  paintFibBreakdown("p", t, stage);
   els.board.innerHTML = scoresHtml(playerRows(true), false);
 }
 
@@ -5203,6 +5362,7 @@ function renderHostParty(t, stage) {
   setText(els.skip, "Skip");
   els.skip.setAttribute("aria-label", "Skip prompt");
   paintPartyPad("h", t, stage);
+  paintFibBreakdown("h", t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
   primaryButtons(false);
   paintFolds(t, stage);
@@ -5372,7 +5532,7 @@ function buildMixDeck(pool, count, tally) {
     if (k < minis.length) {
       const r = rounds.length;
       mini += 1;
-      rounds.push((catInfo(minis[k].cat) || { name: "Wild Card" }).name + " round");
+      rounds.push((catInfo(minis[k].cat) || { name: "General" }).name + " round");
       kinds.push("mini");
       rcats.push(minis[k].cat);
       cards.push(true);
@@ -5850,7 +6010,11 @@ function bind() {
     });
   });
 
-  els.end.addEventListener("click", () => { els["end-confirm"].hidden = false; });
+  els.end.addEventListener("click", () => {
+    els["end-confirm"].hidden = false;
+    /* The confirm can open below the fold on a phone: bring it up. */
+    requestAnimationFrame(() => { try { els["end-confirm"].scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} });
+  });
   els["end-no"].addEventListener("click", () => { els["end-confirm"].hidden = true; });
   els["end-yes"].addEventListener("click", () => { endGame(); });
   els["h-scores"].addEventListener("click", (event) => {
@@ -5878,9 +6042,14 @@ function bind() {
     bar.innerHTML = reactionsHtml();
     bar.addEventListener("click", (event) => {
       const btn = event.target.closest("[data-react]");
+      /* A fast second tap on an answer must not land on a reaction that slid up. */
+      if (btn && Date.now() < reactGuard) return;
       if (btn) sendReaction(btn.getAttribute("data-react"));
     });
   });
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target.closest && event.target.closest("[data-choice], [data-opt], [data-vote], .t-type button, .t-wager button")) reactGuard = Date.now() + 1200;
+  }, true);
   els["join-av"].innerHTML = avatarPickerHtml();
   els["join-av"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-av]");
