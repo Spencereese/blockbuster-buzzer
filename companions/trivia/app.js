@@ -388,9 +388,9 @@ let customBackupChain = Promise.resolve();
    (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
 function pushCustomBackup() {
   clearTimeout(customBackupTimer);
-  setCloudTick("saving");
+  paintCloud();
   customBackupTimer = setTimeout(function () {
-    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { setCloudTick("saved"); }).catch(function () {});
+    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { paintCloud(); }).catch(function () {});
   }, 300);
 }
 async function pushCustomExact() {
@@ -403,7 +403,7 @@ async function pushCustomExact() {
 }
 
 function syncCustomBackup() {
-  setCloudTick("saving");
+  paintCloud();
   const run = customBackupChain.then(async function () {
     const user = auth.currentUser;
     const gid = guestId();
@@ -512,8 +512,8 @@ function refreshSets() {
   if (key === setsUser) return;
   setsUser = key;
   Sets.initSets();
-  if (Sets.canShare()) setCloudTick("saving");
-  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") setCloudTick("saved"); if (role === "host") renderSetupControls(); });
+  if (Sets.canShare()) paintCloud();
+  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") paintCloud(); if (role === "host") renderSetupControls(); });
   if (code) Sets.publishToRoom(code);
 }
 function lobbyPackTitle() {
