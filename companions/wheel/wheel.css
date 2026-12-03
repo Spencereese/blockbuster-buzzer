@@ -84,7 +84,19 @@
 .wl-danger { color: var(--danger-hi, #ff8a7a) !important; }
 .wl .bb-actions .btn { flex: 1; }
 .wl-act { background: var(--surface, #24163d); color: var(--ink, #f7f2ea); border: 2px solid var(--line, rgba(245, 197, 24, 0.55)); }
-body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 0.04em; }
+body[data-companion="wheel"] .game-bar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+body[data-companion="wheel"] .game-bar-title {
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+html[data-motif="stage"] body[data-companion="wheel"] .game-bar-title::before,
+html[data-motif="stage"] body[data-companion="wheel"] .game-bar-title::after {
+  content: none;
+}
+
 
 .wl-phone-wheel {
   position: relative; width: min(92vw, 420px); margin: 8px auto 12px;
@@ -214,4 +226,211 @@ body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 
 @media (max-height: 560px) {
   .wl-phone-wheel { width: min(50vw, 180px, 28vh); }
   .wl-board { padding: 4px 3px; }
+}
+
+
+/* Full-screen spin moment: wheel ~90% of the phone width, pointer at 12 o'clock. */
+html.wl-dragging,
+html.wl-dragging body,
+html.wl-spin-moment,
+html.wl-spin-moment body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.wl-dragging { touch-action: none; }
+
+body.wl-spin-moment #code-label,
+body.wl-spin-moment #room-code,
+body.wl-spin-moment #hint,
+body.wl-spin-moment #qh-slot,
+body.wl-spin-moment #connect,
+body.wl-spin-moment .room-code,
+body.wl-spin-moment .room-hint,
+body.wl-spin-moment .kicker {
+  display: none !important;
+}
+body.wl-spin-moment #play {
+  overflow: hidden;
+  max-height: none;
+  padding-bottom: 0;
+  overscroll-behavior: none;
+}
+body.wl-spin-moment .wl-acts {
+  position: static;
+  background: none;
+  margin: 0;
+  padding: 0;
+}
+body.wl-spin-moment .game-lights,
+body.wl-spin-moment .lights,
+body.wl-spin-moment #remote,
+body.wl-spin-moment .wl-remote,
+body.wl-spin-moment .wl-remote-label,
+body.wl-spin-moment .wl-tools {
+  display: none !important;
+}
+
+.wl-spin-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 12px 8px;
+  min-height: 0;
+}
+.wl-spin-wheel {
+  --d: min(90vw, 58vh, 400px);
+  position: relative;
+  width: var(--d);
+  height: calc(var(--d) + 28px);
+  flex: 0 0 auto;
+  margin: 0 auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+.wl-spin-wheel .wl-wheel-disc {
+  position: absolute;
+  left: 0;
+  top: 28px;
+  width: var(--d);
+  height: var(--d);
+  will-change: transform;
+  pointer-events: none;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 50%;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.wl-spin-wheel .wl-tick {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  margin-left: -18px;
+  border-left: 18px solid transparent;
+  border-right: 18px solid transparent;
+  border-top: 36px solid #fff;
+  filter: drop-shadow(0 2px 0 #17141f) drop-shadow(0 0 8px rgba(0, 0, 0, 0.65));
+  pointer-events: none;
+  transform-origin: 50% 0;
+}
+.wl-spin-wheel .wl-tick.is-tick {
+  animation: wl-peg 90ms ease-out;
+  -webkit-animation: wl-peg 90ms ease-out;
+}
+@-webkit-keyframes wl-peg { 0% { -webkit-transform: scaleY(0.72); } 100% { -webkit-transform: scaleY(1); } }
+@keyframes wl-peg { 0% { transform: scaleY(0.72); } 100% { transform: scaleY(1); } }
+
+.wl-spin-wheel .wl-hub,
+.wl-spin-wheel button.wl-hub {
+  position: absolute;
+  left: 50%;
+  top: calc(28px + var(--d) * 0.5);
+  z-index: 5;
+  width: 28%;
+  height: 28%;
+  margin: -14% 0 0 -14%;
+  padding: 0;
+  border-radius: 50%;
+  background: #17141f;
+  border: 4px solid #f5c518;
+  color: #f5c518;
+  font-weight: 900;
+  font-size: clamp(15px, 4.6vw, 22px);
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  box-shadow: 0 0 0 3px #17141f, 0 4px 16px rgba(0, 0, 0, 0.4);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wl-spin-wheel button.wl-hub:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.wl-spin-wheel button.wl-hub:active {
+  transform: scale(0.96);
+}
+
+.wl-pop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  margin-top: 18px;
+  transform: translate(-50%, -50%) scale(0.6);
+  opacity: 0;
+  pointer-events: none;
+  color: #f5c518;
+  font-weight: 900;
+  font-size: 36px;
+  text-shadow: 0 2px 0 #17141f, 0 0 16px rgba(0, 0, 0, 0.6);
+  transition: opacity 160ms ease, transform 220ms cubic-bezier(0.2, 1.2, 0.3, 1);
+  -webkit-transition: opacity 160ms ease, -webkit-transform 220ms cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+.wl-pop.is-on,
+.wl-spin-wheel.is-landed .wl-pop.is-on {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.wl-spin-wheel.is-landed .wl-tick {
+  border-top-color: #f5c518;
+  transform: scale(1.15);
+}
+.wl-spin-wheel.is-landed .wl-wheel-disc {
+  filter: brightness(1.08);
+}
+.wl-spin-wheel.is-drag .wl-wheel-disc { transition: none !important; }
+
+.wl-spin-under {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  flex: 0 0 auto;
+}
+.wl-spin-under .wl-ring {
+  width: 40px;
+  height: 40px;
+}
+.wl-acts-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: 100%;
+}
+.wl-acts-row .btn {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 48px;
+  font-size: 15px;
+  margin: 0;
+  white-space: nowrap;
+}
+.wl-acts-row .btn small { font-size: 12px; font-weight: 700; }
+
+@media (max-height: 740px) {
+  .wl-spin-wheel { --d: min(88vw, 52vh, 360px); }
+  .wl-acts-row .btn { min-height: 44px; font-size: 15px; }
+}
+@media (max-height: 640px) {
+  .wl-spin-wheel { --d: min(86vw, 48vh, 320px); height: calc(var(--d) + 22px); }
+  .wl-spin-wheel .wl-wheel-disc { top: 22px; }
+  .wl-spin-wheel .wl-hub,
+  .wl-spin-wheel button.wl-hub { top: calc(22px + var(--d) * 0.5); font-size: 14px; }
+  .wl-acts-row .btn { min-height: 42px; }
 }

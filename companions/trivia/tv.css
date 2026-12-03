@@ -1109,3 +1109,18 @@ body.tv {
   -webkit-transition: -webkit-transform 0.25s linear; transition: transform 0.25s linear;
 }
 .tv-pu-bar.is-urgent .tv-pu-bar-fill { background: #ff6b6b; }
+
+/* Kahoot-style colours on the TV choices, and the end-screen buttons */
+.tv-choice.k-c0 { background: #e21b3c; border-color: #ff7a90; color: #fff; }
+.tv-choice.k-c1 { background: #1368ce; border-color: #6aa8f5; color: #fff; }
+.tv-choice.k-c2 { background: #e0a400; border-color: #ffd866; color: #1b1222; }
+.tv-choice.k-c3 { background: #26890c; border-color: #7bd45b; color: #fff; }
+.tv-choice.k-c0 .tv-choice-letter, .tv-choice.k-c1 .tv-choice-letter, .tv-choice.k-c2 .tv-choice-letter, .tv-choice.k-c3 .tv-choice-letter { background: rgba(0, 0, 0, 0.28); color: inherit; }
+.tv-choice[class*="k-c"].is-right { background: #1f9d55; border-color: #69db7c; color: #fff; }
+.tv-endrow { margin-top: 1.4rem; }
+.tv-endrow .tv-btn { min-width: 9rem; margin: 0 0.6rem; }
+.tv-end-ico { font-size: 3rem; line-height: 1; }
+.is-noinput .tv-endrow { display: none; }
+.is-noinput .tv-noinput-note { font-size: 3rem; letter-spacing: 0.6rem; }
+.tv-mute[aria-pressed="true"] .tv-snd-on, .tv-mute[aria-pressed="false"] .tv-snd-off { display: none; }
+.tv-mute { font-size: 1.6rem; }

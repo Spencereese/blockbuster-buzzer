@@ -28,7 +28,7 @@
     "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
-    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
+    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again", "tv-over-menu", "tv-over-new",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
     "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5", "tv-words", "tv-pursuit", "tv-over-note"
@@ -593,6 +593,7 @@
     el.setAttribute("data-html", html);
   }
 
+  var CHOICE_SHAPES = "\u25B2\u25C6\u25CF\u25A0";
   function choicesHtml(trivia, stage, players) {
     var list = trivia.choices || {};
     var reveal = stage === "reveal" && typeof trivia.ci === "number";
@@ -601,7 +602,7 @@
     for (var i = 0; i < 4; i++) {
       var text = list[i] || list[String(i)];
       if (typeof text !== "string") continue;
-      var cls = "tv-choice";
+      var cls = "tv-choice k-c" + i;
       var who = "";
       if (reveal) {
         cls += i === trivia.ci ? " is-right" : " is-wrong";
@@ -610,7 +611,7 @@
           if (r && r.p === i) who += avatarHtml(players[j], "tv-av-pick");
         }
       }
-      html += '<li class="' + cls + '"><span class="tv-choice-letter">' + CHOICE_LETTERS[i] + '</span><span class="tv-choice-text">' + esc(text) + "</span>" +
+      html += '<li class="' + cls + '"><span class="tv-choice-letter">' + CHOICE_SHAPES.charAt(i) + '</span><span class="tv-choice-text">' + esc(text) + "</span>" +
         (who ? '<span class="tv-choice-who is-badge">' + who + "</span>" : "") + "</li>";
     }
     return html;
@@ -1678,6 +1679,11 @@
 
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
+  /* End screen: New game goes back to the Trivia page with the same room; Menu closes the room. */
+  els["tv-over-menu"].addEventListener("click", function () { leaveRoom("quit"); });
+  els["tv-over-new"].addEventListener("click", function () {
+    if (roomRef) roomRef.child("trivia/lobby").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {});
+  });
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
@@ -1794,7 +1800,7 @@
   }
 
   function boot() {
-    if (window.GnSound) window.GnSound.music(true);
+    if (window.GnSound) { window.GnSound.lofi("companions/trivia/lofi.mp3"); window.GnSound.music(true); }
 
     if (!window.firebase) {
       message("Couldn't load. Check the TV's internet, then reload.");

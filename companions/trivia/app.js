@@ -97,6 +97,8 @@
      results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
 import { db, auth, ensureUser, onUser, displayName, iconField, validIcon, guestId } from "../../auth.js";
 import * as Sets from "./sets.js";
+import { TEMPLATES, THEMES } from "./kit.js";
+import * as Mc from "./mc.js";
 import {
   normalizeList,
   syncCustom,
@@ -141,12 +143,11 @@ const els = {};
 [
   "connect", "error", "gate", "host", "player", "join-host", "tv-tip", "h-buzz", "h-me", "claim-host", "join-form", "join-code", "join-name",
   "join-submit", "room-code", "tv-hint", "setup", "final", "final-winner", "lobby-players", "packs",
-  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "set-new", "set-view", "set-meta", "set-name", "set-emoji", "set-saved", "set-vis", "set-nudge", "set-back", "set-del", "custom-form", "custom-mode", "custom-q", "custom-a",
-  "custom-save", "custom-cancel", "custom-list", "custom-done", "play", "q-meta", "h-question", "h-answer",
+  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "custom-row", "tpl-view", "tpl-list", "tpl-back", "set-colors", "set-cloud", "set-play", "qrows", "q-add", "end-actions", "end-again", "end-new", "end-menu", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "set-mc", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
   "p-meta", "p-wait", "p-wait-av", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
-  "mode", "custom-cat", "h-cats", "p-cats",
+  "mode", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
   "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
   "p-pad", "p-choices", "p-type", "p-type-input", "p-lock-note", "p-wager", "p-wager-range", "p-wager-num", "p-wager-max",
@@ -224,6 +225,7 @@ let lockKey = "";
 let sending = false;
 let pickKey = "";
 let startKey = 0;
+let lobbyKey = 0;
 let seenKey = "";
 let avPref = (() => {
   const saved = Number(localStorage.getItem(AV_KEY));
@@ -335,6 +337,25 @@ function builtInPacks() { return Array.isArray(window.TRIVIA_PACKS) ? window.TRI
 function packItem(row) {
   return { q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null, d: tierOf(row[4]) };
 }
+function fromSetItem(i) {
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const w = Mc.cleanWrong(i.wrong, i.a);
+  if (w) out.wrong = w;
+  if (i.t) out.t = i.t;
+  return out;
+}
+function choicePool() { return Mc.packPool(window.TRIVIA_PACKS || []); }
+function readFormWrongs(answer) {
+  if (!els["custom-w0"] || !els["custom-w1"] || !els["custom-w2"]) return null;
+  return Mc.cleanWrong([els["custom-w0"].value, els["custom-w1"].value, els["custom-w2"].value], answer);
+}
+function writeFormWrongs(wrong) {
+  if (!els["custom-w0"] || !els["custom-w1"] || !els["custom-w2"]) return;
+  const w = wrong || ["", "", ""];
+  els["custom-w0"].value = w[0] || "";
+  els["custom-w1"].value = w[1] || "";
+  els["custom-w2"].value = w[2] || "";
+}
 /* Classic Six rows: [q, a, slot, d, [other accepted answers]]. */
 function sixItem(row) {
   return { q: cleanText(row[0], 300), a: cleanText(row[1], 200), cat: row[2], d: tierOf(row[3]), al: Array.isArray(row[4]) ? row[4].slice(0, 6) : null };
@@ -345,37 +366,20 @@ function readCustomStorage() {
   return Array.isArray(list) ? list : [];
 }
 
-let cloudTick = "";
-function ensureCustomSavedTick() {
-  const done = els && els["custom-done"];
-  if (!done) return null;
-  let tick = document.getElementById("custom-saved");
-  if (!tick) {
-    tick = document.createElement("span");
-    tick.id = "custom-saved";
-    tick.className = "fine t-custom-saved t-set-saved";
-    tick.setAttribute("aria-live", "polite");
-    done.insertAdjacentElement("afterend", tick);
+function paintCustomSaved() { paintCloud(); }
+/* Where this phone's sets stand: icon only (phone, spinning ring, cloud with a tick, or a warning). */
+function paintCloud() {
+  const box = els && els["set-cloud"];
+  if (!box) return;
+  const state = Sets.cloudState();
+  if (!box.firstChild) {
+    box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="k-c-local" x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<circle class="k-c-pending" cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="14 36" stroke-linecap="round"/>' +
+      '<path class="k-c-synced" d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.4 4.3 4.3 0 0 1 17 18zM9.5 13.5l2 2 3.5-3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path class="k-c-error" d="M12 4 2.5 20h19zM12 10v4.5M12 17.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
-  return tick;
-}
-function setCloudTick(state) {
-  if (state === "saving") cloudTick = "Saving";
-  else if (state === "saved") cloudTick = "Saved";
-  ensureCustomSavedTick();
-  document.querySelectorAll("#custom-saved, #set-saved, .t-set-saved").forEach((tick) => {
-    if (!cloudTick) { tick.hidden = true; tick.textContent = ""; return; }
-    tick.hidden = false;
-    tick.textContent = cloudTick;
-  });
-  if (els && els.setup && !els.setup.hidden && typeof renderSetupControls === "function") {
-    try { renderSetupControls(); } catch (e) {}
-  }
-}
-function paintCustomSaved(on) {
-  if (on) setCloudTick("saved");
-  else ensureCustomSavedTick();
-  setCloudTick(cloudTick === "Saved" || on ? "saved" : (cloudTick === "Saving" ? "saving" : ""));
+  box.className = "k-cloud is-" + state;
+  box.setAttribute("aria-label", state);
 }
 
 let customBackupTimer = 0;
@@ -384,9 +388,9 @@ let customBackupChain = Promise.resolve();
    (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
 function pushCustomBackup() {
   clearTimeout(customBackupTimer);
-  setCloudTick("saving");
+  paintCloud();
   customBackupTimer = setTimeout(function () {
-    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { setCloudTick("saved"); }).catch(function () {});
+    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { paintCloud(); }).catch(function () {});
   }, 300);
 }
 async function pushCustomExact() {
@@ -399,7 +403,7 @@ async function pushCustomExact() {
 }
 
 function syncCustomBackup() {
-  setCloudTick("saving");
+  paintCloud();
   const run = customBackupChain.then(async function () {
     const user = auth.currentUser;
     const gid = guestId();
@@ -432,6 +436,13 @@ function syncCustomBackup() {
   customBackupChain = run.then(function () {}, function () {});
   return run;
 }
+function setItem(i) {
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const w = Mc.cleanWrong(i.wrong, i.a);
+  if (w) out.wrong = w;
+  if (i.t) out.t = i.t;
+  return out;
+}
 function allPacks() {
   const builtIn = builtInPacks();
   const mixItems = [];
@@ -447,7 +458,7 @@ function allPacks() {
   if (six.length) list.push({ id: SIX_ID, title: "Classic Six (type it)", items: six.map(sixItem), shuffle: true, six: true });
   Sets.listSets().forEach((set) => {
     if (!set.items.length) return;
-    list.push({ id: "set:" + set.id, title: cleanText(set.name, 24), icon: cleanText(set.emoji, 8), items: set.items.map((i) => ({ q: i.q, a: i.a, cat: i.cat, d: 1 })), shuffle: true, mine: true, setId: set.id, shared: set.shared });
+    list.push({ id: "set:" + set.id, title: cleanText(set.name, 24), icon: cleanText(set.emoji, 8), items: set.items.map(setItem), shuffle: true, mine: true, setId: set.id, shared: set.shared });
   });
   const me = Sets.myUid() || uid;
   Object.keys(roomSetIdx).forEach((owner) => {
@@ -456,7 +467,7 @@ function allPacks() {
       const meta = roomSetIdx[owner][sid];
       if (!meta || typeof meta.name !== "string") return;
       const items = sharedCache[owner + "/" + sid];
-      list.push({ id: "rs:" + owner + ":" + sid, title: cleanText(meta.name, 24), icon: cleanText(meta.emoji, 8), items: Array.isArray(items) ? items.map((i) => ({ q: i.q, a: i.a, cat: i.cat, d: 1 })) : [], count: Number(meta.n) || 0, shuffle: true, mine: true, theirs: true, owner: owner, sid: sid, shared: true });
+      list.push({ id: "rs:" + owner + ":" + sid, title: cleanText(meta.name, 24), icon: cleanText(meta.emoji, 8), items: Array.isArray(items) ? items.map(setItem) : [], count: Number(meta.n) || 0, shuffle: true, mine: true, theirs: true, owner: owner, sid: sid, shared: true });
     });
   });
   return list;
@@ -501,8 +512,8 @@ function refreshSets() {
   if (key === setsUser) return;
   setsUser = key;
   Sets.initSets();
-  if (Sets.canShare()) setCloudTick("saving");
-  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") setCloudTick("saved"); if (role === "host") renderSetupControls(); });
+  if (Sets.canShare()) paintCloud();
+  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") paintCloud(); if (role === "host") renderSetupControls(); });
   if (code) Sets.publishToRoom(code);
 }
 function lobbyPackTitle() {
@@ -770,7 +781,10 @@ function answersDone(t) {
   if (t.mode === "pursuit") return rows.some((row) => locked[row.pid]);
   return rows.length > 0 && rows.every((row) => locked[row.pid] || (typeof sdl[row.pid] === "number" && serverNow() > sdl[row.pid] + 250));
 }
-function answerMs(item) { return Array.isArray(item && item.wrong) && item.wrong.length === 3 ? MC_MS : TYPED_MS; }
+function answerMs(item) {
+  if (item && (item.t === 10 || item.t === 20 || item.t === 30)) return item.t * 1000;
+  return Array.isArray(item && item.wrong) && item.wrong.length === 3 ? MC_MS : TYPED_MS;
+}
 function runTimer(ms) { return { status: "run", endsAt: Math.round(serverNow() + ms), remainMs: ms, len: ms }; }
 function dueIn(ms) { return Math.round(serverNow() + ms); }
 function answerMatches(typed, item) {
@@ -3181,7 +3195,7 @@ function paintPad(prefix, t, stage) {
   if (t.choices) {
     const list = els[prefix + "-choices"];
     const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
-      ? '<button type="button" class="t-choice" data-choice="' + i + '"><span class="t-choice-letter">' + "ABCD"[i] + "</span>" + esc(t.choices[i]) + "</button>"
+      ? '<button type="button" class="t-choice k-c' + i + '" data-choice="' + i + '"><span class="t-choice-letter">' + "\u25B2\u25C6\u25CF\u25A0"[i] + "</span>" + esc(t.choices[i]) + "</button>"
       : "").join("");
     if (list.getAttribute("data-html") !== html) {
       list.innerHTML = html;
@@ -3413,6 +3427,10 @@ function hostAuto() {
   const t = trivia();
   const stage = t.stage || "lobby";
   if (mergeSeats()) return;
+  if (stage === "over" && typeof t.lobby === "number" && t.lobby !== lobbyKey) {
+    lobbyKey = t.lobby;
+    if (Math.abs(serverNow() - t.lobby) < 10000) { backToLobby(); return; }
+  }
   if ((stage === "lobby" || stage === "over") && typeof t.start === "number" && t.start !== startKey) {
     startKey = t.start;
     startGame();
@@ -3561,8 +3579,22 @@ function scoresHtml(rows, withControls) {
 }
 
 const MODE_NAMES = { answer: "Quiz", wheel: "Wheel", pursuit: "Pursuit", vote: "Most likely", fib: "Fib Hunt" };
+function allFibPacks() {
+  const fibs = Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : [];
+  const built = [{
+    id: "fibs",
+    title: "Fib Hunt",
+    items: fibs.map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })),
+    shuffle: true,
+    count: fibs.length
+  }];
+  return built.concat(allPacks().filter((pack) => pack.mine || /^set:/.test(pack.id)));
+}
+
 function renderSetupControls() {
-  const packs = allPacks();
+
+  const fib = modePref === "fib" && !classicPref;
+  const packs = fib ? allFibPacks() : allPacks();
   if (!packs.some((pack) => pack.id === packId)) packId = packs[0].id;
   const pick = (box, attr, value) => box.querySelectorAll("button").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.getAttribute(attr) === String(value)));
@@ -3570,22 +3602,31 @@ function renderSetupControls() {
   const party = isParty(modePref) && !classicPref;
   const pursuit = modePref === "pursuit" && !classicPref;
   const quiz = quizPref();
-  /* Main page: the game, then (for Quiz) its categories, with "+" for My sets. */
+  /* Main page: Custom (your sets), then categories, then the game row. */
+  const fibOn = modePref === "fib" && !classicPref;
+  els["custom-row"].hidden = !(quiz || fibOn);
   els.packs.hidden = !quiz;
+  const mineHtml = packs.filter((pack) => pack.mine).map((pack) => {
+    const on = pack.id === packId;
+    const count = pack.count != null ? pack.count : pack.items.length;
+    const set = pack.setId ? Sets.getSet(pack.setId) : null;
+    const hex = THEMES[set && set.color] || THEMES.sun;
+    const mc = pack.items.length && pack.items.every((i) => Array.isArray(i.wrong));
+    return '<button type="button" role="radio" class="k-card" style="--k:' + hex + '" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '" aria-label="' + esc(cleanText(pack.title, 24)) + '">' +
+      '<span class="k-emoji">' + esc(pack.icon || "\uD83C\uDFAF") + '</span><span class="k-count">' + count + '</span>' + (mc ? '<span class="k-mc" aria-hidden="true"></span>' : "") +
+      '<span class="k-badge" aria-hidden="true">' + (pack.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + "</span></button>";
+  }).join("") + '<button type="button" class="k-card k-plus" data-sets="1" aria-label="Custom"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>';
+  if (els["custom-row"].getAttribute("data-html") !== mineHtml) {
+    els["custom-row"].innerHTML = mineHtml;
+    els["custom-row"].setAttribute("data-html", mineHtml);
+  }
   if (quiz) {
-    const html = packs.map((pack) => {
+    const html = packs.filter((pack) => !pack.mine).map((pack) => {
       const on = pack.id === packId;
       const count = pack.count != null ? pack.count : pack.items.length;
-      const badge = pack.mine ? '<span class="t-pack-badge" aria-label="' + (pack.shared ? "Shared" : "Private") + '">' + (pack.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + "</span>" : "";
-      const sid = pack.mine && pack.id.indexOf("set:") === 0 ? pack.id.slice(4) : "";
-      const tick = pack.mine && on && cloudTick ? '<span class="t-set-saved">' + esc(cloudTick) + "</span>" : "";
-      const tile = '<button type="button" role="radio" class="t-pack' + (pack.mine ? " is-set" : "") + '" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
-        '<span class="t-pack-title">' + (pack.icon ? esc(pack.icon) + " " : "") + esc(pack.title) + tick + '</span><span class="t-pack-count">' + badge + count + "</span></button>";
-      if (pack.mine && on && sid) {
-        return '<div class="t-pack-cell is-on">' + tile + '<button type="button" class="t-pack-plus" data-edit-set="' + esc(sid) + '">+ Add</button></div>';
-      }
-      return tile;
-    }).join("") + '<button type="button" class="t-pack t-pack-add" data-sets="1" aria-label="My sets"><span class="t-pack-title">+ My sets</span></button>';
+      return '<button type="button" role="radio" class="t-pack" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
+        '<span class="t-pack-title">' + (pack.icon ? esc(pack.icon) + " " : "") + esc(pack.title) + '</span><span class="t-pack-count">' + count + "</span></button>";
+    }).join("");
     if (els.packs.getAttribute("data-html") !== html) {
       els.packs.innerHTML = html;
       els.packs.setAttribute("data-html", html);
@@ -3619,62 +3660,136 @@ function openSettings(on) {
   else els["settings-open"].focus();
 }
 
-/* My sets: a list of sets, and one set open for editing. */
+/* Custom: your sets as cards, a template picker, and one set open in the builder. */
+let tplOpen = false;
+let drafts = [];
+let draftTimer = 0;
+const SHAPES = "\u25B2\u25C6\u25CF\u25A0";
 function renderSets() {
   const sets = Sets.listSets();
   if (editSetId && !sets.some((s) => s.id === editSetId)) editSetId = "";
-  els["sets-home"].hidden = !!editSetId;
+  els["sets-home"].hidden = !!editSetId || tplOpen;
+  els["tpl-view"].hidden = !tplOpen || !!editSetId;
   els["set-view"].hidden = !editSetId;
-  if (!editSetId) {
+  paintCloud();
+  if (!editSetId && !tplOpen) {
     els["sets-list"].innerHTML = sets.map((s) =>
-      '<li class="score t-custom-item"><span class="t-custom-copy"><span class="t-custom-q">' + esc(setTitle(s)) + '</span><span class="t-custom-a">' +
-      s.items.length + " \u00b7 " + (s.shared ? "\uD83D\uDC65 Shared" : "\uD83D\uDD12 Private") + '</span></span>' +
-      '<button type="button" class="text-btn" data-open="' + esc(s.id) + '">Open</button></li>').join("");
-    els["set-new"].hidden = sets.length >= Sets.MAX_SETS;
+      '<button type="button" class="k-card k-big" style="--k:' + (THEMES[s.color] || THEMES.sun) + '" data-open="' + esc(s.id) + '" aria-label="' + esc(cleanText(s.name, 24)) + '">' +
+      '<span class="k-emoji">' + esc(s.emoji || "\uD83C\uDFAF") + '</span><span class="k-name">' + esc(cleanText(s.name, 24)) + '</span>' +
+      '<span class="k-count">' + s.items.length + '</span><span class="k-badge" aria-hidden="true">' + (s.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + '</span></button>').join("") +
+      (sets.length < Sets.MAX_SETS ? '<button type="button" class="k-card k-big k-plus" data-new="1" aria-label="New set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>' : "");
+    return;
+  }
+  if (!editSetId) {
+    els["tpl-list"].innerHTML = TEMPLATES.map((t) =>
+      '<button type="button" class="k-card k-big k-tplcard" style="--k:' + THEMES[t.color] + '" data-tpl="' + t.id + '" aria-label="' + esc(t.name) + '">' +
+      '<span class="k-emoji">' + t.emoji + '</span><span class="k-name">' + esc(t.name) + '</span>' +
+      (t.items.length ? '<span class="k-count">' + t.items.length + '</span>' : "") + "</button>").join("");
     return;
   }
   const cur = sets.find((s) => s.id === editSetId);
   const can = Sets.canShare();
+  els["set-view"].style.setProperty("--k", THEMES[cur.color] || THEMES.sun);
+  els["set-colors"].innerHTML = Sets.COLORS.map((c) =>
+    '<button type="button" role="radio" class="k-dot" style="--k:' + THEMES[c] + '" data-color="' + c + '" aria-checked="' + ((cur.color || "sun") === c) + '" aria-label="' + c + '"></button>').join("");
   els["set-vis"].querySelectorAll("button").forEach((btn) => {
     const shared = btn.getAttribute("data-vis") === "shared";
     btn.setAttribute("aria-checked", String(shared === (cur.shared && can)));
   });
-  if (els["set-saved"]) {
-    els["set-saved"].hidden = !cloudTick;
-    els["set-saved"].textContent = cloudTick || "";
-  }
   els["set-nudge"].hidden = can;
   els["set-del"].hidden = cur.id === Sets.DEFAULT_ID;
-  setText(els["set-del"], "Delete set");
-  renderCustom();
 }
 function openSet(id) {
   const cur = Sets.getSet(id);
   if (!cur) return;
   editSetId = id;
-  editIndex = -1;
+  tplOpen = false;
   els["set-name"].value = cur.name;
   els["set-emoji"].value = cur.emoji;
-  els["custom-form"].reset();
+  drafts = cur.items.map((i) => ({ q: i.q, c: [i.a].concat(i.wrong || []).concat(["", "", ""]).slice(0, 4), k: 0, t: i.t || 0, cat: i.cat }));
+  if (!drafts.length) drafts.push(blankDraft());
+  renderRows();
   renderSets();
+  els["set-view"].scrollIntoView && window.scrollTo(0, 0);
 }
-function renderCustom() {
-  const cur = Sets.getSet(editSetId);
-  const list = cur ? cur.items : [];
-  els["custom-list"].innerHTML = list.length ? list.map((item, i) =>
-    '<li class="score t-custom-item"><span class="t-custom-copy"><span class="t-custom-q">' + esc(item.q) +
-    '</span><span class="t-custom-a">' + esc(item.a) + '</span></span>' +
-    '<button type="button" class="text-btn" data-edit="' + i + '">Edit</button>' +
-    '<button type="button" class="text-btn t-del" data-del="' + i + '" aria-label="Delete question ' + (i + 1) + '">Delete</button></li>'
-  ).join("") : "";
-  if (!els["custom-cat"].options.length) {
-    els["custom-cat"].innerHTML = CATS.map((c) => '<option value="' + c.id + '">' + esc(c.name) + "</option>").join("");
-    els["custom-cat"].value = "wild";
+function blankDraft() { return { q: "", c: ["", "", "", ""], k: 0, t: 0, cat: "wild" }; }
+function rowHtml(d, i) {
+  const ready = d.q.trim() && d.c.every((x) => x.trim());
+  return '<div class="k-q' + (ready ? " is-ready" : "") + '" data-i="' + i + '">' +
+    '<div class="k-q-head"><textarea class="k-qin" rows="2" maxlength="300" data-f="q" placeholder="?" aria-label="Question">' + esc(d.q) + '</textarea>' +
+    '<button type="button" class="k-x" data-del="1" aria-label="Delete question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+    '<div class="k-ans">' + [0, 1, 2, 3].map((n) =>
+      '<div class="k-a k-c' + n + (d.k === n ? " is-ok" : "") + '"><button type="button" class="k-shape" data-k="' + n + '" aria-pressed="' + (d.k === n) + '" aria-label="Correct answer">' + (d.k === n ? "\u2713" : SHAPES[n]) + '</button>' +
+      '<input type="text" maxlength="200" autocomplete="off" data-f="c' + n + '" value="' + esc(d.c[n]) + '" aria-label="Answer ' + (n + 1) + '"></div>').join("") + '</div>' +
+    '<div class="k-tm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9v4l3 2M9 3h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' +
+    [10, 20, 30].map((n) => '<button type="button" data-t="' + n + '" aria-pressed="' + (d.t === n) + '">' + n + '</button>').join("") + '</div></div>';
+}
+let fillWas = {};
+function paintFillBtn(btn, setId, count, need) {
+  if (!btn) return;
+  const signed = !!Sets.myUid();
+  const st = setId ? Sets.fillState(setId) : null;
+  const pending = !!(st && st.status === "pending");
+  const ready = !!(st && st.status === "Ready" && !need);
+  const hide = !count || !signed || (!need && !pending && !ready);
+  btn.hidden = hide;
+  btn.classList.toggle("is-pending", pending);
+  btn.classList.toggle("is-ready", ready);
+  const was = fillWas[setId] || "";
+  if (ready && was === "pending") {
+    btn.classList.add("is-sparkle");
+    setTimeout(() => { btn.classList.remove("is-sparkle"); }, 900);
   }
-  setText(els["custom-mode"], editIndex >= 0 ? "Edit question " + (editIndex + 1) : "New question");
-  setText(els["custom-save"], editIndex >= 0 ? "Save" : "Add");
-  els["custom-cancel"].hidden = editIndex < 0;
+  if (setId) fillWas[setId] = st ? st.status : "";
+  if (pending) {
+    btn.setAttribute("aria-busy", "true");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = true;
+  } else if (ready) {
+    btn.removeAttribute("aria-busy");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = true;
+  } else {
+    btn.removeAttribute("aria-busy");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = false;
+  }
 }
+function renderRows() {
+  els.qrows.innerHTML = drafts.map(rowHtml).join("");
+  const cur = editSetId ? Sets.getSet(editSetId) : null;
+  const list = cur ? cur.items : [];
+  const need = list.some((item) => !Mc.hasChoices(item));
+  paintFillBtn(els["set-mc"], editSetId, list.length, need);
+}
+/* Questions the builder can save: a question and its right answer; the three wrongs only when all are filled. */
+function draftItems() {
+  const out = [];
+  drafts.forEach((d) => {
+    const q = cleanText(d.q, 300);
+    const a = cleanText(d.c[d.k], 200);
+    if (!q || !a) return;
+    const item = { q: q, a: a, cat: d.cat || "wild" };
+    const others = d.c.filter((x, n) => n !== d.k).map((x) => cleanText(x, 200));
+    if (others.every(Boolean)) item.wrong = others;
+    if (d.t) item.t = d.t;
+    out.push(item);
+  });
+  return out;
+}
+function runDraftSave() {
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  if (editSetId && Sets.getSet(editSetId)) Sets.saveItems(editSetId, draftItems());
+  paintCloud();
+}
+function saveDrafts() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(runDraftSave, 450);
+  const box = els["set-cloud"];
+  if (box) box.className = "k-cloud is-pending";
+}
+function flushDrafts() { if (draftTimer) runDraftSave(); }
 
 /* Quick host: tapping Trivia on the home screen makes this phone's own
    room; the host can then pair a TV by the code the TV shows. */
@@ -3727,6 +3842,8 @@ function renderHost() {
     els.play.hidden = true;
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
     els.final.hidden = stage !== "over";
+    els.setup.classList.toggle("is-over", stage === "over");
+    els["end-actions"].hidden = stage !== "over";
     if (stage === "over") {
       const wteam = t.mode === "pursuit" && PB && t.pursuit && PB.team(t.pursuit.wteam);
       const champ = wteam ? { name: wteam.name } : t.wwin && room.players && room.players[t.wwin] ? { name: showName(room.players[t.wwin].name) } : null;
@@ -4480,7 +4597,10 @@ async function startParty() {
   }
   let items;
   if (fib) {
-    items = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })));
+    const pack = allFibPacks().find((p) => p.id === packId) || allFibPacks()[0];
+    items = freshOrder((pack && pack.items ? pack.items : []).map((it) => ({
+      q: it.q, a: it.a, fakes: Array.isArray(it.fakes) && it.fakes.length ? it.fakes.slice(0, 3) : (Array.isArray(it.wrong) ? it.wrong.slice(0, 3) : [])
+    })).filter((it) => it.q && it.a));
     if (countPref > 0) items = items.slice(0, countPref);
   } else {
     const mine = readPrompts().map((p) => ({ q: p }));
@@ -4493,7 +4613,8 @@ async function startParty() {
     setError("No prompts to play.");
     return;
   }
-  const title = partyTitle(modePref);
+  const pack = fib ? (allFibPacks().find((p) => p.id === packId) || allFibPacks()[0]) : null;
+  const title = (fib && pack && pack.id !== "fibs" && pack.title) ? pack.title : partyTitle(modePref);
   saveDeck({ code: code, mode: modePref, pack: title, items: items, rounds: [title], shown: null });
   await clearSecret();
   await offsetReady;
@@ -4521,7 +4642,7 @@ async function startParty() {
 function partyClear(t) {
   const R = "rooms/" + code + "/trivia/";
   const out = {};
-  ["answer", "voted", "fdone", "fvoted", "tally", "opts", "ri", "fauth", "redo", "results", "timer", "paused", "cat",
+  ["answer", "voted", "fdone", "fvoted", "fhit", "tally", "opts", "ri", "fauth", "redo", "results", "timer", "paused", "cat",
     "choices", "ci", "ask", "locked", "wlocked", "final", "qAt", "buzzes", "out", "result", "due"].forEach((k) => { out[R + k] = null; });
   out[R + "attempt"] = (typeof t.attempt === "number" ? t.attempt : 0) + 1;
   return out;
@@ -4541,7 +4662,7 @@ async function showPartyPrompt(deck, n) {
   if (t.mode === "fib") {
     patch[R + "stage"] = "fwrite";
     patch[R + "q"] = cleanText(item.q, 300);
-    patch["secret/" + code + "/real/" + n] = { k: fibKey(item.a) || "-" };
+    patch["secret/" + code + "/real/" + n] = deck.custom ? { k: fibKey(item.a) || "-", c: true } : { k: fibKey(item.a) || "-" };
   } else {
     patch[R + "stage"] = "vote";
     patch[R + "q"] = cleanText("Who is most likely to " + item.q + "?", 300);
@@ -4615,11 +4736,14 @@ async function openFibVote() {
     const fakes = (await get(ref(db, "secret/" + code + "/f/" + n))).val() || {};
     const realK = fibKey(item.a);
     const groups = [];
+    const kn = [];
     playerRows(false).forEach((row) => {
       const f = fakes[row.pid];
       if (!f || typeof f.t !== "string") return;
       const k = fibKey(f.t);
-      if (!k || k === realK || typedMatches(f.t, item.a)) return;
+      const real = k === realK || typedMatches(f.t, item.a);
+      if (real && k && deck.custom) kn.push(row.pid);
+      if (!k || real) return;
       let g = groups.find((x) => x.k === k);
       if (!g) {
         g = { t: cleanText(f.t, 40), k: k, a: [] };
@@ -4645,10 +4769,11 @@ async function openFibVote() {
         o.a.forEach((pid) => { own[i][pid] = true; });
       }
     });
-    deck.shown = { n: n, opts: opts.map((o) => ({ t: o.t, a: o.a, r: !!o.r })), ri: ri };
+    deck.shown = { n: n, opts: opts.map((o) => ({ t: o.t, a: o.a, r: !!o.r })), ri: ri, kn: kn };
     saveDeck(deck);
     const patch = {};
-    patch["secret/" + code + "/real/" + n] = { k: realK || "-", i: ri };
+    patch["secret/" + code + "/real/" + n] = deck.custom ? { k: realK || "-", i: ri, c: true } : { k: realK || "-", i: ri };
+    kn.forEach((pid) => { patch[R + "kn/" + pid] = true; });
     patch["secret/" + code + "/own/" + n] = Object.keys(own).length ? own : null;
     patch[R + "opts"] = list;
     patch[R + "stage"] = "fvote";
@@ -4677,9 +4802,11 @@ async function revealFib() {
     const rows = playerRows(false);
     const gain = {};
     const picks = {};
+    const kn = shown.kn || [];
     rows.forEach((row) => {
       const v = votes[row.pid];
       const o = v && typeof v.o === "number" ? shown.opts[v.o] : null;
+      if (kn.indexOf(row.pid) !== -1) { gain[row.pid] = (gain[row.pid] || 0) + truthPts(t); return; }
       if (!o || o.a.indexOf(row.pid) !== -1) return;
       picks[row.pid] = v.o;
       if (o.r) gain[row.pid] = (gain[row.pid] || 0) + truthPts(t);
@@ -4702,10 +4829,14 @@ async function revealFib() {
     patch["trivia/fauth"] = Object.keys(fauth).length ? fauth : null;
     const results = {};
     rows.forEach((row) => {
+      if ((t.fhit || {})[row.pid]) {
+        results[row.pid] = { ok: true, pts: truthPts(t), hit: true };
+        return;
+      }
       const g = gain[row.pid] || 0;
       const has = typeof picks[row.pid] === "number";
       if (!has && !g) return;
-      const res = { ok: has && !!shown.opts[picks[row.pid]].r, pts: g };
+      const res = { ok: kn.indexOf(row.pid) !== -1 || (has && !!shown.opts[picks[row.pid]].r), pts: g };
       if (has) res.p = picks[row.pid];
       results[row.pid] = res;
       if (g) patch["players/" + row.pid + "/score"] = row.score + g;
@@ -4726,8 +4857,8 @@ function partyReveal() {
   else if (stage === "fvote") revealFib();
 }
 
-/* Host phone: close voting when everyone's in, bounce fakes that are too
-   close to the truth, and move on to voting once every fake is in. */
+/* Host phone: if a fake matches the real answer, award points and skip
+   that player ahead. Move on to voting once every remaining fake is in. */
 async function fibCheck() {
   const t = trivia();
   const deck = readDeck();
@@ -4753,10 +4884,12 @@ async function fibCheck() {
       }
       fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt] = true;
       if (typedMatches(f.t, item.a)) {
+        const row = playerRows(false).find((r) => r.pid === pid);
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
-        patch["rooms/" + code + "/trivia/fdone/" + pid] = null;
-        patch["rooms/" + code + "/trivia/redo/" + pid] = n;
-        delete fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt];
+        patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
+        patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
+        if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
+        if (row && !(t.fhit || {})[pid]) patch["rooms/" + code + "/players/" + pid + "/score"] = row.score + truthPts(t);
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
@@ -4774,7 +4907,7 @@ function partyAuto(t, stage) {
   if (!rows.length) return;
   if ((stage === "vote" || stage === "fvote") && t.open) {
     const flags = stage === "vote" ? t.voted : t.fvoted;
-    if (rows.every((row) => (flags || {})[row.pid])) {
+    if (rows.every((row) => (flags || {})[row.pid] || (stage === "fvote" && (t.kn || {})[row.pid]))) {
       const key = stage + ":" + t.n + ":" + t.attempt;
       if (autoKey !== key) {
         autoKey = key;
@@ -4811,8 +4944,12 @@ async function submitFake(text) {
   const clean = cleanText(text, 40);
   const k = fibKey(clean);
   if (!clean || !k) {
-    partyNote = "Write a fake answer first.";
-    render();
+    const form = els[(role === "host" ? "h" : "p") + "-fib"];
+    if (form) {
+      form.classList.remove("is-shake");
+      void form.offsetWidth;
+      form.classList.add("is-shake");
+    }
     return;
   }
   if (partySending || t.stage !== "fwrite" || !t.open || (t.fdone || {})[uid]) return;
@@ -4910,44 +5047,50 @@ function paintPartyPad(prefix, t, stage) {
   form.hidden = true;
   if (!active) {
     setText(note, "");
+    const state = document.getElementById(prefix + "-party-state");
+    if (state) state.hidden = true;
     return;
   }
   let html = "";
-  let msg = "";
+  let msg = partyNote || "";
+  let mark = "";
   if (stage === "vote") {
     if ((t.voted || {})[uid] || (partySending && myVoteValue("v", t) !== null)) {
-      const pick = myVoteValue("v", t);
-      const row = pick && room.players[pick];
-      msg = (partySending ? "Sending…" : "Vote in") + (row ? ": " + showName(row.name) : "") + ".";
-    } else if (!t.open) {
-      msg = "Voting is closed.";
-    } else {
+      mark = partySending ? "pending" : "in";
+    } else if (t.open) {
       html = voteButtonsHtml(t);
-      msg = partyNote || "";
-    }
-  } else if (stage === "fwrite") {
-    const fake = myFake();
-    if ((t.fdone || {})[uid]) {
-      msg = "Fake in" + (fake && fake.n === t.n ? ": \u201c" + fake.t + "\u201d" : "") + ".";
-    } else if (!t.open) {
-      msg = "Writing is closed.";
     } else {
+      mark = "in";
+    }
+  } else if ((stage === "fwrite" || stage === "fvote") && (t.kn || {})[uid]) {
+    html = '<div class="k-nailed" role="img" aria-label="Got it">\u2B50</div>';
+  } else if (stage === "fwrite") {
+    if ((t.fhit || {})[uid]) {
+      mark = "ready";
+    } else if ((t.fdone || {})[uid]) {
+      mark = "in";
+    } else if (t.open) {
       form.hidden = false;
-      const redo = (t.redo || {})[uid] === t.n;
-      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "");
+      if (partySending) mark = "pending";
     }
   } else if (stage === "fvote") {
-    if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
-      const pick = myVoteValue("fv", t);
-      const text = pick !== null ? (t.opts || {})[pick] : "";
-      msg = (partySending ? "Sending…" : "Vote in") + (text ? ": " + OPT_LETTERS[Number(pick)] + ". " + text : "") + ".";
-    } else if (!t.open) {
-      msg = "Voting is closed.";
-    } else {
+    if ((t.fhit || {})[uid]) {
+      mark = "ready";
+    } else if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
+      mark = partySending ? "pending" : "in";
+    } else if (t.open) {
       html = fibButtonsHtml(t);
-      msg = partyNote || "";
     }
   }
+  const state = document.getElementById(prefix + "-party-state");
+  if (state) {
+    state.hidden = !mark;
+    state.classList.toggle("is-pending", mark === "pending");
+    state.classList.toggle("is-ready", mark === "ready");
+    state.classList.toggle("is-in", mark === "in");
+    state.classList.toggle("is-sparkle", mark === "ready");
+  }
+  if (mark) msg = "";
   if (html) {
     if (list.getAttribute("data-html") !== html) {
       list.innerHTML = html;
@@ -4972,7 +5115,7 @@ function partyResultLine(t, stage) {
     const x = t.results[pid];
     return typeof x.p === "number" && ((t.fauth || {})[x.p] || {})[uid];
   }).length;
-  let place = r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
+  let place = r && r.hit ? "" : r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
   let gap = "";
   if (r && typeof r.p === "number" && !r.ok) {
     const authors = Object.keys((t.fauth || {})[r.p] || {}).map((pid) => showName(room.players[pid] && room.players[pid].name));
@@ -5001,17 +5144,17 @@ function renderPlayerParty(t, stage) {
   let gap = "";
   if (stage === "round") {
     place = partyName(t);
-    gap = t.mode === "fib" ? "Write a fake answer, then spot the real one." : "Vote for who fits each prompt best.";
+    gap = "";
   } else if (stage === "vreveal" || stage === "freveal") {
     const line = partyResultLine(t, stage);
     place = line.place;
     gap = line.gap;
   } else if (stage === "vote") {
-    place = (t.voted || {})[uid] ? "Voted" : t.open ? "Your vote" : "Votes are in";
+    place = (t.voted || {})[uid] ? "" : t.open ? "Your vote" : "";
   } else if (stage === "fwrite") {
-    place = (t.fdone || {})[uid] ? "Fake in" : t.open ? "Write a fake" : "Fakes are in";
+    place = "";
   } else if (stage === "fvote") {
-    place = (t.fvoted || {})[uid] ? "Voted" : t.open ? "Spot the truth" : "Votes are in";
+    place = (t.fhit || {})[uid] || (t.fvoted || {})[uid] ? "" : t.open ? "Spot the truth" : "";
   }
   setText(els.place, place);
   setText(els.gap, gap);
@@ -5411,33 +5554,17 @@ function bind() {
     const next = normalizeCode(els["join-code"].value);
     if (els["join-code"].value !== next) els["join-code"].value = next;
   });
-  els.packs.addEventListener("click", (event) => {
-    const edit = event.target.closest("[data-edit-set]");
-    if (edit) {
-      event.preventDefault();
-      event.stopPropagation();
-      const id = edit.getAttribute("data-edit-set");
-      if (!id) return;
-      packId = "set:" + id;
-      savePrefs();
-      els.setup.hidden = true;
-      els.custom.hidden = false;
-      openSet(id);
-      return;
-    }
-    const btn = event.target.closest("[data-pack]");
-    if (!btn) return;
-    packId = btn.getAttribute("data-pack");
-    savePrefs();
-    renderSetupControls();
-    lobbySync();
-  });
   els.mode.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-mode]");
     if (!btn) return;
     const picked = btn.getAttribute("data-mode");
     classicPref = picked === "wheel";
     modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "answer";
+    if (modePref === "fib" && !classicPref) {
+      if (!allFibPacks().some((pack) => pack.id === packId)) packId = "fibs";
+    } else if (modePref === "answer" && packId === "fibs") {
+      packId = "mix";
+    }
     savePrefs();
     renderSetupControls();
     lobbySync();
@@ -5530,41 +5657,78 @@ function bind() {
     else startGame();
   });
   function closeSets() {
+    flushDrafts();
     openSettings(false);
     els.custom.hidden = true;
     els.setup.hidden = false;
     editSetId = "";
-    editIndex = -1;
-    els["custom-form"].reset();
+    tplOpen = false;
+    drafts = [];
     renderSetupControls();
     render();
   }
   els.packs.addEventListener("click", (event) => {
-    if (!event.target.closest("[data-sets]")) return;
-    els.setup.hidden = true;
-    els.custom.hidden = false;
-    editSetId = "";
-    renderSets();
+    const btn = event.target.closest("[data-pack]");
+    if (!btn) return;
+    packId = btn.getAttribute("data-pack");
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  els["custom-row"].addEventListener("click", (event) => {
+    if (event.target.closest("[data-sets]")) {
+      els.setup.hidden = true;
+      els.custom.hidden = false;
+      editSetId = "";
+      tplOpen = false;
+      renderSets();
+      return;
+    }
+    const btn = event.target.closest("[data-pack]");
+    if (!btn) return;
+    const id = btn.getAttribute("data-pack");
+    packId = id === packId ? MIX_ID : id;
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
   });
   els["custom-done"].addEventListener("click", closeSets);
-  els["set-new"].addEventListener("click", () => {
-    const made = Sets.createSet("New set", "");
-    if (made) { openSet(made.id); els["set-name"].focus(); els["set-name"].select(); }
-  });
   els["sets-list"].addEventListener("click", (event) => {
     const open = event.target.closest("[data-open]");
-    if (open) openSet(open.getAttribute("data-open"));
+    if (open) { openSet(open.getAttribute("data-open")); return; }
+    if (event.target.closest("[data-new]")) { tplOpen = true; renderSets(); }
+  });
+  els["tpl-back"].addEventListener("click", () => { tplOpen = false; renderSets(); });
+  els["tpl-list"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-tpl]");
+    if (!btn) return;
+    const tpl = TEMPLATES.find((x) => x.id === btn.getAttribute("data-tpl"));
+    if (!tpl) return;
+    const made = Sets.createSet(tpl.name, tpl.emoji, { color: tpl.color, items: tpl.items.map((i) => ({ q: i.q, a: i.a, wrong: i.wrong, t: i.t, cat: "wild" })) });
+    if (made) openSet(made.id);
   });
   els["set-back"].addEventListener("click", () => {
+    flushDrafts();
     editSetId = "";
-    editIndex = -1;
-    els["custom-form"].reset();
+    drafts = [];
     setError("");
     renderSets();
+  });
+  els["set-play"].addEventListener("click", () => {
+    flushDrafts();
+    const cur = Sets.getSet(editSetId);
+    if (cur && cur.items.length) { packId = "set:" + cur.id; savePrefs(); lobbySync(); }
+    closeSets();
   });
   els["set-name"].addEventListener("change", () => { if (editSetId) { const s = Sets.patchSet(editSetId, { name: els["set-name"].value }); if (s) els["set-name"].value = s.name; } });
   els["set-emoji"].addEventListener("change", () => { if (editSetId) Sets.patchSet(editSetId, { emoji: els["set-emoji"].value }); });
   els["set-meta"].addEventListener("submit", (event) => { event.preventDefault(); document.activeElement && document.activeElement.blur(); });
+  els["set-colors"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-color]");
+    if (!btn || !editSetId) return;
+    Sets.patchSet(editSetId, { color: btn.getAttribute("data-color") });
+    renderSets();
+  });
   els["set-vis"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-vis]");
     if (!btn || !editSetId) return;
@@ -5575,66 +5739,73 @@ function bind() {
     if (!editSetId) return;
     if (els["set-del"].getAttribute("data-sure") !== editSetId) {
       els["set-del"].setAttribute("data-sure", editSetId);
-      setText(els["set-del"], "Delete it?");
+      els["set-del"].classList.add("is-sure");
+      setTimeout(() => { els["set-del"].removeAttribute("data-sure"); els["set-del"].classList.remove("is-sure"); }, 3000);
       return;
     }
     els["set-del"].removeAttribute("data-sure");
+    els["set-del"].classList.remove("is-sure");
+    clearTimeout(draftTimer);
+    draftTimer = 0;
     Sets.deleteSet(editSetId);
     editSetId = "";
+    drafts = [];
     renderSets();
   });
-  els["custom-cancel"].addEventListener("click", () => {
-    editIndex = -1;
-    els["custom-form"].reset();
-    renderCustom();
+  els.qrows.addEventListener("input", (event) => {
+    const field = event.target.getAttribute && event.target.getAttribute("data-f");
+    const row = event.target.closest && event.target.closest("[data-i]");
+    if (!field || !row) return;
+    const d = drafts[Number(row.getAttribute("data-i"))];
+    if (!d) return;
+    if (field === "q") d.q = event.target.value;
+    else d.c[Number(field.slice(1))] = event.target.value;
+    row.classList.toggle("is-ready", !!(d.q.trim() && d.c.every((x) => x.trim())));
+    saveDrafts();
   });
-  els["custom-form"].addEventListener("submit", (event) => {
-    event.preventDefault();
-    const cur = Sets.getSet(editSetId);
-    if (!cur) return;
-    const q = cleanText(els["custom-q"].value, 300);
-    const a = cleanText(els["custom-a"].value, 200);
-    if (!q || !a) {
-      setError("Add a question and its answer.");
-      return;
-    }
-    setError("");
-    const list = cur.items.slice();
-    if (editIndex >= 0 && editIndex < list.length) list[editIndex] = { q: q, a: a, cat: list[editIndex].cat };
-    else list.push({ q: q, a: a, cat: "wild" });
-    Sets.saveItems(editSetId, list);
-    editIndex = -1;
-    els["custom-form"].reset();
-    renderCustom();
-    els["custom-q"].focus();
-  });
-  els["custom-list"].addEventListener("click", (event) => {
-    const edit = event.target.closest("[data-edit]");
-    const del = event.target.closest("[data-del]");
-    const cur = Sets.getSet(editSetId);
-    if (!cur) return;
-    const list = cur.items.slice();
-    if (edit) {
-      editIndex = Number(edit.getAttribute("data-edit"));
-      const item = list[editIndex];
-      if (!item) return;
-      els["custom-q"].value = item.q;
-      els["custom-a"].value = item.a;
-      renderCustom();
-      els["custom-q"].focus();
-    } else if (del) {
-      const at = Number(del.getAttribute("data-del"));
-      list.splice(at, 1);
-      Sets.saveItems(editSetId, list);
-      if (editIndex === at) {
-        editIndex = -1;
-        els["custom-form"].reset();
-      } else if (editIndex > at) {
-        editIndex -= 1;
-      }
-      renderCustom();
+  els.qrows.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-i]");
+    if (!row) return;
+    const i = Number(row.getAttribute("data-i"));
+    const d = drafts[i];
+    if (!d) return;
+    const shape = event.target.closest("[data-k]");
+    const tm = event.target.closest("[data-t]");
+    if (event.target.closest("[data-del]")) {
+      drafts.splice(i, 1);
+      if (!drafts.length) drafts.push(blankDraft());
+      renderRows();
+      saveDrafts();
+      flushDrafts();
+    } else if (shape) {
+      d.k = Number(shape.getAttribute("data-k"));
+      row.outerHTML = rowHtml(d, i);
+      saveDrafts();
+    } else if (tm) {
+      const n = Number(tm.getAttribute("data-t"));
+      d.t = d.t === n ? 0 : n;
+      row.querySelectorAll("[data-t]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-t")) === d.t)));
+      saveDrafts();
     }
   });
+  els["set-mc"].addEventListener("click", () => {
+    if (!editSetId || !Sets.myUid()) return;
+    const st = Sets.fillState(editSetId);
+    if (st && st.status === "pending") return;
+    Sets.requestFill(editSetId).then(() => { renderRows(); }).catch(() => { renderRows(); });
+  });
+  els["q-add"].addEventListener("click", () => {
+    drafts.push(blankDraft());
+    renderRows();
+    const rows = els.qrows.querySelectorAll(".k-q");
+    const last = rows[rows.length - 1];
+    if (last) { last.scrollIntoView({ block: "center" }); const f = last.querySelector("textarea"); if (f) f.focus(); }
+  });
+  window.addEventListener("pagehide", flushDrafts);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flushDrafts(); });
+  els["end-again"].addEventListener("click", () => { startGame(); });
+  els["end-new"].addEventListener("click", () => { backToLobby(); });
+  els["end-menu"].addEventListener("click", () => { leaveRoom(); });
   els["fair-presets"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-sec]");
     if (!btn) return;
@@ -5777,7 +5948,28 @@ function boot() {
   setInterval(paintGone, 2000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
   onUser((snap) => { if (snap && snap.uid) uid = snap.uid; syncCustomBackup(); refreshSets(); });
-  Sets.onChange(() => { if (code) Sets.publishToRoom(code); if (role === "host") renderSetupControls(); });
+  Sets.onChange(() => { if (code) Sets.publishToRoom(code); if (role === "host") renderSetupControls(); paintCloud(); });
+  const fillSeen = {};
+  Sets.onChange(() => {
+    let pull = false;
+    Sets.listSets().forEach((stSet) => {
+      const st = Sets.fillState(stSet.id);
+      const now = st ? st.status : "";
+      if (now === "Ready" && fillSeen[stSet.id] === "pending") pull = true;
+      fillSeen[stSet.id] = now;
+    });
+    if (pull) Sets.syncCloud().then(() => {
+      if (editSetId) {
+        const cur = Sets.getSet(editSetId);
+        if (cur) {
+          drafts = cur.items.map((i) => ({ q: i.q, c: [i.a].concat(i.wrong || []).concat(["", "", ""]).slice(0, 4), k: 0, t: i.t || 0, cat: i.cat }));
+          if (!drafts.length) drafts.push(blankDraft());
+        }
+        renderRows();
+        renderSets();
+      }
+    });
+  });
   Sets.onDefaultEdit(pushCustomBackup);
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;
