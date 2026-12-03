@@ -105,6 +105,7 @@ var ASSETS = [
   "./companions/trivia/index.html",
   "./companions/trivia/custom-sync.js",
   "./companions/trivia/app.js",
+  "./companions/trivia/sets.js",
   "./companions/trivia/trivia.css",
   "./companions/trivia/packs.js",
   "./companions/trivia/packs-plus.js",
