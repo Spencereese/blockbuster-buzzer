@@ -655,3 +655,13 @@ body.has-journal .wh-foot {
 /* v7 float clear: the timer used to overlap hints and the main button. */
 .wh-turn, .wh-hint, .wh-view, .wh-bar, .boss-card, .acts, .happened, .lead-card { clear: both; }
 .wh-hint { position: relative; z-index: 2; }
+
+/* v7 start menu: one big Start, Continue only with a save, Options tucked away. */
+.wh-start { margin-top: 0.6rem; }
+.wh-cont { display: block; width: 100%; margin: 0.7rem 0 0; font-weight: 800; }
+.wh-cont-sum { margin: 0.35rem 0 0.2rem; color: var(--ink-dim, #c4bba6); font-weight: 600; font-size: 0.92rem; }
+.wh-start .wh-fold { margin: 0.7rem 0 0; }
+.wh-start .wh-fold-btn { background: none; border: 0; color: var(--ink-dim, #c4bba6); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.82rem; padding: 0.35rem 0; }
+.wh-wait { margin: 1rem 0 0.8rem; font-size: 1.15rem; font-weight: 800; color: var(--ink, #f4efe4); }
+.t-claim { margin-top: 0.4rem; }
+#save-run:not([hidden]) { font-weight: 800; }

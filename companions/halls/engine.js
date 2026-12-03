@@ -215,6 +215,7 @@
     var changed = false;
     if (!S.P) S.P = {};
     if (!S.order) S.order = [];
+    if (reclaimPlayers(S, ctx)) changed = true;
     var r = rngFor(S, 77);
     var rows = (ctx.players || []).slice().sort(function (a, b) { return (a.joined || 0) - (b.joined || 0); });
     rows.forEach(function (p) {
@@ -2060,9 +2061,102 @@
     return changed ? S : null;
   }
 
+
+  /* Host save / continue. Mid-run only. Party is stored by player name
+     so a later phone (new uid) can reclaim its team. */
+  var SAVE_SAFE = { open: 1, result: 1, map: 1, shop: 1, event: 1, node: 1, hallwin: 1, camp: 1, intro: 1 };
+  function isSaveSafe(stage) { return !!SAVE_SAFE[stage]; }
+  function sameName(a, b) { return cname(a).toLowerCase() === cname(b).toLowerCase(); }
+  function saveSummary(S) {
+    var names = [], caught = 0, log = 0;
+    (S.order || []).forEach(function (uid) {
+      var p = S.P[uid];
+      if (!p) return;
+      names.push(p.n);
+      caught += (p.st && p.st.cat) || 0;
+    });
+    Object.keys(S.dex || {}).forEach(function (id) { if ((S.dex[id] || 0) >= 2) log++; });
+    if (!log) log = Object.keys(S.dex || {}).length;
+    var total = (S.cfg && S.cfg.l) || 6;
+    var hall = Math.min(total, (S.win || 0) + 1);
+    return {
+      hall: hall, halls: total, win: S.win || 0,
+      d: (S.cfg && S.cfg.d) || "standard", l: total, m: (S.cfg && S.cfg.m) || "free",
+      names: names, log: log, caught: caught
+    };
+  }
+  function reclaimPlayers(S, ctx) {
+    var changed = false;
+    var taken = {};
+    (ctx.players || []).forEach(function (row) {
+      if (S.P[row.uid]) { taken[row.uid] = true; return; }
+      var hit = null;
+      Object.keys(S.P).forEach(function (k) {
+        if (hit || taken[k]) return;
+        if (sameName(S.P[k].n, row.name)) hit = k;
+      });
+      if (!hit) return;
+      S.P[row.uid] = S.P[hit];
+      S.P[row.uid].n = cname(row.name);
+      delete S.P[hit];
+      var ix = S.order.indexOf(hit);
+      if (ix >= 0) S.order[ix] = row.uid;
+      else S.order.push(row.uid);
+      taken[row.uid] = true;
+      changed = true;
+    });
+    return changed;
+  }
+  function packSave(S, now) {
+    if (!S || !S.stage || S.stage === "lobby" || S.stage === "victory" || S.stage === "defeat") return null;
+    var copy = JSON.parse(JSON.stringify(S));
+    delete copy.cue;
+    if (copy.stage === "battle" || copy.stage === "clash") {
+      copy.stage = "intro";
+      copy.clash = null;
+      if (copy.boss) copy.boss.intent = null;
+    }
+    copy.endsAt = 0;
+    var party = [];
+    var P = {}, order = [];
+    (copy.order || []).forEach(function (uid, i) {
+      var p = copy.P[uid];
+      if (!p) return;
+      var k = "s" + i;
+      P[k] = p;
+      order.push(k);
+      party.push({ n: p.n, k: k });
+    });
+    if (!order.length) return null;
+    copy.P = P;
+    copy.order = order;
+    var sum = saveSummary(copy);
+    return { v: 1, at: now || 0, stage: copy.stage, sum: sum, s: copy };
+  }
+  function applySave(blob, ctx) {
+    if (!blob || blob.v !== 1 || !blob.s) return null;
+    var S;
+    try { S = typeof blob.s === "string" ? JSON.parse(blob.s) : JSON.parse(JSON.stringify(blob.s)); }
+    catch (e) { return null; }
+    if (!S || !S.P || !S.stage || S.stage === "lobby" || S.stage === "victory" || S.stage === "defeat") return null;
+    delete S.cue;
+    S.a = (S.a || 0) + 1;
+    var wait = 0;
+    try { wait = dur(ctx, S.stage === "intro" ? "intro" : S.stage) || 0; } catch (e) { wait = 0; }
+    S.endsAt = (ctx && ctx.now || 0) + (wait || 20000);
+    reclaimPlayers(S, ctx || {});
+    syncPlayers(S, ctx || {});
+    return S;
+  }
+
   root.WILD_HALLS_ENGINE = {
     tick: tick,
     newRun: newRun,
+    packSave: packSave,
+    applySave: applySave,
+    isSaveSafe: isSaveSafe,
+    saveSummary: saveSummary,
+    reclaimPlayers: reclaimPlayers,
     mirrorStage: mirrorStage,
     bestSlot: bestSlot,
     counterType: counterType,

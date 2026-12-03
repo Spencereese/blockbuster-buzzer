@@ -204,8 +204,12 @@ body.tv {
 }
 .tv-host-tag { color: #e8b84a; font-size: 0.85em; letter-spacing: 0.08em; text-transform: uppercase; }
 .tv-pack { margin: 1rem 0 0; font-size: 1.4rem; color: #c4bba6; }
-.tv-start-row { margin-top: 1.6rem; }
+.tv-start-row { margin-top: 1.2rem; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: flex-start; align-items: flex-start; }
 .tv-start { min-width: 16rem; }
+.tv-cont { margin-top: 0.7rem; min-width: 16rem; background: transparent; color: #f4efe4; border: 2px solid rgba(232,184,74,0.7); }
+.tv-cont-sum { margin: 0.4rem 0 0; font-size: 1.15rem; color: #c4bba6; max-width: 28rem; }
+.tv-opts-btn { margin-top: 0.8rem; background: none; border: 0; color: #c4bba6; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; padding: 0.3rem 0; cursor: pointer; }
+.tv-cfg.is-shut { display: none; }
 .tv-start-note { margin: 0.7rem 0 0; font-size: 1.3rem; color: #c4bba6; min-height: 1.4em; }
 .tv-qr-box {
   -webkit-flex: 0 0 auto;
@@ -1204,5 +1208,5 @@ body.tv {
 .hj-slam.is-rise { color: #ffe28a; }
 
 /* ?via= shells with no remote (Cast, AirPlay): hide the buttons. Fire TV has its own full screen. */
-.is-noinput .tv-tools, .is-noinput #tv-start, .is-noinput #tv-again { display: none !important; }
+.is-noinput .tv-tools, .is-noinput #tv-start, .is-noinput #tv-cont, .is-noinput #tv-again { display: none !important; }
 .via-firetv #tv-full { display: none !important; }

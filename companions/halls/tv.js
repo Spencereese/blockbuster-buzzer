@@ -33,7 +33,7 @@
   ["tv-room", "tv-full", "tv-sound", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-dexline",
     "tv-game", "tv-meta", "tv-clock", "tv-view", "tv-side-kicker", "tv-scores", "tv-join-small",
-    "tv-new", "tv-start", "tv-start-note", "tv-flash", "tv-album", "tv-album-full"
+    "tv-new", "tv-start", "tv-start-note", "tv-cont", "tv-cont-sum", "tv-opts", "tv-opts-panel", "tv-flash", "tv-album", "tv-album-full"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -48,6 +48,8 @@
   var uid = "";
   var creating = false;
   var startAsked = 0;
+  var contAsked = 0;
+  var optsOpen = false;
   var viewHtml = "";
   var viewKey = "";
   var flashKey = "";
@@ -1110,13 +1112,15 @@
     var cfg = halls().cfg || {};
     var d = cfg.d || S.cfg.d || "standard";
     var l = (cfg.l || S.cfg.l) === 4 ? 4 : 6;
-    html += '<div class="tv-center"><div class="tv-cfg"><div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>' +
+    html += '<div class="tv-center"><button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-again">' + (ft && cfg.m !== "first" ? "Start the full trail" : "Play again") + '</button>' +
+      '<button type="button" class="tv-opts-btn tv-focus" id="tv-over-opts" aria-expanded="false">Options</button>' +
+      '<div class="tv-cfg is-shut" id="tv-over-cfg"><div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>' +
       ["cozy", "standard", "wild"].map(function (k) { return '<button type="button" class="tv-seg tv-focus' + (d === k ? " is-on" : "") + '" data-cfg="d:' + k + '">' + esc((W.DIFFS[k] || {}).name || k) + "</button>"; }).join("") +
       '<span class="tv-cfg-label" style="margin-left:1.5rem">Length</span>' +
       '<button type="button" class="tv-seg tv-focus' + (l === 4 ? " is-on" : "") + '" data-cfg="l:4">Quick</button><button type="button" class="tv-seg tv-focus' + (l === 6 ? " is-on" : "") + '" data-cfg="l:6">Full</button>' +
       '</div><div class="tv-cfg-row"><span class="tv-cfg-label">Trail</span>' +
       '<button type="button" class="tv-seg tv-focus' + (cfg.m !== "daily" && cfg.m !== "first" ? " is-on" : "") + '" data-cfg="m:free">Fresh</button><button type="button" class="tv-seg tv-focus' + (cfg.m === "daily" ? " is-on" : "") + '" data-cfg="m:daily">Daily</button><button type="button" class="tv-seg tv-focus' + (cfg.m === "first" ? " is-on" : "") + '" data-cfg="m:first">First</button></div></div>' +
-      '<button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-again">' + (ft && cfg.m !== "first" ? "Start the full trail" : "Play again") + '</button><p class="tv-start-note" id="tv-again-note"></p></div>';
+      '<p class="tv-start-note" id="tv-again-note"></p></div>';
     return html;
   }
 
@@ -1420,6 +1424,7 @@
       els["tv-dexline"].innerHTML = (ft ? '<div class="tv-feat-card"><span class="tv-feat-art">' + art(ft.id, {}) + '</span><span><span class="tv-feat-k">This week\'s featured</span><b>' + esc(ft.name) + "</b></span></div>" : "") +
         '<p class="tv-small-line tv-dex-chips"><span class="tv-wchip"><span class="tv-lantern"></span>' + esc((W.CREATURES || []).length) + '</span><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + "6</span>" + (tro ? '<span class="tv-wchip">' + ico("crown") + tro + "</span>" : "") + "</p>";
       paintStart(players, els["tv-start"], els["tv-start-note"]);
+      paintCont(players);
       albumSync();
       paintAlbum();
       return;
@@ -1500,6 +1505,15 @@
         again.setAttribute("data-wired", "1");
         again.addEventListener("click", askStart);
         wireCfg(view.querySelector(".tv-cfg"));
+        var overOpts = $("tv-over-opts");
+        var overCfg = $("tv-over-cfg");
+        if (overOpts && overCfg) {
+          overOpts.addEventListener("click", function () {
+            var open = overCfg.className.indexOf("is-shut") !== -1;
+            overCfg.className = open ? "tv-cfg" : "tv-cfg is-shut";
+            overOpts.setAttribute("aria-expanded", open ? "true" : "false");
+          });
+        }
       }
       paintStart(players, again, $("tv-again-note"));
     }
@@ -1532,6 +1546,49 @@
       setText(note, "Couldn't start. Try again.");
     });
     render();
+  }
+
+
+  function saveLine(sum) {
+    if (!sum) return "";
+    var dname = (W.DIFFS && W.DIFFS[sum.d] && W.DIFFS[sum.d].name) || "Standard";
+    var hall = "Hall " + sum.hall + " of " + sum.halls;
+    var trail = sum.m === "first" ? "First Trail" : sum.m === "daily" ? "Daily" : "";
+    var names = sum.names || "";
+    return [trail || hall, trail ? hall : "", dname, names].filter(Boolean).join(" · ");
+  }
+  function paintCont(players) {
+    var h = halls();
+    var btn = els["tv-cont"];
+    var sumEl = els["tv-cont-sum"];
+    if (!btn) return;
+    var on = !!h.hasSave && h.saveSum;
+    btn.hidden = !on;
+    if (sumEl) {
+      sumEl.hidden = !on;
+      if (on) setText(sumEl, saveLine(h.saveSum));
+    }
+    var hostIn = !!(room && room.hostId && room.players && room.players[room.hostId]);
+    var pending = contAsked && h.cont && h.cont >= contAsked - 5000 && (!S || !(S.ck >= h.cont));
+    btn.disabled = !on || !hostIn || !!pending || !players.length;
+  }
+  function askCont() {
+    if (!roomRef || !room) return;
+    var h = halls();
+    if (!h.hasSave) return;
+    contAsked = serverNow();
+    tone([523, 784], 80);
+    roomRef.child("halls/cont").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
+      contAsked = 0;
+      setText(els["tv-start-note"], "Couldn't continue. Try again.");
+    });
+    render();
+  }
+  function toggleOpts() {
+    optsOpen = !optsOpen;
+    var panel = els["tv-opts-panel"];
+    if (panel) panel.className = optsOpen ? "tv-cfg" : "tv-cfg is-shut";
+    if (els["tv-opts"]) els["tv-opts"].setAttribute("aria-expanded", optsOpen ? "true" : "false");
   }
 
   /* Inline SVG, not canvas: the canvas QR came out blank on Android TV
@@ -1823,6 +1880,8 @@
   els["tv-change"].addEventListener("click", leave);
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
   els["tv-start"].addEventListener("click", function () { kickMedia(); askStart(); });
+  if (els["tv-cont"]) els["tv-cont"].addEventListener("click", function () { kickMedia(); askCont(); });
+  if (els["tv-opts"]) els["tv-opts"].addEventListener("click", function () { kickMedia(); toggleOpts(); });
   els["tv-sound"].addEventListener("click", toggleSound);
   /* gn-wake and music both need a user gesture on TVs that block autoplay.
      The TV often never gets a click if the game is started from a phone, so

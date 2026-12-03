@@ -19,7 +19,9 @@
      gift/{uid} that player only: { s, to, at } give a creature between halls
 
    On the phone (localStorage): gn-halls-partner (the favorite you carry
-   between runs) and gn-halls-record (your lifetime trail record).
+   between runs), gn-halls-record (your lifetime trail record), and
+   gn-halls-save-v1 (the host's mid-run save). A copy also lives at
+   users/{uid}/halls/save when the host is signed in.
 
    tvId is the TV that opened the room. hostId is the first phone in, or
    whoever taps I'm hosting in the lobby. If the host's phone disconnects or
@@ -62,6 +64,7 @@ let soundLevel = readSoundLevel();
 function readSound() { return soundLevel > 0; }
 const PARTNER_KEY = "gn-halls-partner";
 const RECORD_KEY = "gn-halls-record";
+const SAVE_KEY = "gn-halls-save-v1";
 const TIPS_KEY = "gn-halls-tips";
 const BIG_KEY = "gn-halls-big";
 const GIFT_STAGES = ["map", "node", "shop", "event", "hallwin"];
@@ -71,7 +74,7 @@ const els = {};
 [
   "connect", "error", "gate", "join-form", "join-code", "join-name", "join-host", "join-submit",
   "play", "qh-slot", "code-label", "room-code", "hint", "turn", "meta", "me-bar", "clock", "view", "dex", "dex-toggle",
-  "sound-toggle", "leave"
+  "sound-toggle", "save-run", "leave"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -107,6 +110,9 @@ let buzzKey = "";
 let rxAt = 0;
 let moreOpen = "";
 let swapOpen = false;
+let saveFlash = "";
+let saveAnnounced = "";
+let cloudTried = false;
 
 /* ---------- small helpers ---------- */
 function esc(value) {
@@ -164,6 +170,138 @@ function dot(pid) { return `<span class="tdot" style="background:${colorOf(pid)}
 function myWild() { return S && S.stage === "catch" ? (S.sight || (S.wm && S.wm[uid]) || null) : null; }
 function readPartner() { const v = readJson(PARTNER_KEY, null); return v && v.id && creature(v.id) ? v : null; }
 function readRecord() { return Object.assign({ runs: 0, wins: 0, caught: 0, shimmer: 0, wan: 0, best: 0, daily: {} }, readJson(RECORD_KEY, {}) || {}); }
+function saveLine(sum) {
+  if (!sum) return "";
+  const dname = (W.DIFFS && W.DIFFS[sum.d] && W.DIFFS[sum.d].name) || "Standard";
+  const hall = "Hall " + sum.hall + " of " + sum.halls;
+  const trail = sum.m === "first" ? "First Trail" : sum.m === "daily" ? "Daily" : "";
+  const names = Array.isArray(sum.names) ? sum.names.join(", ") : String(sum.names || "");
+  return [trail || hall, trail ? hall : "", dname, names].filter(Boolean).join(" · ");
+}
+function readSave() {
+  const v = readJson(SAVE_KEY, null);
+  if (v && v.v === 1 && v.s && v.stage && v.stage !== "lobby" && v.stage !== "victory" && v.stage !== "defeat") return v;
+  return null;
+}
+function writeSave(blob) {
+  if (!blob) return false;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(blob)); } catch (e) { return false; }
+  pushCloudSave(blob);
+  return true;
+}
+function clearSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  const u = auth.currentUser && auth.currentUser.uid;
+  if (u) remove(ref(db, "users/" + u + "/halls/save")).catch(() => {});
+  saveAnnounced = "";
+}
+function pushCloudSave(blob) {
+  const u = auth.currentUser && auth.currentUser.uid;
+  if (!u || !blob) return;
+  const sum = blob.sum || {};
+  const names = (Array.isArray(sum.names) ? sum.names.join(", ") : String(sum.names || "Party")).slice(0, 120) || "Party";
+  const cloud = {
+    v: 1, at: blob.at || serverNow(),
+    s: typeof blob.s === "string" ? blob.s : JSON.stringify(blob.s),
+    sum: {
+      hall: sum.hall || 1, halls: sum.halls === 4 ? 4 : 6, win: sum.win || 0,
+      d: sum.d === "cozy" || sum.d === "wild" ? sum.d : "standard",
+      l: sum.l === 4 ? 4 : 6, m: sum.m === "daily" || sum.m === "first" ? sum.m : "free",
+      names, log: sum.log || 0, caught: sum.caught || 0, at: blob.at || serverNow()
+    }
+  };
+  set(ref(db, "users/" + u + "/halls/save"), cloud).catch(() => {});
+}
+async function pullCloudSave() {
+  const u = auth.currentUser && auth.currentUser.uid;
+  if (!u) return null;
+  try {
+    const snap = await get(ref(db, "users/" + u + "/halls/save"));
+    if (!snap.exists()) return null;
+    const v = snap.val();
+    if (!v || v.v !== 1 || !v.s) return null;
+    const s = typeof v.s === "string" ? JSON.parse(v.s) : v.s;
+    if (!s || !s.stage || s.stage === "lobby") return null;
+    const blob = { v: 1, at: v.at || 0, stage: s.stage, sum: v.sum || (E.saveSummary && E.saveSummary(s)) || null, s };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(blob)); } catch (e) {}
+    return blob;
+  } catch (e) { return null; }
+}
+function maybeAutosave(next) {
+  if (role !== "host" || !next) return;
+  if (next.stage === "victory" || next.stage === "defeat") { clearSave(); announceSave(true); return; }
+  if (!E.isSaveSafe || !E.isSaveSafe(next.stage)) return;
+  const blob = E.packSave(next, serverNow());
+  if (!blob) return;
+  writeSave(blob);
+}
+function announceSave(forceOff) {
+  if (role !== "host" || !code) return;
+  const blob = forceOff ? null : readSave();
+  const on = !!blob;
+  const sig = on ? ("1:" + (blob.at || 0) + ":" + ((blob.sum && blob.sum.hall) || 0)) : "0";
+  if (sig === saveAnnounced) return;
+  saveAnnounced = sig;
+  const patch = { "halls/hasSave": on };
+  if (on && blob.sum) {
+    const sum = blob.sum;
+    const names = (Array.isArray(sum.names) ? sum.names.join(", ") : String(sum.names || "Party")).slice(0, 120) || "Party";
+    patch["halls/saveSum"] = {
+      hall: sum.hall || 1, halls: sum.halls === 4 ? 4 : 6, win: sum.win || 0,
+      d: sum.d === "cozy" || sum.d === "wild" ? sum.d : "standard",
+      l: sum.l === 4 ? 4 : 6, m: sum.m === "daily" || sum.m === "first" ? sum.m : "free",
+      names, log: sum.log || 0, caught: sum.caught || 0, at: blob.at || serverNow()
+    };
+  }
+  update(ref(db, roomPath()), patch).catch(() => {});
+}
+function paintSaveBtn() {
+  const btn = els["save-run"];
+  if (!btn) return;
+  const stage = currentStage();
+  const show = role === "host" && !!S && stage !== "lobby" && stage !== "victory" && stage !== "defeat";
+  btn.hidden = !show;
+  setText(btn, saveFlash || "Save");
+}
+function maybePullCloud() {
+  if (cloudTried || readSave() || role !== "host") return;
+  cloudTried = true;
+  pullCloudSave().then((blob) => {
+    if (!blob) return;
+    saveAnnounced = "";
+    viewKey = "";
+    announceSave();
+    render();
+  });
+}
+async function continueRun() {
+  if (role !== "host") return;
+  let blob = readSave();
+  if (!blob) blob = await pullCloudSave();
+  if (!blob) { setError("No save to continue."); return; }
+  const ctx = hostCtx();
+  const next = E.applySave(blob, ctx);
+  if (!next) { setError("That save couldn't be loaded."); return; }
+  const h = halls();
+  next.sk = typeof h.start === "number" ? h.start : 0;
+  next.ck = typeof h.cont === "number" ? h.cont : 0;
+  sent = {};
+  sel = -1;
+  tossItem = "";
+  await hostWrite(next);
+}
+function manualSave() {
+  if (role !== "host" || !S) return;
+  const blob = E.packSave(S, serverNow());
+  if (!blob) { setError("You can save after this hall or catch."); return; }
+  writeSave(blob);
+  saveFlash = "Saved!";
+  paintSaveBtn();
+  saveAnnounced = "";
+  announceSave();
+  setTimeout(() => { if (saveFlash === "Saved!") { saveFlash = ""; paintSaveBtn(); } }, 1500);
+  beep(700, 80);
+}
 function nameOf(pid) { return (S && S.P && S.P[pid] && S.P[pid].n) || (room && room.players && room.players[pid] && cleanName(room.players[pid].name)) || "Someone"; }
 function myInput() { const v = (halls().in || {})[uid]; return v && S && v.a === S.a ? v : null; }
 
@@ -489,15 +627,22 @@ function lobbyView() {
   const l = cfg.l === 4 ? 4 : 6;
   const m = cfg.m === "daily" ? "daily" : cfg.m === "first" ? "first" : "free";
   const players = playerRows();
-  const hostRow = room.hostId && room.players && room.players[room.hostId];
   const dm = E.dailyMod && W.mod ? W.mod(E.dailyMod(serverNow())) : null;
-  let html = hint("lobby", isHost ? "Pick a length, then Start." : "The host will start the game.");
-  html += `<h2 class="section-label">Players</h2><ul class="score-list people">` +
+  const save = isHost ? readSave() : null;
+  let html = `<h2 class="section-label">Players</h2><ul class="score-list people">` +
     (players.map((row) => `<li>${row.emo}${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
   if (isHost) {
-    html += cfgPanel(true, d, l, m, dm);
+    html += `<div class="wh-start">`;
+    html += `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="start" id="start">Start</button>`;
+    if (save) {
+      html += `<button type="button" class="btn btn-ghost wh-cont" data-do="continue" id="continue">Continue</button>`;
+      html += `<p class="wh-cont-sum">${esc(saveLine(save.sum))}</p>`;
+    }
+    html += fold("opts", "Options", cfgPanel(true, d, l, m, dm));
+    html += `</div>`;
   } else {
-    html += `<p class="wh-cfg-sum">${cfgSummary(d, l, m)}</p>` + fold("settings", "Game options", cfgPanel(false, d, l, m, dm));
+    html += `<p class="wh-wait">Waiting for host</p>`;
+    html += `<button type="button" class="btn btn-ghost t-claim" data-do="claim" id="claim-host">I'm hosting</button>`;
   }
   const extras = [];
   const pt = readPartner();
@@ -510,8 +655,6 @@ function lobbyView() {
   if (feat) extras.push(feat);
   extras.push(recordHtml() + bigToggle());
   html += fold("more", "More", extras.join(""));
-  if (isHost) html += `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="start" id="start">Start game</button>`;
-  else html += `<button type="button" class="btn btn-ghost t-claim" data-do="claim" id="claim-host">I'm hosting</button>`;
   return html;
 }
 
@@ -1323,6 +1466,8 @@ function render() {
     if (ni) { try { ni.focus(); } catch (e) {} }
     if (stage === "battle" && S.boss && S.boss.intent && (S.boss.intent.u === uid || S.boss.intent.u2 === uid) && !myInput()) beep(300, 160, "sawtooth", 0.04);
   }
+  if (stage === "lobby" && role === "host") { announceSave(); maybePullCloud(); }
+  paintSaveBtn();
   paintLive(stage);
   keepAwake(stage);
   if (dexOpen) paintDex();
@@ -1638,6 +1783,7 @@ async function hostWrite(next, extra) {
     await update(ref(db, roomPath()), patch);
     lastHb = Date.now();
     S = next; sRaw = raw;
+    maybeAutosave(next);
   } catch (e) {
     setError(friendlyError(e));
   } finally {
@@ -1694,6 +1840,11 @@ function hostLoop() {
   const startAt = typeof h.start === "number" ? h.start : 0;
   if ((stage === "lobby" || stage === "victory" || stage === "defeat") && startAt && startAt > ((S && S.sk) || 0)) {
     startRun();
+    return;
+  }
+  const contAt = typeof h.cont === "number" ? h.cont : 0;
+  if (stage === "lobby" && contAt && contAt > ((S && S.ck) || 0)) {
+    continueRun();
     return;
   }
   if (S && stage !== "lobby" && EMULATOR && typeof window.__hallsMutate === "function") {
@@ -1780,6 +1931,8 @@ function onView(event) {
     return;
   }
   if (what === "start") { if (role === "host") startRun(); return; }
+  if (what === "continue") { if (role === "host") continueRun(); return; }
+  if (what === "save") { manualSave(); return; }
   if (what === "again") { if (role === "host") startRun(); return; }
   if (what === "full") {
     if (role !== "host") return;
@@ -2078,6 +2231,7 @@ function bind() {
     }
     viewKey = ""; render();
   });
+  if (els["save-run"]) els["save-run"].addEventListener("click", () => { manualSave(); });
   els.leave.addEventListener("click", () => { leaveRoom(); });
   els["dex-toggle"].addEventListener("click", () => {
     dexOpen = !dexOpen;
