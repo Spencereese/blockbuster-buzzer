@@ -292,6 +292,21 @@ body.t-sheet-open { overflow: hidden; }
 .t-gone[hidden] { display: none; }
 .t-gone-text { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
 .t-gone .btn { width: 100%; }
+
+/* Non-host lobby: the host's face pulses. No status text. */
+.t-wait { display: flex; align-items: center; justify-content: center; margin: 36px 0 24px; }
+.t-wait[hidden] { display: none; }
+.t-wait-av {
+  width: 96px; height: 96px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 1;
+  color: #2a140e;
+  animation: t-wait-pulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes t-wait-pulse {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.08); opacity: 0.72; }
+}
 .score.is-off { opacity: 0.45; }
 
 /* ---------- Pursuit: one big action at a time ---------- */

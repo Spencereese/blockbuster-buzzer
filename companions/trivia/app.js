@@ -145,7 +145,7 @@ const els = {};
   "custom-save", "custom-cancel", "custom-list", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
-  "p-meta", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
+  "p-meta", "p-wait", "p-wait-av", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
   "mode", "custom-cat", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
   "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
@@ -1216,11 +1216,18 @@ function dropRoom(message) {
 
 function hostPlays() { return !!(room && room.players && room.players[uid]); }
 
+/* Only the signed-in uid that matches rooms/{code}/hostId is the host.
+   An empty uid must never win this check, or every phone looks like the host. */
+function iAmHost() {
+  return !!(uid && room && typeof room.hostId === "string" && room.hostId === uid);
+}
+
 /* Everyone joins as a player; the phone whose uid is hostId also gets the
    host controls. Re-checked on every room update, so a hand-off in the
    lobby (I'm hosting) switches both phones. */
 function showRole() {
-  const next = room && room.hostId === uid ? "host" : "player";
+  if (!room || !uid) return;
+  const next = iAmHost() ? "host" : "player";
   if (next === role) return;
   const was = role;
   role = next;
@@ -1427,6 +1434,7 @@ function isStep(patch) {
     Object.prototype.hasOwnProperty.call(patch, "trivia/stage") || Object.prototype.hasOwnProperty.call(patch, "trivia/n");
 }
 async function hostUpdate(patch) {
+  if (!iAmHost()) return false;
   let step = 0;
   if (isStep(patch)) {
     const last = trivia().step;
@@ -2564,6 +2572,7 @@ function renderPlayerPursuit(t, stage) {
 }
 
 async function startGame() {
+  if (!iAmHost()) return;
   if (modePref === "pursuit" && !classicPref) {
     await startPursuit();
     return;
@@ -4154,10 +4163,23 @@ function renderPlayer() {
   let state = "locked";
   const mine = rows.find((row) => row.pid === uid);
   const result = t.result && t.result.n === n ? t.result : null;
-  if (stage === "lobby") {
-    const hostRow = room.hostId && room.players && room.players[room.hostId];
-    place = "You're in";
-    gap = hostRow ? showName(hostRow.name) + " is hosting." : "Waiting for a host. Tap I'm hosting to run the game.";
+  const waiting = stage === "lobby";
+  if (els["p-wait"]) {
+    els["p-wait"].hidden = !waiting;
+    if (waiting) {
+      const hostRow = room && room.hostId && room.players && room.players[room.hostId];
+      const av = els["p-wait-av"];
+      const icon = hostRow && validIcon(hostRow.icon) ? hostRow.icon : "";
+      av.textContent = icon || (hostRow ? (showName(hostRow.name).charAt(0) || "") : "");
+      av.style.background = hostRow ? avColor({ pid: room.hostId, av: typeof hostRow.av === "number" ? hostRow.av : -1 }) : "var(--surface, #2a2434)";
+    }
+  }
+  if (els["p-meta"]) els["p-meta"].hidden = waiting;
+  if (els.place) els.place.hidden = waiting;
+  if (els.gap) els.gap.hidden = waiting;
+  if (waiting) {
+    place = "";
+    gap = "";
   } else if (stage === "intro") {
     place = "Get ready";
     gap = "";
@@ -4267,12 +4289,13 @@ function noteAch() {
 }
 
 function render() {
+  showRole();
   const tNow = trivia();
   syncTypedAnswerFields(tNow, tNow.stage || "lobby");
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
-  if (role === "host") renderHost();
+  if (iAmHost()) renderHost();
   else if (role === "player") renderPlayer();
   if (room) {
     paintTeam("h", trivia(), role === "host" ? trivia().stage || "lobby" : "");
@@ -4426,6 +4449,7 @@ function countFlags(flags) {
   return playerRows(false).filter((row) => (flags || {})[row.pid]).length;
 }
 async function rootUpdate(patch) {
+  if (!iAmHost()) return false;
   /* Same step guard as hostUpdate for party steps written from the root. */
   const T = "rooms/" + code + "/trivia/";
   let step = 0;
@@ -5501,6 +5525,7 @@ function bind() {
     });
   });
   els.start.addEventListener("click", () => {
+    if (!iAmHost()) return;
     if (trivia().stage === "over") backToLobby();
     else startGame();
   });
