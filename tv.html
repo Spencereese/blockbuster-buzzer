@@ -41,7 +41,7 @@
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-help" aria-label="How to play this round" hidden>?</button>
-      <button type="button" class="tv-btn tv-small tv-focus tv-mute" id="tv-mute" data-gn-mute aria-pressed="false" aria-label="Mute sounds">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus tv-mute" id="tv-mute" data-gn-mute data-label-off="1" aria-pressed="false" aria-label="Mute sounds"><span class="tv-snd-on">🔊</span><span class="tv-snd-off">🔇</span></button>
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
     </div>
@@ -160,8 +160,12 @@
     <ol class="tv-podium" id="tv-podium"></ol>
     <ol class="tv-scores tv-final" id="tv-final"></ol>
     <p class="tv-over-note" id="tv-over-note" hidden></p>
-    <button type="button" class="tv-btn tv-gold tv-focus tv-again" id="tv-again">Play again</button>
-    <p class="tv-noinput-note">The host taps <b>Play again</b> on their phone.</p>
+    <div class="tv-endrow">
+      <button type="button" class="tv-btn tv-gold tv-focus tv-again" id="tv-again" aria-label="Play again"><span class="tv-end-ico">↻</span></button>
+      <button type="button" class="tv-btn tv-focus tv-end-new" id="tv-over-new" aria-label="New game"><span class="tv-end-ico">✦</span></button>
+      <button type="button" class="tv-btn tv-focus tv-end-menu" id="tv-over-menu" aria-label="Menu"><span class="tv-end-ico">⌂</span></button>
+    </div>
+    <p class="tv-noinput-note" aria-hidden="true">📱 ↻ ✦ ⌂</p>
   </section>
 
   <section class="tv-panel tv-bb" id="tv-bb" hidden>

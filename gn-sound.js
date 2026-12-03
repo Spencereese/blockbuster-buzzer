@@ -10,6 +10,44 @@
   var musicOn = false;
   var musicTimer = 0;
   var musicBar = 0;
+  /* Optional lofi file (set with GnSound.lofi(src)): loops under the sounds and ducks for them. */
+  var lofiSrc = "";
+  var lofiEl = null;
+  var lofiBad = false;
+  var duckTimer = 0;
+  var LOFI_VOL = 0.28;
+  function lofiPlay() {
+    var p;
+    if (!lofiSrc || lofiBad || muted || !unlocked) return false;
+    if (!lofiEl) {
+      try {
+        lofiEl = new Audio(lofiSrc);
+        lofiEl.loop = true;
+        lofiEl.volume = LOFI_VOL;
+        lofiEl.addEventListener("error", function () { lofiBad = true; if (musicOn && !muted) startMusic(); });
+      } catch (e) { lofiBad = true; lofiEl = null; return false; }
+    }
+    try {
+      p = lofiEl.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e2) { return false; }
+    return true;
+  }
+  function lofiPause() { if (lofiEl) { try { lofiEl.pause(); } catch (e) {} } }
+  function duck() {
+    var step = 0;
+    if (!lofiEl || lofiEl.paused) return;
+    clearInterval(duckTimer);
+    lofiEl.volume = LOFI_VOL * 0.2;
+    duckTimer = setTimeout(function () {
+      duckTimer = setInterval(function () {
+        step += 1;
+        if (!lofiEl) { clearInterval(duckTimer); return; }
+        lofiEl.volume = Math.min(LOFI_VOL, LOFI_VOL * (0.2 + step * 0.1));
+        if (step >= 8) clearInterval(duckTimer);
+      }, 120);
+    }, 1300);
+  }
   try { muted = localStorage.getItem(KEY) === "1"; } catch (e) {}
 
   function AC() { return root.AudioContext || root.webkitAudioContext; }
@@ -102,6 +140,7 @@
   function play(name, extra) {
     var c, n, i;
     if (muted) return false;
+    if (name !== "tick" && name !== "timer") duck();
     c = context();
     if (!c || c.state === "suspended") return false;
     n = extra || 1;
@@ -171,6 +210,7 @@
   function startMusic() {
     musicOn = true;
     if (muted || !unlocked) return;
+    if (lofiSrc && !lofiBad && lofiPlay()) return;
     if (musicTimer) return;
     musicBar = 0;
     function bar() {
@@ -192,6 +232,7 @@
   }
   function stopMusic(keepWanted) {
     if (!keepWanted) musicOn = false;
+    lofiPause();
     clearTimeout(musicTimer);
     musicTimer = 0;
   }
@@ -217,7 +258,7 @@
 
   var api = {
     unlock: unlock, play: play, event: eventSound,
-    music: setMusic, muted: isMuted, setMuted: setMuted, toggle: toggle,
+    music: setMusic, lofi: function (src) { lofiSrc = src || ""; }, muted: isMuted, setMuted: setMuted, toggle: toggle,
     ready: function () { return unlocked; }, paint: paintButtons
   };
   root.GnSound = api;
