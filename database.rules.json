@@ -241,9 +241,14 @@
               ".validate": "$uid === auth.uid && newData.val() === true && !data.exists() && newData.parent().parent().child('stage').val() === 'fwrite' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('f').child(newData.parent().parent().child('n').val() + '').child($uid).exists()"
             }
           },
+          "fhit": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.val() === true"
+            }
+          },
           "fvoted": {
             "$uid": {
-              ".validate": "$uid === auth.uid && newData.val() === true && !data.exists() && newData.parent().parent().child('stage').val() === 'fvote' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('fv').child(newData.parent().parent().child('n').val() + '').child($uid).exists()"
+              ".validate": "(newData.parent().parent().parent().child('hostId').val() === auth.uid && newData.val() === true) || ($uid === auth.uid && newData.val() === true && !data.exists() && newData.parent().parent().child('stage').val() === 'fvote' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('fv').child(newData.parent().parent().child('n').val() + '').child($uid).exists())"
             }
           },
           "tally": {

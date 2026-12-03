@@ -4830,7 +4830,6 @@ async function fibCheck() {
       if (typedMatches(f.t, item.a)) {
         const row = playerRows(false).find((r) => r.pid === pid);
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
-        patch["rooms/" + code + "/trivia/fdone/" + pid] = true;
         patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
         patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
         if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
