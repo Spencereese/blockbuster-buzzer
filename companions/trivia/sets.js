@@ -1,7 +1,7 @@
 /* Question sets for TV Trivia: the host's own sets plus shared ones, each a
    Trivia category of its own.
 
-   A set: { id, name, emoji, shared, at, items: [{ q, a, cat }] }
+   A set: { id, name, emoji, shared, at, items: [{ q, a, cat, wrong? }] }
    - Guests keep sets on this phone only (localStorage "gn-trivia-sets").
    - Signed-in players keep them at users/{uid}/questionSets/{id} and in a
      per-account cache ("gn-trivia-sets:uid:{uid}").
@@ -18,6 +18,7 @@
    copy of the app adds there is folded in again. "gn-trivia-custom-bak"
    keeps the first original. */
 import { db, auth } from "../../auth.js";
+import { cleanWrong } from "./mc.js";
 import {
   ref, get as dbGet, set as dbSet, update as dbUpdate, remove as dbRemove, onValue, onDisconnect
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -35,6 +36,8 @@ const ID_RE = /^[a-z0-9]{3,12}$/;
 
 const listeners = [];
 const editors = [];
+const fill = {};
+let fillUnsub = null;
 let queue = Promise.resolve();
 let pushTimer = 0;
 let cloud = "local"; /* "local" (guest) | "pending" | "synced" | "error" */
@@ -58,7 +61,21 @@ function cleanItem(raw) {
   const a = cleanText(raw.a, 200);
   if (!q || !a) return null;
   const cat = raw.cat != null ? raw.cat : raw.c;
-  return { q: q, a: a, cat: CATS.indexOf(cat) !== -1 ? cat : "wild" };
+  const out = { q: q, a: a, cat: CATS.indexOf(cat) !== -1 ? cat : "wild" };
+  const w = cleanWrong(raw.wrong != null ? raw.wrong : raw.w, a);
+  if (w) out.wrong = w;
+  return out;
+}
+function wrongSig(item) {
+  const w = item && item.wrong ? cleanWrong(item.wrong, item.a) : null;
+  return w ? w.join("\u0001") : "";
+}
+function mergeItem(keep, other) {
+  if (!keep) return other;
+  if (!other) return keep;
+  if (wrongSig(keep)) return keep;
+  if (wrongSig(other)) return Object.assign({}, keep, { wrong: other.wrong });
+  return keep;
 }
 function itemList(value) {
   if (Array.isArray(value)) return value;
@@ -97,7 +114,11 @@ function union(a, b) {
   const out = [];
   a.concat(b).forEach((i) => {
     const k = itemKey(i);
-    if (!seen[k] && out.length < MAX_ITEMS) { seen[k] = 1; out.push(i); }
+    if (seen[k] != null) {
+      out[seen[k]] = mergeItem(out[seen[k]], i);
+      return;
+    }
+    if (out.length < MAX_ITEMS) { seen[k] = out.length; out.push(i); }
   });
   return out;
 }
@@ -184,6 +205,7 @@ export function initSets() {
   ensureLegacy();
   adoptGuest();
   cloud = signedUid() ? "pending" : "local";
+  watchFills();
   emit();
 }
 
@@ -267,7 +289,12 @@ function toDb(s) {
     name: s.name,
     shared: s.shared === true,
     at: s.at || Date.now(),
-    items: s.items.map((i) => ({ q: i.q, a: i.a, c: i.cat }))
+    items: s.items.map((i) => {
+      const row = { q: i.q, a: i.a, c: i.cat };
+      const w = cleanWrong(i.wrong, i.a);
+      if (w) row.w = w;
+      return row;
+    })
   };
   if (s.emoji) out.emoji = s.emoji;
   return out;
@@ -293,6 +320,7 @@ async function runSync() {
   const uid = signedUid();
   if (!uid) { cloud = "local"; return false; }
   try {
+    watchFills();
     ensureLegacy();
     adoptGuest();
     const base = "users/" + uid + "/questionSets";
@@ -324,7 +352,9 @@ async function runSync() {
         /* Three-way: what was last synced decides whether a missing item was deleted or never there. */
         const rKeys = new Set(r.items.map(itemKey));
         const lKeys = new Set(l.items.map(itemKey));
-        const items = l.items.filter((i) => rKeys.has(itemKey(i)) || !baseKeys.has(itemKey(i)));
+        const rBy = {};
+        r.items.forEach((i) => { rBy[itemKey(i)] = i; });
+        const items = l.items.filter((i) => rKeys.has(itemKey(i)) || !baseKeys.has(itemKey(i))).map((i) => mergeItem(i, rBy[itemKey(i)]));
         r.items.forEach((i) => { if (!lKeys.has(itemKey(i)) && !baseKeys.has(itemKey(i)) && items.length < MAX_ITEMS) items.push(i); });
         pick = Object.assign({}, newer, { items: items });
         if (items.length !== l.items.length || items.some((i, n) => !l.items[n] || itemKey(l.items[n]) !== itemKey(i))) pick.at = Math.max(l.at, r.at, Date.now());
@@ -335,7 +365,7 @@ async function runSync() {
       } else {
         pick = newer;
       }
-      const same = pick.name === r.name && pick.emoji === r.emoji && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i));
+      const same = pick.name === r.name && pick.emoji === r.emoji && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i) && wrongSig(r.items[n]) === wrongSig(i));
       if (!same) up[id] = toDb(pick);
       out.push(pick);
     });
@@ -409,3 +439,50 @@ export async function loadShared(owner, id) {
   return s ? s.items : [];
 }
 export function myUid() { return signedUid(); }
+
+/* ---------- fill-in-answers requests (bot-written choices) ---------- */
+
+function newReqId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return "r" + Array.prototype.map.call(bytes, (b) => (b % 36).toString(36)).join("");
+}
+export function fillState(setId) { return fill[setId] || null; }
+export function watchFills() {
+  if (fillUnsub) { try { fillUnsub(); } catch (e) {} fillUnsub = null; }
+  Object.keys(fill).forEach((k) => { delete fill[k]; });
+  const uid = signedUid();
+  if (!uid) return;
+  fillUnsub = onValue(ref(db, "users/" + uid + "/fillStatus"), (snap) => {
+    const raw = snap.val() || {};
+    Object.keys(fill).forEach((k) => { delete fill[k]; });
+    Object.keys(raw).forEach((id) => {
+      const row = raw[id];
+      if (!row || typeof row !== "object") return;
+      const status = row.status === "Ready" ? "Ready" : row.status === "pending" ? "pending" : "";
+      if (!status) return;
+      fill[id] = { rid: String(row.rid || ""), status: status, at: typeof row.at === "number" ? row.at : 0 };
+    });
+    emit();
+  }, () => {});
+}
+export async function requestFill(id) {
+  const uid = signedUid();
+  const s = getSet(id);
+  if (!uid) return { error: "sign-in" };
+  if (!s || !s.items.length) return { error: "empty" };
+  const have = fill[id];
+  if (have && have.status === "pending") return have;
+  const rid = newReqId();
+  const at = Date.now();
+  const path = "users/" + uid + "/questionSets/" + id;
+  try {
+    await dbSet(ref(db, "fillRequests/" + rid), { uid: uid, setId: id, status: "pending", at: at, path: path });
+    await dbSet(ref(db, "users/" + uid + "/fillStatus/" + id), { rid: rid, status: "pending", at: at });
+    fill[id] = { rid: rid, status: "pending", at: at };
+    emit();
+    return fill[id];
+  } catch (err) {
+    return { error: "write" };
+  }
+}
