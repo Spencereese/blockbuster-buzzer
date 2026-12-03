@@ -242,6 +242,7 @@ body.t-sheet-open { overflow: hidden; }
 .t-fix { display: block; margin: 0 auto 4px; width: auto; min-height: 32px; padding: 0 14px; font-size: 13px; }
 
 /* Player phone */
+.t-claim.is-armed { color: var(--gold, #ffd166); border-color: currentColor; }
 .t-claim.is-quiet { display: block; width: auto; min-height: 32px; margin: 4px auto 8px; padding: 0 14px; font-size: 13px; }
 #board-label[hidden], #board[hidden] { display: none; }
 .t-reacts { margin: 10px 0 4px; }

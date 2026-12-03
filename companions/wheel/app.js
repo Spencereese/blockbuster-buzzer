@@ -5,6 +5,7 @@
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -147,16 +148,11 @@ async function joinRoom(value, name, wantHost) {
     av: avPref,
     ...iconField()
   });
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here
+     (compare-and-set), and this phone shows what the database says. */
   let msg = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) msg = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
-  }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) msg = "Someone is already hosting. You're in as a player.";
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
   showCodeInUrl(value);
@@ -410,7 +406,7 @@ async function hostTool(kind) {
 }
 
 async function takeOver() {
-  try { await set(ref(db, path() + "/hostId"), uid); } catch (e) { setError("Couldn't take over. Try again in a moment."); }
+  try { const got = await takeHost(code, uid, room); if (!got.ok) setError("Someone else is hosting now."); } catch (e) { setError("Couldn't take over. Try again in a moment."); }
 }
 
 /* Lifetime stats once per finished game on this phone. */

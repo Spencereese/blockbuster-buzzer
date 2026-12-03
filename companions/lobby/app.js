@@ -10,6 +10,7 @@
    (lobby/key) for the TV picker, since a Cast/AirPlay screen has no remote. */
 import { db, auth, ensureUser, displayName, cleanName, iconField, EMULATOR } from "../../auth.js";
 import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { autoHost } from "../hostsync.js";
 import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
 
 const GAMES = ["trivia", "wheel", "close", "blockbuster", "take5tv", "words", "halls"];
@@ -144,7 +145,7 @@ function watch() {
     if (d.life && d.life.closed) return;
     if (d.game !== "lobby") { follow(d.game); return; }
     if (!d.players || !d.players[uid]) { joinMe().catch(() => {}); return; }
-    if (!d.hostId || !(d.players && d.players[d.hostId])) claimHost();
+    claimHost();
     render();
   });
 }
@@ -153,16 +154,13 @@ async function joinMe() {
   const prev = (await get(mine)).val();
   await set(mine, Object.assign({ name: myName, joined: prev && typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField()));
 }
+/* Nobody hosting (no host, or the host left): the first person in line takes
+   it, by compare-and-set. A host who is only asleep keeps the seat. */
 let claiming = false;
 async function claimHost() {
-  if (claiming) return;
+  if (claiming || !room) return;
   claiming = true;
-  try {
-    await runTransaction(ref(db, "rooms/" + code + "/hostId"), (cur) => {
-      if (cur && room.players && room.players[cur]) return undefined;
-      return uid;
-    }, { applyLocally: false });
-  } catch (e) {} finally { claiming = false; }
+  try { await autoHost(code, uid, room, now()); } catch (e) {} finally { claiming = false; }
 }
 async function enter(c) {
   const snap = await get(ref(db, "rooms/" + c));
