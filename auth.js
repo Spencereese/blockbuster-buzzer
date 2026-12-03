@@ -289,6 +289,15 @@ export function currentUser() {
 
 export function ensureUser() {
   if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  /* Wait for Firebase to restore a saved account first. Signing in
+     anonymously before that finishes replaces a signed-in player with a
+     brand-new guest. */
+  const restored = typeof auth.authStateReady === "function" ? auth.authStateReady().catch(function () {}) : Promise.resolve();
+  return restored.then(function () {
+    return auth.currentUser || startAnonymous();
+  });
+}
+function startAnonymous() {
   return new Promise(function (resolve, reject) {
     let settled = false;
     const unsub = onAuthStateChanged(auth, function (user) {
