@@ -4834,7 +4834,7 @@ async function fibCheck() {
         patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
         patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
         if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
-        if (row && !(t.fhit || {})[pid]) patch["players/" + pid + "/score"] = row.score + truthPts(t);
+        if (row && !(t.fhit || {})[pid]) patch["rooms/" + code + "/players/" + pid + "/score"] = row.score + truthPts(t);
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
