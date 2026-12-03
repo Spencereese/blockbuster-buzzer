@@ -140,7 +140,7 @@ const els = {};
 [
   "connect", "error", "gate", "host", "player", "join-host", "tv-tip", "h-buzz", "h-me", "claim-host", "join-form", "join-code", "join-name",
   "join-submit", "room-code", "tv-hint", "setup", "final", "final-winner", "lobby-players", "packs",
-  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "set-new", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "custom-form", "custom-mode", "custom-q", "custom-a",
+  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "set-new", "set-view", "set-meta", "set-name", "set-emoji", "set-saved", "set-vis", "set-nudge", "set-back", "set-del", "custom-form", "custom-mode", "custom-q", "custom-a",
   "custom-save", "custom-cancel", "custom-list", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
@@ -344,19 +344,37 @@ function readCustomStorage() {
   return Array.isArray(list) ? list : [];
 }
 
-function paintCustomSaved(on) {
+let cloudTick = "";
+function ensureCustomSavedTick() {
   const done = els && els["custom-done"];
-  if (!done) return;
+  if (!done) return null;
   let tick = document.getElementById("custom-saved");
   if (!tick) {
     tick = document.createElement("span");
     tick.id = "custom-saved";
-    tick.className = "fine t-custom-saved";
+    tick.className = "fine t-custom-saved t-set-saved";
     tick.setAttribute("aria-live", "polite");
     done.insertAdjacentElement("afterend", tick);
   }
-  tick.hidden = !on;
-  tick.textContent = on ? "Saved" : "";
+  return tick;
+}
+function setCloudTick(state) {
+  if (state === "saving") cloudTick = "Saving";
+  else if (state === "saved") cloudTick = "Saved";
+  ensureCustomSavedTick();
+  document.querySelectorAll("#custom-saved, #set-saved, .t-set-saved").forEach((tick) => {
+    if (!cloudTick) { tick.hidden = true; tick.textContent = ""; return; }
+    tick.hidden = false;
+    tick.textContent = cloudTick;
+  });
+  if (els && els.setup && !els.setup.hidden && typeof renderSetupControls === "function") {
+    try { renderSetupControls(); } catch (e) {}
+  }
+}
+function paintCustomSaved(on) {
+  if (on) setCloudTick("saved");
+  else ensureCustomSavedTick();
+  setCloudTick(cloudTick === "Saved" || on ? "saved" : (cloudTick === "Saving" ? "saving" : ""));
 }
 
 let customBackupTimer = 0;
@@ -365,8 +383,9 @@ let customBackupChain = Promise.resolve();
    (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
 function pushCustomBackup() {
   clearTimeout(customBackupTimer);
+  setCloudTick("saving");
   customBackupTimer = setTimeout(function () {
-    customBackupChain = customBackupChain.then(pushCustomExact).catch(function () {});
+    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { setCloudTick("saved"); }).catch(function () {});
   }, 300);
 }
 async function pushCustomExact() {
@@ -379,6 +398,7 @@ async function pushCustomExact() {
 }
 
 function syncCustomBackup() {
+  setCloudTick("saving");
   const run = customBackupChain.then(async function () {
     const user = auth.currentUser;
     const gid = guestId();
@@ -400,7 +420,7 @@ function syncCustomBackup() {
         }
       }
     });
-    if (result && result.uploaded) paintCustomSaved(true);
+    if (result && (result.uploaded || (result.path && result.merged && result.merged.length))) paintCustomSaved(true);
     if (result && result.localChanged) {
       try { Sets.pullLegacy(); } catch (e) {}
       try { if (editSetId) renderSets(); } catch (e) {}
@@ -480,7 +500,8 @@ function refreshSets() {
   if (key === setsUser) return;
   setsUser = key;
   Sets.initSets();
-  Sets.syncCloud().then((saved) => { if (saved) paintCustomSaved(true); if (role === "host") renderSetupControls(); });
+  if (Sets.canShare()) setCloudTick("saving");
+  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") setCloudTick("saved"); if (role === "host") renderSetupControls(); });
   if (code) Sets.publishToRoom(code);
 }
 function lobbyPackTitle() {
@@ -3503,8 +3524,14 @@ function renderSetupControls() {
       const on = pack.id === packId;
       const count = pack.count != null ? pack.count : pack.items.length;
       const badge = pack.mine ? '<span class="t-pack-badge" aria-label="' + (pack.shared ? "Shared" : "Private") + '">' + (pack.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + "</span>" : "";
-      return '<button type="button" role="radio" class="t-pack' + (pack.mine ? " is-set" : "") + '" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
-        '<span class="t-pack-title">' + (pack.icon ? esc(pack.icon) + " " : "") + esc(pack.title) + '</span><span class="t-pack-count">' + badge + count + "</span></button>";
+      const sid = pack.mine && pack.id.indexOf("set:") === 0 ? pack.id.slice(4) : "";
+      const tick = pack.mine && on && cloudTick ? '<span class="t-set-saved">' + esc(cloudTick) + "</span>" : "";
+      const tile = '<button type="button" role="radio" class="t-pack' + (pack.mine ? " is-set" : "") + '" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
+        '<span class="t-pack-title">' + (pack.icon ? esc(pack.icon) + " " : "") + esc(pack.title) + tick + '</span><span class="t-pack-count">' + badge + count + "</span></button>";
+      if (pack.mine && on && sid) {
+        return '<div class="t-pack-cell is-on">' + tile + '<button type="button" class="t-pack-plus" data-edit-set="' + esc(sid) + '">+ Add</button></div>';
+      }
+      return tile;
     }).join("") + '<button type="button" class="t-pack t-pack-add" data-sets="1" aria-label="My sets"><span class="t-pack-title">+ My sets</span></button>';
     if (els.packs.getAttribute("data-html") !== html) {
       els.packs.innerHTML = html;
@@ -3559,6 +3586,10 @@ function renderSets() {
     const shared = btn.getAttribute("data-vis") === "shared";
     btn.setAttribute("aria-checked", String(shared === (cur.shared && can)));
   });
+  if (els["set-saved"]) {
+    els["set-saved"].hidden = !cloudTick;
+    els["set-saved"].textContent = cloudTick || "";
+  }
   els["set-nudge"].hidden = can;
   els["set-del"].hidden = cur.id === Sets.DEFAULT_ID;
   setText(els["set-del"], "Delete set");
@@ -5310,6 +5341,19 @@ function bind() {
     if (els["join-code"].value !== next) els["join-code"].value = next;
   });
   els.packs.addEventListener("click", (event) => {
+    const edit = event.target.closest("[data-edit-set]");
+    if (edit) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = edit.getAttribute("data-edit-set");
+      if (!id) return;
+      packId = "set:" + id;
+      savePrefs();
+      els.setup.hidden = true;
+      els.custom.hidden = false;
+      openSet(id);
+      return;
+    }
     const btn = event.target.closest("[data-pack]");
     if (!btn) return;
     packId = btn.getAttribute("data-pack");
