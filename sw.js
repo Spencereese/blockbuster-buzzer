@@ -101,6 +101,7 @@ var ASSETS = [
   "./cast-receiver.html",
   "./companions/cast-sender.js",
   "./companions/trivia/index.html",
+  "./companions/trivia/custom-sync.js",
   "./companions/trivia/app.js",
   "./companions/trivia/trivia.css",
   "./companions/trivia/packs.js",
