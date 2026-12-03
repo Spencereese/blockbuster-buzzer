@@ -34,6 +34,7 @@ const CATS = ["movies", "geo", "science", "music", "tv", "wild"];
 const ID_RE = /^[a-z0-9]{3,12}$/;
 
 const listeners = [];
+const editors = [];
 let queue = Promise.resolve();
 let pushTimer = 0;
 let cloud = "local"; /* "local" (guest) | "pending" | "synced" | "error" */
@@ -111,6 +112,14 @@ function newId(sets) {
 }
 function emit() { listeners.slice().forEach((fn) => { try { fn(); } catch (e) {} }); }
 export function onChange(fn) { listeners.push(fn); }
+/* Fires after an edit to the default set (the one mirrored to the old key). */
+export function onDefaultEdit(fn) { editors.push(fn); }
+/* The old key changed under us (a cloud merge, or an older copy of the app). */
+export function pullLegacy() {
+  ensureLegacy();
+  emit();
+  schedulePush();
+}
 
 /* Write the default set back to the old key, same format, for any copy of
    the app still running the old code. */
@@ -185,7 +194,10 @@ export function cloudState() { return cloud; }
 
 function persist(sets, touched) {
   writeStore(storeKey(), sets);
-  if (touched === DEFAULT_ID) mirror(sets);
+  if (touched === DEFAULT_ID) {
+    mirror(sets);
+    editors.slice().forEach((fn) => { try { fn(); } catch (e) {} });
+  }
   emit();
   schedulePush();
 }
@@ -291,6 +303,9 @@ async function runSync() {
     const delKey = GUEST_KEY + "-del:uid:" + uid;
     let dels = [];
     try { dels = JSON.parse(lsGet(delKey) || "[]"); } catch (e) {}
+    const baseKey = GUEST_KEY + "-base:uid:" + uid;
+    let synced = {};
+    try { synced = JSON.parse(lsGet(baseKey) || "{}") || {}; } catch (e) {}
     const sets = load();
     const up = {};
     const out = [];
@@ -303,16 +318,25 @@ async function runSync() {
       if (l && !r) { out.push(l); up[id] = toDb(l); return; }
       if (r && !l) { out.push(r); return; }
       let pick = l;
-      if (id === DEFAULT_ID) {
+      const baseKeys = synced[id] ? new Set(synced[id]) : null;
+      const newer = r.at > l.at ? r : l;
+      if (baseKeys) {
+        /* Three-way: what was last synced decides whether a missing item was deleted or never there. */
+        const rKeys = new Set(r.items.map(itemKey));
+        const lKeys = new Set(l.items.map(itemKey));
+        const items = l.items.filter((i) => rKeys.has(itemKey(i)) || !baseKeys.has(itemKey(i)));
+        r.items.forEach((i) => { if (!lKeys.has(itemKey(i)) && !baseKeys.has(itemKey(i)) && items.length < MAX_ITEMS) items.push(i); });
+        pick = Object.assign({}, newer, { items: items });
+        if (items.length !== l.items.length || items.some((i, n) => !l.items[n] || itemKey(l.items[n]) !== itemKey(i))) pick.at = Math.max(l.at, r.at, Date.now());
+      } else if (id === DEFAULT_ID) {
         const items = union(l.items, r.items);
-        pick = Object.assign({}, l.at >= r.at ? l : r, { items: items });
+        pick = Object.assign({}, newer, { items: items });
         if (items.length !== l.items.length) pick.at = Math.max(l.at, r.at, Date.now());
-        if (items.length !== r.items.length || pick.name !== r.name || pick.shared !== r.shared) up[id] = toDb(pick);
-      } else if (r.at > l.at) {
-        pick = r;
-      } else if (l.at > r.at || l.shared !== r.shared || l.name !== r.name || l.items.length !== r.items.length) {
-        up[id] = toDb(l);
+      } else {
+        pick = newer;
       }
+      const same = pick.name === r.name && pick.emoji === r.emoji && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i));
+      if (!same) up[id] = toDb(pick);
       out.push(pick);
     });
     const kept = out.slice(0, MAX_SETS);
@@ -333,6 +357,9 @@ async function runSync() {
     });
     if (dels.length) lsSet(delKey, "[]");
     if (!okAll) throw new Error("not confirmed");
+    const nextBase = {};
+    kept.forEach((k) => { nextBase[k.id] = k.items.map(itemKey); });
+    lsSet(baseKey, JSON.stringify(nextBase));
     lsSet(GUEST_KEY + "-cloud:uid:" + uid, String(Date.now()));
     cloud = "synced";
     if (mineChanged) mirror(kept);

@@ -95,8 +95,14 @@
      bluff:      a Bluff round (Fib Hunt rules) inside a Quiz game
      six:        the Classic Six names and colours are in use
      results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
-import { db, auth, ensureUser, onUser, displayName, iconField, validIcon } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, iconField, validIcon, guestId } from "../../auth.js";
 import * as Sets from "./sets.js";
+import {
+  normalizeList,
+  syncCustom,
+  primaryPath,
+  payloadFromList
+} from "./custom-sync.js";
 import {
   ref,
   get,
@@ -110,6 +116,7 @@ import {
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-trivia";
+const CUSTOM_KEY = "gn-trivia-custom";
 const DECK_KEY = "gn-trivia-deck";
 const PREFS_KEY = "gn-trivia-prefs";
 /* The last SEEN_MAX questions this phone has hosted (short ids), so new
@@ -321,6 +328,78 @@ function sixItem(row) {
   return { q: cleanText(row[0], 300), a: cleanText(row[1], 200), cat: row[2], d: tierOf(row[3]), al: Array.isArray(row[4]) ? row[4].slice(0, 6) : null };
 }
 function sixRows() { return (Array.isArray(window.TRIVIA_SIX) ? window.TRIVIA_SIX : []).filter((row) => Array.isArray(row) && CAT_IDS.indexOf(row[2]) !== -1); }
+function readCustomStorage() {
+  const list = readJson(CUSTOM_KEY, []);
+  return Array.isArray(list) ? list : [];
+}
+
+function paintCustomSaved(on) {
+  const done = els && els["custom-done"];
+  if (!done) return;
+  let tick = document.getElementById("custom-saved");
+  if (!tick) {
+    tick = document.createElement("span");
+    tick.id = "custom-saved";
+    tick.className = "fine t-custom-saved";
+    tick.setAttribute("aria-live", "polite");
+    done.insertAdjacentElement("afterend", tick);
+  }
+  tick.hidden = !on;
+  tick.textContent = on ? "Saved" : "";
+}
+
+let customBackupTimer = 0;
+let customBackupChain = Promise.resolve();
+/* After an edit to My questions: write the exact list to the old cloud backup
+   (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
+function pushCustomBackup() {
+  clearTimeout(customBackupTimer);
+  customBackupTimer = setTimeout(function () {
+    customBackupChain = customBackupChain.then(pushCustomExact).catch(function () {});
+  }, 300);
+}
+async function pushCustomExact() {
+  const user = auth.currentUser;
+  const path = primaryPath(user, guestId());
+  if (!path) return;
+  const payload = payloadFromList(readCustomStorage());
+  if (path.indexOf("guests/") === 0) await update(ref(db, path.replace(/\/triviaCustom$/, "")), { owner: user && user.uid, triviaCustom: payload });
+  else await set(ref(db, path), payload);
+}
+
+function syncCustomBackup() {
+  const run = customBackupChain.then(async function () {
+    const user = auth.currentUser;
+    const gid = guestId();
+    const result = await syncCustom({
+      user: user,
+      guestId: gid,
+      getLocal: readCustomStorage,
+      setLocal: function (list) { writeJson(CUSTOM_KEY, list); },
+      getCloud: async function (path) {
+        const snap = await get(ref(db, path));
+        return snap.exists() ? snap.val() : null;
+      },
+      setCloud: async function (path, payload, who) {
+        if (path.indexOf("guests/") === 0) {
+          const root = path.replace(/\/triviaCustom$/, "");
+          await update(ref(db, root), { owner: who && who.uid, triviaCustom: payload });
+        } else {
+          await set(ref(db, path), payload);
+        }
+      }
+    });
+    if (result && result.uploaded) paintCustomSaved(true);
+    if (result && result.localChanged) {
+      try { Sets.pullLegacy(); } catch (e) {}
+      try { if (editSetId) renderSets(); } catch (e) {}
+      try { renderSetupControls(); } catch (e) {}
+    }
+    return result;
+  }).catch(function () {});
+  customBackupChain = run.then(function () {}, function () {});
+  return run;
+}
 function allPacks() {
   const builtIn = builtInPacks();
   const mixItems = [];
@@ -390,7 +469,7 @@ function refreshSets() {
   if (key === setsUser) return;
   setsUser = key;
   Sets.initSets();
-  Sets.syncCloud().then(() => { if (role === "host") renderSetupControls(); });
+  Sets.syncCloud().then((saved) => { if (saved) paintCustomSaved(true); if (role === "host") renderSetupControls(); });
   if (code) Sets.publishToRoom(code);
 }
 function lobbyPackTitle() {
@@ -4894,12 +4973,14 @@ function bindParty() {
     els[prefix + "-fib-input"].addEventListener("input", () => { if (partyNote) { partyNote = ""; render(); } });
   });
   els["edit-prompts"].addEventListener("click", () => {
+    openSettings(false);
     els.setup.hidden = true;
     els.prompts.hidden = false;
     renderPrompts();
     els["prompt-text"].focus();
   });
   els["prompts-done"].addEventListener("click", () => {
+    openSettings(false);
     els.prompts.hidden = true;
     els.setup.hidden = false;
     renderSetupControls();
@@ -5320,6 +5401,7 @@ function bind() {
     else startGame();
   });
   function closeSets() {
+    openSettings(false);
     els.custom.hidden = true;
     els.setup.hidden = false;
     editSetId = "";
@@ -5565,8 +5647,9 @@ function boot() {
   setInterval(beat, BEAT_MS);
   setInterval(paintGone, 2000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
-  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; refreshSets(); });
+  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; syncCustomBackup(); refreshSets(); });
   Sets.onChange(() => { if (code) Sets.publishToRoom(code); if (role === "host") renderSetupControls(); });
+  Sets.onDefaultEdit(pushCustomBackup);
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;
     if (!offsetKnown) {
@@ -5579,6 +5662,7 @@ function boot() {
   if (query.name) els["join-name"].value = query.name;
   ensureUser().then(async (user) => {
     uid = user.uid;
+    await syncCustomBackup();
     await offsetReady;
     await settleAuth();
     syncUid();

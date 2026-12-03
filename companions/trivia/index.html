@@ -180,6 +180,7 @@
     <div id="prompts" hidden>
       <h2 class="section-label">My prompts</h2>
       <p class="fine t-left">Saved on this phone and mixed into Most likely to.</p>
+      <button type="button" class="btn btn-ghost" id="prompts-done">Done</button>
       <form id="prompt-form" class="t-custom-form">
         <label class="field" for="prompt-text">
           <span>Who is most likely to …</span>
@@ -190,17 +191,17 @@
         </div>
       </form>
       <ul class="score-list t-custom-list" id="prompt-list"></ul>
-      <button type="button" class="btn btn-ghost" id="prompts-done">Done</button>
     </div>
 
     <div id="custom" hidden>
       <div id="sets-home">
         <h2 class="section-label">My sets</h2>
+        <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
         <ul class="score-list t-custom-list" id="sets-list"></ul>
         <button type="button" class="btn btn-gold" id="set-new">New set</button>
-        <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
       </div>
       <div id="set-view" hidden>
+        <button type="button" class="btn btn-ghost" id="set-back">Back</button>
         <form id="set-meta" class="t-set-meta" autocomplete="off">
           <label class="field t-set-emoji" for="set-emoji">
             <span class="sr-only">Emoji</span>
@@ -235,7 +236,6 @@
           </div>
         </form>
         <ul class="score-list t-custom-list" id="custom-list"></ul>
-        <button type="button" class="btn btn-ghost" id="set-back">Back</button>
         <button type="button" class="text-btn t-end t-del" id="set-del">Delete set</button>
       </div>
     </div>

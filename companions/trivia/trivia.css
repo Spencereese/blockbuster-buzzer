@@ -76,6 +76,8 @@ main.trivia { width: min(560px, 100%); }
 .t-custom-item .text-btn { width: auto; min-height: 40px; margin: 0; padding: 0 12px; flex: 0 0 auto; }
 .t-custom-item .t-del { color: var(--danger-hi); border-color: var(--danger); }
 .t-custom-list { margin: 12px 0; }
+.t-custom-saved { display: inline-block; margin: 0 0 0 10px; color: var(--accent-hi); font-weight: 700; }
+.t-custom-saved[hidden] { display: none; }
 
 .score.is-me { border-color: var(--accent); }
 #player .player-place { margin-top: 6px; }
@@ -210,6 +212,24 @@ main.trivia { width: min(560px, 100%); }
 .t-sheet-links .btn { flex: 1; }
 .t-sheet-links .btn[hidden] { display: none; }
 body.t-sheet-open { overflow: hidden; }
+
+/* Keep Start reachable at the bottom of host setup on short phones. */
+#setup #start {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 8;
+  margin: 0;
+}
+#setup {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+#custom-done,
+#prompts-done {
+  margin: 0 0 12px;
+}
 
 /* Status line: who buzzed / how many locked in */
 .t-status { margin: 10px 0 6px; text-align: center; }
