@@ -89,6 +89,8 @@ var ASSETS = [
   "./picker-art/wheel-back.jpg",
   "./picker-art/close-card.jpg",
   "./picker-art/close-back.jpg",
+  "./picker-art/dungeons-card.jpg",
+  "./picker-art/dungeons-back.jpg",
   "./gn-bridge.js",
   "./gn-wake.js",
   "./gn-sound.js",
