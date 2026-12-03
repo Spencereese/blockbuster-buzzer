@@ -6,7 +6,7 @@ import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/fir
 (function () {
   var LAST_KEY = "gn-last-room";
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
-  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", buzzer: "room", room: "room", lobby: "lobby", spontuneous: "spontuneous" };
+  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", dungeons: "dungeons", buzzer: "room", room: "room", lobby: "lobby", spontuneous: "spontuneous" };
   var box = document.getElementById("home-resume");
   if (!box) return;
   var unwatch = null;
