@@ -95,7 +95,14 @@
      bluff:      a Bluff round (Fib Hunt rules) inside a Quiz game
      six:        the Classic Six names and colours are in use
      results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
-import { db, auth, ensureUser, onUser, displayName, iconField, validIcon } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, iconField, validIcon, guestId } from "../../auth.js";
+import * as Sets from "./sets.js";
+import {
+  normalizeList,
+  syncCustom,
+  primaryPath,
+  payloadFromList
+} from "./custom-sync.js";
 import {
   ref,
   get,
@@ -133,20 +140,20 @@ const els = {};
 [
   "connect", "error", "gate", "host", "player", "join-host", "tv-tip", "h-buzz", "h-me", "claim-host", "join-form", "join-code", "join-name",
   "join-submit", "room-code", "tv-hint", "setup", "final", "final-winner", "lobby-players", "packs",
-  "count", "start", "edit-custom", "custom", "custom-form", "custom-mode", "custom-q", "custom-a",
+  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "set-new", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "custom-form", "custom-mode", "custom-q", "custom-a",
   "custom-save", "custom-cancel", "custom-list", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
   "p-meta", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
-  "mode", "mode-note", "buzz-opts", "custom-cat", "h-cats", "p-cats",
+  "mode", "custom-cat", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
   "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
   "p-pad", "p-choices", "p-type", "p-type-input", "p-lock-note", "p-wager", "p-wager-range", "p-wager-num", "p-wager-max",
   "h-pad", "h-choices", "h-type", "h-type-input", "h-lock-note", "h-wager", "h-wager-range", "h-wager-num", "h-wager-max",
   "p-party", "p-vote", "p-fib", "p-fib-input", "p-party-note", "h-party", "h-vote", "h-fib", "h-fib-input", "h-party-note",
-  "pack-label", "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
+  "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
   "h-cvote", "p-cvote",
-  "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
+  "h-code", "settings", "settings-open", "settings-done", "settings-title", "h-bar", "timer-open", "more-open", "more",
   "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
   "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt",
   "pteams", "pcset", "h-team", "p-team",
@@ -168,11 +175,27 @@ let buzzing = false;
 let clock = 0;
 let fairSeconds = 20;
 let editIndex = -1;
+let editSetId = "";
+let roomSetIdx = {};
+let unsets = null;
+let setsUser = "";
+const sharedCache = {};
 let autoKey = "";
+/* Last question the typed/fib fields were filled for. Cleared when the
+   question index or text changes, not on mid-question re-renders. */
+let typedFor = "";
+function syncTypedAnswerFields(t, stage) {
+  const key = (!t || stage === "lobby" || stage === "over") ? "" : (typeof t.n === "number" ? t.n : "") + ":" + (t.q || "");
+  if (key === typedFor) return;
+  typedFor = key;
+  ["h-type-input", "p-type-input", "h-fib-input", "p-fib-input"].forEach((id) => {
+    if (els[id]) els[id].value = "";
+  });
+}
 let expiredKey = "";
 let lastBuzzKey = "";
 const prefs = readJson(PREFS_KEY, {}) || {};
-let packId = typeof prefs.pack === "string" ? prefs.pack : "mix";
+let packId = typeof prefs.pack === "string" ? (prefs.pack === CUSTOM_ID ? "set:" + Sets.DEFAULT_ID : prefs.pack) : "mix";
 let countPref = typeof prefs.count === "number" ? prefs.count : 20;
 const ptsPref = 1;
 /* Buzzer race is gone from the menu: old "buzz" prefs play Quiz. */
@@ -316,13 +339,78 @@ function sixItem(row) {
   return { q: cleanText(row[0], 300), a: cleanText(row[1], 200), cat: row[2], d: tierOf(row[3]), al: Array.isArray(row[4]) ? row[4].slice(0, 6) : null };
 }
 function sixRows() { return (Array.isArray(window.TRIVIA_SIX) ? window.TRIVIA_SIX : []).filter((row) => Array.isArray(row) && CAT_IDS.indexOf(row[2]) !== -1); }
-function readCustom() {
+function readCustomStorage() {
   const list = readJson(CUSTOM_KEY, []);
-  if (!Array.isArray(list)) return [];
-  return list.filter((item) => item && typeof item.q === "string" && item.q && typeof item.a === "string" && item.a)
-    .map((item) => ({ q: cleanText(item.q, 300), a: cleanText(item.a, 200), cat: CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild" }));
+  return Array.isArray(list) ? list : [];
 }
-function writeCustom(list) { writeJson(CUSTOM_KEY, list.slice(0, 200)); }
+
+function paintCustomSaved(on) {
+  const done = els && els["custom-done"];
+  if (!done) return;
+  let tick = document.getElementById("custom-saved");
+  if (!tick) {
+    tick = document.createElement("span");
+    tick.id = "custom-saved";
+    tick.className = "fine t-custom-saved";
+    tick.setAttribute("aria-live", "polite");
+    done.insertAdjacentElement("afterend", tick);
+  }
+  tick.hidden = !on;
+  tick.textContent = on ? "Saved" : "";
+}
+
+let customBackupTimer = 0;
+let customBackupChain = Promise.resolve();
+/* After an edit to My questions: write the exact list to the old cloud backup
+   (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
+function pushCustomBackup() {
+  clearTimeout(customBackupTimer);
+  customBackupTimer = setTimeout(function () {
+    customBackupChain = customBackupChain.then(pushCustomExact).catch(function () {});
+  }, 300);
+}
+async function pushCustomExact() {
+  const user = auth.currentUser;
+  const path = primaryPath(user, guestId());
+  if (!path) return;
+  const payload = payloadFromList(readCustomStorage());
+  if (path.indexOf("guests/") === 0) await update(ref(db, path.replace(/\/triviaCustom$/, "")), { owner: user && user.uid, triviaCustom: payload });
+  else await set(ref(db, path), payload);
+}
+
+function syncCustomBackup() {
+  const run = customBackupChain.then(async function () {
+    const user = auth.currentUser;
+    const gid = guestId();
+    const result = await syncCustom({
+      user: user,
+      guestId: gid,
+      getLocal: readCustomStorage,
+      setLocal: function (list) { writeJson(CUSTOM_KEY, list); },
+      getCloud: async function (path) {
+        const snap = await get(ref(db, path));
+        return snap.exists() ? snap.val() : null;
+      },
+      setCloud: async function (path, payload, who) {
+        if (path.indexOf("guests/") === 0) {
+          const root = path.replace(/\/triviaCustom$/, "");
+          await update(ref(db, root), { owner: who && who.uid, triviaCustom: payload });
+        } else {
+          await set(ref(db, path), payload);
+        }
+      }
+    });
+    if (result && result.uploaded) paintCustomSaved(true);
+    if (result && result.localChanged) {
+      try { Sets.pullLegacy(); } catch (e) {}
+      try { if (editSetId) renderSets(); } catch (e) {}
+      try { renderSetupControls(); } catch (e) {}
+    }
+    return result;
+  }).catch(function () {});
+  customBackupChain = run.then(function () {}, function () {});
+  return run;
+}
 function allPacks() {
   const builtIn = builtInPacks();
   const mixItems = [];
@@ -336,9 +424,64 @@ function allPacks() {
   /* Classic Six, typed: no choices, so it's the hard way to play. */
   const six = sixRows();
   if (six.length) list.push({ id: SIX_ID, title: "Classic Six (type it)", items: six.map(sixItem), shuffle: true, six: true });
-  const mine = readCustom();
-  list.push({ id: CUSTOM_ID, title: "My questions", items: mine, shuffle: false });
+  Sets.listSets().forEach((set) => {
+    if (!set.items.length) return;
+    list.push({ id: "set:" + set.id, title: cleanText(set.name, 24), icon: cleanText(set.emoji, 8), items: set.items.map((i) => ({ q: i.q, a: i.a, cat: i.cat, d: 1 })), shuffle: true, mine: true, setId: set.id, shared: set.shared });
+  });
+  const me = Sets.myUid() || uid;
+  Object.keys(roomSetIdx).forEach((owner) => {
+    if (owner === me || !roomSetIdx[owner] || typeof roomSetIdx[owner] !== "object") return;
+    Object.keys(roomSetIdx[owner]).forEach((sid) => {
+      const meta = roomSetIdx[owner][sid];
+      if (!meta || typeof meta.name !== "string") return;
+      const items = sharedCache[owner + "/" + sid];
+      list.push({ id: "rs:" + owner + ":" + sid, title: cleanText(meta.name, 24), icon: cleanText(meta.emoji, 8), items: Array.isArray(items) ? items.map((i) => ({ q: i.q, a: i.a, cat: i.cat, d: 1 })) : [], count: Number(meta.n) || 0, shuffle: true, mine: true, theirs: true, owner: owner, sid: sid, shared: true });
+    });
+  });
   return list;
+}
+function setTitle(set) {
+  const name = cleanText(set.name, 24);
+  const emoji = cleanText(set.emoji, 8);
+  return emoji ? emoji + " " + name : name;
+}
+/* Other players' shared sets: fetch their questions once the host sees them. */
+function loadTheirSets() {
+  Object.keys(roomSetIdx).forEach((owner) => {
+    const sets = roomSetIdx[owner];
+    if (!sets || typeof sets !== "object") return;
+    Object.keys(sets).forEach((sid) => {
+      const key = owner + "/" + sid;
+      if (sharedCache[key] !== undefined) return;
+      sharedCache[key] = null;
+      Sets.loadShared(owner, sid).then((items) => {
+        sharedCache[key] = items;
+        if (role === "host") renderSetupControls();
+      }).catch(() => { delete sharedCache[key]; });
+    });
+  });
+}
+function watchSets() {
+  if (unsets) unsets();
+  unsets = null;
+  roomSetIdx = {};
+  const want = code;
+  if (!want) return;
+  Sets.publishToRoom(want);
+  unsets = Sets.watchRoomSets(want, (idx) => {
+    if (want !== code) return;
+    roomSetIdx = idx && typeof idx === "object" ? idx : {};
+    loadTheirSets();
+    if (role === "host") renderSetupControls();
+  });
+}
+function refreshSets() {
+  const key = Sets.myUid() || "guest";
+  if (key === setsUser) return;
+  setsUser = key;
+  Sets.initSets();
+  Sets.syncCloud().then((saved) => { if (saved) paintCustomSaved(true); if (role === "host") renderSetupControls(); });
+  if (code) Sets.publishToRoom(code);
 }
 function lobbyPackTitle() {
   if (classicPref) return "Wheel";
@@ -853,6 +996,10 @@ function showGate(message) {
   if (unpc) unpc();
   unpc = null;
   pcData = null;
+  if (unsets) unsets();
+  unsets = null;
+  roomSetIdx = {};
+  if (code) Sets.leaveRoomSets(code);
   role = "";
   code = "";
   room = null;
@@ -933,6 +1080,7 @@ function watchRoom() {
   }, () => setError("Lost the room connection. Check your connection."));
   watchBeat();
   watchPc();
+  watchSets();
   startClock();
 }
 /* ---------- never lose a game ---------- */
@@ -1498,7 +1646,7 @@ async function startWedges() {
   const byCat = {};
   CAT_IDS.forEach((id) => { byCat[id] = []; });
   allPacks().forEach((pack) => {
-    if (pack.mix || pack.six || pack.id === CUSTOM_ID) return;
+    if (pack.mix || pack.six || pack.mine) return;
     pack.items.forEach((item) => {
       const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
       byCat[cat].push(item);
@@ -1784,7 +1932,7 @@ async function startPursuit() {
     sixRows().forEach((row) => { byCat[row[2]].push(sixItem(row)); });
   } else {
     allPacks().forEach((pack) => {
-      if (pack.mix || pack.six || pack.id === CUSTOM_ID) return;
+      if (pack.mix || pack.six || pack.mine) return;
       pack.items.forEach((item) => {
         const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
         byCat[cat].push({ q: item.q, a: item.a, wrong: item.wrong, d: item.d });
@@ -2367,9 +2515,13 @@ async function startGame() {
     await startMix();
     return;
   }
-  const pack = findPack(packId);
+  let pack = findPack(packId);
+  if (pack.theirs && !pack.items.length) {
+    try { sharedCache[pack.owner + "/" + pack.sid] = await Sets.loadShared(pack.owner, pack.sid); } catch (e) {}
+    pack = findPack(packId);
+  }
   if (!pack.items.length) {
-    setError(pack.id === CUSTOM_ID ? "Add a question to My questions first." : "That pack is empty.");
+    setError(pack.mine ? "Add questions to this set first." : "That pack is empty.");
     return;
   }
   let items = pack.shuffle ? diffOrder(pack.items, diffPref) : pack.items.slice();
@@ -3334,62 +3486,49 @@ function scoresHtml(rows, withControls) {
   }).join("");
 }
 
+const MODE_NAMES = { answer: "Quiz", wheel: "Wheel", pursuit: "Pursuit", vote: "Most likely", fib: "Fib Hunt" };
 function renderSetupControls() {
   const packs = allPacks();
   if (!packs.some((pack) => pack.id === packId)) packId = packs[0].id;
-  els.packs.innerHTML = packs.map((pack) => {
-    const on = pack.id === packId;
-    const count = pack.items.length;
-    return '<button type="button" role="radio" class="t-pack" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
-      '<span class="t-pack-title">' + esc(pack.title) + '</span><span class="t-pack-count">' +
-      (count ? count + " questions" : "None yet") + "</span></button>";
-  }).join("");
   const pick = (box, attr, value) => box.querySelectorAll("button").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.getAttribute(attr) === String(value)));
   });
-  pick(els.count, "data-count", countPref);
-  pick(els.mode, "data-mode", classicPref ? "wheel" : modePref);
-  pick(els.diff, "data-diff", diffPref);
-  pick(els.finale, "data-finale", finalePref);
   const party = isParty(modePref) && !classicPref;
   const pursuit = modePref === "pursuit" && !classicPref;
   const quiz = quizPref();
-  els["plen-opt"].hidden = !pursuit;
+  /* Main page: the game, then (for Quiz) its categories, with "+" for My sets. */
+  els.packs.hidden = !quiz;
+  if (quiz) {
+    const html = packs.map((pack) => {
+      const on = pack.id === packId;
+      const count = pack.count != null ? pack.count : pack.items.length;
+      const badge = pack.mine ? '<span class="t-pack-badge" aria-label="' + (pack.shared ? "Shared" : "Private") + '">' + (pack.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + "</span>" : "";
+      return '<button type="button" role="radio" class="t-pack' + (pack.mine ? " is-set" : "") + '" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
+        '<span class="t-pack-title">' + (pack.icon ? esc(pack.icon) + " " : "") + esc(pack.title) + '</span><span class="t-pack-count">' + badge + count + "</span></button>";
+    }).join("") + '<button type="button" class="t-pack t-pack-add" data-sets="1" aria-label="My sets"><span class="t-pack-title">+ My sets</span></button>';
+    if (els.packs.getAttribute("data-html") !== html) {
+      els.packs.innerHTML = html;
+      els.packs.setAttribute("data-html", html);
+    }
+  }
+  pick(els.mode, "data-mode", classicPref ? "wheel" : modePref);
+  /* Settings: only what the selected game uses. */
+  pick(els.count, "data-count", countPref);
+  pick(els.diff, "data-diff", diffPref);
+  pick(els.finale, "data-finale", finalePref);
   pick(els.plen, "data-plen", lenPref);
   pick(els.pteams, "data-pteams", teamsPref);
   pick(els.pcset, "data-pcset", csetPref);
   els["diff-opt"].hidden = party;
-  els["buzz-opts"].hidden = classicPref || pursuit;
-  els["pack-label"].hidden = party;
-  els.packs.hidden = party;
+  els["plen-opt"].hidden = !pursuit;
+  els["count-opt"].hidden = !(quiz || party);
   els["finale-opt"].hidden = !quiz;
   els["twists-row"].hidden = !quiz;
   els["twists-opt"].checked = twistsPref;
-  els["edit-custom"].hidden = !quiz;
   els["edit-prompts"].hidden = modePref !== "vote" || classicPref;
   const mine = readPrompts().length;
   setText(els["edit-prompts"], mine ? "My prompts (" + mine + ")" : "My prompts");
-  setText(els["mode-note"], classicPref
-    ? "Take turns picking a category and answer on your phone. Collect all 6 wedges to win."
-    : pursuit
-    ? "The board game: roll, move and answer on your phone. Win wedges at the HQs, then the final in the hub. " + (lenPref === "quick" ? "About 25 minutes." : "About an hour.")
-    : modePref === "vote"
-    ? "Vote for who fits the prompt. +" + VOTE_PTS + " for voting with the room."
-    : modePref === "fib"
-    ? "Write a fake answer, then spot the truth. +" + TRUTH_PTS + " for the truth, +" + FOOL_PTS + " per player you fool."
-    : "Everyone answers on their phone. Fast, hard and in-a-row answers score more.");
-  setText(els["settings-summary"], settingsSummary());
-  const myQs = readCustom().length;
-  setText(els["edit-custom"], myQs ? "My questions (" + myQs + ")" : "My questions");
-}
-
-const FINALE_NAMES = { ghost: "Ghost final", double: "Double final", wager: "Final wager" };
-function settingsSummary() {
-  const diff = TIER_NAMES[{ easy: 1, mixed: 0, hard: 3 }[diffPref]] || "Mixed";
-  if (classicPref) return "Wheel · " + diff;
-  if (modePref === "pursuit") return lobbyPackTitle() + " · " + diff;
-  if (isParty(modePref)) return partyTitle(modePref);
-  return ["Quiz", findPack(packId).title, countPref ? countPref + " questions" : "All questions", diff, FINALE_NAMES[finalePref]].join(" · ");
+  setText(els["settings-title"], MODE_NAMES[classicPref ? "wheel" : modePref] || "Settings");
 }
 
 function openSettings(on) {
@@ -3400,15 +3539,50 @@ function openSettings(on) {
   else els["settings-open"].focus();
 }
 
+/* My sets: a list of sets, and one set open for editing. */
+function renderSets() {
+  const sets = Sets.listSets();
+  if (editSetId && !sets.some((s) => s.id === editSetId)) editSetId = "";
+  els["sets-home"].hidden = !!editSetId;
+  els["set-view"].hidden = !editSetId;
+  if (!editSetId) {
+    els["sets-list"].innerHTML = sets.map((s) =>
+      '<li class="score t-custom-item"><span class="t-custom-copy"><span class="t-custom-q">' + esc(setTitle(s)) + '</span><span class="t-custom-a">' +
+      s.items.length + " \u00b7 " + (s.shared ? "\uD83D\uDC65 Shared" : "\uD83D\uDD12 Private") + '</span></span>' +
+      '<button type="button" class="text-btn" data-open="' + esc(s.id) + '">Open</button></li>').join("");
+    els["set-new"].hidden = sets.length >= Sets.MAX_SETS;
+    return;
+  }
+  const cur = sets.find((s) => s.id === editSetId);
+  const can = Sets.canShare();
+  els["set-vis"].querySelectorAll("button").forEach((btn) => {
+    const shared = btn.getAttribute("data-vis") === "shared";
+    btn.setAttribute("aria-checked", String(shared === (cur.shared && can)));
+  });
+  els["set-nudge"].hidden = can;
+  els["set-del"].hidden = cur.id === Sets.DEFAULT_ID;
+  setText(els["set-del"], "Delete set");
+  renderCustom();
+}
+function openSet(id) {
+  const cur = Sets.getSet(id);
+  if (!cur) return;
+  editSetId = id;
+  editIndex = -1;
+  els["set-name"].value = cur.name;
+  els["set-emoji"].value = cur.emoji;
+  els["custom-form"].reset();
+  renderSets();
+}
 function renderCustom() {
-  const list = readCustom();
+  const cur = Sets.getSet(editSetId);
+  const list = cur ? cur.items : [];
   els["custom-list"].innerHTML = list.length ? list.map((item, i) =>
     '<li class="score t-custom-item"><span class="t-custom-copy"><span class="t-custom-q">' + esc(item.q) +
-    '</span><span class="t-custom-a">' + esc(item.a) + ' <span class="t-custom-cat" style="--c:' + (catInfo(item.cat) || CATS[CATS.length - 1]).color + '">' +
-    esc((catInfo(item.cat) || { name: "Wild Card" }).name) + '</span></span></span>' +
+    '</span><span class="t-custom-a">' + esc(item.a) + '</span></span>' +
     '<button type="button" class="text-btn" data-edit="' + i + '">Edit</button>' +
     '<button type="button" class="text-btn t-del" data-del="' + i + '" aria-label="Delete question ' + (i + 1) + '">Delete</button></li>'
-  ).join("") : '<li class="score"><span class="who">No questions yet.</span></li>';
+  ).join("") : "";
   if (!els["custom-cat"].options.length) {
     els["custom-cat"].innerHTML = CATS.map((c) => '<option value="' + c.id + '">' + esc(c.name) + "</option>").join("");
     els["custom-cat"].value = "wild";
@@ -3480,7 +3654,6 @@ function renderHost() {
     els["lobby-players"].classList.toggle("t-chips", stage !== "over");
     setText(els["lobby-label"], stage === "over" ? "Scores" : "Players · " + playerRows(false).length);
     setText(els.start, stage === "over" ? "Play again" : "Start game");
-    setText(els["settings-summary"], settingsSummary());
     paintCvote("h", t, stage);
       return;
   }
@@ -4019,6 +4192,8 @@ function noteAch() {
 }
 
 function render() {
+  const tNow = trivia();
+  syncTypedAnswerFields(tNow, tNow.stage || "lobby");
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
@@ -4811,12 +4986,14 @@ function bindParty() {
     els[prefix + "-fib-input"].addEventListener("input", () => { if (partyNote) { partyNote = ""; render(); } });
   });
   els["edit-prompts"].addEventListener("click", () => {
+    openSettings(false);
     els.setup.hidden = true;
     els.prompts.hidden = false;
     renderPrompts();
     els["prompt-text"].focus();
   });
   els["prompts-done"].addEventListener("click", () => {
+    openSettings(false);
     els.prompts.hidden = true;
     els.setup.hidden = false;
     renderSetupControls();
@@ -5236,20 +5413,59 @@ function bind() {
     if (trivia().stage === "over") backToLobby();
     else startGame();
   });
-  els["edit-custom"].addEventListener("click", () => {
-    els.setup.hidden = true;
-    els.custom.hidden = false;
-    editIndex = -1;
-    renderCustom();
-    els["custom-q"].focus();
-  });
-  els["custom-done"].addEventListener("click", () => {
+  function closeSets() {
+    openSettings(false);
     els.custom.hidden = true;
     els.setup.hidden = false;
+    editSetId = "";
     editIndex = -1;
     els["custom-form"].reset();
     renderSetupControls();
     render();
+  }
+  els.packs.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-sets]")) return;
+    els.setup.hidden = true;
+    els.custom.hidden = false;
+    editSetId = "";
+    renderSets();
+  });
+  els["custom-done"].addEventListener("click", closeSets);
+  els["set-new"].addEventListener("click", () => {
+    const made = Sets.createSet("New set", "");
+    if (made) { openSet(made.id); els["set-name"].focus(); els["set-name"].select(); }
+  });
+  els["sets-list"].addEventListener("click", (event) => {
+    const open = event.target.closest("[data-open]");
+    if (open) openSet(open.getAttribute("data-open"));
+  });
+  els["set-back"].addEventListener("click", () => {
+    editSetId = "";
+    editIndex = -1;
+    els["custom-form"].reset();
+    setError("");
+    renderSets();
+  });
+  els["set-name"].addEventListener("change", () => { if (editSetId) { const s = Sets.patchSet(editSetId, { name: els["set-name"].value }); if (s) els["set-name"].value = s.name; } });
+  els["set-emoji"].addEventListener("change", () => { if (editSetId) Sets.patchSet(editSetId, { emoji: els["set-emoji"].value }); });
+  els["set-meta"].addEventListener("submit", (event) => { event.preventDefault(); document.activeElement && document.activeElement.blur(); });
+  els["set-vis"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-vis]");
+    if (!btn || !editSetId) return;
+    Sets.patchSet(editSetId, { shared: btn.getAttribute("data-vis") === "shared" });
+    renderSets();
+  });
+  els["set-del"].addEventListener("click", () => {
+    if (!editSetId) return;
+    if (els["set-del"].getAttribute("data-sure") !== editSetId) {
+      els["set-del"].setAttribute("data-sure", editSetId);
+      setText(els["set-del"], "Delete it?");
+      return;
+    }
+    els["set-del"].removeAttribute("data-sure");
+    Sets.deleteSet(editSetId);
+    editSetId = "";
+    renderSets();
   });
   els["custom-cancel"].addEventListener("click", () => {
     editIndex = -1;
@@ -5258,6 +5474,8 @@ function bind() {
   });
   els["custom-form"].addEventListener("submit", (event) => {
     event.preventDefault();
+    const cur = Sets.getSet(editSetId);
+    if (!cur) return;
     const q = cleanText(els["custom-q"].value, 300);
     const a = cleanText(els["custom-a"].value, 200);
     if (!q || !a) {
@@ -5265,34 +5483,33 @@ function bind() {
       return;
     }
     setError("");
-    const list = readCustom();
-    const cat = CAT_IDS.indexOf(els["custom-cat"].value) !== -1 ? els["custom-cat"].value : "wild";
-    if (editIndex >= 0 && editIndex < list.length) list[editIndex] = { q: q, a: a, cat: cat };
-    else list.push({ q: q, a: a, cat: cat });
-    writeCustom(list);
+    const list = cur.items.slice();
+    if (editIndex >= 0 && editIndex < list.length) list[editIndex] = { q: q, a: a, cat: list[editIndex].cat };
+    else list.push({ q: q, a: a, cat: "wild" });
+    Sets.saveItems(editSetId, list);
     editIndex = -1;
     els["custom-form"].reset();
-    els["custom-cat"].value = cat;
     renderCustom();
     els["custom-q"].focus();
   });
   els["custom-list"].addEventListener("click", (event) => {
     const edit = event.target.closest("[data-edit]");
     const del = event.target.closest("[data-del]");
-    const list = readCustom();
+    const cur = Sets.getSet(editSetId);
+    if (!cur) return;
+    const list = cur.items.slice();
     if (edit) {
       editIndex = Number(edit.getAttribute("data-edit"));
       const item = list[editIndex];
       if (!item) return;
       els["custom-q"].value = item.q;
       els["custom-a"].value = item.a;
-      els["custom-cat"].value = item.cat;
       renderCustom();
       els["custom-q"].focus();
     } else if (del) {
       const at = Number(del.getAttribute("data-del"));
       list.splice(at, 1);
-      writeCustom(list);
+      Sets.saveItems(editSetId, list);
       if (editIndex === at) {
         editIndex = -1;
         els["custom-form"].reset();
@@ -5443,7 +5660,9 @@ function boot() {
   setInterval(beat, BEAT_MS);
   setInterval(paintGone, 2000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
-  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; });
+  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; syncCustomBackup(); refreshSets(); });
+  Sets.onChange(() => { if (code) Sets.publishToRoom(code); if (role === "host") renderSetupControls(); });
+  Sets.onDefaultEdit(pushCustomBackup);
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;
     if (!offsetKnown) {
@@ -5456,9 +5675,11 @@ function boot() {
   if (query.name) els["join-name"].value = query.name;
   ensureUser().then(async (user) => {
     uid = user.uid;
+    await syncCustomBackup();
     await offsetReady;
     await settleAuth();
     syncUid();
+    refreshSets();
     els.connect.hidden = true;
     if (query.code) {
       try {

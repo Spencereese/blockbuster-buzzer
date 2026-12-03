@@ -686,7 +686,7 @@ function noteAch() {
       if (wordsRun >= 3) A.event("words", "run", { key: key + ":" + w.g, n: wordsRun });
     }
   }
-  if (w.turn !== wordsTurn) { wordsTurn = w.turn; wordsRun = 0; }
+  if (w.turn !== wordsTurn) { wordsTurn = w.turn; wordsRun = 0; clueDraft = { w: "", n: 0 }; }
   if (w.stage === "over") {
     const mine = myTeam();
     A.event("words", "done", {
