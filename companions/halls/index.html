@@ -42,7 +42,7 @@
   <p class="error" id="error" role="alert"></p>
 
   <section id="gate" hidden>
-    <p class="fine t-left" id="tv-tip">Open Game Night's halls.html on the TV. It shows a room code and a QR code to scan.</p>
+    <p class="fine t-left" id="tv-tip">Open Wild Halls on the TV, then type the room code here.</p>
     <form id="join-form">
       <label class="field" for="join-code">
         <span>Room code</span>
@@ -54,9 +54,9 @@
       </label>
       <label class="t-check" for="join-host">
         <input id="join-host" type="checkbox">
-        <span>I'm hosting <small>(runs the game from this phone and still plays)</small></span>
+        <span>I'm the host <small>This phone runs the game and still plays</small></span>
       </label>
-      <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
+      <button type="submit" class="btn btn-gold btn-hero" id="join-submit" disabled>Join</button>
     </form>
   </section>
 
@@ -64,6 +64,7 @@
     <p class="kicker" id="code-label">Room code</p>
     <p class="room-code t-code" id="room-code" aria-labelledby="code-label"></p>
     <p class="room-hint" id="hint"></p>
+    <p class="wh-turn" id="turn" hidden></p>
     <div id="qh-slot" hidden></div>
     <div class="wh-bar" id="me-bar" hidden></div>
     <p class="phase" id="meta"></p>
@@ -72,6 +73,7 @@
     <div id="dex" class="wh-dex" hidden></div>
     <div class="wh-foot">
       <button type="button" class="text-btn" id="sound-toggle" aria-pressed="false">Sound on</button>
+      <button type="button" class="text-btn" id="save-run" hidden>Save</button>
       <button type="button" class="text-btn" id="dex-toggle">Log</button>
       <button type="button" class="text-btn t-end" id="leave">Leave room</button>
     </div>
@@ -86,7 +88,9 @@
 <script src="../../chrome.js"></script>
 <script src="bestiary.js"></script>
 <script src="art.js"></script>
+<script src="title.js"></script>
 <script src="engine.js"></script>
+<script src="music.js"></script>
 <script src="../../gn-wake.js"></script>
 <script src="../../gn-life.js"></script>
 <script type="module" src="app.js"></script>

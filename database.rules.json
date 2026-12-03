@@ -745,6 +745,60 @@
               }
             }
           },
+          "hasSave": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isBoolean()"
+          },
+          "menu": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.hasChildren(['i'])",
+            "i": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 8"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "cont": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
+          },
+          "saveSum": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.hasChildren(['hall', 'halls', 'd'])",
+            "hall": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 8"
+            },
+            "halls": {
+              ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
+            },
+            "win": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 8"
+            },
+            "d": {
+              ".validate": "newData.isString() && newData.val().matches(/^(cozy|standard|wild)$/)"
+            },
+            "l": {
+              ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
+            },
+            "m": {
+              ".validate": "newData.isString() && newData.val().matches(/^(free|daily|first)$/)"
+            },
+            "names": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+            },
+            "log": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 200"
+            },
+            "caught": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 200"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
           "$other": {
             ".validate": false
           }
@@ -2069,6 +2123,61 @@
             "$other": {
               ".validate": false
             }
+          }
+        },
+        "halls": {
+          "save": {
+            ".validate": "newData.hasChildren(['v', 'at', 's']) && newData.child('v').val() === 1 && newData.child('s').isString() && newData.child('s').val().length > 0 && newData.child('s').val().length <= 200000",
+            "v": {
+              ".validate": "newData.isNumber() && newData.val() === 1"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "s": {
+              ".validate": "newData.isString() && newData.val().length <= 200000"
+            },
+            "sum": {
+              "hall": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 8"
+              },
+              "halls": {
+                ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
+              },
+              "win": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 8"
+              },
+              "d": {
+                ".validate": "newData.isString() && newData.val().matches(/^(cozy|standard|wild)$/)"
+              },
+              "l": {
+                ".validate": "newData.isNumber() && (newData.val() == 4 || newData.val() == 6)"
+              },
+              "m": {
+                ".validate": "newData.isString() && newData.val().matches(/^(free|daily|first)$/)"
+              },
+              "names": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+              },
+              "log": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 200"
+              },
+              "caught": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 200"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() > 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
           }
         },
         "$other": {
