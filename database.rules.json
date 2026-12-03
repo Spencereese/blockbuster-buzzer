@@ -1615,7 +1615,7 @@
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
               },
               "k": {
-                ".validate": "newData.isString() && newData.val() === newData.parent().child('t').val().toLowerCase().replace(' ', '').replace('.', '').replace(',', '').replace('-', '').replace(\"'\", '').replace('!', '').replace('?', '').replace('\"', '') && newData.val().length >= 1 && newData.val() !== root.child('secret').child($code).child('real').child($n).child('k').val()"
+                ".validate": "newData.isString() && newData.val() === newData.parent().child('t').val().toLowerCase().replace(' ', '').replace('.', '').replace(',', '').replace('-', '').replace(\"'\", '').replace('!', '').replace('?', '').replace('\"', '') && newData.val().length >= 1"
               },
               "at": {
                 ".validate": "newData.val() === now"
