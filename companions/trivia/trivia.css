@@ -213,8 +213,8 @@ main.trivia { width: min(560px, 100%); }
 .t-sheet-links .btn[hidden] { display: none; }
 body.t-sheet-open { overflow: hidden; }
 
-/* Keep Start reachable at the bottom of host setup on short phones. */
-#setup #start {
+/* Keep Start and Leave reachable at the bottom of host setup on short phones. */
+#setup .t-go {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
@@ -222,9 +222,21 @@ body.t-sheet-open { overflow: hidden; }
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 8;
   margin: 0;
+  padding-top: 8px;
+  background: var(--bg, #17141f);
+  flex-wrap: wrap;
+}
+#setup #start {
+  flex: 1;
+  margin: 0;
+}
+#setup #host-leave {
+  flex: 1 0 100%;
+  order: -1;
+  margin: 0 0 8px;
 }
 #setup {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
 }
 #custom-done,
 #prompts-done {
