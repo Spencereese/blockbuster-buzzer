@@ -149,6 +149,15 @@
       buf = audio.createBuffer(1, Math.floor(sr * len), sr); d = buf.getChannelData(0);
       var lose = [196, 185, 174.6, 164.8, 155.6, 146.8, 130.8, 110];
       for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat, b.beat * 1.1, lose[i], 0.24, "sine", 1.2);
+    } else if (kind === "title") {
+      /* Slow hall theme for the title screen: low pads and a rising hook. */
+      b = beat(76, 4, sr); len = b.len;
+      buf = audio.createBuffer(1, Math.floor(sr * len), sr); d = buf.getChannelData(0);
+      var pad = [98, 123.5, 146.8, 196, 146.8, 123.5, 110, 98];
+      var hook = [196, 246.9, 293.7, 392, 329.6, 293.7, 246.9, 220];
+      for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat * 2, b.beat * 2.4, pad[i], 0.18, "sine", 1.1);
+      for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat * 2, b.beat * 2.2, pad[i] * 2, 0.08, "tri", 1.3);
+      for (i = 0; i < 16; i++) addNote(d, sr, 4 * b.beat + i * b.beat * 0.5, b.beat * 0.7, hook[i % hook.length], 0.16, "tri", 2.0);
     } else {
       return null;
     }
@@ -241,7 +250,9 @@
     evolve: function () { blip([392, 523, 659, 784, 1047], 120, "triangle", 0.28); },
     status: function () { blip([349, 277, 233], 130, "sine", 0.2); },
     swap: function () { blip([440, 554, 440], 80, "triangle", 0.2); },
-    ko: function () { blip([196, 147, 98], 180, "sawtooth", 0.24); noiseBurst(200, 0.16, 180); }
+    ko: function () { blip([196, 147, 98], 180, "sawtooth", 0.24); noiseBurst(200, 0.16, 180); },
+    menu: function () { blip([392, 523], 50, "triangle", 0.16); },
+    ok: function () { blip([523, 784, 1047], 70, "triangle", 0.22); }
   };
 
   function sfx(name, key) {
