@@ -743,9 +743,9 @@ function battleView() {
     it0 && it0.mir ? ico("team") + "Swap next turn" :
     it0 && it0.need ? ico("team") + "TEAM MOVE · talk it out!" :
     it0 && it0.k === "ward" ? ico("sword") + "Mix 2+ types" : "";
-  html += chart + hint("battle", "Pick a move. Strike is always safe.");
   const dh = duoHint(p, c);
-  html += `${tip ? `<p class="tip">${tip}</p>` : ""}${dh ? `<p class="tip duo-tip">${dh}</p>` : ""}<p class="fine" id="ready"></p>`;
+  html += chart + `${tip ? `<p class="tip">${tip}</p>` : ""}${dh ? `<p class="tip duo-tip">${dh}</p>` : ""}` +
+    hint("battle", "Pick a move. Strike is always safe.") + `<p class="fine" id="ready"></p>`;
   if (c) {
     const info = creature(c.id);
     const bm = bloomFor(c.id);
@@ -1442,14 +1442,14 @@ function waitingNames(stage) {
   return left.length + " players";
 }
 function turnInfo(stage) {
-  if (!S) return null;
-  const mine = myInput();
   const hostName = room && room.hostId ? (room.hostId === uid ? "you" : nameOf(room.hostId)) : "the host";
   if (stage === "lobby") {
     return role === "host"
       ? { kind: "go", text: "Start when everyone's in" }
       : { kind: "wait", text: "Waiting for " + hostName + " to start" };
   }
+  if (!S) return null;
+  const mine = myInput();
   if (stage === "catch" && myWild()) {
     if (mine || sent["toss:" + S.a] != null) {
       const c = presentNeed(stage);

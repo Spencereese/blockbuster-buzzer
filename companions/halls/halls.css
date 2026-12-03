@@ -651,3 +651,7 @@ body.has-journal .wh-foot {
 .rx-bar .rx-btn { min-height: 2.1rem; font-size: 0.78rem; padding: 0.25rem 0.5rem; }
 
 #swap-hint { margin: 0 0 0.5rem; font-weight: 700; }
+
+/* v7 float clear: the timer used to overlap hints and the main button. */
+.wh-turn, .wh-hint, .wh-view, .wh-bar, .boss-card, .acts, .happened, .lead-card { clear: both; }
+.wh-hint { position: relative; z-index: 2; }
