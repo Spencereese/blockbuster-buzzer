@@ -23,7 +23,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 export const MAX_SETS = 20;
-export const MAX_ITEMS = 200;
+export const TIMES = [10, 20, 30];
+export const COLORS = ["sun", "sky", "berry", "mint", "grape", "coral"];
+const MAX_ITEMS = 200;
 export const DEFAULT_ID = "mine";
 export const DEFAULT_NAME = "My questions";
 const LEGACY = "gn-trivia-custom";
@@ -58,7 +60,39 @@ function cleanItem(raw) {
   const a = cleanText(raw.a, 200);
   if (!q || !a) return null;
   const cat = raw.cat != null ? raw.cat : raw.c;
-  return { q: q, a: a, cat: CATS.indexOf(cat) !== -1 ? cat : "wild" };
+  const out = { q: q, a: a, cat: CATS.indexOf(cat) !== -1 ? cat : "wild" };
+  const w = cleanWrong(raw.wrong != null ? raw.wrong : raw.w, a);
+  if (w) out.wrong = w;
+  const t = Number(raw.t);
+  if (TIMES.indexOf(t) !== -1) out.t = t;
+  return out;
+}
+/* Three different wrong answers, none equal to the answer, or null. */
+export function cleanWrong(raw, answer) {
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.keys(raw).sort((x, y) => Number(x) - Number(y)).map((k) => raw[k]) : [];
+  const ban = cleanText(answer, 200).toLowerCase();
+  const seen = {};
+  const out = [];
+  list.forEach((v) => {
+    const t = cleanText(v, 200);
+    const k = t.toLowerCase();
+    if (!t || k === ban || seen[k] || out.length >= 3) return;
+    seen[k] = 1;
+    out.push(t);
+  });
+  return out.length === 3 ? out : null;
+}
+function extraSig(i) {
+  return (i && i.wrong ? i.wrong.join("\u0001") : "") + "\u0002" + (i && i.t ? i.t : "");
+}
+/* Same question on both sides: keep one copy, preferring the one with choices or a timer. */
+function mergeItem(keep, other) {
+  if (!keep) return other;
+  if (!other) return keep;
+  const out = Object.assign({}, keep);
+  if (!out.wrong && other.wrong) out.wrong = other.wrong;
+  if (!out.t && other.t) out.t = other.t;
+  return out;
 }
 function itemList(value) {
   if (Array.isArray(value)) return value;
@@ -74,6 +108,7 @@ function cleanSet(raw, id) {
     id: sid,
     name: cleanText(raw.name, 24) || (sid === DEFAULT_ID ? DEFAULT_NAME : "Untitled"),
     emoji: cleanText(raw.emoji, 8),
+    color: COLORS.indexOf(raw.color) !== -1 ? raw.color : "",
     shared: raw.shared === true,
     at: typeof raw.at === "number" ? raw.at : 0,
     items: items
@@ -97,7 +132,8 @@ function union(a, b) {
   const out = [];
   a.concat(b).forEach((i) => {
     const k = itemKey(i);
-    if (!seen[k] && out.length < MAX_ITEMS) { seen[k] = 1; out.push(i); }
+    if (seen[k] != null) { out[seen[k]] = mergeItem(out[seen[k]], i); return; }
+    if (out.length < MAX_ITEMS) { seen[k] = out.length; out.push(i); }
   });
   return out;
 }
@@ -202,11 +238,13 @@ function persist(sets, touched) {
   schedulePush();
 }
 
-export function createSet(name, emoji) {
+export function createSet(name, emoji, extra) {
   ensureLegacy();
   const sets = load();
   if (sets.length >= MAX_SETS) return null;
   const s = { id: newId(sets), name: cleanText(name, 24) || "New set", emoji: cleanText(emoji, 8), shared: false, at: Date.now(), items: [] };
+  if (extra && COLORS.indexOf(extra.color) !== -1) s.color = extra.color;
+  if (extra && Array.isArray(extra.items)) s.items = extra.items.map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS);
   sets.push(s);
   persist(sets, s.id);
   return s;
@@ -218,6 +256,7 @@ export function patchSet(id, patch) {
   if (!s) return null;
   if (patch.name != null) s.name = cleanText(patch.name, 24) || s.name;
   if (patch.emoji != null) s.emoji = cleanText(patch.emoji, 8);
+  if (patch.color != null) s.color = COLORS.indexOf(patch.color) !== -1 ? patch.color : "";
   if (patch.shared != null) {
     const want = patch.shared === true && canShare();
     if (s.shared && !want) unpublish(id);
@@ -267,9 +306,15 @@ function toDb(s) {
     name: s.name,
     shared: s.shared === true,
     at: s.at || Date.now(),
-    items: s.items.map((i) => ({ q: i.q, a: i.a, c: i.cat }))
+    items: s.items.map((i) => {
+      const row = { q: i.q, a: i.a, c: i.cat };
+      if (i.wrong) row.w = i.wrong;
+      if (i.t) row.t = i.t;
+      return row;
+    })
   };
   if (s.emoji) out.emoji = s.emoji;
+  if (s.color) out.color = s.color;
   return out;
 }
 function unpublish(id) {
@@ -324,7 +369,9 @@ async function runSync() {
         /* Three-way: what was last synced decides whether a missing item was deleted or never there. */
         const rKeys = new Set(r.items.map(itemKey));
         const lKeys = new Set(l.items.map(itemKey));
-        const items = l.items.filter((i) => rKeys.has(itemKey(i)) || !baseKeys.has(itemKey(i)));
+        const rBy = {};
+        r.items.forEach((i) => { rBy[itemKey(i)] = i; });
+        const items = l.items.filter((i) => rKeys.has(itemKey(i)) || !baseKeys.has(itemKey(i))).map((i) => mergeItem(i, rBy[itemKey(i)]));
         r.items.forEach((i) => { if (!lKeys.has(itemKey(i)) && !baseKeys.has(itemKey(i)) && items.length < MAX_ITEMS) items.push(i); });
         pick = Object.assign({}, newer, { items: items });
         if (items.length !== l.items.length || items.some((i, n) => !l.items[n] || itemKey(l.items[n]) !== itemKey(i))) pick.at = Math.max(l.at, r.at, Date.now());
@@ -335,7 +382,7 @@ async function runSync() {
       } else {
         pick = newer;
       }
-      const same = pick.name === r.name && pick.emoji === r.emoji && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i));
+      const same = pick.name === r.name && pick.emoji === r.emoji && (pick.color || "") === (r.color || "") && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i) && extraSig(r.items[n]) === extraSig(i));
       if (!same) up[id] = toDb(pick);
       out.push(pick);
     });

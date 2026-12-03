@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="../../hub.css">
 <link rel="stylesheet" href="../room/room.css">
 <link rel="stylesheet" href="trivia.css">
+<link rel="stylesheet" href="custom.css">
 <script src="../../pwa.js"></script>
 </head>
 <body class="companion" data-companion="trivia">
@@ -75,6 +76,7 @@
     <div class="t-hcode" id="h-code">
       <p class="kicker" id="code-label">Room code</p>
       <p class="room-code t-code" id="room-code" aria-labelledby="code-label"></p>
+      <button type="button" class="k-leave" id="host-leave" aria-label="Leave room"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9"/></svg></button>
     </div>
     <p class="room-hint" id="tv-hint"></p>
     <div id="qh-slot" hidden></div>
@@ -85,16 +87,22 @@
         <p class="winner-name" id="final-winner"></p>
         <button type="button" class="text-btn t-fix" id="final-fix" aria-pressed="false">Fix scores</button>
       </div>
+      <div class="k-end" id="end-actions" hidden>
+        <button type="button" class="k-end-btn is-again" id="end-again" aria-label="Play again"><span class="k-ico">↻</span><span>Again</span></button>
+        <button type="button" class="k-end-btn is-new" id="end-new" aria-label="New game"><span class="k-ico">✦</span><span>New</span></button>
+        <button type="button" class="k-end-btn is-menu" id="end-menu" aria-label="Menu"><span class="k-ico">⌂</span><span>Menu</span></button>
+      </div>
       <h2 class="section-label" id="lobby-label">Players</h2>
       <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
-      <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
-        <button type="button" role="radio" data-mode="answer">Quiz</button>
-        <button type="button" role="radio" data-mode="wheel">Wheel</button>
-        <button type="button" role="radio" data-mode="pursuit">Pursuit</button>
-        <button type="button" role="radio" data-mode="vote">Most likely</button>
-        <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
-      </div>
+      <div class="k-row" id="custom-row" role="radiogroup" aria-label="Custom"></div>
       <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
+      <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
+        <button type="button" role="radio" data-mode="answer"><span class="k-ico">🧠</span><span>Quiz</span></button>
+        <button type="button" role="radio" data-mode="wheel"><span class="k-ico">🎡</span><span>Wheel</span></button>
+        <button type="button" role="radio" data-mode="pursuit"><span class="k-ico">🏁</span><span>Pursuit</span></button>
+        <button type="button" role="radio" data-mode="vote"><span class="k-ico">👉</span><span>Likely</span></button>
+        <button type="button" role="radio" data-mode="fib"><span class="k-ico">🤥</span><span>Fib</span></button>
+      </div>
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-cvote t-team" id="h-team" role="group" aria-label="Pick your team" hidden></div>
       <div class="t-go">
@@ -103,7 +111,6 @@
         </button>
         <button type="button" class="btn btn-gold" id="start">Start game</button>
       </div>
-      <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
 
       <div class="t-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <div class="t-sheet-card">
@@ -195,13 +202,24 @@
 
     <div id="custom" hidden>
       <div id="sets-home">
-        <h2 class="section-label">My sets</h2>
-        <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
-        <ul class="score-list t-custom-list" id="sets-list"></ul>
-        <button type="button" class="btn btn-gold" id="set-new">New set</button>
+        <div class="k-top">
+          <button type="button" class="k-icon" id="custom-done" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+        </div>
+        <div class="k-grid" id="sets-list"></div>
+      </div>
+      <div id="tpl-view" hidden>
+        <div class="k-top">
+          <button type="button" class="k-icon" id="tpl-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+        </div>
+        <div class="k-grid k-tpl" id="tpl-list"></div>
       </div>
       <div id="set-view" hidden>
-        <button type="button" class="btn btn-ghost" id="set-back">Back</button>
+        <div class="k-top">
+          <button type="button" class="k-icon" id="set-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+          <span class="k-cloud" id="set-cloud" role="img" aria-label="Saved"></span>
+          <span class="k-grow"></span>
+          <button type="button" class="k-icon is-play" id="set-play" aria-label="Play this set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg></button>
+        </div>
         <form id="set-meta" class="t-set-meta" autocomplete="off">
           <label class="field t-set-emoji" for="set-emoji">
             <span class="sr-only">Emoji</span>
@@ -212,31 +230,15 @@
             <input id="set-name" type="text" maxlength="24" placeholder="Name" aria-label="Set name">
           </label>
         </form>
-        <div class="kinds t-set-vis" id="set-vis" role="radiogroup" aria-label="Who can see it">
-          <button type="button" role="radio" data-vis="private">Private</button>
-          <button type="button" role="radio" data-vis="shared">Shared</button>
+        <div class="k-colors" id="set-colors" role="radiogroup" aria-label="Colour"></div>
+        <div class="kinds t-set-vis k-vis" id="set-vis" role="radiogroup" aria-label="Who can see it">
+          <button type="button" role="radio" data-vis="private" aria-label="Private">🔒</button>
+          <button type="button" role="radio" data-vis="shared" aria-label="Shared">👥</button>
         </div>
-        <a class="t-set-nudge" id="set-nudge" href="../../profile.html" hidden>Sign in to share</a>
-        <form id="custom-form" class="t-custom-form">
-          <label class="field" for="custom-q">
-            <span id="custom-mode">New question</span>
-            <textarea id="custom-q" maxlength="300" rows="3" placeholder="Question"></textarea>
-          </label>
-          <label class="field" for="custom-a">
-            <span class="sr-only">Answer</span>
-            <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer" aria-label="Answer">
-          </label>
-          <label class="field" for="custom-cat" hidden>
-            <span>Category</span>
-            <select id="custom-cat" class="t-select"></select>
-          </label>
-          <div class="row-actions">
-            <button type="submit" class="btn btn-gold" id="custom-save">Add</button>
-            <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
-          </div>
-        </form>
-        <ul class="score-list t-custom-list" id="custom-list"></ul>
-        <button type="button" class="text-btn t-end t-del" id="set-del">Delete set</button>
+        <a class="t-set-nudge k-nudge" id="set-nudge" href="../../profile.html" aria-label="Sign in to share" hidden>🔑</a>
+        <div class="k-rows" id="qrows"></div>
+        <button type="button" class="k-add" id="q-add" aria-label="Add a question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="k-del" id="set-del" aria-label="Delete set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
       </div>
     </div>
 

@@ -264,6 +264,14 @@
               }
             }
           },
+          "kn": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.val() === true"
+            }
+          },
+          "lobby": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
+          },
           "redo": {
             "$uid": {
               ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 500"
@@ -1582,6 +1590,9 @@
             "i": {
               ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 11"
             },
+            "c": {
+              ".validate": "newData.isBoolean()"
+            },
             "$other": {
               ".validate": false
             }
@@ -1596,7 +1607,7 @@
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
               },
               "k": {
-                ".validate": "newData.isString() && newData.val() === newData.parent().child('t').val().toLowerCase().replace(' ', '').replace('.', '').replace(',', '').replace('-', '').replace(\"'\", '').replace('!', '').replace('?', '').replace('\"', '') && newData.val().length >= 1 && newData.val() !== root.child('secret').child($code).child('real').child($n).child('k').val()"
+                ".validate": "newData.isString() && newData.val() === newData.parent().child('t').val().toLowerCase().replace(' ', '').replace('.', '').replace(',', '').replace('-', '').replace(\"'\", '').replace('!', '').replace('?', '').replace('\"', '') && newData.val().length >= 1 && (newData.val() !== root.child('secret').child($code).child('real').child($n).child('k').val() || root.child('secret').child($code).child('real').child($n).child('c').val() === true)"
               },
               "at": {
                 ".validate": "newData.val() === now"
@@ -1949,6 +1960,9 @@
             "shared": {
               ".validate": "newData.isBoolean()"
             },
+            "color": {
+              ".validate": "newData.isString() && newData.val().matches(/^(sun|sky|berry|mint|grape|coral)$/)"
+            },
             "at": {
               ".validate": "newData.isNumber()"
             },
@@ -1963,6 +1977,24 @@
                 },
                 "c": {
                   ".validate": "newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+                },
+                "w": {
+                  ".validate": "newData.hasChildren(['0', '1', '2'])",
+                  "0": {
+                    ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                  },
+                  "1": {
+                    ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                  },
+                  "2": {
+                    ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "t": {
+                  ".validate": "newData.isNumber() && (newData.val() === 10 || newData.val() === 20 || newData.val() === 30)"
                 },
                 "$other": {
                   ".validate": false
@@ -2037,6 +2069,9 @@
           "shared": {
             ".validate": "newData.isBoolean()"
           },
+          "color": {
+            ".validate": "newData.isString() && newData.val().matches(/^(sun|sky|berry|mint|grape|coral)$/)"
+          },
           "at": {
             ".validate": "newData.isNumber()"
           },
@@ -2051,6 +2086,24 @@
               },
               "c": {
                 ".validate": "newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+              },
+              "w": {
+                ".validate": "newData.hasChildren(['0', '1', '2'])",
+                "0": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                },
+                "1": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                },
+                "2": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "t": {
+                ".validate": "newData.isNumber() && (newData.val() === 10 || newData.val() === 20 || newData.val() === 30)"
               },
               "$other": {
                 ".validate": false
