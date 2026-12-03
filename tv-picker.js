@@ -12,7 +12,7 @@
      room there); others open their own TV page, which creates its room. */
   var START = {
     trivia: "hub", blockbuster: "hub", take5tv: "hub", words: "hub",
-    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", halls: "halls.html"
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html"
   };
   var FALLBACK = { players: [2, 8], mins: 20 };
   var PLAYERS = [0, 2, 3, 4, 5, 6, 7, 8];
