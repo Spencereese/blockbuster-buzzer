@@ -4811,12 +4811,14 @@ function bindParty() {
     els[prefix + "-fib-input"].addEventListener("input", () => { if (partyNote) { partyNote = ""; render(); } });
   });
   els["edit-prompts"].addEventListener("click", () => {
+    openSettings(false);
     els.setup.hidden = true;
     els.prompts.hidden = false;
     renderPrompts();
     els["prompt-text"].focus();
   });
   els["prompts-done"].addEventListener("click", () => {
+    openSettings(false);
     els.prompts.hidden = true;
     els.setup.hidden = false;
     renderSetupControls();
@@ -5237,6 +5239,7 @@ function bind() {
     else startGame();
   });
   els["edit-custom"].addEventListener("click", () => {
+    openSettings(false);
     els.setup.hidden = true;
     els.custom.hidden = false;
     editIndex = -1;
@@ -5244,6 +5247,7 @@ function bind() {
     els["custom-q"].focus();
   });
   els["custom-done"].addEventListener("click", () => {
+    openSettings(false);
     els.custom.hidden = true;
     els.setup.hidden = false;
     editIndex = -1;
