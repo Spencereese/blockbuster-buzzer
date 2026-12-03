@@ -173,18 +173,10 @@
   }
 
   function playSound(ev) {
-    var snd = window.GnSound;
-    var n, k;
+    var snd = window.DungeonSound;
+    var n;
     if (!snd || !ev) return;
-    for (n = 0; n < ev.length; n++) {
-      k = ev[n];
-      if (k === "hit" || k === "poof") snd.play("ding");
-      else if (k === "hurt" || k === "down") snd.play("miss");
-      else if (k === "ability" || k === "revive" || k === "clear") snd.play("correct");
-      else if (k === "boss") snd.play("timer");
-      else if (k === "win") snd.play("fanfare");
-      else if (k === "lose") snd.play("miss");
-    }
+    for (n = 0; n < ev.length; n++) snd.effect(ev[n]);
   }
 
   function snapshot() {
@@ -271,6 +263,7 @@
       show(els.lobby, false);
       show(els["tv-msg"], false);
     }
+    if (window.DungeonSound) window.DungeonSound.sync(sim ? sim.phase : "lobby", sim ? sim.level : 0);
     draw();
     if (DEBUG) expose();
     window.requestAnimationFrame(loop);
@@ -313,7 +306,7 @@
     show(els.lobby, false);
     show(els["tv-again"], false);
     publish(true);
-    if (window.GnSound) window.GnSound.play("ding");
+    if (window.DungeonSound) window.DungeonSound.unlock();
   }
 
   var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -463,7 +456,7 @@
       var v = snap.val();
       offset = typeof v === "number" ? v : 0;
     });
-    if (window.GnSound) window.GnSound.paint();
+    if (window.DungeonSound) window.DungeonSound.paint();
     var first = normalizeCode(param("room") || param("code"));
     var started = false;
     auth.onAuthStateChanged(function (user) {

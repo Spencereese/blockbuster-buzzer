@@ -167,6 +167,7 @@ var ASSETS = [
   "./companions/dungeons/tv.css",
   "./companions/dungeons/engine.js",
   "./companions/dungeons/art.js",
+  "./companions/dungeons/sound.js",
   "./companions/dungeons/proposed-rules.md"
 ];
 

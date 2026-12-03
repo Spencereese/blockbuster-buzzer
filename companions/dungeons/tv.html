@@ -19,7 +19,13 @@
     <p class="tv-brand">Game Night <span>Epstein Dungeons</span></p>
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
-      <button type="button" class="tv-btn tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-icon tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Mute">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M4 9h3.2L12 5.2v13.6L7.2 15H4z"/>
+          <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9.2a3.2 3.2 0 0 1 0 5.6M17.8 7a6 6 0 0 1 0 10" class="waves"/>
+          <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12" class="slash"/>
+        </svg>
+      </button>
       <button type="button" class="tv-btn tv-focus" id="tv-full">Full screen</button>
       <button type="button" class="tv-btn tv-focus" id="tv-change">Back</button>
     </div>
@@ -52,6 +58,7 @@
 <script src="../trivia/qrcode.min.js"></script>
 <script src="engine.js"></script>
 <script src="art.js"></script>
+<script src="sound.js"></script>
 <script src="tv.js"></script>
 </body>
 </html>

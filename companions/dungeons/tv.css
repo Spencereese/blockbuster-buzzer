@@ -38,6 +38,11 @@ body.tv {
 .tv-room { color: #f0c14a; font-size: 1.25rem; letter-spacing: 0.18em; }
 .tv-tools { display: -webkit-flex; display: flex; }
 .tv-tools .tv-btn { margin-left: 0.6rem; }
+.tv-icon { width: 2.6rem; padding: 0; }
+.tv-icon svg { width: 1.35rem; height: 1.35rem; display: block; margin: 0 auto; }
+.tv-mute .slash { display: none; }
+.tv-mute.is-muted .waves { display: none; }
+.tv-mute.is-muted .slash { display: block; }
 .tv-btn {
   min-height: 2.4rem;
   padding: 0 1.1rem;

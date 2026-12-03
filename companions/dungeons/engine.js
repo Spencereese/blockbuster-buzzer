@@ -300,6 +300,7 @@
     reach = omni ? 74 : 84;
     p.atkCd = omni ? 0.32 : 0.4;
     p.atkT = 0.18;
+    ev.push("swing");
     state.fx.push({
       k: "slash",
       x: p.x,
