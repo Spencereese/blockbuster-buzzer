@@ -11,7 +11,7 @@
      n, r, plan    rounds, current round (1-based), round types
      rt            this round's type: guess | range | hilo | show
      pk, tw, sp    pack, twists on, speed factor (tests only)
-     ph            intro | tell | guess | reveal | over
+     ph            intro | tell | guess | reveal | board | over
      id            step id (players' inputs carry q = id)
      at, dl, nx    step start, lock deadline, next step time
      q             the question: { t, k, a, u, dec, parts, teller, pi }
@@ -28,8 +28,9 @@
 
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
   var MAXV = 999999999999;
-  var T = { intro: 4000, tell: 60000, guess: 30000, range: 40000, hilo: 15000, show: 60000 };
-  var REV = { guess: 9500, range: 9500, hilo: 5500, show: 13000, skip: 3000 };
+  var T = { intro: 7000, tell: 60000, guess: 45000, range: 55000, hilo: 25000, show: 75000 };
+  var REV = { guess: 12000, range: 12000, hilo: 8000, show: 15000, skip: 4500 };
+  var BOARD = { guess: 8000, range: 8000, hilo: 6000, show: 8000, skip: 0 };
   var HILO_LINKS = 4;
   var PTS = { win: 500, exact: 500, second: 200, allOver: 200, teller: 100, rBest: 600, rHit: 250, rPin: 1000, hilo: 100, show: 1500, perfect: 1000, showOver: 500, pred: 300 };
   var NAMES = { guess: "Closest Without Going Over", range: "Range Bet", hilo: "Higher or Lower", show: "The Showcase" };
@@ -42,15 +43,60 @@
     n = Math.round(n);
     return n > MAXV ? MAXV : n;
   }
-  /* plain: years print as 1969, not 1,969. */
-  function fmt(n, plain) {
-    if (typeof n !== "number" || !isFinite(n)) return "";
-    var neg = n < 0;
-    var s = String(Math.round(Math.abs(n)));
-    if (plain) return (neg ? "-" : "") + s;
+  /* Never use String(number) alone: |n| >= 1e21 becomes "1.2e+21".
+     Accepts numbers or strings (commas, signs, exponent form). No BigInt.
+     Integers group with commas unless plain (years: 1969, not 1,969).
+     A fractional part is kept; trailing zeros on a .0 value are dropped. */
+  function repeatChars(ch, n) {
+    var out = "", i;
+    for (i = 0; i < n; i++) out += ch;
+    return out;
+  }
+  function expandSci(s) {
+    var m = /^([+-]?)(\d+)(?:\.(\d*))?[eE]([+-]?\d+)$/.exec(s);
+    if (!m) return s;
+    var sign = m[1], intp = m[2], frac = m[3] || "", exp = parseInt(m[4], 10);
+    var digits = intp + frac;
+    var dec = intp.length + exp;
+    if (dec <= 0) return sign + "0." + repeatChars("0", -dec) + digits;
+    if (dec >= digits.length) return sign + digits + repeatChars("0", dec - digits.length);
+    return sign + digits.slice(0, dec) + "." + digits.slice(dec);
+  }
+  function groupInt(s) {
     var out = "";
     while (s.length > 3) { out = "," + s.slice(-3) + out; s = s.slice(0, -3); }
-    return (neg ? "-" : "") + s + out;
+    return s + out;
+  }
+  function parseDec(n) {
+    var s, i;
+    if (n == null || n === "") return null;
+    if (typeof n === "number") {
+      if (!isFinite(n)) return null;
+      s = expandSci(String(n));
+    } else {
+      s = String(n).replace(/,/g, "").replace(/\s/g, "");
+      if (!s) return null;
+      s = expandSci(s);
+    }
+    var neg = s.charAt(0) === "-";
+    if (neg || s.charAt(0) === "+") s = s.slice(1);
+    if (!/^\d+(?:\.\d+)?$/.test(s)) return null;
+    var dot = s.indexOf(".");
+    var intp = dot === -1 ? s : s.slice(0, dot);
+    var frac = dot === -1 ? "" : s.slice(dot + 1);
+    intp = intp.replace(/^0+(?=\d)/, "");
+    frac = frac.replace(/0+$/, "");
+    if (intp === "") intp = "0";
+    if (intp === "0" && frac === "" && neg) neg = false;
+    return { neg: neg, int: intp, frac: frac };
+  }
+  /* plain: years print as 1969, not 1,969. */
+  function fmt(n, plain) {
+    var p = parseDec(n);
+    if (!p) return "";
+    var body = plain ? p.int : groupInt(p.int);
+    if (p.frac) body += "." + p.frac;
+    return (p.neg ? "-" : "") + body;
   }
   /* A believable round number with two significant digits. */
   function nice(n) {
@@ -276,6 +322,28 @@
   }
   function ms(S, key) { return Math.round((T[key] || 0) * (S.sp || 1)); }
   function rev(S, key) { return Math.round((REV[key] || 0) * (S.sp || 1)); }
+  function boardMs(S, key) { return Math.round((BOARD[key] || 0) * (S.sp || 1)); }
+  function shouldBoard(S) {
+    if (!S.res || S.res.kind === "skip") return false;
+    if (S.rt === "hilo" && S.link + 1 < HILO_LINKS) return false;
+    return boardMs(S, S.rt) > 0;
+  }
+  function afterReveal(S, now, order, rng) {
+    if (S.rt === "hilo" && S.link + 1 < HILO_LINKS && S.res && S.res.kind === "hilo") {
+      S.link += 1;
+      S.res = null;
+      openGuess(S, now, order, rng);
+      return false;
+    }
+    if (S.r >= S.n) {
+      S.ph = "over";
+      S.res = null;
+      ev(S, "over", now);
+      return true;
+    }
+    beginRound(S, now, order);
+    return false;
+  }
   function ev(S, k, now, extra) {
     var e = { id: ((S.e && S.e.id) || 0) + 1, k: k, at: now };
     if (extra) for (var x in extra) if (extra.hasOwnProperty(x)) e[x] = extra[x];
@@ -570,9 +638,10 @@
     if (shiftPause(S, life)) changed = true;
     var ins = opts.ins || {};
     var over = false;
+    var due = !!opts.adv || false;
     if (S.ph === "intro") {
       if (addLate(S, order)) changed = true;
-      if (now >= S.nx) { openStep(S, now, order, rng); changed = true; }
+      if (due || now >= S.nx) { openStep(S, now, order, rng); changed = true; }
     } else if (S.ph === "tell") {
       var t = inputOf(S, ins, S.q.teller);
       var prompts = P().packs.family.prompts;
@@ -606,17 +675,21 @@
       /* Grace after the deadline so a last-second lock reaches every device. */
       if (now >= S.dl + (S.early ? 0 : 700)) { reveal(S, ins, now, order); changed = true; }
     } else if (S.ph === "reveal") {
-      if (now >= S.nx) {
-        if (S.rt === "hilo" && S.link + 1 < HILO_LINKS && S.res && S.res.kind === "hilo") {
-          S.link += 1;
-          S.res = null;
-          openGuess(S, now, order, rng);
-        } else if (S.r >= S.n) {
-          S.ph = "over";
-          S.res = null;
-          ev(S, "over", now);
-          over = true;
-        } else beginRound(S, now, order);
+      if (due || now >= S.nx) {
+        if (shouldBoard(S)) {
+          S.ph = "board";
+          S.at = now;
+          S.nx = now + boardMs(S, S.rt);
+          ev(S, "board", now);
+        } else {
+          over = afterReveal(S, now, order, rng);
+        }
+        changed = true;
+      }
+    } else if (S.ph === "board") {
+      if (addLate(S, order)) changed = true;
+      if (due || now >= S.nx) {
+        over = afterReveal(S, now, order, rng);
         changed = true;
       }
     }
@@ -629,8 +702,8 @@
   }
 
   root.CloseEngine = {
-    AVATARS: AVATARS, T: T, REV: REV, PTS: PTS, NAMES: NAMES, HILO_LINKS: HILO_LINKS, MAXV: MAXV,
-    fmt: fmt, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
+    AVATARS: AVATARS, T: T, REV: REV, BOARD: BOARD, PTS: PTS, NAMES: NAMES, HILO_LINKS: HILO_LINKS, MAXV: MAXV,
+    fmt: fmt, parseDec: parseDec, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
     scoreGuess: scoreGuess, scoreRange: scoreRange, scoreHilo: scoreHilo, scoreShow: scoreShow,
     trueTip: trueTip, fakeTip: fakeTip, newGame: newGame, tick: tick, eligible: eligible, role: role,
     inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool

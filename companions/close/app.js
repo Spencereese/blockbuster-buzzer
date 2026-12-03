@@ -307,7 +307,7 @@ function padHtml() {
 /* Years print without commas. */
 const yr = () => !!(S && S.q && (S.q.y || (S.ph === "tell" && E.isYear(PROMPTS[promptAt]))));
 const nf = (n) => E.fmt(n, yr());
-function shown(v) { return v === "" ? "" : nf(Number(v)); }
+function shown(v) { return v === "" ? "" : E.fmt(v, yr()); }
 function tipHtml() {
   const t = S.tips && S.tips[uid];
   return t ? `<div class="ce-tip" id="ce-tip"><i>Insider tip</i><span>${esc(t.t)}</span></div>` : "";
@@ -319,9 +319,31 @@ function cardHtml() {
   return '<button type="button" class="ce-card-btn" id="open-card">\ud83c\udccf Play your fake-tip card</button>';
 }
 function lockedHtml(label, value) {
-  const [n, of] = needCount();
-  return `<div class="ce-locked"><span>Locked in \ud83d\udd12</span><b>${esc(value)}</b><span style="color:var(--ink-dim)">${label || ""}</span></div>
-    <p class="ce-wait">${n} of ${of} locked<small>Eyes on the TV</small></p>`;
+  const order = S ? E.eligible(S, joinOrder()) : [];
+  const ins = cn().in || {};
+  const dots = order.map((p) => `<i class="${E.locked(S, ins, p) ? "is-on" : ""}" style="background:${avOf(p)}"></i>`).join("");
+  return `<div class="ce-locked"><span class="ce-lockmark" aria-hidden="true"></span><b>${esc(value)}</b>
+    <div class="ce-dots" aria-hidden="true">${dots}</div></div>`;
+}
+function hostNextHtml() {
+  if (!isHost() || !S) return "";
+  if (S.ph !== "intro" && S.ph !== "reveal" && S.ph !== "board") return "";
+  return `<button type="button" class="btn btn-gold ce-next" id="ce-next" aria-label="Next">Next</button>`;
+}
+async function hostNext() {
+  if (!isHost() || !code || !room || busy) return;
+  const opts = { order: joinOrder(), ins: cn().in || {}, sabs: cn().sab || {}, cfg: cn().cfg, life: room.life || {}, avoid: recent(), rng: Math.random, adv: true };
+  const now = serverNow();
+  busy = true;
+  try {
+    await runTransaction(ref(db, path() + "/close/g"), (g) => {
+      if (!g) return g;
+      const res = E.tick(g, now, opts);
+      return res.changed ? res.g : undefined;
+    });
+  } catch (e) { console.warn(e); }
+  finally { busy = false; }
+  render();
 }
 
 function renderPlay() {
@@ -331,11 +353,10 @@ function renderPlay() {
   const q = S.q || {};
   if (S.ph === "intro") {
     const name = S.pk === "family" && S.rt === "guess" ? "Your Family" : E.NAMES[S.rt];
-    let line = S.rt === "show" ? (S.fin && S.fin.indexOf(uid) !== -1 ? "You're in the Showcase!" : "Back a finalist for points.") : "Get ready\u2026";
-    return `<div class="ce-intro"><b>${esc(name)}</b><span>${esc(line)}</span></div>`;
+    return `<div class="ce-intro"><b>${esc(name)}</b>${hostNextHtml()}</div>`;
   }
   if (S.ph === "tell") {
-    if (r !== "tell") return `<p class="ce-wait">${esc(nameOf(q.teller))} is picking a number about themselves\u2026<small>Get ready to guess</small></p>`;
+    if (r !== "tell") return `<div class="ce-wait ce-pulse"><i class="ce-dot ce-dot-lg" style="background:${avOf(q.teller)}"></i></div>`;
     if (mine) return lockedHtml("Your secret number", nf(mine.tell));
     return `<p class="ce-big">Your turn to answer</p><p class="ce-q is-tell" id="ce-prompt">${esc(PROMPTS[promptAt])}</p>
       <button type="button" class="btn btn-ghost" id="shuffle" style="width:100%;min-height:40px;margin-bottom:8px">Another question</button>
@@ -344,7 +365,7 @@ function renderPlay() {
   }
   if (S.ph === "guess") {
     const qline = q.fam ? `${esc(nameOf(q.teller))}: \u201c${esc(q.text)}\u201d` : esc(q.text || "");
-    if (r === "teller") return `<p class="ce-wait">Everyone's guessing your number: <b>${nf(q.a)}</b><small>You score for every guess that goes over</small></p>`;
+    if (r === "teller") return `<div class="ce-display"><b>${nf(q.a)}</b></div>`;
     if (r === "guess") {
       if (mine) return lockedHtml(q.u || "", nf(mine.v));
       return `<p class="ce-q">${qline}</p>${tipHtml()}
@@ -379,7 +400,7 @@ function renderPlay() {
         <div class="ce-hl">${(S.fin || []).map((p) => `<button type="button" class="btn btn-gold" data-pick="${esc(p)}"><span class="ce-dot" style="background:${avOf(p)}"></span> ${esc(nameOf(p))}</button>`).join("")}</div>`;
     }
   }
-  if (S.ph === "reveal") return revealHtml();
+  if (S.ph === "reveal" || S.ph === "board") return revealHtml() + hostNextHtml();
   return "";
 }
 
@@ -418,7 +439,7 @@ function renderLobby() {
     ${can ? `<button type="button" class="btn btn-gold ce-start" id="start" ${order.length < 2 ? "disabled" : ""}>Start</button>
       <div class="ce-row"><button type="button" class="btn btn-ghost" id="gear">\u2699 Settings</button></div>
       ${order.length < 2 ? '<p class="ce-wait"><small>Need 2 or more players</small></p>' : ""}`
-    : `<p class="ce-wait">You're in!<small>The host or the TV starts the game</small></p>`}`;
+    : `<div class="ce-pulse ce-wait" aria-hidden="true"><i></i><i></i><i></i></div>`}`;
 }
 
 function renderOver() {
@@ -543,6 +564,7 @@ function bindView() {
   on("open-card", () => { sheet = "card"; render(); });
   on("shuffle", () => { promptAt = (promptAt + 1 + Math.floor(Math.random() * (PROMPTS.length - 1))) % PROMPTS.length; render(); });
   on("hl-hi", () => lockIn({ hl: "hi" }));
+  on("ce-next", () => hostNext());
   on("hl-lo", () => lockIn({ hl: "lo" }));
   on("lock", () => {
     const r = role();
