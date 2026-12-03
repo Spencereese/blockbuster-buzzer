@@ -1,8 +1,9 @@
 /* TV game picker preview (ES5, Chromium 56+). Reads the game list from
-   registry.js. Layout: a hero for the focused game over its backdrop art,
-   then rows of art cards (Recent, Favorites, All games). Remote: arrows move,
-   OK plays or presses, Back clears the filters (then leaves), F or Yellow
-   toggles the favorite. Recent games and favorites live in localStorage
+   registry.js. Layout: a hero for the focused game over its looping teaser
+   (gn-teaser.js), then rows of art cards (Recent, Favorites, All games).
+   Remote: arrows move, OK on a game opens its console menu (Play, Favorite,
+   How to play, Back; Back closes it), OK on a pill presses it, Back clears
+   the filters (then leaves), F or Yellow toggles the favorite. Recent games and favorites live in localStorage
    ("gn-tvpick"). Navigation is by zone and column (not on-screen position)
    because the rows slide with transforms. */
 (function () {
@@ -180,6 +181,7 @@
       cols[row.key] = col;
       el = list[zone - 2].lastChild.childNodes[col];
     }
+    if (mode === "menu") el = null;
     if (el && document.activeElement !== el) {
       try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     }
@@ -234,24 +236,22 @@
         els.hero.className = "pk-hero";
       }
       els.title.textContent = g.title;
-      els.meta.innerHTML = g.min + "\u2013" + g.max + " players<i>\u00B7</i>About " + g.mins + " min";
-      els.blurb.textContent = g.blurb;
-      var notes = [];
-      if (failsPlayers(g)) notes.push("Needs " + g.min + "\u2013" + g.max + " players");
-      if (failsTime(g)) notes.push("Runs over " + filter.time + " min");
-      els.note.textContent = notes.join(" \u00B7 ");
+      els.meta.innerHTML = '<span class="pk-chip' + (failsPlayers(g) ? " is-bad" : "") + '">' + icon("people") + g.min + "\u2013" + g.max + "</span>" +
+        '<span class="pk-chip' + (failsTime(g) ? " is-bad" : "") + '">' + icon("clock") + g.mins + "</span>";
       var f = isFav(id);
       els.fav.className = "pk-f pk-pill pk-fav" + (f ? " is-on" : "");
-      els.fav.textContent = f ? "\u2665 Favorite" : "\u2661 Favorite";
+      els.fav.innerHTML = icon(f ? "heart" : "heartline");
+      els.fav.setAttribute("aria-label", f ? "Favorite" : "Not a favorite");
       els.fav.setAttribute("aria-pressed", f ? "true" : "false");
     }
-    if (bgShown !== g.back) {
-      bgShown = g.back;
+    if (bgShown !== id) {
+      bgShown = id;
       var next = bgOn === "a" ? els.bgB : els.bgA, prev = bgOn === "a" ? els.bgA : els.bgB;
       bgOn = bgOn === "a" ? "b" : "a";
-      next.onload = function () { if (next.getAttribute("src") === bgShown) { next.className = "pk-bg is-on"; prev.className = "pk-bg"; } };
-      next.src = g.back;
-      if (next.complete && next.naturalWidth) next.onload();
+      next.innerHTML = window.GnTeaser ? window.GnTeaser.html(id) : "";
+      next.className = "pk-bg is-on";
+      prev.className = "pk-bg";
+      if (prev.innerHTML && !(window.setTimeout === undefined)) window.setTimeout(function () { if (prev.className.indexOf("is-on") === -1) prev.innerHTML = ""; }, 520);
     }
   }
 
@@ -264,7 +264,7 @@
       else filter.time = cycle(TIMES, filter.time);
       render();
     } else if (zone === 1) favorite();
-    else play(rows[zone - 2].ids[col]);
+    else openMenu(rows[zone - 2].ids[col]);
   }
   function favorite() {
     var key = zone >= 2 ? rows[zone - 2].key : "";
@@ -329,7 +329,13 @@
      (tv-lobby.js passes lobby/key here). */
   function key(name) {
     if (window.GnTvLobby && window.GnTvLobby.entering()) { if (name === "back") window.GnTvLobby.closeEnter(); return true; }
-    if (name === "left" || name === "right" || name === "up" || name === "down") { move(name); return true; }
+    if (mode === "menu") {
+      if (name === "up" || name === "down") { menuMove(name === "up" ? -1 : 1); return true; }
+      if (name === "ok") { menuAct(); return true; }
+      if (name === "back") { closeMenu(); return true; }
+      return true;
+    }
+    if (name === "left" || name === "right" || name === "up" || name === "down") { move(name); tick(); return true; }
     if (name === "ok") { activate(); return true; }
     if (name === "back") return back();
     return false;
@@ -337,7 +343,7 @@
   window.GnPicker = {
     key: key,
     play: function (id) { if (byId[id]) { focusGame(id); play(id); } },
-    refocus: function () { place(); }
+    refocus: function () { if (mode === "menu") menuPlace(); else place(); }
   };
   function focusGame(id) {
     var r = indexOf(rowKeys(), "all");
@@ -355,7 +361,7 @@
     else if (k === "ArrowDown" || kc === 40) key("down");
     else if (k === "Enter" || kc === 13) key("ok");
     else if (k === "Escape" || k === "Backspace" || k === "GoBack" || kc === 27 || kc === 8 || kc === 10009 || kc === 461 || kc === 4) used = key("back");
-    else if (k === "f" || k === "F" || k === "h" || k === "H" || kc === 405 || kc === 406) favorite();
+    else if (k === "f" || k === "F" || k === "h" || k === "H" || kc === 405 || kc === 406) { favorite(); if (mode === "menu") { els.menu.innerHTML = menuHtml(); menuPlace(); } }
     else used = false;
     if (used) ev.preventDefault();
   });
@@ -373,6 +379,12 @@
   document.addEventListener("click", function (ev) {
     tryFullscreen();
     var el = ev.target;
+    if (mode === "menu") {
+      while (el && el !== document && !(el.getAttribute && el.getAttribute("data-m"))) el = el.parentNode;
+      if (el && el !== document) { mi = indexOf(MENU, el.getAttribute("data-m")); menuPlace(); menuAct(); }
+      else closeMenu();
+      return;
+    }
     while (el && el !== document && !(el.className && String(el.className).indexOf("pk-f") !== -1)) el = el.parentNode;
     var z = el && el !== document ? zoneOf(el) : null;
     if (!z) return;
@@ -382,6 +394,81 @@
   });
   document.addEventListener("scroll", unscroll, true);
 
+
+  /* ---------- the game menu (OK on a game) ---------- */
+  var MENU = ["play", "fav", "how", "back"];
+  var LABEL = { play: "Play", fav: "Favorite", how: "How to play", back: "Back" };
+  var mode = "browse";    /* "browse" or "menu" */
+  var mi = 0;             /* focused menu item */
+  function icon(name) { return window.GnTeaser ? window.GnTeaser.icon(name) : ""; }
+  function tick() { if (window.GnSound) window.GnSound.play("tick"); }
+  function menuHtml() {
+    var meta = window.GnTeaser && window.GnTeaser.meta(current), out = "", i, k, ic;
+    for (i = 0; i < MENU.length; i++) {
+      k = MENU[i];
+      ic = k === "fav" ? (isFav(current) ? "heart" : "heartline") : k === "how" ? "help" : k;
+      out += '<li><button type="button" class="pk-m pk-m-' + k + '" data-m="' + k + '"' +
+        (k === "play" && meta ? ' style="--a:' + meta.accent + ";--ai:" + meta.ink + '"' : "") + '><span class="pk-m-i">' + icon(ic) + "</span>" + LABEL[k] + "</button></li>";
+    }
+    return out;
+  }
+  function howHtml() {
+    var st = window.GnTeaser ? window.GnTeaser.steps(current) : [], out = "", i;
+    for (i = 0; i < st.length; i++) {
+      out += (i ? '<span class="pk-how-a">' + icon("back") + "</span>" : "") +
+        '<span class="pk-how-s"><span class="pk-how-p">' + st[i].pic + "</span><b>" + st[i].label + "</b></span>";
+    }
+    return out;
+  }
+  function openMenu(id) {
+    if (!byId[id] || going) return;
+    current = id;
+    showHero(id, true);
+    mode = "menu";
+    mi = 0;
+    els.menu.innerHTML = menuHtml();
+    els.how.innerHTML = howHtml();
+    els.menu.hidden = false;
+    document.body.className = "pk is-menu" + (document.body.className.indexOf("is-noinput") !== -1 ? " is-noinput" : "");
+    tick();
+    menuPlace();
+  }
+  function closeMenu() {
+    if (mode !== "menu") return;
+    mode = "browse";
+    els.menu.hidden = true;
+    els.how.hidden = true;
+    document.body.className = document.body.className.replace(/\s*is-menu/g, "");
+    place();
+  }
+  function menuMove(d) {
+    var n = Math.max(0, Math.min(MENU.length - 1, mi + d));
+    if (n === mi) return;
+    mi = n;
+    tick();
+    menuPlace();
+  }
+  function menuPlace() {
+    var items = els.menu.querySelectorAll(".pk-m"), i;
+    for (i = 0; i < items.length; i++) items[i].className = items[i].className.replace(/\s*is-on/g, "") + (i === mi ? " is-on" : "");
+    var el = items[mi];
+    if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+    var showHow = MENU[mi] === "how";
+    els.how.hidden = !showHow;
+    if (showHow) { els.how.className = "pk-how"; void els.how.offsetWidth; els.how.className = "pk-how is-in"; }
+    unscroll();
+  }
+  function menuAct() {
+    var k = MENU[mi];
+    if (k === "play") play(current);
+    else if (k === "fav") {
+      favorite();
+      els.menu.innerHTML = menuHtml();
+      menuPlace();
+    } else if (k === "how") { els.how.className = "pk-how"; void els.how.offsetWidth; els.how.className = "pk-how is-in"; }
+    else closeMenu();
+  }
+
   /* ---------- start a game ---------- */
   var going = false;
   function play(id) {
@@ -389,7 +476,6 @@
     if (!g || going) return;
     going = true;
     pushRecent(id);
-    els.goText.textContent = "Opening " + g.title + "\u2026";
     els.go.hidden = false;
     /* The picker's room becomes this game: same code, phones follow. */
     if (window.GnTvLobby && window.GnTvLobby.ready() && window.GnTvLobby.start(id)) return;
@@ -399,17 +485,18 @@
   }
   window.addEventListener("pageshow", function (ev) {
     if (!ev.persisted) return;
-    going = false; els.go.hidden = true; load(); zone = 2; col = 0; cols = {}; render();
+    going = false; els.go.hidden = true; load(); zone = 2; col = 0; cols = {}; if (mode === "menu") closeMenu(); render();
   });
 
   /* ---------- boot ---------- */
   function boot() {
     var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", count: "pk-count", hero: "pk-hero",
-      title: "pk-title", meta: "pk-meta", blurb: "pk-blurb", note: "pk-note", fav: "pk-fav", bgA: "pk-bg-a", bgB: "pk-bg-b",
-      go: "pk-go", goText: "pk-go-text", cd: "pk-cd" };
+      title: "pk-title", meta: "pk-meta", fav: "pk-fav", bgA: "pk-bg-a", bgB: "pk-bg-b",
+      go: "pk-go", cd: "pk-cd", menu: "pk-menu", how: "pk-how", okI: "pk-ok-i" };
     for (var n in names) if (names.hasOwnProperty(n)) els[n] = $(names[n]);
     load();
     current = "";
+    els.okI.innerHTML = icon("play");
     render();
     /* Same ambient music as the old menu; keys and clicks unlock audio. */
     if (window.GnSound) window.GnSound.music(true);

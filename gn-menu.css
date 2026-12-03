@@ -1,0 +1,132 @@
+/* Console-style game menus on the phone: the home cards (index.html) and the
+   game menu page (menu.html). Colors come from --gm-accent / --gm-ink /
+   --gm-base, set per game by gn-teaser.js META. */
+
+/* ---------- home: one big teaser card per game ---------- */
+.tile-grid .card-row.gm-card {
+  display: block;
+  width: 100%;
+  height: 200px;
+  margin: 0 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  background: #120d1c;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile-grid .gm-card .card {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+  display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  transition: transform .12s ease;
+}
+.tile-grid .gm-card .card:active { transform: scale(0.975); }
+.gm-art { position: absolute; left: 0; top: 0; right: 0; bottom: 60px; display: block; overflow: hidden; }
+.gm-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(0deg, rgba(8, 6, 14, 0.96), rgba(8, 6, 14, 0.82)); box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.12); }
+.gm-info { position: absolute; left: 16px; right: 74px; bottom: 0; height: 60px; display: flex; flex-direction: column; justify-content: center; }
+.tile-grid .gm-card .gm-title {
+  display: block; font-size: 21px; line-height: 1.02; letter-spacing: 0.03em; color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+.gm-chips { display: block; margin-top: 6px; white-space: nowrap; }
+.gm-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; margin-right: 6px;
+  border-radius: 13px; background: rgba(10, 8, 18, 0.66); color: #fff; font: 800 14px/1 var(--body);
+}
+.gm-chip .gi { width: 15px; height: 15px; opacity: 0.9; }
+.gm-go {
+  position: absolute; right: 12px; bottom: 5px; width: 50px; height: 50px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--gm-accent, #f5c518); color: var(--gm-ink, #1a1020); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.gm-go .gi { width: 24px; height: 24px; margin-left: 2px; }
+
+/* ---------- game menu page ---------- */
+body.gmenu {
+  margin: 0; min-height: 100vh; min-height: 100dvh; box-sizing: border-box;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--gm-base, #130a24); color: #fff; font-family: var(--body);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+body.gmenu * { box-sizing: border-box; }
+.gmenu-wrap { width: 100%; max-width: 480px; margin: 0 auto; }
+.gmenu-stage { position: relative; height: 66vw; max-height: 320px; overflow: hidden; }
+.gmenu-stage:after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+  background: linear-gradient(0deg, var(--gm-base, #130a24) 0%, rgba(0, 0, 0, 0) 100%);
+}
+.gmenu-head { position: relative; z-index: 2; margin-top: -30px; padding: 0 20px; }
+.gmenu-title {
+  margin: 0; font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: 0.03em;
+  text-transform: uppercase; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+}
+.gmenu-chips { margin-top: 10px; white-space: nowrap; }
+.gmenu-chips .gm-chip { height: 30px; font-size: 16px; background: rgba(255, 255, 255, 0.12); }
+.gmenu-chips .gm-chip .gi { width: 17px; height: 17px; }
+
+.gmenu-list { list-style: none; margin: 18px 0 0; padding: 0 16px 24px; }
+.gmenu-list li { margin: 0 0 10px; }
+.gmenu-item {
+  position: relative; display: flex; align-items: center; width: 100%; height: 66px; padding: 0 16px 0 12px; gap: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 20px; background: rgba(255, 255, 255, 0.08);
+  color: #fff; font: 800 22px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; text-align: left; cursor: pointer;
+  transition: transform .12s ease, background-color .12s ease, border-color .12s ease; -webkit-appearance: none; appearance: none;
+}
+.gmenu-item .ico {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+}
+.gmenu-item .ico .gi { width: 24px; height: 24px; }
+.gmenu-item .lab { flex: 1 1 auto; }
+.gmenu-item .gmenu-pt { width: 22px; height: 22px; color: var(--gm-accent); opacity: 0; transform: translateX(-8px); transition: opacity .12s ease, transform .12s ease; }
+.gmenu-item.is-focus { border-color: var(--gm-accent); background: rgba(255, 255, 255, 0.18); transform: scale(1.025); }
+.gmenu-item.is-focus .gmenu-pt { opacity: 1; transform: translateX(0); }
+.gmenu-item.is-focus .ico { background: var(--gm-accent); color: var(--gm-ink); }
+.gmenu-item:active { transform: scale(0.98); }
+.gmenu-item.is-hit { transform: scale(0.97); }
+.gmenu-item:focus { outline: none; }
+.gmenu-item.is-play {
+  height: 78px; font-size: 30px; background: var(--gm-accent); border-color: var(--gm-accent); color: var(--gm-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.gmenu-item.is-play .ico { background: rgba(0, 0, 0, 0.16); color: var(--gm-ink); width: 52px; height: 52px; }
+.gmenu-item.is-play .ico .gi { width: 28px; height: 28px; margin-left: 2px; }
+.gmenu-item.is-play .gmenu-pt { color: var(--gm-ink); }
+.gmenu-item.is-play.is-focus { border-color: #fff; background: var(--gm-accent); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 8px 24px rgba(0, 0, 0, 0.4); }
+.gmenu-item.is-play.is-focus .ico { background: rgba(0, 0, 0, 0.2); color: var(--gm-ink); }
+.gmenu-item.is-off .ico { opacity: 0.6; }
+
+/* how to play: three pictures, no paragraph */
+.gmenu-list .gmenu-how { max-height: 0; overflow: hidden; opacity: 0; transition: max-height .26s ease, opacity .2s ease, margin .26s ease; margin: 0; }
+.gmenu-list .gmenu-how.is-open { max-height: 150px; opacity: 1; margin: 10px 0 2px; }
+.gmenu-steps { display: flex; align-items: flex-start; justify-content: space-between; padding: 12px 8px 4px; border-radius: 20px; background: rgba(255, 255, 255, 0.07); }
+.gmenu-step { flex: 1 1 0; text-align: center; min-width: 0; }
+.gmenu-step .pic {
+  width: 64px; height: 64px; margin: 0 auto 7px; border-radius: 16px; overflow: hidden; display: block;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.3); transform: scale(0.6); opacity: 0;
+}
+.gmenu-step .pic svg { display: block; width: 100%; height: 100%; }
+.gmenu-step b { display: block; padding: 0 2px 10px; font: 800 14px/1.1 var(--body); color: #fff; }
+.gmenu-how.is-open .pic { animation: gm-step .4s cubic-bezier(.3, 1.5, .5, 1) forwards; }
+.gmenu-how.is-open .gmenu-step:nth-child(3) .pic { animation-delay: .12s; }
+.gmenu-how.is-open .gmenu-step:nth-child(5) .pic { animation-delay: .24s; }
+.gmenu-arrow { flex: 0 0 22px; padding-top: 22px; color: rgba(255, 255, 255, 0.55); }
+.gmenu-arrow .gi { width: 20px; height: 20px; transform: rotate(180deg); }
+@keyframes gm-step { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .gmenu-item, .gmenu-how, .gmenu-item .gmenu-pt { transition: none; }
+  .gmenu-how.is-open .pic { animation: none; transform: none; opacity: 1; }
+}
+
+/* Short phones (iPhone SE and the like): keep Back on screen. */
+@media (max-height: 640px) {
+  .gmenu-stage { height: 52vw; }
+  .gmenu-head { margin-top: -22px; }
+  .gmenu-title { font-size: 28px; }
+  .gmenu-list { margin-top: 12px; }
+  .gmenu-list li { margin-bottom: 8px; }
+  .gmenu-item { height: 56px; font-size: 19px; }
+  .gmenu-item .ico { width: 38px; height: 38px; }
+  .gmenu-item.is-play { height: 66px; font-size: 26px; }
+}
