@@ -181,6 +181,17 @@ let unsets = null;
 let setsUser = "";
 const sharedCache = {};
 let autoKey = "";
+/* Last question the typed/fib fields were filled for. Cleared when the
+   question index or text changes, not on mid-question re-renders. */
+let typedFor = "";
+function syncTypedAnswerFields(t, stage) {
+  const key = (!t || stage === "lobby" || stage === "over") ? "" : (typeof t.n === "number" ? t.n : "") + ":" + (t.q || "");
+  if (key === typedFor) return;
+  typedFor = key;
+  ["h-type-input", "p-type-input", "h-fib-input", "p-fib-input"].forEach((id) => {
+    if (els[id]) els[id].value = "";
+  });
+}
 let expiredKey = "";
 let lastBuzzKey = "";
 const prefs = readJson(PREFS_KEY, {}) || {};
@@ -4181,6 +4192,8 @@ function noteAch() {
 }
 
 function render() {
+  const tNow = trivia();
+  syncTypedAnswerFields(tNow, tNow.stage || "lobby");
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
