@@ -154,18 +154,20 @@
 
   function start(state, roster) {
     var i;
-    state.phase = "fight";
+    state.phase = "ready";
     state.level = 0;
     state.time = 0;
     state.phaseT = 0;
     state.downT = 0;
     state.shake = 0;
-    state.grace = 0.85;
+    state.grace = 0;
     state.players = [];
+    state.foes = [];
+    state.shots = [];
     state.fx = [];
+    state.theme = "moss";
     state.seq = 1;
     for (i = 0; i < roster.length; i++) state.players.push(makePlayer(roster[i], i, 0));
-    spawnLevel(state);
     reposition(state);
   }
 
@@ -598,6 +600,20 @@
     if (state.shake < 0) state.shake = 0;
     decayFx(state, dt);
 
+    if (state.phase === "ready") {
+      movePlayers(state, dt, controls, false, ev);
+      separate(state.players, 40);
+      for (i = 0; i < state.players.length; i++) clampBody(state.players[i], 18);
+      if (state.phaseT >= 3) {
+        spawnLevel(state);
+        reposition(state);
+        state.phase = "fight";
+        state.phaseT = 0;
+        state.grace = 0.8;
+        ev.push("go");
+      }
+      return ev;
+    }
     if (state.phase === "bossintro") {
       movePlayers(state, dt, controls, false, ev);
       separate(state.players, 40);
