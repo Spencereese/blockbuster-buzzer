@@ -5,6 +5,7 @@
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -72,6 +73,60 @@ function joinOrder() {
     .sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b));
 }
 function myTurn() { return !!(S && E.current(S) === uid); }
+function playerGone(pid) {
+  if (!pid || !window.GnHost) return false;
+  return window.GnHost.isGone((room && room.players && room.players[pid]) || null, serverNow());
+}
+function turnSecCfg() {
+  const w = wn();
+  return E.turnSec(w.cfg && w.cfg.turnSec);
+}
+async function setTurnSec(n) {
+  if (!isHost() || !code) return;
+  const sec = E.turnSec(n);
+  try { await update(ref(db, path() + "/wheel/cfg"), { turnSec: sec }); }
+  catch (e) { console.warn(e); }
+}
+const RING = 97.389;
+function ringMarkup(id) {
+  return `<div class="wl-ring" id="${id}" hidden><svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle class="wl-ring-track" cx="18" cy="18" r="15.5" fill="none" stroke-width="3.2"/><circle class="wl-ring-val" cx="18" cy="18" r="15.5" fill="none" stroke-width="3.2" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg></div>`;
+}
+function paintRing() {
+  const el = $("wl-ring");
+  const val = el && el.querySelector(".wl-ring-val");
+  if (el && val) {
+    const ticking = !!(S && (S.ph === "turn" || S.ph === "letter") && typeof S.td === "number");
+    el.hidden = !ticking;
+    if (!ticking) val.style.transition = "none";
+    else {
+      const now = serverNow();
+      const left = E.turnLeft(S, now);
+      const frac = E.turnFrac(S, now);
+      el.classList.toggle("is-low", frac < 0.2);
+      val.style.transition = "none";
+      val.style.strokeDashoffset = ((1 - frac) * RING).toFixed(2);
+      void val.getBoundingClientRect();
+      if (left > 40) {
+        val.style.transition = "stroke-dashoffset " + left + "ms linear";
+        val.style.strokeDashoffset = String(RING);
+      }
+    }
+  }
+  const set = $("wl-set-ring");
+  const setVal = set && set.querySelector(".wl-ring-val");
+  if (set && setVal) {
+    set.hidden = false;
+    const frac = turnSecCfg() / 90;
+    setVal.style.transition = "none";
+    setVal.style.strokeDashoffset = ((1 - frac) * RING).toFixed(2);
+  }
+}
+let goneTimer = 0;
+function armGone() {
+  clearTimeout(goneTimer);
+  const ms = window.GnHost && window.GnHost.nextExpiry(room, serverNow());
+  if (ms) goneTimer = setTimeout(() => render(), ms);
+}
 function parseState() {
   const raw = wn().s;
   if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
@@ -148,16 +203,11 @@ async function joinRoom(value, name, wantHost) {
     av: avPref,
     ...iconField()
   });
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here
+     (compare-and-set), and this phone shows what the database says. */
   let msg = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) msg = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
-  }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) msg = "Someone is already hosting. You're in as a player.";
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
   showCodeInUrl(value);
@@ -248,7 +298,9 @@ async function tickWheel(opts) {
   try {
     const result = await runTransaction(ref(db, path() + "/wheel"), (w) => {
       if (!w) return w;
-      const res = E.tick(w, now, { order, wedge, avoid, rng: Math.random });
+      const drop = (opts && opts.drop) || (typeof w.drop === "string" ? w.drop : "");
+      const canDrop = !!(drop && window.GnHost && window.GnHost.isGone((room.players || {})[drop], now));
+      const res = E.tick(w, now, { order, wedge, avoid, rng: Math.random, drop, canDrop });
       if (res.changed && res.wheel && res.wheel.s) {
         try {
           const st = JSON.parse(res.wheel.s);
@@ -275,7 +327,7 @@ function rememberPuzzles(list) {
 }
 
 async function startGame() {
-  if (busy) return;
+  if (busy || !isHost()) return;
   const order = joinOrder();
   if (!order.length) return;
   /* Write start; tick (this phone or the TV) applies it once. */
@@ -285,7 +337,7 @@ async function startGame() {
     if (isHost()) {
       const pz = E.pickPuzzles(3, recentPuzzles());
       rememberPuzzles(pz);
-      const state = E.newGame(order, pz, serverNow());
+      const state = E.newGame(order, pz, serverNow(), turnSecCfg());
       mode = "";
       solveDraft = "";
       await commit(state, { stage: "play", start: null, in: null });
@@ -314,6 +366,14 @@ function armNext(at) {
   clearTimeout(nextTimer);
   nextFor = at;
   nextTimer = setTimeout(() => { nextTimer = 0; pump(); }, Math.max(30, at - serverNow()) + 80);
+}
+let expireTimer = 0;
+let expireFor = 0;
+function armExpire(at) {
+  if (expireFor === at && expireTimer) return;
+  clearTimeout(expireTimer);
+  expireFor = at;
+  expireTimer = setTimeout(() => { expireTimer = 0; pump(); }, Math.max(30, at - serverNow()) + 40);
 }
 function armHeartbeat(on) {
   if (on && !hbTimer) {
@@ -357,7 +417,12 @@ function pump() {
   const turn = E.current(S);
   const move = (w.in || {})[turn];
   const a = typeof w.a === "number" ? w.a : 0;
-  if (move && move.a === a && typeof move.k === "string") tickWheel();
+  if (move && move.a === a && typeof move.k === "string") { tickWheel(); return; }
+  if (typeof w.drop === "string") { tickWheel({ drop: w.drop }); return; }
+  if ((S.ph === "turn" || S.ph === "letter") && typeof S.td === "number") {
+    if (now >= S.td) tickWheel();
+    else armExpire(S.td);
+  }
 }
 
 /* ---------- moves ---------- */
@@ -368,7 +433,11 @@ async function doMove(k, v) {
      write is still finishing. Firebase already applied it (a moved). */
   const curA = typeof wn().a === "number" ? wn().a : 0;
   if (sending && curA === sendingA) return;
-  const spinArg = k === "spin" && v && typeof v === "object" ? v : (k === "spin" ? { w: forcedWedge() } : v);
+  let spinArg = k === "spin" && v && typeof v === "object" ? Object.assign({}, v) : (k === "spin" ? { w: forcedWedge() } : v);
+  if (k === "spin" && typeof (spinArg && spinArg.w) !== "number") {
+    const forced = forcedWedge();
+    spinArg = Object.assign({}, spinArg || {}, { w: typeof forced === "number" ? forced : Math.floor(Math.random() * E.WEDGES.length) });
+  }
   const whyV = k === "spin" ? undefined : v;
   const err = E.why(S, uid, k, whyV);
   if (err) { note = err; render(); return; }
@@ -385,7 +454,8 @@ async function doMove(k, v) {
   const entry = { a: typeof w.a === "number" ? w.a : 0, k };
   if (typeof v === "string") entry.v = v.toUpperCase().replace(/[^A-Z '&!?.,-]/g, "").slice(0, 40);
   if (k === "spin" && spinArg && typeof spinArg.p === "number") entry.p = Math.max(1, Math.min(10, Math.round(spinArg.p)));
-  if (k === "spin" && EMULATOR && typeof spinArg.w === "number") entry.w = spinArg.w;
+  if (k === "spin" && spinArg && typeof spinArg.w === "number") entry.w = spinArg.w;
+  if (k === "spin" && spinArg && (spinArg.d === 1 || spinArg.d === -1)) entry.d = spinArg.d;
   try {
     await set(ref(db, path() + "/wheel/in/" + uid), entry);
     const wedge = k === "spin" && typeof spinArg.w === "number" ? spinArg.w : forcedWedge();
@@ -400,18 +470,25 @@ async function doMove(k, v) {
 async function hostTool(kind) {
   if (!isHost() || !S) return;
   const now = serverNow();
-  if (kind === "skip") await commit(E.skipTurn(S, now));
-  else if (kind === "newpz") {
+  if (kind === "skip") return;
+  if (kind === "newpz") {
     const used = S.pz || [];
     const pick = E.pickPuzzles(1, used.concat(recentPuzzles()))[0];
     rememberPuzzles([pick]);
     await commit(E.newPuzzle(S, pick, now));
   } else if (kind === "next" && S.ph === "solved") await advance();
-  else if (kind === "drop") await commit(E.dropPlayer(S, E.current(S), now));
+  else if (kind === "drop") {
+    const pid = E.current(S);
+    if (!playerGone(pid)) return;
+    try {
+      await set(ref(db, path() + "/wheel/drop"), pid);
+      await tickWheel({ drop: pid });
+    } catch (e) { console.warn(e); }
+  }
 }
 
 async function takeOver() {
-  try { await set(ref(db, path() + "/hostId"), uid); } catch (e) { setError("Couldn't take over. Try again in a moment."); }
+  try { const got = await takeHost(code, uid, room); if (!got.ok) setError("Someone else is hosting now."); } catch (e) { setError("Couldn't take over. Try again in a moment."); }
 }
 
 /* Lifetime stats once per finished game on this phone. */
@@ -502,31 +579,31 @@ function turnHtml() {
   if (S.ph === "spun") {
     const disc = E.wheelSvg({ layer: "disc" });
     const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
-    return `<div class="wl-phone-wheel is-spin" id="wl-flick">
+    return `${ringMarkup("wl-ring")}<div class="wl-phone-wheel is-spin" id="wl-flick">
       <div class="wl-wheel-stage">
-        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${E.spinAngle(S, serverNow())}">
+        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${S.rf || 0}">
         <div class="wl-tick" aria-hidden="true"></div>
         <div class="wl-hub" aria-hidden="true">SPIN</div>
       </div>
-    </div><p class="bb-status">${me ? "Spinning\u2026" : esc(who) + " is spinning\u2026"}</p>`;
+    </div>`;
   }
   if (S.ph === "letter") {
     const wedge = E.WEDGES[S.w] || {};
-    if (!me) return `${wheelHtml()}<p class="bb-status">${esc(who)} landed on ${E.money(wedge.v)} and is picking a letter.</p>`;
-    return `<p class="wl-landed">You landed on <b>${E.money(wedge.v)}</b></p><p class="bb-status">Pick a consonant.</p>${tip}${lettersHtml(E.CONSONANTS, "letter")}${waiting}`;
+    if (!me) return `${ringMarkup("wl-ring")}${wheelHtml()}<p class="bb-status">${esc(who)} landed on ${E.money(wedge.v)} and is picking a letter.</p>`;
+    return `${ringMarkup("wl-ring")}<p class="wl-landed">You landed on <b>${E.money(wedge.v)}</b></p><p class="bb-status">Pick a consonant.</p>${tip}${lettersHtml(E.CONSONANTS, "letter")}${waiting}`;
   }
-  if (!me) return `<p class="bb-status">${esc(who)}'s turn.</p><p class="fine t-left">Watch the TV. Your turn comes around.</p>`;
+  if (!me) return `${ringMarkup("wl-ring")}<div class="wl-turn-top">${""}<p class="wl-yourturn" style="font-size:18px">${esc(who)}</p></div>`;
   const noCons = !E.hidden(answer, rev, E.CONSONANTS).length;
   const noVow = !E.hidden(answer, rev, E.VOWELS).length;
   if (mode === "vowel") {
-    return `<p class="bb-status">Buy a vowel for ${E.money(E.VOWEL_COST)}.</p>${tip}${lettersHtml(E.VOWELS, "vowel")}
+    return `${ringMarkup("wl-ring")}<p class="bb-status">Buy a vowel for ${E.money(E.VOWEL_COST)}.</p>${tip}${lettersHtml(E.VOWELS, "vowel")}
       <div class="wl-acts">
         <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
         <button type="button" class="btn btn-ghost" id="cancel">Back</button>
       </div>${waiting}`;
   }
   if (mode === "solve") {
-    return `<p class="bb-status">Solve the puzzle.</p>${tip}
+    return `${ringMarkup("wl-ring")}<p class="bb-status">Solve the puzzle.</p>${tip}
       <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
       <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Your answer" value="${esc(solveDraft)}"></label>
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
@@ -534,21 +611,20 @@ function turnHtml() {
   }
   const disc = E.wheelSvg({ layer: "disc" });
   const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
-  const bigWheel = noCons ? "" : `<p class="wl-flick-hint">Flick the wheel, or tap Spin</p>
-    <div class="wl-phone-wheel" id="wl-flick" role="button" aria-label="Spin the wheel">
+  const bigWheel = noCons ? "" : `<div class="wl-phone-wheel" id="wl-flick" role="button" aria-label="Spin the wheel">
       <div class="wl-wheel-stage">
         <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${S.rot || 0}">
         <div class="wl-tick" aria-hidden="true"></div>
         <div class="wl-hub" aria-hidden="true">SPIN</div>
       </div>
     </div>`;
-  return `<p class="wl-yourturn">Your turn!</p>${tip}${bigWheel}
+  return `<div class="wl-turn-top">${ringMarkup("wl-ring")}<p class="wl-yourturn">Your turn</p></div>${tip}
     <div class="wl-acts">
       <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
       <button type="button" class="btn wl-act" id="act-vowel" ${noVow || mine < E.VOWEL_COST ? "disabled" : ""}>Buy a vowel <small>${E.money(E.VOWEL_COST)}</small></button>
       <button type="button" class="btn wl-act" id="act-solve">Solve</button>
     </div>
-    ${noCons ? '<p class="fine t-left">No consonants left. Buy a vowel or solve.</p>' : ""}${waiting}`;
+    ${bigWheel}${waiting}`;
 }
 
 function takeoverHtml() {
@@ -576,9 +652,18 @@ function renderLobby() {
       <li><b class="w-swap">Swap Meet</b>${esc(E.MISFORTUNE.swap.replace(/^Swap Meet: /, ""))}</li>
       <li><b class="w-gift">Gift Card</b>${esc(E.MISFORTUNE.gift.replace(/^Gift Card: /, ""))}</li>
       <li><b class="w-spoil">Spoiler</b>${esc(E.MISFORTUNE.spoil.replace(/^Spoiler: /, ""))}</li></ul>`;
+  const sec = turnSecCfg();
+  const frac = sec / 90;
+  const hostStart = isHost() ? `<div class="wl-set" id="wl-turnset">
+      <button type="button" class="btn wl-act" id="ts-down" aria-label="Shorter turns">−</button>
+      <div class="wl-set-ring">${ringMarkup("wl-set-ring").replace(" hidden", "")}<span class="wl-set-sec">${sec}s</span></div>
+      <button type="button" class="btn wl-act" id="ts-up" aria-label="Longer turns">+</button>
+    </div>
+    <div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
+    : `<div class="wl-wait" aria-hidden="true">${order.map((pid) => `<i style="background:${avOf(pid)}"></i>`).join("")}</div>`;
   return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
-    <div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>
-    <p class="fine t-left">${order.length < 2 ? "Best with 2 or more. " : ""}3 rounds. Highest total wins.</p>
+    ${hostStart}
+    ${isHost() ? `<p class="fine t-left">${order.length < 2 ? "Best with 2 or more. " : ""}3 rounds. Highest total wins.</p>` : ""}
     <h2 class="section-label">The wheel</h2>${legend}`;
 }
 
@@ -599,10 +684,11 @@ function remoteHtml() {
   if (!isHost() || !S || wn().stage !== "play") return "";
   const who = nameOf(E.current(S));
   const solved = S.ph === "solved";
+  const gone = !solved && S.o.length > 1 && playerGone(E.current(S));
   return `<p class="wl-remote-label">Host tools</p><div class="wl-tools">
-    ${solved ? `<button type="button" class="btn btn-ghost" id="h-next">Next round now</button>` : `<button type="button" class="btn btn-ghost" id="h-skip">Skip ${esc(who)}'s turn</button>`}
+    ${solved ? `<button type="button" class="btn btn-ghost" id="h-next">Next round now</button>` : ""}
     <button type="button" class="btn btn-ghost" id="h-newpz">New puzzle</button>
-    ${!solved && S.o.length > 1 && E.current(S) !== uid ? `<button type="button" class="btn btn-ghost" id="h-drop">Remove ${esc(who)}</button>` : ""}
+    ${gone ? `<button type="button" class="btn btn-ghost" id="h-drop">Remove ${esc(who)}</button>` : ""}
     <button type="button" class="btn btn-ghost wl-danger" id="h-reset">${resetArm > Date.now() ? "Tap again to reset" : "Reset game"}</button></div>`;
 }
 
@@ -685,6 +771,8 @@ function render() {
   sizePhoneBoard();
   spinLoop();
   bindFlick();
+  paintRing();
+  armGone();
 }
 
 /* The phone's wheel follows the same CSS ease as the TV. */
@@ -701,13 +789,16 @@ function spinLoop() {
   if (!el || !S) return;
   if (S.ph !== "spun" || !S.at) {
     spinArmed = "";
+    el.removeAttribute("data-spin");
     el.style.webkitTransition = "none";
     el.style.transition = "none";
     setDiscAngle(el, S.rot || 0);
     return;
   }
   const key = String(S.at) + ":" + String(S.rot);
-  if (spinArmed === key) return;
+  /* Key lives on the node so a remount mid-spin restarts from spinAngle. */
+  if (el.getAttribute("data-spin") === key) return;
+  el.setAttribute("data-spin", key);
   spinArmed = key;
   const now = serverNow();
   const left = S.at - now;
@@ -741,10 +832,13 @@ function bindFlick() {
     if (!myTurn() || S.ph !== "turn") return;
     down = true; moved = 0; vel = 0;
     lastA = angleAt(ev); lastT = performance.now();
-    cur = parseFloat(disc.getAttribute("data-angle") || "0") || 0;
+    cur = parseFloat(disc.getAttribute("data-angle") || "0") || (S.rot || 0);
     box.classList.add("is-drag");
     disc.style.transition = "none";
     disc.style.webkitTransition = "none";
+    if (ev.pointerId != null && box.setPointerCapture) {
+      try { box.setPointerCapture(ev.pointerId); } catch (e) {}
+    }
     ev.preventDefault();
   };
   const move = (ev) => {
@@ -767,11 +861,15 @@ function bindFlick() {
     down = false;
     box.classList.remove("is-drag");
     const speed = Math.abs(vel);
-    /* A tap on the wheel (or the hub that says SPIN) starts a spin too.
-       Flick speed only changes how hard it spins. */
-    const power = (moved < 8 && speed < 0.05) ? 5 : E.clamp(Math.round(1 + Math.min(speed * 40, 9)), 1, 10);
+    /* A tap still spins. A weak flick always gets a full 2–3 turns;
+       stronger flicks add more. The landing wedge is chosen here so the
+       phone and TV animate to the same result. */
+    const power = (moved < 8 && speed < 0.05) ? 5 : E.clamp(Math.round(3 + Math.min(speed * 28, 7)), 3, 10);
+    const dir = vel < 0 ? -1 : 1;
+    const forced = forcedWedge();
+    const w = typeof forced === "number" ? forced : Math.floor(Math.random() * E.WEDGES.length);
     if (navigator.vibrate) { try { navigator.vibrate(20 + power * 4); } catch (e) {} }
-    doMove("spin", { p: power, w: forcedWedge() });
+    doMove("spin", { p: power, w, d: dir });
     if (ev) ev.preventDefault();
   };
   box.addEventListener("pointerdown", start);
@@ -788,6 +886,8 @@ function bindView() {
   on("start", () => startGame());
   on("again", () => startGame());
   on("lobby", () => resetGame());
+  on("ts-down", () => setTurnSec(turnSecCfg() - 15));
+  on("ts-up", () => setTurnSec(turnSecCfg() + 15));
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
   on("act-solve", () => { mode = "solve"; note = ""; render(); setTimeout(() => { const i = $("solve-text"); if (i) i.focus(); }, 0); });

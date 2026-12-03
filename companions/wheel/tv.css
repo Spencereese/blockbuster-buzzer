@@ -293,3 +293,33 @@ body.wl-is-spinning * {
 }
 
 .tv-mute[aria-pressed="true"] { opacity: 0.55; }
+
+.wl-turn-row { position: relative; }
+.wl-ring {
+  position: absolute;
+  right: -0.4rem;
+  top: 50%;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin-top: -1.8rem;
+}
+.wl-ring-svg { display: block; width: 100%; height: 100%; }
+.wl-ring-track { stroke: rgba(245, 197, 24, 0.22); fill: none; stroke-width: 3.2; }
+.wl-ring-val {
+  fill: none; stroke: #f5c518; stroke-width: 3.2; stroke-linecap: round;
+  -webkit-transform: rotate(-90deg);
+  -webkit-transform-origin: 50% 50%;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+.wl-ring.is-low .wl-ring-val { stroke: #ff8a7a; }
+.wl-score.is-turn { position: relative; }
+.wl-score.is-turn .wl-ring {
+  position: absolute;
+  left: -0.2rem;
+  top: 50%;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-top: -0.8rem;
+  right: auto;
+}

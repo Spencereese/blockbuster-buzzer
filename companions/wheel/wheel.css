@@ -113,3 +113,105 @@ body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 
 .wl-flick-hint { margin: 0 0 8px; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink-dim, #c4bba6); }
 .wl-score-rb { font-weight: 900; }
 .wl-score-tot { font-size: 12px; opacity: 0.8; }
+
+/* Action buttons stay on screen: not under the wheel, a pinned bar, or host tools. */
+.wl #play {
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: none;
+}
+.wl-acts {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(26, 16, 48, 0) 0, var(--bg, #1a1030) 14px);
+}
+.wl-acts .btn { width: 100%; min-height: 52px; font-size: 18px; }
+.wl-phone-wheel {
+  width: min(92vw, 380px, 46vh);
+  margin: 6px auto 8px;
+}
+.wl-yourturn { font-size: 22px; margin: 4px 0 6px; }
+.wl-turn-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.wl-ring {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+.wl-ring-svg { display: block; width: 100%; height: 100%; }
+.wl-ring-track { stroke: rgba(245, 197, 24, 0.22); }
+.wl-ring-val {
+  stroke: #f5c518;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  -webkit-transform: rotate(-90deg);
+  -webkit-transform-origin: 50% 50%;
+}
+.wl-ring.is-low .wl-ring-val { stroke: #ff8a7a; }
+.wl-ring .wl-ring-face {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.wl-set {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 10px 0 14px;
+}
+.wl-set .btn {
+  width: 48px; min-height: 48px; padding: 0;
+  flex: 0 0 auto; font-size: 28px; line-height: 1;
+}
+.wl-set-ring { width: 72px; height: 72px; position: relative; }
+.wl-set-sec {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 18px; color: var(--accent, #f5c518);
+  pointer-events: none;
+}
+.wl-wait {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  justify-content: center; margin: 16px 0;
+}
+.wl-wait i {
+  width: 36px; height: 36px; border-radius: 50%;
+  animation: wl-pulse 1.4s ease-in-out infinite;
+  -webkit-animation: wl-pulse 1.4s ease-in-out infinite;
+}
+@-webkit-keyframes wl-pulse { 0%, 100% { opacity: 0.4; -webkit-transform: scale(0.92); } 50% { opacity: 1; -webkit-transform: scale(1); } }
+@keyframes wl-pulse { 0%, 100% { opacity: 0.4; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1); } }
+.wl-host-tools-off { display: none !important; }
+@media (min-width: 900px) {
+  .wl-acts { flex-direction: row; flex-wrap: wrap; }
+  .wl-acts .btn { flex: 1 1 30%; width: auto; }
+  .wl-phone-wheel { width: min(46vw, 340px, 42vh); }
+}
+@media (max-height: 800px) {
+  .wl-phone-wheel { width: min(70vw, 260px, 34vh); margin: 4px auto 6px; }
+  .wl-yourturn { font-size: 18px; }
+  .wl-acts .btn, .wl-acts .wl-spin { min-height: 48px !important; font-size: 16px !important; }
+  .wl-t { height: 22px; font-size: 13px; }
+  .wl-flick-hint { margin-bottom: 4px; font-size: 12px; }
+}
+@media (max-height: 560px) {
+  .wl-phone-wheel { width: min(50vw, 180px, 28vh); }
+  .wl-board { padding: 4px 3px; }
+}

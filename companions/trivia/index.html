@@ -102,8 +102,8 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>
         </button>
         <button type="button" class="btn btn-gold" id="start">Start game</button>
+        <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
       </div>
-      <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
 
       <div class="t-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <div class="t-sheet-card">
@@ -342,9 +342,12 @@
 
   <section id="player" hidden>
     <p class="phase" id="p-meta"></p>
+    <div class="t-wait" id="p-wait" hidden>
+      <span class="t-wait-av" id="p-wait-av" aria-hidden="true"></span>
+    </div>
     <p class="t-question t-small" id="p-question" hidden></p>
     <p class="player-fair" id="p-clock" hidden></p>
-    <p class="player-place" id="place" aria-live="polite">Ready</p>
+    <p class="player-place" id="place" aria-live="polite"></p>
     <p class="player-gap" id="gap"></p>
     <div class="t-gone" id="host-gone" hidden>
       <p class="t-gone-text" id="host-gone-name">The host's phone went quiet.</p>
@@ -394,6 +397,7 @@
 </noscript>
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>
+<script src="../../gn-host.js"></script>
 <script src="../../gn-life.js"></script>
 <script src="../../stats.js"></script>
 <script src="../../gn-achieve.js"></script>
