@@ -423,4 +423,123 @@ body.t-sheet-open { overflow: hidden; }
 #set-view .btn, #sets-home .btn { margin-top: 10px; }
 #set-view .t-del { display: block; margin: 12px auto 0; }
 .t-set-vis button[disabled] { opacity: 0.5; }
+.t-wrongs { display: flex; flex-direction: column; gap: 0; }
+.t-wrongs .field { margin: 0 0 10px; }
+.t-custom-w { color: var(--ink); opacity: 0.7; font-size: 13px; overflow-wrap: anywhere; }
+#set-mc { width: 100%; }
 #plen-opt { flex-direction: column; gap: 14px; }
+
+/* Visual fill / fib states only — no status words. */
+.t-fill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 9.5rem;
+  min-height: 2.6rem;
+}
+.t-fill-mark {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 1.15rem;
+}
+.t-fill.is-pending,
+.t-fill.is-ready {
+  pointer-events: none;
+}
+.t-fill.is-pending .t-fill-label,
+.t-fill.is-ready .t-fill-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.t-fill.is-pending .t-fill-mark,
+.t-fill.is-ready .t-fill-mark {
+  display: block;
+}
+.t-fill.is-pending {
+  color: var(--accent, #7c5cff);
+}
+.t-fill.is-pending .t-fill-mark {
+  border: 2px solid rgba(124, 92, 255, 0.28);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: t-spin 0.7s linear infinite;
+}
+.t-fill.is-ready {
+  color: #2f9d64;
+}
+.t-fill.is-ready .t-fill-mark {
+  background:
+    linear-gradient(currentColor, currentColor) 50% 68% / 0.22rem 0.55rem no-repeat,
+    linear-gradient(currentColor, currentColor) 38% 62% / 0.45rem 0.22rem no-repeat;
+  border: none;
+  transform: rotate(-45deg);
+  animation: t-pop 0.35s ease-out;
+}
+.t-fill.is-sparkle .t-fill-mark {
+  box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.18), 0 0 16px rgba(124, 92, 255, 0.45);
+}
+@keyframes t-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes t-pop {
+  from { transform: rotate(-45deg) scale(0.4); opacity: 0; }
+  to { transform: rotate(-45deg) scale(1); opacity: 1; }
+}
+
+/* Shared visual state marks for Fib (Custom tab can reuse). */
+.t-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--accent, #7c5cff);
+}
+.t-state-mark {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.t-state.is-pending .t-state-mark {
+  border: 2px solid rgba(124, 92, 255, 0.28);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: t-spin 0.7s linear infinite;
+}
+.t-state.is-ready { color: #2f9d64; }
+.t-state.is-ready .t-state-mark {
+  background:
+    linear-gradient(currentColor, currentColor) 50% 68% / 0.2rem 0.5rem no-repeat,
+    linear-gradient(currentColor, currentColor) 38% 62% / 0.4rem 0.2rem no-repeat;
+  transform: rotate(-45deg);
+}
+.t-state.is-sparkle .t-state-mark {
+  border: none;
+  background: currentColor;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: t-twinkle 0.9s ease-in-out infinite;
+}
+@keyframes t-twinkle {
+  0%, 100% { transform: scale(0.85); opacity: 0.7; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.t-party .t-state { margin: 8px auto; }
+.t-state.is-in { color: var(--muted, #8a8496); }
+.t-state.is-in .t-state-mark {
+  background:
+    linear-gradient(currentColor, currentColor) 50% 68% / 0.2rem 0.5rem no-repeat,
+    linear-gradient(currentColor, currentColor) 38% 62% / 0.4rem 0.2rem no-repeat;
+  transform: rotate(-45deg);
+}
+.t-type.is-shake { animation: t-shake 0.35s ease; }
+@keyframes t-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
