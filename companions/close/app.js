@@ -5,6 +5,7 @@
    close/in/{uid} (with q = the step id) and play their one fake-tip card at
    close/sab/{uid}. The phone stays lean: keypad, lock-in, a status chip. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -127,10 +128,8 @@ async function joinRoom(value, name, wantHost) {
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
-  let hostId = data.hostId || "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try { await set(ref(db, "rooms/" + value + "/hostId"), uid); hostId = uid; } catch (e) {}
-  }
+  /* First phone in hosts; a join never replaces a host who is still here. */
+  const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
   showCodeInUrl(value);

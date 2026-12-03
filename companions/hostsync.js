@@ -1,0 +1,93 @@
+/* Host writes for every phone page. The host is rooms/{code}/hostId and only
+   these functions change it (rules in gn-host.js). Each one is a
+   compare-and-set: it only writes if hostId is still what the caller was
+   looking at, so two phones can never fight over it and a stale screen can
+   never overwrite a newer host. */
+import { db } from "../auth.js";
+import {
+  ref, get, update, remove, runTransaction, onDisconnect, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const G = () => window.GnHost;
+const hostRef = (code) => ref(db, "rooms/" + code + "/hostId");
+
+/* hostId: expect -> value. expect "" means "nobody". */
+export async function casHost(code, expect, value) {
+  const res = await runTransaction(hostRef(code), (cur) => {
+    const have = typeof cur === "string" ? cur : "";
+    if (have === value) return cur;
+    /* First guess before the server value arrives: send it back unchanged and
+       the server re-runs this with the real one. */
+    if (cur === null && expect) return cur;
+    if (have !== expect) return undefined;
+    return value;
+  }, { applyLocally: false });
+  const now = res.snapshot.val();
+  return { ok: now === value, hostId: typeof now === "string" ? now : "" };
+}
+
+/* Joining: take the host seat only if nobody holds it (no host, or the host
+   already left). Never replaces a host who is still in the room. Returns the
+   host id now in the database. */
+export async function joinHost(code, uid, data) {
+  const h = G().host(data);
+  if (h.id && h.seat) return h.id;
+  try { return (await casHost(code, h.id, uid)).hostId; } catch (e) { return h.id; }
+}
+
+/* Explicit takeover (Host instead / Take over / I'm hosting). Only succeeds if
+   the host is still who the player saw. */
+export async function takeHost(code, uid, data) {
+  const h = G().host(data);
+  const r = await casHost(code, h.id, uid);
+  return r;
+}
+
+/* The host leaves: hand hostId to the one fixed successor in a single
+   transaction. If the rules refuse (older rules, or nobody else is here),
+   clear it so the successor claims it with joinHost/autoHost. Call this
+   before removing the host's own seat. */
+export async function handOff(code, uid, data, now) {
+  if (!data || data.hostId !== uid) return "";
+  const next = G().successor(data, now, uid);
+  if (next) {
+    try {
+      const r = await casHost(code, uid, next);
+      if (r.ok) return next;
+    } catch (e) {}
+  }
+  try { await remove(hostRef(code)); } catch (e) {}
+  return "";
+}
+
+/* Nobody is hosting (the host left, or their seat was removed). The first
+   person in line claims it right away; the next waits 3 s per place in line,
+   so the room still gets a host if the first one's phone is dead. Every claim
+   is a compare-and-set, so only one lands. A host who is merely asleep or on
+   another screen keeps the seat. Returns true if this phone claimed it. */
+export async function autoHost(code, uid, data, now) {
+  const g = G();
+  if (!g.hostAbsent(data)) return false;
+  const line = g.order(data, now, "");
+  const place = line.indexOf(uid);
+  if (place < 0) return false;
+  if (place > 0) await new Promise((resolve) => setTimeout(resolve, place * 3000));
+  try { return (await casHost(code, g.host(data).id, uid)).ok; } catch (e) { return false; }
+}
+
+/* Presence: on is true while connected; the server stamps offAt on a drop.
+   Safe to call again on every reconnect. */
+export function markOnline(code, uid) {
+  const base = "rooms/" + code + "/players/" + uid;
+  return Promise.all([
+    onDisconnect(ref(db, base + "/on")).set(false),
+    onDisconnect(ref(db, base + "/offAt")).set(serverTimestamp())
+  ]).then(() => update(ref(db, base), { on: true, offAt: null })).catch(() => {});
+}
+export function markLeaving(code, uid) {
+  const base = "rooms/" + code + "/players/" + uid;
+  return Promise.all([
+    onDisconnect(ref(db, base + "/on")).cancel(),
+    onDisconnect(ref(db, base + "/offAt")).cancel()
+  ]).catch(() => {});
+}

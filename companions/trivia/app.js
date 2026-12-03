@@ -113,6 +113,7 @@ import {
   onDisconnect,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { joinHost, takeHost, handOff, autoHost, markOnline as presenceOn, markLeaving as presenceOff } from "../hostsync.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-trivia";
@@ -1098,12 +1099,37 @@ function watchRoom() {
     if (role === "host") hostAuto();
     lifeSync();
     triviaTip();
+    hostWatch();
   }, () => setError("Lost the room connection. Check your connection."));
   watchBeat();
   watchPc();
   watchSets();
   startClock();
 }
+/* ---------- one host, one source of truth ---------- */
+let presenceFixedAt = 0;
+let expiryTimer = 0;
+let handoffBusy = false;
+/* Runs on every room update. The host is room.hostId and nothing else; this
+   only (1) repairs my own presence if the database says I'm off while I'm
+   connected, (2) moves the host on when the host really left, and (3) redraws
+   once when a name tips into "gone". */
+function hostWatch() {
+  if (!room || !code || !uid) return;
+  const G = window.GnHost;
+  const me = room.players && room.players[uid];
+  if (me && me.on === false && connected && Date.now() - presenceFixedAt > 3000) {
+    presenceFixedAt = Date.now();
+    markOnline();
+  }
+  clearTimeout(expiryTimer);
+  const wait = G.nextExpiry(room, serverNow());
+  if (wait) expiryTimer = setTimeout(() => { if (room) { render(); hostWatch(); } }, wait);
+  if (!me || handoffBusy || !offsetKnown) return;
+  handoffBusy = true;
+  autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
+}
+
 /* ---------- never lose a game ---------- */
 function watchBeat() {
   if (unbeat) unbeat();
@@ -1139,7 +1165,8 @@ async function takeOver() {
   syncUid();
   els["take-over"].disabled = true;
   try {
-    await set(ref(db, roomPath("hostId")), uid);
+    const got = await takeHost(code, uid, room);
+    if (!got.ok) throw new Error("host changed");
     setError("");
     /* Keep playing the same kind of game when someone taps Play again. */
     const t = trivia();
@@ -1157,17 +1184,16 @@ async function takeOver() {
     els["take-over"].disabled = false;
   }
 }
-function presenceRef() {
-  return ref(db, "rooms/" + code + "/players/" + uid + "/on");
-}
+/* on = connected. The server stamps offAt when the connection drops, and
+   screens only grey a name after a grace (gn-host.js), so a lock screen or
+   an app switch never reads as "gone". */
 function markOnline() {
   if (!code || !uid || !connected) return;
-  const mine = presenceRef();
-  onDisconnect(mine).set(false).then(() => set(mine, true)).catch(() => {});
+  presenceOn(code, uid);
 }
 function markLeaving(roomCode) {
   if (!roomCode || !uid) return Promise.resolve();
-  return onDisconnect(ref(db, "rooms/" + roomCode + "/players/" + uid + "/on")).cancel().catch(() => {});
+  return presenceOff(roomCode, uid);
 }
 function paintNet() {
   clearTimeout(netTimer);
@@ -1202,6 +1228,13 @@ function showRole() {
   if (was === "host" && role === "player" && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
     setError("Someone else took over hosting while your phone was away.");
   }
+  if (was === "host" && role === "player") {
+    /* Someone else is hosting now: put this phone's host sheets away so a
+       settings screen can't sit open behind the player view. */
+    openSettings(false);
+    els["end-confirm"].hidden = true;
+    claimArmed = 0;
+  }
   if (role === "host") {
     hostSince = Date.now();
     beat();
@@ -1220,27 +1253,42 @@ function showRole() {
   }
 }
 
+/* Host instead: a takeover is only ever this tap. With a host in the room it
+   takes two taps (the second within 4 s), and it only lands if that host is
+   still who you were looking at. */
+let claimArmed = 0;
 async function claimHost() {
-  if (!code) return;
+  if (!code || !room) return;
   syncUid();
+  const h = window.GnHost.host(room);
+  const hostHere = h.id && h.seat && !window.GnHost.isGone(room.players[h.id], serverNow());
+  if (hostHere && h.id !== uid && Date.now() > claimArmed) {
+    claimArmed = Date.now() + 4000;
+    setTimeout(() => { if (Date.now() >= claimArmed) { claimArmed = 0; render(); } }, 4100);
+    render();
+    return;
+  }
+  claimArmed = 0;
   try {
-    await set(ref(db, roomPath("hostId")), uid);
-    setError("");
+    const got = await takeHost(code, uid, room);
+    setError(got.ok ? "" : "Someone else is hosting now.");
   } catch (e) {
     setError("Someone is already hosting, and the game has started.");
   }
+  render();
 }
 
 async function leaveRoom() {
   const was = code;
   const wasHost = role === "host";
+  const leaving = room;
   localStorage.removeItem(PLAYER_KEY);
   showCodeInUrl("");
   showGate("");
   if (!was) return;
   await markLeaving(was);
   try {
-    if (wasHost) await remove(ref(db, "rooms/" + was + "/hostId"));
+    if (wasHost) await handOff(was, uid, leaving, serverNow());
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
 }
@@ -1327,17 +1375,13 @@ async function joinRoom(value, name, wantHost, was) {
   };
   if (was && data.players && data.players[was]) row.was = was;
   await set(mineRef, row);
-  /* First phone in hosts. I'm hosting takes over in the lobby; the rules
-     refuse a takeover once the game has started. */
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here. */
+  /* The host seat is only taken if nobody holds it (compare-and-set), and
+     this phone shows whatever the database says, not what it hoped for. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) {
+    note = "Someone is already hosting. You're in as a player.";
   }
   role = "";
   code = value;
@@ -4240,9 +4284,12 @@ function render() {
   const stage = trivia().stage || "lobby";
   els["claim-host"].hidden = role !== "player" || !(stage === "lobby" || !(room && room.hostId));
   /* With a host already running things, taking over is a quiet link. */
-  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]);
+  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]) && !window.GnHost.isGone(room.players[room.hostId], serverNow());
   els["claim-host"].className = quiet ? "text-btn t-claim is-quiet" : "btn btn-ghost t-claim";
-  setText(els["claim-host"], quiet ? "Host instead" : "I'm hosting");
+  const armed = quiet && Date.now() < claimArmed;
+  const hostRow = quiet ? room.players[room.hostId] : null;
+  setText(els["claim-host"], armed ? "Take over from " + showName(hostRow && hostRow.name) + "?" : quiet ? "Host instead" : "I'm hosting");
+  els["claim-host"].classList.toggle("is-armed", armed);
   /* Everyone is on 0 in the lobby: the TV already lists who's in. */
   els.board.hidden = role === "player" && stage === "lobby";
   els["board-label"].hidden = els.board.hidden;
