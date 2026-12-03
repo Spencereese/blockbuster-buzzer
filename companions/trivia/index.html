@@ -227,6 +227,20 @@
             <span class="sr-only">Answer</span>
             <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer" aria-label="Answer">
           </label>
+          <div class="t-wrongs" id="custom-wrongs">
+            <label class="field" for="custom-w0">
+              <span class="sr-only">Wrong 1</span>
+              <input id="custom-w0" type="text" maxlength="200" autocomplete="off" placeholder="Wrong 1" aria-label="Wrong 1">
+            </label>
+            <label class="field" for="custom-w1">
+              <span class="sr-only">Wrong 2</span>
+              <input id="custom-w1" type="text" maxlength="200" autocomplete="off" placeholder="Wrong 2" aria-label="Wrong 2">
+            </label>
+            <label class="field" for="custom-w2">
+              <span class="sr-only">Wrong 3</span>
+              <input id="custom-w2" type="text" maxlength="200" autocomplete="off" placeholder="Wrong 3" aria-label="Wrong 3">
+            </label>
+          </div>
           <label class="field" for="custom-cat" hidden>
             <span>Category</span>
             <select id="custom-cat" class="t-select"></select>
@@ -236,6 +250,10 @@
             <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
           </div>
         </form>
+        <button type="button" class="btn btn-ghost t-fill" id="set-mc" hidden aria-label="Fill in answers">
+          <span class="t-fill-label">Fill in answers</span>
+          <span class="t-fill-mark" aria-hidden="true"></span>
+        </button>
         <ul class="score-list t-custom-list" id="custom-list"></ul>
         <button type="button" class="text-btn t-end t-del" id="set-del">Delete set</button>
       </div>
@@ -271,6 +289,7 @@
           <input id="h-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
           <button type="submit" class="btn btn-gold">Send fake</button>
         </form>
+        <span class="t-state" id="h-party-state" hidden aria-hidden="true"><span class="t-state-mark"></span></span>
         <p class="t-lock-note" id="h-party-note" aria-live="polite"></p>
       </div>
       <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
@@ -362,6 +381,7 @@
         <input id="p-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
         <button type="submit" class="btn btn-gold">Send fake</button>
       </form>
+      <span class="t-state" id="p-party-state" hidden aria-hidden="true"><span class="t-state-mark"></span></span>
       <p class="t-lock-note" id="p-party-note" aria-live="polite"></p>
     </div>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
