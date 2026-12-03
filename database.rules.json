@@ -1348,6 +1348,12 @@
               "d": {
                 ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === -1)"
               },
+              "vel": {
+                ".validate": "newData.isNumber() && newData.val() >= -40 && newData.val() <= 40"
+              },
+              "from": {
+                ".validate": "newData.isNumber() && newData.val() >= -1000000 && newData.val() <= 1000000"
+              },
               "$other": {
                 ".validate": false
               }

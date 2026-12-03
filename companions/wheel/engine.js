@@ -301,6 +301,32 @@
     return { turns: 3 + Math.round((p - 1) * (5 / 9)), ms: Math.round(2600 + (p - 1) * 350) };
   }
 
+  /* Constant deceleration, deg/ms². A 1 deg/ms flick coasts about 3 turns. */
+  var COAST_ALPHA = 0.000463;
+
+  /* Coast from a 1:1 drag release. `vel` is deg/ms (sign is direction).
+     Lands on the nearest wedge center with a short snap, no extra forced
+     rotations — distance and duration come from the release speed. */
+  function coastFromVel(from, vel, forcedW) {
+    var start = typeof from === "number" && isFinite(from) ? from : 0;
+    var omega = typeof vel === "number" && isFinite(vel) ? vel : 0;
+    var dir = omega < 0 ? -1 : 1;
+    var speed = Math.abs(omega);
+    var dist = (speed * speed) / (2 * COAST_ALPHA);
+    if (speed < 0.015) dist = Math.max(dist, 24);
+    dist = clamp(dist, 0, 360 * 10);
+    var ms = speed > 0.001 ? Math.round(speed / COAST_ALPHA) : 600;
+    ms = clamp(ms, 480, 7000);
+    var raw = start + dir * dist;
+    var idx;
+    if (typeof forcedW === "number" && forcedW >= 0 && forcedW < WEDGES.length) idx = forcedW;
+    else idx = wedgeAt(raw);
+    var want = -idx * STEP;
+    var delta = ((want - raw) % 360 + 540) % 360 - 180;
+    var final = Math.round((raw + delta) * 10) / 10;
+    return { rot: final, w: idx, ms: ms, dir: dir, dist: dist };
+  }
+
   function wedgeAt(rot) {
     var a = ((-rot) % 360 + 360) % 360;
     return Math.round(a / STEP) % WEDGES.length;
@@ -349,18 +375,28 @@
     var ch = String(v || "").toUpperCase();
     if (k === "spin") {
       var opts = spinOpts(v);
-      var idx = typeof opts.w === "number" && opts.w >= 0 && opts.w < WEDGES.length ? opts.w : Math.floor(rng() * WEDGES.length);
-      var feel = spinFeel(opts.p);
-      var turns = typeof opts.turns === "number" ? opts.turns : feel.turns;
-      var ms = typeof opts.ms === "number" ? opts.ms : feel.ms;
-      ms = clamp(ms, 2200, 8000);
-      s.rf = s.rot || 0;
-      s.rot = targetRot(s.rf, idx, rng, turns);
-      s.w = idx;
-      s.sd = ms;
-      s.at = now + ms;
+      var idx, feel, turns, ms, coast;
+      if (typeof opts.vel === "number") {
+        s.rf = typeof opts.from === "number" ? opts.from : (s.rot || 0);
+        coast = coastFromVel(s.rf, opts.vel, opts.w);
+        s.rot = coast.rot;
+        s.w = coast.w;
+        s.sd = coast.ms;
+        s.at = now + coast.ms;
+      } else {
+        idx = typeof opts.w === "number" && opts.w >= 0 && opts.w < WEDGES.length ? opts.w : Math.floor(rng() * WEDGES.length);
+        feel = spinFeel(opts.p);
+        turns = typeof opts.turns === "number" ? opts.turns : feel.turns;
+        ms = typeof opts.ms === "number" ? opts.ms : feel.ms;
+        ms = clamp(ms, 2200, 8000);
+        s.rf = s.rot || 0;
+        s.rot = targetRot(s.rf, idx, rng, turns);
+        s.w = idx;
+        s.sd = ms;
+        s.at = now + ms;
+      }
       s.ph = "spun";
-      event(s, { k: "spin", p: pid, w: idx }, now);
+      event(s, { k: "spin", p: pid, w: s.w }, now);
       return { ok: true, state: s };
     }
     if (k === "letter") {
@@ -670,10 +706,17 @@
       move = turn && wheel.in ? wheel.in[turn] : null;
       if (move && move.a === a && typeof move.k === "string") {
         if (move.k === "spin") {
-          feel = spinFeel(move.p);
-          v = { p: move.p, turns: feel.turns * (move.d === -1 ? -1 : 1), ms: feel.ms };
-          if (typeof move.w === "number") v.w = move.w;
-          else if (typeof opts.wedge === "number") v.w = opts.wedge;
+          if (typeof move.vel === "number") {
+            v = { vel: move.vel, from: move.from };
+            if (move.d === 1 || move.d === -1) v.d = move.d;
+            if (typeof move.w === "number") v.w = move.w;
+            else if (typeof opts.wedge === "number") v.w = opts.wedge;
+          } else {
+            feel = spinFeel(move.p);
+            v = { p: move.p, turns: feel.turns * (move.d === -1 ? -1 : 1), ms: feel.ms };
+            if (typeof move.w === "number") v.w = move.w;
+            else if (typeof opts.wedge === "number") v.w = opts.wedge;
+          }
         } else v = move.v;
         res = act(state, turn, move.k, v, now, rng);
         if (!res.ok) return { changed: false, wheel: wheel };
@@ -747,7 +790,7 @@
     hidden: hidden, allShown: allShown, layout: layout, puzzleOf: puzzleOf, current: current,
     pickPuzzles: pickPuzzles, newGame: newGame, nextRound: nextRound, winners: winners, why: why,
     act: act, land: land, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, pass: pass,
-    targetRot: targetRot, wedgeAt: wedgeAt, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
+    targetRot: targetRot, coastFromVel: coastFromVel, wedgeAt: wedgeAt, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
     spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
     money: money, describe: describe
   };
