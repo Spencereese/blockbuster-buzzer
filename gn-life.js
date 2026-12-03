@@ -367,15 +367,15 @@
     st.shown = Date.now();
     store(NUDGE_KEY, JSON.stringify(st));
     var el = document.createElement("div");
-    el.className = "gnl-toast is-top is-gone";
+    el.className = "gnl-toast is-gone";
     el.id = "gn-nudge";
     el.setAttribute("role", "status");
     var profile = (ctx && ctx.profile) || homeUrl().replace(/index\.html.*$/, "profile.html");
     el.innerHTML = '<span class="gnl-tx"><b>Save your name and scores</b>Sign in so they follow you to any phone.</span>' +
       '<a href="' + esc(profile) + '" data-n="go">Sign in</a><button type="button" class="gnl-x" data-n="no" aria-label="Not now">\u00d7</button>';
     document.body.appendChild(el);
-    setTimeout(function () { el.className = "gnl-toast is-top"; }, 30);
-    var gone = function () { el.className = "gnl-toast is-top is-gone"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); };
+    setTimeout(function () { el.className = "gnl-toast"; }, 30);
+    var gone = function () { el.className = "gnl-toast is-gone"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); };
     el.addEventListener("click", function (ev) {
       var n = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-n");
       if (n === "no") { var s = nudgeState(); s.no = Date.now(); store(NUDGE_KEY, JSON.stringify(s)); gone(); }

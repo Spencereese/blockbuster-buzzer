@@ -300,7 +300,8 @@
     var list = players();
     setText(els["tv-code-big"], code);
     var url = joinUrl(code);
-    setText(els["tv-link"], "Scan to join");
+    /* "Scan to join" is already the line above; this one stays empty. */
+    setText(els["tv-link"], "");
     drawQr(url);
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
     var chips = "";

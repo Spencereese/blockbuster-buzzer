@@ -137,18 +137,26 @@
       var name = joinName.value.replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
       joinCode.value = code;
       if (code.length !== 4) {
-        if (joinError) joinError.textContent = "Enter the 4-letter room code.";
-        joinCode.focus();
+        badField(joinCode);
         return;
       }
       if (!name) {
         joinName.hidden = false;
-        if (joinError) joinError.textContent = "Add a name.";
-        joinName.focus();
+        badField(joinName);
         return;
       }
       location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
     });
+  }
+
+  /* A missing field shakes and glows red in place; no error line pushes the layout. */
+  function badField(input) {
+    input.classList.remove("is-bad");
+    void input.offsetWidth;
+    input.classList.add("is-bad");
+    try { input.focus(); } catch (e) {}
+    var clear = function () { input.classList.remove("is-bad"); input.removeEventListener("input", clear); };
+    input.addEventListener("input", clear);
   }
 
   function savedName() {

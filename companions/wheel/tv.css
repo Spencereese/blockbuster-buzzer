@@ -323,3 +323,7 @@ body.wl-is-spinning * {
   margin-top: -0.8rem;
   right: auto;
 }
+
+/* Couch-size rules (2.81). */
+.wl-legend li { font-size: 1.7rem; margin-bottom: 0.55rem; }
+.wl-legend b { min-width: 11.5rem; font-size: 1.3rem; padding: 0.2rem 0.8rem; }

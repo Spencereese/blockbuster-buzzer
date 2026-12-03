@@ -548,7 +548,7 @@ function bannerHtml() {
   if (S.ph === "spun" && serverNow() < S.at) info = { text: (myTurn() ? "You spin" : nameOf(E.current(S)) + " spins") + "\u2026", tone: "" };
   if (S.ph === "turn" && S.e && (S.e.k === "start" || S.e.k === "round" || S.e.k === "newpz")) info = { text: (S.e.k === "round" ? "Round " + S.r + ". " : S.e.k === "newpz" ? "New puzzle! " : "") + "Let's spin!", tone: "" };
   if (S.ph === "letter" && myTurn()) return "";
-  return `<p class="wl-banner${info.tone ? " is-" + info.tone : ""}" role="status">${esc(info.text)}</p>`;
+  return `<p class="wl-banner${info.tone ? " is-" + info.tone : ""}${announcing() ? " is-ann" : ""}" role="status">${esc(info.text)}</p>`;
 }
 
 /* A player's icon (validated: other players write it) for lobby lists. */
@@ -620,6 +620,7 @@ function turnHtml() {
         <button type="button" class="btn wl-act" id="act-solve">Solve</button>
       </div>${waiting}`;
   }
+  if (announcing()) return "";
   return spinStageHtml(typeof restRot === "number" ? restRot : (S.rot || 0), false, false) + tip;
 }
 
@@ -659,9 +660,33 @@ function takeoverHtml() {
   return `<p class="fine t-left"><button type="button" class="btn btn-ghost" id="take-over">Host from this phone</button></p>`;
 }
 
+/* After a result comes back to you (a hit, Lose a Turn, Spoiler, a miss in a
+   one-phone game), the phone shows the board with the TV's line first, then
+   the wheel. Spinning is held until then. */
+let annSeen = "";
+let annUntil = 0;
+function announcing() { return !!(S && S.ph === "turn" && Date.now() < annUntil); }
+function noteAnnounce() {
+  if (!S || wn().stage !== "play" || !S.e) return;
+  const key = String(S.r) + ":" + String(S.e.id) + ":" + String(S.e.k);
+  if (key === annSeen) return;
+  /* The first state this phone sees (a reload) is old news. */
+  const first = !annSeen;
+  annSeen = key;
+  if (first || S.ph !== "turn" || !myTurn()) return;
+  if (["start", "round", "newpz", "spin", "time"].indexOf(S.e.k) !== -1) return;
+  if (!E.describe(S.e, nameOf).text) return;
+  const from = Math.max(Date.now(), landHold || 0);
+  annUntil = from + 2600;
+  setTimeout(render, annUntil - Date.now() + 40);
+}
+function isSpinMoment() {
+  return !!(S && !mode && myTurn() && ((S.ph === "turn" && !announcing()) || S.ph === "spun" || (landHold && Date.now() < landHold)));
+}
+
 function renderPlay() {
   const mine = (S.rb || {})[uid] || 0;
-  const spinMoment = !!(S && !mode && myTurn() && (S.ph === "turn" || S.ph === "spun" || (landHold && Date.now() < landHold)));
+  const spinMoment = isSpinMoment();
   if (spinMoment) {
     return `<div class="wl-turn">${turnHtml()}</div>`;
   }
@@ -763,6 +788,7 @@ function render() {
     if (buzz && buzz !== lastTurnBuzz && navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }
     lastTurnBuzz = buzz;
   }
+  noteAnnounce();
   let html = "";
   if (stage === "lobby") html = renderLobby();
   else if (stage === "over") html = renderOver();
@@ -794,7 +820,7 @@ function render() {
     });
   }
   sizePhoneBoard();
-  const spinMoment = !!(S && !mode && myTurn() && (S.ph === "turn" || S.ph === "spun" || (landHold && Date.now() < landHold)));
+  const spinMoment = isSpinMoment();
   document.body.classList.toggle("wl-spin-moment", spinMoment);
   document.documentElement.classList.toggle("wl-spin-moment", spinMoment);
   show(els.remote, !!remote && !spinMoment);
@@ -916,7 +942,7 @@ function bindFlick() {
   };
   const fromHub = (ev) => !!(ev.target && ev.target.closest && ev.target.closest("#act-spin, button.wl-hub"));
   const start = (ev) => {
-    if (!myTurn() || S.ph !== "turn") return;
+    if (!myTurn() || S.ph !== "turn" || announcing() || sending) return;
     if (fromHub(ev)) return;
     down = true; samples = [];
     lastA = angleAt(ev);
@@ -959,6 +985,13 @@ function bindFlick() {
     /* Held or slow release: the wheel stays where you left it. No turn used. */
     if (!isFinite(vel) || Math.abs(vel) < REST_VEL) {
       restRot = cur;
+      if (ev) ev.preventDefault();
+      return;
+    }
+    /* The turn moved on while the finger was down: put the wheel back. */
+    if (!myTurn() || S.ph !== "turn" || announcing()) {
+      restRot = null;
+      setDiscAngle(disc, S.rot || 0);
       if (ev) ev.preventDefault();
       return;
     }
