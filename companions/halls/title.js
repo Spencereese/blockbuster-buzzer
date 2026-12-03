@@ -104,12 +104,107 @@
   function start(box) { return mount(box || started); }
   function stop() { started = null; }
 
+  var MODE_KEY = "gn-halls-mode-v1";
+  var MODES = [
+    { id: "first", name: "First Trail", blurb: "A short run to learn the game.", mins: 6, diff: 1, len: 1, cfg: { d: "standard", l: 6, m: "first" } },
+    { id: "standard", name: "Standard", blurb: "The full trail. Six halls.", mins: 22, diff: 2, len: 3, cfg: { d: "standard", l: 6, m: "free" } },
+    { id: "quick", name: "Quick", blurb: "A shorter trail. Four halls.", mins: 12, diff: 2, len: 1, cfg: { d: "standard", l: 4, m: "free" } },
+    { id: "wild", name: "Wild", blurb: "A hard full trail. Bring your best.", mins: 22, diff: 3, len: 3, cfg: { d: "wild", l: 6, m: "free" } }
+  ];
+  var TIPS = [
+    "A strong hit is a CRIT. A weak one is a RESIST.",
+    "Watch the type chart fill in as you fight.",
+    "Swap your lead mid-battle if you need a better matchup.",
+    "Throw in the sweet spot to catch a wild creature.",
+    "Guard together to block a team move.",
+    "Rare variants are tougher to catch.",
+    "Clear halls to earn a Wild Crown.",
+    "The First Trail is a short way to learn the game."
+  ];
+  function modeIcon(id) {
+    if (id === "first") return '<svg class="wh-mode-ico" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="22" r="10" fill="#ffe18a" stroke="#2a1e08" stroke-width="1.6"/><path d="M20 16h8l1 10h-10z" fill="#fff6c8"/><path d="M24 6l2 6h-4z" fill="#e8b84a"/><path d="M10 40h28" stroke="#e8b84a" stroke-width="2" stroke-linecap="round"/></svg>';
+    if (id === "quick") return '<svg class="wh-mode-ico" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="14" fill="none" stroke="#e8b84a" stroke-width="2.4"/><path d="M24 14v11l7 4" fill="none" stroke="#ffe18a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    if (id === "wild") return '<svg class="wh-mode-ico" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M16 36c0-8 4-12 6-18 2 6 3 8 8 8 0 4 2 8-2 14" fill="#c45a2a" stroke="#2a1e08" stroke-width="1.4"/><path d="M22 36c1-6 6-9 8-16 4 6 6 10 2 16" fill="#e8b84a"/></svg>';
+    return '<svg class="wh-mode-ico" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 36L24 10l16 26z" fill="#1a2414" stroke="#e8b84a" stroke-width="2"/><path d="M16 36l8-14 8 14z" fill="#2a3220"/><circle cx="24" cy="28" r="2.2" fill="#ffe18a"/></svg>';
+  }
+  function pips(n, max) {
+    var html = '<span class="wh-pips">', i;
+    for (i = 1; i <= (max || 3); i++) html += '<i class="' + (i <= n ? "is-on" : "") + '"></i>';
+    return html + "</span>";
+  }
+  function normCfg(cfg) {
+    cfg = cfg || {};
+    return {
+      d: cfg.d === "cozy" || cfg.d === "wild" ? cfg.d : "standard",
+      l: cfg.l === 4 ? 4 : 6,
+      m: cfg.m === "daily" ? "daily" : cfg.m === "first" ? "first" : "free"
+    };
+  }
+  function modeOf(cfg) {
+    var c = normCfg(cfg), i, m;
+    for (i = 0; i < MODES.length; i++) {
+      m = MODES[i];
+      if (m.cfg.d === c.d && m.cfg.l === c.l && m.cfg.m === c.m) return m;
+    }
+    return null;
+  }
+  function modeLabel(cfg) {
+    var m = modeOf(cfg);
+    if (m) return m.name + " · ~" + m.mins + "m";
+    var c = normCfg(cfg);
+    var parts = [];
+    if (c.m === "daily") parts.push("Daily");
+    if (c.d === "cozy") parts.push("Cozy");
+    else if (c.d === "wild") parts.push("Wild");
+    if (c.l === 4) parts.push("Quick");
+    return parts.length ? "Custom · " + parts.join(" · ") : "Standard · ~22m";
+  }
+  function readMode() {
+    try {
+      var id = String(localStorage.getItem(MODE_KEY) || "");
+      var i;
+      for (i = 0; i < MODES.length; i++) if (MODES[i].id === id) return MODES[i];
+    } catch (e) {}
+    return null;
+  }
+  function writeMode(id) {
+    try { localStorage.setItem(MODE_KEY, id); } catch (e) {}
+  }
+  function tipAt(now) {
+    var i = Math.floor(((now || Date.now()) / 7000)) % TIPS.length;
+    return TIPS[i];
+  }
+  function tipHtml(now) {
+    return '<p class="wh-title-tip" id="title-tip">' + tipAt(now) + "</p>";
+  }
+  function ver() {
+    try { if (root.HUB && HUB.version) return String(HUB.version); } catch (e) {}
+    return "";
+  }
+  function verHtml() {
+    var v = ver();
+    return v ? '<p class="wh-title-ver">v' + v + "</p>" : "";
+  }
+
   root.HallsTitle = {
     logoHtml: logoHtml,
     sceneHtml: sceneHtml,
     mount: mount,
     start: start,
     stop: stop,
-    flags: flags
+    flags: flags,
+    MODES: MODES,
+    TIPS: TIPS,
+    modeIcon: modeIcon,
+    pips: pips,
+    modeOf: modeOf,
+    modeLabel: modeLabel,
+    readMode: readMode,
+    writeMode: writeMode,
+    tipAt: tipAt,
+    tipHtml: tipHtml,
+    ver: ver,
+    verHtml: verHtml,
+    normCfg: normCfg
   };
 })(this);

@@ -32,6 +32,7 @@
   var els = {};
   ["tv-room", "tv-full", "tv-sound", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-dexline", "tv-logo", "tv-press", "tv-title-menu", "tv-opts-back",
+    "tv-modes", "tv-modes-panel", "tv-mode-now", "tv-title-info", "tv-title-tip", "tv-title-best", "tv-title-ver",
     "tv-game", "tv-meta", "tv-clock", "tv-view", "tv-side-kicker", "tv-scores", "tv-join-small",
     "tv-new", "tv-start", "tv-start-note", "tv-cont", "tv-cont-sum", "tv-opts", "tv-opts-panel", "tv-flash", "tv-album", "tv-album-full"
   ].forEach(function (id) { els[id] = $(id); });
@@ -50,6 +51,7 @@
   var startAsked = 0;
   var contAsked = 0;
   var optsOpen = false;
+  var modesOpen = false;
   var viewHtml = "";
   var viewKey = "";
   var flashKey = "";
@@ -1419,6 +1421,8 @@
       }).join("");
       autoFirst(h, players);
       paintCfg(els["tv-lobby"]);
+      paintModeNow();
+      paintModeCards();
       var ft = W.featured ? W.featured(serverNow()) : null;
       var tro = 0;
       if (S && S.ach) Object.keys(S.ach).forEach(function (k) { tro += S.ach[k] || 0; });
@@ -1528,7 +1532,7 @@
   var lastMenuI = -1;
   function menuItems() {
     var out = [];
-    var ids = ["tv-start", "tv-cont", "tv-opts"];
+    var ids = ["tv-start", "tv-modes", "tv-cont", "tv-opts"];
     for (var i = 0; i < ids.length; i++) {
       var el = els[ids[i]];
       if (el && !el.hidden && !el.disabled && (el.offsetWidth || el.offsetHeight)) out.push(el);
@@ -1556,6 +1560,10 @@
       var first = els["tv-start"];
       if (first && !first.disabled) try { first.focus(); } catch (e2) {}
     }
+    fillModesPanel();
+    paintModeNow();
+    paintModeCards();
+    startTips();
     paintMenuCursor();
   }
   function paintMenuCursor() {
@@ -1587,6 +1595,114 @@
     var items = menuItems();
     for (var i = 0; i < items.length; i++) if (items[i] === el) return i;
     return -1;
+  }
+
+  function fillModesPanel() {
+    var box = els["tv-modes-panel"];
+    if (!box || box.getAttribute("data-ready") === "1") return;
+    var T = window.HallsTitle;
+    var modes = T && T.MODES ? T.MODES : [];
+    var html = '<p class="tv-title-panel-k">Modes</p><div class="tv-mode-list">';
+    var i, m;
+    for (i = 0; i < modes.length; i++) {
+      m = modes[i];
+      html += '<button type="button" class="tv-mode-card tv-focus" data-mode="' + m.id + '" id="tv-mode-' + m.id + '">' +
+        (T && T.modeIcon ? T.modeIcon(m.id) : "") +
+        '<span class="tv-mode-copy"><span class="tv-mode-name">' + esc(m.name) + "</span>" +
+        '<span class="tv-mode-blurb">' + esc(m.blurb) + "</span>" +
+        '<span class="tv-mode-pips">' + (T && T.pips ? T.pips(m.diff) : "") + "Difficulty · " +
+        (T && T.pips ? T.pips(m.len) : "") + "Length · ~" + esc(String(m.mins)) + "m</span></span></button>";
+    }
+    html += '</div><button type="button" class="tv-title-item tv-focus" id="tv-modes-back">Back</button>';
+    box.innerHTML = html;
+    box.setAttribute("data-ready", "1");
+    els["tv-modes-back"] = $("tv-modes-back");
+    if (els["tv-modes-back"]) {
+      els["tv-modes-back"].addEventListener("click", function () { kickMedia(); toggleModes(false); });
+    }
+    box.addEventListener("click", function (ev) {
+      var t = ev.target;
+      while (t && t !== box && !(t.getAttribute && t.getAttribute("data-mode"))) t = t.parentNode;
+      if (t && t !== box && t.getAttribute) pickMode(t.getAttribute("data-mode"));
+    });
+  }
+  function pickMode(id) {
+    var T = window.HallsTitle;
+    var modes = T && T.MODES ? T.MODES : [];
+    var m = null, i;
+    for (i = 0; i < modes.length; i++) if (modes[i].id === id) m = modes[i];
+    if (!m || !roomRef) return;
+    if (T && T.writeMode) T.writeMode(id);
+    firstTouched = firstKey || "mode";
+    roomRef.child("halls/cfg").set({ d: m.cfg.d, l: m.cfg.l, m: m.cfg.m }).catch(function () {});
+    playSfx("ok", "mode");
+    paintModeNow();
+    paintModeCards();
+    toggleModes(false);
+  }
+  function paintModeNow() {
+    var el = els["tv-mode-now"];
+    if (!el) return;
+    var T = window.HallsTitle;
+    setText(el, T && T.modeLabel ? T.modeLabel(cfgNow()) : "");
+  }
+  function paintModeCards() {
+    var T = window.HallsTitle;
+    var cur = T && T.modeOf ? T.modeOf(cfgNow()) : null;
+    var cards = document.querySelectorAll("#tv-modes-panel [data-mode]");
+    var i, on;
+    for (i = 0; i < cards.length; i++) {
+      on = !!(cur && cards[i].getAttribute("data-mode") === cur.id);
+      cards[i].className = "tv-mode-card tv-focus" + (on ? " is-on" : "");
+    }
+  }
+  function paintTitleInfo() {
+    var T = window.HallsTitle;
+    if (els["tv-title-tip"] && T && T.tipAt) setText(els["tv-title-tip"], T.tipAt(Date.now()));
+    if (els["tv-title-best"]) {
+      var n = albumCount(), wins = album.w || 0, cr = album.cr || 0, runs = album.r || 0;
+      var title = albumTitle(n).name;
+      if (runs || n || cr) {
+        els["tv-title-best"].hidden = false;
+        var bits = [];
+        if (cr) bits.push(cr + (cr === 1 ? " Wild Crown" : " Wild Crowns"));
+        if (wins) bits.push(wins + (wins === 1 ? " win" : " wins"));
+        if (n) bits.push(n + " found · " + title);
+        setText(els["tv-title-best"], bits.join(" · "));
+      } else {
+        els["tv-title-best"].hidden = true;
+        setText(els["tv-title-best"], "");
+      }
+    }
+    if (els["tv-title-ver"] && T && T.ver) {
+      var v = T.ver();
+      setText(els["tv-title-ver"], v ? "v" + v : "");
+    }
+  }
+  var tipTimer = 0;
+  function startTips() {
+    paintTitleInfo();
+    if (tipTimer) return;
+    var reduced = window.HallsTitle && HallsTitle.flags && HallsTitle.flags().reduced;
+    if (reduced) return;
+    tipTimer = setInterval(function () { paintTitleInfo(); }, 7000);
+  }
+  function toggleModes(force) {
+    if (force === true || force === false) modesOpen = force;
+    else modesOpen = !modesOpen;
+    if (modesOpen && optsOpen) toggleOpts(false);
+    fillModesPanel();
+    paintModeCards();
+    var panel = els["tv-modes-panel"];
+    if (panel) panel.className = modesOpen ? "tv-title-panel" : "tv-title-panel is-shut";
+    if (els["tv-modes"]) els["tv-modes"].setAttribute("aria-expanded", modesOpen ? "true" : "false");
+    if (modesOpen) {
+      var cur = document.querySelector("#tv-modes-panel .tv-mode-card.is-on") || (panel && panel.querySelector(".tv-focus"));
+      if (cur) try { cur.focus(); } catch (e) {}
+    } else if (els["tv-modes"]) {
+      try { els["tv-modes"].focus(); } catch (e2) {}
+    }
+    playSfx("ok", "modes");
   }
 
   function paintStart(players, btn, note) {
@@ -1656,6 +1772,11 @@
   function toggleOpts(force) {
     if (force === true || force === false) optsOpen = force;
     else optsOpen = !optsOpen;
+    if (optsOpen && modesOpen) {
+      modesOpen = false;
+      if (els["tv-modes-panel"]) els["tv-modes-panel"].className = "tv-title-panel is-shut";
+      if (els["tv-modes"]) els["tv-modes"].setAttribute("aria-expanded", "false");
+    }
     var panel = els["tv-opts-panel"];
     if (panel) panel.className = optsOpen ? "tv-title-panel" : "tv-title-panel is-shut";
     if (els["tv-opts"]) els["tv-opts"].setAttribute("aria-expanded", optsOpen ? "true" : "false");
@@ -1906,7 +2027,8 @@
   function focusables() {
     var lobbyOn = els["tv-lobby"] && !els["tv-lobby"].hidden;
     var scope = document;
-    if (lobbyOn && optsOpen && els["tv-opts-panel"]) scope = els["tv-opts-panel"];
+    if (lobbyOn && modesOpen && els["tv-modes-panel"]) scope = els["tv-modes-panel"];
+    else if (lobbyOn && optsOpen && els["tv-opts-panel"]) scope = els["tv-opts-panel"];
     else if (lobbyOn && els["tv-title-menu"] && !els["tv-title-menu"].hidden) scope = els["tv-title-menu"];
     var list = scope.querySelectorAll(".tv-focus");
     var out = [];
@@ -1934,6 +2056,8 @@
     var kc = event.keyCode;
     if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
     event.preventDefault();
+    if (modesOpen) { toggleModes(false); return; }
+    if (optsOpen) { toggleOpts(false); return; }
     leave();
   });
 
@@ -1982,6 +2106,7 @@
   if (els["tv-cont"]) els["tv-cont"].addEventListener("click", function () { kickMedia(); askCont(); });
   if (els["tv-opts"]) els["tv-opts"].addEventListener("click", function () { kickMedia(); toggleOpts(true); });
   if (els["tv-opts-back"]) els["tv-opts-back"].addEventListener("click", function () { kickMedia(); toggleOpts(false); });
+  if (els["tv-modes"]) els["tv-modes"].addEventListener("click", function () { kickMedia(); toggleModes(true); });
   if (els["tv-title-menu"]) {
     els["tv-title-menu"].addEventListener("click", function (ev) {
       var t = ev.target;

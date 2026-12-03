@@ -630,10 +630,71 @@ function writeMenu(i) {
   set(ref(db, roomPath("halls/menu")), { i, at: serverTimestamp() }).catch(() => {});
 }
 function lobbyItems(save) {
-  const items = ["start"];
+  const items = ["start", "modes"];
   if (save) items.push("continue");
   items.push("opts");
   return items;
+}
+let lastModeApplied = "";
+function maybeApplyLastMode() {
+  if (role !== "host" || currentStage() !== "lobby" || !code) return;
+  const T = window.HallsTitle;
+  const saved = T && T.readMode && T.readMode();
+  if (!saved || !saved.cfg) return;
+  if (lastModeApplied === code) return;
+  const cur = T.modeOf && T.modeOf(halls().cfg || {});
+  if (cur && cur.id === saved.id) { lastModeApplied = code; return; }
+  lastModeApplied = code;
+  set(ref(db, roomPath("halls/cfg")), { d: saved.cfg.d, l: saved.cfg.l, m: saved.cfg.m }).catch(() => {});
+}
+function applyMode(id) {
+  const T = window.HallsTitle;
+  const modes = T && T.MODES ? T.MODES : [];
+  const m = modes.find ? modes.find((x) => x.id === id) : null;
+  let hit = m;
+  if (!hit) for (let i = 0; i < modes.length; i++) if (modes[i].id === id) hit = modes[i];
+  if (!hit || role !== "host") return;
+  if (T && T.writeMode) T.writeMode(id);
+  const cfg = Object.assign({ d: "standard", l: 6 }, halls().cfg || {}, hit.cfg);
+  set(ref(db, roomPath("halls/cfg")), { d: cfg.d, l: cfg.l, m: cfg.m }).catch((e) => setError(friendlyError(e)));
+  moreOpen = "";
+  menuBeep("ok");
+  viewKey = "";
+  render();
+}
+function modesPanelHtml(cfg) {
+  const T = window.HallsTitle;
+  const modes = T && T.MODES ? T.MODES : [];
+  const cur = T && T.modeOf ? T.modeOf(cfg) : null;
+  let html = `<div class="wh-modes-panel${moreOpen === "modes" ? "" : " is-shut"}" id="modes-panel"><p class="wh-opts-k">Modes</p>`;
+  modes.forEach((m) => {
+    html += `<button type="button" class="wh-mode-card${cur && cur.id === m.id ? " is-on" : ""}" data-do="mode:${m.id}" id="mode-${m.id}">` +
+      (T && T.modeIcon ? T.modeIcon(m.id) : "") +
+      `<span class="wh-mode-copy"><span class="wh-mode-name">${esc(m.name)}</span>` +
+      `<span class="wh-mode-blurb">${esc(m.blurb)}</span>` +
+      `<span class="wh-mode-pips">${T && T.pips ? T.pips(m.diff) : ""}Difficulty · ${T && T.pips ? T.pips(m.len) : ""}Length · ~${m.mins}m</span></span></button>`;
+  });
+  html += `<button type="button" class="wh-title-item" data-do="modes-back" id="modes-back">Back</button></div>`;
+  return html;
+}
+function titleInfoHtml(save) {
+  const T = window.HallsTitle;
+  const rec = readRecord();
+  let best = "";
+  if (rec && rec.runs) {
+    const bits = [];
+    if (rec.wins) bits.push(rec.wins + (rec.wins === 1 ? " win" : " wins"));
+    if (rec.best) bits.push("Best hall " + rec.best);
+    if (rec.caught) bits.push(rec.caught + " caught");
+    best = bits.join(" · ");
+  }
+  const tip = T && T.tipHtml ? T.tipHtml(Date.now()) : "";
+  const ver = T && T.verHtml ? T.verHtml() : "";
+  let html = `<div class="wh-title-info">` + tip;
+  if (save && save.sum) html += `<p class="wh-title-best">${esc(saveLine(save.sum))}</p>`;
+  else if (best) html += `<p class="wh-title-best">${esc(best)}</p>`;
+  html += ver + `</div>`;
+  return html;
 }
 function lobbyView() {
   const isHost = role === "host";
@@ -652,11 +713,14 @@ function lobbyView() {
   const logo = T ? T.logoHtml() : `<h1 class="wh-logo-wild">WILD HALLS</h1>`;
   const scene = T ? T.sceneHtml() : "";
   const people = `<ul class="wh-title-people">` + (players.map((row) => `<li>${row.emo}${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
-  let html = `<div class="wh-title${moreOpen === "opts" ? " is-opts" : ""}" id="wh-title">` + scene + logo;
+  let html = `<div class="wh-title${moreOpen === "opts" ? " is-opts" : moreOpen === "modes" ? " is-modes" : ""}" id="wh-title">` + scene + logo;
   if (isHost) {
     const on = (id) => items[menuI] === id ? " is-on" : "";
     html += `<nav class="wh-title-menu" id="title-menu">`;
+    const Tlab = window.HallsTitle && HallsTitle.modeLabel ? HallsTitle.modeLabel({ d, l, m }) : "";
     html += `<button type="button" class="wh-title-item btn-hero${on("start")}" data-do="start" id="start">Start</button>`;
+    html += `<p class="wh-mode-now" id="mode-now">${esc(Tlab)}</p>`;
+    html += `<button type="button" class="wh-title-item${on("modes")}" data-do="modes" id="modes">Modes</button>`;
     if (save) {
       html += `<button type="button" class="wh-title-item${on("continue")}" data-do="continue" id="continue">Continue</button>`;
       html += `<p class="wh-cont-sum">${esc(saveLine(save.sum))}</p>`;
@@ -664,12 +728,15 @@ function lobbyView() {
     html += `<button type="button" class="wh-title-item${on("opts")}" data-do="fold:opts" id="opts">Options</button>`;
     html += `</nav>`;
     if (m === "daily" && dm) html += `<p class="wh-title-note">Today: ${esc(dm.name)}</p>`;
+    html += titleInfoHtml(save);
+    html += modesPanelHtml({ d, l, m });
     html += `<div class="wh-opts-panel${moreOpen === "opts" ? "" : " is-shut"}" id="opts-panel">`;
     html += `<p class="wh-opts-k">Options</p>` + cfgPanel(true, d, l, m, dm);
     html += `<button type="button" class="wh-title-item" data-do="opts-back" id="opts-back">Back</button></div>`;
   } else {
     html += `<p class="wh-wait-title">Waiting for host</p>`;
     html += people;
+    html += titleInfoHtml(null);
     html += `<button type="button" class="btn btn-ghost t-claim" data-do="claim" id="claim-host">I'm hosting</button>`;
   }
   html += `</div>`;
@@ -1481,6 +1548,7 @@ function render() {
     if (RX_STAGES.indexOf(stage) !== -1 && me()) html += rxBar();
     els.view.innerHTML = html;
     document.body.classList.toggle("is-halls-lobby", stage === "lobby");
+    if (stage === "lobby") maybeApplyLastMode();
     if (stage === "catch" && myWild() && !sent["toss:" + S.a] && !myInput()) {
       cleanup = startMini();
       beep(523, 90); setTimeout(() => beep(784, 120), 100);
@@ -1968,7 +2036,9 @@ function onView(event) {
     if (sh) sh.hidden = !swapOpen;
     return;
   }
-  if (what === "opts-back") { moreOpen = ""; menuBeep("ok"); viewKey = ""; render(); return; }
+  if (what === "opts-back" || what === "modes-back") { moreOpen = ""; menuBeep("ok"); viewKey = ""; render(); return; }
+  if (what === "modes") { moreOpen = moreOpen === "modes" ? "" : "modes"; menuBeep("ok"); writeMenu(lobbyItems(readSave()).indexOf("modes")); viewKey = ""; render(); return; }
+  if (what === "mode") { applyMode(parts[1]); return; }
   if (what === "start") { if (role === "host") { menuBeep("ok"); startRun(); } return; }
   if (what === "continue") { if (role === "host") { menuBeep("ok"); continueRun(); } return; }
   if (what === "save") { manualSave(); return; }
@@ -1987,6 +2057,8 @@ function onView(event) {
     const cfg = Object.assign({ d: "standard", l: 6 }, halls().cfg || {});
     if (what === "cfgd") cfg.d = parts[1]; else if (what === "cfgl") cfg.l = parts[1] === "4" ? 4 : 6; else cfg.m = parts[1] === "daily" ? "daily" : parts[1] === "first" ? "first" : "free";
     set(ref(db, roomPath("halls/cfg")), cfg).catch((e) => setError(friendlyError(e)));
+    const picked = window.HallsTitle && HallsTitle.modeOf && HallsTitle.modeOf(cfg);
+    if (picked && HallsTitle.writeMode) HallsTitle.writeMode(picked.id);
     return;
   }
   if (what === "ptclear") {
@@ -2258,8 +2330,8 @@ function bind() {
   els.view.addEventListener("click", onView);
   document.addEventListener("keydown", (event) => {
     if (role !== "host" || currentStage() !== "lobby") return;
-    if (moreOpen === "opts") {
-      if (event.key === "Escape" || event.keyCode === 27) { moreOpen = ""; viewKey = ""; render(); }
+    if (moreOpen === "opts" || moreOpen === "modes") {
+      if (event.key === "Escape" || event.keyCode === 27) { moreOpen = ""; viewKey = ""; render(); event.preventDefault(); }
       return;
     }
     const save = readSave();
@@ -2273,6 +2345,7 @@ function bind() {
       if (id === "start") startRun();
       else if (id === "continue") continueRun();
       else if (id === "opts") { moreOpen = "opts"; viewKey = ""; render(); }
+      else if (id === "modes") { moreOpen = "modes"; viewKey = ""; render(); }
       menuBeep("ok");
       event.preventDefault();
     }

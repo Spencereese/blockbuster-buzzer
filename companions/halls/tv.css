@@ -1212,7 +1212,7 @@ body.tv {
 .via-firetv #tv-full { display: none !important; }
 
 /* ----- v7 title screen: a game menu, not a settings form ----- */
-.tv-title:not([hidden]) {
+.tv-title-screen:not([hidden]) {
   position: relative;
   display: block;
   overflow: hidden;
@@ -1490,7 +1490,7 @@ body.tv {
 
 /* Title screen: join card is code, QR, and who's in — not the log or featured */
 /* Title join card keeps featured + Open log, hides the bulky log grid */
-.tv-title .tv-join-card .tv-album {
+.tv-title-screen .tv-join-card .tv-album {
   width: auto;
   margin-top: 0.45rem;
   padding: 0;
@@ -1498,11 +1498,11 @@ body.tv {
   background: none;
   text-align: center;
 }
-.tv-title .tv-join-card .tv-album-t,
-.tv-title .tv-join-card .tv-album-s,
-.tv-title .tv-join-card .tv-album .tv-kicker,
-.tv-title .tv-join-card .tv-adot { display: none; }
-.tv-title .tv-join-card .tv-album-open { font-size: 1.05rem; padding: 0.3rem 0.9rem; }
+.tv-title-screen .tv-join-card .tv-album-t,
+.tv-title-screen .tv-join-card .tv-album-s,
+.tv-title-screen .tv-join-card .tv-album .tv-kicker,
+.tv-title-screen .tv-join-card .tv-adot { display: none; }
+.tv-title-screen .tv-join-card .tv-album-open { font-size: 1.05rem; padding: 0.3rem 0.9rem; }
 
 /* 1280x720 TVs: keep the title join card inside the screen */
 @media (max-height: 800px) {
@@ -1514,4 +1514,113 @@ body.tv {
   .tv-join-card .tv-small-line { display: none; }
   .tv-join-card .tv-feat-card { padding: 0.2rem 0.3rem; font-size: 0.85rem; }
   .tv-join-card .tv-album-open { font-size: 0.95rem; padding: 0.2rem 0.7rem; }
+}
+
+/* Modes picker + title info */
+.tv-mode-now {
+  margin: -0.15rem 0 0.35rem 2.8rem;
+  font-size: 1.15rem;
+  color: #e8b84a;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  min-height: 1.2em;
+}
+.tv-title-info { position: relative; z-index: 1; margin: 0.8rem 0 0 2.8rem; max-width: 32rem; }
+.tv-title-tip {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #c4bba6;
+  min-height: 1.4em;
+  font-weight: 600;
+}
+.tv-title-best {
+  margin: 0.35rem 0 0;
+  font-size: 1.05rem;
+  color: #ffe18a;
+  font-weight: 700;
+}
+.tv-title-ver {
+  position: static;
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  color: #a8a090;
+}
+.tv-mode-list { margin: 0; }
+.tv-mode-card {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  width: 100%;
+  margin: 0 0 0.55rem;
+  padding: 0.55rem 0.8rem;
+  text-align: left;
+  color: #efe4c8;
+  background: rgba(12, 16, 10, 0.7);
+  border: 2px solid rgba(232, 184, 74, 0.35);
+  border-radius: 0.7rem;
+  cursor: pointer;
+  font: inherit;
+}
+.tv-mode-card:focus, .tv-mode-card.is-on {
+  border-color: #e8b84a;
+  background: rgba(28, 24, 10, 0.9);
+  box-shadow: 0 0 0 2px rgba(232, 184, 74, 0.35);
+  outline: none;
+}
+.wh-mode-ico, .tv-mode-card .wh-mode-ico {
+  width: 3.2rem;
+  height: 3.2rem;
+  margin-right: 0.8rem;
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+}
+.tv-mode-copy { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.tv-mode-name { display: block; font-size: 1.55rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #ffe18a; }
+.tv-mode-blurb { display: block; margin: 0.1rem 0 0.25rem; font-size: 1.05rem; color: #c4bba6; }
+.wh-pips, .tv-mode-card .wh-pips { display: inline-block; margin-right: 0.7rem; vertical-align: middle; }
+.wh-pips i {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.2rem;
+  border-radius: 50%;
+  border: 1px solid #e8b84a;
+  background: transparent;
+}
+.wh-pips i.is-on { background: #e8b84a; }
+.tv-mode-pips { font-size: 0.85rem; color: #c4bba6; letter-spacing: 0.04em; text-transform: uppercase; }
+@media (max-height: 800px) {
+  .tv-mode-now { font-size: 1rem; margin-bottom: 0.2rem; }
+  .tv-title-info { margin-top: 0.4rem; }
+  .tv-title-tip { font-size: 1rem; }
+  .tv-title-ver { font-size: 0.8rem; }
+  .tv-mode-card { padding: 0.35rem 0.6rem; margin-bottom: 0.35rem; }
+  .tv-mode-name { font-size: 1.25rem; }
+  .tv-mode-blurb { font-size: 0.95rem; }
+  .wh-mode-ico, .tv-mode-card .wh-mode-ico { width: 2.5rem; height: 2.5rem; }
+}
+
+#tv-modes-panel {
+  top: 12%;
+  max-height: 78%;
+  width: 56%;
+  padding-bottom: 0.8rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#tv-modes-panel .tv-mode-list { max-height: 56vh; overflow-y: auto; }
+.tv-title-tip, .tv-title-best, .tv-title-ver, .tv-mode-blurb, .tv-mode-now {
+  text-transform: none;
+  font-style: normal;
+  letter-spacing: 0.02em;
+}
+.tv-mode-card { padding: 0.45rem 0.7rem; margin-bottom: 0.4rem; }
+.tv-mode-name { font-size: 1.4rem; }
+@media (max-height: 800px) {
+  #tv-modes-panel { top: 8%; max-height: 84%; width: 60%; }
+  #tv-modes-panel .tv-mode-list { max-height: 62vh; }
 }
