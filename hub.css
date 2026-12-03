@@ -1213,6 +1213,33 @@ body.hub .hero-top { justify-content: space-between; }
 body.hub .brand { margin: 0; font-size: 30px; }
 body.hub .account { margin-right: -6px; }
 
+#home-resume.resume-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 12px;
+  padding: 16px 18px;
+  min-height: 88px;
+  border-radius: 22px;
+  text-decoration: none;
+  color: inherit;
+  border: 2px solid var(--accent, #f5c518);
+  box-shadow: 0 10px 28px rgba(0,0,0,.28);
+  background: var(--surface);
+}
+#home-resume.resume-card[hidden] { display: none; }
+#home-resume .resume-code {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 32px;
+  letter-spacing: 0.18em;
+  text-indent: 0.08em;
+  margin-left: auto;
+}
+#home-resume .mark,
+#home-resume .tile-emblem { width: 56px; height: 56px; flex: 0 0 56px; }
+#home-resume .tile-motif { pointer-events: none; }
+
 .join-box {
   margin: 10px 0 4px;
   padding: 14px;

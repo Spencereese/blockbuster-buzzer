@@ -48,6 +48,28 @@
   function isTv() { return !!(ctx && ctx.side === "tv"); }
   function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  var LAST_KEY = "gn-last-room";
+  function currentKey() {
+    try { if (window.HubAuth && window.HubAuth.profileKey) return String(window.HubAuth.profileKey() || ""); } catch (e) {}
+    return "";
+  }
+  function inRoom() {
+    return !!(ctx && !isTv() && ctx.code && /^[A-Z]{4}$/.test(ctx.code) && !life().closed);
+  }
+  function remember() {
+    if (!inRoom() || ctx.over) return;
+    var rec = { code: ctx.code, game: ctx.game || "", profileKey: currentKey() || (ctx.profileKey || "") };
+    store(LAST_KEY, JSON.stringify(rec));
+  }
+  function forgetIf(code) {
+    try {
+      var raw = load(LAST_KEY);
+      if (!raw) return;
+      if (!code) { store(LAST_KEY, null); return; }
+      var rec = JSON.parse(raw);
+      if (rec && rec.code === code) store(LAST_KEY, null);
+    } catch (e) {}
+  }
   function sstore(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
   function sload(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function write(patch) {
@@ -86,7 +108,10 @@
       ".gnl-toast.is-top{bottom:auto;top:76px;top:calc(76px + env(safe-area-inset-top, 0px))}" +
       ".gnl-toast.is-top.is-gone{-webkit-transform:translateY(-20px);transform:translateY(-20px)}" +
       ".gnl-toast.is-tv{top:auto;left:auto;right:3rem;bottom:3rem;max-width:40rem;font-size:1.4rem;padding:1.2rem 1.6rem;border-radius:1.2rem}" +
-      ".gnl-toast.is-tv b{font-size:1.6rem}";
+      ".gnl-toast.is-tv b{font-size:1.6rem}" +
+      ".gnl-ask{margin:0 0 18px;font-size:22px;line-height:1.1;font-weight:800;letter-spacing:.02em}" +
+      ".gnl-stay{display:block;width:100%;min-height:56px;font-size:20px;font-weight:800;margin-top:4px}" +
+      ".gnl-go{display:block;width:auto;min-width:42%;margin:16px auto 0;min-height:36px;font-size:14px;font-weight:700;padding:8px 16px;opacity:.75;background:transparent;border:1px solid rgba(255,255,255,.28);color:inherit;border-radius:999px}";
     (document.head || document.documentElement).appendChild(s);
   }
 
@@ -194,7 +219,7 @@
     var L = life();
     if (L.closed) { sheetOpen = false; renderClosed(L); return; }
     if (L.pause) { sheetOpen = false; renderPaused(L.pause); return; }
-    if (sheetOpen && ctx.inGame) { renderSheet(); return; }
+    if (sheetOpen && (isTv() ? ctx.inGame : inRoom())) { renderSheet(); return; }
     sheetOpen = false;
     hide();
   }
@@ -210,12 +235,10 @@
     if (isTv()) {
       html = "<h2>Leave the game?</h2><p>Pause to take a break, or quit to end it for everyone.</p>" +
         '<div class="gnl-row">' + btn("pause", "Pause", true) + btn("quit", "Quit game") + btn("keep", "Keep playing") + "</div>";
-    } else if (ctx.isHost) {
-      html = "<h2>Leave the game?</h2><p>Pause for a break, or quit to end it for everyone.</p>" +
-        btn("pause", "Pause", true) + btn("quit", "Quit game") + btn("keep", "Keep playing");
     } else {
-      html = "<h2>Leave the game?</h2><p>Pause for everyone, or leave and let the others play on.</p>" +
-        btn("pause", "Pause for everyone", true) + btn("leave", "Leave game") + btn("keep", "Keep playing");
+      html = '<p class="gnl-ask">Leave?</p>' +
+        '<button type="button" class="btn btn-gold gnl-b gnl-stay" data-gnl="keep">Stay</button>' +
+        '<button type="button" class="btn gnl-go" data-gnl="leave">Leave</button>';
     }
     paint("sheet", html);
   }
@@ -398,16 +421,26 @@
   /* ---------- phone Home link and back button ---------- */
 
   var allowLeave = false;
-  function wantsSheet() { return !!(ctx && !isTv() && ctx.inGame && !life().closed && !allowLeave); }
+  function wantsSheet() { return !!(inRoom() && !allowLeave); }
+  function isHubHome(a) {
+    if (!a || a.tagName !== "A") return false;
+    try {
+      var u = new URL(a.getAttribute("href") || a.href, location.href);
+      var path = u.pathname || "";
+      if (path.indexOf("/companions/") !== -1) return false;
+      return /index\.html$/i.test(path) || /\/$/.test(path) || /\/blockbuster-buzzer\/?$/.test(path);
+    } catch (e) { return false; }
+  }
   document.addEventListener("click", function (ev) {
     var a = ev.target;
-    while (a && a !== document && !(a.tagName === "A" && a.parentNode && a.parentNode.className && String(a.parentNode.className).indexOf("game-bar-start") !== -1)) a = a.parentNode;
-    if (!a || a === document) return;
+    while (a && a !== document && a.tagName !== "A") a = a.parentNode;
+    if (!a || a === document || !isHubHome(a)) return;
     if (!wantsSheet()) {
       if (ctx && !isTv() && ctx.over && ctx.isHost && !(room && room.tvId) && !life().closed) close("done");
       return;
     }
     ev.preventDefault();
+    ev.stopPropagation();
     openSheet();
   }, true);
   function armTrap() {
@@ -422,7 +455,9 @@
     try { history.back(); } catch (e) {}
   });
   function openSheet() {
-    if (!ctx || !ctx.inGame || life().closed) return false;
+    if (!ctx || life().closed) return false;
+    if (isTv() && !ctx.inGame) return false;
+    if (!isTv() && !inRoom()) return false;
     if (life().pause) { render(); return true; }
     sheetOpen = true;
     render();
@@ -464,7 +499,9 @@
     room = data || null;
     ctx = c || ctx;
     if (!ctx) return;
-    if (ctx.inGame && !isTv()) armTrap();
+    if (inRoom()) armTrap();
+    if (inRoom() && !ctx.over) remember();
+    else if (!isTv() && ctx.code && (life().closed || ctx.over)) forgetIf(ctx.code);
     maybeHostPause();
     maybeShift();
     if (!isTv() && ctx.over && !life().closed) maybeNudge();
@@ -485,7 +522,9 @@
     /* TV Back / phone Home. True when the dialog took over (stay put). */
     back: function () {
       if (!ctx) return false;
-      if (ctx.inGame && !life().closed) return openSheet();
+      if (life().closed) return false;
+      if (isTv() && ctx.inGame) return openSheet();
+      if (!isTv() && inRoom()) return openSheet();
       return false;
     },
     pause: pause,
