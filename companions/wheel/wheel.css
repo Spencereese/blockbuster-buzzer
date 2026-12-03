@@ -84,7 +84,19 @@
 .wl-danger { color: var(--danger-hi, #ff8a7a) !important; }
 .wl .bb-actions .btn { flex: 1; }
 .wl-act { background: var(--surface, #24163d); color: var(--ink, #f7f2ea); border: 2px solid var(--line, rgba(245, 197, 24, 0.55)); }
-body[data-companion="wheel"] .game-bar-title { font-size: 16px; letter-spacing: 0.04em; }
+body[data-companion="wheel"] .game-bar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+body[data-companion="wheel"] .game-bar-title {
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+html[data-motif="stage"] body[data-companion="wheel"] .game-bar-title::before,
+html[data-motif="stage"] body[data-companion="wheel"] .game-bar-title::after {
+  content: none;
+}
+
 
 .wl-phone-wheel {
   position: relative; width: min(92vw, 420px); margin: 8px auto 12px;
