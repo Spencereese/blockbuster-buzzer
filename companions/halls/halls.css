@@ -557,3 +557,97 @@ body.has-journal .wh-foot {
   background: #12160f;
   box-shadow: 0 -8px 18px #12160f;
 }
+
+/* v7: one obvious action, a turn banner, and advanced options tucked away. */
+.wh-turn {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.9rem;
+  font-weight: 800;
+  font-size: 1.08rem;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+.wh-turn.is-go { background: #e8b84a; color: #1a1406; }
+.wh-turn.is-wait { background: #1c2418; color: #d9d0b8; border: 1px solid #3a4a30; }
+.wh-turn.is-info { background: #162018; color: #e8b84a; border: 1px solid #3a4a30; }
+#hint:empty { display: none; }
+
+.wh-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0 0 0.85rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.8rem;
+  background: #243018;
+  color: #f2e9d0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.wh-hint span { flex: 1 1 auto; }
+.wh-hint-ok {
+  flex: 0 0 auto;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  background: #e8b84a;
+  color: #1a1406;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+
+.wh-fold { margin: 0.55rem 0 0.7rem; }
+.wh-fold-btn {
+  display: inline-block;
+  margin: 0;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim, #c4bba6);
+  font-weight: 700;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.wh-fold:not(.is-open) .wh-fold-body { display: none; }
+
+.btn-hero,
+.acts .btn.btn-hero,
+.lobby-go,
+.huddle-go.btn-gold,
+#join-submit.btn-hero {
+  width: 100%;
+  min-height: 3.3rem;
+  font-size: 1.22rem;
+  font-weight: 800;
+}
+.lobby-go { margin-top: 1rem; position: sticky; bottom: 0.5rem; z-index: 2; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+
+.acts { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.acts .btn.btn-hero { flex: 1 1 100%; }
+.acts .btn.act-sig { flex: 1 1 100%; min-height: 2.9rem; font-size: 1.05rem; }
+.acts .act-row { display: flex; gap: 0.5rem; width: 100%; }
+.acts .act-row .btn { flex: 1; min-height: 2.65rem; }
+.acts .btn-swap,
+.acts .btn-item { flex: 1 1 100%; min-height: 2.4rem; }
+
+.happened {
+  margin: 0.35rem 0 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  background: #1a2216;
+}
+.happened-head { margin: 0 0 0.25rem; font-size: 1.28rem; font-weight: 800; line-height: 1.25; }
+.happened-sub { margin: 0.15rem 0 0; color: var(--ink-dim, #c4bba6); font-size: 0.95rem; }
+
+.hp-num { display: block; font-size: 0.82rem; font-weight: 800; margin-top: 0.12rem; color: var(--ink, #f2e9d0); }
+
+.wh-cfg-sum { margin: 0 0 0.9rem; color: var(--ink-dim, #c4bba6); font-weight: 600; }
+.lead-card { margin: 0 0 0.7rem; }
+
+.rx-bar { margin-top: 1.1rem; opacity: 0.9; }
+.rx-bar .rx-btn { min-height: 2.1rem; font-size: 0.78rem; padding: 0.25rem 0.5rem; }
+
+#swap-hint { margin: 0 0 0.5rem; font-weight: 700; }
