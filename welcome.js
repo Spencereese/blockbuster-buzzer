@@ -5,8 +5,9 @@
    it again with ?welcome=1. Guests keep everything on this phone. */
 import {
   auth, firstName, accountName, cleanName, loginChoice, setLoginChoice, profileSet, setProfileSet,
-  syncProfile, setDisplayName, setMyIcon, myIcon, APPLE_SIGNIN_ENABLED, linkProvider
+  syncProfile, setDisplayName, setMyIcon, myIcon, APPLE_SIGNIN_ENABLED, linkProvider, signInMessage, EMAIL_SIGNIN_ENABLED
 } from "./auth.js";
+import { mountEmailForm } from "./gn-email.js";
 import { mountPicker, randomIcon } from "./gn-icons.js";
 
 const GO_HOME_KEY = "gn-welcome-go";
@@ -52,11 +53,7 @@ function signedIn() {
 }
 
 function errorText(error) {
-  const code = error && error.code || "";
-  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "";
-  let text = "Couldn't sign in. Try again.";
-  if (!navigator.onLine) text = "You're offline.";
-  return text;
+  return signInMessage(error);
 }
 
 function stepLogin() {
@@ -68,8 +65,10 @@ function stepLogin() {
       '<div class="wl-actions">' +
         (APPLE_SIGNIN_ENABLED ? '<button type="button" class="btn btn-apple" data-sign="apple">' + APPLE + "Continue with Apple</button>" : "") +
         '<button type="button" class="btn btn-google" data-sign="google">' + GOOGLE + "Continue with Google</button>" +
+        (EMAIL_SIGNIN_ENABLED ? '<button type="button" class="btn btn-ghost" id="wl-email">Continue with email</button>' : "") +
         '<button type="button" class="btn btn-ghost" id="wl-guest">Play as guest</button>' +
       "</div>" +
+      '<div id="wl-email-box" hidden></div>' +
       '<p class="error" id="wl-error" role="alert"></p>' +
     "</div>";
   const buttons = el.querySelectorAll("button");
@@ -79,6 +78,26 @@ function stepLogin() {
     if (!event.persisted) return;
     try { localStorage.removeItem(GO_HOME_KEY); } catch (e) {}
     lock(false);
+  });
+  const emailBtn = el.querySelector("#wl-email");
+  if (emailBtn) emailBtn.addEventListener("click", function () {
+    const actions = el.querySelector(".wl-actions");
+    const host = el.querySelector("#wl-email-box");
+    err.textContent = "";
+    actions.hidden = true;
+    host.hidden = false;
+    const form = mountEmailForm(host, { onDone: function () { afterAccount(); } });
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "text-btn";
+    back.textContent = "Back";
+    back.addEventListener("click", function () {
+      host.hidden = true;
+      host.innerHTML = "";
+      actions.hidden = false;
+    });
+    host.appendChild(back);
+    form.focus();
   });
   el.querySelector("#wl-guest").addEventListener("click", function () {
     setLoginChoice("guest");
