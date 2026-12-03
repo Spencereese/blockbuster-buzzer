@@ -433,10 +433,13 @@ async function doMove(k, v) {
      write is still finishing. Firebase already applied it (a moved). */
   const curA = typeof wn().a === "number" ? wn().a : 0;
   if (sending && curA === sendingA) return;
-  let spinArg = k === "spin" && v && typeof v === "object" ? Object.assign({}, v) : (k === "spin" ? { w: forcedWedge() } : v);
+  let spinArg = k === "spin" && v && typeof v === "object" ? Object.assign({}, v) : (k === "spin" ? {} : v);
   if (k === "spin" && typeof (spinArg && spinArg.w) !== "number") {
     const forced = forcedWedge();
-    spinArg = Object.assign({}, spinArg || {}, { w: typeof forced === "number" ? forced : Math.floor(Math.random() * E.WEDGES.length) });
+    if (typeof forced === "number") spinArg = Object.assign({}, spinArg || {}, { w: forced });
+    else if (typeof (spinArg && spinArg.vel) !== "number") {
+      spinArg = Object.assign({}, spinArg || {}, { w: Math.floor(Math.random() * E.WEDGES.length) });
+    }
   }
   const whyV = k === "spin" ? undefined : v;
   const err = E.why(S, uid, k, whyV);
@@ -456,6 +459,12 @@ async function doMove(k, v) {
   if (k === "spin" && spinArg && typeof spinArg.p === "number") entry.p = Math.max(1, Math.min(10, Math.round(spinArg.p)));
   if (k === "spin" && spinArg && typeof spinArg.w === "number") entry.w = spinArg.w;
   if (k === "spin" && spinArg && (spinArg.d === 1 || spinArg.d === -1)) entry.d = spinArg.d;
+  if (k === "spin" && spinArg && typeof spinArg.vel === "number" && isFinite(spinArg.vel)) {
+    entry.vel = Math.max(-40, Math.min(40, spinArg.vel));
+  }
+  if (k === "spin" && spinArg && typeof spinArg.from === "number" && isFinite(spinArg.from)) {
+    entry.from = Math.max(-1000000, Math.min(1000000, spinArg.from));
+  }
   try {
     await set(ref(db, path() + "/wheel/in/" + uid), entry);
     const wedge = k === "spin" && typeof spinArg.w === "number" ? spinArg.w : forcedWedge();
@@ -577,15 +586,7 @@ function turnHtml() {
     return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p><p class="fine t-left">${S.r >= S.n ? "Final scores coming up\u2026" : "Next round in a moment\u2026"}</p>`;
   }
   if (S.ph === "spun") {
-    const disc = E.wheelSvg({ layer: "disc" });
-    const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
-    return `${ringMarkup("wl-ring")}<div class="wl-phone-wheel is-spin" id="wl-flick">
-      <div class="wl-wheel-stage">
-        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${S.rf || 0}">
-        <div class="wl-tick" aria-hidden="true"></div>
-        <div class="wl-hub" aria-hidden="true">SPIN</div>
-      </div>
-    </div>`;
+    return `${ringMarkup("wl-ring")}${peekWheelHtml(S.rf || 0, true)}`;
   }
   if (S.ph === "letter") {
     const wedge = E.WEDGES[S.w] || {};
@@ -609,15 +610,7 @@ function turnHtml() {
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
       <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>${waiting}`;
   }
-  const disc = E.wheelSvg({ layer: "disc" });
-  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
-  const bigWheel = noCons ? "" : `<div class="wl-phone-wheel" id="wl-flick" role="button" aria-label="Spin the wheel">
-      <div class="wl-wheel-stage">
-        <img class="wl-wheel-disc" id="ph-disc" alt="" width="440" height="440" src="${uri}" data-angle="${S.rot || 0}">
-        <div class="wl-tick" aria-hidden="true"></div>
-        <div class="wl-hub" aria-hidden="true">SPIN</div>
-      </div>
-    </div>`;
+  const bigWheel = noCons ? "" : peekWheelHtml(S.rot || 0, false);
   return `<div class="wl-turn-top">${ringMarkup("wl-ring")}<p class="wl-yourturn">Your turn</p></div>${tip}
     <div class="wl-acts">
       <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
@@ -625,6 +618,18 @@ function turnHtml() {
       <button type="button" class="btn wl-act" id="act-solve">Solve</button>
     </div>
     ${bigWheel}${waiting}`;
+}
+
+function peekWheelHtml(angle, spinning) {
+  const disc = E.wheelSvg({ layer: "disc" });
+  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
+  return `<div class="wl-peek${spinning ? " is-spin" : ""}" id="wl-flick" role="button" aria-label="Spin the wheel">
+      <div class="wl-peek-clip">
+        <img class="wl-wheel-disc" id="ph-disc" alt="" width="880" height="880" src="${uri}" data-angle="${angle}">
+        <div class="wl-hub" aria-hidden="true"></div>
+      </div>
+      <div class="wl-tick" aria-hidden="true"></div>
+    </div>`;
 }
 
 function takeoverHtml() {
@@ -769,6 +774,9 @@ function render() {
   }
   show(els.remote, !!remote);
   sizePhoneBoard();
+  const peekOn = !!(S && !remote && (S.ph === "spun" || (S.ph === "turn" && myTurn() && !mode)));
+  document.body.classList.toggle("wl-has-peek", peekOn);
+  document.documentElement.classList.toggle("wl-has-peek", peekOn);
   spinLoop();
   bindFlick();
   paintRing();
@@ -821,19 +829,40 @@ function bindFlick() {
   if (!box || !disc || !S || S.ph !== "turn" || !myTurn()) return;
   if (box.dataset.bound) return;
   box.dataset.bound = "1";
-  let down = false, lastA = 0, lastT = 0, vel = 0, cur = S.rot || 0, moved = 0;
+  let down = false, lastA = 0, cur = S.rot || 0, moved = 0, samples = [];
+  const point = (ev) => {
+    if (ev.clientX != null) return { x: ev.clientX, y: ev.clientY };
+    const t = ev.touches && ev.touches[0] || ev.changedTouches && ev.changedTouches[0];
+    return t ? { x: t.clientX, y: t.clientY } : null;
+  };
+  /* Angle around the disc's real center, which sits off-screen below the peek. */
   const angleAt = (ev) => {
-    const r = box.getBoundingClientRect();
-    const x = (ev.clientX != null ? ev.clientX : (ev.touches && ev.touches[0].clientX)) - (r.left + r.width / 2);
-    const y = (ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0].clientY)) - (r.top + r.height / 2);
+    const pt = point(ev);
+    if (!pt) return lastA;
+    const r = disc.getBoundingClientRect();
+    const x = pt.x - (r.left + r.width / 2);
+    const y = pt.y - (r.top + r.height / 2);
     return Math.atan2(y, x) * 180 / Math.PI;
+  };
+  const velFromSamples = (now) => {
+    const window = samples.filter((s) => now - s.t <= 90);
+    if (window.length < 2) return 0;
+    const a = window[0], b = window[window.length - 1];
+    let d = b.a - a.a;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    const dt = Math.max(8, b.t - a.t);
+    return d / dt;
   };
   const start = (ev) => {
     if (!myTurn() || S.ph !== "turn") return;
-    down = true; moved = 0; vel = 0;
-    lastA = angleAt(ev); lastT = performance.now();
+    down = true; moved = 0; samples = [];
+    lastA = angleAt(ev);
+    const now = performance.now();
+    samples.push({ a: lastA, t: now });
     cur = parseFloat(disc.getAttribute("data-angle") || "0") || (S.rot || 0);
     box.classList.add("is-drag");
+    document.documentElement.classList.add("wl-dragging");
     disc.style.transition = "none";
     disc.style.webkitTransition = "none";
     if (ev.pointerId != null && box.setPointerCapture) {
@@ -850,9 +879,9 @@ function bindFlick() {
     if (d < -180) d += 360;
     cur += d;
     moved += Math.abs(d);
-    const dt = Math.max(8, now - lastT);
-    vel = d / dt;
-    lastA = a; lastT = now;
+    lastA = a;
+    samples.push({ a: a, t: now });
+    if (samples.length > 16) samples = samples.slice(-16);
     setDiscAngle(disc, cur);
     ev.preventDefault();
   };
@@ -860,16 +889,23 @@ function bindFlick() {
     if (!down) return;
     down = false;
     box.classList.remove("is-drag");
-    const speed = Math.abs(vel);
-    /* A tap still spins. A weak flick always gets a full 2–3 turns;
-       stronger flicks add more. The landing wedge is chosen here so the
-       phone and TV animate to the same result. */
-    const power = (moved < 8 && speed < 0.05) ? 5 : E.clamp(Math.round(3 + Math.min(speed * 28, 7)), 3, 10);
-    const dir = vel < 0 ? -1 : 1;
+    document.documentElement.classList.remove("wl-dragging");
+    const now = performance.now();
+    const vel = velFromSamples(now);
+    /* A tap on the wheel (almost no drag) uses the same path as the Spin
+       button. A real flick coasts from the release speed, starting at the
+       angle the finger left, so the wheel doesn't take off on its own. */
     const forced = forcedWedge();
-    const w = typeof forced === "number" ? forced : Math.floor(Math.random() * E.WEDGES.length);
-    if (navigator.vibrate) { try { navigator.vibrate(20 + power * 4); } catch (e) {} }
-    doMove("spin", { p: power, w, d: dir });
+    if (moved < 6 && Math.abs(vel) < 0.03) {
+      const arg = { p: 5 };
+      if (typeof forced === "number") arg.w = forced;
+      doMove("spin", arg);
+    } else {
+      const arg = { vel, from: cur, d: vel < 0 ? -1 : 1 };
+      if (typeof forced === "number") arg.w = forced;
+      if (navigator.vibrate) { try { navigator.vibrate(Math.min(40, 12 + Math.abs(vel) * 40)); } catch (e) {} }
+      doMove("spin", arg);
+    }
     if (ev) ev.preventDefault();
   };
   box.addEventListener("pointerdown", start);
