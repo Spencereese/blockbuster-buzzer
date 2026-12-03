@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v111";
+var CACHE = "blockbuster-hub-v112";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -309,7 +309,7 @@ self.addEventListener("fetch", function (event) {
 function networkFirst(request) {
   return caches.open(CACHE).then(function (cache) {
     return fetch(request).then(function (response) {
-      if (response && response.ok) cache.put(request, response.clone());
+      if (response && response.status === 200 && !request.headers.get("range")) cache.put(request, response.clone());
       return response;
     }).catch(function () {
       return cache.match(request, { ignoreSearch: true }).then(function (hit) {
@@ -323,7 +323,7 @@ function cacheFirst(request) {
   return caches.open(CACHE).then(function (cache) {
     return cache.match(request, { ignoreSearch: true }).then(function (hit) {
       var network = fetch(request).then(function (response) {
-        if (response && response.ok) cache.put(request, response.clone());
+        if (response && response.status === 200 && !request.headers.get("range")) cache.put(request, response.clone());
         return response;
       }).catch(function () {
         return hit;

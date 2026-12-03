@@ -5,9 +5,9 @@
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost } from "../hostsync.js";
+import { joinHost, takeHost, handOff } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp, runTransaction
+  ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const E = window.WheelEngine;
@@ -177,12 +177,30 @@ function showGate(prefCode) {
   els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
 }
 
+/* Two phones never get the same color: a taken one moves to the next free one. */
+function freeAv(players, want) {
+  const n = AVATARS.length;
+  if (!n) return want;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => { const r = players[pid]; if (pid !== uid && r && typeof r.av === "number") used[r.av] = true; });
+  for (let i = 0; i < n; i += 1) {
+    const c = (want + i) % n;
+    if (!used[c]) return c;
+  }
+  return want;
+}
 async function joinRoom(value, name, wantHost) {
   syncUid();
   const snap = await get(ref(db, "rooms/" + value));
   if (!snap.exists()) { setError("No room with that code."); return false; }
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
+  /* A finished or closed game can't be rejoined by someone who left it. */
+  const seated = !!(data.players && data.players[uid]);
+  if (data.game === "wheel" && ((data.life && typeof data.life.closed === "number") || (data.wheel && data.wheel.stage === "over" && !seated))) {
+    setError("That game has ended. Ask for a new code.");
+    return false;
+  }
   code = value;
   myName = name;
   if (ROOT_TV.indexOf(data.game) !== -1 || data.game === "halls") { goTo(data.game); return true; }
@@ -200,7 +218,7 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref,
+    av: freeAv(data.players, avPref),
     ...iconField()
   });
   /* First phone in hosts; a join never replaces a host who is still here
@@ -220,13 +238,52 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+let leaving = false;
+let seenAsPlayer = false;
+let hostPopOkAt = 0;
+/* Leaving removes my seat. The last one out deletes the room; after the game
+   the host leaving ends it for everyone; mid-game the next player is crowned. */
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
+  const now = serverNow();
+  const players = room0.players || {};
+  const alive = Object.keys(players).filter((pid) => pid !== uid && !(window.GnHost && window.GnHost.isGone(players[pid], now)));
+  const stage = (room0.wheel && room0.wheel.stage) || "lobby";
+  const tv = !!room0.tvId;
+  const closed = !!(room0.life && room0.life.closed);
+  try {
+    if (!tv && !alive.length) {
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "beats/" + was)).catch(() => {});
+      await remove(ref(db, "rooms/" + was));
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (wasHost) {
+      if (stage === "over" && !tv && !closed) await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
+      await handOff(was, uid, room0, now);
+    }
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
+}
+
 /* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
 function lifeSync() {
   if (!window.GnLife || !room || !code) return;
   const st = wn().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: "wheel", stage: st, inGame: st === "play", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "wheel",
+    isHost: isHost(), hostQuit: true, onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "wheel",
     write: (patch) => update(ref(db, path()), patch)
   });
 }
@@ -234,8 +291,22 @@ function lifeSync() {
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
-    if (!snap.exists()) { setError("The room closed."); return; }
+    if (!snap.exists()) {
+      if (leaving) return;
+      if (unwatch) unwatch();
+      unwatch = null;
+      localStorage.removeItem(PLAYER_KEY);
+      code = "";
+      room = null;
+      showCodeInUrl("");
+      showGate("");
+      setError("That room is gone.");
+      return;
+    }
     room = snap.val() || {};
+    /* The host seat moved to me (the host left): crown pop. */
+    if (room.hostId === uid && seenAsPlayer && Date.now() > hostPopOkAt && wn().stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
+    seenAsPlayer = room.hostId !== uid;
     if (room.game !== "wheel") {
       if (ROOT_TV.indexOf(room.game) !== -1 || room.game === "halls") goTo(room.game);
       return;
@@ -498,6 +569,7 @@ async function hostTool(kind) {
 }
 
 async function takeOver() {
+  hostPopOkAt = Date.now() + 8000;
   try { const got = await takeHost(code, uid, room); if (!got.ok) setError("Someone else is hosting now."); } catch (e) { setError("Couldn't take over. Try again in a moment."); }
 }
 

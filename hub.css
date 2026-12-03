@@ -1561,5 +1561,5 @@ input.is-bad { border-color: #ff6b6b !important; box-shadow: 0 0 0 3px rgba(255,
 #home-resume .resume-text .resume-code { margin-left: 0; font-size: 22px; letter-spacing: 0.16em; line-height: 1.1; }
 #home-resume .resume-go { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent, #f5c518); color: #1a1422; }
 #home-resume .resume-go svg { width: 22px; height: 22px; margin-left: 2px; }
-body.has-resume main { padding-bottom: 96px; }
+body.has-resume .wrap { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
 @keyframes gn-resume-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }

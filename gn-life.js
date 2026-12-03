@@ -111,6 +111,12 @@
       ".gnl-toast.is-tv b{font-size:1.6rem}" +
       ".gnl-ask{margin:0 0 18px;font-size:22px;line-height:1.1;font-weight:800;letter-spacing:.02em}" +
       ".gnl-stay{display:block;width:100%;min-height:56px;font-size:20px;font-weight:800;margin-top:4px}" +
+      ".gnl-crown{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9100;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;pointer-events:none;background:rgba(8,6,14,.55);-webkit-animation:gnlcf 2.4s ease both;animation:gnlcf 2.4s ease both}" +
+      ".gnl-crown svg{width:46vw;max-width:220px;height:auto;-webkit-animation:gnlcp 2.4s cubic-bezier(.2,1.4,.4,1) both;animation:gnlcp 2.4s cubic-bezier(.2,1.4,.4,1) both;-webkit-filter:drop-shadow(0 8px 24px rgba(255,200,40,.55));filter:drop-shadow(0 8px 24px rgba(255,200,40,.55))}" +
+      ".gnl-crown b{position:absolute;margin-top:150px;font-size:26px;font-weight:800;letter-spacing:.06em;color:#ffe07a;text-transform:uppercase;-webkit-animation:gnlcp 2.4s ease both;animation:gnlcp 2.4s ease both}" +
+      "@-webkit-keyframes gnlcf{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}@keyframes gnlcf{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}" +
+      "@-webkit-keyframes gnlcp{0%{-webkit-transform:scale(.2) rotate(-14deg);transform:scale(.2) rotate(-14deg)}30%{-webkit-transform:scale(1.15) rotate(4deg);transform:scale(1.15) rotate(4deg)}45%{-webkit-transform:scale(1) rotate(0);transform:scale(1) rotate(0)}100%{-webkit-transform:scale(1);transform:scale(1)}}" +
+      "@keyframes gnlcp{0%{-webkit-transform:scale(.2) rotate(-14deg);transform:scale(.2) rotate(-14deg)}30%{-webkit-transform:scale(1.15) rotate(4deg);transform:scale(1.15) rotate(4deg)}45%{-webkit-transform:scale(1) rotate(0);transform:scale(1) rotate(0)}100%{-webkit-transform:scale(1);transform:scale(1)}}" +
       ".gnl-go{display:block;width:auto;min-width:42%;margin:16px auto 0;min-height:36px;font-size:14px;font-weight:700;padding:8px 16px;opacity:.75;background:transparent;border:1px solid rgba(255,255,255,.28);color:inherit;border-radius:999px}";
     (document.head || document.documentElement).appendChild(s);
   }
@@ -207,9 +213,15 @@
     return link ? link.href : "../../index.html";
   }
   function leaveMe() {
-    if (ctx && ctx.onLeave && ctx.onLeave() === false) return;
-    allowLeave = true;
-    location.href = homeUrl();
+    var r = ctx && ctx.onLeave ? ctx.onLeave() : undefined;
+    if (r === false) return;
+    if (r && typeof r.then === "function") {
+      var done = false, go = function () { if (done) return; done = true; leaveNow(); };
+      r.then(go, go);
+      setTimeout(go, 3500);
+      return;
+    }
+    leaveNow();
   }
 
   /* ---------- render ---------- */
@@ -238,7 +250,8 @@
     } else {
       html = '<p class="gnl-ask">Leave?</p>' +
         '<button type="button" class="btn btn-gold gnl-b gnl-stay" data-gnl="keep">Stay</button>' +
-        '<button type="button" class="btn gnl-go" data-gnl="leave">Leave</button>';
+        '<button type="button" class="btn gnl-go" data-gnl="leave">Leave</button>' +
+        (ctx.isHost && ctx.hostQuit ? '<button type="button" class="btn gnl-go" data-gnl="quit">End game for all</button>' : "");
     }
     paint("sheet", html);
   }
@@ -493,6 +506,61 @@
     ev.stopPropagation();
   }, true);
 
+  /* TV rooms nobody used: the TV remembers the rooms it opened and, once they
+     are 20 minutes old, deletes the ones that ended or never got a player.
+     (secret/ belongs to the host phone, so only rooms/ and beats/ go.) */
+  function tvTrack(code) {
+    if (!code) return;
+    var list = [];
+    try { list = JSON.parse(load("gn-tv-rooms") || "[]"); } catch (e) { list = []; }
+    if (!list || !list.push) list = [];
+    for (var i = list.length - 1; i >= 0; i--) if (list[i].c === code) list.splice(i, 1);
+    list.push({ c: code, t: Date.now() });
+    store("gn-tv-rooms", JSON.stringify(list.slice(-30)));
+  }
+  function tvSweep(db, uid, keep) {
+    var list = [];
+    try { list = JSON.parse(load("gn-tv-rooms") || "[]"); } catch (e) { list = []; }
+    if (!list || !list.length || !db || !uid) return;
+    var t = Date.now(), young = [], old = [], i;
+    for (i = 0; i < list.length; i++) (list[i].c === keep || t - list[i].t < 20 * 60 * 1000 ? young : old).push(list[i]);
+    store("gn-tv-rooms", JSON.stringify(young));
+    old.forEach(function (e) {
+      db.ref("rooms/" + e.c).once("value", function (snap) {
+        var d = snap.val();
+        if (!d) return;
+        if (d.tvId !== uid) return;
+        var n = d.players ? Object.keys(d.players).length : 0;
+        var over = typeof d.createdAt === "number" && d.createdAt < t - 12 * 60 * 60 * 1000;
+        if (n === 0 || over || (d.life && d.life.closed)) {
+          db.ref("rooms/" + e.c).remove().then(function () { return db.ref("beats/" + e.c).remove(); }).catch(function () {});
+        } else {
+          tvTrack(e.c);
+        }
+      }, function () {});
+    });
+  }
+
+  /* Host moved to this phone mid-game: a crown pops on screen. */
+  function crown(label) {
+    css();
+    var old = document.getElementById("gn-crown");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement("div");
+    el.id = "gn-crown";
+    el.className = "gnl-crown";
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", "You're the host now");
+    el.innerHTML = '<svg viewBox="0 0 34 22" aria-hidden="true"><path fill="#ffd43b" stroke="#1a1422" stroke-width="1.5" stroke-linejoin="round" d="M2 20 4 5l8 7 5-10 5 10 8-7 2 15z"/><circle cx="4" cy="5" r="1.8" fill="#fff3bf"/><circle cx="17" cy="2.4" r="1.8" fill="#fff3bf"/><circle cx="30" cy="5" r="1.8" fill="#fff3bf"/></svg>' + (label ? "<b>" + esc(label) + "</b>" : "");
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2500);
+  }
+  /* Leave for the hub after the page has cleaned up its seat. */
+  function leaveNow() {
+    allowLeave = true;
+    location.href = homeUrl();
+  }
+
   /* ---------- public ---------- */
 
   function sync(data, c) {
@@ -534,6 +602,10 @@
        phones over. */
     tvLeft: function (code) { if (code) sstore("gn-tv-prev", code); },
     tvTakePrev: function () { var v = sload("gn-tv-prev") || ""; sstore("gn-tv-prev", null); return /^[A-Z]{4}$/.test(v) ? v : ""; },
+    crown: crown,
+    tvTrack: tvTrack,
+    tvSweep: tvSweep,
+    leaveNow: leaveNow,
     tip: tip,
     hideTip: hideTip,
     seenTip: function (id) { return !!load("gn-tip-" + id); },

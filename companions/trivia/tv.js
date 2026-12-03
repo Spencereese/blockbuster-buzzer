@@ -1375,6 +1375,7 @@
       }
       creating = false;
       saveRoom(next);
+      if (window.GnLife) { window.GnLife.tvTrack(next); window.GnLife.tvSweep(db, uid, next); }
       var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
       if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: kind }).catch(function () {});
       watch(next);
