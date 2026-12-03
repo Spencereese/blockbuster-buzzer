@@ -1905,8 +1905,109 @@
             ".validate": false
           }
         },
+        "questionSets": {
+          "$sid": {
+            ".validate": "$sid.matches(/^[a-z0-9]{3,12}$/) && newData.hasChildren(['name', 'at', 'items'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "emoji": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+            },
+            "shared": {
+              ".validate": "newData.isBoolean()"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "items": {
+              "$i": {
+                ".validate": "$i.matches(/^([0-9]|[1-9][0-9]|1[0-9][0-9])$/) && newData.hasChildren(['q', 'a'])",
+                "q": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+                },
+                "a": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                },
+                "c": {
+                  ".validate": "newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "sharedSets": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "$sid": {
+          ".validate": "$sid.matches(/^[a-z0-9]{3,12}$/) && newData.hasChildren(['name', 'at', 'items'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+          },
+          "emoji": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+          },
+          "shared": {
+            ".validate": "newData.isBoolean()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "items": {
+            "$i": {
+              ".validate": "$i.matches(/^([0-9]|[1-9][0-9]|1[0-9][0-9])$/) && newData.hasChildren(['q', 'a'])",
+              "q": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+              },
+              "a": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+              },
+              "c": {
+                ".validate": "newData.isString() && newData.val().matches(/^(movies|geo|science|music|tv|wild)$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          },
+          ".read": "auth != null"
+        }
+      }
+    },
+    "roomSets": {
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-Z]{4}$/)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && $code.matches(/^[A-Z]{4}$/)",
+          "$sid": {
+            ".validate": "$sid.matches(/^[a-z0-9]{3,12}$/) && newData.hasChildren(['name', 'n'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "emoji": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+            },
+            "n": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 200"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }

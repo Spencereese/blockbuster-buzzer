@@ -87,13 +87,23 @@
       </div>
       <h2 class="section-label" id="lobby-label">Players</h2>
       <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
+      <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
+        <button type="button" role="radio" data-mode="answer">Quiz</button>
+        <button type="button" role="radio" data-mode="wheel">Wheel</button>
+        <button type="button" role="radio" data-mode="pursuit">Pursuit</button>
+        <button type="button" role="radio" data-mode="vote">Most likely</button>
+        <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
+      </div>
+      <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-cvote t-team" id="h-team" role="group" aria-label="Pick your team" hidden></div>
-      <button type="button" class="t-summary" id="settings-open" aria-haspopup="dialog" aria-controls="settings">
-        <span class="t-summary-text" id="settings-summary"></span>
-        <span class="t-summary-link">Settings</span>
-      </button>
-      <button type="button" class="btn btn-gold" id="start">Start game</button>
+      <div class="t-go">
+        <button type="button" class="t-gear" id="settings-open" aria-haspopup="dialog" aria-controls="settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>
+        </button>
+        <button type="button" class="btn btn-gold" id="start">Start game</button>
+      </div>
+      <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
 
       <div class="t-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <div class="t-sheet-card">
@@ -101,15 +111,6 @@
             <h2 class="t-sheet-title" id="settings-title">Settings</h2>
             <button type="button" class="btn btn-gold t-sheet-done" id="settings-done">Done</button>
           </div>
-          <h2 class="section-label" id="mode-label">Game</h2>
-          <div class="kinds t-modes" id="mode" role="radiogroup" aria-labelledby="mode-label">
-            <button type="button" role="radio" data-mode="answer">Quiz</button>
-            <button type="button" role="radio" data-mode="wheel">Wheel</button>
-            <button type="button" role="radio" data-mode="pursuit">Pursuit</button>
-            <button type="button" role="radio" data-mode="vote">Most likely to</button>
-            <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
-          </div>
-          <p class="fine t-left t-mode-note" id="mode-note"></p>
           <div class="t-opts" id="diff-opt">
             <div class="t-opt">
               <span class="t-opt-label" id="diff-label">Difficulty</span>
@@ -138,44 +139,40 @@
               </div>
             </div>
             <div class="t-opt">
-              <span class="t-opt-label" id="pcset-label">Categories</span>
+              <span class="t-opt-label" id="pcset-label">Names</span>
               <div class="kinds" id="pcset" role="radiogroup" aria-labelledby="pcset-label">
                 <button type="button" role="radio" data-pcset="">Game Night</button>
                 <button type="button" role="radio" data-pcset="six">Classic Six</button>
               </div>
             </div>
           </div>
-          <div id="buzz-opts">
-            <h2 class="section-label" id="pack-label">Questions</h2>
-            <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
-            <div class="t-opts">
-              <div class="t-opt">
-                <span class="t-opt-label" id="count-label">How many</span>
-                <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
-                  <button type="button" role="radio" data-count="10">10</button>
-                  <button type="button" role="radio" data-count="20">20</button>
-                  <button type="button" role="radio" data-count="0">All</button>
-                </div>
-              </div>
-              <div class="t-opt" id="finale-opt">
-                <span class="t-opt-label" id="finale-label">Finale</span>
-                <div class="kinds" id="finale" role="radiogroup" aria-labelledby="finale-label">
-                  <button type="button" role="radio" data-finale="ghost">Ghost</button>
-                  <button type="button" role="radio" data-finale="double">Double</button>
-                  <button type="button" role="radio" data-finale="wager">Wager</button>
-                </div>
+          <div class="t-opts" id="count-opt">
+            <div class="t-opt">
+              <span class="t-opt-label" id="count-label">How many</span>
+              <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
+                <button type="button" role="radio" data-count="10">10</button>
+                <button type="button" role="radio" data-count="20">20</button>
+                <button type="button" role="radio" data-count="0">All</button>
               </div>
             </div>
-            <label class="t-check" for="twists-opt" id="twists-row">
-              <input id="twists-opt" type="checkbox">
-              <span>Twists <small>The Screw and Bluff rounds</small></span>
-            </label>
           </div>
+          <div class="t-opts" id="finale-opt">
+            <div class="t-opt">
+              <span class="t-opt-label" id="finale-label">Finale</span>
+              <div class="kinds" id="finale" role="radiogroup" aria-labelledby="finale-label">
+                <button type="button" role="radio" data-finale="ghost">Ghost</button>
+                <button type="button" role="radio" data-finale="double">Double</button>
+                <button type="button" role="radio" data-finale="wager">Wager</button>
+              </div>
+            </div>
+          </div>
+          <label class="t-check" for="twists-opt" id="twists-row">
+            <input id="twists-opt" type="checkbox">
+            <span>Twists</span>
+          </label>
           <div class="t-sheet-links">
-            <button type="button" class="btn btn-ghost" id="edit-custom">My questions</button>
             <button type="button" class="btn btn-ghost" id="edit-prompts" hidden>My prompts</button>
           </div>
-          <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
         </div>
       </div>
     </div>
@@ -197,28 +194,50 @@
     </div>
 
     <div id="custom" hidden>
-      <h2 class="section-label">My questions</h2>
-      <p class="fine t-left">Saved on this phone. The answer stays here until you reveal it.</p>
-      <form id="custom-form" class="t-custom-form">
-        <label class="field" for="custom-q">
-          <span id="custom-mode">New question</span>
-          <textarea id="custom-q" maxlength="300" rows="3" placeholder="Question"></textarea>
-        </label>
-        <label class="field" for="custom-a">
-          <span>Answer</span>
-          <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer">
-        </label>
-        <label class="field" for="custom-cat">
-          <span>Category</span>
-          <select id="custom-cat" class="t-select"></select>
-        </label>
-        <div class="row-actions">
-          <button type="submit" class="btn btn-gold" id="custom-save">Add</button>
-          <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
+      <div id="sets-home">
+        <h2 class="section-label">My sets</h2>
+        <ul class="score-list t-custom-list" id="sets-list"></ul>
+        <button type="button" class="btn btn-gold" id="set-new">New set</button>
+        <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
+      </div>
+      <div id="set-view" hidden>
+        <form id="set-meta" class="t-set-meta" autocomplete="off">
+          <label class="field t-set-emoji" for="set-emoji">
+            <span class="sr-only">Emoji</span>
+            <input id="set-emoji" type="text" maxlength="8" placeholder="🙂" aria-label="Emoji">
+          </label>
+          <label class="field t-set-name" for="set-name">
+            <span class="sr-only">Name</span>
+            <input id="set-name" type="text" maxlength="24" placeholder="Name" aria-label="Set name">
+          </label>
+        </form>
+        <div class="kinds t-set-vis" id="set-vis" role="radiogroup" aria-label="Who can see it">
+          <button type="button" role="radio" data-vis="private">Private</button>
+          <button type="button" role="radio" data-vis="shared">Shared</button>
         </div>
-      </form>
-      <ul class="score-list t-custom-list" id="custom-list"></ul>
-      <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
+        <a class="t-set-nudge" id="set-nudge" href="../../profile.html" hidden>Sign in to share</a>
+        <form id="custom-form" class="t-custom-form">
+          <label class="field" for="custom-q">
+            <span id="custom-mode">New question</span>
+            <textarea id="custom-q" maxlength="300" rows="3" placeholder="Question"></textarea>
+          </label>
+          <label class="field" for="custom-a">
+            <span class="sr-only">Answer</span>
+            <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer" aria-label="Answer">
+          </label>
+          <label class="field" for="custom-cat" hidden>
+            <span>Category</span>
+            <select id="custom-cat" class="t-select"></select>
+          </label>
+          <div class="row-actions">
+            <button type="submit" class="btn btn-gold" id="custom-save">Add</button>
+            <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
+          </div>
+        </form>
+        <ul class="score-list t-custom-list" id="custom-list"></ul>
+        <button type="button" class="btn btn-ghost" id="set-back">Back</button>
+        <button type="button" class="text-btn t-end t-del" id="set-del">Delete set</button>
+      </div>
     </div>
 
     <div id="play" hidden>

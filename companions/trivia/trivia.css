@@ -368,3 +368,39 @@ body.t-sheet-open { overflow: hidden; }
 @keyframes t-undo-in { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .t-pu-flip { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; color: var(--ink-dim); font-size: 14px; }
 .t-pu-flip-btn { width: auto; min-height: 36px; padding: 4px 16px; font-size: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--accent); }
+
+/* Main page: game chips, category tiles, gear + Start. */
+.t-modes-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+.t-modes-row button {
+  flex: 1 1 auto; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-dim); font-family: var(--display); font-weight: 800;
+  letter-spacing: 0.04em; text-transform: uppercase; font-size: 13px; cursor: pointer;
+}
+.t-modes-row button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px var(--glow); }
+.t-packs.t-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.t-packs.t-tiles[hidden] { display: none; }
+.t-tiles .t-pack { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; min-height: 50px; padding: 6px 12px; }
+.t-tiles .t-pack-title { font-size: 14px; line-height: 1.15; overflow-wrap: anywhere; }
+.t-tiles .t-pack-count { font-size: 12px; }
+.t-pack-badge { margin-right: 4px; font-size: 11px; }
+.t-pack-add { grid-column: 1 / -1; align-items: center; justify-content: center; min-height: 44px; border-style: dashed; background: transparent; }
+.t-pack-add .t-pack-title { color: var(--accent-hi); }
+.t-go { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.t-go .btn { flex: 1; }
+.t-gear { flex: 0 0 auto; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.t-gear svg { width: 24px; height: 24px; }
+.t-sheet .t-opts:first-of-type { margin-top: 16px; }
+
+/* My sets */
+.t-set-meta { display: flex; gap: 8px; margin: 4px 0 10px; }
+.t-set-meta .field { margin: 0; }
+.t-set-emoji { flex: 0 0 64px; }
+.t-set-emoji input { text-align: center; font-size: 22px; }
+.t-set-name { flex: 1; min-width: 0; }
+.t-set-vis { margin: 0 0 8px; }
+.t-set-nudge { display: block; margin: 0 0 12px; color: var(--accent-hi); font-weight: 800; font-size: 14px; text-align: center; }
+.t-set-nudge[hidden] { display: none; }
+#set-view .btn, #sets-home .btn { margin-top: 10px; }
+#set-view .t-del { display: block; margin: 12px auto 0; }
+.t-set-vis button[disabled] { opacity: 0.5; }
+#plen-opt { flex-direction: column; gap: 14px; }
