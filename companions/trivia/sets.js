@@ -24,7 +24,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 export const MAX_SETS = 20;
-export const MAX_ITEMS = 200;
+export const TIMES = [10, 20, 30];
+export const COLORS = ["sun", "sky", "berry", "mint", "grape", "coral"];
+const MAX_ITEMS = 200;
 export const DEFAULT_ID = "mine";
 export const DEFAULT_NAME = "My questions";
 const LEGACY = "gn-trivia-custom";
@@ -64,18 +66,21 @@ function cleanItem(raw) {
   const out = { q: q, a: a, cat: CATS.indexOf(cat) !== -1 ? cat : "wild" };
   const w = cleanWrong(raw.wrong != null ? raw.wrong : raw.w, a);
   if (w) out.wrong = w;
+  const t = Number(raw.t);
+  if (TIMES.indexOf(t) !== -1) out.t = t;
   return out;
 }
-function wrongSig(item) {
-  const w = item && item.wrong ? cleanWrong(item.wrong, item.a) : null;
-  return w ? w.join("\u0001") : "";
+function extraSig(i) {
+  return (i && i.wrong ? i.wrong.join("\u0001") : "") + "\u0002" + (i && i.t ? i.t : "");
 }
+/* Same question on both sides: keep one copy, preferring the one with choices or a timer. */
 function mergeItem(keep, other) {
   if (!keep) return other;
   if (!other) return keep;
-  if (wrongSig(keep)) return keep;
-  if (wrongSig(other)) return Object.assign({}, keep, { wrong: other.wrong });
-  return keep;
+  const out = Object.assign({}, keep);
+  if (!out.wrong && other.wrong) out.wrong = other.wrong;
+  if (!out.t && other.t) out.t = other.t;
+  return out;
 }
 function itemList(value) {
   if (Array.isArray(value)) return value;
@@ -91,6 +96,7 @@ function cleanSet(raw, id) {
     id: sid,
     name: cleanText(raw.name, 24) || (sid === DEFAULT_ID ? DEFAULT_NAME : "Untitled"),
     emoji: cleanText(raw.emoji, 8),
+    color: COLORS.indexOf(raw.color) !== -1 ? raw.color : "",
     shared: raw.shared === true,
     at: typeof raw.at === "number" ? raw.at : 0,
     items: items
@@ -224,11 +230,13 @@ function persist(sets, touched) {
   schedulePush();
 }
 
-export function createSet(name, emoji) {
+export function createSet(name, emoji, extra) {
   ensureLegacy();
   const sets = load();
   if (sets.length >= MAX_SETS) return null;
   const s = { id: newId(sets), name: cleanText(name, 24) || "New set", emoji: cleanText(emoji, 8), shared: false, at: Date.now(), items: [] };
+  if (extra && COLORS.indexOf(extra.color) !== -1) s.color = extra.color;
+  if (extra && Array.isArray(extra.items)) s.items = extra.items.map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS);
   sets.push(s);
   persist(sets, s.id);
   return s;
@@ -240,6 +248,7 @@ export function patchSet(id, patch) {
   if (!s) return null;
   if (patch.name != null) s.name = cleanText(patch.name, 24) || s.name;
   if (patch.emoji != null) s.emoji = cleanText(patch.emoji, 8);
+  if (patch.color != null) s.color = COLORS.indexOf(patch.color) !== -1 ? patch.color : "";
   if (patch.shared != null) {
     const want = patch.shared === true && canShare();
     if (s.shared && !want) unpublish(id);
@@ -293,10 +302,12 @@ function toDb(s) {
       const row = { q: i.q, a: i.a, c: i.cat };
       const w = cleanWrong(i.wrong, i.a);
       if (w) row.w = w;
+      if (i.t) row.t = i.t;
       return row;
     })
   };
   if (s.emoji) out.emoji = s.emoji;
+  if (s.color) out.color = s.color;
   return out;
 }
 function unpublish(id) {
@@ -365,7 +376,7 @@ async function runSync() {
       } else {
         pick = newer;
       }
-      const same = pick.name === r.name && pick.emoji === r.emoji && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i) && wrongSig(r.items[n]) === wrongSig(i));
+      const same = pick.name === r.name && pick.emoji === r.emoji && (pick.color || "") === (r.color || "") && pick.shared === r.shared && pick.items.length === r.items.length && pick.items.every((i, n) => itemKey(r.items[n]) === itemKey(i) && extraSig(r.items[n]) === extraSig(i));
       if (!same) up[id] = toDb(pick);
       out.push(pick);
     });

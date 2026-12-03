@@ -272,6 +272,14 @@
               }
             }
           },
+          "kn": {
+            "$uid": {
+              ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.val() === true"
+            }
+          },
+          "lobby": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now"
+          },
           "redo": {
             "$uid": {
               ".validate": "newData.parent().parent().parent().child('hostId').val() === auth.uid && $uid.length <= 128 && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 500"
@@ -1630,6 +1638,9 @@
             "i": {
               ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 11"
             },
+            "c": {
+              ".validate": "newData.isBoolean()"
+            },
             "$other": {
               ".validate": false
             }
@@ -1997,6 +2008,9 @@
             "shared": {
               ".validate": "newData.isBoolean()"
             },
+            "color": {
+              ".validate": "newData.isString() && newData.val().matches(/^(sun|sky|berry|mint|grape|coral)$/)"
+            },
             "at": {
               ".validate": "newData.isNumber()"
             },
@@ -2026,6 +2040,9 @@
                   "$other": {
                     ".validate": false
                   }
+                },
+                "t": {
+                  ".validate": "newData.isNumber() && (newData.val() === 10 || newData.val() === 20 || newData.val() === 30)"
                 },
                 "$other": {
                   ".validate": false
@@ -2117,6 +2134,9 @@
           "shared": {
             ".validate": "newData.isBoolean()"
           },
+          "color": {
+            ".validate": "newData.isString() && newData.val().matches(/^(sun|sky|berry|mint|grape|coral)$/)"
+          },
           "at": {
             ".validate": "newData.isNumber()"
           },
@@ -2146,6 +2166,9 @@
                 "$other": {
                   ".validate": false
                 }
+              },
+              "t": {
+                ".validate": "newData.isNumber() && (newData.val() === 10 || newData.val() === 20 || newData.val() === 30)"
               },
               "$other": {
                 ".validate": false
