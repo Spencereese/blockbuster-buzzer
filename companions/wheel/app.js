@@ -35,6 +35,7 @@ let unwatch = null;
 let offset = 0;
 let mode = "";
 let solveDraft = "";
+let solveFor = "";
 let lastHtml = "";
 let sending = false;
 let sendingA = -1;
@@ -639,6 +640,8 @@ function render() {
   paintQuick(stage);
   setHint(stage === "lobby" ? (room.tvId ? "The TV is showing this room." : "Everyone joins with this code, or scans the TV's QR code.") : "");
   if (S && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
+  const pzKey = S ? (S.r || "") + ":" + ((S.pz && S.pz[(S.r || 1) - 1] != null) ? S.pz[(S.r || 1) - 1] : "") : "";
+  if (pzKey !== solveFor) { solveFor = pzKey; solveDraft = ""; }
   if (S && stage === "play") {
     const buzz = myTurn() && S.ph === "turn" ? S.r + ":" + S.e.id : "";
     if (buzz && buzz !== lastTurnBuzz && navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }

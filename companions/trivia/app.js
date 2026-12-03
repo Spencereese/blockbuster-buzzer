@@ -95,7 +95,11 @@
      bluff:      a Bluff round (Fib Hunt rules) inside a Quiz game
      six:        the Classic Six names and colours are in use
      results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
-import { db, auth, ensureUser, onUser, displayName, iconField, validIcon } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, iconField, validIcon, guestId } from "../../auth.js";
+import {
+  normalizeList,
+  syncCustom
+} from "./custom-sync.js";
 import {
   ref,
   get,
@@ -170,6 +174,17 @@ let clock = 0;
 let fairSeconds = 20;
 let editIndex = -1;
 let autoKey = "";
+/* Last question the typed/fib fields were filled for. Cleared when the
+   question index or text changes, not on mid-question re-renders. */
+let typedFor = "";
+function syncTypedAnswerFields(t, stage) {
+  const key = (!t || stage === "lobby" || stage === "over") ? "" : (typeof t.n === "number" ? t.n : "") + ":" + (t.q || "");
+  if (key === typedFor) return;
+  typedFor = key;
+  ["h-type-input", "p-type-input", "h-fib-input", "p-fib-input"].forEach((id) => {
+    if (els[id]) els[id].value = "";
+  });
+}
 let expiredKey = "";
 let lastBuzzKey = "";
 const prefs = readJson(PREFS_KEY, {}) || {};
@@ -318,12 +333,76 @@ function sixItem(row) {
 }
 function sixRows() { return (Array.isArray(window.TRIVIA_SIX) ? window.TRIVIA_SIX : []).filter((row) => Array.isArray(row) && CAT_IDS.indexOf(row[2]) !== -1); }
 function readCustom() {
-  const list = readJson(CUSTOM_KEY, []);
-  if (!Array.isArray(list)) return [];
-  return list.filter((item) => item && typeof item.q === "string" && item.q && typeof item.a === "string" && item.a)
-    .map((item) => ({ q: cleanText(item.q, 300), a: cleanText(item.a, 200), cat: CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild" }));
+  return normalizeList(readJson(CUSTOM_KEY, [])).map((item) => {
+    const row = { q: item.q, a: item.a, cat: CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild" };
+    if (item.id) row.id = item.id;
+    return row;
+  });
 }
-function writeCustom(list) { writeJson(CUSTOM_KEY, list.slice(0, 200)); }
+function writeCustom(list) {
+  writeJson(CUSTOM_KEY, normalizeList(list));
+  pushCustomBackup();
+}
+
+function readCustomStorage() {
+  const list = readJson(CUSTOM_KEY, []);
+  return Array.isArray(list) ? list : [];
+}
+
+function paintCustomSaved(on) {
+  const done = els && els["custom-done"];
+  if (!done) return;
+  let tick = document.getElementById("custom-saved");
+  if (!tick) {
+    tick = document.createElement("span");
+    tick.id = "custom-saved";
+    tick.className = "fine t-custom-saved";
+    tick.setAttribute("aria-live", "polite");
+    done.insertAdjacentElement("afterend", tick);
+  }
+  tick.hidden = !on;
+  tick.textContent = on ? "Saved" : "";
+}
+
+let customBackupTimer = 0;
+let customBackupChain = Promise.resolve();
+function pushCustomBackup() {
+  clearTimeout(customBackupTimer);
+  customBackupTimer = setTimeout(function () { syncCustomBackup(); }, 200);
+}
+
+function syncCustomBackup() {
+  const run = customBackupChain.then(async function () {
+    const user = auth.currentUser;
+    const gid = guestId();
+    const result = await syncCustom({
+      user: user,
+      guestId: gid,
+      getLocal: readCustomStorage,
+      setLocal: function (list) { writeJson(CUSTOM_KEY, list); },
+      getCloud: async function (path) {
+        const snap = await get(ref(db, path));
+        return snap.exists() ? snap.val() : null;
+      },
+      setCloud: async function (path, payload, who) {
+        if (path.indexOf("guests/") === 0) {
+          const root = path.replace(/\/triviaCustom$/, "");
+          await update(ref(db, root), { owner: who && who.uid, triviaCustom: payload });
+        } else {
+          await set(ref(db, path), payload);
+        }
+      }
+    });
+    if (result && result.uploaded) paintCustomSaved(true);
+    if (result && result.localChanged) {
+      try { renderCustom(); } catch (e) {}
+      try { renderSetupControls(); } catch (e) {}
+    }
+    return result;
+  }).catch(function () {});
+  customBackupChain = run.then(function () {}, function () {});
+  return run;
+}
 function allPacks() {
   const builtIn = builtInPacks();
   const mixItems = [];
@@ -4063,6 +4142,8 @@ function noteAch() {
 }
 
 function render() {
+  const tNow = trivia();
+  syncTypedAnswerFields(tNow, tNow.stage || "lobby");
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
@@ -5494,7 +5575,7 @@ function boot() {
   setInterval(beat, BEAT_MS);
   setInterval(paintGone, 2000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
-  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; });
+  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; syncCustomBackup(); });
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;
     if (!offsetKnown) {
@@ -5507,6 +5588,7 @@ function boot() {
   if (query.name) els["join-name"].value = query.name;
   ensureUser().then(async (user) => {
     uid = user.uid;
+    await syncCustomBackup();
     await offsetReady;
     await settleAuth();
     syncUid();
