@@ -31,7 +31,7 @@
   function $(id) { return document.getElementById(id); }
   var els = {};
   ["tv-room", "tv-full", "tv-sound", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
-    "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-dexline",
+    "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-dexline", "tv-logo", "tv-press", "tv-title-menu", "tv-opts-back",
     "tv-game", "tv-meta", "tv-clock", "tv-view", "tv-side-kicker", "tv-scores", "tv-join-small",
     "tv-new", "tv-start", "tv-start-note", "tv-cont", "tv-cont-sum", "tv-opts", "tv-opts-panel", "tv-flash", "tv-album", "tv-album-full"
   ].forEach(function (id) { els[id] = $(id); });
@@ -172,6 +172,7 @@
     if (st === "intro" || st === "clash") return "boss";
     if (st === "victory" || st === "hallwin") return "victory";
     if (st === "defeat") return "defeat";
+    if (st === "lobby" || !st) return "title";
     return "lobby";
   }
   function playSfx(name, key) {
@@ -1427,6 +1428,7 @@
       paintCont(players);
       albumSync();
       paintAlbum();
+      setupTitle(players);
       return;
     }
     if (els["tv-album-full"] && !els["tv-album-full"].hidden) openAlbum(false);
@@ -1520,6 +1522,73 @@
     try { moments(stage); } catch (e) {}
   }
 
+
+  var titleReady = false;
+  var lastMenuAt = 0;
+  var lastMenuI = -1;
+  function menuItems() {
+    var out = [];
+    var ids = ["tv-start", "tv-cont", "tv-opts"];
+    for (var i = 0; i < ids.length; i++) {
+      var el = els[ids[i]];
+      if (el && !el.hidden && !el.disabled && (el.offsetWidth || el.offsetHeight)) out.push(el);
+    }
+    return out;
+  }
+  function setupTitle(players) {
+    var box = els["tv-lobby"];
+    if (window.HallsTitle && box) {
+      HallsTitle.start(box);
+      if (els["tv-logo"] && !els["tv-logo"].getAttribute("data-logo")) {
+        els["tv-logo"].innerHTML = HallsTitle.logoHtml();
+        els["tv-logo"].setAttribute("data-logo", "1");
+      }
+    }
+    var ready = !!(players && players.length);
+    if (els["tv-press"]) els["tv-press"].hidden = ready;
+    if (els["tv-title-menu"]) els["tv-title-menu"].hidden = !ready;
+    try { if (window.HallsAudio && HallsAudio.setTrack) HallsAudio.setTrack("title"); } catch (e) {}
+    var h = halls();
+    if (h.menu && typeof h.menu.i === "number" && h.menu.at && h.menu.at > lastMenuAt) {
+      lastMenuAt = h.menu.at;
+      focusMenu(h.menu.i, true);
+    } else if (ready && document.activeElement && document.activeElement.id !== "tv-start" && lastMenuI < 0) {
+      var first = els["tv-start"];
+      if (first && !first.disabled) try { first.focus(); } catch (e2) {}
+    }
+    paintMenuCursor();
+  }
+  function paintMenuCursor() {
+    var items = document.querySelectorAll(".tv-title-menu .tv-title-item");
+    var active = document.activeElement;
+    for (var i = 0; i < items.length; i++) {
+      var on = items[i] === active && !items[i].hidden;
+      if (on) items[i].className = items[i].className.replace(/\s*is-on\b/g, "") + " is-on";
+      else items[i].className = items[i].className.replace(/\s*is-on\b/g, "");
+    }
+  }
+  function focusMenu(i, quiet) {
+    var items = menuItems();
+    if (!items.length) return;
+    if (i < 0) i = items.length - 1;
+    if (i >= items.length) i = 0;
+    lastMenuI = i;
+    try { items[i].focus(); } catch (e) {}
+    paintMenuCursor();
+    if (!quiet) playSfx("menu", "m" + i + ":" + Date.now());
+  }
+  function writeMenu(i) {
+    if (!roomRef) return;
+    lastMenuI = i;
+    lastMenuAt = serverNow();
+    roomRef.child("halls/menu").set({ i: i, at: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
+  }
+  function menuIndexOf(el) {
+    var items = menuItems();
+    for (var i = 0; i < items.length; i++) if (items[i] === el) return i;
+    return -1;
+  }
+
   function paintStart(players, btn, note) {
     var h = halls();
     var hostIn = !!(room && room.hostId && room.players && room.players[room.hostId]);
@@ -1584,11 +1653,19 @@
     });
     render();
   }
-  function toggleOpts() {
-    optsOpen = !optsOpen;
+  function toggleOpts(force) {
+    if (force === true || force === false) optsOpen = force;
+    else optsOpen = !optsOpen;
     var panel = els["tv-opts-panel"];
-    if (panel) panel.className = optsOpen ? "tv-cfg" : "tv-cfg is-shut";
+    if (panel) panel.className = optsOpen ? "tv-title-panel" : "tv-title-panel is-shut";
     if (els["tv-opts"]) els["tv-opts"].setAttribute("aria-expanded", optsOpen ? "true" : "false");
+    if (optsOpen) {
+      var first = panel && panel.querySelector(".tv-focus");
+      if (first) try { first.focus(); } catch (e) {}
+    } else if (els["tv-opts"]) {
+      try { els["tv-opts"].focus(); } catch (e2) {}
+    }
+    playSfx("ok", "opts");
   }
 
   /* Inline SVG, not canvas: the canvas QR came out blank on Android TV
@@ -1827,11 +1904,26 @@
   }
 
   function focusables() {
-    var list = document.querySelectorAll(".tv-focus");
+    var lobbyOn = els["tv-lobby"] && !els["tv-lobby"].hidden;
+    var scope = document;
+    if (lobbyOn && optsOpen && els["tv-opts-panel"]) scope = els["tv-opts-panel"];
+    else if (lobbyOn && els["tv-title-menu"] && !els["tv-title-menu"].hidden) scope = els["tv-title-menu"];
+    var list = scope.querySelectorAll(".tv-focus");
     var out = [];
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
       if ((el.offsetWidth || el.offsetHeight) && !el.disabled) out.push(el);
+    }
+    if (lobbyOn && !optsOpen && scope === els["tv-title-menu"]) {
+      var extra = document.getElementById("tv-album-open");
+      if (extra && (extra.offsetWidth || extra.offsetHeight) && !extra.disabled) out.push(extra);
+    }
+    if (!out.length) {
+      list = document.querySelectorAll(".tv-focus");
+      for (i = 0; i < list.length; i++) {
+        el = list[i];
+        if ((el.offsetWidth || el.offsetHeight) && !el.disabled) out.push(el);
+      }
     }
     return out;
   }
@@ -1859,6 +1951,13 @@
     var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
     list[next].focus();
     event.preventDefault();
+    var lobbyOn = els["tv-lobby"] && !els["tv-lobby"].hidden;
+    if (lobbyOn) {
+      playSfx("menu", "mv" + next);
+      var idx = menuIndexOf(list[next]);
+      if (idx >= 0) writeMenu(idx);
+      paintMenuCursor();
+    }
   });
 
   els["tv-code"].addEventListener("input", function () {
@@ -1881,7 +1980,16 @@
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
   els["tv-start"].addEventListener("click", function () { kickMedia(); askStart(); });
   if (els["tv-cont"]) els["tv-cont"].addEventListener("click", function () { kickMedia(); askCont(); });
-  if (els["tv-opts"]) els["tv-opts"].addEventListener("click", function () { kickMedia(); toggleOpts(); });
+  if (els["tv-opts"]) els["tv-opts"].addEventListener("click", function () { kickMedia(); toggleOpts(true); });
+  if (els["tv-opts-back"]) els["tv-opts-back"].addEventListener("click", function () { kickMedia(); toggleOpts(false); });
+  if (els["tv-title-menu"]) {
+    els["tv-title-menu"].addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (t && t.id === "tv-start") playSfx("ok", "start");
+      if (t && t.id === "tv-cont") playSfx("ok", "cont");
+    });
+    els["tv-title-menu"].addEventListener("focusin", function () { paintMenuCursor(); });
+  }
   els["tv-sound"].addEventListener("click", toggleSound);
   /* gn-wake and music both need a user gesture on TVs that block autoplay.
      The TV often never gets a click if the game is started from a phone, so

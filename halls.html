@@ -40,22 +40,32 @@
     <p class="tv-lede" id="tv-msg-text">Connecting…</p>
   </section>
 
-  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
-    <div class="tv-lobby-copy">
+  <section class="tv-panel tv-lobby tv-title" id="tv-lobby" hidden>
+    <div class="tv-title-main">
+      <div id="tv-logo"></div>
+      <p class="tv-press" id="tv-press" hidden>Press Start</p>
+      <nav class="tv-title-menu" id="tv-title-menu">
+        <button type="button" class="tv-title-item tv-focus" id="tv-start" disabled>Start</button>
+        <button type="button" class="tv-title-item tv-focus" id="tv-cont" hidden>Continue</button>
+        <p class="tv-cont-sum" id="tv-cont-sum" hidden></p>
+        <button type="button" class="tv-title-item tv-focus" id="tv-opts" aria-expanded="false" aria-controls="tv-opts-panel">Options</button>
+        <p class="tv-start-note" id="tv-start-note"></p>
+      </nav>
+    </div>
+    <aside class="tv-join-card">
       <p class="tv-kicker">Room code</p>
       <p class="tv-code" id="tv-code-big"></p>
-      <p class="tv-steps" id="tv-steps">Scan to join</p>
-      <p class="tv-link" id="tv-link"></p>
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap" id="tv-steps">Scan to join</p>
+      <p class="tv-link" id="tv-link" hidden></p>
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
       <ul class="tv-chips" id="tv-chips"></ul>
-      <div class="tv-start-row">
-        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
-        <button type="button" class="tv-btn tv-focus tv-cont" id="tv-cont" hidden>Continue</button>
-        <p class="tv-cont-sum" id="tv-cont-sum" hidden></p>
-        <button type="button" class="tv-opts-btn tv-focus" id="tv-opts" aria-expanded="false" aria-controls="tv-opts-panel">Options</button>
-        <p class="tv-start-note" id="tv-start-note"></p>
-      </div>
-      <div class="tv-cfg is-shut" id="tv-opts-panel">
+      <div class="tv-dexline" id="tv-dexline"></div>
+      <div class="tv-album" id="tv-album"></div>
+    </aside>
+    <div class="tv-title-panel is-shut" id="tv-opts-panel" role="dialog" aria-label="Options">
+      <p class="tv-title-panel-k">Options</p>
+      <div class="tv-cfg">
         <div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>
           <button type="button" class="tv-seg tv-focus" data-cfg="d:cozy">Cozy</button><button type="button" class="tv-seg tv-focus" data-cfg="d:standard">Standard</button><button type="button" class="tv-seg tv-focus" data-cfg="d:wild">Wild</button>
         </div>
@@ -66,12 +76,7 @@
           <button type="button" class="tv-seg tv-focus" data-cfg="m:free">Fresh</button><button type="button" class="tv-seg tv-focus" data-cfg="m:daily">Daily</button><button type="button" class="tv-seg tv-focus" data-cfg="m:first">First · 6m</button>
         </div>
       </div>
-      <div class="tv-dexline" id="tv-dexline"></div>
-    </div>
-    <div class="tv-qr-box">
-      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
-      <p class="tv-qr-cap">Scan to join</p>
-      <div class="tv-album" id="tv-album"></div>
+      <button type="button" class="tv-title-item tv-focus" id="tv-opts-back">Back</button>
     </div>
     <div class="tv-album-full" id="tv-album-full" hidden></div>
   </section>
@@ -104,6 +109,7 @@
 <script src="companions/halls/qrcode.min.js"></script>
 <script src="companions/halls/bestiary.js"></script>
 <script src="companions/halls/art.js"></script>
+<script src="companions/halls/title.js"></script>
 <script src="companions/halls/engine.js"></script>
 <script src="companions/halls/juice.js"></script>
 <script src="companions/halls/tv.js"></script>

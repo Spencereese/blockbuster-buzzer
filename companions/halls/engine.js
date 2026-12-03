@@ -2026,12 +2026,14 @@
         next = nextRound(S, ctx);
       }
     } else if (st === "map") {
-      var fl = S.map.fl[S.map.f];
-      var t = tally(S, ctx, fl.o.length);
-      if (t.all || timeUp) {
-        fl.p = winner(S, t.counts, 81);
-        fl.v = t.counts;
-        next = enterNode(S, ctx, fl.o[fl.p]);
+      var fl = S.map && S.map.fl ? S.map.fl[S.map.f] : null;
+      if (fl && fl.o && fl.o.length) {
+        var t = tally(S, ctx, fl.o.length);
+        if (t.all || timeUp) {
+          fl.p = winner(S, t.counts, 81);
+          fl.v = t.counts;
+          next = enterNode(S, ctx, fl.o[fl.p]);
+        }
       }
     } else if (st === "node") {
       if (timeUp) next = finishNode(S, ctx);

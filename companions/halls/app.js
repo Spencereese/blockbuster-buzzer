@@ -110,6 +110,7 @@ let buzzKey = "";
 let rxAt = 0;
 let moreOpen = "";
 let swapOpen = false;
+let menuI = 0;
 let saveFlash = "";
 let saveAnnounced = "";
 let cloudTried = false;
@@ -619,6 +620,21 @@ function cfgPanel(isHost, d, l, m, dm) {
     `<button type="button" class="seg-btn${m === "first" ? " is-on" : ""}" data-do="cfgm:first"${isHost ? "" : " disabled"}>First ~6m</button></div>` +
     (m === "first" ? `<p class="fine">Short first game</p>` : m === "daily" && dm ? `<p class="fine">Today: ${esc(dm.name)}</p>` : "") + `</div>`;
 }
+function menuBeep(kind) {
+  try { if (window.HallsAudio && HallsAudio.sfx) HallsAudio.sfx(kind === "ok" ? "ok" : "menu"); } catch (e) {}
+  if (kind === "ok") beep(784, 70); else beep(523, 45);
+}
+function writeMenu(i) {
+  if (role !== "host" || !code) return;
+  menuI = i;
+  set(ref(db, roomPath("halls/menu")), { i, at: serverTimestamp() }).catch(() => {});
+}
+function lobbyItems(save) {
+  const items = ["start"];
+  if (save) items.push("continue");
+  items.push("opts");
+  return items;
+}
 function lobbyView() {
   const isHost = role === "host";
   const h = halls();
@@ -629,21 +645,37 @@ function lobbyView() {
   const players = playerRows();
   const dm = E.dailyMod && W.mod ? W.mod(E.dailyMod(serverNow())) : null;
   const save = isHost ? readSave() : null;
-  let html = `<h2 class="section-label">Players</h2><ul class="score-list people">` +
-    (players.map((row) => `<li>${row.emo}${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
+  const items = lobbyItems(save);
+  if (menuI >= items.length) menuI = 0;
+  if (h.menu && typeof h.menu.i === "number" && h.menu.i >= 0 && h.menu.i < items.length) menuI = h.menu.i;
+  const T = window.HallsTitle;
+  const logo = T ? T.logoHtml() : `<h1 class="wh-logo-wild">WILD HALLS</h1>`;
+  const scene = T ? T.sceneHtml() : "";
+  const people = `<ul class="wh-title-people">` + (players.map((row) => `<li>${row.emo}${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
+  let html = `<div class="wh-title${moreOpen === "opts" ? " is-opts" : ""}" id="wh-title">` + scene + logo;
   if (isHost) {
-    html += `<div class="wh-start">`;
-    html += `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="start" id="start">Start</button>`;
+    const on = (id) => items[menuI] === id ? " is-on" : "";
+    html += `<nav class="wh-title-menu" id="title-menu">`;
+    html += `<button type="button" class="wh-title-item btn-hero${on("start")}" data-do="start" id="start">Start</button>`;
     if (save) {
-      html += `<button type="button" class="btn btn-ghost wh-cont" data-do="continue" id="continue">Continue</button>`;
+      html += `<button type="button" class="wh-title-item${on("continue")}" data-do="continue" id="continue">Continue</button>`;
       html += `<p class="wh-cont-sum">${esc(saveLine(save.sum))}</p>`;
     }
-    html += fold("opts", "Options", cfgPanel(true, d, l, m, dm));
-    html += `</div>`;
+    html += `<button type="button" class="wh-title-item${on("opts")}" data-do="fold:opts" id="opts">Options</button>`;
+    html += `</nav>`;
+    if (m === "daily" && dm) html += `<p class="wh-title-note">Today: ${esc(dm.name)}</p>`;
+    html += `<div class="wh-opts-panel${moreOpen === "opts" ? "" : " is-shut"}" id="opts-panel">`;
+    html += `<p class="wh-opts-k">Options</p>` + cfgPanel(true, d, l, m, dm);
+    html += `<button type="button" class="wh-title-item" data-do="opts-back" id="opts-back">Back</button></div>`;
   } else {
-    html += `<p class="wh-wait">Waiting for host</p>`;
+    html += `<p class="wh-wait-title">Waiting for host</p>`;
+    html += people;
     html += `<button type="button" class="btn btn-ghost t-claim" data-do="claim" id="claim-host">I'm hosting</button>`;
   }
+  html += `</div>`;
+  if (isHost) html += people;
+  const feat = featuredHtml();
+  if (feat) html += feat;
   const extras = [];
   const pt = readPartner();
   if (pt) {
@@ -651,8 +683,6 @@ function lobbyView() {
     extras.push(`<div class="partner-card">${artHtml(pt.id, { still: true, shimmer: !!pt.sh })}<span><b>${ico("star")}${esc(pt.n || pi.name)}</b></span>` +
       `<button type="button" class="chip" data-do="ptclear" aria-label="Leave home">✕</button></div>`);
   }
-  const feat = featuredHtml();
-  if (feat) extras.push(feat);
   extras.push(recordHtml() + bigToggle());
   html += fold("more", "More", extras.join(""));
   return html;
@@ -1450,6 +1480,7 @@ function render() {
     else if (stage === "victory" || stage === "defeat") html = overView();
     if (RX_STAGES.indexOf(stage) !== -1 && me()) html += rxBar();
     els.view.innerHTML = html;
+    document.body.classList.toggle("is-halls-lobby", stage === "lobby");
     if (stage === "catch" && myWild() && !sent["toss:" + S.a] && !myInput()) {
       cleanup = startMini();
       beep(523, 90); setTimeout(() => beep(784, 120), 100);
@@ -1626,6 +1657,7 @@ function turnInfo(stage) {
 }
 function paintTurn(stage) {
   if (!els.turn) return;
+  if (stage === "lobby") { els.turn.hidden = true; els.turn.textContent = ""; return; }
   const info = turnInfo(stage);
   if (!info || !info.text) { els.turn.hidden = true; els.turn.textContent = ""; return; }
   els.turn.hidden = false;
@@ -1915,6 +1947,12 @@ function onView(event) {
       const btn = el.querySelector(".wh-fold-btn");
       if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
     });
+    const panel = $("opts-panel");
+    if (panel && parts[1] === "opts") {
+      panel.classList.toggle("is-shut", moreOpen !== "opts");
+      menuBeep("ok");
+      if (moreOpen === "opts") writeMenu(lobbyItems(readSave()).indexOf("opts"));
+    }
     return;
   }
   if (what === "swapui") {
@@ -1930,8 +1968,9 @@ function onView(event) {
     if (sh) sh.hidden = !swapOpen;
     return;
   }
-  if (what === "start") { if (role === "host") startRun(); return; }
-  if (what === "continue") { if (role === "host") continueRun(); return; }
+  if (what === "opts-back") { moreOpen = ""; menuBeep("ok"); viewKey = ""; render(); return; }
+  if (what === "start") { if (role === "host") { menuBeep("ok"); startRun(); } return; }
+  if (what === "continue") { if (role === "host") { menuBeep("ok"); continueRun(); } return; }
   if (what === "save") { manualSave(); return; }
   if (what === "again") { if (role === "host") startRun(); return; }
   if (what === "full") {
@@ -2195,10 +2234,13 @@ function watchRoom() {
       set(ref(db, roomPath("players/" + uid)), { name: myName, joined: serverTimestamp(), ...iconField() }).catch(() => {});
     }
     showRole();
-    render();
-    sendPartner();
-    lifeSync();
+    try { parseState(); } catch (e) {}
     if (role === "host") hostLoop();
+    try {
+      render();
+      sendPartner();
+      lifeSync();
+    } catch (e) {}
   }, () => setError("Lost the room connection. Check your connection."));
 }
 function dropRoom(message) {
@@ -2214,6 +2256,27 @@ function bind() {
     if (els["join-code"].value !== next) els["join-code"].value = next;
   });
   els.view.addEventListener("click", onView);
+  document.addEventListener("keydown", (event) => {
+    if (role !== "host" || currentStage() !== "lobby") return;
+    if (moreOpen === "opts") {
+      if (event.key === "Escape" || event.keyCode === 27) { moreOpen = ""; viewKey = ""; render(); }
+      return;
+    }
+    const save = readSave();
+    const items = lobbyItems(save);
+    const key = event.key || "";
+    const kc = event.keyCode;
+    if (key === "ArrowDown" || kc === 40) { menuI = (menuI + 1) % items.length; writeMenu(menuI); menuBeep("menu"); viewKey = ""; render(); event.preventDefault(); }
+    else if (key === "ArrowUp" || kc === 38) { menuI = (menuI - 1 + items.length) % items.length; writeMenu(menuI); menuBeep("menu"); viewKey = ""; render(); event.preventDefault(); }
+    else if (key === "Enter" || kc === 13) {
+      const id = items[menuI];
+      if (id === "start") startRun();
+      else if (id === "continue") continueRun();
+      else if (id === "opts") { moreOpen = "opts"; viewKey = ""; render(); }
+      menuBeep("ok");
+      event.preventDefault();
+    }
+  });
   els.view.addEventListener("submit", (ev) => {
     const f = ev.target.closest && ev.target.closest("[data-form]");
     if (!f) return;
@@ -2257,8 +2320,8 @@ function bind() {
   setInterval(() => {
     if (!room || !code) return;
     const stage = currentStage();
-    paintLive(stage);
     if (role === "host") hostLoop(); else maybeTakeOver();
+    try { paintLive(stage); } catch (e) {}
   }, 250);
 }
 
