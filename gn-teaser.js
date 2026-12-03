@@ -1,234 +1,354 @@
-/* Game menu kit: icons, a looping animated teaser for each game, and the
+/* Game menu kit: UI icons, a looping animated teaser for each game, and the
    three-picture "how to play" strip. Shared by the phone home (hub.js), the
-   phone game menu (menu.html) and the TV picker (tv-picker.js), so ES5 only
-   (Chromium 65), no grid or clamp. The animations are in gn-teaser.css and
-   only move transform and opacity.
+   phone game menu (menu.js) and the TV picker (tv-picker.js), so ES5 only
+   (Chromium 65), no grid or clamp.
 
-   GnTeaser.html(id)    the animated scene as markup (a .gt box that fills its parent)
-   GnTeaser.icon(name)  a 24x24 inline svg (currentColor)
-   GnTeaser.steps(id)   [{ icon, label }, x3] for the how-to-play strip
-   GnTeaser.meta(id)    { href, players, mins } the menu shows as chips
-   Scenes are drawn on a 100 x 50 unit stage; every size below is in those units. */
+   The art follows the TV picker art (picker-art/, source tools/picker-art/art.html):
+   the same 1600 x 900 scenes with the same gradients, rays, glows, cards and
+   gold, drawn as SVG, split into layers so only transform and opacity move
+   (gn-teaser.css). Lettering is outlines from gn-glyphs.js, so no fonts load.
+
+   GnTeaser.html(id, ctx)  the scene as markup (a .gt box that fills its parent).
+                           ctx: "tv" (whole scene, default), "card" (wide strip),
+                           "stage" (phone menu header)
+   GnTeaser.icon(name)     a 24x24 UI icon (currentColor)
+   GnTeaser.steps(id)      [{ pic, label }, x3]: pic is a 96x96 drawn sticker
+   GnTeaser.meta(id)       { href, accent, ink, base }
+   GnTeaser.watch(box)     pause scenes that are off screen */
 (function (root) {
   "use strict";
 
-  /* ---------- icons (24x24, filled or stroked with currentColor) ---------- */
-  var S = ' fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"';
+  /* ---------- UI icons (24x24, currentColor): chunky and round ---------- */
+  var S = ' fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
   var ICONS = {
-    play: '<path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/>',
-    people: '<circle cx="9" cy="8" r="3.3"/><path d="M2.5 19.5c0-3.7 2.9-6.2 6.5-6.2s6.5 2.5 6.5 6.2z"/><circle cx="17.2" cy="9" r="2.6"/><path d="M16.6 13.3c3 .1 5 2.1 5 5.4h-4.1c0-2-.4-3.9-.9-5.4z"/>',
-    clock: '<circle cx="12" cy="12" r="8.6"' + S + '/><path d="M12 7v5.2l3.2 2"' + S + '/>',
-    help: '<circle cx="12" cy="12" r="9.2"' + S + '/><path d="M9.2 9.5a2.9 2.9 0 1 1 4.4 2.5c-1 .6-1.6 1.2-1.6 2.3"' + S + '/><circle cx="12" cy="17.4" r="1.4"/>',
-    back: '<path d="M14.5 5.5 8 12l6.5 6.5"' + S.replace("2.3", "2.8") + '/>',
-    heart: '<path d="M12 20.6s-8.2-4.8-8.2-10.8A4.5 4.5 0 0 1 12 7.2a4.5 4.5 0 0 1 8.2 2.6c0 6-8.2 10.8-8.2 10.8z"/>',
-    heartline: '<path d="M12 20.6s-8.2-4.8-8.2-10.8A4.5 4.5 0 0 1 12 7.2a4.5 4.5 0 0 1 8.2 2.6c0 6-8.2 10.8-8.2 10.8z"' + S + '/>',
-    sound: '<path d="M4 9.5h3.6L12.5 5v14l-4.9-4.5H4z"/><path d="M15.6 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"' + S + '/>',
-    mute: '<path d="M4 9.5h3.6L12.5 5v14l-4.9-4.5H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"' + S + '/>',
-    tv: '<rect x="3" y="4.5" width="18" height="12.5" rx="2"' + S + '/><path d="M8 20h8"' + S + '/>',
-    spin: '<path d="M20 12a8 8 0 1 1-2.5-5.8"' + S + '/><path d="M20.4 3.6v5.1h-5.1"' + S + '/>',
-    letter: '<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3.6"' + S + '/><path d="M8.4 16.6 12 7.6l3.6 9M9.7 13.7h4.6"' + S + '/>',
-    bulb: '<path d="M12 3.2a6 6 0 0 0-3.4 10.9c.6.5.9 1.1.9 1.8v.7h5v-.7c0-.7.3-1.3.9-1.8A6 6 0 0 0 12 3.2z"/><path d="M9.6 19h4.8M10.5 21.2h3"' + S + '/>',
-    hash: '<path d="M9.5 4 7.7 20M16.3 4 14.5 20M4.5 9h15.5M4 15h15.5"' + S + '/>',
-    target: '<circle cx="12" cy="12" r="8.8"' + S + '/><circle cx="12" cy="12" r="4.6"' + S + '/><circle cx="12" cy="12" r="1.4"/>',
-    stop: '<circle cx="12" cy="12" r="8.8"' + S + '/><path d="M5.8 18.2 18.2 5.8"' + S + '/>',
-    cards: '<rect x="3.6" y="6.4" width="10.4" height="13.6" rx="2"' + S + ' transform="rotate(-12 8.8 13.2)"/><rect x="10" y="4" width="10.4" height="13.6" rx="2" transform="rotate(10 15.2 10.8)"/>',
-    bull: '<path transform="translate(12 12.6) scale(1.65)" d="M-6 -2 -10 -8 -4 -5Q0 -6 4 -5L10 -8 6 -2Q6 6 0 7Q-6 6 -6 -2Z"/>',
-    buzzer: '<path d="M3.6 18h16.8v2.6H3.6z"/><path d="M6 18a6 6 0 0 1 12 0z"/><path d="M12 5.2V3M5.6 7.6 4 6M18.4 7.6 20 6"' + S + '/>',
-    trophy: '<path d="M7 4h10v5.2a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.6a3.6 3.6 0 0 0 3.3 3.6M17 5.5h3v1.6a3.6 3.6 0 0 1-3.3 3.6"' + S + '/><path d="M10.8 14.2h2.4v3h-2.4zM8 20.4c0-1.3 1-2.2 2.3-2.2h3.4c1.3 0 2.3.9 2.3 2.2z"/>',
-    film: '<rect x="3.4" y="9.6" width="17.2" height="11" rx="1.8"' + S + '/><path d="M3.4 9.6 4.9 4.6l15.2 1.8-.6 3.2M8 5.1l2 4.5M13 5.7l2 3.9"' + S + '/>',
-    speech: '<path d="M4.4 4.6h15.2a1.7 1.7 0 0 1 1.7 1.7v8.6a1.7 1.7 0 0 1-1.7 1.7h-7.7L7 21v-4.4H4.4a1.7 1.7 0 0 1-1.7-1.7V6.3a1.7 1.7 0 0 1 1.7-1.7z"/>',
-    door: '<path d="M5 21V10.2a7 7 0 0 1 14 0V21z"' + S + '/><circle cx="15.2" cy="14.4" r="1.2"/>',
-    d20: '<path d="M12 2.6 20.4 7.5v9L12 21.4 3.6 16.5v-9z"' + S + '/><path d="M12 7.4l4.2 7.4H7.8zM12 2.6v4.8M3.6 7.5l4.2 7.3M20.4 7.5l-4.2 7.3M7.8 14.8 12 21.4l4.2-6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
-    sword: '<path d="M20.6 3.4v5.1L10.4 18.7l-5.1-5.1z"/><path d="M4.6 15.4l4 4M3 21l3.4-3.4"' + S + '/>',
-    shield: '<path d="M12 3 20 6v5.8c0 4.6-3.3 7.9-8 9.6-4.7-1.7-8-5-8-9.6V6z"/>',
-    ghost: '<path d="M12 3.4c-4.4 0-7 3.5-7 7.7V20.4l2.3-1.8 2.4 1.8 2.3-1.8 2.3 1.8 2.4-1.8 2.3 1.8V11.1c0-4.2-2.6-7.7-7-7.7z"/><circle cx="9.3" cy="10.8" r="1.5" fill="#000" fill-opacity=".6"/><circle cx="14.7" cy="10.8" r="1.5" fill="#000" fill-opacity=".6"/>',
-    fork: '<path d="M12 21v-7.5M12 13.5c0-4.4-6-3.8-6-8M12 13.5c0-4.4 6-3.8 6-8"' + S + '/><path d="M3.6 7l2.4-3.6L8.4 7M15.6 7 18 3.4 20.4 7"' + S.replace("2.3", "2") + '/>'
+    play: '<path d="M7.6 4.6v14.8a1.2 1.2 0 0 0 1.8 1l11.3-7.4a1.2 1.2 0 0 0 0-2L9.4 3.6a1.2 1.2 0 0 0-1.8 1z"/>',
+    people: '<circle cx="9" cy="8" r="3.6"/><path d="M2.4 20c0-4 3-6.6 6.6-6.6s6.6 2.6 6.6 6.6z"/><circle cx="17.4" cy="9" r="2.8"/><path d="M16.8 13.6c3.2.1 5.2 2.2 5.2 5.6h-4.2c0-2.2-.4-4-1-5.6z"/>',
+    clock: '<circle cx="12" cy="12" r="8.8"' + S + '/><path d="M12 6.8v5.4l3.4 2.2"' + S + '/>',
+    help: '<circle cx="12" cy="12" r="10"/><path d="M9 9.6a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.2-1.6 2.3" fill="none" stroke="#000" stroke-opacity=".78" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.6" fill="#000" fill-opacity=".78"/>',
+    back: '<path d="M14.6 5 7.6 12l7 7"' + S.replace('3"', '3.4"') + '/>',
+    heart: '<path d="M12 21s-8.6-5-8.6-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.6 2.7C20.6 16 12 21 12 21z"/>',
+    heartline: '<path d="M12 21s-8.6-5-8.6-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.6 2.7C20.6 16 12 21 12 21z"' + S + '/>',
+    sound: '<path d="M3.5 9.4h3.8L12.6 4.6v14.8l-5.3-4.8H3.5z"/><path d="M16 8.8a4.6 4.6 0 0 1 0 6.4M18.6 6a8.4 8.4 0 0 1 0 12"' + S + '/>',
+    mute: '<path d="M3.5 9.4h3.8L12.6 4.6v14.8l-5.3-4.8H3.5z"/><path d="M16 9.4l5 5.2M21 9.4l-5 5.2"' + S + '/>'
   };
   function icon(name, cls) {
     return '<svg class="gi gi-' + name + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' + (ICONS[name] || "") + "</svg>";
+  }
+
+  /* ---------- lettering from outlines ---------- */
+  var GL = root.GnGlyphs || {};
+  /* Text as paths. font: titan, russo, bungee, archivo, anton. o: x, y (baseline),
+     a ("m" middle, "e" end), stroke, sw, rot. Returns an svg <g>. */
+  function txt(font, str, size, fill, o) {
+    o = o || {};
+    var f = GL[font] || {}, k = size / 1000, w = 0, d = "", i, g;
+    for (i = 0; i < str.length; i++) {
+      g = f[str.charAt(i)];
+      if (!g) { w += 300; continue; }
+      d += '<path transform="translate(' + w + ' 0)" d="' + g[1] + '"/>';
+      w += g[0];
+    }
+    var x = (o.x || 0) - (o.a === "m" ? w * k / 2 : o.a === "e" ? w * k : 0);
+    var st = o.stroke ? ' stroke="' + o.stroke + '" stroke-width="' + ((o.sw || 4) / k) + '" stroke-linejoin="round" paint-order="stroke"' : "";
+    return '<g transform="' + (o.rot ? "rotate(" + o.rot + " " + (o.x || 0) + " " + (o.y || 0) + ") " : "") + "translate(" + x + " " + (o.y || 0) + ") scale(" + k + ')" fill="' + fill + '"' + st + (o.op ? ' opacity="' + o.op + '"' : "") + ">" + d + "</g>";
+  }
+
+  /* ---------- scene plumbing ---------- */
+  var cur = "";
+  function u(n) { return "gt-" + cur + "-" + n; }
+  function rad(n, stops, a) { var s = "", i; for (i = 0; i < stops.length; i++) s += '<stop offset="' + stops[i][0] + '" stop-color="' + stops[i][1] + '"' + (stops[i][2] != null ? ' stop-opacity="' + stops[i][2] + '"' : "") + "/>"; return '<radialGradient id="' + u(n) + '" ' + (a || "") + ">" + s + "</radialGradient>"; }
+  function lin(n, stops, a) { var s = "", i; for (i = 0; i < stops.length; i++) s += '<stop offset="' + stops[i][0] + '" stop-color="' + stops[i][1] + '"' + (stops[i][2] != null ? ' stop-opacity="' + stops[i][2] + '"' : "") + "/>"; return '<linearGradient id="' + u(n) + '" ' + (a || 'x1="0" y1="0" x2="0" y2="1"') + ">" + s + "</linearGradient>"; }
+  function f(n) { return "url(#" + u(n) + ")"; }
+  /* A layer: x, y, w, h in scene units (1600 x 900); body is drawn in its own w x h box. */
+  function lay(cls, x, y, w, h, body, style, defs) {
+    return '<div class="gt-l ' + cls + '" style="left:' + (x / 16) + "%;top:" + (y / 9) + "%;width:" + (w / 16) + "%;height:" + (h / 9) + "%;" + (style || "") + '"><svg viewBox="0 0 ' + w + " " + h + '" aria-hidden="true" focusable="false">' + (defs ? "<defs>" + defs + "</defs>" : "") + body + "</svg></div>";
+  }
+  function d0(ms) { return "animation-delay:" + ms + "ms;"; }
+  function rays(cx, cy, n, col) {
+    var s = "", i, a0, a1;
+    for (i = 0; i < n; i += 2) {
+      a0 = i / n * Math.PI * 2; a1 = (i + 1) / n * Math.PI * 2;
+      s += '<path d="M' + cx + " " + cy + "L" + (cx + Math.cos(a0) * 2000).toFixed(0) + " " + (cy + Math.sin(a0) * 2000).toFixed(0) + "L" + (cx + Math.cos(a1) * 2000).toFixed(0) + " " + (cy + Math.sin(a1) * 2000).toFixed(0) + 'Z" fill="' + col + '"/>';
+    }
+    return s;
+  }
+  function glow(n, cx, cy, r, col, op) { return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + f(n) + '"/>'; }
+  var VIG = function () { return rad("vig", [[0.6, "#000", 0], [1, "#000", 0.55]], 'cx="50%" cy="45%" r="75%"'); };
+  function vig() { return '<rect width="1600" height="900" fill="' + f("vig") + '"/>'; }
+  function spark(x, y, s, col, ms) {
+    return lay("gt-twinkle", x - s, y - s, s * 2, s * 2, '<path d="M' + s + " 0L" + (s * 1.25) + " " + (s * 0.75) + " " + (s * 2) + " " + s + " " + (s * 1.25) + " " + (s * 1.25) + " " + s + " " + (s * 2) + " " + (s * 0.75) + " " + (s * 1.25) + " 0 " + s + " " + (s * 0.75) + " " + (s * 0.75) + 'Z" fill="' + col + '"/>', d0(ms));
+  }
+
+  var STAGE_BASE = { trivia: "#14062e", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c" };
+
+  /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
+  var SCENES = {
+    trivia: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(1150, 380, 28, "rgba(255,255,255,0.045)") + '<circle cx="1150" cy="380" r="430" fill="' + f("gl") + '"/>' + vig(),
+        "", rad("bg", [[0, "#8d3cf0"], [0.45, "#3d1288"], [1, "#14062e"]], 'cx="72%" cy="40%" r="80%"') + rad("gl", [[0, "#ffc93c", 0.55], [1, "#ffc93c", 0]]) + VIG());
+      out += lay("gt-float", 1380, 80, 260, 260, txt("titan", "?", 190, "#ff5fa2", { x: 130, y: 200, a: "m", rot: 18, op: 0.7 }));
+      out += lay("gt-float gt-f2", 740, 120, 260, 260, txt("titan", "?", 150, "#3ee0ff", { x: 130, y: 200, a: "m", rot: -20, op: 0.7 }));
+      out += lay("gt-float gt-f3", 1320, 660, 220, 220, txt("titan", "?", 130, "#3ee0ff", { x: 110, y: 170, a: "m", rot: 12, op: 0.6 }));
+      out += lay("gt-bob", 930, 110, 440, 560,
+        txt("titan", "?", 560, "#1a0a3a", { x: 232, y: 524, a: "m", rot: 8, op: 0.45 }) + txt("titan", "?", 560, f("qg"), { x: 220, y: 500, a: "m", rot: 8 }), "",
+        lin("qg", [[0, "#fff09a"], [0.5, "#ffc93c"], [1, "#e89a00"]]));
+      out += lay("", 1160, 700, 340, 160, '<ellipse cx="170" cy="100" rx="150" ry="42" fill="#2a0b4d"/><rect x="20" y="62" width="300" height="38" fill="#3a1166"/><ellipse cx="170" cy="62" rx="150" ry="42" fill="#4d1a80"/>');
+      out += lay("gt-ripple", 1210, 640, 240, 90, '<ellipse cx="120" cy="45" rx="100" ry="26" fill="none" stroke="#ff9a8a" stroke-width="6"/>');
+      out += lay("gt-press", 1210, 636, 240, 110, '<ellipse cx="120" cy="64" rx="112" ry="34" fill="#6b0f1c"/><ellipse cx="120" cy="52" rx="112" ry="34" fill="' + f("bt") + '"/><ellipse cx="90" cy="40" rx="40" ry="10" fill="#fff" opacity="0.45"/>', "", rad("bt", [[0, "#ff8a7a"], [0.5, "#e5243b"], [1, "#8f0f20"]], 'cx="40%" cy="30%" r="70%"'));
+      return out;
+    },
+
+    wheel: function () {
+      var cx = 526, cy = 526, R = 470, cols = ["#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#7a3a9a", "#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#1c1030"];
+      var s = "", i, a0, a1, bulbs = "", bulbsB = "";
+      for (i = 0; i < 12; i++) {
+        a0 = (i / 12) * Math.PI * 2 - 0.2; a1 = ((i + 1) / 12) * Math.PI * 2 - 0.2;
+        s += '<path d="M' + cx + " " + cy + "L" + (cx + Math.cos(a0) * R).toFixed(1) + " " + (cy + Math.sin(a0) * R).toFixed(1) + "A" + R + " " + R + " 0 0 1 " + (cx + Math.cos(a1) * R).toFixed(1) + " " + (cy + Math.sin(a1) * R).toFixed(1) + 'Z" fill="' + cols[i] + '" stroke="#1a0826" stroke-width="6"/>';
+      }
+      for (i = 0; i < 36; i++) { a0 = i / 36 * Math.PI * 2; (i % 2 ? bulbsB : bulbs); var b = '<circle cx="' + (cx + Math.cos(a0) * (R + 26)).toFixed(1) + '" cy="' + (cy + Math.sin(a0) * (R + 26)).toFixed(1) + '" r="10" fill="' + (i % 2 ? "#fff6c8" : "#ffd54a") + '"/>'; if (i % 2) bulbsB += b; else bulbs += b; }
+      var X = 1460 - cx, Y = 450 - cy;
+      var out = lay("", 0, 0, 1600, 900, '<rect width="1600" height="900" fill="' + f("bg") + '"/><circle cx="1460" cy="450" r="640" fill="' + f("gl") + '"/>' + vig(), "",
+        rad("bg", [[0, "#6d1b8a"], [1, "#1a0626"]], 'cx="70%" cy="50%" r="80%"') + rad("gl", [[0, "#ff5fa2", 0.4], [1, "#ff5fa2", 0]]) + VIG());
+      out += lay("", X, Y, 1052, 1052, '<circle cx="526" cy="526" r="' + (R + 46) + '" fill="#2a0a3a" stroke="#f5c518" stroke-width="10"/>');
+      out += lay("gt-wheelspin", X, Y, 1052, 1052, s + '<circle cx="526" cy="526" r="70" fill="#1a0826" stroke="#f5c518" stroke-width="10"/>');
+      out += lay("gt-bulbs", X, Y, 1052, 1052, bulbs);
+      out += lay("gt-bulbs gt-bulbs2", X, Y, 1052, 1052, bulbsB);
+      out += lay("gt-tick", 800, 405, 170, 90, '<path d="M0 8L160 45L0 82Z" fill="#000" opacity=".35" transform="translate(5 9)"/><path d="M0 8L160 45L0 82Z" fill="#fff" stroke="#f5c518" stroke-width="5" stroke-linejoin="round"/>', "transform-origin:95% 50%;");
+      var coin = function (x, y, ms) { return lay("gt-rise", x, y, 130, 130, '<circle cx="65" cy="65" r="56" fill="#b8860b"/><circle cx="65" cy="62" r="54" fill="' + f("cg") + '"/>' + txt("titan", "$", 80, "#8a5a00", { x: 65, y: 92, a: "m" }), d0(ms), lin("cg", [[0, "#fff09a"], [1, "#e8a800"]])); };
+      out += coin(560, 600, 0) + coin(700, 640, 1100) + coin(460, 480, 2000);
+      return out;
+    },
+
+    close: function () {
+      var ticks = "", i;
+      for (i = 0; i <= 24; i++) ticks += '<rect x="' + (i * 36) + '" y="' + (i % 4 ? 30 : 10) + '" width="6" height="' + (i % 4 ? 40 : 80) + '" fill="#e6fffb" opacity="0.7"/>';
+      function pin(x, cy, r, col, stick, ms) {
+        var top = cy - r - 8;
+        return lay("gt-drop", x - 60, top, 120, 575 - top + 8,
+          '<path d="M60 ' + (r + 8 + 10) + "V" + (575 - top) + '" stroke="#000" stroke-opacity=".28" stroke-width="12" stroke-linecap="round" transform="translate(5 6)"/>' +
+          '<path d="M60 ' + (r + 8) + "V" + (575 - top) + '" stroke="' + col + '" stroke-width="12" stroke-linecap="round"/><circle cx="60" cy="' + (r + 8) + '" r="' + r + '" fill="' + col + '"/><circle cx="' + (60 - r * 0.3) + '" cy="' + (r + 8 - r * 0.3) + '" r="' + (r * 0.32) + '" fill="#fff" opacity=".35"/>', d0(ms));
+      }
+      var out = lay("", 0, 0, 1600, 900, '<rect width="1600" height="900" fill="' + f("bg") + '"/><circle cx="1300" cy="300" r="420" fill="' + f("gl") + '"/>' + vig(), "",
+        lin("bg", [[0, "#062b35"], [0.6, "#0b5a62"], [1, "#073640"]], 'x1="0" y1="0" x2="1" y2="1"') + rad("gl", [[0, "#ff9f1c", 0.5], [1, "#ff9f1c", 0]]) + VIG());
+      out += lay("gt-pulse", 760, 120, 820, 360, txt("russo", "1,234", 330, "none", { x: 800, y: 300, a: "e", stroke: "#e6fffb", sw: 5, op: 0.2 }));
+      out += lay("", 700, 520, 900, 190, '<rect x="0" y="55" width="870" height="12" rx="6" fill="#2ec4b6"/><rect x="630" y="55" width="240" height="12" rx="6" fill="#ef476f"/>' + ticks.replace(/y="30"/g, 'y="36"') + txt("russo", "OVER", 44, "#ef476f", { x: 750, y: 150, a: "m" }));
+      out += pin(900, 450, 34, "#ffa94d", 120, 0) + pin(1080, 480, 30, "#4dabf7", 90, 450) + pin(1270, 400, 42, "#ffd54a", 170, 900) + pin(1420, 470, 30, "#f783ac", 100, 1350);
+      out += lay("gt-pop", 1170, 215, 210, 150, '<rect x="5" y="19" width="200" height="100" rx="22" fill="#000" opacity=".25" transform="translate(0 8)"/><rect x="5" y="15" width="200" height="100" rx="22" fill="#fff"/><path d="M92 114l13 22 13-22z" fill="#fff"/>' + txt("russo", "1,200", 56, "#0b3c49", { x: 105, y: 85, a: "m" }), d0(1500) + "transform-origin:50% 90%;");
+      return out;
+    },
+
+    blockbuster: function () {
+      var holes = "", frames = "", i;
+      for (i = 0; i < 32; i++) holes += '<rect x="' + (i * 90) + '" y="14" width="44" height="34" rx="6" fill="#26345e"/><rect x="' + (i * 90) + '" y="182" width="44" height="34" rx="6" fill="#26345e"/>';
+      for (i = 0; i < 11; i++) {
+        frames += '<rect x="' + (60 + i * 270) + '" y="62" width="240" height="106" rx="6" fill="#1b2a55"/>';
+        var m = i % 3, cx = 60 + i * 270 + 120;
+        frames += m === 0 ? '<circle cx="' + cx + '" cy="115" r="30" fill="#f5c518" opacity=".85"/>' : m === 1 ? '<path d="M' + (cx - 15) + " 85l30 30-30 30z" + '" fill="#f5c518" opacity=".85"/>' : '<rect x="' + (cx - 30) + '" y="95" width="60" height="40" rx="6" fill="#f5c518" opacity=".85"/>';
+      }
+      var stars = "", S = [[700, 120], [980, 90], [1300, 150], [1520, 70], [860, 260], [1450, 300], [620, 60]];
+      for (i = 0; i < S.length; i++) stars += '<circle cx="' + S[i][0] + '" cy="' + S[i][1] + '" r="' + (3 + i % 3) + '" fill="#fff" opacity="0.8"/>';
+      var out = lay("", 0, 0, 1600, 900, '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + stars + vig(), "", lin("bg", [[0, "#040922"], [1, "#10255e"]]) + VIG());
+      out += lay("gt-beam", 0, 0, 1600, 900, '<path d="M980 900L760 0H900L1060 900Z" fill="' + f("bm") + '"/><path d="M1300 900L1420 0H1560L1380 900Z" fill="' + f("bm") + '"/>', "", lin("bm", [[0, "#fff6c8", 0.55], [1, "#fff6c8", 0]], 'x1="0" y1="1" x2="0" y2="0"'));
+      out += lay("gt-beam gt-beam2", 0, 0, 1600, 900, '<path d="M1140 900L1180 0H1260L1210 900Z" fill="' + f("bm") + '" opacity=".6"/>', "", lin("bm", [[0, "#fff6c8", 0.55], [1, "#fff6c8", 0]], 'x1="0" y1="1" x2="0" y2="0"'));
+      /* film strip: a rotated window, the reel scrolls inside it (period 810 units) */
+      out += '<div class="gt-l" style="left:' + (560 / 16) + "%;top:" + (470 / 9) + "%;width:" + (2200 / 16) + "%;height:" + (230 / 9) + '%;transform:rotate(-14deg);transform-origin:0 0"><div class="gt-reel" style="width:' + (3000 / 2200 * 100) + '%;height:100%"><svg viewBox="0 0 3000 230" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="3000" height="230" fill="#0b0f1e"/>' + holes + frames + "</svg></div></div>";
+      out += lay("", 1280, 290, 300, 250, '<g transform="translate(20 70) rotate(-8 130 95)"><rect x="0" y="48" width="260" height="150" rx="10" fill="#000" opacity=".3" transform="translate(6 10)"/><rect x="0" y="40" width="260" height="150" rx="10" fill="#151b2e" stroke="#f5c518" stroke-width="8"/></g>');
+      out += lay("gt-clap", 1280, 290, 300, 250, '<g transform="translate(20 70) rotate(-8 130 95)"><g class="gt-arm"><path d="M0 40L30 -20H260L230 40Z" fill="' + f("gold") + '"/><path d="M60 -20L90 40M120 -20L150 40M180 -20L210 40" stroke="#151b2e" stroke-width="22"/></g></g>', "transform-origin:7% 44%;", lin("gold", [[0, "#ffe680"], [0.55, "#ffc21a"], [1, "#e08e00"]]));
+      out += spark(1100, 210, 26, "#ffe680", 0) + spark(900, 160, 18, "#fff6c8", 800) + spark(1480, 600, 20, "#ffe680", 1500);
+      return out;
+    },
+
+    take5tv: function () {
+      var dots = "", x, y;
+      for (y = 20; y < 900; y += 40) for (x = (y / 40 % 2) * 20; x < 1600; x += 40) dots += '<circle cx="' + x + '" cy="' + y + '" r="5"/>';
+      var BULL = '<path d="M-40 -110c-30 -10 -40 -40 -30 -60c10 30 40 30 70 30c30 0 60 0 70 -30c10 20 0 50 -30 60c0 30 -20 50 -40 50s-40 -20 -40 -50z" transform="scale(0.8) translate(0 -20)"/>';
+      function card(cx, cy, rot, n, red, ms) {
+        var ink = red ? "#fffaf0" : "#b0102a";
+        return lay("gt-deal", cx - 170, cy - 220, 340, 440,
+          '<g transform="translate(170 220) rotate(' + rot + ')"><rect x="-120" y="-170" width="240" height="340" rx="22" fill="#000" opacity=".28" transform="translate(8 14)"/><rect x="-120" y="-170" width="240" height="340" rx="22" fill="' + (red ? "#b0102a" : "#fffaf0") + '" stroke="#b0102a" stroke-width="8"/>' +
+          '<g fill="' + ink + '" opacity=".9">' + BULL + "</g>" + txt("bungee", n, n.length > 1 ? 120 : 150, ink, { x: 0, y: 110, a: "m" }) + "</g>",
+          d0(ms));
+      }
+      var out = lay("", 0, 0, 1600, 900, '<rect width="1600" height="900" fill="' + f("bg") + '"/><g fill="#b0102a" opacity="0.07">' + dots + "</g>" + vig(), "", lin("bg", [[0, "#ffd84a"], [1, "#f08a00"]], 'x1="0" y1="0" x2="1" y2="1"') + VIG());
+      out += card(850, 470, -18, "5", false, 0) + card(1030, 440, -4, "11", false, 200) + card(1210, 470, 10, "23", false, 400) + card(1360, 570, 24, "66", true, 600);
+      return out;
+    },
+
+    words: function () {
+      var W = ["MOON", "SPY", "APPLE", "TRAIN", "GHOST", "ROBOT", "PIANO", "SHARK", "CROWN", "LASER", "OCEAN", "CAKE", "KNIGHT", "HONEY", "COMET", "BRIDGE", "TIGER", "MAGIC", "ROCKET", "DRAGON"];
+      var C = ["#f4ead2", "#2f6fe0", "#f4ead2", "#e0384a", "#f4ead2", "#f4ead2", "#e0384a", "#2f6fe0", "#f4ead2", "#2f6fe0", "#e0384a", "#f4ead2", "#f4ead2", "#2f6fe0", "#f4ead2", "#1c1a24", "#e0384a", "#f4ead2", "#2f6fe0", "#f4ead2"];
+      function tile(i, dx, dy) {
+        var dark = C[i] !== "#f4ead2", sz = W[i].length > 5 ? 30 : 36;
+        return '<g transform="translate(' + dx + " " + dy + ')"><rect width="230" height="130" rx="14" fill="#000" opacity=".25" transform="translate(4 8)"/><rect width="230" height="130" rx="14" fill="' + C[i] + '"/>' + txt("archivo", W[i], sz, dark ? "#fff" : "#2a2633", { x: 115, y: 78, a: "m" }) + "</g>";
+      }
+      var grid = "", i, flips = "", FL = [6, 8, 11, 14];
+      for (i = 0; i < 20; i++) grid += tile(i, (i % 5) * 250, Math.floor(i / 5) * 150);
+      var alt = ["#e0384a", "#2f6fe0", "#2f6fe0", "#e0384a"];
+      for (i = 0; i < FL.length; i++) {
+        var n = FL[i], px = (n % 5) * 250, py = Math.floor(n / 5) * 150;
+        flips += '<div class="gt-l" style="left:' + (px / 1250 * 100) + "%;top:" + (py / 600 * 100) + "%;width:" + (230 / 1250 * 100) + "%;height:" + (130 / 600 * 100) + '%"><div class="gt-tf" style="' + d0(i * 700) + '"><svg viewBox="0 0 230 130" aria-hidden="true" focusable="false"><rect width="230" height="130" rx="14" fill="' + C[n] + '"/>' + txt("archivo", W[n], W[n].length > 5 ? 30 : 36, C[n] === "#f4ead2" ? "#2a2633" : "#fff", { x: 115, y: 78, a: "m" }) + '</svg></div><div class="gt-tb" style="' + d0(i * 700) + '"><svg viewBox="0 0 230 130" aria-hidden="true" focusable="false"><rect width="230" height="130" rx="14" fill="' + alt[i] + '"/>' + txt("archivo", W[n], W[n].length > 5 ? 30 : 36, "#fff", { x: 115, y: 78, a: "m" }) + "</svg></div></div>";
+      }
+      var out = lay("", 0, 0, 1600, 900, '<rect width="1600" height="900" fill="' + f("bg") + '"/><circle cx="1200" cy="380" r="420" fill="' + f("gl") + '"/>' + vig(), "",
+        lin("bg", [[0, "#0f1e4a"], [0.55, "#1a2e6e"], [1, "#5a1424"]], 'x1="0" y1="0" x2="1" y2="0"') + rad("gl", [[0, "#3b7bff", 0.45], [1, "#3b7bff", 0]]) + VIG());
+      out += '<div class="gt-l gt-grid" style="left:' + (680 / 16) + "%;top:" + (150 / 9) + "%;width:" + (1250 / 16) + "%;height:" + (600 / 9) + '%;transform:rotate(-12deg) skewX(-6deg);transform-origin:0 0"><svg viewBox="0 0 1250 600" aria-hidden="true" focusable="false">' + grid + "</svg>" + flips + "</div>";
+      return out;
+    },
+
+    halls: function () {
+      var leaves = "", fl = "", i, L = [[60, 120, -30, 1.3], [180, 40, 20, 1], [1540, 860, 150, 1.4], [1420, 900, 200, 1.1], [30, 880, 60, 1.2], [1580, 120, 120, 1]];
+      for (i = 0; i < L.length; i++) leaves += '<g transform="translate(' + L[i][0] + " " + L[i][1] + ") rotate(" + L[i][2] + ") scale(" + L[i][3] + ')"><path d="M0 0C60-70 160-70 230 0C160 70 60 70 0 0Z" fill="#2f7d3a"/><path d="M0 0L230 0" stroke="#1b4d22" stroke-width="6"/></g>';
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/><circle cx="1150" cy="420" r="420" fill="' + f("gl") + '"/>' +
+        '<g transform="translate(1150 0)"><path d="M-330 900V430A330 330 0 0 1 330 430V900Z" fill="#4b5a3a"/><path d="M-280 900V440A280 280 0 0 1 280 440V900Z" fill="#6b7a52"/><path d="M-230 900V450A230 230 0 0 1 230 450V900Z" fill="' + f("door") + '"/>' +
+        '<g fill="#3d4a2e"><rect x="-330" y="560" width="50" height="34"/><rect x="280" y="620" width="50" height="34"/><rect x="-330" y="720" width="50" height="34"/><rect x="280" y="480" width="50" height="34"/></g></g>' + vig(), "",
+        lin("bg", [[0, "#0c2416"], [0.6, "#174a29"], [1, "#0a1c11"]], 'x1="0" y1="0" x2="1" y2="1"') + lin("door", [[0, "#05110a"], [1, "#0d2414"]]) + rad("gl", [[0, "#e8b84a", 0.5], [1, "#e8b84a", 0]]) + VIG());
+      out += lay("gt-eyes", 1010, 520, 280, 180,
+        '<circle cx="88" cy="90" r="90" fill="' + f("eg") + '"/><circle cx="192" cy="90" r="90" fill="' + f("eg") + '"/>' +
+        '<ellipse cx="88" cy="90" rx="34" ry="24" fill="#ffd34d"/><ellipse cx="192" cy="90" rx="34" ry="24" fill="#ffd34d"/>' +
+        '<g class="gt-pupils"><ellipse cx="94" cy="92" rx="12" ry="18" fill="#05110a"/><ellipse cx="206" cy="92" rx="12" ry="18" fill="#05110a"/></g>', "", rad("eg", [[0, "#ffd34d", 0.4], [1, "#ffd34d", 0]]));
+      var F = [[820, 300], [900, 520], [1480, 380], [1260, 160], [980, 760], [1530, 620], [760, 640]];
+      for (i = 0; i < F.length; i++) out += lay("gt-fly", F[i][0] - 40, F[i][1] - 40, 80, 80, '<circle cx="40" cy="40" r="38" fill="' + f("ff") + '"/><circle cx="40" cy="40" r="6" fill="#fff3c4"/>', d0(i * 450), rad("ff", [[0, "#ffe28a", 0.6], [1, "#ffe28a", 0]]));
+      out += lay("gt-sway", 0, 0, 1600, 900, leaves, "transform-origin:50% 100%;");
+      return out;
+    },
+
+    dungeons: function () {
+      var i, st = "", S = [[160, 120, 4], [330, 280, 3], [520, 90, 3], [700, 200, 4], [220, 560, 3], [440, 700, 4], [820, 620, 3], [1500, 140, 4], [1380, 760, 3], [980, 80, 3], [60, 420, 3], [1560, 520, 4]];
+      for (i = 0; i < S.length; i++) st += '<circle cx="' + S[i][0] + '" cy="' + S[i][1] + '" r="' + S[i][2] + '" fill="#ffe7a8" opacity=".8"/>';
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + st + '<circle cx="1150" cy="450" r="430" fill="' + f("gl") + '"/>' +
+        '<g transform="translate(1150 0)"><path d="M-300 900V400A300 300 0 0 1 300 400V900Z" fill="#4a3166" stroke="#f0c14a" stroke-width="8"/><path d="M-240 900V410A240 240 0 0 1 240 410V900Z" fill="#241430"/><path d="M-240 900V410A240 240 0 0 1 240 410V900Z" fill="' + f("door") + '"/>' +
+        '<g fill="#3a2652"><rect x="-300" y="540" width="46" height="32"/><rect x="254" y="610" width="46" height="32"/><rect x="-300" y="700" width="46" height="32"/><rect x="254" y="470" width="46" height="32"/></g><path d="M-340 900H340" stroke="#f0c14a" stroke-width="8"/></g>' + vig(), "",
+        lin("bg", [[0, "#2c1228"], [0.55, "#2a1550"], [1, "#120a2a"]], 'x1="0" y1="0" x2="1" y2="1"') + lin("door", [[0, "#1a0f26"], [1, "#e07a2a", 0.85]]) + rad("gl", [[0, "#f0c14a", 0.4], [1, "#f0c14a", 0]]) + VIG());
+      out += lay("gt-glow", 940, 330, 420, 520, '<ellipse cx="210" cy="300" rx="190" ry="230" fill="' + f("dg") + '"/>', "", rad("dg", [[0, "#ffd979", 0.6], [1, "#ffd979", 0]]));
+      var torch = function (x, ms) {
+        return lay("", x - 20, 500, 40, 220, '<rect x="10" y="40" width="22" height="180" rx="6" fill="#5a3a20"/><rect x="4" y="30" width="34" height="22" rx="4" fill="#8a6a3a"/>') +
+          lay("gt-flame", x - 36, 400, 72, 110, '<path d="M36 2c20 28 34 42 34 68a34 34 0 0 1-68 0c0-16 10-24 16-36 4 10 8 14 14 14-4-16-4-30 4-46z" fill="' + f("fl") + '"/><path d="M36 50c10 14 16 20 16 32a16 16 0 0 1-32 0c0-10 6-14 16-32z" fill="#fff3a8"/>', d0(ms), lin("fl", [[0, "#ffd34d"], [1, "#ff6a1e"]]));
+      };
+      out += torch(720, 0) + torch(1580, 250);
+      out += lay("gt-roll", 1040, 560, 220, 220,
+        '<path d="M110 8L204 62V158L110 212L16 158V62Z" fill="#000" opacity=".3" transform="translate(6 10)"/><path d="M110 8L204 62V158L110 212L16 158V62Z" fill="' + f("dg1") + '" stroke="#fff3c4" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M110 52L158 138H62Z" fill="#ffe680" opacity=".85"/><path d="M110 8V52M16 62L62 138M204 62L158 138M62 138L110 212L158 138" fill="none" stroke="#a87a10" stroke-width="4" stroke-linejoin="round"/>' + txt("archivo", "20", 36, "#6a4600", { x: 110, y: 118, a: "m" }), "",
+        lin("dg1", [[0, "#ffe680"], [0.5, "#f0c14a"], [1, "#c8891a"]]));
+      out += spark(560, 360, 22, "#ffe680", 0) + spark(1500, 300, 18, "#fff3c4", 900) + spark(380, 640, 16, "#ffe680", 1600);
+      return out;
+    }
+  };
+
+  /* ---------- crops: which part of the scene shows where ---------- */
+  /* [x, y, w] in scene units; the height follows the box (card 2.56:1, stage 1.6:1) */
+  var CROP = {
+    trivia: { card: [560, 150, 1240], stage: [560, 60, 1040] },
+    wheel: { card: [820, 250, 1000], stage: [760, 160, 1000] },
+    close: { card: [640, 220, 960], stage: [620, 120, 980] },
+    blockbuster: { card: [620, 170, 980], stage: [560, 60, 1040] },
+    take5tv: { card: [620, 170, 1000], stage: [600, 110, 1000] },
+    words: { card: [640, 30, 960], stage: [620, 0, 980] },
+    halls: { card: [660, 240, 940], stage: [600, 100, 1000] },
+    dungeons: { card: [640, 260, 1000], stage: [600, 120, 1000] }
+  };
+
+  /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
+  var BACK = { trivia: ["#8d3cf0", "#3d1288"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"] };
+  function sticker(id, n, body, defs) {
+    var b = BACK[id.replace(/p\d$/, "")];
+    return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
+  }
+  function G(id, n, a, st) { return '<linearGradient id="' + id + n + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + st + '"/></linearGradient>'; }
+  var goldG = function (id, n) { return G(id, n, "#fff09a", "#e89a00"); };
+  function buzzerPic(id) {
+    var n = "b";
+    return sticker(id, n, '<ellipse cx="48" cy="70" rx="32" ry="10" fill="#2a0b4d"/><rect x="16" y="58" width="64" height="12" fill="#3a1166"/><ellipse cx="48" cy="58" rx="32" ry="10" fill="#4d1a80"/><ellipse cx="48" cy="54" rx="24" ry="9" fill="#6b0f1c"/><ellipse cx="48" cy="49" rx="24" ry="9" fill="url(#bz' + id + n + ')"/><ellipse cx="40" cy="45" rx="9" ry="2.6" fill="#fff" opacity=".5"/><path d="M48 26v8M30 32l5 6M66 32l-5 6" stroke="#ffd54a" stroke-width="4" stroke-linecap="round"/>',
+      '<radialGradient id="bz' + id + n + '" cx="40%" cy="30%" r="70%"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".5" stop-color="#e5243b"/><stop offset="1" stop-color="#8f0f20"/></radialGradient>');
+  }
+  function starPath(cx, cy, R, r) { var d = "", i, a; for (i = 0; i < 10; i++) { a = -Math.PI / 2 + i * Math.PI / 5; d += (i ? "L" : "M") + (cx + Math.cos(a) * (i % 2 ? r : R)).toFixed(1) + " " + (cy + Math.sin(a) * (i % 2 ? r : R)).toFixed(1); } return d + "Z"; }
+  var BULLP = '<path d="M-40 -110c-30 -10 -40 -40 -30 -60c10 30 40 30 70 30c30 0 60 0 70 -30c10 20 0 50 -30 60c0 30 -20 50 -40 50s-40 -20 -40 -50z"/>';
+  function cardPic(x, y, rot, n, red, s) {
+    var ink = red ? "#fffaf0" : "#b0102a";
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ") scale(" + s + ')"><rect x="-120" y="-170" width="240" height="340" rx="22" fill="#000" opacity=".28" transform="translate(8 14)"/><rect x="-120" y="-170" width="240" height="340" rx="22" fill="' + (red ? "#b0102a" : "#fffaf0") + '" stroke="#b0102a" stroke-width="10"/><g fill="' + ink + '" transform="scale(.8) translate(0 -20)">' + BULLP + "</g>" + (n ? txt("bungee", n, n.length > 1 ? 120 : 150, ink, { x: 0, y: 110, a: "m" }) : "") + "</g>";
+  }
+  function eyesPic(x, y, s, col) { return '<g transform="translate(' + x + " " + y + ") scale(" + s + ')"><ellipse cx="-22" cy="0" rx="14" ry="10" fill="' + col + '"/><ellipse cx="22" cy="0" rx="14" ry="10" fill="' + col + '"/><ellipse cx="-20" cy="1" rx="5" ry="8" fill="#05110a"/><ellipse cx="24" cy="1" rx="5" ry="8" fill="#05110a"/></g>'; }
+  function tilePic(x, y, w, h, rot, fill, word, ink, sz) { return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')"><rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="7" fill="#000" opacity=".28" transform="translate(2 4)"/><rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="7" fill="' + fill + '"/>' + (word ? txt("archivo", word, sz || 15, ink, { x: 0, y: (sz || 15) * 0.36, a: "m" }) : "") + "</g>"; }
+
+  var STEPS = {
+    trivia: [
+      ["Question", function (id) { return sticker(id, 1, txt("titan", "?", 70, "#1a0a3a", { x: 51, y: 77, a: "m", op: 0.4 }) + txt("titan", "?", 70, "url(#qg" + id + ")", { x: 48, y: 72, a: "m" }) + txt("titan", "?", 24, "#3ee0ff", { x: 20, y: 36, a: "m", rot: -20 }) + txt("titan", "?", 22, "#ff5fa2", { x: 76, y: 30, a: "m", rot: 18 }), goldG("qg", id)); }],
+      ["Buzz in", buzzerPic],
+      ["Points", function (id) { return sticker(id, 3, '<path d="' + starPath(51, 53, 34, 15) + '" fill="#000" opacity=".3"/><path d="' + starPath(48, 50, 34, 15) + '" fill="url(#sg' + id + ')" stroke="#fff3c4" stroke-width="2.5" stroke-linejoin="round"/><circle cx="20" cy="22" r="4" fill="#fff3c4"/><circle cx="78" cy="74" r="3.4" fill="#3ee0ff"/>', goldG("sg", id)); }]
+    ],
+    wheel: [
+      ["Spin", function (id) {
+        var c = ["#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#7a3a9a"], s = "", i, a0, a1;
+        for (i = 0; i < 6; i++) { a0 = i / 6 * Math.PI * 2 - 0.2; a1 = (i + 1) / 6 * Math.PI * 2 - 0.2; s += '<path d="M48 54L' + (48 + Math.cos(a0) * 30).toFixed(1) + " " + (54 + Math.sin(a0) * 30).toFixed(1) + "A30 30 0 0 1 " + (48 + Math.cos(a1) * 30).toFixed(1) + " " + (54 + Math.sin(a1) * 30).toFixed(1) + 'Z" fill="' + c[i] + '" stroke="#1a0826" stroke-width="2"/>'; }
+        return sticker(id, 1, '<circle cx="48" cy="54" r="35" fill="#2a0a3a" stroke="#f5c518" stroke-width="4"/>' + s + '<circle cx="48" cy="54" r="7" fill="#1a0826" stroke="#f5c518" stroke-width="3"/><path d="M40 12h16L48 28z" fill="#fff"/>');
+      }],
+      ["Letter", function (id) { return sticker(id, 2, tilePic(48, 50, 50, 58, -5, "#f4ead2", "", "") + txt("archivo", "A", 44, "#2a0a3a", { x: 48, y: 66, a: "m", rot: -5 })); }],
+      ["Solve", function (id) { return sticker(id, 3, tilePic(23, 58, 26, 32, -6, "#f4ead2", "W", "#2a0a3a", 20) + tilePic(48, 56, 26, 32, 0, "#f4ead2", "I", "#2a0a3a", 20) + tilePic(73, 58, 26, 32, 6, "#f4ead2", "N", "#2a0a3a", 20) + '<path d="' + starPath(48, 24, 14, 6) + '" fill="url(#sg' + id + ')" stroke="#fff3c4" stroke-width="1.6" stroke-linejoin="round"/>', goldG("sg", id)); }]
+    ],
+    close: [
+      ["Guess", function (id) { return sticker(id, 1, '<rect x="11" y="31" width="74" height="38" rx="12" fill="#000" opacity=".28" transform="translate(2 4)"/><rect x="11" y="31" width="74" height="38" rx="12" fill="#fff"/>' + txt("russo", "1,200", 26, "#0b3c49", { x: 48, y: 59, a: "m" })); }],
+      ["Closest", function (id) { return sticker(id, 2, '<rect x="10" y="66" width="76" height="6" rx="3" fill="#2ec4b6"/><path d="M18 62v14M32 64v10M48 62v14M64 64v10M78 62v14" stroke="#e6fffb" stroke-width="2.4" opacity=".7"/><path d="M48 42v26" stroke="#ffd54a" stroke-width="6" stroke-linecap="round"/><circle cx="48" cy="34" r="16" fill="#ffd54a"/><circle cx="43" cy="29" r="5" fill="#fff" opacity=".4"/><path d="M26 56v12" stroke="#ffa94d" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="52" r="7" fill="#ffa94d"/><path d="M70 58v10" stroke="#4dabf7" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="54" r="6" fill="#4dabf7"/>'); }],
+      ["Don\u2019t go over", function (id) { return sticker(id, 3, '<rect x="10" y="60" width="44" height="6" rx="3" fill="#2ec4b6"/><rect x="54" y="60" width="32" height="6" rx="3" fill="#ef476f"/><path d="M72 58v-6" stroke="#f783ac" stroke-width="5" stroke-linecap="round"/><circle cx="72" cy="42" r="12" fill="#f783ac"/><path d="M34 58v-8" stroke="#ffd54a" stroke-width="5" stroke-linecap="round"/><circle cx="34" cy="42" r="11" fill="#ffd54a"/>' + txt("russo", "OVER", 17, "#ef476f", { x: 70, y: 86, a: "m" })); }]
+    ],
+    blockbuster: [
+      ["Category", function (id) { return sticker(id, 1, '<g transform="rotate(-8 48 50)"><rect x="12" y="26" width="72" height="46" rx="6" fill="#0b0f1e" stroke="#f5c518" stroke-width="3"/><rect x="24" y="33" width="48" height="32" rx="3" fill="#1b2a55"/><circle cx="48" cy="49" r="9" fill="#f5c518"/><g fill="#26345e"><rect x="15" y="31" width="5" height="6" rx="1"/><rect x="15" y="42" width="5" height="6" rx="1"/><rect x="15" y="53" width="5" height="6" rx="1"/><rect x="76" y="31" width="5" height="6" rx="1"/><rect x="76" y="42" width="5" height="6" rx="1"/><rect x="76" y="53" width="5" height="6" rx="1"/></g></g>'); }],
+      ["Buzz", buzzerPic],
+      ["Name one", function (id) { return sticker(id, 3, '<g transform="rotate(-8 48 52)"><rect x="14" y="40" width="68" height="40" rx="6" fill="#000" opacity=".3" transform="translate(3 5)"/><rect x="14" y="36" width="68" height="40" rx="6" fill="#151b2e" stroke="#f5c518" stroke-width="3.5"/><path d="M14 36l8-17h60l-8 17z" fill="url(#cg' + id + ')"/><path d="M32 19l-8 17M50 19l-8 17M68 19l-8 17" stroke="#151b2e" stroke-width="7"/></g>', G("cg", id, "#ffe680", "#e08e00")); }]
+    ],
+    take5tv: [
+      ["Pick", function (id) { return sticker(id, 1, cardPic(48, 50, -6, "5", false, 0.2)); }],
+      ["All reveal", function (id) { return sticker(id, 2, cardPic(26, 52, -16, "", false, 0.17) + cardPic(48, 48, 0, "11", false, 0.17) + cardPic(70, 52, 16, "", false, 0.17)); }],
+      ["Dodge bulls", function (id) { return sticker(id, 3, cardPic(48, 50, 8, "66", true, 0.2)); }]
+    ],
+    words: [
+      ["Teams", function (id) { return sticker(id, 1, tilePic(32, 52, 38, 28, -10, "#e0384a", "", "") + tilePic(64, 46, 38, 28, 8, "#2f6fe0", "", "") + '<circle cx="31" cy="50" r="5" fill="#fff"/><path d="M21 64c2-8 18-8 20 0z" fill="#fff"/><circle cx="65" cy="44" r="5" fill="#fff"/><path d="M55 58c2-8 18-8 20 0z" fill="#fff"/>'); }],
+      ["Clue", function (id) { return sticker(id, 2, tilePic(48, 44, 66, 38, -4, "#f4ead2", "SPY", "#2a2633", 22) + '<path d="M38 60l-6 14 16-9z" fill="#f4ead2"/>'); }],
+      ["Guess", function (id) { return sticker(id, 3, tilePic(48, 48, 62, 44, 4, "#f4ead2", "", "") + '<path d="M30 48l12 12 24-26" fill="none" stroke="url(#ck' + id + ')" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" transform="rotate(4 48 48)"/>', G("ck", id, "#6bdc7a", "#1f9a3a")); }]
+    ],
+    halls: [
+      ["Catch", function (id) { return sticker(id, 1, '<path d="M14 90V50a34 34 0 0 1 68 0v40z" fill="#4b5a3a"/><path d="M22 90V52a26 26 0 0 1 52 0v38z" fill="#6b7a52"/><path d="M29 90V54a19 19 0 0 1 38 0v36z" fill="#05110a"/>' + eyesPic(48, 66, 0.9, "#ffd34d")); }],
+      ["Vote", function (id) { return sticker(id, 2, '<path d="M48 82V54M48 54c0-10-18-10-20-26M48 54c0-10 18-10 20-26" fill="none" stroke="#e8b84a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 36l10-16 10 16zM58 36l10-16 10 16z" fill="#f4efe2"/>'); }],
+      ["Boss", function (id) { return sticker(id, 3, '<path d="M22 44l-6-24 20 14zM74 44l6-24-20 14z" fill="#3d4a2e"/><ellipse cx="48" cy="58" rx="30" ry="26" fill="#05110a" stroke="#6b7a52" stroke-width="4"/>' + eyesPic(48, 56, 0.95, "#ff8a2e") + '<path d="M32 74h32" stroke="#6b7a52" stroke-width="4" stroke-linecap="round"/>'); }]
+    ],
+    dungeons: [
+      ["Explore", function (id) { return sticker(id, 1, '<path d="M20 90V46a28 28 0 0 1 56 0v44z" fill="#4a3166" stroke="#f0c14a" stroke-width="3.5"/><path d="M28 90V48a20 20 0 0 1 40 0v42z" fill="url(#dr' + id + ')"/><path d="M12 90h72" stroke="#f0c14a" stroke-width="3.5"/>', G("dr", id, "#1a0f26", "#e07a2a")); }],
+      ["Roll", function (id) { return sticker(id, 2, '<path d="M48 10L82 30V66L48 86L14 66V30Z" fill="#000" opacity=".3" transform="translate(3 4)"/><path d="M48 10L82 30V66L48 86L14 66V30Z" fill="url(#dd' + id + ')" stroke="#fff3c4" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 28L66 60H30Z" fill="#ffe680" opacity=".85"/><path d="M48 10v18M14 30l16 30M82 30L66 60M30 60l18 26 18-26" fill="none" stroke="#a87a10" stroke-width="2" stroke-linejoin="round"/>' + txt("archivo", "20", 15, "#6a4600", { x: 48, y: 52, a: "m" }), G("dd", id, "#ffe680", "#c8891a")); }],
+      ["Fight", function (id) { return sticker(id, 3, '<g transform="rotate(45 48 48)"><path d="M48 8l7 10v44H41V18z" fill="#000" opacity=".28" transform="translate(3 3)"/><path d="M48 8l7 10v44H41V18z" fill="url(#bl' + id + ')"/><path d="M48 12v50" stroke="#fff" stroke-width="2" opacity=".6"/><rect x="30" y="62" width="36" height="8" rx="4" fill="#f0c14a"/><rect x="43.5" y="70" width="9" height="18" rx="3" fill="#6a3a1a"/></g><path d="M20 24l4 6 6 4-6 4-4 6-4-6-6-4 6-4z" fill="#ffe680"/>', G("bl", id, "#f2f4fa", "#8a94b0")); }]
+    ]
+  };
+  function steps(id) {
+    var s = STEPS[id] || [], out = [], i;
+    for (i = 0; i < s.length; i++) out.push({ pic: s[i][1](id + "p" + i), label: s[i][0] });
+    return out;
   }
 
   /* ---------- what each menu shows ---------- */
   /* href: what Play opens (the same page the home tile used to open).
      accent / ink / base: the menu's button color, its text, and the page. */
   var META = {
-    trivia: { href: "companions/trivia/index.html", accent: "#ffd23f", ink: "#2a1646", base: "#170c26" },
-    wheel: { href: "companions/wheel/index.html", accent: "#f5c518", ink: "#2a1646", base: "#130a24" },
-    close: { href: "companions/close/index.html", accent: "#ff9f1c", ink: "#2a1608", base: "#0b1b2a" },
-    blockbuster: { href: "companions/buzzer/index.html?host=1&tv=1", accent: "#f5c518", ink: "#0a1224", base: "#050814" },
-    take5tv: { href: "companions/take5tv/index.html", accent: "#f2c431", ink: "#3a0c14", base: "#34090f" },
-    words: { href: "companions/words/index.html", accent: "#f5c518", ink: "#1a2c70", base: "#0a1030" },
-    halls: { href: "companions/halls/index.html", accent: "#e8b84a", ink: "#1b2412", base: "#101508" },
-    dungeons: { href: "companions/dungeons/index.html", accent: "#f0c14a", ink: "#2a1608", base: "#120a1a", credit: "Caleb" }
+    trivia: { href: "companions/trivia/index.html", accent: "#ffc93c", ink: "#2a1646", base: "#14062e" },
+    wheel: { href: "companions/wheel/index.html", accent: "#f5c518", ink: "#2a1646", base: "#1a0626" },
+    close: { href: "companions/close/index.html", accent: "#ff9f1c", ink: "#2a1608", base: "#062b35" },
+    blockbuster: { href: "companions/buzzer/index.html?host=1&tv=1", accent: "#f5c518", ink: "#0a1224", base: "#040922" },
+    take5tv: { href: "companions/take5tv/index.html", accent: "#ffd84a", ink: "#7a0a1c", base: "#5a0c18" },
+    words: { href: "companions/words/index.html", accent: "#ffd54a", ink: "#1a2c70", base: "#0f1e4a" },
+    halls: { href: "companions/halls/index.html", accent: "#e8b84a", ink: "#1b2412", base: "#0a1c11" },
+    dungeons: { href: "companions/dungeons/index.html", accent: "#f0c14a", ink: "#2a1608", base: "#140c1c", credit: "Caleb" }
   };
-  var STEPS = {
-    trivia: [["help", "Question"], ["buzzer", "Buzz in"], ["trophy", "Points"]],
-    wheel: [["spin", "Spin"], ["letter", "Letter"], ["bulb", "Solve"]],
-    close: [["hash", "Guess"], ["target", "Closest"], ["stop", "Don\u2019t go over"]],
-    blockbuster: [["film", "Category"], ["buzzer", "Buzz"], ["speech", "Name one"]],
-    take5tv: [["cards", "Pick"], ["people", "All reveal"], ["bull", "Dodge bulls"]],
-    words: [["people", "Teams"], ["speech", "Clue"], ["bulb", "Guess"]],
-    halls: [["ghost", "Catch"], ["fork", "Vote"], ["shield", "Boss"]],
-    dungeons: [["door", "Explore"], ["d20", "Roll"], ["sword", "Fight"]]
-  };
-  function steps(id) {
-    var s = STEPS[id] || [], out = [], i;
-    for (i = 0; i < s.length; i++) out.push({ icon: s[i][0], label: s[i][1] });
-    return out;
-  }
   function meta(id) { return META[id] || null; }
+  function has(id) { return !!SCENES[id]; }
 
-  /* ---------- scene helpers ---------- */
-  /* A layer: x, y, w in stage units; a = width / height of its drawing. */
-  function L(cls, x, y, w, a, inner, extra) {
-    return '<div class="gt-l ' + cls + '" style="left:' + x + "%;top:" + (y * 2) + "%;width:" + w + "%;height:" + (w * 2 / a) + "%;" + (extra || "") + '">' + inner + "</div>";
-  }
-  function svg(view, body) {
-    return '<svg viewBox="' + view + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">' + body + "</svg>";
-  }
-  function T(x, y, size, fill, text, extra) {
-    return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" fill="' + fill + '" text-anchor="middle" font-family="Outfit, Arial Black, Arial, sans-serif" font-weight="800"' + (extra || "") + ">" + text + "</text>";
-  }
-  function d(n, ms) { return "animation-delay:" + ms + "ms;"; }
-
-  var BG = {
-    trivia: "radial-gradient(ellipse at 50% 40%, #7a3a9a 0%, #3a1a5a 55%, #170c26 100%)",
-    wheel: "radial-gradient(ellipse at 60% 50%, #5b2a86 0%, #2d1650 55%, #130a24 100%)",
-    close: "radial-gradient(ellipse at 50% 55%, #1f7f86 0%, #15485a 55%, #0b1b2a 100%)",
-    blockbuster: "radial-gradient(ellipse at 50% 30%, #1a3f86 0%, #0c1c42 55%, #050814 100%)",
-    take5tv: "radial-gradient(ellipse at 50% 40%, #ffe98a 0%, #f2c431 60%, #d9a21a 100%)",
-    words: "radial-gradient(ellipse at 50% 40%, #2f56c0 0%, #1a2c70 55%, #0a1030 100%)",
-    halls: "radial-gradient(ellipse at 50% 55%, #4d7234 0%, #2a3c1c 55%, #101508 100%)",
-    dungeons: "radial-gradient(ellipse at 50% 45%, #6a2f94 0%, #331a4c 55%, #120a1a 100%)"
-  };
-
-  /* ---------- the scenes ---------- */
-  function wedges(cols, cx, cy, r) {
-    var out = "", n = cols.length, i, a0, a1;
-    for (i = 0; i < n; i++) {
-      a0 = (i * 360 / n - 90) * Math.PI / 180; a1 = ((i + 1) * 360 / n - 90) * Math.PI / 180;
-      out += '<path d="M' + cx + " " + cy + "L" + (cx + r * Math.cos(a0)).toFixed(2) + " " + (cy + r * Math.sin(a0)).toFixed(2) +
-        "A" + r + " " + r + " 0 0 1 " + (cx + r * Math.cos(a1)).toFixed(2) + " " + (cy + r * Math.sin(a1)).toFixed(2) + 'Z" fill="' + cols[i] + '"/>';
-    }
-    return out;
-  }
-  function pegs(n, cx, cy, r, fill) {
-    var out = "", i, a;
-    for (i = 0; i < n; i++) { a = (i * 360 / n) * Math.PI / 180; out += '<circle cx="' + (cx + r * Math.cos(a)).toFixed(2) + '" cy="' + (cy + r * Math.sin(a)).toFixed(2) + '" r="1.7" fill="' + fill + '"/>'; }
-    return out;
-  }
-  function coin(x, y, ms) {
-    return L("gt-rise", x, y, 7, 1, svg("0 0 20 20", '<circle cx="10" cy="10" r="9" fill="#f5c518" stroke="#b8860b" stroke-width="1.5"/>' + T(10, 14.6, 12, "#7a4e00", "$")), d(0, ms));
-  }
-
-  var SCENES = {
-    wheel: function () {
-      var cols = ["#e23b3b", "#f5c518", "#2f7fd8", "#15101e", "#3aa55d", "#8b5cf6", "#e8508f", "#f07f22", "#2f7fd8", "#f5c518", "#14b8a6", "#e23b3b"];
-      var w = svg("0 0 100 100", '<circle cx="50" cy="50" r="49" fill="#f5c518"/><circle cx="50" cy="50" r="45" fill="#2a1646"/>' + wedges(cols, 50, 50, 43) + pegs(12, 50, 50, 46.5, "#fff3c4") + '<circle cx="50" cy="50" r="9" fill="#2a1646" stroke="#f5c518" stroke-width="3"/>');
-      var board = "", r, c, k = 0, txt = ["", "R", "", "A", "T", "", "S", "", "", "E"];
-      for (r = 0; r < 2; r++) for (c = 0; c < 5; c++) {
-        board += '<rect x="' + (2 + c * 17.6) + '" y="' + (2 + r * 16) + '" width="15" height="13.4" rx="2" fill="#f4f0e4"/>';
-        if (txt[k]) board += '<g class="gt-tileon" style="animation-delay:' + (k * 260) + 'ms">' + T(2 + c * 17.6 + 7.5, 2 + r * 16 + 10.6, 10.5, "#2a1646", txt[k]) + "</g>";
-        k++;
-      }
-      return L("gt-wheelspin", 38, 4, 42, 1, w) +
-        L("", 55.5, 0.4, 7, 1, svg("0 0 20 20", '<path d="M3 2h14L10 18z" fill="#fff3c4" stroke="#b8860b" stroke-width="1.6" stroke-linejoin="round"/>')) +
-        L("gt-floaty", 4, 15, 31, 2.75, svg("0 0 90 32.4", '<rect x="0" y="0" width="90" height="32.4" rx="4" fill="#0e7a46"/>' + board)) +
-        coin(80, 32, 0) + coin(86, 30, 900) + coin(76, 36, 1700);
-    },
-    trivia: function () {
-      function card(x, y, bg, shape, ms, fx, rot) {
-        return L("gt-fly", x, y, 13, 0.8, svg("0 0 40 50", '<rect x="1" y="1" width="38" height="48" rx="5" fill="#fff"/><rect x="5" y="5" width="30" height="40" rx="3" fill="' + bg + '"/>' + shape), d(0, ms) + "--fx:" + fx + ";--r:" + rot + "deg;");
-      }
-      var tri = '<path d="M20 14 31 34H9z" fill="#fff"/>', dia = '<path d="M20 12 30 25 20 38 10 25z" fill="#fff"/>', cir = '<circle cx="20" cy="25" r="10" fill="#fff"/>', sq = '<rect x="11" y="16" width="18" height="18" rx="2" fill="#fff"/>';
-      return L("gt-bob", 34, 0.5, 26, 1, svg("0 0 100 100", T(50, 82, 98, "#ffd23f", "?", ' stroke="#7a3a9a" stroke-width="5" paint-order="stroke"'))) +
-        card(8, 8, "#e21b3c", tri, 0, "-180%", -9) + card(14, 28, "#1368ce", dia, 700, "-180%", 7) +
-        card(66, 6, "#26890c", sq, 1400, "180%", 8) + card(72, 27, "#e8b100", cir, 2100, "180%", -7) +
-        L("gt-ripple", 39, 31, 22, 1.6, svg("0 0 80 50", '<ellipse cx="40" cy="40" rx="34" ry="8" fill="none" stroke="#ff6b6b" stroke-width="3"/>')) +
-        L("gt-press", 41, 30, 18, 1.2, svg("0 0 60 50", '<path d="M4 46h52v-6H4z" fill="#3a1a1a"/><path d="M10 40a20 20 0 0 1 40 0z" fill="#e23b3b"/><path d="M18 33a12 10 0 0 1 12-8" fill="none" stroke="#ff9a9a" stroke-width="3" stroke-linecap="round"/>'));
-    },
-    close: function () {
-      var ruler = "", i;
-      for (i = 0; i <= 44; i++) ruler += '<path d="M' + (4 + i * 2) + " " + (i % 5 === 0 ? 4 : 8) + "V14" + '" stroke="' + (i > 34 ? "#ff6b6b" : "#bfe9e4") + '" stroke-width="' + (i % 5 === 0 ? 1.4 : 0.9) + '" opacity=".75"/>';
-      function pin(x, col, ms, h) {
-        return L("gt-drop", x, 22, 6, 0.5, svg("0 0 30 60", '<path d="M15 24V58" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="15" cy="15" r="13" fill="' + col + '" stroke="#fff" stroke-width="3"/>'), d(0, ms));
-      }
-      return L("gt-bob", 12, 2, 76, 7, svg("0 0 140 20", T(70, 17, 22, "rgba(255,255,255,.14)", "1,204", ' stroke="#bfe9e4" stroke-width=".9"'))) +
-        L("", 4, 31, 92, 7, svg("0 0 100 15", '<rect x="2" y="12.5" width="96" height="1.6" rx=".8" fill="#bfe9e4" opacity=".6"/><rect x="73" y="12.2" width="25" height="2.2" rx="1" fill="#ff6b6b"/>' + ruler.replace(/V14/g, "V13"))) +
-        pin(20, "#ff9f1c", 0) + pin(40, "#4aa8ff", 500) + pin(58, "#b685ff", 1000) +
-        L("gt-pop", 33, 6, 18, 2.6, svg("0 0 70 28", '<rect x="1" y="1" width="68" height="26" rx="13" fill="#fff"/>' + T(35, 20, 17, "#15485a", "1,200")), d(0, 1500));
-    },
-    blockbuster: function () {
-      var frames = "", i;
-      for (i = 0; i < 20; i++) frames += '<rect x="' + (i * 20 + 3) + '" y="6" width="14" height="18" rx="1.5" fill="#2a3b66"/><rect x="' + (i * 20 + 5) + '" y="8" width="10" height="14" fill="' + (i % 3 === 0 ? "#f5c518" : i % 3 === 1 ? "#3a6fd6" : "#d8c9a3") + '" opacity=".55"/>' + '<rect x="' + (i * 20 + 3) + '" y="1.6" width="3" height="2.6" fill="#0b1226"/><rect x="' + (i * 20 + 11) + '" y="1.6" width="3" height="2.6" fill="#0b1226"/><rect x="' + (i * 20 + 3) + '" y="26" width="3" height="2.6" fill="#0b1226"/><rect x="' + (i * 20 + 11) + '" y="26" width="3" height="2.6" fill="#0b1226"/>';
-      var beam = function (cls, x, rot) {
-        return L(cls, x, 0, 30, 1.5, svg("0 0 60 40", '<defs><linearGradient id="gtb' + x + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0" stop-opacity=".55"/><stop offset="1" stop-color="#fff6c0" stop-opacity="0"/></linearGradient></defs><path d="M26 0h8l22 40H4z" fill="url(#gtb' + x + ')"/>'), "--r:" + rot + "deg;");
-      };
-      var stripe = '<div class="gt-l" style="left:-45%;top:58%;width:190%;height:30%;transform:rotate(-5deg);overflow:hidden"><div class="gt-scroll" style="width:200%;height:100%">' + svg("0 0 400 30", '<rect width="400" height="30" fill="#0b1226"/>' + frames) + "</div></div>";
-      return beam("gt-sweep", 8, -10) + beam("gt-sweep gt-sweep2", 62, 10) + stripe +
-        L("", 36, 8, 28, 1.25, svg("0 0 70 56", '<rect x="3" y="18" width="64" height="36" rx="3" fill="#15203c" stroke="#f5c518" stroke-width="2.5"/>' + T(35, 44, 15, "#f5c518", "ACTION"))) +
-        L("gt-clap", 36, 4.2, 28, 5.5, svg("0 0 70 12", '<rect x="3" y="1" width="64" height="10" rx="2" fill="#f7f0d4"/><path d="M12 1l-6 10M28 1l-6 10M44 1l-6 10M60 1l-6 10" stroke="#15203c" stroke-width="5"/>'), "transform-origin:4% 100%;") +
-        L("gt-twinkle", 20, 12, 5, 1, svg("0 0 20 20", '<path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#ffe56a"/>')) +
-        L("gt-twinkle gt-tw2", 72, 16, 4, 1, svg("0 0 20 20", '<path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#ffe56a"/>'));
-    },
-    take5tv: function () {
-      var nums = [5, 27, 55, 78, 104], hs = [2, 1, 7, 3, 5], xs = [10, 24, 38, 52, 66];
-      var out = "", i, j, heads;
-      for (i = 0; i < 5; i++) {
-        heads = "";
-        for (j = 0; j < Math.min(hs[i], 5); j++) heads += '<path transform="translate(' + (10 + j * 9) + ' 70) scale(.6)" d="M-6 -2 -10 -8 -4 -5Q0 -6 4 -5L10 -8 6 -2Q6 6 0 7Q-6 6 -6 -2Z" fill="#c8352e"/>';
-        out += L("gt-deal", xs[i], 7, 15, 0.72, svg("0 0 60 84", '<rect x="1.5" y="1.5" width="57" height="81" rx="6" fill="#fffdf8" stroke="#9a0c22" stroke-width="3"/>' + T(30, 44, nums[i] > 99 ? 24 : 30, "#2a120c", nums[i]) + heads), d(0, i * 180) + "--dx:" + ((38 - xs[i]) / 15 * 100) + "%;--r:" + (i * 6 - 12) + "deg;");
-      }
-      return out + L("gt-wob", 40, 31, 12, 1, svg("0 0 20 20", '<path transform="translate(10 10.5) scale(.95)" d="M-6 -2 -10 -8 -4 -5Q0 -6 4 -5L10 -8 6 -2Q6 6 0 7Q-6 6 -6 -2Z" fill="#9a0c22"/>')) +
-        L("gt-wob gt-wob2", 22, 34, 7, 1, svg("0 0 20 20", '<path transform="translate(10 10.5) scale(.95)" d="M-6 -2 -10 -8 -4 -5Q0 -6 4 -5L10 -8 6 -2Q6 6 0 7Q-6 6 -6 -2Z" fill="#c8352e"/>')) +
-        L("gt-wob gt-wob3", 70, 34, 7, 1, svg("0 0 20 20", '<path transform="translate(10 10.5) scale(.95)" d="M-6 -2 -10 -8 -4 -5Q0 -6 4 -5L10 -8 6 -2Q6 6 0 7Q-6 6 -6 -2Z" fill="#c8352e"/>'));
-    },
-    words: function () {
-      var letters = ["W", "O", "R", "D", "S"], back = ["?", "!", "?", "!", "?"], out = "", i;
-      for (i = 0; i < 5; i++) {
-        out += '<div class="gt-l gt-tile" style="left:' + (14 + i * 13.6) + "%;top:" + (12 * 2) + "%;width:12%;height:" + (24) + '%">' +
-          '<div class="gt-tf" style="animation-delay:' + (i * 240) + 'ms">' + svg("0 0 40 40", '<rect x="1" y="1" width="38" height="38" rx="6" fill="#f5c518"/>' + T(20, 29, 26, "#1a2c70", letters[i])) + "</div>" +
-          '<div class="gt-tb" style="animation-delay:' + (i * 240) + 'ms">' + svg("0 0 40 40", '<rect x="1" y="1" width="38" height="38" rx="6" fill="#e8508f"/>' + T(20, 29, 26, "#fff", back[i])) + "</div></div>";
-      }
-      return out +
-        L("gt-floaty", 12, 33, 22, 2.4, svg("0 0 66 28", '<rect x="1" y="1" width="64" height="26" rx="13" fill="#e23b3b"/><circle cx="16" cy="14" r="6" fill="#fff"/><path d="M5 25c1-6 5-8 11-8s10 2 11 8z" fill="#fff"/>' + T(46, 20, 15, "#fff", "A"))) +
-        L("gt-floaty gt-fl2", 66, 33, 22, 2.4, svg("0 0 66 28", '<rect x="1" y="1" width="64" height="26" rx="13" fill="#2f7fd8"/><circle cx="16" cy="14" r="6" fill="#fff"/><path d="M5 25c1-6 5-8 11-8s10 2 11 8z" fill="#fff"/>' + T(46, 20, 15, "#fff", "B"))) +
-        L("gt-bob", 43, 31, 14, 1.4, svg("0 0 56 40", '<path d="M4 4h48a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H26l-10 8v-8H8a4 4 0 0 1-4-4z" fill="#fff"/>' + T(30, 25, 22, "#1a2c70", "...")));
-    },
-    halls: function () {
-      function blob(x, col, ms, w) {
-        return L("gt-hop", x, 20, w, 1, svg("0 0 24 24", '<path d="M12 3.4c-4.4 0-7 3.5-7 7.7V20.4l2.3-1.8 2.4 1.8 2.3-1.8 2.3 1.8 2.4-1.8 2.3 1.8V11.1c0-4.2-2.6-7.7-7-7.7z" fill="' + col + '"/><circle cx="9.3" cy="10.8" r="1.7" fill="#fff"/><circle cx="14.7" cy="10.8" r="1.7" fill="#fff"/><circle cx="9.5" cy="11" r=".8" fill="#1b2412"/><circle cx="14.9" cy="11" r=".8" fill="#1b2412"/>'), d(0, ms));
-      }
-      function torch(x, ms) {
-        return L("", x, 14, 6, 0.5, svg("0 0 30 60", '<rect x="12" y="26" width="6" height="30" rx="2" fill="#5a3a1a"/>')) +
-          L("gt-flame", x, 12, 6, 0.9, svg("0 0 30 34", '<path d="M15 2c6 8 11 12 11 20a11 11 0 0 1-22 0c0-5 3-7 5-11 1 3 2 4 4 4-1-5-1-9 2-13z" fill="#ffb02e"/><path d="M15 16c3 4 5 6 5 10a5 5 0 0 1-10 0c0-3 2-4 5-10z" fill="#fff3a8"/>'), d(0, ms));
-      }
-      return L("", 30, 3, 40, 0.95, svg("0 0 80 84", '<path d="M6 84V34a34 34 0 0 1 68 0v50H60V36a20 20 0 0 0-40 0v48z" fill="#2c3a1e" stroke="#7b8f5c" stroke-width="2"/>')) +
-        L("gt-glow", 36, 8, 28, 1.1, svg("0 0 60 55", '<ellipse cx="30" cy="40" rx="26" ry="30" fill="#ffd979" opacity=".35"/>')) +
-        torch(16, 0) + torch(78, 300) + blob(27, "#e8b84a", 0, 15) + blob(44, "#7ad0ff", 260, 17) + blob(62, "#ff8fb1", 520, 14) +
-        L("gt-twinkle", 10, 4, 3, 1, svg("0 0 20 20", '<path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#fff3a8"/>')) +
-        L("gt-twinkle gt-tw2", 88, 6, 3, 1, svg("0 0 20 20", '<path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#fff3a8"/>'));
-    },
-    dungeons: function () {
-      function torch(x, ms) {
-        return L("", x, 18, 5, 0.5, svg("0 0 30 60", '<rect x="12" y="24" width="7" height="32" rx="2" fill="#4a3320"/>')) +
-          L("gt-flame", x - 0.5, 14.5, 6, 0.9, svg("0 0 30 34", '<path d="M15 2c6 8 11 12 11 20a11 11 0 0 1-22 0c0-5 3-7 5-11 1 3 2 4 4 4-1-5-1-9 2-13z" fill="#ff8a2e"/><path d="M15 16c3 4 5 6 5 10a5 5 0 0 1-10 0c0-3 2-4 5-10z" fill="#ffe9a0"/>'), d(0, ms));
-      }
-      return L("", 34, 3, 32, 0.9, svg("0 0 64 71", '<defs><linearGradient id="gtdoor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd979"/><stop offset="1" stop-color="#c0561e"/></linearGradient></defs><path d="M4 71V30a28 28 0 0 1 56 0v41z" fill="#1a0f26" stroke="#8a6ab0" stroke-width="2"/><path d="M12 71V31a20 20 0 0 1 40 0v40z" fill="url(#gtdoor)" opacity=".85"/>')) +
-        L("gt-glow", 38, 6, 24, 1, svg("0 0 60 60", '<circle cx="30" cy="34" r="28" fill="#ffd979" opacity=".28"/>')) +
-        torch(20, 0) + torch(76, 240) +
-        L("gt-roll", 42, 22, 16, 1, svg("0 0 24 24", '<path d="M12 2 21 7.2v9.6L12 22 3 16.8V7.2z" fill="#f0c14a" stroke="#fff3c4" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 7.4l4.4 7.8H7.6zM12 2v5.4M3 7.2l4.6 8M21 7.2l-4.6 8M7.6 15.2 12 22l4.4-6.8" fill="none" stroke="#a87a10" stroke-width="1" stroke-linejoin="round"/>' + T(12, 14, 4.6, "#5a3a00", "20"))) +
-        L("gt-twinkle", 12, 6, 3, 1, svg("0 0 20 20", '<path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#ffe7a8"/>')) +
-        L("gt-twinkle gt-tw2", 86, 10, 3, 1, svg("0 0 20 20", '<path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#ffe7a8"/>'));
-    }
-  };
-
-  function html(id) {
+  function html(id, ctx) {
     var make = SCENES[id];
     if (!make) return "";
-    return '<div class="gt gt-' + id + '" style="background:' + BG[id] + '" aria-hidden="true"><div class="gt-s">' + make() + "</div></div>";
+    cur = id;
+    var c = ctx && CROP[id] && CROP[id][ctx], st;
+    if (c) {
+      st = "left:" + (-c[0] / c[2] * 100) + "%;width:" + (1600 / c[2] * 100) + "%;padding-top:" + (900 / c[2] * 100) + "%;margin-top:" + (-c[1] / c[2] * 100) + "%;top:0";
+    } else st = "left:0;top:0;width:100%;padding-top:56.25%;margin-top:0";
+    return '<div class="gt gt-' + id + '" style="background:' + STAGE_BASE[id] + '" aria-hidden="true"><div class="gt-s' + (c ? "" : " gt-s-tv") + '" style="' + st + '">' + make() + "</div></div>";
   }
-  function has(id) { return !!SCENES[id]; }
 
   /* Pause the loops of scenes that are off screen (phones keep eight on one
      page) and when the player asks the system for less motion. */
@@ -238,10 +358,10 @@
     if (!list.length) return;
     if (!root.IntersectionObserver) { if (still) for (i = 0; i < list.length; i++) list[i].className += " is-still"; return; }
     var io = new root.IntersectionObserver(function (entries) {
-      var k, el;
+      var k, el, off;
       for (k = 0; k < entries.length; k++) {
         el = entries[k].target;
-        var off = still || !entries[k].isIntersecting;
+        off = still || !entries[k].isIntersecting;
         el.className = el.className.replace(/\s*is-still/g, "") + (off ? " is-still" : "");
       }
     }, { threshold: 0.01 });

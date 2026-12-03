@@ -22,7 +22,7 @@
   var p = game.players || [2, 8], mins = game.mins || 20, steps = T.steps(id), stepHtml = "";
   for (i = 0; i < steps.length; i++) {
     stepHtml += (i ? '<span class="gmenu-arrow">' + T.icon("back") + "</span>" : "") +
-      '<span class="gmenu-step"><span class="pic">' + T.icon(steps[i].icon) + "</span><b>" + esc(steps[i].label) + "</b></span>";
+      '<span class="gmenu-step"><span class="pic">' + steps[i].pic + "</span><b>" + esc(steps[i].label) + "</b></span>";
   }
   function item(key, cls, ico, label) {
     return '<li><button type="button" class="gmenu-item ' + cls + '" data-key="' + key + '"><span class="ico">' + T.icon(ico) + '</span><span class="lab">' + label + "</span>" +
@@ -30,7 +30,7 @@
   }
   var quiet = !!(window.HubSound && window.HubSound.quiet());
   root.innerHTML =
-    '<div class="gmenu-stage">' + T.html(id) + "</div>" +
+    '<div class="gmenu-stage">' + T.html(id, "stage") + "</div>" +
     '<div class="gmenu-head"><h1 class="gmenu-title">' + esc(game.title) + "</h1>" +
     '<div class="gmenu-chips"><span class="gm-chip">' + T.icon("people") + p[0] + "\u2013" + p[1] + "</span>" +
     '<span class="gm-chip">' + T.icon("clock") + mins + "</span>" +

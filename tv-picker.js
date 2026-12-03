@@ -416,7 +416,7 @@
     var st = window.GnTeaser ? window.GnTeaser.steps(current) : [], out = "", i;
     for (i = 0; i < st.length; i++) {
       out += (i ? '<span class="pk-how-a">' + icon("back") + "</span>" : "") +
-        '<span class="pk-how-s"><span class="pk-how-p">' + icon(st[i].icon) + "</span><b>" + st[i].label + "</b></span>";
+        '<span class="pk-how-s"><span class="pk-how-p">' + st[i].pic + "</span><b>" + st[i].label + "</b></span>";
     }
     return out;
   }

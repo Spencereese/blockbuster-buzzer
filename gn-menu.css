@@ -22,7 +22,6 @@
 }
 .tile-grid .gm-card .card:active { transform: scale(0.975); }
 .gm-art { position: absolute; left: 0; top: 0; right: 0; bottom: 60px; display: block; overflow: hidden; }
-.gm-art .gt-s { left: 11%; width: 78%; padding-top: 39%; margin-top: -19.5%; }
 .gm-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(0deg, rgba(8, 6, 14, 0.96), rgba(8, 6, 14, 0.82)); box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.12); }
 .gm-info { position: absolute; left: 16px; right: 74px; bottom: 0; height: 60px; display: flex; flex-direction: column; justify-content: center; }
 .tile-grid .gm-card .gm-title {
@@ -104,10 +103,10 @@ body.gmenu * { box-sizing: border-box; }
 .gmenu-steps { display: flex; align-items: flex-start; justify-content: space-between; padding: 12px 8px 4px; border-radius: 20px; background: rgba(255, 255, 255, 0.07); }
 .gmenu-step { flex: 1 1 0; text-align: center; min-width: 0; }
 .gmenu-step .pic {
-  width: 62px; height: 62px; margin: 0 auto 7px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--gm-accent); color: var(--gm-ink); transform: scale(0.6); opacity: 0;
+  width: 64px; height: 64px; margin: 0 auto 7px; border-radius: 16px; overflow: hidden; display: block;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.3); transform: scale(0.6); opacity: 0;
 }
-.gmenu-step .pic .gi { width: 32px; height: 32px; }
+.gmenu-step .pic svg { display: block; width: 100%; height: 100%; }
 .gmenu-step b { display: block; padding: 0 2px 10px; font: 800 14px/1.1 var(--body); color: #fff; }
 .gmenu-how.is-open .pic { animation: gm-step .4s cubic-bezier(.3, 1.5, .5, 1) forwards; }
 .gmenu-how.is-open .gmenu-step:nth-child(3) .pic { animation-delay: .12s; }

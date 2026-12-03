@@ -83,7 +83,7 @@
     var T = window.GnTeaser, p = game.players || [2, 8], m = game.mins || 20, mt = T.meta(game.id) || {};
     return '<div class="card-row tile gm-card" data-companion="' + esc(game.id) + '" style="--gm-accent:' + (mt.accent || "#f5c518") + ";--gm-ink:" + (mt.ink || "#1a1020") + '">' +
       '<a class="card" href="menu.html?g=' + esc(game.id) + '">' +
-      '<span class="gm-art" aria-hidden="true">' + T.html(game.id) + "</span>" +
+      '<span class="gm-art" aria-hidden="true">' + T.html(game.id, "card") + "</span>" +
       '<span class="gm-shade" aria-hidden="true"></span>' +
       '<span class="gm-info"><span class="card-title gm-title">' + esc(game.title) + "</span>" +
       '<span class="gm-chips"><span class="gm-chip">' + T.icon("people") + p[0] + "\u2013" + p[1] + "</span>" +

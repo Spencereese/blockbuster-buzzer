@@ -12,6 +12,7 @@ var ASSETS = [
   "./hub.css",
   "./hub.js",
   "./tile-art.js",
+  "./gn-glyphs.js",
   "./gn-teaser.js",
   "./gn-teaser.css",
   "./gn-menu.css",
