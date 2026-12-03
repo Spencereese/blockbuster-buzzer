@@ -24,7 +24,7 @@
     play: '<path d="M7.6 4.6v14.8a1.2 1.2 0 0 0 1.8 1l11.3-7.4a1.2 1.2 0 0 0 0-2L9.4 3.6a1.2 1.2 0 0 0-1.8 1z"/>',
     people: '<circle cx="9" cy="8" r="3.6"/><path d="M2.4 20c0-4 3-6.6 6.6-6.6s6.6 2.6 6.6 6.6z"/><circle cx="17.4" cy="9" r="2.8"/><path d="M16.8 13.6c3.2.1 5.2 2.2 5.2 5.6h-4.2c0-2.2-.4-4-1-5.6z"/>',
     clock: '<circle cx="12" cy="12" r="8.8"' + S + '/><path d="M12 6.8v5.4l3.4 2.2"' + S + '/>',
-    help: '<circle cx="12" cy="12" r="10"/><path d="M9 9.6a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.2-1.6 2.3" fill="none" stroke="#000" stroke-opacity=".78" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.6" fill="#000" fill-opacity=".78"/>',
+    help: '<mask id="gi-hm" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M9 9.6a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.2-1.6 2.3" fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.6" fill="#000"/></mask><circle cx="12" cy="12" r="10" mask="url(#gi-hm)"/>',
     back: '<path d="M14.6 5 7.6 12l7 7"' + S.replace('3"', '3.4"') + '/>',
     heart: '<path d="M12 21s-8.6-5-8.6-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.6 2.7C20.6 16 12 21 12 21z"/>',
     heartline: '<path d="M12 21s-8.6-5-8.6-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.6 2.7C20.6 16 12 21 12 21z"' + S + '/>',
@@ -239,14 +239,14 @@
   /* ---------- crops: which part of the scene shows where ---------- */
   /* [x, y, w] in scene units; the height follows the box (card 2.56:1, stage 1.6:1) */
   var CROP = {
-    trivia: { card: [560, 150, 1240], stage: [560, 60, 1040] },
+    trivia: { card: [400, 120, 1200], stage: [560, 60, 1040] },
     wheel: { card: [820, 250, 1000], stage: [760, 160, 1000] },
     close: { card: [640, 220, 960], stage: [620, 120, 980] },
     blockbuster: { card: [620, 170, 980], stage: [560, 60, 1040] },
-    take5tv: { card: [620, 170, 1000], stage: [600, 110, 1000] },
+    take5tv: { card: [600, 170, 1000], stage: [600, 110, 1000] },
     words: { card: [640, 30, 960], stage: [620, 0, 980] },
-    halls: { card: [660, 240, 940], stage: [600, 100, 1000] },
-    dungeons: { card: [640, 260, 1000], stage: [600, 120, 1000] }
+    halls: { card: [660, 330, 940], stage: [600, 100, 1000] },
+    dungeons: { card: [600, 260, 1000], stage: [600, 120, 1000] }
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */

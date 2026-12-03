@@ -75,10 +75,10 @@ The new service worker deletes older caches, calls `skipWaiting` and `clients.cl
 
 ## Game menus
 
-The home and the TV picker work like a console game menu. Each game has a looping animated teaser (`gn-teaser.js` draws it, `gn-teaser.css` animates it with transform and opacity only) and a three-picture "how to play" strip, with almost no words.
+The home and the TV picker work like a console game menu. Each game has a looping animated teaser and a three-picture "how to play" strip, with almost no words. The teasers are the TV picker art (`tools/picker-art/art.html`) redrawn as layered SVG scenes in `gn-teaser.js` (same gradients, rays, glows, cards and gold), and `gn-teaser.css` animates the layers with transform and opacity only. Lettering is outlines from `gn-glyphs.js` (`python3 tools/gen-glyphs.py`), so no fonts load. The how-to pictures are small drawn stickers in each game's colors. There are no emoji glyphs anywhere; `node tools/menu-kit-test.js` checks that.
 
 - **Phone home** (`index.html`, `hub.js`, `gn-menu.css`): one big teaser card per game with players and minutes as icon chips. A tap opens `menu.html?g=<id>`.
 - **Phone game menu** (`menu.html`, `menu.js`): the teaser, then a big icon list: Play, How to play (three pictures), Sound (Quiet mode) and Back. Play opens the same page the home tile used to open. Touch, or arrows, Enter and Escape on a keyboard. Every move ticks, and Quiet mode silences it.
 - **TV picker** (`tv-picker.html`, `tv-picker.js`): the focused game's teaser plays behind the hero. OK on a game opens its menu: Play, Favorite, How to play (the pictures show while it is focused) and Back. The remote and the host phone's lobby remote use the same key path. `GnPicker.play(id)` still starts a game directly.
 
-To add a game to the menus, add a scene, steps and META entry in `gn-teaser.js`, then run `node tools/menu-kit-test.js`.
+To add a game to the menus, add a scene, a crop, steps and a META entry in `gn-teaser.js`, then run `node tools/menu-kit-test.js`.
