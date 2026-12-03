@@ -90,10 +90,53 @@
     if (intp === "0" && frac === "" && neg) neg = false;
     return { neg: neg, int: intp, frac: frac };
   }
-  /* plain: years print as 1969, not 1,969. */
+  function addOne(s) {
+    var i, d, out = "", carry = 1;
+    for (i = s.length - 1; i >= 0; i--) {
+      d = s.charCodeAt(i) - 48 + carry;
+      if (d >= 10) { d -= 10; carry = 1; } else carry = 0;
+      out = String(d) + out;
+    }
+    return carry ? "1" + out : out;
+  }
+  /* 1,000,000 up through just under 1,000 quintillion (1e21): "480 million",
+     "1.2 billion". At most two decimals, trailing zeros dropped. Rounding
+     that hits 1,000 of a scale steps up (999.995 million -> 1 billion).
+     1e21 and above stay in full digits. */
+  var SCALES = ["million", "billion", "trillion", "quadrillion", "quintillion"];
+  function wordAmt(intp, frac) {
+    if (intp.length <= 6 || intp.length >= 22) return null;
+    var idx = Math.floor((intp.length - 7) / 3);
+    if (idx < 0 || idx > 4) return null;
+    var cut = (idx + 2) * 3;
+    var head = intp.slice(0, intp.length - cut);
+    var tail = intp.slice(intp.length - cut) + (frac || "");
+    while (tail.length < 3) tail += "0";
+    var dec = parseInt(tail.charAt(0) + tail.charAt(1), 10);
+    if (tail.charAt(2) >= "5") dec += 1;
+    if (dec >= 100) { dec = 0; head = addOne(head); }
+    if (head.length > 3) {
+      if (idx >= 4) return null;
+      idx += 1;
+      head = "1";
+      dec = 0;
+    }
+    var body = head;
+    if (dec > 0) {
+      var ds = (dec < 10 ? "0" : "") + dec;
+      if (ds.charAt(1) === "0") ds = ds.charAt(0);
+      body += "." + ds;
+    }
+    return body + " " + SCALES[idx];
+  }
+  /* plain: years print as 1969, not 1,969. From a million up, "480 million". */
   function fmt(n, plain) {
     var p = parseDec(n);
     if (!p) return "";
+    if (!plain) {
+      var w = wordAmt(p.int, p.frac);
+      if (w) return (p.neg ? "-" : "") + w;
+    }
     var body = plain ? p.int : groupInt(p.int);
     if (p.frac) body += "." + p.frac;
     return (p.neg ? "-" : "") + body;
