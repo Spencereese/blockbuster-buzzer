@@ -41,6 +41,15 @@ These are in `project.yml`, under the target's build settings:
 - `GN_CAST_APP_ID`: `1FD547EE`, the registered Custom Receiver "Game Night" (same ID as
   `companions/cast-sender.js`). `NOTSET` turns Cast off. It also fills `NSBonjourServices`. While
   the receiver is unpublished in the Cast console it only launches on registered test devices.
+- **Version and build number.** Keep `MARKETING_VERSION` as a three-part version (`1.0.0`)
+  and `CURRENT_PROJECT_VERSION` (the build number) as a short integer (`143`, then `144`, ...).
+  Do not use 12-digit timestamp build numbers like `202612040142`, and don't pass them on the
+  `xcodebuild` command line. The Google Cast SDK reads `CFBundleVersion` when it starts
+  scanning for Cast devices (right after the Local Network "allow finding devices" prompt) and
+  splits it on ".", allowing at most 6 digits per part. A 12-digit build number aborts the app
+  (`+[PHTPhenotypeUtil appVersionAsInteger:...]`, crash in build 202612040142, Dec 4).
+  Apple only needs the build number to go up within one version, and for iOS a new version
+  (a new CFBundleShortVersionString) can start a new build sequence.
 - `DEVELOPMENT_TEAM` K4ZTXPQ8J9, bundle ID `io.github.spencereese.gamenight`, iOS 16+, iPhone only.
 
 ## Build on a Mac
