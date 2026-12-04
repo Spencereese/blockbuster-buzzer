@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.83.0",
+  version: "2.84.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -476,6 +476,57 @@ window.HUB = {
       }
     },
     {
+      id: "charades",
+      title: "Charades",
+      blurb: "Act it out. No talking.",
+      players: [2, 12],
+      mins: 20,
+      href: "companions/charades/index.html",
+      mark: "Act",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#3a0d2e",
+        bgGlow: "#8a2266",
+        bgDeep: "#24081d",
+        surface: "#4a1640",
+        surface2: "#350d2c",
+        ink: "#fff3f9",
+        inkDim: "#e2b6ce",
+        accent: "#ffd54a",
+        accentHi: "#ffe58a",
+        accentInk: "#3a0d2e",
+        line: "rgba(255, 213, 74, 0.55)",
+        danger: "#ff5a6e",
+        dangerHi: "#ff9aa6",
+        bar: "rgba(36, 8, 29, 0.94)",
+        barInk: "#ffd54a",
+        glow: "rgba(255, 213, 74, 0.35)",
+        markFrom: "#c42a78",
+        markTo: "#3a0d2e",
+        markInk: "#ffd6ea",
+        title: "#ffd6ea",
+        focus: "#ffe58a",
+        hot: "#ffe58a",
+        overBg: "#5a1830",
+        overInk: "#fff3f9",
+        bannerBg: "rgba(58, 13, 46, 0.92)",
+        themeColor: "#3a0d2e",
+        scheme: "dark",
+        motif: "stage",
+        cardBg: "linear-gradient(160deg, #c42a78 0%, #6a1850 55%, #3a0d2e 100%)"
+      },
+      rules: {
+        summary: [
+          "Play in two teams or free-for-all. Take turns being the actor.",
+          "The actor's phone shows a secret prompt. Act it out with no talking, sounds, or pointing at things. Everyone else guesses out loud.",
+          "Got it: tap Got it (or tip the phone down from your forehead) for a point and the next prompt. Skip moves on with no point.",
+          "When the timer ring runs out, the TV shows the turn's prompts. Tap one to fix a mistake, then Next.",
+          "Each side gets the same number of turns. The most points wins."
+        ]
+      }
+    },
+    {
       id: "wtj",
       title: "Who's the Jew?",
       blurb: "Secret roles. Blend in, or spot them.",
@@ -904,7 +955,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

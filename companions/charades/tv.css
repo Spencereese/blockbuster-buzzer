@@ -1,0 +1,137 @@
+/* Charades, TV view. Old Chromium limits (Chromium 65 / WebView 66):
+   no CSS grid, flex gap, clamp(), min(), aspect-ratio, :has, inset or
+   backdrop-filter. Sizes in rem; root font is 20px at 1920 wide. */
+html { font-size: 1.0417vw; background: #3a0d2e; color-scheme: dark; }
+@media (min-aspect-ratio: 16/9) { html { font-size: 1.8519vh; } }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body.tv {
+  margin: 0; min-height: 100vh; overflow: hidden;
+  color: #fff3f9;
+  font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", "SamsungOne", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased; cursor: default;
+  background: #3a0d2e;
+  background-image: radial-gradient(ellipse at 50% -10%, #8a2266 0%, #4a1139 50%, #24081d 100%);
+}
+.tv-safe { position: absolute; top: 4vh; left: 4vw; right: 4vw; bottom: 4vh; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.tv-head { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; min-height: 3rem; padding-bottom: 0.7rem; border-bottom: 2px solid rgba(255, 122, 184, 0.45); }
+.tv-brand, .tv-kicker, .tv-room, .ch-round { margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.tv-brand { color: #ffd6ea; font-size: 1.3rem; -webkit-flex: 1; flex: 1; }
+.tv-brand span { color: #ff7ab8; margin-left: 0.6rem; }
+.tv-room { color: #ff7ab8; font-size: 1.3rem; margin: 0 1.2rem; }
+.tv-tools { display: -webkit-flex; display: flex; }
+.tv-tools .tv-btn { margin-left: 0.8rem; }
+.is-noinput .tv-tools, .is-noinput .tv-start-row { display: none !important; }
+.via-firetv #tv-full { display: none !important; }
+.tv-btn { min-height: 3.2rem; padding: 0 1.6rem; border-radius: 999px; border: 2px solid rgba(255, 122, 184, 0.65); background: #4a1640; color: #ffb3d6; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.3rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.tv-btn:disabled { opacity: 0.45; }
+.tv-small { min-height: 2.4rem; font-size: 0.9rem; padding: 0 1.1rem; }
+.tv-gold { background: #ffd54a; color: #3a0d2e; border-color: #ffd54a; box-shadow: 0 0 1rem rgba(255, 213, 74, 0.4); }
+.tv-focus:focus { outline: 0.25rem solid #fff3f9; outline-offset: 0.3rem; box-shadow: 0 0 1.4rem rgba(255, 243, 249, 0.6); }
+.tv-panel { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; padding-top: 1.2rem; position: relative; }
+#tv-msg, .tv-over:not([hidden]) { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; }
+.tv-lede { margin: 0 0 2rem; font-size: 2.2rem; max-width: 60rem; line-height: 1.3; }
+
+/* Lobby */
+.tv-lobby:not([hidden]) { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.tv-lobby-copy { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 3rem; }
+.ch-logo { margin: 0 0 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 6rem; line-height: 1; text-transform: uppercase; color: #ffd6ea; text-shadow: 0.25rem 0.25rem 0 #a3195b; }
+.tv-kicker { color: #ff7ab8; font-size: 1.2rem; }
+.tv-code { margin: 0 0 0.6rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 7rem; letter-spacing: 0.12em; line-height: 1; color: #ffd6ea; text-shadow: 0 0 2rem rgba(255, 122, 184, 0.35); }
+.tv-count { margin-bottom: 0.6rem; }
+.ch-lobby-teams { display: -webkit-flex; display: flex; }
+.ch-lteam { -webkit-flex: 0 1 22rem; flex: 0 1 22rem; margin-right: 1.2rem; padding: 0.6rem 1rem; border-radius: 1rem; background: rgba(0, 0, 0, 0.22); border-top: 0.5rem solid #f2b632; }
+.ch-lteam-blue { border-top-color: #3f7fe0; }
+.ch-lteam p { margin: 0 0 0.3rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.ch-lteam ul, .ch-lffa { list-style: none; margin: 0; padding: 0; }
+.ch-lteam li, .ch-lffa li { font-size: 1.5rem; font-weight: 700; padding: 0.15rem 0; }
+.ch-lffa li { display: inline-block; margin: 0 0.7rem 0.6rem 0; padding: 0.4rem 1.1rem; border-radius: 999px; background: #4a1640; }
+.ch-lteam i, .ch-lffa i, .ch-score-name i, .ch-score-list i, .ch-mem i, .ch-final i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.5rem; border-radius: 50%; vertical-align: 0.05rem; }
+.ch-cfg { margin: 0.8rem 0 0; font-size: 1.4rem; color: #f0c6dc; }
+.ch-cfg b { color: #ffd6ea; }
+.ch-gear { margin-top: 0.8rem; }
+.ch-opt { margin: 0 0.8rem 0.6rem 0; font-size: 1.1rem; min-height: 2.8rem; }
+.tv-start-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 1.2rem; }
+.tv-start { min-width: 16rem; min-height: 4.4rem; font-size: 2rem; }
+.ch-gear-btn { margin-left: 1rem; }
+.tv-qr-box { -webkit-flex: 0 0 auto; flex: 0 0 auto; text-align: center; }
+.tv-qr { display: block; width: 22rem; height: 22rem; border-radius: 1rem; border: 0.5rem solid #fff; background: #fff; box-shadow: 0 0 2.4rem rgba(255, 122, 184, 0.45); overflow: hidden; }
+.tv-qr svg { display: block; width: 100%; height: 100%; }
+.tv-qr-cap { margin: 0.8rem 0 0; font-size: 1.3rem; color: #f0c6dc; }
+
+/* Game */
+.ch-game:not([hidden]) { display: -webkit-flex; display: flex; }
+.ch-main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; padding-right: 2rem; }
+.ch-round { color: #ff7ab8; font-size: 1.5rem; margin-bottom: 0.8rem; }
+.ch-who { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.ch-av { display: inline-block; width: 6rem; height: 6rem; border-radius: 50%; margin-right: 1.2rem; box-shadow: 0 0 0 0.4rem rgba(255, 255, 255, 0.14); }
+.ch-who-name { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 5.4rem; line-height: 1; text-transform: uppercase; color: #fff3f9; }
+.ch-tag { margin-left: 1.2rem; padding: 0.3rem 1.2rem; border-radius: 999px; font-weight: 900; font-size: 1.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.ch-who.is-ready .ch-av { -webkit-animation: ch-bob 1.6s ease-in-out infinite; animation: ch-bob 1.6s ease-in-out infinite; }
+@-webkit-keyframes ch-bob { 0%, 100% { -webkit-transform: translateY(0); } 50% { -webkit-transform: translateY(-0.6rem); } }
+@keyframes ch-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.6rem); } }
+.ch-ready-ring { margin-top: 1.4rem; opacity: 0.55; }
+.ch-ready-ring .ch-ring { width: 12rem; height: 12rem; }
+.ch-ready-ring .ch-ring b { font-size: 5rem; }
+.ch-act-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.ch-act-row .ch-who { margin-left: 3rem; -webkit-flex-direction: column; flex-direction: column; }
+.ch-act-row .ch-av { width: 9rem; height: 9rem; margin: 0 0 1rem; }
+.ch-act-row .ch-tag { margin: 0.8rem 0 0; }
+
+.ch-ring { position: relative; width: 24rem; height: 24rem; }
+.ch-ring svg { display: block; width: 100%; height: 100%; }
+.ch-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 7; }
+.ch-ring-fg { fill: none; stroke: #4ad6a0; stroke-width: 7; stroke-linecap: round; }
+.ch-ring.is-low .ch-ring-fg { stroke: #ff5a6e; }
+.ch-ring b { position: absolute; left: 0; right: 0; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 10rem; line-height: 1; color: #fff3f9; }
+.ch-ring.is-low b { color: #ff8a98; }
+
+/* Scores */
+.ch-scores { -webkit-flex: 0 0 24rem; flex: 0 0 24rem; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; }
+.ch-score { margin: 0 0 1.2rem; padding: 1rem 1.4rem; border-radius: 1.2rem; background: rgba(0, 0, 0, 0.25); border-left: 0.6rem solid #f2b632; opacity: 0.8; }
+.ch-score-blue { border-left-color: #3f7fe0; }
+.ch-score.is-turn { opacity: 1; box-shadow: 0 0 0 0.25rem #fff3f9, 0 0 2rem rgba(255, 213, 74, 0.5); }
+.ch-score-name { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.8rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.ch-score b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 5.6rem; line-height: 1; color: #ffd6ea; }
+.ch-mems { display: block; margin-top: 0.4rem; }
+.ch-mem { display: inline-block; margin: 0.2rem 0.8rem 0.2rem 0; font-size: 1.2rem; color: #f0c6dc; }
+.ch-score-list { list-style: none; margin: 0; padding: 0; }
+.ch-score-list li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; margin: 0 0 0.6rem; padding: 0.5rem 1rem; border-radius: 0.8rem; background: rgba(0, 0, 0, 0.25); font-size: 1.6rem; font-weight: 700; }
+.ch-score-list li.is-turn { box-shadow: 0 0 0 0.2rem #fff3f9; }
+.ch-score-list b { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 2.4rem; color: #ffd6ea; }
+
+/* Review */
+.ch-rev { width: 100%; max-width: 52rem; }
+.ch-rev-head { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; margin-bottom: 1rem; }
+.ch-rev-head .ch-av { width: 4rem; height: 4rem; }
+.ch-rev-head .ch-who-name { font-size: 3.4rem; }
+.ch-rev-pts { margin-left: 2rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 5rem; color: #ffd54a; }
+.ch-log { list-style: none; margin: 0; padding: 0; text-align: left; }
+.ch-log li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 0 0 0.5rem; padding: 0.5rem 1rem; border-radius: 0.8rem; background: rgba(0, 0, 0, 0.25); font-size: 2rem; font-weight: 700; }
+.ch-log li.is-miss > span:last-child { opacity: 0.55; text-decoration: line-through; }
+.ch-mark { -webkit-flex: 0 0 auto; flex: 0 0 auto; width: 2.2rem; height: 2.2rem; margin-right: 1rem; border-radius: 50%; position: relative; background: #2fbf71; }
+.ch-mark:after { content: ""; position: absolute; left: 0.65rem; top: 0.35rem; width: 0.6rem; height: 1.1rem; border: solid #062a16; border-width: 0 0.25rem 0.25rem 0; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.ch-log li.is-miss .ch-mark { background: #ff8a5b; }
+.ch-log li.is-miss .ch-mark:after { left: 1rem; top: 0.45rem; width: 0.22rem; height: 1.3rem; border: 0; background: #3a1405; }
+.ch-log li.is-miss .ch-mark:before { content: ""; position: absolute; left: 1rem; top: 0.45rem; width: 0.22rem; height: 1.3rem; background: #3a1405; -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+
+/* Full-screen flash on got / skip / time */
+.ch-flash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; opacity: 0; }
+.ch-flash.is-got { -webkit-animation: ch-flash-got 0.7s ease-out; animation: ch-flash-got 0.7s ease-out; }
+.ch-flash.is-skip { -webkit-animation: ch-flash-skip 0.7s ease-out; animation: ch-flash-skip 0.7s ease-out; }
+.ch-flash.is-time { -webkit-animation: ch-flash-time 1s ease-out; animation: ch-flash-time 1s ease-out; }
+@-webkit-keyframes ch-flash-got { 0% { opacity: 0.55; background: #2fbf71; } 100% { opacity: 0; background: #2fbf71; } }
+@keyframes ch-flash-got { 0% { opacity: 0.55; background: #2fbf71; } 100% { opacity: 0; background: #2fbf71; } }
+@-webkit-keyframes ch-flash-skip { 0% { opacity: 0.45; background: #ff8a5b; } 100% { opacity: 0; background: #ff8a5b; } }
+@keyframes ch-flash-skip { 0% { opacity: 0.45; background: #ff8a5b; } 100% { opacity: 0; background: #ff8a5b; } }
+@-webkit-keyframes ch-flash-time { 0% { opacity: 0.45; background: #ff5a6e; } 100% { opacity: 0; background: #ff5a6e; } }
+@keyframes ch-flash-time { 0% { opacity: 0.45; background: #ff5a6e; } 100% { opacity: 0; background: #ff5a6e; } }
+
+/* Over */
+.tv-kicker { font-size: 1.4rem; }
+.ch-winner { margin: 0.4rem 0 1.2rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 5.6rem; text-transform: uppercase; color: #ffd54a; }
+.ch-final { list-style: none; margin: 0; padding: 0; width: 40rem; max-width: 90vw; }
+.ch-final li { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center; margin: 0 0 0.6rem; padding: 0.7rem 1.4rem; border-radius: 0.9rem; background: rgba(0, 0, 0, 0.25); font-size: 2.2rem; font-weight: 700; }
+.ch-final li.is-win { background: #ffd54a; color: #3a0d2e; }
+.ch-final i { width: 1.4rem; height: 1.4rem; }
+.ch-final em { font-style: normal; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 3rem; }
