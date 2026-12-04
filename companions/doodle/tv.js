@@ -513,6 +513,7 @@
   }
   function goHubMenu() {
     var q = [];
+    if (code) q.push("room=" + code);
     if (EMU) q.push("emu=1");
     if (VIA) q.push("via=" + VIA);
     location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
@@ -561,6 +562,7 @@
       if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
+      if (data.game === "lobby") { goHubMenu(); return; }
       if (data.game !== GAME) {
         if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
         deadRoom("Room " + code + " is a different game.");

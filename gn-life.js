@@ -567,6 +567,13 @@
     room = data || null;
     ctx = c || ctx;
     if (!ctx) return;
+    /* Host went back to the app home while casting: the room is a lobby
+       again. The phone leaves the game page instead of sitting in a
+       controller for a game the TV is no longer showing. */
+    if (!isTv() && room && room.game === "lobby" && ctx.game && ctx.game !== "lobby") {
+      leaveNow();
+      return;
+    }
     if (inRoom()) armTrap();
     if (inRoom() && !ctx.over) remember();
     else if (!isTv() && ctx.code && (life().closed || ctx.over)) forgetIf(ctx.code);
