@@ -1492,6 +1492,7 @@
       if (data.game === "wheel") { toWheel(code); return; }
       if (data.game === "halls") { toHalls(code); return; }
       if (data.game === "close") { toClose(code); return; }
+      if (data.game === "charades") { toCharades(code); return; }
       if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv" && data.game !== "words") {
         deadRoom("Room " + code + " is a different game.");
         return;
@@ -1530,6 +1531,9 @@
   }
   function toClose(roomCode) {
     location.replace(baseDir() + "companions/close/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toCharades(roomCode) {
+    location.replace(baseDir() + "companions/charades/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }
   function toHalls(roomCode) {
     location.replace(baseDir() + "halls.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
@@ -1582,7 +1586,7 @@
       going = "";
       if (from !== code) return;
       var ok = target && target.tvId === uid && !(target.life && target.life.closed) &&
-        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close" || target.game === "lobby") &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close" || target.game === "charades" || target.game === "lobby") &&
         !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
@@ -1590,6 +1594,7 @@
       if (target.game === "wheel") { toWheel(next); return; }
       if (target.game === "halls") { toHalls(next); return; }
       if (target.game === "close") { toClose(next); return; }
+      if (target.game === "charades") { toCharades(next); return; }
       saveRoom(next);
       watch(next);
     }, function () {
@@ -1736,6 +1741,10 @@
     }
     if (id === "close") {
       location.assign(baseDir() + "companions/close/tv.html" + pageQuery());
+      return;
+    }
+    if (id === "charades") {
+      location.assign(baseDir() + "companions/charades/tv.html" + pageQuery());
       return;
     }
     if (id === "halls") {

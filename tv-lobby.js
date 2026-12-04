@@ -34,7 +34,7 @@
   var KEY_ROOM = "gn-tv-lobby";
   var START = {
     trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
-    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html"
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
   function seed(id) {
@@ -44,6 +44,7 @@
     if (id === "words") return { phase: "locked", round: 1, words: { stage: "lobby" } };
     if (id === "wheel") return { wheel: { stage: "lobby" } };
     if (id === "close") return { close: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 8, tw: true } } };
+    if (id === "charades") return { charades: { g: { stage: "lobby" }, cfg: { mode: "teams", secs: 60, rounds: 3, cats: "movies,actions,animals,people" } } };
     if (id === "halls") return { phase: "locked", round: 1, halls: { stage: "lobby" } };
     if (id === "dungeons") return { dungeons: { stage: "lobby" } };
     return null;
