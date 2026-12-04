@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ridgefire · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070d22">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Ridgefire. Same rules as the other TV pages: ES5 script,
+     Firebase 8 namespaced SDK, no CSS grid/gap/clamp, remote-only
+     navigation (arrow keys + OK), and ?via=cast|airplay|firetv|browser.
+     The TV runs the game (authoritative). Phones are controllers and send
+     input over a WebRTC data channel, with RTDB as the fallback. -->
+<body class="tv">
+<canvas id="rf-canvas" width="960" height="540" aria-hidden="true"></canvas>
+<div class="tv-safe" id="tv-ui">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Ridgefire</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text"></p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <h1 class="rf-logo">Ridge<em>fire</em></h1>
+      <div class="rf-code-row">
+        <p class="tv-code" id="tv-code-big"></p>
+      </div>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+    </div>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <div class="rf-over-art" id="rf-over-art" aria-hidden="true"></div>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+    </div>
+  </section>
+</div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="link.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.86.0",
+  version: "2.87.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -628,6 +628,57 @@ window.HUB = {
       }
     },
     {
+      id: "ridgefire",
+      title: "Ridgefire",
+      blurb: "Co-op run-and-gun. Hold your phone sideways.",
+      players: [1, 4],
+      mins: 5,
+      href: "companions/ridgefire/index.html",
+      mark: "RF",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#070d22",
+        bgGlow: "#1b2f63",
+        bgDeep: "#04081a",
+        surface: "#14234d",
+        surface2: "#0e1a3c",
+        ink: "#fff6e8",
+        inkDim: "#b9c3e0",
+        accent: "#ff9f43",
+        accentHi: "#ffd9a3",
+        accentInk: "#2a1608",
+        line: "rgba(255, 176, 82, 0.55)",
+        danger: "#f04a3a",
+        dangerHi: "#ff9a7a",
+        bar: "rgba(4, 8, 26, 0.94)",
+        barInk: "#ff9f43",
+        glow: "rgba(255, 159, 67, 0.35)",
+        markFrom: "#ff6a3d",
+        markTo: "#1b2f63",
+        markInk: "#fff6e8",
+        title: "#ffd9a3",
+        focus: "#ffd9a3",
+        hot: "#ffd9a3",
+        overBg: "#3a1f14",
+        overInk: "#fff6e8",
+        bannerBg: "rgba(7, 13, 34, 0.92)",
+        themeColor: "#070d22",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #1b2f63 0%, #0d1d4a 55%, #070d22 100%)"
+      },
+      rules: {
+        summary: [
+          "1 to 4 players on the TV. Each phone is a controller: turn it sideways.",
+          "The stick on the left runs and aims in 8 directions. Up aims up, down crouches. Jump and Fire are on the right.",
+          "Cross the coastal radar ridge at night. Grab the parachute pods for the spread shot or the laser.",
+          "A hit knocks you down. A teammate standing close gets you back up.",
+          "If everyone is down, the team spends one shared life and starts again at the last checkpoint.",
+          "The ridge radar walker waits at the end. Shoot its glowing dish to win."
+        ]
+      }
+    },
+    {
       id: "spontuneous",
       title: "Spontuneous",
       blurb: "Buzzer, timer, and scores.",
@@ -1005,7 +1056,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ridgefire · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070d22">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="ridgefire.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="ridgefire">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar" id="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Ridgefire</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Ridgefire">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=ridgefire" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<main class="room rf">
+  <p class="connect" id="connect" role="status"></p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section id="gate" hidden>
+    <form id="join-form">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
+    </form>
+  </section>
+
+  <section id="lobby" class="rf-lobby" hidden>
+    <p class="rf-big">Room code</p>
+    <p class="rf-room" id="lobby-code"></p>
+    <ul class="rf-people" id="lobby-people"></ul>
+    <div id="qh-slot" hidden></div>
+    <button type="button" class="btn btn-gold rf-start" id="lobby-start" hidden>Start</button>
+  </section>
+</main>
+
+<section id="pad" class="rf-pad" hidden aria-label="Controller">
+  <div class="rf-stick" id="stick" aria-label="Move and aim">
+    <div class="rf-stick-base">
+      <i class="rf-ar rf-ar-u"></i><i class="rf-ar rf-ar-d"></i><i class="rf-ar rf-ar-l"></i><i class="rf-ar rf-ar-r"></i>
+    </div>
+    <div class="rf-knob" id="knob"></div>
+  </div>
+  <div class="rf-mid">
+    <span class="rf-slot" id="pad-slot"></span>
+    <svg class="rf-lag" id="pad-lag" viewBox="0 0 48 48" aria-label="Slower connection"><path d="M6 32a18 18 0 0 1 36 0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M24 32l11-13" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M7 7l34 34" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
+    <div class="rf-lives" id="pad-lives" aria-hidden="true"></div>
+  </div>
+  <div class="rf-buttons">
+    <button type="button" class="rf-btn rf-jump" id="btn-jump" aria-label="Jump">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10l20 22h-12v22H24V32H12z" fill="currentColor"/></svg>
+    </button>
+    <button type="button" class="rf-btn rf-fire" id="btn-fire" aria-label="Fire">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="32" cy="32" r="7" fill="currentColor"/><path d="M32 4v10M32 50v10M4 32h10M50 32h10" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="rf-rotate" id="rotate" hidden aria-hidden="true">
+    <svg viewBox="0 0 120 120"><rect x="40" y="14" width="40" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="6"/><path d="M22 92a44 44 0 0 0 76 0" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M92 78l8 16-18 2z" fill="currentColor"/></svg>
+  </div>
+</section>
+<script src="../../settings.js"></script>
+<script src="../../chrome.js"></script>
+<script src="../../gn-host.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="link.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
