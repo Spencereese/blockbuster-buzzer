@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17141f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="gn-teaser.css">
+<link rel="stylesheet" href="gn-menu.css">
+<script src="pwa.js"></script>
+</head>
+<!-- The phone's game menu, between the home and a game: the game's looping
+     teaser, a big icon-first list (Play, How to play, Sound, Back) and
+     almost no words. ?g=<game id>. Play opens the same page the home tile
+     opened before. See menu.js. -->
+<body class="gmenu">
+<div class="gmenu-wrap" id="gmenu"></div>
+<script src="settings.js"></script>
+<script src="registry.js"></script>
+<script src="gn-glyphs.js"></script>
+<script src="gn-teaser.js"></script>
+<script src="menu.js"></script>
+</body>
+</html>

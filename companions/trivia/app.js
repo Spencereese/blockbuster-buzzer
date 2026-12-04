@@ -79,8 +79,32 @@
    players/{uid}/av: avatar color index picked on the phone.
    Rules: only the host can write trivia fields (the TV can only set up
    the lobby and ask to start); a player can only write their own buzz,
-   once per attempt, while buzzers are open. */
-import { db, auth, ensureUser, onUser, displayName } from "../../auth.js";
+   once per attempt, while buzzers are open.
+
+   Lock-in and reveal (v2.34): every mode answers on the phone. Nobody
+   judges themselves: the host phone grades, reveals and moves on by
+   itself (trivia/due = server time of the next automatic step).
+     who/{uid}:  only these players may answer (Wheel turn, Pursuit unit)
+     d:          difficulty of the question on screen (1 easy .. 3 hard)
+     diff:       the game's setting (easy | mixed | hard)
+     finale:     double | wager | ghost; x2 = this question counts double
+     twists:     the Screw and a Bluff round are on
+     tok/{uid}:  holds the Screw this question; screw/{uid} = { t, n, at }
+     sdl/{uid}:  a screwed player's answer deadline (server time)
+     gf:         Ghost final is on; ghost/{uid} = out of lives (half points)
+     bluff:      a Bluff round (Fib Hunt rules) inside a Quiz game
+     six:        the Classic Six names and colours are in use
+     results/{uid}.s streak, .k screw points, .g turned ghost, .b bonus */
+import { db, auth, ensureUser, onUser, displayName, iconField, validIcon, guestId } from "../../auth.js";
+import * as Sets from "./sets.js";
+import { TEMPLATES, THEMES } from "./kit.js";
+import * as Mc from "./mc.js";
+import {
+  normalizeList,
+  syncCustom,
+  primaryPath,
+  payloadFromList
+} from "./custom-sync.js";
 import {
   ref,
   get,
@@ -91,6 +115,7 @@ import {
   onDisconnect,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { joinHost, takeHost, handOff, autoHost, markOnline as presenceOn, markLeaving as presenceOff } from "../hostsync.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-trivia";
@@ -103,6 +128,7 @@ const SEEN_KEY = "gn-trivia-seen";
 const SEEN_MAX = 400;
 const CUSTOM_ID = "custom";
 const MIX_ID = "mix";
+const SIX_ID = "six";
 const MIX_RUN = 4;
 const MINI_SIZE = 3;
 const MAX_PICKS = 3;
@@ -117,24 +143,23 @@ const els = {};
 [
   "connect", "error", "gate", "host", "player", "join-host", "tv-tip", "h-buzz", "h-me", "claim-host", "join-form", "join-code", "join-name",
   "join-submit", "room-code", "tv-hint", "setup", "final", "final-winner", "lobby-players", "packs",
-  "count", "pts", "start", "edit-custom", "custom", "custom-form", "custom-mode", "custom-q", "custom-a",
-  "custom-save", "custom-cancel", "custom-list", "custom-done", "play", "q-meta", "h-question", "h-answer",
+  "count", "count-opt", "start", "custom", "sets-home", "sets-list", "custom-row", "tpl-view", "tpl-list", "tpl-back", "set-colors", "set-cloud", "set-play", "qrows", "q-add", "end-actions", "end-again", "end-new", "end-menu", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "set-mc", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
-  "p-meta", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
-  "mode", "mode-note", "buzz-opts", "custom-cat", "h-cats", "p-cats",
+  "p-meta", "p-wait", "p-wait-av", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
+  "mode", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
-  "wager-opt", "wager-row", "pts-opt", "wager-toggle", "h-results",
+  "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
   "p-pad", "p-choices", "p-type", "p-type-input", "p-lock-note", "p-wager", "p-wager-range", "p-wager-num", "p-wager-max",
   "h-pad", "h-choices", "h-type", "h-type-input", "h-lock-note", "h-wager", "h-wager-range", "h-wager-num", "h-wager-max",
   "p-party", "p-vote", "p-fib", "p-fib-input", "p-party-note", "h-party", "h-vote", "h-fib", "h-fib-input", "h-party-note",
-  "pack-label", "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
-  "classic-opt", "classic-row", "wedgewin-opt", "wedgewin-row", "h-cvote", "p-cvote",
-  "h-code", "settings", "settings-open", "settings-done", "settings-summary", "h-bar", "timer-open", "more-open", "more",
+  "edit-prompts", "prompts", "prompt-form", "prompt-text", "prompt-list", "prompts-done",
+  "h-cvote", "p-cvote",
+  "h-code", "settings", "settings-open", "settings-done", "settings-title", "h-bar", "timer-open", "more-open", "more",
   "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
   "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt",
   "pteams", "pcset", "h-team", "p-team",
-  "reclaim", "reclaim-q", "reclaim-sub", "reclaim-yes", "reclaim-no"
+  "reclaim", "reclaim-q", "reclaim-sub", "reclaim-yes", "reclaim-no", "h-clock"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -152,32 +177,55 @@ let buzzing = false;
 let clock = 0;
 let fairSeconds = 20;
 let editIndex = -1;
+let editSetId = "";
+let roomSetIdx = {};
+let unsets = null;
+let setsUser = "";
+const sharedCache = {};
 let autoKey = "";
+/* Last question the typed/fib fields were filled for. Cleared when the
+   question index or text changes, not on mid-question re-renders. */
+let typedFor = "";
+function syncTypedAnswerFields(t, stage) {
+  const key = (!t || stage === "lobby" || stage === "over") ? "" : (typeof t.n === "number" ? t.n : "") + ":" + (t.q || "");
+  if (key === typedFor) return;
+  typedFor = key;
+  ["h-type-input", "p-type-input", "h-fib-input", "p-fib-input"].forEach((id) => {
+    if (els[id]) els[id].value = "";
+  });
+}
 let expiredKey = "";
 let lastBuzzKey = "";
 const prefs = readJson(PREFS_KEY, {}) || {};
-let packId = typeof prefs.pack === "string" ? prefs.pack : "mix";
+let packId = typeof prefs.pack === "string" ? (prefs.pack === CUSTOM_ID ? "set:" + Sets.DEFAULT_ID : prefs.pack) : "mix";
 let countPref = typeof prefs.count === "number" ? prefs.count : 20;
-let ptsPref = typeof prefs.pts === "number" ? prefs.pts : 1;
-let modePref = ["answer", "vote", "fib", "pursuit"].indexOf(prefs.mode) !== -1 ? prefs.mode : "buzz";
+const ptsPref = 1;
+/* Buzzer race is gone from the menu: old "buzz" prefs play Quiz. */
+let modePref = ["answer", "vote", "fib", "pursuit"].indexOf(prefs.mode) !== -1 ? prefs.mode : "answer";
 /* Pursuit board length: "quick" (about 25 min) or "classic" (about an hour). */
 let lenPref = prefs.plen === "quick" ? "quick" : "classic";
 /* Pursuit teams (0 = everyone for themselves, or 2-4 teams) and the
    category set ("" = Game Night, "six" = Classic Six). */
 let teamsPref = [2, 3, 4].indexOf(prefs.pteams) !== -1 ? prefs.pteams : 0;
 let csetPref = prefs.cset === "six" ? "six" : "";
-/* Classic (board game) = the old Category wheel, now a setting (off by default). */
+/* Wheel (internally "wedges", the old Category wheel) is its own mode button. */
 let classicPref = prefs.classic === true || prefs.mode === "wedges";
-let wedgeWinPref = prefs.wedgewin === true;
+if (classicPref) modePref = "answer";
+const wedgeWinPref = false;
 function effMode() { return classicPref ? "wedges" : modePref; }
-function mixOn() { return !classicPref && !isParty(modePref) && modePref !== "pursuit" && packId === MIX_ID; }
-function wagerOn() { return wagerPref && !classicPref && !isParty(modePref) && modePref !== "pursuit"; }
-let wagerPref = prefs.wager === true;
+function quizPref() { return !classicPref && modePref === "answer"; }
+function mixOn() { return quizPref() && packId === MIX_ID; }
+let diffPref = ["easy", "mixed", "hard"].indexOf(prefs.diff) !== -1 ? prefs.diff : "mixed";
+let finalePref = ["double", "wager", "ghost"].indexOf(prefs.finale) !== -1 ? prefs.finale : prefs.wager === true ? "wager" : "ghost";
+let twistsPref = prefs.twists !== false;
+let wagerPref = finalePref === "wager";
+function wagerOn() { return wagerPref && quizPref(); }
 let pickKey2 = "";
 let lockKey = "";
 let sending = false;
 let pickKey = "";
 let startKey = 0;
+let lobbyKey = 0;
 let seenKey = "";
 let avPref = (() => {
   const saved = Number(localStorage.getItem(AV_KEY));
@@ -214,7 +262,13 @@ function esc(value) {
   }[ch]));
 }
 function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
-function setError(message) { setText(els.error, message || ""); }
+/* Errors float over the page (no layout shift) and clear themselves. */
+let errorTimer = 0;
+function setError(message) {
+  setText(els.error, message || "");
+  if (errorTimer) clearTimeout(errorTimer);
+  errorTimer = message ? setTimeout(() => { errorTimer = 0; setText(els.error, ""); }, 4500) : 0;
+}
 function readJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -253,7 +307,7 @@ function friendlyError(error) {
   return "Couldn't connect. Try again.";
 }
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
-function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, pts: ptsPref, mode: modePref, wager: wagerPref, classic: classicPref, wedgewin: wedgeWinPref, plen: lenPref, pteams: teamsPref, cset: csetPref }); }
+function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, mode: modePref, classic: classicPref, plen: lenPref, pteams: teamsPref, cset: csetPref, diff: diffPref, finale: finalePref, twists: twistsPref }); }
 
 /* Host phone: keep the lobby line on the TV in step with the setup. */
 function lobbySync() {
@@ -262,6 +316,8 @@ function lobbySync() {
     "trivia/mode": effMode(),
     "trivia/pack": lobbyPackTitle(),
     "trivia/wager": wagerOn(),
+    "trivia/diff": isParty(effMode()) ? null : diffPref,
+    "trivia/finale": quizPref() ? finalePref : null,
     "trivia/mix": mixOn() ? true : null,
     "trivia/pursuit": lobbyPursuit()
   });
@@ -283,29 +339,191 @@ function tvUrl() {
 /* ---------- packs and custom questions ---------- */
 
 function builtInPacks() { return Array.isArray(window.TRIVIA_PACKS) ? window.TRIVIA_PACKS : []; }
-function readCustom() {
-  const list = readJson(CUSTOM_KEY, []);
-  if (!Array.isArray(list)) return [];
-  return list.filter((item) => item && typeof item.q === "string" && item.q && typeof item.a === "string" && item.a)
-    .map((item) => ({ q: cleanText(item.q, 300), a: cleanText(item.a, 200), cat: CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild" }));
+/* Pack rows: [q, a, cat, [3 wrong], d] (d = 1 easy, 2 medium, 3 hard). */
+function packItem(row) {
+  return { q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null, d: tierOf(row[4]) };
 }
-function writeCustom(list) { writeJson(CUSTOM_KEY, list.slice(0, 200)); }
+function fromSetItem(i) {
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const w = Mc.cleanWrong(i.wrong, i.a);
+  if (w) out.wrong = w;
+  if (i.t) out.t = i.t;
+  return out;
+}
+function choicePool() { return Mc.packPool(window.TRIVIA_PACKS || []); }
+function readFormWrongs(answer) {
+  if (!els["custom-w0"] || !els["custom-w1"] || !els["custom-w2"]) return null;
+  return Mc.cleanWrong([els["custom-w0"].value, els["custom-w1"].value, els["custom-w2"].value], answer);
+}
+function writeFormWrongs(wrong) {
+  if (!els["custom-w0"] || !els["custom-w1"] || !els["custom-w2"]) return;
+  const w = wrong || ["", "", ""];
+  els["custom-w0"].value = w[0] || "";
+  els["custom-w1"].value = w[1] || "";
+  els["custom-w2"].value = w[2] || "";
+}
+/* Classic Six rows: [q, a, slot, d, [other accepted answers]]. */
+function sixItem(row) {
+  return { q: cleanText(row[0], 300), a: cleanText(row[1], 200), cat: row[2], d: tierOf(row[3]), al: Array.isArray(row[4]) ? row[4].slice(0, 6) : null };
+}
+function sixRows() { return (Array.isArray(window.TRIVIA_SIX) ? window.TRIVIA_SIX : []).filter((row) => Array.isArray(row) && CAT_IDS.indexOf(row[2]) !== -1); }
+function readCustomStorage() {
+  const list = readJson(CUSTOM_KEY, []);
+  return Array.isArray(list) ? list : [];
+}
+
+function paintCustomSaved() { paintCloud(); }
+/* Where this phone's sets stand: icon only (phone, spinning ring, cloud with a tick, or a warning). */
+function paintCloud() {
+  const box = els && els["set-cloud"];
+  if (!box) return;
+  const state = Sets.cloudState();
+  if (!box.firstChild) {
+    box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="k-c-local" x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<circle class="k-c-pending" cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="14 36" stroke-linecap="round"/>' +
+      '<path class="k-c-synced" d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.4 4.3 4.3 0 0 1 17 18zM9.5 13.5l2 2 3.5-3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path class="k-c-error" d="M12 4 2.5 20h19zM12 10v4.5M12 17.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  box.className = "k-cloud is-" + state;
+  box.setAttribute("aria-label", state);
+}
+
+let customBackupTimer = 0;
+let customBackupChain = Promise.resolve();
+/* After an edit to My questions: write the exact list to the old cloud backup
+   (users/{uid}/triviaCustom, or guests/{id}/triviaCustom), so a delete sticks. */
+function pushCustomBackup() {
+  clearTimeout(customBackupTimer);
+  paintCloud();
+  customBackupTimer = setTimeout(function () {
+    customBackupChain = customBackupChain.then(pushCustomExact).then(function () { paintCloud(); }).catch(function () {});
+  }, 300);
+}
+async function pushCustomExact() {
+  const user = auth.currentUser;
+  const path = primaryPath(user, guestId());
+  if (!path) return;
+  const payload = payloadFromList(readCustomStorage());
+  if (path.indexOf("guests/") === 0) await update(ref(db, path.replace(/\/triviaCustom$/, "")), { owner: user && user.uid, triviaCustom: payload });
+  else await set(ref(db, path), payload);
+}
+
+function syncCustomBackup() {
+  paintCloud();
+  const run = customBackupChain.then(async function () {
+    const user = auth.currentUser;
+    const gid = guestId();
+    const result = await syncCustom({
+      user: user,
+      guestId: gid,
+      getLocal: readCustomStorage,
+      setLocal: function (list) { writeJson(CUSTOM_KEY, list); },
+      getCloud: async function (path) {
+        const snap = await get(ref(db, path));
+        return snap.exists() ? snap.val() : null;
+      },
+      setCloud: async function (path, payload, who) {
+        if (path.indexOf("guests/") === 0) {
+          const root = path.replace(/\/triviaCustom$/, "");
+          await update(ref(db, root), { owner: who && who.uid, triviaCustom: payload });
+        } else {
+          await set(ref(db, path), payload);
+        }
+      }
+    });
+    if (result && (result.uploaded || (result.path && result.merged && result.merged.length))) paintCustomSaved(true);
+    if (result && result.localChanged) {
+      try { Sets.pullLegacy(); } catch (e) {}
+      try { if (editSetId) renderSets(); } catch (e) {}
+      try { renderSetupControls(); } catch (e) {}
+    }
+    return result;
+  }).catch(function () {});
+  customBackupChain = run.then(function () {}, function () {});
+  return run;
+}
+function setItem(i) {
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const w = Mc.cleanWrong(i.wrong, i.a);
+  if (w) out.wrong = w;
+  if (i.t) out.t = i.t;
+  return out;
+}
 function allPacks() {
   const builtIn = builtInPacks();
   const mixItems = [];
-  builtIn.forEach((pack) => pack.items.forEach((row) => mixItems.push({ q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null })));
+  builtIn.forEach((pack) => pack.items.forEach((row) => mixItems.push(packItem(row))));
   const list = [{ id: MIX_ID, title: "Category mix", items: mixItems, shuffle: true, mix: true }].concat(builtIn.map((pack) => ({
     id: pack.id,
     title: pack.title,
-    items: pack.items.map((row) => ({ q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null })),
+    items: pack.items.map(packItem),
     shuffle: true
   })));
-  const mine = readCustom();
-  list.push({ id: CUSTOM_ID, title: "My questions", items: mine, shuffle: false });
+  /* Classic Six, typed: no choices, so it's the hard way to play. */
+  const six = sixRows();
+  if (six.length) list.push({ id: SIX_ID, title: "Classic Six (type it)", items: six.map(sixItem), shuffle: true, six: true });
+  Sets.listSets().forEach((set) => {
+    if (!set.items.length) return;
+    list.push({ id: "set:" + set.id, title: cleanText(set.name, 24), icon: cleanText(set.emoji, 8), items: set.items.map(setItem), shuffle: true, mine: true, setId: set.id, shared: set.shared });
+  });
+  const me = Sets.myUid() || uid;
+  Object.keys(roomSetIdx).forEach((owner) => {
+    if (owner === me || !roomSetIdx[owner] || typeof roomSetIdx[owner] !== "object") return;
+    Object.keys(roomSetIdx[owner]).forEach((sid) => {
+      const meta = roomSetIdx[owner][sid];
+      if (!meta || typeof meta.name !== "string") return;
+      const items = sharedCache[owner + "/" + sid];
+      list.push({ id: "rs:" + owner + ":" + sid, title: cleanText(meta.name, 24), icon: cleanText(meta.emoji, 8), items: Array.isArray(items) ? items.map(setItem) : [], count: Number(meta.n) || 0, shuffle: true, mine: true, theirs: true, owner: owner, sid: sid, shared: true });
+    });
+  });
   return list;
 }
+function setTitle(set) {
+  const name = cleanText(set.name, 24);
+  const emoji = cleanText(set.emoji, 8);
+  return emoji ? emoji + " " + name : name;
+}
+/* Other players' shared sets: fetch their questions once the host sees them. */
+function loadTheirSets() {
+  Object.keys(roomSetIdx).forEach((owner) => {
+    const sets = roomSetIdx[owner];
+    if (!sets || typeof sets !== "object") return;
+    Object.keys(sets).forEach((sid) => {
+      const key = owner + "/" + sid;
+      if (sharedCache[key] !== undefined) return;
+      sharedCache[key] = null;
+      Sets.loadShared(owner, sid).then((items) => {
+        sharedCache[key] = items;
+        if (role === "host") renderSetupControls();
+      }).catch(() => { delete sharedCache[key]; });
+    });
+  });
+}
+function watchSets() {
+  if (unsets) unsets();
+  unsets = null;
+  roomSetIdx = {};
+  const want = code;
+  if (!want) return;
+  Sets.publishToRoom(want);
+  unsets = Sets.watchRoomSets(want, (idx) => {
+    if (want !== code) return;
+    roomSetIdx = idx && typeof idx === "object" ? idx : {};
+    loadTheirSets();
+    if (role === "host") renderSetupControls();
+  });
+}
+function refreshSets() {
+  const key = Sets.myUid() || "guest";
+  if (key === setsUser) return;
+  setsUser = key;
+  Sets.initSets();
+  if (Sets.canShare()) paintCloud();
+  Sets.syncCloud().then((saved) => { if (saved || Sets.cloudState() === "synced") paintCloud(); if (role === "host") renderSetupControls(); });
+  if (code) Sets.publishToRoom(code);
+}
 function lobbyPackTitle() {
-  if (classicPref) return "Classic · Category wheel";
+  if (classicPref) return "Wheel";
   if (modePref === "pursuit") {
     const board = lenPref === "quick" ? "Quick" : "Classic";
     if (!teamsPref && !csetPref) return "Pursuit · " + board + " board";
@@ -431,6 +649,284 @@ async function restoreDeck() {
   }
 }
 
+
+/* ---------- Lock in, reveal, move on (v2.34) ----------
+   Everyone locks an answer in on their phone; nobody taps Right or Wrong.
+   The host phone closes answers when everyone who may answer is in (or
+   time runs out), waits a beat, grades, reveals, and moves on when
+   trivia/due comes round. Pause stops all of it; Reveal and Next on the
+   host phone are shortcuts. */
+const MC_MS = 20000;
+const TYPED_MS = 30000;
+const SUSPENSE_MS = 1200;
+const ROUND_CARD_MS = 3500;
+const REVEAL_MS = 7000;
+const WHEEL_REVEAL_MS = 5000;
+const WAGER_MS = 30000;
+const VOTE_REVEAL_MS = 9000;
+const FAKES_MS = 60000;
+const FVOTE_MS = 30000;
+/* Score: 500 + 100 per difficulty tier, up to 400 more for speed, then
+   +10% per right answer in a row after the first (up to +50%). */
+const SPEED_PTS = 400;
+const STREAK_STEP = 0.1;
+const STREAK_MAX = 0.5;
+/* The Screw: whoever is last gets it every few questions. They pick a
+   player, who then has SCREW_MS to answer. Right: the screwer loses what
+   the target scored. Wrong: the screwer gains SCREW_PTS. */
+const SCREW_MS = 6000;
+const SCREW_PTS = 500;
+/* Ghost final: the last GHOST_RUN questions. A miss makes you a ghost
+   (half points); whoever is still alive at the end gets SURVIVE_PTS. */
+const GHOST_RUN = 5;
+const SURVIVE_PTS = 1000;
+/* Bluff round (Fib Hunt rules) about every BLUFF_EVERY questions. */
+const BLUFF_EVERY = 6;
+const BLUFF_TRUTH = 600;
+const BLUFF_FOOL = 300;
+
+function tierOf(d) { return d === 2 || d === 3 ? d : 1; }
+function basePts(d) { return 500 + 100 * tierOf(d); }
+const TIER_NAMES = ["", "Easy", "Medium", "Hard"];
+
+/* Difficulty: Easy plays tier 1 (tier 2 when it runs out), Hard plays tier
+   3 then 2, Mixed deals a blend. Unseen cards first inside every tier. */
+function diffOrder(items, want) {
+  const fresh = freshOrder(items);
+  const tier = (n) => fresh.filter((item) => tierOf(item.d) === n);
+  if (want === "easy") return tier(1).concat(tier(2), tier(3));
+  if (want === "hard") return tier(3).concat(tier(2), tier(1));
+  const lists = [tier(1), tier(2), tier(3)];
+  const out = [];
+  const pattern = [0, 1, 0, 2, 1, 0, 1, 2, 1, 2];
+  for (let i = 0; out.length < fresh.length && i < fresh.length * 4; i += 1) {
+    let k = pattern[i % pattern.length];
+    if (!lists[k].length) k = lists.findIndex((l) => l.length);
+    if (k < 0) break;
+    out.push(lists[k].shift());
+  }
+  return out;
+}
+/* Mixed ramps up: inside each category, easier questions come first. The
+   slots stay put, so rounds keep their shape. */
+function rampDeck(items) {
+  const slots = {};
+  items.forEach((item, i) => {
+    if (item.kind) return;
+    const key = item.cat || "wild";
+    (slots[key] = slots[key] || []).push(i);
+  });
+  const out = items.slice();
+  Object.keys(slots).forEach((key) => {
+    const at = slots[key];
+    const sorted = at.map((i) => items[i]).sort((a, b) => tierOf(a.d) - tierOf(b.d));
+    at.forEach((i, j) => { out[i] = Object.assign({}, sorted[j], { r: items[i].r }); });
+  });
+  return out;
+}
+/* Wheel and Pursuit draw per category: same rules, then trim so the
+   mirrored deck stays small. */
+function catOrder(list) {
+  const ordered = diffOrder(list, diffPref);
+  if (diffPref !== "mixed") return ordered.slice(0, 80);
+  return ordered.slice(0, 80).map((item, i) => ({ item: item, i: i })).sort((a, b) => (Math.floor(a.i / 6) - Math.floor(b.i / 6)) || (tierOf(a.item.d) - tierOf(b.item.d))).map((x) => x.item);
+}
+
+/* Twists and the finale go into the quiz deck after the rounds are built. */
+function addTwists(built, title) {
+  let items = built.items.slice();
+  const rounds = built.rounds.slice();
+  const kinds = Array.isArray(built.kinds) ? built.kinds.slice() : rounds.map(() => null);
+  const rcats = Array.isArray(built.rcats) ? built.rcats.slice() : rounds.map(() => null);
+  const cards = Array.isArray(built.cards) ? built.cards.slice() : rounds.map(() => true);
+  const rnums = Array.isArray(built.rnums) ? built.rnums.slice() : rounds.map((x, i) => i + 1);
+  const newRound = (name, kind) => {
+    rounds.push(name);
+    kinds.push(kind);
+    rcats.push(null);
+    cards.push(true);
+    rnums.push(1);
+    return rounds.length - 1;
+  };
+  if (diffPref === "mixed") items = rampDeck(items);
+  let ghostFrom = -1;
+  if (finalePref === "ghost" && items.length >= 6) {
+    const run = Math.min(GHOST_RUN, Math.max(3, Math.floor(items.length / 3)));
+    const r = newRound("Ghost final", "ghost");
+    ghostFrom = items.length - run;
+    for (let i = ghostFrom; i < items.length; i += 1) items[i] = Object.assign({}, items[i], { r: r });
+  }
+  if (twistsPref && items.length >= 8 && playerRows(false).length >= 2) {
+    const fibs = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((row) => ({ q: row[0], a: row[1], fakes: (row[2] || []).slice(0, 3) })));
+    const stop = ghostFrom > 0 ? ghostFrom : items.length;
+    /* A Bluff round takes a question's place, so the count stays put. */
+    for (let at = Math.min(BLUFF_EVERY, Math.max(3, Math.floor(stop / 2))); at <= stop - 2 && fibs.length; at += BLUFF_EVERY + 1) {
+      const fib = fibs.shift();
+      const r = newRound("Bluff round", "bluff");
+      items[at] = { kind: "bluff", q: cleanText(fib.q, 300), a: cleanText(fib.a, 60), fakes: fib.fakes, cat: "wild", r: r };
+    }
+  }
+  return { items: items, rounds: rounds, kinds: kinds, rcats: rcats, cards: cards, rnums: rnums, ghostFrom: ghostFrom, pack: title };
+}
+function firstOfRound(deck, n) {
+  const item = deck.items[n];
+  if (!item || typeof item.r !== "number") return false;
+  for (let i = 0; i < n; i += 1) if (deck.items[i] && deck.items[i].r === item.r) return false;
+  return true;
+}
+
+/* Who may answer right now (Wheel: the turn; Pursuit: the turn's unit). */
+function eligibleRows(t) {
+  const who = t.who || null;
+  return liveRows().filter((row) => !who || who[row.pid] === true);
+}
+function answersDone(t) {
+  const rows = eligibleRows(t);
+  const locked = t.locked || {};
+  const sdl = t.sdl || {};
+  if (t.mode === "pursuit") return rows.some((row) => locked[row.pid]);
+  return rows.length > 0 && rows.every((row) => locked[row.pid] || (typeof sdl[row.pid] === "number" && serverNow() > sdl[row.pid] + 250));
+}
+function answerMs(item) {
+  if (item && (item.t === 10 || item.t === 20 || item.t === 30)) return item.t * 1000;
+  return Array.isArray(item && item.wrong) && item.wrong.length === 3 ? MC_MS : TYPED_MS;
+}
+function runTimer(ms) { return { status: "run", endsAt: Math.round(serverNow() + ms), remainMs: ms, len: ms }; }
+function dueIn(ms) { return Math.round(serverNow() + ms); }
+function answerMatches(typed, item) {
+  if (typedMatches(typed, item.a)) return true;
+  return Array.isArray(item.al) && item.al.some((alt) => typedMatches(typed, alt));
+}
+/* Grade one phone answer against the item and what was shown. */
+function gradeOne(mine, item, shown) {
+  if (mine && typeof mine.c === "number" && shown) return { ok: mine.c === shown.ci, p: mine.c };
+  if (mine && typeof mine.t === "string") return { ok: answerMatches(mine.t, item), p: mine.t.slice(0, 60) };
+  return { ok: false, p: null };
+}
+function pickText(t, p) {
+  if (typeof p === "number") return "ABCD"[p] + ". " + ((t.choices || {})[p] || "");
+  return typeof p === "string" ? p : "";
+}
+
+let flowKey = "";
+let flowTimer = 0;
+/* An auto step the rules turned down is never retried on its own (a rejected
+   write flips the room back, which would re-arm it forever). The host's own
+   button still works. */
+let flowRunning = "";
+const flowDead = {};
+function flowLater(key, ms, fn) {
+  if (flowKey === key || flowDead[key]) return;
+  flowKey = key;
+  if (flowTimer) clearTimeout(flowTimer);
+  flowTimer = setTimeout(() => {
+    flowTimer = 0;
+    if (flowKey !== key || role !== "host") return;
+    flowRunning = key;
+    Promise.resolve().then(fn).catch(() => {}).then(() => { if (flowRunning === key) flowRunning = ""; });
+  }, Math.max(0, ms));
+}
+function flowRejected() { if (flowRunning) flowDead[flowRunning] = true; }
+function flowStop() {
+  flowKey = "";
+  if (flowTimer) clearTimeout(flowTimer);
+  flowTimer = 0;
+}
+function dueLater(key, t, fn) {
+  if (typeof t.due !== "number") return;
+  flowLater(key, t.due - serverNow(), fn);
+}
+async function closeAnswers() {
+  const t = trivia();
+  if (!t.open) return;
+  const patch = { "trivia/open": false };
+  const left = timerLeft(t.timer);
+  if (t.timer && t.timer.status === "run" && left !== null) patch["trivia/timer"] = { status: "pause", remainMs: Math.round(left), len: t.timer.len || Math.round(left) };
+  await hostUpdate(patch);
+}
+/* Runs on every room update and every clock tick on the host phone. */
+function hostFlow() {
+  if (role !== "host" || !room || !offsetKnown) return;
+  if (window.GnLife && window.GnLife.frozen()) return;
+  const t = trivia();
+  const stage = t.stage || "lobby";
+  const step = t.step;
+  if (stage === "lobby" || stage === "over") {
+    flowStop();
+    return;
+  }
+  if (t.paused) {
+    flowStop();
+    return;
+  }
+  if (t.mode === "pursuit") {
+    if (stage === "pcard" && t.ask === "phone") {
+      if (t.open && (answersDone(t) || timerLeft(t.timer) === 0 || !eligibleRows(t).length)) flowLater("close:" + step, 0, closeAnswers);
+      else if (!t.open) flowLater("grade:" + step, SUSPENSE_MS, () => gradePursuit(step));
+    }
+    return;
+  }
+  if (isParty(t.mode)) {
+    if (stage === "round" || stage === "vreveal" || stage === "freveal") dueLater("adv:" + step, t, advance);
+    else if (stage === "vote" && !t.open) flowLater("rev:" + step, SUSPENSE_MS, revealVote);
+    else if (stage === "fvote" && !t.open) flowLater("rev:" + step, SUSPENSE_MS, revealFib);
+    else if ((stage === "fvote" || stage === "fwrite") && typeof t.due === "number") dueLater("due:" + step + ":" + t.attempt, t, stage === "fwrite" ? openFibVote : revealFib);
+    return;
+  }
+  if (t.mode !== "answer" && t.mode !== "wedges") return;
+  if (stage === "round" || stage === "intro" || stage === "reveal") {
+    dueLater("adv:" + step, t, advance);
+    return;
+  }
+  if (stage === "wager") {
+    const rows = liveRows();
+    if (rows.length && rows.every((row) => (t.wlocked || {})[row.pid])) flowLater("adv:" + step + ":all", SUSPENSE_MS, advance);
+    else dueLater("adv:" + step, t, advance);
+    return;
+  }
+  if (stage === "question" && t.ask === "phone") {
+    screwCheck(t);
+    if (t.open) {
+      if (answersDone(t) || timerLeft(t.timer) === 0) flowLater("close:" + step, 0, closeAnswers);
+      return;
+    }
+    flowLater("grade:" + step, SUSPENSE_MS, t.mode === "wedges" ? gradeWheel : revealPhone);
+  }
+}
+
+/* The Screw, host side: apply each screw once. */
+const screwDone = {};
+function screwCheck(t) {
+  const screws = t.screw || {};
+  Object.keys(screws).forEach((by) => {
+    const s = screws[by];
+    if (!s || s.n !== t.n || typeof s.t !== "string") return;
+    const key = code + ":" + t.n + ":" + by;
+    if (screwDone[key]) return;
+    screwDone[key] = true;
+    const deck = readDeck();
+    if (!deck) return;
+    const left = timerLeft(t.timer);
+    const until = Math.round(serverNow() + Math.min(SCREW_MS, left === null ? SCREW_MS : left));
+    deck.screws = deck.screws || {};
+    deck.screws[t.n] = { by: by, t: s.t };
+    saveDeck(deck);
+    hostUpdate({ ["trivia/sdl/" + s.t]: until, ["trivia/tok/" + by]: null }).then((ok) => { if (!ok) delete screwDone[key]; });
+  });
+}
+/* Who gets the Screw on question n: the last-place player. */
+function screwHolder(deck, n) {
+  if (!twistsPref && !trivia().twists) return "";
+  if (n < 2 || (n - 2) % 5 !== 0 || (deck.ghostFrom >= 0 && n >= deck.ghostFrom) || n === deck.items.length - 1) return "";
+  const rows = liveRows();
+  if (rows.length < 2) return "";
+  const low = Math.min.apply(null, rows.map((row) => row.score));
+  const high = Math.max.apply(null, rows.map((row) => row.score));
+  if (low === high) return "";
+  const last = rows.filter((row) => row.score === low);
+  return last[randInt(last.length)].pid;
+}
+
 /* ---------- room data helpers ---------- */
 
 function trivia() { return (room && room.trivia) || {}; }
@@ -444,6 +940,7 @@ function playerRows(byScore) {
       score: typeof row.score === "number" ? row.score : 0,
       joined: typeof row.joined === "number" ? row.joined : 0,
       av: typeof row.av === "number" ? row.av : -1,
+      ico: validIcon(row.icon) ? row.icon + " " : "",
       off: row.on === false
     };
   });
@@ -471,6 +968,50 @@ function timerLeft(timer) {
   if (timer.status === "run" && typeof timer.endsAt === "number") return Math.max(0, timer.endsAt - serverNow());
   if (timer.status === "pause" && typeof timer.remainMs === "number") return Math.max(0, timer.remainMs);
   return null;
+}
+/* Tiny phone sounds for the Pursuit answer clock. Audio starts on the
+   first tap (phones need a gesture); no files. */
+let sfxCtx = null;
+document.addEventListener("pointerdown", () => {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!sfxCtx && C) sfxCtx = new C();
+  else if (sfxCtx && sfxCtx.state === "suspended") sfxCtx.resume();
+}, true);
+function beep(freq, dur, vol, type) {
+  if (!sfxCtx || sfxCtx.state !== "running") return;
+  const o = sfxCtx.createOscillator();
+  const g = sfxCtx.createGain();
+  const t0 = sfxCtx.currentTime;
+  o.type = type || "sine";
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.1, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g);
+  g.connect(sfxCtx.destination);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+let sfxKey = "";
+let sfxSec = 99;
+/* Ticks for the last five seconds and a buzz at time up, only on the
+   phone that is answering the Pursuit card. */
+function puClockSfx(t, left) {
+  if (t.mode !== "pursuit" || t.stage !== "pcard" || left === null || !(t.who || {})[uid] || (t.locked || {})[uid]) return;
+  const key = t.step + ":" + t.q;
+  if (key !== sfxKey) { sfxKey = key; sfxSec = 99; }
+  const sec = Math.ceil(left / 1000);
+  if (t.open && sec >= 1 && sec <= 5 && sec < sfxSec) { sfxSec = sec; beep(1250, 0.05, 0.08, "square"); }
+  if (sec <= 0 && sfxSec > 0) {
+    sfxSec = 0;
+    beep(200, 0.4, 0.14, "sawtooth");
+    if (navigator.vibrate) navigator.vibrate(300);
+  }
+}
+/* A shrinking bar under the clock (CSS reads --tf). */
+function clockBar(node, left, t) {
+  const len = t.timer && t.timer.len ? t.timer.len : 0;
+  node.style.setProperty("--tf", len ? String(Math.max(0, Math.min(1, left / len))) : "1");
 }
 function formatClock(ms) {
   const sec = Math.ceil(ms / 1000);
@@ -504,9 +1045,14 @@ function showGate(message) {
   if (unpc) unpc();
   unpc = null;
   pcData = null;
+  if (unsets) unsets();
+  unsets = null;
+  roomSetIdx = {};
+  if (code) Sets.leaveRoomSets(code);
   role = "";
   code = "";
   room = null;
+  if (window.GnLife && window.GnLife.reset) window.GnLife.reset();
   showOnly("gate");
   document.title = "TV Trivia · Game Night";
   if (!els["join-name"].value) els["join-name"].value = displayName() || "";
@@ -516,8 +1062,51 @@ function showGate(message) {
   setGateBusy(false);
 }
 
+/* A missing field shakes and glows red in place; nothing else moves. */
+function badField(input) {
+  if (!input) return;
+  input.classList.remove("is-bad");
+  void input.offsetWidth;
+  input.classList.add("is-bad");
+  try { input.focus(); } catch (e) {}
+  const clear = () => { input.classList.remove("is-bad"); input.removeEventListener("input", clear); };
+  input.addEventListener("input", clear);
+}
+
 function setGateBusy(on) {
   els["join-submit"].disabled = on || !uid;
+}
+
+/* Room lifecycle (gn-life.js). A Pause from the TV or any phone runs the
+   host's own trivia pause, so clocks and auto steps hold. */
+let lifeOwnPause = false;
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = trivia().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "trivia", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: role === "host", onLeave: () => leaveRoom(true), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "trivia",
+    write: (patch) => update(ref(db, roomPath()), patch),
+    hostPause: () => { if (!trivia().paused) { lifeOwnPause = true; togglePause().catch(() => {}); } },
+    shift: (lp) => {
+      if (lifeOwnPause && trivia().paused) { lifeOwnPause = false; togglePause().catch(() => {}); return {}; }
+      lifeOwnPause = false;
+      const patch = window.GnLife._shiftPatch(lp);
+      const sdl = trivia().sdl || {};
+      Object.keys(sdl).forEach((pid) => { if (typeof sdl[pid] === "number" && sdl[pid] > lp.at) patch["trivia/sdl/" + pid] = sdl[pid] + lp.ms; });
+      return patch;
+    }
+  });
+}
+
+/* One short tip per mode, once per phone (tips.js). */
+function triviaTip() {
+  if (!window.TriviaTips || !room || !code) return;
+  /* While answering, the tip sits at the bottom, clear of the question. */
+  const answering = ["question", "pcard", "vote", "fwrite", "fvote", "wager"].indexOf(trivia().stage) !== -1;
+  const open = document.getElementById("gn-tip");
+  if (open && answering) open.classList.remove("is-top");
+  window.TriviaTips.show(trivia(), uid, { bottom: true, ms: answering ? 5000 : 7000 });
 }
 
 function watchRoom() {
@@ -535,7 +1124,9 @@ function watchRoom() {
       return;
     }
     /* The TV picked another TV game: follow it. */
-    if (room.game === "blockbuster" || room.game === "take5tv" || room.game === "words") {
+    if (room.game && room.game !== "trivia") {
+      const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName);
+      if (hop) { location.replace(hop); return; }
       const next = new URL("../" + room.game + "/index.html", location.href);
       next.searchParams.set("room", code);
       if (myName) next.searchParams.set("name", myName);
@@ -545,11 +1136,41 @@ function watchRoom() {
     showRole();
     render();
     if (role === "host") hostAuto();
+    lifeSync();
+    triviaTip();
+    hostWatch();
   }, () => setError("Lost the room connection. Check your connection."));
   watchBeat();
   watchPc();
+  watchSets();
   startClock();
 }
+/* ---------- one host, one source of truth ---------- */
+let presenceFixedAt = 0;
+let expiryTimer = 0;
+let handoffBusy = false;
+/* Runs on every room update. The host is room.hostId and nothing else; this
+   only (1) repairs my own presence if the database says I'm off while I'm
+   connected, (2) moves the host on when the host really left, and (3) redraws
+   once when a name tips into "gone". */
+function hostWatch() {
+  if (!room || !code || !uid) return;
+  const G = window.GnHost;
+  const me = room.players && room.players[uid];
+  if (me && me.on === false && connected && Date.now() - presenceFixedAt > 3000) {
+    presenceFixedAt = Date.now();
+    markOnline();
+  }
+  clearTimeout(expiryTimer);
+  const wait = G.nextExpiry(room, serverNow());
+  if (wait) expiryTimer = setTimeout(() => { if (room) { render(); hostWatch(); } }, wait);
+  if (!me || handoffBusy || !offsetKnown) return;
+  /* A finished or closed game has nothing left to host. */
+  if ((room.life && room.life.closed) || (room.trivia && room.trivia.stage === "over")) return;
+  handoffBusy = true;
+  autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
+}
+
 /* ---------- never lose a game ---------- */
 function watchBeat() {
   if (unbeat) unbeat();
@@ -582,10 +1203,12 @@ function paintGone() {
 }
 async function takeOver() {
   if (!code || !hostGone()) return;
+  hostPopOkAt = Date.now() + 8000;
   syncUid();
   els["take-over"].disabled = true;
   try {
-    await set(ref(db, roomPath("hostId")), uid);
+    const got = await takeHost(code, uid, room);
+    if (!got.ok) throw new Error("host changed");
     setError("");
     /* Keep playing the same kind of game when someone taps Play again. */
     const t = trivia();
@@ -603,17 +1226,16 @@ async function takeOver() {
     els["take-over"].disabled = false;
   }
 }
-function presenceRef() {
-  return ref(db, "rooms/" + code + "/players/" + uid + "/on");
-}
+/* on = connected. The server stamps offAt when the connection drops, and
+   screens only grey a name after a grace (gn-host.js), so a lock screen or
+   an app switch never reads as "gone". */
 function markOnline() {
   if (!code || !uid || !connected) return;
-  const mine = presenceRef();
-  onDisconnect(mine).set(false).then(() => set(mine, true)).catch(() => {});
+  presenceOn(code, uid);
 }
 function markLeaving(roomCode) {
   if (!roomCode || !uid) return Promise.resolve();
-  return onDisconnect(ref(db, "rooms/" + roomCode + "/players/" + uid + "/on")).cancel().catch(() => {});
+  return presenceOff(roomCode, uid);
 }
 function paintNet() {
   clearTimeout(netTimer);
@@ -636,19 +1258,108 @@ function dropRoom(message) {
 
 function hostPlays() { return !!(room && room.players && room.players[uid]); }
 
+/* Only the signed-in uid that matches rooms/{code}/hostId is the host.
+   An empty uid must never win this check, or every phone looks like the host. */
+function iAmHost() {
+  return !!(uid && !tabAway && room && !(room.life && room.life.closed) && typeof room.hostId === "string" && room.hostId === uid);
+}
+
+/* One tab per phone: the same browser shares one player, so the tab that
+   already holds the room keeps it and a newly opened tab waits behind
+   "Play here". Tapping it moves the seat over and the other tab steps aside. */
+const TAB_ID = Math.random().toString(36).slice(2, 10);
+let tabAway = false;
+let tabChan = null;
+let tabHello = null;
+let hostPopOkAt = 0;
+try { tabChan = typeof BroadcastChannel === "function" ? new BroadcastChannel("gn-trivia-tab") : null; } catch (e) { tabChan = null; }
+function tabSay(msg) { if (tabChan) { try { tabChan.postMessage(msg); } catch (e) {} } }
+function claimTab(passive) {
+  tabAway = false;
+  if (!tabChan || !code) { paintTabAway(); return Promise.resolve(); }
+  if (!passive) {
+    paintTabAway();
+    tabSay({ k: "claim", code: code, id: TAB_ID });
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (away) => {
+      if (done) return;
+      done = true;
+      tabHello = null;
+      if (away) { tabAway = true; flowStop(); }
+      paintTabAway();
+      resolve();
+    };
+    tabHello = finish;
+    setTimeout(() => finish(false), 350);
+    tabSay({ k: "hello", code: code, id: TAB_ID });
+  });
+}
+if (tabChan) {
+  tabChan.onmessage = (ev) => {
+    const m = (ev && ev.data) || {};
+    if (m.id === TAB_ID || !m.code || m.code !== code) return;
+    if (m.k === "hello") {
+      if (!tabAway && role) tabSay({ k: "here", code: code, id: TAB_ID, to: m.id });
+      return;
+    }
+    if (m.k === "here") {
+      if (m.to === TAB_ID && tabHello) tabHello(true);
+      return;
+    }
+    if (m.k !== "claim" || tabAway) return;
+    tabAway = true;
+    flowStop();
+    paintTabAway();
+    render();
+  };
+}
+function paintTabAway() {
+  let el = document.getElementById("tab-away");
+  if (!tabAway) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "tab-away";
+    el.className = "t-tab-away";
+    el.innerHTML = '<div class="t-tab-card"><svg class="t-tab-ico" viewBox="0 0 64 48" aria-hidden="true"><rect x="4" y="10" width="38" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="3.5" opacity=".45"/><rect x="20" y="4" width="40" height="32" rx="5" fill="#241e33" stroke="currentColor" stroke-width="3.5"/><path d="M34 14l10 6-10 6z" fill="currentColor"/></svg>' +
+      '<button type="button" class="btn btn-gold" id="tab-here">Play here</button></div>';
+    document.body.appendChild(el);
+    el.querySelector("#tab-here").addEventListener("click", () => {
+      hostPopOkAt = Date.now() + 8000;
+      claimTab(false);
+      showRole();
+      render();
+      if (role === "host") hostAuto();
+    });
+  }
+  el.hidden = false;
+}
+
 /* Everyone joins as a player; the phone whose uid is hostId also gets the
    host controls. Re-checked on every room update, so a hand-off in the
    lobby (I'm hosting) switches both phones. */
 function showRole() {
-  const next = room && room.hostId === uid ? "host" : "player";
+  if (!room || !uid) return;
+  const next = iAmHost() ? "host" : "player";
   if (next === role) return;
   const was = role;
   role = next;
   /* Ignore a refused claim that flickered this phone to host for a moment. */
-  if (was === "host" && role === "player" && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
+  if (was === "host" && role === "player" && !tabAway && Date.now() - hostSince > 5000 && (trivia().stage || "lobby") !== "lobby") {
     setError("Someone else took over hosting while your phone was away.");
   }
+  if (was === "host" && role === "player") {
+    /* Someone else is hosting now: put this phone's host sheets away so a
+       settings screen can't sit open behind the player view. */
+    openSettings(false);
+    els["end-confirm"].hidden = true;
+    claimArmed = 0;
+  }
   if (role === "host") {
+    /* The host seat moved to this phone (the host left): a crown pops. */
+    if (was === "player" && Date.now() > hostPopOkAt && trivia().stage !== "over" && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
     hostSince = Date.now();
     beat();
     if ((trivia().stage || "lobby") !== "lobby") restoreDeck();
@@ -666,27 +1377,71 @@ function showRole() {
   }
 }
 
+/* Host instead: a takeover is only ever this tap. With a host in the room it
+   takes two taps (the second within 4 s), and it only lands if that host is
+   still who you were looking at. */
+let claimArmed = 0;
 async function claimHost() {
-  if (!code) return;
+  if (!code || !room) return;
+  hostPopOkAt = Date.now() + 8000;
   syncUid();
+  const h = window.GnHost.host(room);
+  const hostHere = h.id && h.seat && !window.GnHost.isGone(room.players[h.id], serverNow());
+  if (hostHere && h.id !== uid && Date.now() > claimArmed) {
+    claimArmed = Date.now() + 4000;
+    setTimeout(() => { if (Date.now() >= claimArmed) { claimArmed = 0; render(); } }, 4100);
+    render();
+    return;
+  }
+  claimArmed = 0;
   try {
-    await set(ref(db, roomPath("hostId")), uid);
-    setError("");
+    const got = await takeHost(code, uid, room);
+    setError(got.ok ? "" : "Someone else is hosting now.");
   } catch (e) {
     setError("Someone is already hosting, and the game has started.");
   }
+  render();
 }
 
-async function leaveRoom() {
+/* Leave buttons ask "Leave?" first, same as the back arrow. */
+function askLeave() {
+  if (window.GnLife && window.GnLife.back && window.GnLife.back()) return;
+  leaveRoom();
+}
+async function leaveRoom(home) {
   const was = code;
-  const wasHost = role === "host";
+  const leaving = room;
+  const wasHost = !!(leaving && leaving.hostId === uid);
   localStorage.removeItem(PLAYER_KEY);
   showCodeInUrl("");
   showGate("");
   if (!was) return;
   await markLeaving(was);
+  const now = serverNow();
+  const players = (leaving && leaving.players) || {};
+  const alive = Object.keys(players).filter((pid) => pid !== uid && !window.GnHost.isGone(players[pid], now));
+  const stage = (leaving && leaving.trivia && leaving.trivia.stage) || "lobby";
+  const tv = !!(leaving && leaving.tvId);
+  const closed = !!(leaving && leaving.life && leaving.life.closed);
+  /* Nobody else is here (and no TV is watching): the room goes with them. */
+  if (leaving && !tv && !alive.length) {
+    try {
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "beats/" + was)).catch(() => {});
+      await remove(ref(db, "rooms/" + was));
+      return;
+    } catch (e) {}
+  }
   try {
-    if (wasHost) await remove(ref(db, "rooms/" + was + "/hostId"));
+    if (wasHost) {
+      /* After the game the host leaving ends it for everyone. Mid-game or in
+         the lobby the next player takes over and gets a crown. */
+      if (stage === "over" && !tv && !closed) {
+        await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
+      }
+      /* The seat passes on either way, so whoever is last out can clear the room. */
+      await handOff(was, uid, leaving, now);
+    }
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
 }
@@ -735,6 +1490,18 @@ async function answerReclaim(mine) {
   }
 }
 
+/* Two phones never get the same color: a taken one moves to the next free one. */
+function freeAv(players, want) {
+  const n = AVATARS.length;
+  if (!n) return want;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => { const r = players[pid]; if (pid !== uid && r && typeof r.av === "number") used[r.av] = true; });
+  for (let i = 0; i < n; i += 1) {
+    const c = (want + i) % n;
+    if (!used[c]) return c;
+  }
+  return want;
+}
 async function joinRoom(value, name, wantHost, was) {
   syncUid();
   const snap = await get(ref(db, "rooms/" + value));
@@ -747,12 +1514,18 @@ async function joinRoom(value, name, wantHost, was) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
-  if (data.game === "blockbuster" || data.game === "take5tv" || data.game === "words") {
-    location.replace(new URL("../" + data.game + "/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
-    return true;
+  /* A finished or closed game can't be rejoined by someone who left it. A
+     phone still seated (a reload) just comes back to its own results. */
+  const seated = !!(data.players && data.players[uid]);
+  if ((data.life && typeof data.life.closed === "number") ||
+      (data.trivia && data.trivia.stage === "over" && !seated)) {
+    setError("That game has ended. Ask for a new code.");
+    return false;
   }
-  if (data.game !== "trivia") {
-    location.replace(new URL("../room/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
+  if (data.game && data.game !== "trivia") {
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, typeof EMULATOR !== "undefined" && EMULATOR);
+    if (hop) { location.replace(hop); return true; }
+    location.replace(new URL("../" + data.game + "/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;
   }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
@@ -769,22 +1542,19 @@ async function joinRoom(value, name, wantHost, was) {
     name: name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref,
+    av: freeAv(data.players, avPref),
+    ...iconField(),
     on: true
   };
   if (was && data.players && data.players[was]) row.was = was;
   await set(mineRef, row);
-  /* First phone in hosts. I'm hosting takes over in the lobby; the rules
-     refuse a takeover once the game has started. */
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here. */
+  /* The host seat is only taken if nobody holds it (compare-and-set), and
+     this phone shows whatever the database says, not what it hoped for. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) {
+    note = "Someone is already hosting. You're in as a player.";
   }
   role = "";
   code = value;
@@ -792,6 +1562,7 @@ async function joinRoom(value, name, wantHost, was) {
   room = Object.assign({}, data, { hostId: hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name: name }));
   showCodeInUrl(value);
+  await claimTab(true);
   showRole();
   document.title = name + " · " + value;
   setError(note);
@@ -806,8 +1577,8 @@ async function onJoin(event) {
   const value = normalizeCode(els["join-code"].value);
   const name = cleanName(els["join-name"].value);
   els["join-code"].value = value;
-  if (value.length !== 4) { setError("Enter the 4-letter room code."); return; }
-  if (!name) { setError("Add a name."); return; }
+  if (value.length !== 4) { badField(els["join-code"]); return; }
+  if (!name) { badField(els["join-name"]); return; }
   setGateBusy(true);
   setText(els["join-submit"], "Joining…");
   try {
@@ -830,6 +1601,7 @@ function isStep(patch) {
     Object.prototype.hasOwnProperty.call(patch, "trivia/stage") || Object.prototype.hasOwnProperty.call(patch, "trivia/n");
 }
 async function hostUpdate(patch) {
+  if (!iAmHost()) return false;
   let step = 0;
   if (isStep(patch)) {
     const last = trivia().step;
@@ -846,6 +1618,7 @@ async function hostUpdate(patch) {
       const now = await get(ref(db, roomPath("trivia/step"))).then((snap) => snap.val()).catch(() => null);
       if (typeof now === "number" && now >= step) return false;
     }
+    flowRejected();
     setError(friendlyError(e));
     return false;
   }
@@ -853,8 +1626,13 @@ async function hostUpdate(patch) {
 
 function questionPatch(deck, n, final) {
   const item = deck.items[n];
+  if (item && item.kind === "bluff") return bluffPatch(deck, n);
   const t = trivia();
-  const phone = t.mode === "answer" || !!final;
+  /* Coming out of a Bluff round the room is still in fib mode for this write. */
+  const phone = t.mode === "answer" || t.mode === "wedges" || !!t.bluff || !!final;
+  const last = n === deck.items.length - 1;
+  const ghost = deck.ghostFrom >= 0 && n >= deck.ghostFrom;
+  const tok = screwHolder(deck, n);
   const extra = {
     "trivia/ask": phone ? "phone" : null,
     "trivia/choices": null,
@@ -863,7 +1641,15 @@ function questionPatch(deck, n, final) {
     "trivia/locked": null,
     "trivia/results": null,
     "trivia/wlocked": null,
-    "trivia/final": final ? true : null
+    "trivia/final": final ? true : null,
+    "trivia/d": tierOf(item.d),
+    "trivia/x2": t.finale === "double" && last && !final ? true : null,
+    "trivia/gf": ghost ? true : null,
+    "trivia/tok": tok ? { [tok]: true } : null,
+    "trivia/screw": null,
+    "trivia/sdl": null,
+    "trivia/due": null,
+    "trivia/rkind": null
   };
   if (phone && Array.isArray(item.wrong) && item.wrong.length === 3) {
     const choices = shuffled([item.a].concat(item.wrong));
@@ -885,16 +1671,51 @@ function questionPatch(deck, n, final) {
     "trivia/out": null,
     "trivia/buzzes": null,
     "trivia/result": null,
-    "trivia/timer": null,
+    "trivia/timer": phone ? runTimer(answerMs(item)) : null,
     "trivia/tvx": null,
     "trivia/paused": null
   });
 }
 
+/* A Bluff round inside a Quiz: Fib Hunt rules for one question. */
+function bluffPatch(deck, n) {
+  const t = trivia();
+  const item = deck.items[n];
+  deck.shown = null;
+  saveDeck(deck);
+  markSeen(item.q);
+  const want = code;
+  secretClear.then(() => set(ref(db, "secret/" + want + "/real/" + n), { k: fibKey(item.a) || "-" })).catch(() => {});
+  return {
+    "trivia/mode": "fib",
+    "trivia/bluff": true,
+    "trivia/stage": "fwrite",
+    "trivia/n": n,
+    "trivia/q": cleanText(item.q, 300),
+    "trivia/cat": null,
+    "trivia/d": null,
+    "trivia/open": true,
+    "trivia/due": dueIn(FAKES_MS),
+    "trivia/attempt": (typeof t.attempt === "number" ? t.attempt : 0) + 1,
+    "trivia/answer": null, "trivia/voted": null, "trivia/fdone": null, "trivia/fvoted": null, "trivia/tally": null,
+    "trivia/opts": null, "trivia/ri": null, "trivia/fauth": null, "trivia/redo": null, "trivia/results": null,
+    "trivia/timer": runTimer(FAKES_MS), "trivia/paused": null, "trivia/choices": null, "trivia/ci": null, "trivia/ask": null,
+    "trivia/locked": null, "trivia/wlocked": null, "trivia/final": null, "trivia/qAt": null, "trivia/buzzes": null,
+    "trivia/out": null, "trivia/result": null, "trivia/tok": null, "trivia/screw": null, "trivia/sdl": null, "trivia/x2": null
+  };
+}
+/* Back from a Bluff round to the quiz. */
+function unbluff(patch) {
+  ["voted", "fdone", "fvoted", "tally", "opts", "ri", "fauth", "redo"].forEach((k) => { patch["trivia/" + k] = null; });
+  patch["trivia/mode"] = "answer";
+  patch["trivia/bluff"] = null;
+  return patch;
+}
+
 /* Final wager: before the last question everyone bets 0..their score. */
 function wagerDue(deck, n) {
   const t = trivia();
-  return !!t.wager && t.mode !== "wedges" && n === deck.items.length - 1;
+  return !!t.wager && t.mode !== "wedges" && n === deck.items.length - 1 && !(deck.items[n] && deck.items[n].kind);
 }
 
 function wagerPatch(deck, n) {
@@ -919,7 +1740,12 @@ function wagerPatch(deck, n) {
     "trivia/ci": null,
     "trivia/ask": null,
     "trivia/final": null,
-    "trivia/qAt": null
+    "trivia/qAt": null,
+    "trivia/due": dueIn(WAGER_MS),
+    "trivia/tok": null,
+    "trivia/screw": null,
+    "trivia/sdl": null,
+    "trivia/x2": null
   };
 }
 
@@ -945,7 +1771,7 @@ function buildRounds(items) {
       mixed.push.apply(mixed, list);
       return;
     }
-    chunks.push({ title: (catInfo(key) || { name: "Wild Card" }).name, list: list });
+    chunks.push({ title: (catInfo(key) || { name: "General" }).name, list: list });
   });
   if (mixed.length) chunks.push({ title: "Mixed Bag", list: mixed });
   const out = [];
@@ -985,7 +1811,14 @@ function roundPatch(deck, n) {
     "trivia/choices": null,
     "trivia/ci": null,
     "trivia/ask": null,
-    "trivia/qAt": null
+    "trivia/qAt": null,
+    "trivia/due": dueIn(ROUND_CARD_MS),
+    "trivia/d": null,
+    "trivia/tok": null,
+    "trivia/screw": null,
+    "trivia/sdl": null,
+    "trivia/x2": null,
+    "trivia/gf": Array.isArray(deck.kinds) && deck.kinds[r] === "ghost" ? true : null
   };
 }
 
@@ -996,7 +1829,7 @@ function nextPatch(deck, n) {
   if (wagerDue(deck, n)) return wagerPatch(deck, n);
   const item = deck.items[n];
   const prev = n > 0 ? deck.items[n - 1] : null;
-  if (Array.isArray(deck.rounds) && typeof item.r === "number" && (!prev || prev.r !== item.r) && (!Array.isArray(deck.cards) || deck.cards[item.r])) return roundPatch(deck, n);
+  if (Array.isArray(deck.rounds) && typeof item.r === "number" && (!prev || prev.r !== item.r) && firstOfRound(deck, n) && (!Array.isArray(deck.cards) || deck.cards[item.r])) return roundPatch(deck, n);
   return questionPatch(deck, n);
 }
 
@@ -1021,6 +1854,30 @@ function nextTurn(current) {
   return order[(at + 1) % order.length].pid;
 }
 
+function wheelPickPatch(t) {
+  return {
+    "trivia/stage": "pick",
+    "trivia/turn": nextTurn(t.turn),
+    "trivia/q": null,
+    "trivia/cat": null,
+    "trivia/answer": null,
+    "trivia/result": null,
+    "trivia/timer": null,
+    "trivia/pick": null,
+    "trivia/paused": null,
+    "trivia/ask": null,
+    "trivia/choices": null,
+    "trivia/ci": null,
+    "trivia/who": null,
+    "trivia/locked": null,
+    "trivia/results": null,
+    "trivia/qAt": null,
+    "trivia/open": false,
+    "trivia/due": null,
+    "trivia/d": null
+  };
+}
+
 async function startWedges() {
   const order = playerRows(false);
   if (!order.length) {
@@ -1029,17 +1886,22 @@ async function startWedges() {
   }
   const byCat = {};
   CAT_IDS.forEach((id) => { byCat[id] = []; });
-  allPacks().forEach((pack) => pack.items.forEach((item) => {
-    const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
-    byCat[cat].push(item);
-  }));
-  CAT_IDS.forEach((id) => { byCat[id] = freshOrder(byCat[id]); });
-  saveDeck({ code: code, mode: "wedges", pack: "Category wheel", byCat: byCat, pos: {}, current: null, items: [] });
+  allPacks().forEach((pack) => {
+    if (pack.mix || pack.six || pack.mine) return;
+    pack.items.forEach((item) => {
+      const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
+      byCat[cat].push(item);
+    });
+  });
+  CAT_IDS.forEach((id) => { byCat[id] = catOrder(byCat[id]); });
+  await clearSecret();
+  saveDeck({ code: code, mode: "wedges", pack: "Wheel", byCat: byCat, pos: {}, current: null, items: [] });
   const patch = {
     trivia: {
       mode: "wedges",
       stage: "pick",
-      pack: "Category wheel",
+      pack: "Wheel",
+      diff: diffPref,
       total: 0,
       n: 0,
       attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
@@ -1066,9 +1928,19 @@ async function pushCategory(cat) {
   const item = list[pos % list.length];
   deck.pos[cat] = pos + 1;
   deck.current = item;
+  const asked = Math.min(500, (typeof t.total === "number" ? t.total : 0) + 1);
+  const mc = Array.isArray(item.wrong) && item.wrong.length === 3;
+  let choices = null;
+  if (mc) {
+    const list4 = shuffled([item.a].concat(item.wrong));
+    choices = { 0: list4[0], 1: list4[1], 2: list4[2], 3: list4[3] };
+    deck.shown = { n: asked - 1, choices: list4, ci: list4.indexOf(item.a) };
+  } else {
+    deck.shown = null;
+  }
   saveDeck(deck);
   markSeen(item.q);
-  const asked = (typeof t.total === "number" ? t.total : 0) + 1;
+  await offsetReady;
   await hostUpdate({
     "trivia/stage": "question",
     "trivia/cat": cat,
@@ -1078,10 +1950,31 @@ async function pushCategory(cat) {
     "trivia/total": asked,
     "trivia/answer": null,
     "trivia/result": null,
-    "trivia/timer": null,
+    "trivia/results": null,
+    "trivia/locked": null,
     "trivia/pick": null,
-    "trivia/open": false
+    "trivia/ask": "phone",
+    "trivia/choices": choices,
+    "trivia/ci": null,
+    "trivia/who": { [t.turn]: true },
+    "trivia/qAt": serverTimestamp(),
+    "trivia/d": tierOf(item.d),
+    "trivia/timer": runTimer(answerMs(item)),
+    "trivia/due": null,
+    "trivia/open": true
   });
+}
+
+/* Wheel: grade the turn player's locked answer. */
+async function gradeWheel() {
+  const t = trivia();
+  const deck = readDeck();
+  if (t.mode !== "wedges" || t.stage !== "question" || !deck || !deck.current) return;
+  const n = typeof t.n === "number" ? t.n : 0;
+  const answers = (await get(ref(db, "secret/" + code + "/a/" + n))).val() || {};
+  const shown = deck.shown && deck.shown.n === n ? deck.shown : null;
+  const g = gradeOne(answers[t.turn], deck.current, shown);
+  await judgeWedge(g.ok, shown, g.p);
 }
 
 /* ---------- Pursuit (board mode) ----------
@@ -1217,7 +2110,17 @@ function puClear() {
     "trivia/pursuit/reader": null,
     "trivia/pursuit/picker": null,
     "trivia/pursuit/fin": null,
-    "trivia/pursuit/fvote": null
+    "trivia/pursuit/fvote": null,
+    "trivia/ask": null,
+    "trivia/choices": null,
+    "trivia/ci": null,
+    "trivia/who": null,
+    "trivia/locked": null,
+    "trivia/results": null,
+    "trivia/qAt": null,
+    "trivia/timer": null,
+    "trivia/open": false,
+    "trivia/d": null
   };
 }
 
@@ -1267,19 +2170,17 @@ async function startPursuit() {
   const byCat = {};
   CAT_IDS.forEach((id) => { byCat[id] = []; });
   if (six) {
-    window.TRIVIA_SIX.forEach((row) => {
-      if (Array.isArray(row) && CAT_IDS.indexOf(row[2]) !== -1) byCat[row[2]].push({ q: cleanText(row[0], 300), a: cleanText(row[1], 200) });
-    });
+    sixRows().forEach((row) => { byCat[row[2]].push(sixItem(row)); });
   } else {
     allPacks().forEach((pack) => {
-      if (pack.mix) return;
+      if (pack.mix || pack.six || pack.mine) return;
       pack.items.forEach((item) => {
         const cat = CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild";
-        byCat[cat].push({ q: item.q, a: item.a });
+        byCat[cat].push({ q: item.q, a: item.a, wrong: item.wrong, d: item.d });
       });
     });
   }
-  CAT_IDS.forEach((id) => { byCat[id] = freshOrder(byCat[id]); });
+  CAT_IDS.forEach((id) => { byCat[id] = catOrder(byCat[id]); });
   await clearSecret();
   saveDeck({ code: code, mode: "pursuit", pack: "Pursuit", byCat: byCat, pos: {}, current: null, items: [] });
   const board = PB.build(lenPref);
@@ -1306,6 +2207,7 @@ async function startPursuit() {
       attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
       open: false,
       pts: 1,
+      diff: diffPref,
       turn: pool[randInt(pool.length)].id,
       pursuit: pursuit
     }
@@ -1335,15 +2237,22 @@ function drawCard(patch, cat, fin) {
   const at = deck.pos[use] || 0;
   const item = list[at % list.length];
   deck.pos[use] = at + 1;
-  deck.current = { q: item.q, a: item.a, cat: use };
+  deck.current = { q: item.q, a: item.a, cat: use, al: item.al || null, wrong: item.wrong || null, d: item.d };
+  const asked = Math.min(500, (typeof t.total === "number" ? t.total : 0) + 1);
+  /* The turn's unit answers on their phones; nobody reads or judges. */
+  const who = {};
+  puMembers(t.turn).forEach((pid) => { who[pid] = true; });
+  const mc = Array.isArray(item.wrong) && item.wrong.length === 3;
+  let choices = null;
+  if (mc) {
+    const list4 = shuffled([item.a].concat(item.wrong));
+    choices = { 0: list4[0], 1: list4[1], 2: list4[2], 3: list4[3] };
+    deck.shown = { n: asked - 1, choices: list4, ci: list4.indexOf(item.a) };
+  } else {
+    deck.shown = null;
+  }
   saveDeck(deck);
   markSeen(item.q);
-  const reader = pickReader(t.turn);
-  const k = (typeof t.step === "number" ? t.step : 0) + 1;
-  const want = code;
-  const answer = cleanText(item.a, 200) || "—";
-  secretClear.then(() => set(ref(db, "secret/" + want + "/pc"), { [reader]: { a: answer, k: k } })).catch(() => {});
-  const asked = Math.min(500, (typeof t.total === "number" ? t.total : 0) + 1);
   Object.assign(patch, puClear(), {
     "trivia/stage": "pcard",
     "trivia/q": cleanText(item.q, 300),
@@ -1351,10 +2260,33 @@ function drawCard(patch, cat, fin) {
     "trivia/answer": null,
     "trivia/n": asked - 1,
     "trivia/total": asked,
-    "trivia/pursuit/reader": reader,
-    "trivia/pursuit/fin": fin ? true : null
+    "trivia/pursuit/fin": fin ? true : null,
+    "trivia/ask": "phone",
+    "trivia/choices": choices,
+    "trivia/who": Object.keys(who).length ? who : null,
+    "trivia/qAt": serverTimestamp(),
+    "trivia/timer": runTimer(answerMs(item)),
+    "trivia/d": tierOf(item.d),
+    "trivia/open": true
   });
   return true;
+}
+
+/* Pursuit: grade the first locked answer from the turn's unit. */
+async function gradePursuit(step) {
+  const t = trivia();
+  const deck = readDeck();
+  if (t.mode !== "pursuit" || t.stage !== "pcard" || t.step !== step || !deck || !deck.current) return;
+  const n = typeof t.n === "number" ? t.n : 0;
+  const answers = (await get(ref(db, "secret/" + code + "/a/" + n))).val() || {};
+  let best = null;
+  Object.keys(t.who || {}).forEach((pid) => {
+    const a = answers[pid];
+    if (a && (!best || (a.at || 0) < (best.at || 0))) best = a;
+  });
+  const shown = deck.shown && deck.shown.n === n ? deck.shown : null;
+  const g = gradeOne(best, deck.current, shown);
+  await applyVerdict(g.ok, g.p === null ? "" : cleanText(pickText(t, g.p), 60));
 }
 
 async function puApply(patch) {
@@ -1423,42 +2355,103 @@ async function applyPick(cat) {
   await puApply(patch);
 }
 
-async function applyVerdict(ok) {
-  const t = trivia();
-  const P = puState();
+/* The board result of a card, worked out from a given trivia state. Both
+   outcomes write the same keys (best, the HQ wedge and score), so a flip
+   can restore the state from before the card exactly. */
+function verdictCore(t, ok, pick) {
+  const P = t.pursuit || {};
   const turn = t.turn;
-  const deck = readDeck();
-  const answer = (deck && deck.current && deck.current.a) || t.answer || "";
-  const sp = puBoard().spaces[P.sp];
-  const have = haveOf(turn);
+  const sp = PB.build(P.len).spaces[P.sp];
+  const have = (t.wedges || {})[turn] || {};
   const last = { u: turn, ok: !!ok };
-  const patch = Object.assign(puClear(), { "trivia/answer": answer ? cleanText(answer, 200) : null });
-  secretClear.then(() => remove(ref(db, "secret/" + code + "/pc"))).catch(() => {});
+  if (pick) last.p = pick;
+  const patch = {};
   const streak = P.streak && P.streak.u === turn && typeof P.streak.n === "number" ? P.streak.n : 0;
   if (ok) {
     const n = Math.min(1000, streak + 1);
     patch["trivia/pursuit/streak"] = { u: turn, n: n };
-    if (!P.best || typeof P.best.n !== "number" || n > P.best.n) patch["trivia/pursuit/best"] = { u: turn, n: n };
+    patch["trivia/pursuit/best"] = !P.best || typeof P.best.n !== "number" || n > P.best.n ? { u: turn, n: n } : P.best;
   } else {
     patch["trivia/pursuit/streak"] = null;
+    patch["trivia/pursuit/best"] = P.best || null;
   }
   if (ok && P.fin) {
     last.win = true;
     patch["trivia/pursuit/last"] = last;
     if (/^team-/.test(turn)) patch["trivia/pursuit/wteam"] = turn;
     else patch["trivia/wwin"] = turn;
-    await endGame(patch);
-    return;
+    return { patch: patch, fin: true };
   }
-  if (ok && sp && sp.kind === "hq" && sp.cat === t.cat && have[sp.cat] !== true) {
-    patch["trivia/wedges/" + turn + "/" + sp.cat] = true;
-    puMembers(turn).forEach((pid) => { patch["players/" + pid + "/score"] = PB.countHave(have) + 1; });
-    last.w = sp.cat;
+  if (sp && sp.kind === "hq" && sp.cat === t.cat && have[sp.cat] !== true) {
+    const won = !!ok;
+    patch["trivia/wedges/" + turn + "/" + sp.cat] = won ? true : null;
+    puMembers(turn).forEach((pid) => { patch["players/" + pid + "/score"] = PB.countHave(have) + (won ? 1 : 0); });
+    if (won) last.w = sp.cat;
   }
   patch["trivia/stage"] = "proll";
   patch["trivia/turn"] = ok ? turn : nextUnit(turn);
   patch["trivia/pursuit/last"] = last;
+  return { patch: patch, fin: false };
+}
+
+async function applyVerdict(ok, pick) {
+  const t = trivia();
+  const P = puState();
+  const deck = readDeck();
+  const answer = (deck && deck.current && deck.current.a) || t.answer || "";
+  secretClear.then(() => remove(ref(db, "secret/" + code + "/pc"))).catch(() => {});
+  const core = verdictCore(t, ok, pick);
+  const patch = Object.assign(puClear(), { "trivia/answer": answer ? cleanText(answer, 200) : null }, core.patch);
+  if (core.fin) {
+    await endGame(patch);
+    return;
+  }
+  /* Remember the state from before the card, so the host can flip it. */
+  if (!P.fin) {
+    const pre = {};
+    Object.keys(patch).forEach((k) => { const v = getPath(room, k); pre[k] = v === undefined ? null : v; });
+    const undo = { k: (typeof t.step === "number" ? t.step : 0) + 1, ok: !!ok, pre: JSON.stringify(pre) };
+    if (pick) undo.p = pick;
+    if (undo.pre.length <= 20000) patch["trivia/pursuit/undo"] = undo;
+  }
   await puApply(patch);
+}
+
+/* Flip the last Pursuit card (right <-> wrong): put the room back as it was
+   before the card, then apply the other result, in one atomic write. The
+   token stays where it landed; the move came before the card. */
+function puFlipOk(t) {
+  const P = t.pursuit || {};
+  const U = P.undo;
+  return role === "host" && !!U && U.k === t.step && t.stage === "proll" && !t.paused && !(P.roll && P.roll.k === t.step) && !puRolling;
+}
+async function puFlip(quiet) {
+  let now = null;
+  const done = await atomicRoom((rm) => {
+    const t = rm.trivia || {};
+    const P = t.pursuit || {};
+    const U = P.undo;
+    if (!U || U.k !== t.step || t.stage !== "proll" || (P.roll && P.roll.k === t.step)) return null;
+    const pre = JSON.parse(U.pre);
+    const before = JSON.parse(JSON.stringify(rm));
+    Object.keys(pre).forEach((k) => setPath(before, k, pre[k]));
+    const core = verdictCore(before.trivia || {}, !U.ok, U.p || "");
+    if (core.fin) return null;
+    const patch = Object.assign({}, pre, puClear(), { "trivia/answer": t.answer || null }, core.patch);
+    const undo = { k: (typeof t.step === "number" ? t.step : 0) + 1, ok: !U.ok, pre: U.pre };
+    if (U.p) undo.p = U.p;
+    patch["trivia/pursuit/undo"] = undo;
+    now = { ok: !U.ok, u: U && core.patch["trivia/pursuit/last"] ? core.patch["trivia/pursuit/last"].u : "" };
+    return patch;
+  });
+  if (!done || !now) return;
+  if (!quiet) undoToast(nameOf(now.u) + ": marked " + (now.ok ? "Right" : "Wrong"), () => puFlip(true));
+}
+function puFlipHtml(t) {
+  if (!puFlipOk(t)) return "";
+  const U = t.pursuit.undo;
+  const who = nameOf(t.pursuit.last && t.pursuit.last.u);
+  return '<p class="t-pu-flip"><span>' + esc(who + ": marked " + (U.ok ? "Right" : "Wrong")) + '</span><button type="button" class="btn t-pu-flip-btn" data-pu="flip">Change to ' + (U.ok ? "Wrong" : "Right") + "</button></p>";
 }
 
 /* The players behind a unit (a team's members, or the player). */
@@ -1594,7 +2587,7 @@ function puLastLine(t) {
   if (last.again) return mine ? "Roll-again space!" : nameOf(last.u) + " landed on roll again.";
   if (last.skip) return nameOf(last.u) + "'s turn was skipped.";
   if (last.ok === true) return (mine ? "Right! " : nameOf(last.u) + " got it. ") + (t.answer ? "Answer: " + t.answer : "");
-  if (last.ok === false) return (mine ? "Not quite. " : nameOf(last.u) + " missed. ") + (t.answer ? "Answer: " + t.answer : "");
+  if (last.ok === false) return (last.p ? (mine ? "Not quite. " : nameOf(last.u) + " missed. ") + "Picked " + last.p + ". " : (mine ? "Time's up. " : nameOf(last.u) + " ran out of time. ")) + (t.answer ? "Answer: " + t.answer : "");
   return "";
 }
 function puPanelHtml(t, stage) {
@@ -1626,7 +2619,7 @@ function puPanelHtml(t, stage) {
   if (stage === "proll") {
     const last = puLastLine(t);
     const pending = P.roll && P.roll.k === t.step ? P.roll.v : null;
-    html = kick("Pursuit · " + (mineTurn ? (teamUp ? "Your team's turn" : "Your turn") : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "");
+    html = kick("Pursuit · " + (mineTurn ? (teamUp ? "Your team's turn" : "Your turn") : who + "'s turn")) + (last ? '<p class="t-pu-last">' + esc(last) + "</p>" : "") + puFlipHtml(t);
     if (mineTurn) {
       const face = puRolling ? puRolling.face : pending;
       html += title(PB.hasAll(have) ? "Head for the hub" : "Your roll") +
@@ -1653,27 +2646,18 @@ function puPanelHtml(t, stage) {
       html = kick("Pursuit · " + who + "'s turn") + title(who + " rolled " + die) + sub("Picking where to land.");
     }
   } else if (stage === "pcard") {
-    const reader = P.reader;
     const sp = b.spaces[P.sp];
     const wedgeQ = sp && sp.kind === "hq" && have[sp.cat] !== true;
-    const catLine = (cardCat ? cardCat.name : "Question") + (P.fin ? " · Final question" : wedgeQ ? " · HQ wedge" : "");
+    const catLine = (cardCat ? cardCat.name : "Question") + (P.fin ? " · Final question" : wedgeQ ? " · HQ wedge" : "") + diffTag(t);
     const band = '<p class="t-pu-band" style="' + (cardCat ? "--c:" + cardCat.color + ";--ci:" + cardCat.ink : "") + '">' + esc(catLine) + "</p>";
-    if (reader === uid) {
-      const deck = role === "host" ? readDeck() : null;
-      const ans = deck && deck.current ? deck.current.a : pcData && pcData.k === t.step ? pcData.a : "";
-      const solo = mineTurn && !teamUp;
-      html = kick(solo ? "Pursuit · Your card" : "Pursuit · You're reading") + band +
-        '<p class="t-pu-q">' + esc(t.q || "") + "</p>" +
-        '<p class="t-pu-ans' + (ans ? "" : " is-wait") + '">' + (ans ? "Answer: " + esc(ans) : "Getting the answer…") + "</p>" +
-        sub(solo ? "Answer out loud, then be honest." : (P.fin ? "Final question for " + who + ". " : "") + "Read it out loud to " + who + ". Did they get it?") +
-        '<div class="t-pu-judge"><button type="button" class="btn btn-gold" data-pu="right"' + (busyNow || !ans ? " disabled" : "") + '>Right</button>' +
-        '<button type="button" class="btn btn-danger" data-pu="wrong"' + (busyNow || !ans ? " disabled" : "") + ">Wrong</button></div>";
-    } else if (mineTurn) {
-      html = kick("Pursuit · " + (teamUp ? "Your team's question" : "Your question")) + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub("Answer out loud. " + nameOf(reader) + " has the card.");
-    } else {
-      html = kick("Pursuit · " + who + "'s question") + band + '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub(nameOf(reader) + " is reading.");
-    }
-  } else if (stage === "pcat") {
+    const answering = !!(t.who || {})[uid];
+    const locked = !!(t.locked || {})[uid];
+    const mateIn = !locked && Object.keys(t.locked || {}).some((pid) => (t.who || {})[pid]);
+    const line = answering
+      ? (locked ? "Locked in." : mateIn ? "Your team locked in." : !t.open ? "Time's up." : P.fin ? "Right wins the game!" : "")
+      : who + " is answering…";
+    html = kick("Pursuit · " + (answering ? (teamUp ? "Your team's question" : "Your question") : who + "'s question")) + band +
+      '<p class="t-pu-q">' + esc(t.q || "") + "</p>" + sub(line);  } else if (stage === "pcat") {
     const picker = P.picker;
     if (P.fin && !picker) {
       const voters = opponentsOf(turn);
@@ -1702,8 +2686,22 @@ function puPanelHtml(t, stage) {
   }
   return html + puMeHtml();
 }
+let puWasMine = false;
+function puMineNow(t, stage) {
+  if (t.paused || stage === "over") return "";
+  const P = puState();
+  const team = !!puTeamCount();
+  if ((stage === "proll" || stage === "pmove") && isMyTurn(t)) return team ? "Your team's turn!" : "Your turn!";
+  if (stage === "pcard" && (t.who || {})[uid] && !(t.locked || {})[uid]) return team ? "Your team's question!" : "Your question!";
+  if (stage === "pcat" && (P.picker === uid || (team && unitOf(uid) === P.picker))) return "Your pick!";
+  return "";
+}
 function paintPu(el, t, stage) {
-  const html = PB ? puPanelHtml(t, stage) : '<p class="t-pu-sub">The board didn\'t load. Reload this page.</p>';
+  const mineLine = PB ? puMineNow(t, stage) : "";
+  el.classList.toggle("is-mine", !!mineLine);
+  if (!!mineLine && !puWasMine && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  puWasMine = !!mineLine;
+  const html = (mineLine ? '<p class="t-pu-yours">' + esc(mineLine) + "</p>" : "") + (PB ? puPanelHtml(t, stage) : '<p class="t-pu-sub">The board didn\'t load. Reload this page.</p>');
   if (el.__html !== html) {
     el.innerHTML = html;
     el.__html = html;
@@ -1713,6 +2711,10 @@ function onPuClick(event) {
   const btn = event.target.closest("[data-pu]");
   if (!btn || btn.disabled) return;
   const act = btn.getAttribute("data-pu");
+  if (act === "flip") {
+    if (role === "host") puFlip(false);
+    return;
+  }
   const t = trivia();
   if (act === "roll") puRoll();
   else if (act === "dest" && t.stage === "pmove" && isMyTurn(t)) puIntent("dest", { i: Number(btn.getAttribute("data-i")) });
@@ -1724,6 +2726,8 @@ function renderHostPursuit(t, stage) {
   els.play.classList.add("is-pu");
   els["h-pu"].hidden = false;
   paintPu(els["h-pu"], t, stage);
+  paintPad("h", t, stage);
+  paintClock();
   paintRemote(t, stage);
   paintFolds(t, stage);
 }
@@ -1731,9 +2735,12 @@ function renderPlayerPursuit(t, stage) {
   els.player.classList.add("is-pu");
   els["p-pu"].hidden = false;
   paintPu(els["p-pu"], t, stage);
+  paintPad("p", t, stage);
+  paintClock();
 }
 
 async function startGame() {
+  if (!iAmHost()) return;
   if (modePref === "pursuit" && !classicPref) {
     await startPursuit();
     return;
@@ -1750,39 +2757,64 @@ async function startGame() {
     await startMix();
     return;
   }
-  const pack = findPack(packId);
+  let pack = findPack(packId);
+  if (pack.theirs && !pack.items.length) {
+    try { sharedCache[pack.owner + "/" + pack.sid] = await Sets.loadShared(pack.owner, pack.sid); } catch (e) {}
+    pack = findPack(packId);
+  }
   if (!pack.items.length) {
-    setError(pack.id === CUSTOM_ID ? "Add a question to My questions first." : "That pack is empty.");
+    setError(pack.mine ? "Add questions to this set first." : "That pack is empty.");
     return;
   }
-  let items = pack.shuffle ? freshOrder(pack.items) : pack.items.slice();
+  let items = pack.shuffle ? diffOrder(pack.items, diffPref) : pack.items.slice();
   if (countPref > 0) items = items.slice(0, countPref);
-  const built = buildRounds(items);
-  const deck = { code: code, pack: pack.title, items: built.items, rounds: built.rounds };
+  await offsetReady;
+  const built = addTwists(buildRounds(items), pack.title);
+  const deck = { code: code, pack: pack.title, items: built.items, rounds: built.rounds, kinds: built.kinds, rcats: built.rcats, cards: built.cards, rnums: built.rnums, ghostFrom: built.ghostFrom, streaks: {} };
   saveDeck(deck);
   await clearSecret();
   const patch = {
-    trivia: {
-      mode: modePref === "answer" ? "answer" : "buzz",
-      wager: wagerPref,
+    trivia: Object.assign(quizTrivia(), {
       stage: "round",
       rnd: 1,
-      rtitle: cleanText(built.rounds[0] || pack.title, 40),
+      rtitle: cleanText(built.rounds[built.items[0].r] || pack.title, 40),
       pack: pack.title,
       total: built.items.length,
-      n: 0,
-      attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
-      open: false,
-      pts: ptsPref
-    }
+      six: pack.six ? true : null
+    }, built.kinds[built.items[0].r] ? { rkind: built.kinds[built.items[0].r] } : {})
   };
   playerRows(false).forEach((row) => { patch["players/" + row.pid + "/score"] = 0; });
   setError("");
   await hostUpdate(patch);
 }
 
+/* The trivia node a new Quiz starts from. */
+function quizTrivia() {
+  return {
+    mode: "answer",
+    wager: finalePref === "wager",
+    finale: finalePref,
+    diff: diffPref,
+    twists: twistsPref,
+    n: 0,
+    attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
+    open: false,
+    pts: 1,
+    due: dueIn(ROUND_CARD_MS)
+  };
+}
+
 async function advance() {
   const t = trivia();
+  if (t.bluff && isParty(t.mode)) {
+    if (t.stage !== "freveal") return;
+    const deck = readDeck();
+    if (!deck) return;
+    const next = nextPatch(deck, (typeof t.n === "number" ? t.n : 0) + 1);
+    if (!next) await endGame(unbluff({}));
+    else await hostUpdate(Object.assign(unbluff({}), next));
+    return;
+  }
   if (isParty(t.mode)) {
     if (t.stage === "round" || t.stage === "vreveal" || t.stage === "freveal") await nextParty();
     return;
@@ -1798,17 +2830,7 @@ async function advance() {
       await endGame();
       return;
     }
-    await hostUpdate({
-      "trivia/stage": "pick",
-      "trivia/turn": nextTurn(t.turn),
-      "trivia/q": null,
-      "trivia/cat": null,
-      "trivia/answer": null,
-      "trivia/result": null,
-      "trivia/timer": null,
-      "trivia/pick": null,
-      "trivia/paused": null
-    });
+    await hostUpdate(wheelPickPatch(t));
     return;
   }
   if (t.stage === "intro") {
@@ -1842,6 +2864,14 @@ async function advance() {
 async function skip() {
   if (busy) return;
   const t = trivia();
+  if (t.bluff && isParty(t.mode)) {
+    const deck = readDeck();
+    if (!deck) return;
+    const next = nextPatch(deck, (typeof t.n === "number" ? t.n : 0) + 1);
+    if (!next) await endGame(unbluff({}));
+    else await hostUpdate(Object.assign(unbluff({}), next));
+    return;
+  }
   if (isParty(t.mode)) {
     if (t.stage === "vote" || t.stage === "fwrite" || t.stage === "fvote") {
       const deck = readDeck();
@@ -1857,17 +2887,7 @@ async function skip() {
   }
   if (t.mode === "wedges") {
     if (t.stage !== "pick" && t.stage !== "question") return;
-    await hostUpdate({
-      "trivia/stage": "pick",
-      "trivia/turn": nextTurn(t.turn),
-      "trivia/q": null,
-      "trivia/cat": null,
-      "trivia/answer": null,
-      "trivia/result": null,
-      "trivia/timer": null,
-      "trivia/pick": null,
-      "trivia/paused": null
-    });
+    await hostUpdate(wheelPickPatch(t));
     return;
   }
   if (t.stage !== "question") return;
@@ -1883,11 +2903,19 @@ async function skip() {
 
 async function togglePause() {
   const t = trivia();
-  if (t.mode === "pursuit") {
-    if (isPursuitStage(t.stage)) await hostUpdate({ "trivia/paused": t.paused ? null : true });
+  const stage = t.stage;
+  const answering = (stage === "question" || stage === "pcard") && t.ask === "phone";
+  if (t.mode === "pursuit" && !answering) {
+    if (isPursuitStage(stage)) await hostUpdate({ "trivia/paused": t.paused ? null : true });
     return;
   }
-  if (t.stage !== "question") return;
+  /* Between questions, Pause holds the automatic next step. */
+  if (["round", "intro", "reveal", "wager", "vreveal", "freveal"].indexOf(stage) !== -1) {
+    await offsetReady;
+    await hostUpdate(t.paused ? { "trivia/paused": null, "trivia/due": dueIn(stage === "wager" ? 15000 : 4000) } : { "trivia/paused": true, "trivia/due": null });
+    return;
+  }
+  if (stage !== "question" && !answering) return;
   if (!t.paused) {
     const patch = { "trivia/paused": true, "trivia/open": false };
     const left = timerLeft(t.timer);
@@ -1900,11 +2928,11 @@ async function togglePause() {
   await offsetReady;
   const patch = { "trivia/paused": null };
   const reopen = t.ask === "phone"
-    ? playerRows(false).some((row) => !(t.locked || {})[row.pid]) && timerLeft(t.timer) !== 0
+    ? !answersDone(t) && timerLeft(t.timer) !== 0
     : t.mode !== "wedges" && !buzzRows().length && playerRows(false).some((row) => !(t.out || {})[row.pid]);
   if (reopen) patch["trivia/open"] = true;
   const timer = t.timer;
-  if ((reopen || t.mode === "wedges") && timer && timer.status === "pause" && timer.remainMs > 0) {
+  if (reopen && timer && timer.status === "pause" && timer.remainMs > 0) {
     patch["trivia/timer"] = { status: "run", endsAt: Math.round(serverNow() + timer.remainMs), remainMs: timer.remainMs, len: timer.len || timer.remainMs };
   }
   await hostUpdate(patch);
@@ -1983,60 +3011,92 @@ function typedMatches(typed, answer) {
   return !!paren && paren !== a && editDistance(paren, b) <= slack;
 }
 
-const BASE_PTS = 100;
-const SPEED_PTS = 50;
-
 async function revealPhone() {
   if (busy) return;
   const t = trivia();
   const deck = readDeck();
-  if (!deck || t.ask !== "phone") return;
+  if (!deck || t.ask !== "phone" || t.stage !== "question" || t.mode === "wedges") return;
   busy = true;
   try {
+    await offsetReady;
     const n = typeof t.n === "number" ? t.n : 0;
     const item = deck.items[n] || {};
     const shown = deck.shown && deck.shown.n === n ? deck.shown : null;
     const answers = (await get(ref(db, "secret/" + code + "/a/" + n))).val() || {};
     const wagers = t.final ? ((await get(ref(db, "secret/" + code + "/w"))).val() || {}) : {};
-    const windowMs = (t.timer && t.timer.len) || fairSeconds * 1000;
+    const windowMs = (t.timer && t.timer.len) || answerMs(item);
     const qAt = typeof t.qAt === "number" ? t.qAt : 0;
+    const last = n === deck.items.length - 1;
     const patch = {
       "trivia/stage": "reveal",
       "trivia/answer": item.a || "—",
       "trivia/open": false,
       "trivia/timer": null,
-      "trivia/paused": null
+      "trivia/paused": null,
+      "trivia/tok": null,
+      "trivia/due": dueIn(REVEAL_MS)
     };
-    const results = {};
     if (shown) patch["trivia/ci"] = shown.ci;
-    playerRows(false).forEach((row) => {
+    const rows = playerRows(false);
+    const ghosts = t.ghost || {};
+    const graded = {};
+    rows.forEach((row) => { graded[row.pid] = gradeOne(answers[row.pid], item, shown); });
+    /* Ghost final: a miss costs your life, unless every living player missed. */
+    const alive = rows.filter((row) => !ghosts[row.pid]);
+    const spare = alive.length > 0 && alive.every((row) => !graded[row.pid].ok);
+    deck.streaks = deck.streaks || {};
+    const results = {};
+    const scoreOf = {};
+    rows.forEach((row) => {
       const mine = answers[row.pid];
-      let ok = false;
-      let pick = null;
-      if (mine && typeof mine.c === "number" && shown) {
-        pick = mine.c;
-        ok = mine.c === shown.ci;
-      } else if (mine && typeof mine.t === "string") {
-        pick = mine.t.slice(0, 60);
-        ok = typedMatches(mine.t, item.a);
-      }
+      const g = graded[row.pid];
+      const before = Math.min(1000, deck.streaks[row.pid] || 0);
+      const streak = g.ok ? Math.min(1000, before + 1) : 0;
+      deck.streaks[row.pid] = streak;
       let pts = 0;
-      const out = { ok: ok, pts: 0 };
+      const out = { ok: g.ok, pts: 0, s: streak, ps: before };
       if (t.final) {
         const bet = wagers[row.pid] && typeof wagers[row.pid].w === "number" ? Math.max(0, Math.min(wagers[row.pid].w, row.score)) : 0;
-        pts = ok ? bet : -bet;
+        pts = g.ok ? bet : -bet;
         out.w = bet;
-      } else if (ok) {
+      } else if (g.ok) {
         const elapsed = mine && typeof mine.at === "number" && qAt ? Math.max(0, mine.at - qAt) : windowMs;
-        pts = BASE_PTS + Math.round(SPEED_PTS * Math.max(0, 1 - elapsed / windowMs));
+        const speed = SPEED_PTS * Math.max(0, Math.min(1, 1 - (elapsed - 1000) / Math.max(1, windowMs - 1000)));
+        let raw = (basePts(item.d) + speed) * (1 + Math.min(STREAK_MAX, STREAK_STEP * (streak - 1)));
+        if (t.x2) raw *= 2;
+        if (t.gf) raw *= ghosts[row.pid] ? 0.5 : 2;
+        pts = Math.round(raw / 10) * 10;
+      }
+      if (t.gf && !ghosts[row.pid] && !g.ok && !spare) {
+        out.g = true;
+        patch["trivia/ghost/" + row.pid] = true;
       }
       out.pts = pts;
-      if (pick !== null) out.p = pick;
+      if (g.p !== null) out.p = g.p;
       results[row.pid] = out;
-      if (pts) patch["players/" + row.pid + "/score"] = row.score + pts;
-      if (ok) addWedge(patch, row.pid, t.cat, n);
+      scoreOf[row.pid] = row.score + pts;
+      if (g.ok) addWedge(patch, row.pid, t.cat, n);
     });
+    /* The Screw: settle up between the screwer and their target. */
+    const sc = deck.screws && deck.screws[n];
+    if (sc && results[sc.by] && results[sc.t]) {
+      let k = results[sc.t].ok ? -Math.abs(results[sc.t].pts) : SCREW_PTS;
+      k = Math.max(k, -scoreOf[sc.by]);
+      results[sc.by].k = k;
+      scoreOf[sc.by] += k;
+    }
+    /* End of the Ghost final: everyone still alive gets the bonus. */
+    if (t.gf && last) {
+      rows.forEach((row) => {
+        if (!ghosts[row.pid] && !results[row.pid].g) {
+          results[row.pid].b = SURVIVE_PTS;
+          scoreOf[row.pid] += SURVIVE_PTS;
+        }
+      });
+    }
+    rows.forEach((row) => { if (scoreOf[row.pid] !== row.score) patch["players/" + row.pid + "/score"] = scoreOf[row.pid]; });
     patch["trivia/results"] = results;
+    saveDeck(deck);
     await hostUpdate(patch);
   } catch (e) {
     setError(friendlyError(e));
@@ -2045,26 +3105,99 @@ async function revealPhone() {
   }
 }
 
-/* Host override: flip a right/wrong call after the reveal. */
-async function flipResult(pid) {
-  const t = trivia();
-  const r = t.results && t.results[pid];
-  const player = room.players && room.players[pid];
-  if (t.stage !== "reveal" || !r || !player) return;
-  const ok = !r.ok;
-  const pts = t.final ? (ok ? (r.w || 0) : -(r.w || 0)) : (ok ? BASE_PTS : 0);
-  const next = { ok: ok, pts: pts };
-  if (typeof r.p !== "undefined") next.p = r.p;
-  if (typeof r.w === "number") next.w = r.w;
-  const score = typeof player.score === "number" ? player.score : 0;
-  const patch = {
-    ["trivia/results/" + pid]: next,
-    ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
+/* One atomic change built from fresh room data. The patch and the next
+   trivia/step go out in a single multi-path update; the rules only accept
+   step = old + 1, so if anything moved in between the whole write is
+   rejected and rebuilt from the new data. Returns the patch, or null. */
+async function atomicRoom(build) {
+  for (let i = 0; i < 4; i += 1) {
+    const rm = await get(ref(db, roomPath())).then((snap) => snap.val()).catch(() => null);
+    if (!rm || !rm.trivia) return null;
+    const patch = build(rm);
+    if (!patch) return null;
+    patch["trivia/step"] = (typeof rm.trivia.step === "number" ? rm.trivia.step : 0) + 1;
+    try {
+      await update(ref(db, roomPath()), patch);
+      return patch;
+    } catch (e) {
+      /* Stale step: go round again with fresh data. */
+    }
+  }
+  setError("Couldn't change that call. Try again.");
+  return null;
+}
+function getPath(obj, path) {
+  return path.split("/").reduce((o, k) => (o && typeof o === "object" && k in o ? o[k] : null), obj);
+}
+function setPath(obj, path, value) {
+  const keys = path.split("/");
+  let o = obj;
+  for (let i = 0; i < keys.length - 1; i += 1) {
+    if (!o[keys[i]] || typeof o[keys[i]] !== "object") o[keys[i]] = {};
+    o = o[keys[i]];
+  }
+  if (value === null || value === undefined) delete o[keys[keys.length - 1]];
+  else o[keys[keys.length - 1]] = value;
+}
+
+/* "Marked Wrong · Undo" for five seconds. */
+let undoTimer = 0;
+function undoToast(text, fn) {
+  let box = document.getElementById("undo-toast");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "undo-toast";
+    box.className = "t-undo-toast";
+    box.setAttribute("role", "status");
+    document.body.appendChild(box);
+  }
+  box.innerHTML = '<span class="t-undo-text">' + esc(text) + '</span><button type="button" class="t-undo-btn">Undo</button>';
+  box.hidden = false;
+  /* A tip toast would sit on top of Undo; the host needs Undo more. */
+  if (window.GnLife && window.GnLife.hideTip) window.GnLife.hideTip();
+  box.querySelector("button").onclick = () => {
+    box.hidden = true;
+    clearTimeout(undoTimer);
+    fn();
   };
-  const n = typeof t.n === "number" ? t.n : 0;
-  if (ok) addWedge(patch, pid, t.cat, n);
-  else dropWedge(patch, pid, t.cat, n);
-  await hostUpdate(patch);
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { box.hidden = true; }, 5000);
+}
+
+/* Host override: flip a right/wrong call after the reveal (typed answers
+   can be close calls). A flipped-right answer scores the base points. */
+async function flipResult(pid, quiet) {
+  let flipped = null;
+  const done = await atomicRoom((rm) => {
+    const t = rm.trivia || {};
+    const r = t.results && t.results[pid];
+    const player = rm.players && rm.players[pid];
+    if (t.stage !== "reveal" || !r || !player || t.mode === "wedges") return null;
+    const ok = !r.ok;
+    const pts = t.final ? (ok ? (r.w || 0) : -(r.w || 0)) : (ok ? basePts(t.d) * (t.x2 ? 2 : 1) : 0);
+    const next = Object.assign({}, r, { ok: ok, pts: pts });
+    if (!t.final) next.s = ok ? Math.min(1000, (typeof r.ps === "number" ? r.ps : 0) + 1) : 0;
+    const score = typeof player.score === "number" ? player.score : 0;
+    const patch = {
+      ["trivia/results/" + pid]: next,
+      ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
+    };
+    const n = typeof t.n === "number" ? t.n : 0;
+    if (ok) addWedge(patch, pid, t.cat, n);
+    else dropWedge(patch, pid, t.cat, n);
+    /* Hold the reveal a moment so Undo is still possible. */
+    if (typeof t.due === "number") patch["trivia/due"] = Math.max(t.due, Math.round(serverNow() + 6000));
+    flipped = { ok: ok, s: next.s, final: !!t.final, name: player.name };
+    return patch;
+  });
+  if (!done || !flipped) return;
+  const deck = readDeck();
+  if (deck && !flipped.final && typeof flipped.s === "number") {
+    deck.streaks = deck.streaks || {};
+    deck.streaks[pid] = flipped.s;
+    saveDeck(deck);
+  }
+  if (!quiet) undoToast(showName(flipped.name) + ": marked " + (flipped.ok ? "Right" : "Wrong"), () => flipResult(pid, true));
 }
 
 /* ---------- Answer on phone: players ---------- */
@@ -2072,7 +3205,8 @@ async function flipResult(pid) {
 async function submitAnswer(payload) {
   const t = trivia();
   syncUid();
-  if (sending || t.ask !== "phone" || t.stage !== "question" || !t.open || t.paused || (t.locked || {})[uid]) return;
+  if (sending || t.ask !== "phone" || (t.stage !== "question" && t.stage !== "pcard") || !t.open || t.paused || (t.locked || {})[uid]) return;
+  if (t.who && !t.who[uid]) return;
   const n = typeof t.n === "number" ? t.n : 0;
   sending = true;
   pickKey2 = n + ":" + t.attempt + ":" + JSON.stringify(payload);
@@ -2089,6 +3223,46 @@ async function submitAnswer(payload) {
   } finally {
     sending = false;
     render();
+  }
+}
+
+let screwOpen = false;
+async function submitScrew(target) {
+  const t = trivia();
+  syncUid();
+  if (sending || t.stage !== "question" || !t.open || !(t.tok || {})[uid] || (t.locked || {})[uid]) return;
+  sending = true;
+  try {
+    await set(ref(db, roomPath("trivia/screw/" + uid)), { t: target, n: t.n, at: serverTimestamp() });
+    screwOpen = false;
+    buzzFeedback();
+  } catch (e) {
+    setError("Couldn't screw them. They may have locked in already.");
+  } finally {
+    sending = false;
+    render();
+  }
+}
+function screwTargets(t) {
+  return liveRows().filter((row) => row.pid !== uid && !(t.locked || {})[row.pid] && !(t.sdl || {})[row.pid]);
+}
+function screwedBy(t) {
+  const s = t.screw || {};
+  const by = Object.keys(s).find((pid) => s[pid] && s[pid].t === uid && s[pid].n === t.n);
+  return by ? showName(room.players && room.players[by] && room.players[by].name) : "";
+}
+function paintScrew(prefix, t, show) {
+  const box = els[prefix + "-screw"];
+  const targets = show ? screwTargets(t) : [];
+  const on = show && !!(t.tok || {})[uid] && targets.length > 0;
+  box.hidden = !on;
+  if (!on) return;
+  const html = screwOpen
+    ? '<p class="t-screw-q">Who do you screw?</p><div class="t-screw-list">' + targets.map((row) => '<button type="button" class="btn btn-danger" data-screw="' + esc(row.pid) + '">' + esc(row.name) + "</button>").join("") + "</div>"
+    : '<button type="button" class="btn t-screw-btn" data-screw-open="1">💥 Screw someone</button><p class="t-screw-hint">You\'re last, so you get the Screw. Pick a player: they get ' + Math.round(SCREW_MS / 1000) + " seconds to answer.</p>";
+  if (box.__html !== html) {
+    box.innerHTML = html;
+    box.__html = html;
   }
 }
 
@@ -2130,13 +3304,32 @@ function paintPad(prefix, t, stage) {
   const pad = els[prefix + "-pad"];
   const me = room && room.players && room.players[uid];
   const inGame = !!me;
-  const phoneQ = t.ask === "phone" && stage === "question" && inGame;
+  const phoneQ = t.ask === "phone" && (stage === "question" || stage === "pcard") && inGame && (!t.who || t.who[uid] === true);
   const wagerQ = stage === "wager" && inGame;
-  pad.hidden = !(phoneQ || wagerQ);
+  /* Reveal recap: the four answers stay up, the right one lights, a miss is crossed. */
+  const recap = stage === "reveal" && t.ask === "phone" && inGame && !!t.choices && typeof t.ci === "number";
+  pad.hidden = !(phoneQ || wagerQ || recap);
   els[prefix + "-choices"].hidden = true;
+  els[prefix + "-choices"].classList.toggle("is-recap", recap);
   els[prefix + "-type"].hidden = true;
   els[prefix + "-wager"].hidden = true;
   const note = els[prefix + "-lock-note"];
+  paintScrew(prefix, t, phoneQ && stage === "question" && !!t.open && !t.paused && !(t.locked || {})[uid] && !sending);
+  if (recap) {
+    const r = (t.results || {})[uid];
+    const mine = r && typeof r.p === "number" ? r.p : -1;
+    const list = els[prefix + "-choices"];
+    const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
+      ? '<button type="button" disabled class="t-choice k-c' + i + (i === t.ci ? " is-right" : "") + (i === mine && i !== t.ci ? " is-miss" : "") + (i === mine ? " is-mine" : "") + '"><span class="t-choice-letter">' + "\u25B2\u25C6\u25CF\u25A0"[i] + "</span>" + esc(t.choices[i]) + "</button>"
+      : "").join("");
+    if (list.getAttribute("data-html") !== html) {
+      list.innerHTML = html;
+      list.setAttribute("data-html", html);
+    }
+    list.hidden = false;
+    setText(note, "");
+    return;
+  }
   if (!phoneQ && !wagerQ) return;
   if (wagerQ) {
     const locked = !!(t.wlocked || {})[uid];
@@ -2154,25 +3347,27 @@ function paintPad(prefix, t, stage) {
       setText(els[prefix + "-wager-max"], "0 to " + max);
     }
     const bet = lockKey.indexOf("w:" + t.attempt + ":") === 0 ? lockKey.split(":")[2] : "";
-    setText(note, locked ? "Bet locked" + (bet ? ": " + bet : "") + ". Watch the TV." : max ? "Bet secretly. Right adds it, wrong takes it away." : "You have 0 points, so your bet is 0. Lock it in.");
+    setText(note, locked ? "Bet locked" + (bet ? ": " + bet : "") + "." : max ? "" : "You have 0 points, so your bet is 0.");
     return;
   }
   const locked = !!(t.locked || {})[uid];
   const busyNow = sending && pickKey2;
   if (locked || busyNow) {
     const label = myPickLabel(t);
-    setText(note, (busyNow && !locked ? "Locking in…" : "Locked in") + (label ? ": " + label : "") + ". Watch the TV.");
+    setText(note, (busyNow && !locked ? "Locking in…" : "Locked in") + (label ? ": " + label : "") + ".");
     return;
   }
   if (!t.open || t.paused) {
     setText(note, t.paused ? "Paused." : "Answers are closed.");
     return;
   }
-  setText(note, t.final ? "Final question" : "");
+  const by = screwedBy(t);
+  const ghostNote = !t.gf ? "" : (t.ghost || {})[uid] ? "👻 You're a ghost: half points." : "Ghost final: double points. Miss and you're a ghost.";
+  setText(note, by ? "💥 " + by + " screwed you! Answer fast." : t.final ? "Final question" : t.x2 ? "Double points!" : ghostNote);
   if (t.choices) {
     const list = els[prefix + "-choices"];
     const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
-      ? '<button type="button" class="t-choice" data-choice="' + i + '"><span class="t-choice-letter">' + "ABCD"[i] + "</span>" + esc(t.choices[i]) + "</button>"
+      ? '<button type="button" class="t-choice k-c' + i + '" data-choice="' + i + '"><span class="t-choice-letter">' + "\u25B2\u25C6\u25CF\u25A0"[i] + "</span>" + esc(t.choices[i]) + "</button>"
       : "").join("");
     if (list.getAttribute("data-html") !== html) {
       list.innerHTML = html;
@@ -2250,7 +3445,7 @@ async function judge(ok) {
   }
 }
 
-async function judgeWedge(ok) {
+async function judgeWedge(ok, shown, pick) {
   const t = trivia();
   const pid = t.turn;
   if (t.stage !== "question" || !pid || busy) return;
@@ -2264,7 +3459,11 @@ async function judgeWedge(ok) {
       "trivia/answer": currentAnswer() || "—",
       "trivia/timer": null,
       "trivia/result": { uid: pid, name: name, ok: !!ok, pts: ok && !had ? 1 : 0, n: n },
-      "trivia/paused": null
+      "trivia/paused": null,
+      "trivia/open": false,
+      "trivia/ci": shown ? shown.ci : null,
+      "trivia/results": { [pid]: Object.assign({ ok: !!ok, pts: ok && !had ? 1 : 0 }, pick !== null && pick !== undefined ? { p: pick } : {}) },
+      "trivia/due": dueIn(WHEEL_REVEAL_MS)
     };
     if (ok && CAT_IDS.indexOf(t.cat) !== -1) {
       patch["trivia/wedges/" + pid + "/" + t.cat] = true;
@@ -2283,14 +3482,20 @@ async function endGame(extra) {
     "trivia/open": false,
     "trivia/timer": null,
     "trivia/buzzes": null,
-    "trivia/paused": null
+    "trivia/paused": null,
+    "trivia/due": null,
+    "trivia/tok": null,
+    "trivia/screw": null,
+    "trivia/sdl": null,
+    "trivia/who": null,
+    "trivia/ask": null
   }));
   remove(ref(db, "secret/" + code)).catch(() => {});
 }
 
 async function backToLobby() {
   await hostUpdate({
-    trivia: Object.assign({ mode: effMode(), stage: "lobby", n: 0, attempt: (trivia().attempt || 0) + 1, open: false, pts: ptsPref, pack: lobbyPackTitle() }, mixOn() ? { mix: true } : {}, lobbyPursuit() ? { pursuit: lobbyPursuit() } : {})
+    trivia: Object.assign({ mode: effMode(), stage: "lobby", n: 0, attempt: (trivia().attempt || 0) + 1, open: false, pts: 1, pack: lobbyPackTitle(), diff: diffPref }, quizPref() ? { finale: finalePref } : {}, mixOn() ? { mix: true } : {}, lobbyPursuit() ? { pursuit: lobbyPursuit() } : {})
   });
 }
 /* What the lobby shows for Pursuit: teams and the category set. */
@@ -2324,10 +3529,11 @@ async function timerStop() {
 
 /* Host-side automation: the first buzz closes buzzing and pauses the clock;
    when the clock runs out, buzzing closes. Keyed so each fires once. */
+function diffTag(t) { return t.d ? " · " + TIER_NAMES[tierOf(t.d)] : ""; }
 function hostSeesAnswer(t) {
   if (!hostPlays()) return true;
-  if (t.stage !== "question") return true;
-  if (t.ask === "phone") return !t.open || !!(t.locked || {})[uid];
+  if (t.stage !== "question" && t.stage !== "pcard") return true;
+  if (t.ask === "phone") return !t.open || !!(t.locked || {})[uid] || (!!t.who && !t.who[uid]);
   if (t.mode === "wedges") return t.turn !== uid;
   if ((t.out || {})[uid]) return true;
   const first = buzzRows()[0];
@@ -2356,7 +3562,9 @@ function mergeSeats() {
   patch["players/" + pid + "/score"] = typeof from.score === "number" ? from.score : 0;
   if (cleanName(from.name)) patch["players/" + pid + "/name"] = cleanName(from.name);
   if (typeof from.joined === "number") patch["players/" + pid + "/joined"] = from.joined;
-  if (typeof from.av === "number") patch["players/" + pid + "/av"] = from.av;
+  /* The phone that reclaimed the seat keeps the look it picked. */
+  if (typeof from.av === "number" && typeof players[pid].av !== "number") patch["players/" + pid + "/av"] = from.av;
+  if (validIcon(from.icon) && !validIcon(players[pid].icon)) patch["players/" + pid + "/icon"] = from.icon;
   if (typeof from.team === "string") patch["players/" + pid + "/team"] = from.team;
   const moveKey = (path, obj) => {
     if (obj && Object.prototype.hasOwnProperty.call(obj, old)) {
@@ -2392,11 +3600,16 @@ function hostAuto() {
   const t = trivia();
   const stage = t.stage || "lobby";
   if (mergeSeats()) return;
+  if (stage === "over" && typeof t.lobby === "number" && t.lobby !== lobbyKey) {
+    lobbyKey = t.lobby;
+    if (Math.abs(serverNow() - t.lobby) < 10000) { backToLobby(); return; }
+  }
   if ((stage === "lobby" || stage === "over") && typeof t.start === "number" && t.start !== startKey) {
     startKey = t.start;
     startGame();
     return;
   }
+  hostFlow();
   if (isParty(t.mode)) {
     partyAuto(t, stage);
     return;
@@ -2405,23 +3618,9 @@ function hostAuto() {
     pursuitAuto(t, stage);
     return;
   }
+  /* Answers on phones: hostFlow closes, grades and moves on. */
+  if (t.ask === "phone") return;
   /* Buzzer race: once the host can see the answer, they sit the question out. */
-  if (t.ask === "phone") {
-    if (stage === "question" && t.open) {
-      const rows = liveRows();
-      if (rows.length && rows.every((row) => (t.locked || {})[row.pid])) {
-        const key = "locked:" + t.n + ":" + t.attempt;
-        if (autoKey !== key) {
-          autoKey = key;
-          const patch = { "trivia/open": false };
-          const left = timerLeft(t.timer);
-          if (t.timer && t.timer.status === "run" && left !== null) patch["trivia/timer"] = { status: "pause", remainMs: Math.round(left), len: t.timer.len || Math.round(left) };
-          hostUpdate(patch);
-        }
-      }
-    }
-    return;
-  }
   if (t.mode !== "wedges" && stage === "question" && hostPlays() && !(t.out || {})[uid] && hostSeesAnswer(t)) {
     const key = t.n + ":" + t.attempt;
     if (seenKey !== key) {
@@ -2455,8 +3654,9 @@ function hostAuto() {
 }
 
 function hostClockTick() {
+  if (window.GnLife && window.GnLife.frozen()) return;
   const t = trivia();
-  if (role !== "host" || t.stage !== "question" || !t.timer || t.timer.status !== "run") return;
+  if (role !== "host" || (t.stage !== "question" && t.stage !== "pcard") || !t.timer || t.timer.status !== "run" || !t.open) return;
   const left = timerLeft(t.timer);
   if (left !== null && left <= 0) {
     const key = "time:" + t.n + ":" + t.attempt + ":" + t.timer.endsAt;
@@ -2537,90 +3737,92 @@ function scoresHtml(rows, withControls) {
   if (trivia().mode === "wedges" || trivia().mode === "pursuit") {
     const turn = trivia().turn;
     return rows.map((row) => '<li class="score t-wrow' + (row.pid === uid ? " is-me" : "") + (row.pid === turn ? " is-turn" : "") + (row.off ? " is-off" : "") +
-      '"><span class="who">' + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
+      '"><span class="who">' + row.ico + esc(row.name) + "</span>" + wedgeDots(row.pid) + '<span class="pts">' + wedgeCount(row.pid) + "</span></li>").join("");
   }
   const mixDots = !!trivia().mix && (trivia().stage || "lobby") !== "lobby";
+  const fixStep = isParty(trivia().mode) ? 50 : 100;
   return rows.map((row) => {
     const controls = withControls
-      ? '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="-1" aria-label="Take a point from ' + esc(row.name) + '">−</button>' +
+      ? '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="-' + fixStep + '" aria-label="Take ' + fixStep + ' from ' + esc(row.name) + '">−</button>' +
         '<span class="pts">' + row.score + "</span>" +
-        '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="1" aria-label="Give a point to ' + esc(row.name) + '">+</button>'
+        '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="' + fixStep + '" aria-label="Give ' + fixStep + ' to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
-    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + esc(row.name) + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
+    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + row.ico + esc(row.name) + ((trivia().ghost || {})[row.pid] ? " 👻" : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
   }).join("");
+}
+
+const MODE_NAMES = { answer: "Quiz", wheel: "Wheel", pursuit: "Pursuit", vote: "Most likely", fib: "Fib Hunt" };
+function allFibPacks() {
+  const fibs = Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : [];
+  const built = [{
+    id: "fibs",
+    title: "Fib Hunt",
+    items: fibs.map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })),
+    shuffle: true,
+    count: fibs.length
+  }];
+  return built.concat(allPacks().filter((pack) => pack.mine || /^set:/.test(pack.id)));
 }
 
 function renderSetupControls() {
-  const packs = allPacks();
+
+  const fib = modePref === "fib" && !classicPref;
+  const packs = fib ? allFibPacks() : allPacks();
   if (!packs.some((pack) => pack.id === packId)) packId = packs[0].id;
-  els.packs.innerHTML = packs.map((pack) => {
-    const on = pack.id === packId;
-    const count = pack.items.length;
-    return '<button type="button" role="radio" class="t-pack" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
-      '<span class="t-pack-title">' + esc(pack.title) + '</span><span class="t-pack-count">' +
-      (count ? count + " questions" : "None yet") + "</span></button>";
-  }).join("");
-  els.count.querySelectorAll("button").forEach((btn) => {
-    btn.setAttribute("aria-checked", String(Number(btn.getAttribute("data-count")) === countPref));
-  });
-  els.pts.querySelectorAll("button").forEach((btn) => {
-    btn.setAttribute("aria-checked", String(Number(btn.getAttribute("data-pts")) === ptsPref));
-  });
-  els.mode.querySelectorAll("button").forEach((btn) => {
-    btn.setAttribute("aria-checked", String(btn.getAttribute("data-mode") === modePref));
+  const pick = (box, attr, value) => box.querySelectorAll("button").forEach((btn) => {
+    btn.setAttribute("aria-checked", String(btn.getAttribute(attr) === String(value)));
   });
   const party = isParty(modePref) && !classicPref;
   const pursuit = modePref === "pursuit" && !classicPref;
-  els.mode.hidden = classicPref;
-  els["classic-opt"].checked = classicPref;
-  els["classic-row"].hidden = pursuit;
+  const quiz = quizPref();
+  /* Main page: Custom (your sets), then categories, then the game row. */
+  const fibOn = modePref === "fib" && !classicPref;
+  els["custom-row"].hidden = !(quiz || fibOn);
+  els.packs.hidden = !quiz;
+  const mineHtml = packs.filter((pack) => pack.mine).map((pack) => {
+    const on = pack.id === packId;
+    const count = pack.count != null ? pack.count : pack.items.length;
+    const set = pack.setId ? Sets.getSet(pack.setId) : null;
+    const hex = THEMES[set && set.color] || THEMES.sun;
+    const mc = pack.items.length && pack.items.every((i) => Array.isArray(i.wrong));
+    return '<button type="button" role="radio" class="k-card" style="--k:' + hex + '" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '" aria-label="' + esc(cleanText(pack.title, 24)) + '">' +
+      '<span class="k-emoji">' + esc(pack.icon || "\uD83C\uDFAF") + '</span><span class="k-count">' + count + '</span>' + (mc ? '<span class="k-mc" aria-hidden="true"></span>' : "") +
+      '<span class="k-badge" aria-hidden="true">' + (pack.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + "</span></button>";
+  }).join("") + '<button type="button" class="k-card k-plus" data-sets="1" aria-label="Custom"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>';
+  if (els["custom-row"].getAttribute("data-html") !== mineHtml) {
+    els["custom-row"].innerHTML = mineHtml;
+    els["custom-row"].setAttribute("data-html", mineHtml);
+  }
+  if (quiz) {
+    const html = packs.filter((pack) => !pack.mine).map((pack) => {
+      const on = pack.id === packId;
+      const count = pack.count != null ? pack.count : pack.items.length;
+      return '<button type="button" role="radio" class="t-pack" data-pack="' + esc(pack.id) + '" aria-checked="' + on + '">' +
+        '<span class="t-pack-title">' + (pack.icon ? esc(pack.icon) + " " : "") + esc(pack.title) + '</span><span class="t-pack-count">' + count + "</span></button>";
+    }).join("");
+    if (els.packs.getAttribute("data-html") !== html) {
+      els.packs.innerHTML = html;
+      els.packs.setAttribute("data-html", html);
+    }
+  }
+  pick(els.mode, "data-mode", classicPref ? "wheel" : modePref);
+  /* Settings: only what the selected game uses. */
+  pick(els.count, "data-count", countPref);
+  pick(els.diff, "data-diff", diffPref);
+  pick(els.finale, "data-finale", finalePref);
+  pick(els.plen, "data-plen", lenPref);
+  pick(els.pteams, "data-pteams", teamsPref);
+  pick(els.pcset, "data-pcset", csetPref);
+  els["diff-opt"].hidden = party;
   els["plen-opt"].hidden = !pursuit;
-  els.plen.querySelectorAll("button").forEach((btn) => {
-    btn.setAttribute("aria-checked", String(btn.getAttribute("data-plen") === lenPref));
-  });
-  els.pteams.querySelectorAll("button").forEach((btn) => {
-    btn.setAttribute("aria-checked", String(Number(btn.getAttribute("data-pteams")) === teamsPref));
-  });
-  els.pcset.querySelectorAll("button").forEach((btn) => {
-    btn.setAttribute("aria-checked", String(btn.getAttribute("data-pcset") === csetPref));
-  });
-  els["buzz-opts"].hidden = classicPref || pursuit;
-  els["pts-opt"].hidden = modePref === "answer" || party;
-  els["pack-label"].hidden = party;
-  els.packs.hidden = party;
-  els["wager-row"].hidden = classicPref || party || pursuit;
-  els["wedgewin-row"].hidden = !mixOn();
-  els["wedgewin-opt"].checked = wedgeWinPref;
-  els["edit-custom"].hidden = party;
+  els["count-opt"].hidden = !(quiz || party);
+  els["finale-opt"].hidden = !quiz;
+  els["twists-row"].hidden = !quiz;
+  els["twists-opt"].checked = twistsPref;
   els["edit-prompts"].hidden = modePref !== "vote" || classicPref;
   const mine = readPrompts().length;
   setText(els["edit-prompts"], mine ? "My prompts (" + mine + ")" : "My prompts");
-  els["wager-opt"].checked = wagerPref;
-  setText(els["mode-note"], classicPref
-    ? "Classic: take turns picking a category and answer out loud. Collect all 6 wedges to win."
-    : pursuit
-    ? "The board game: roll, move and answer out loud. Wedges come from the HQs. Get all 6, then win in the hub. " + (lenPref === "quick" ? "About 25 minutes." : "About an hour.")
-    : modePref === "vote"
-    ? "Vote for who fits the prompt. +" + VOTE_PTS + " for voting with the room."
-    : modePref === "fib"
-    ? "Write a fake answer, then spot the truth. +" + TRUTH_PTS + " for the truth, +" + FOOL_PTS + " per player you fool."
-    : (modePref === "answer"
-    ? "Everyone answers on their phone. Faster right answers score more."
-    : "First buzz answers.") + (mixOn() ? " First right answer in a category earns its wedge." : ""));
-  setText(els["settings-summary"], settingsSummary());
-  const myQs = readCustom().length;
-  setText(els["edit-custom"], myQs ? "My questions (" + myQs + ")" : "My questions");
-}
-
-function settingsSummary() {
-  if (classicPref) return "Classic · Category wheel";
-  if (modePref === "pursuit") return lobbyPackTitle();
-  const mode = { buzz: "Buzzer race", answer: "Answer on phone", vote: "Most likely to", fib: "Fib Hunt", pursuit: "Pursuit" }[modePref] || "Buzzer race";
-  if (isParty(modePref)) return mode;
-  const bits = [mode, findPack(packId).title, countPref ? countPref + " questions" : "All questions"];
-  if (wagerPref) bits.push("final wager");
-  if (mixOn() && wedgeWinPref) bits.push("wedge win");
-  return bits.join(" · ");
+  setText(els["settings-title"], MODE_NAMES[classicPref ? "wheel" : modePref] || "Settings");
 }
 
 function openSettings(on) {
@@ -2631,23 +3833,136 @@ function openSettings(on) {
   else els["settings-open"].focus();
 }
 
-function renderCustom() {
-  const list = readCustom();
-  els["custom-list"].innerHTML = list.length ? list.map((item, i) =>
-    '<li class="score t-custom-item"><span class="t-custom-copy"><span class="t-custom-q">' + esc(item.q) +
-    '</span><span class="t-custom-a">' + esc(item.a) + ' <span class="t-custom-cat" style="--c:' + (catInfo(item.cat) || CATS[CATS.length - 1]).color + '">' +
-    esc((catInfo(item.cat) || { name: "Wild Card" }).name) + '</span></span></span>' +
-    '<button type="button" class="text-btn" data-edit="' + i + '">Edit</button>' +
-    '<button type="button" class="text-btn t-del" data-del="' + i + '" aria-label="Delete question ' + (i + 1) + '">Delete</button></li>'
-  ).join("") : '<li class="score"><span class="who">No questions yet.</span></li>';
-  if (!els["custom-cat"].options.length) {
-    els["custom-cat"].innerHTML = CATS.map((c) => '<option value="' + c.id + '">' + esc(c.name) + "</option>").join("");
-    els["custom-cat"].value = "wild";
+/* Custom: your sets as cards, a template picker, and one set open in the builder. */
+let tplOpen = false;
+let drafts = [];
+let draftTimer = 0;
+const SHAPES = "\u25B2\u25C6\u25CF\u25A0";
+function renderSets() {
+  const sets = Sets.listSets();
+  if (editSetId && !sets.some((s) => s.id === editSetId)) editSetId = "";
+  els["sets-home"].hidden = !!editSetId || tplOpen;
+  els["tpl-view"].hidden = !tplOpen || !!editSetId;
+  els["set-view"].hidden = !editSetId;
+  paintCloud();
+  if (!editSetId && !tplOpen) {
+    els["sets-list"].innerHTML = sets.map((s) =>
+      '<button type="button" class="k-card k-big" style="--k:' + (THEMES[s.color] || THEMES.sun) + '" data-open="' + esc(s.id) + '" aria-label="' + esc(cleanText(s.name, 24)) + '">' +
+      '<span class="k-emoji">' + esc(s.emoji || "\uD83C\uDFAF") + '</span><span class="k-name">' + esc(cleanText(s.name, 24)) + '</span>' +
+      '<span class="k-count">' + s.items.length + '</span><span class="k-badge" aria-hidden="true">' + (s.shared ? "\uD83D\uDC65" : "\uD83D\uDD12") + '</span></button>').join("") +
+      (sets.length < Sets.MAX_SETS ? '<button type="button" class="k-card k-big k-plus" data-new="1" aria-label="New set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>' : "");
+    return;
   }
-  setText(els["custom-mode"], editIndex >= 0 ? "Edit question " + (editIndex + 1) : "New question");
-  setText(els["custom-save"], editIndex >= 0 ? "Save" : "Add");
-  els["custom-cancel"].hidden = editIndex < 0;
+  if (!editSetId) {
+    els["tpl-list"].innerHTML = TEMPLATES.map((t) =>
+      '<button type="button" class="k-card k-big k-tplcard" style="--k:' + THEMES[t.color] + '" data-tpl="' + t.id + '" aria-label="' + esc(t.name) + '">' +
+      '<span class="k-emoji">' + t.emoji + '</span><span class="k-name">' + esc(t.name) + '</span>' +
+      (t.items.length ? '<span class="k-count">' + t.items.length + '</span>' : "") + "</button>").join("");
+    return;
+  }
+  const cur = sets.find((s) => s.id === editSetId);
+  const can = Sets.canShare();
+  els["set-view"].style.setProperty("--k", THEMES[cur.color] || THEMES.sun);
+  els["set-colors"].innerHTML = Sets.COLORS.map((c) =>
+    '<button type="button" role="radio" class="k-dot" style="--k:' + THEMES[c] + '" data-color="' + c + '" aria-checked="' + ((cur.color || "sun") === c) + '" aria-label="' + c + '"></button>').join("");
+  els["set-vis"].querySelectorAll("button").forEach((btn) => {
+    const shared = btn.getAttribute("data-vis") === "shared";
+    btn.setAttribute("aria-checked", String(shared === (cur.shared && can)));
+  });
+  els["set-nudge"].hidden = can;
+  els["set-del"].hidden = cur.id === Sets.DEFAULT_ID;
 }
+function openSet(id) {
+  const cur = Sets.getSet(id);
+  if (!cur) return;
+  editSetId = id;
+  tplOpen = false;
+  els["set-name"].value = cur.name;
+  els["set-emoji"].value = cur.emoji;
+  drafts = cur.items.map((i) => ({ q: i.q, c: [i.a].concat(i.wrong || []).concat(["", "", ""]).slice(0, 4), k: 0, t: i.t || 0, cat: i.cat }));
+  if (!drafts.length) drafts.push(blankDraft());
+  renderRows();
+  renderSets();
+  els["set-view"].scrollIntoView && window.scrollTo(0, 0);
+}
+function blankDraft() { return { q: "", c: ["", "", "", ""], k: 0, t: 0, cat: "wild" }; }
+function rowHtml(d, i) {
+  const ready = d.q.trim() && d.c.every((x) => x.trim());
+  return '<div class="k-q' + (ready ? " is-ready" : "") + '" data-i="' + i + '">' +
+    '<div class="k-q-head"><textarea class="k-qin" rows="2" maxlength="300" data-f="q" placeholder="?" aria-label="Question">' + esc(d.q) + '</textarea>' +
+    '<button type="button" class="k-x" data-del="1" aria-label="Delete question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+    '<div class="k-ans">' + [0, 1, 2, 3].map((n) =>
+      '<div class="k-a k-c' + n + (d.k === n ? " is-ok" : "") + '"><button type="button" class="k-shape" data-k="' + n + '" aria-pressed="' + (d.k === n) + '" aria-label="Correct answer">' + (d.k === n ? "\u2713" : SHAPES[n]) + '</button>' +
+      '<input type="text" maxlength="200" autocomplete="off" data-f="c' + n + '" value="' + esc(d.c[n]) + '" aria-label="Answer ' + (n + 1) + '"></div>').join("") + '</div>' +
+    '<div class="k-tm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9v4l3 2M9 3h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' +
+    [10, 20, 30].map((n) => '<button type="button" data-t="' + n + '" aria-pressed="' + (d.t === n) + '">' + n + '</button>').join("") + '</div></div>';
+}
+let fillWas = {};
+function paintFillBtn(btn, setId, count, need) {
+  if (!btn) return;
+  const signed = !!Sets.myUid();
+  const st = setId ? Sets.fillState(setId) : null;
+  const pending = !!(st && st.status === "pending");
+  const ready = !!(st && st.status === "Ready" && !need);
+  const hide = !count || !signed || (!need && !pending && !ready);
+  btn.hidden = hide;
+  btn.classList.toggle("is-pending", pending);
+  btn.classList.toggle("is-ready", ready);
+  const was = fillWas[setId] || "";
+  if (ready && was === "pending") {
+    btn.classList.add("is-sparkle");
+    setTimeout(() => { btn.classList.remove("is-sparkle"); }, 900);
+  }
+  if (setId) fillWas[setId] = st ? st.status : "";
+  if (pending) {
+    btn.setAttribute("aria-busy", "true");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = true;
+  } else if (ready) {
+    btn.removeAttribute("aria-busy");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = true;
+  } else {
+    btn.removeAttribute("aria-busy");
+    btn.setAttribute("aria-label", "Fill in answers");
+    btn.disabled = false;
+  }
+}
+function renderRows() {
+  els.qrows.innerHTML = drafts.map(rowHtml).join("");
+  const cur = editSetId ? Sets.getSet(editSetId) : null;
+  const list = cur ? cur.items : [];
+  const need = list.some((item) => !Mc.hasChoices(item));
+  paintFillBtn(els["set-mc"], editSetId, list.length, need);
+}
+/* Questions the builder can save: a question and its right answer; the three wrongs only when all are filled. */
+function draftItems() {
+  const out = [];
+  drafts.forEach((d) => {
+    const q = cleanText(d.q, 300);
+    const a = cleanText(d.c[d.k], 200);
+    if (!q || !a) return;
+    const item = { q: q, a: a, cat: d.cat || "wild" };
+    const others = d.c.filter((x, n) => n !== d.k).map((x) => cleanText(x, 200));
+    if (others.every(Boolean)) item.wrong = others;
+    if (d.t) item.t = d.t;
+    out.push(item);
+  });
+  return out;
+}
+function runDraftSave() {
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  if (editSetId && Sets.getSet(editSetId)) Sets.saveItems(editSetId, draftItems());
+  paintCloud();
+}
+function saveDrafts() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(runDraftSave, 450);
+  const box = els["set-cloud"];
+  if (box) box.className = "k-cloud is-pending";
+}
+function flushDrafts() { if (draftTimer) runDraftSave(); }
 
 /* Quick host: tapping Trivia on the home screen makes this phone's own
    room; the host can then pair a TV by the code the TV shows. */
@@ -2700,6 +4015,8 @@ function renderHost() {
     els.play.hidden = true;
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
     els.final.hidden = stage !== "over";
+    els.setup.classList.toggle("is-over", stage === "over");
+    els["end-actions"].hidden = stage !== "over";
     if (stage === "over") {
       const wteam = t.mode === "pursuit" && PB && t.pursuit && PB.team(t.pursuit.wteam);
       const champ = wteam ? { name: wteam.name } : t.wwin && room.players && room.players[t.wwin] ? { name: showName(room.players[t.wwin].name) } : null;
@@ -2711,7 +4028,6 @@ function renderHost() {
     els["lobby-players"].classList.toggle("t-chips", stage !== "over");
     setText(els["lobby-label"], stage === "over" ? "Scores" : "Players · " + playerRows(false).length);
     setText(els.start, stage === "over" ? "Play again" : "Start game");
-    setText(els["settings-summary"], settingsSummary());
     paintCvote("h", t, stage);
       return;
   }
@@ -2739,7 +4055,7 @@ function renderHost() {
   const total = typeof t.total === "number" ? t.total : 0;
   const roundName = "Round " + (t.rnd || 1) + (t.rtitle ? ": " + t.rtitle : "");
   const phone = t.ask === "phone";
-  setText(els["q-meta"], stage === "wager" ? "Before the last question" : t.final ? "Final question" : (t.pack ? t.pack + " · " : "") + (stage === "intro" ? total + " questions" : stage === "round" ? roundName : "Question " + (n + 1) + " of " + total));
+  setText(els["q-meta"], stage === "wager" ? "Before the last question" : t.final ? "Final question" : (t.pack ? t.pack + " · " : "") + (stage === "intro" ? total + " questions" : stage === "round" ? roundName : "Question " + (n + 1) + " of " + total + diffTag(t)));
   const deck = readDeck();
   if (stage === "wager") {
     const locked = playerRows(false).filter((row) => (t.wlocked || {})[row.pid]).length;
@@ -2747,7 +4063,7 @@ function renderHost() {
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "round") {
-    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : roundName);
+    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : roundName);
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "intro") {
@@ -2798,13 +4114,13 @@ function renderHost() {
     if (out.length) els["h-order"].innerHTML += '<li class="order-empty"><span class="who">Missed: ' + esc(out.join(", ")) + "</span></li>";
     setText(els.right, "Right +" + (t.pts || 1));
   }
-  els.judge.hidden = !(question && rows.length) || phone;
+  els.judge.hidden = true;
   els.advance.hidden = question;
   const deckLen = deck ? deck.items.length : total;
   const nextWager = stage === "reveal" && !!t.wager && n + 2 === deckLen;
   setText(els.advance, stage === "wager" ? "Show final question" : stage === "intro" || stage === "round" ? "Show question " + (n + 1) : (n + 1 >= total || mixWinner() ? "Final scores" : nextWager ? "Final wager" : "Next question"));
   els.reveal.hidden = !question;
-  setText(els.reveal, phone ? "Reveal answers" : "Reveal answer");
+  setText(els.reveal, phone ? "Reveal now" : "Reveal answer");
   paintHostResults(t, stage);
   paintRemote(t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
@@ -2832,7 +4148,7 @@ function lobbyHtml(rows) {
     const tm = teams.length && room.players[row.pid] ? teams.find((x) => x.key === room.players[row.pid].team) : null;
     return tm ? '<span class="t-tdot" style="--tc:' + tm.color + '" aria-label="' + esc(tm.name) + '"></span>' : "";
   };
-  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + dot(row) + esc(row.name) +
+  return rows.map((row) => '<li class="score t-lobby-row' + (row.pid === uid ? " is-me" : "") + '"><span class="who">' + dot(row) + row.ico + esc(row.name) +
     (room && row.pid === room.hostId ? ' <small class="t-host-tag">host</small>' : "") + "</span></li>").join("");
 }
 
@@ -2841,7 +4157,7 @@ function paintFolds(t, stage) {
   const question = stage === "question";
   const party = isParty(t.mode);
   const running = !!(t.timer && (t.timer.status === "run" || (t.timer.status === "pause" && t.timer.remainMs > 0)) && question);
-  const timerAllowed = question && !party;
+  const timerAllowed = false;
   els["timer-open"].hidden = !timerAllowed;
   els["timer-open"].setAttribute("aria-expanded", String(timerOpen));
   els["timer-open"].classList.toggle("is-on", timerOpen || running);
@@ -2863,19 +4179,36 @@ function paintHostResults(t, stage) {
   list.hidden = !show;
   if (!show) return;
   const results = t.results || {};
-  list.innerHTML = playerRows(false).map((row) => {
+  const wheel = t.mode === "wedges";
+  const html = playerRows(false).filter((row) => !wheel || results[row.pid]).map((row) => {
     const r = results[row.pid] || { ok: false, pts: 0 };
     const pick = typeof r.p === "number" ? "ABCD"[r.p] + ". " + ((t.choices || {})[r.p] || "") : typeof r.p === "string" ? r.p : "No answer";
-    const pts = r.pts > 0 ? "+" + r.pts : r.pts < 0 ? "−" + Math.abs(r.pts) : "0";
+    const total = (r.pts || 0) + (r.k || 0) + (r.b || 0);
+    const pts = wheel ? (r.ok ? "✓" : "✗") : total > 0 ? "+" + total : total < 0 ? "−" + Math.abs(total) : "0";
     return '<li class="score t-res' + (r.ok ? " is-right" : "") + '"><span class="who">' + esc(row.name) + '<small class="t-res-pick">' + esc(pick) +
-      (typeof r.w === "number" ? " · bet " + r.w : "") + '</small></span><span class="pts">' + pts + '</span><button type="button" class="step t-flip" data-flip="' + esc(row.pid) +
-      '" aria-label="Mark ' + esc(row.name) + (r.ok ? " wrong" : " right") + '">' + (r.ok ? "✓" : "✗") + "</button></li>";
+      (typeof r.w === "number" ? " · bet " + r.w : "") + extrasLine(r) + "</small></span><span class=\"pts\">" + pts + "</span>" +
+      (wheel ? "" : '<button type="button" class="step t-flip" data-flip="' + esc(row.pid) + '" aria-label="Mark ' + esc(row.name) + (r.ok ? " wrong" : " right") + '">' + (r.ok ? "✓" : "✗") + "</button>") + "</li>";
   }).join("");
+  if (list.__html !== html) {
+    list.innerHTML = html;
+    list.__html = html;
+  }
+}
+
+/* Streak, Screw, ghost and survivor notes under a result. */
+function extrasLine(r) {
+  let out = "";
+  if (r.s >= 2) out += " · 🔥 " + r.s + " in a row";
+  if (typeof r.k === "number" && r.k) out += " · 💥 " + (r.k > 0 ? "+" + r.k : "−" + Math.abs(r.k));
+  if (r.g) out += " · 👻";
+  if (r.b) out += " · survived +" + r.b;
+  return esc(out);
 }
 
 function paintRemote(t, stage) {
   const pursuit = t.mode === "pursuit";
-  const canPause = pursuit ? isPursuitStage(stage) : stage === "question";
+  const between = (t.mode === "answer" || t.mode === "wedges") && (stage === "round" || stage === "reveal" || stage === "wager");
+  const canPause = pursuit ? isPursuitStage(stage) : stage === "question" || between;
   const canSkip = pursuit ? isPursuitStage(stage) : t.mode === "wedges" ? (stage === "pick" || stage === "question") : stage === "question";
   els.remote.hidden = !(canPause || canSkip);
   els.pause.hidden = !canPause;
@@ -2885,7 +4218,7 @@ function paintRemote(t, stage) {
   els.skip.hidden = !canSkip;
   setText(els.skip, pursuit ? "Skip turn" : "Skip");
   els.skip.setAttribute("aria-label", t.mode === "wedges" || pursuit ? "Skip turn" : "Skip question");
-  els["wager-toggle"].hidden = t.mode === "wedges" || pursuit || stage === "wager" || !!t.final;
+  els["wager-toggle"].hidden = true;
   els["adjust-scores"].hidden = pursuit;
   setText(els["wager-toggle"], "Final wager: " + (t.wager ? "On" : "Off"));
   els["wager-toggle"].setAttribute("aria-pressed", String(!!t.wager));
@@ -2920,20 +4253,21 @@ function turnName(t) {
 function renderHostWedges(t, stage) {
   const who = turnName(t);
   const cat = catInfo(t.cat);
-  setText(els["q-meta"], "Category wheel · " + who + "'s turn");
+  setText(els["q-meta"], "Wheel · " + who + "'s turn" + (stage === "question" ? diffTag(t) : ""));
   els["h-order"].hidden = true;
   els["h-cats"].hidden = stage !== "pick";
   els["h-buzz"].hidden = true;
   els["h-me"].hidden = true;
   if (stage === "pick") {
     setText(els["h-question"], t.turn === uid ? "Your turn! Pick a category:" : who + " is picking a category. You can pick for them:");
+    setText(els["h-answer"], "");
     els["h-cats"].innerHTML = catsHtml(t.turn, "data-hcat");
     els["h-answer"].hidden = true;
   } else {
     setText(els["h-question"], (cat ? cat.name + ": " : "") + (t.q || ""));
     const answer = currentAnswer() || t.answer || "";
     if (!hostSeesAnswer(t)) {
-      setText(els["h-answer"], "Your turn. Answer out loud, then tap Right or Wrong. The TV shows the answer so everyone can check.");
+      setText(els["h-answer"], "Your turn. The answer stays hidden until you lock in.");
       els["h-answer"].classList.add("is-hidden-note");
       els["h-answer"].hidden = false;
     } else {
@@ -2948,10 +4282,11 @@ function renderHostWedges(t, stage) {
   setText(els["first-kicker"], "Answering");
   setText(els["h-first"], who);
   els["h-first"].classList.remove("is-empty");
-  const had = cat && ((t.wedges || {})[t.turn] || {})[cat.id] === true;
-  setText(els.right, cat && !had ? "Right · " + cat.name + " wedge" : "Right");
-  els.judge.hidden = !question;
-  els.reveal.hidden = true;
+  els.judge.hidden = true;
+  paintPad("h", t, stage);
+  paintHostResults(t, stage);
+  els.reveal.hidden = !question;
+  setText(els.reveal, "Reveal now");
   els.advance.hidden = stage !== "reveal";
   setText(els.advance, wedgeWinner() ? "Final scores" : "Next turn");
   paintRemote(t, stage);
@@ -2969,7 +4304,8 @@ function renderPlayerWedges(t, stage) {
   els.buzz.hidden = true;
   els["p-cats"].hidden = !(stage === "pick" && mineTurn);
   if (stage === "pick" && mineTurn) els["p-cats"].innerHTML = catsHtml(uid, "data-pcat");
-  setText(els["p-meta"], "Category wheel");
+  setText(els["p-meta"], "Wheel" + (stage === "question" ? diffTag(t) : ""));
+  paintPad("p", t, stage);
   let place = "";
   let gap = "";
   if (stage === "pick") {
@@ -2979,15 +4315,18 @@ function renderPlayerWedges(t, stage) {
     place = "Paused";
     gap = "The host paused the game.";
   } else if (stage === "question") {
-    place = mineTurn ? "Your question" : who + " is answering";
-    gap = (cat ? cat.name : "") + (mineTurn ? " · Answer out loud." : "");
+    const locked = !!(t.locked || {})[uid];
+    place = mineTurn ? (locked ? "Locked in" : t.open ? "Your question" : "Time's up") : who + " is answering…";
+    gap = (cat ? cat.name : "") + (mineTurn && !locked && t.open ? " · Lock in your answer." : "");
   } else if (stage === "reveal") {
+    const r = (t.results || {})[t.turn];
+    const picked = r && r.p !== undefined ? pickText(t, r.p) : "";
     if (result && result.ok) {
       place = (result.uid === uid ? "You got it!" : showName(result.name) + " got it");
       gap = result.pts && cat ? "+ " + cat.name + " wedge" : "Already had that wedge.";
     } else {
-      place = "Not this time";
-      gap = "Next turn soon.";
+      place = result && result.uid === uid ? "Not this time" : who + " missed";
+      gap = (picked ? "Picked " + picked + ". " : "No answer. ") + "Next turn soon.";
     }
   } else if (stage === "over") {
     const win = wedgeWinner();
@@ -2995,7 +4334,7 @@ function renderPlayerWedges(t, stage) {
     gap = win ? win.name + " collected every wedge" : winnerLine(playerRows(true));
   } else {
     place = "You're in";
-    gap = "Watch the TV. The host starts the game.";
+    gap = "The host starts the game.";
   }
   setText(els.place, place);
   setText(els.gap, gap);
@@ -3014,17 +4353,25 @@ async function pickCategory(cat) {
   try {
     await set(ref(db, roomPath("trivia/pick")), { uid: uid, cat: cat });
     els["p-cats"].hidden = true;
-    setText(els.gap, "Picked " + catInfo(cat).name + ". Watch the TV.");
+    setText(els.gap, "Picked " + catInfo(cat).name + ".");
   } catch (e) {
     setError(friendlyError(e));
   }
+}
+
+function extrasText(r) {
+  let out = "";
+  if (r.s >= 2) out += " · 🔥 " + r.s + " in a row";
+  if (typeof r.k === "number" && r.k) out += r.k > 0 ? " · 💥 +" + r.k + " from your Screw" : " · 💥 −" + Math.abs(r.k) + ": your Screw backfired";
+  if (r.b) out += " · Survived! +" + r.b;
+  return out;
 }
 
 function renderPlayerPhone(t, stage) {
   els.buzz.hidden = true;
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
-  setText(els["p-meta"], stage === "wager" ? "Before the last question" : t.final ? "Final question" : "Question " + (n + 1) + " of " + total);
+  setText(els["p-meta"], stage === "wager" ? "Before the last question" : t.final ? "Final question" : "Question " + (n + 1) + " of " + total + diffTag(t));
   const showQ = stage !== "wager" && t.q;
   els["p-question"].hidden = !showQ;
   setText(els["p-question"], showQ ? t.q : "");
@@ -3039,15 +4386,16 @@ function renderPlayerPhone(t, stage) {
     gap = (cat ? "Category: " + cat.name + ". " : "") + "How much will you bet?";
   } else if (stage === "reveal") {
     const r = (t.results || {})[uid];
+    const extra = r ? extrasText(r) : "";
     if (r && r.ok) {
       place = "You got it!";
-      gap = (r.pts >= 0 ? "+" : "") + r.pts + (t.final ? " from your bet" : " points");
+      gap = (r.pts >= 0 ? "+" : "") + r.pts + (t.final ? " from your bet" : " points") + extra;
     } else if (r && typeof r.p !== "undefined") {
-      place = "Not this time";
-      gap = t.final && r.w ? "−" + r.w + " from your bet" : "Watch the TV for who got it.";
+      place = r.g ? "👻 You're a ghost" : "Not this time";
+      gap = (t.final && r.w ? "−" + r.w + " from your bet" : r.g ? "Half points from here on." : "") + extra;
     } else {
-      place = "No answer";
-      gap = "Watch the TV for who got it.";
+      place = r && r.g ? "👻 You're a ghost" : "No answer";
+      gap = (r && r.g ? "Half points from here on." : "") + extra;
     }
   } else if (t.paused) {
     place = "Paused";
@@ -3065,6 +4413,11 @@ function renderPlayerPhone(t, stage) {
 function renderPlayer() {
   const t = trivia();
   const stage = t.stage || "lobby";
+  /* The lobby's waiting-for-host avatar never carries into a game. */
+  if (stage !== "lobby") {
+    if (els["p-wait"]) els["p-wait"].hidden = true;
+    ["p-meta", "place", "gap"].forEach((id) => { if (els[id]) els[id].hidden = false; });
+  }
   els.player.classList.remove("is-pu");
   els["p-pu"].hidden = true;
   els["p-pad"].hidden = true;
@@ -3105,16 +4458,30 @@ function renderPlayer() {
   let state = "locked";
   const mine = rows.find((row) => row.pid === uid);
   const result = t.result && t.result.n === n ? t.result : null;
-  if (stage === "lobby") {
-    const hostRow = room.hostId && room.players && room.players[room.hostId];
-    place = "You're in";
-    gap = hostRow ? showName(hostRow.name) + " is hosting." : "Waiting for a host. Tap I'm hosting to run the game.";
+  const waiting = stage === "lobby";
+  if (els["p-wait"]) {
+    els["p-wait"].hidden = !waiting;
+    if (waiting) {
+      /* Your own face while you wait, not the host's. */
+      const meRow = room && room.players && room.players[uid];
+      const av = els["p-wait-av"];
+      const icon = meRow && validIcon(meRow.icon) ? meRow.icon : "";
+      av.textContent = icon || (meRow ? (showName(meRow.name).charAt(0) || "") : "");
+      av.style.background = meRow ? avColor({ pid: uid, av: typeof meRow.av === "number" ? meRow.av : -1 }) : "var(--surface, #2a2434)";
+    }
+  }
+  if (els["p-meta"]) els["p-meta"].hidden = waiting;
+  if (els.place) els.place.hidden = waiting;
+  if (els.gap) els.gap.hidden = waiting;
+  if (waiting) {
+    place = "";
+    gap = "";
   } else if (stage === "intro") {
     place = "Get ready";
-    gap = "Buzz when you know the answer.";
+    gap = "";
   } else if (stage === "round") {
-    place = t.rkind === "mini" ? "Mini-round" : "Round " + (t.rnd || 1);
-    gap = (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
+    place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : "Round " + (t.rnd || 1);
+    gap = t.rkind === "bluff" ? "Write a fake answer, then spot the truth." : t.rkind === "ghost" ? "Double points. Miss once and you're a ghost (half points). Survive for +" + SURVIVE_PTS + "." : (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
   } else if (stage === "over") {
     place = "Game over";
     const champ = t.wwin && room.players && room.players[t.wwin];
@@ -3164,10 +4531,67 @@ function renderPlayer() {
   paintClock();
 }
 
+/* Achievements for this phone: right answers, streaks, wagers, the Ghost
+   final and winning. Keys keep a repaint or reload from counting twice. */
+const triRun = { base: "", seen: {}, right: 0, count: 0 };
+function noteAch() {
+  const A = window.GNAchieve;
+  if (!A || !room || !code) return;
+  const t = trivia();
+  const stage = t.stage || "lobby";
+  const mine = !!(room.players && room.players[uid]);
+  if (!mine && role !== "host") return;
+  const base = code + ":" + (t.start || t.attempt || 0);
+  /* Per-game tally for Flawless Quiz. Not keyed on t.attempt: that bumps every question. */
+  const runKey = code + ":" + (t.start || 0);
+  if (triRun.base !== runKey || stage === "lobby" || (stage === "question" && !t.n)) { triRun.base = runKey; triRun.seen = {}; triRun.right = 0; triRun.count = 0; }
+  if (stage === "reveal" && t.mode !== "pursuit" && t.mode !== "wedges" && mine) {
+    const r0 = (t.results || {})[uid];
+    const k0 = t.step || t.n || 0;
+    triRun.seen[k0] = r0 && r0.ok ? 2 : 1;
+    triRun.count = Object.keys(triRun.seen).length;
+    triRun.right = Object.keys(triRun.seen).filter((q) => triRun.seen[q] === 2).length;
+  }
+  if (stage === "reveal" && t.mode !== "pursuit" && mine) {
+    const r = (t.results || {})[uid];
+    const k = base + ":" + (t.step || t.n || 0);
+    if (r && r.ok) A.event("trivia", "right", { key: k });
+    if (r && r.s >= 3) A.event("trivia", "streak", { key: k, n: r.s });
+    if (r && r.ok && t.final && r.w > 0) A.event("trivia", "bet", { key: k });
+    if (r && r.b) A.event("trivia", "survive", { key: k });
+  }
+  if (t.mode === "pursuit" && mine) {
+    const P = puState();
+    if (P.streak && P.streak.u === uid && P.streak.n >= 3) A.event("trivia", "streak", { key: base + ":pu:" + P.streak.n, n: P.streak.n });
+  }
+  if (stage === "over") {
+    const rows = playerRows(true);
+    let won = false;
+    let pie = false;
+    if (t.mode === "pursuit") {
+      const wteam = puState().wteam;
+      won = mine && (wteam ? unitOf(uid) === wteam : t.wwin === uid);
+      pie = won;
+    } else if (t.mode === "wedges") {
+      const w = wedgeWinner();
+      won = !!w && w.pid === uid;
+      pie = won;
+    } else if (mine && rows.length > 1 && rows[0].score > 0 && !isParty(t.mode)) {
+      won = rows.some((row) => row.pid === uid && row.score === rows[0].score);
+    }
+    A.event("trivia", "done", { key: base, host: role === "host", won: won, pie: pie });
+    if (mine && triRun.count >= 10 && triRun.right === triRun.count) A.event("trivia", "perfect", { key: base });
+  }
+}
+
 function render() {
+  showRole();
+  const tNow = trivia();
+  syncTypedAnswerFields(tNow, tNow.stage || "lobby");
+  noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
-  if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(trivia().mode === "pursuit" && puState().cset === "six" ? "six" : "");
-  if (role === "host") renderHost();
+  if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
+  if (iAmHost()) renderHost();
   else if (role === "player") renderPlayer();
   if (room) {
     paintTeam("h", trivia(), role === "host" ? trivia().stage || "lobby" : "");
@@ -3179,9 +4603,12 @@ function render() {
   const stage = trivia().stage || "lobby";
   els["claim-host"].hidden = role !== "player" || !(stage === "lobby" || !(room && room.hostId));
   /* With a host already running things, taking over is a quiet link. */
-  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]);
+  const quiet = !!(room && room.hostId && room.players && room.players[room.hostId]) && !window.GnHost.isGone(room.players[room.hostId], serverNow());
   els["claim-host"].className = quiet ? "text-btn t-claim is-quiet" : "btn btn-ghost t-claim";
-  setText(els["claim-host"], quiet ? "Host instead" : "I'm hosting");
+  const armed = quiet && Date.now() < claimArmed;
+  const hostRow = quiet ? room.players[room.hostId] : null;
+  setText(els["claim-host"], armed ? "Take over from " + showName(hostRow && hostRow.name) + "?" : quiet ? "Host instead" : "I'm hosting");
+  els["claim-host"].classList.toggle("is-armed", armed);
   /* Everyone is on 0 in the lobby: the TV already lists who's in. */
   els.board.hidden = role === "player" && stage === "lobby";
   els["board-label"].hidden = els.board.hidden;
@@ -3190,7 +4617,29 @@ function render() {
 
 function paintClock() {
   const t = trivia();
-  const left = t.stage === "question" ? timerLeft(t.timer) : null;
+  const asking = t.stage === "question" || t.stage === "pcard" || ((t.stage === "fwrite" || t.stage === "fvote") && !!t.bluff);
+  let left = asking ? timerLeft(t.timer) : null;
+  const mine = (t.sdl || {})[uid];
+  if (left !== null && typeof mine === "number" && !(t.locked || {})[uid]) left = Math.min(left, Math.max(0, mine - serverNow()));
+  puClockSfx(t, left);
+  const hc = els["h-clock"];
+  if (hc) {
+    hc.hidden = role !== "host" || left === null || !t.open;
+    if (!hc.hidden) {
+      setText(hc, formatClock(left));
+      clockBar(hc, left, t);
+      hc.classList.toggle("is-urgent", left <= 5000);
+    }
+  }
+  if (role === "player") {
+    els["p-clock"].hidden = left === null || !t.open;
+    if (!els["p-clock"].hidden) {
+      setText(els["p-clock"], formatClock(left));
+      clockBar(els["p-clock"], left, t);
+      els["p-clock"].classList.toggle("is-urgent", left <= 5000);
+    }
+    return;
+  }
   if (role === "host") {
     const running = !!(t.timer && t.timer.status === "run" && left > 0);
     setText(els["fair-time"], formatClock(left === null ? fairSeconds * 1000 : left));
@@ -3202,6 +4651,7 @@ function paintClock() {
     els["p-clock"].hidden = left === null;
     if (left !== null) {
       setText(els["p-clock"], formatClock(left));
+      clockBar(els["p-clock"], left, t);
       els["p-clock"].classList.toggle("is-urgent", left <= 5000);
     }
   }
@@ -3212,6 +4662,7 @@ function startClock() {
   clock = setInterval(() => {
     paintClock();
     hostClockTick();
+    hostFlow();
   }, 200);
 }
 function stopClock() {
@@ -3244,6 +4695,7 @@ const FAKE_KEY = "gn-trivia-fake";
 const OPT_LETTERS = "ABCDEFGHIJKL";
 let partyBusy = false;
 let partySending = false;
+let reactGuard = 0;
 let partyNote = "";
 let myVote = "";
 const fibChecked = {};
@@ -3263,6 +4715,9 @@ function retryFibSoon() {
 
 function isParty(mode) { return mode === "vote" || mode === "fib"; }
 function partyTitle(mode) { return mode === "fib" ? "Fib Hunt" : "Most Likely To"; }
+function partyName(t) { return t.bluff ? "Bluff round" : partyTitle(t.mode); }
+function truthPts(t) { return t.bluff ? BLUFF_TRUTH : TRUTH_PTS; }
+function foolPts(t) { return t.bluff ? BLUFF_FOOL : FOOL_PTS; }
 /* Same normalizing as the rules (lowercase, drop spaces and . , - ' ! ? "). */
 function fibKey(text) {
   let out = String(text || "").toLowerCase();
@@ -3291,6 +4746,7 @@ function countFlags(flags) {
   return playerRows(false).filter((row) => (flags || {})[row.pid]).length;
 }
 async function rootUpdate(patch) {
+  if (!iAmHost()) return false;
   /* Same step guard as hostUpdate for party steps written from the root. */
   const T = "rooms/" + code + "/trivia/";
   let step = 0;
@@ -3307,6 +4763,7 @@ async function rootUpdate(patch) {
       const now = await get(ref(db, T + "step")).then((snap) => snap.val()).catch(() => null);
       if (typeof now === "number" && now >= step) return false;
     }
+    flowRejected();
     setError(friendlyError(e));
     return false;
   }
@@ -3321,7 +4778,10 @@ async function startParty() {
   }
   let items;
   if (fib) {
-    items = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((r) => ({ q: r[0], a: r[1], fakes: (r[2] || []).slice(0, 3) })));
+    const pack = allFibPacks().find((p) => p.id === packId) || allFibPacks()[0];
+    items = freshOrder((pack && pack.items ? pack.items : []).map((it) => ({
+      q: it.q, a: it.a, fakes: Array.isArray(it.fakes) && it.fakes.length ? it.fakes.slice(0, 3) : (Array.isArray(it.wrong) ? it.wrong.slice(0, 3) : [])
+    })).filter((it) => it.q && it.a));
     if (countPref > 0) items = items.slice(0, countPref);
   } else {
     const mine = readPrompts().map((p) => ({ q: p }));
@@ -3334,9 +4794,11 @@ async function startParty() {
     setError("No prompts to play.");
     return;
   }
-  const title = partyTitle(modePref);
+  const pack = fib ? (allFibPacks().find((p) => p.id === packId) || allFibPacks()[0]) : null;
+  const title = (fib && pack && pack.id !== "fibs" && pack.title) ? pack.title : partyTitle(modePref);
   saveDeck({ code: code, mode: modePref, pack: title, items: items, rounds: [title], shown: null });
   await clearSecret();
+  await offsetReady;
   const patch = {
     trivia: {
       mode: modePref,
@@ -3349,7 +4811,8 @@ async function startParty() {
       n: 0,
       attempt: (typeof trivia().attempt === "number" ? trivia().attempt : 0) + 1,
       open: false,
-      pts: 1
+      pts: 1,
+      due: dueIn(ROUND_CARD_MS)
     }
   };
   rows.forEach((row) => { patch["players/" + row.pid + "/score"] = 0; });
@@ -3360,8 +4823,8 @@ async function startParty() {
 function partyClear(t) {
   const R = "rooms/" + code + "/trivia/";
   const out = {};
-  ["answer", "voted", "fdone", "fvoted", "tally", "opts", "ri", "fauth", "redo", "results", "timer", "paused", "cat",
-    "choices", "ci", "ask", "locked", "wlocked", "final", "qAt", "buzzes", "out", "result"].forEach((k) => { out[R + k] = null; });
+  ["answer", "voted", "fdone", "fvoted", "fhit", "tally", "opts", "ri", "fauth", "redo", "results", "timer", "paused", "cat",
+    "choices", "ci", "ask", "locked", "wlocked", "final", "qAt", "buzzes", "out", "result", "due"].forEach((k) => { out[R + k] = null; });
   out[R + "attempt"] = (typeof t.attempt === "number" ? t.attempt : 0) + 1;
   return out;
 }
@@ -3380,7 +4843,7 @@ async function showPartyPrompt(deck, n) {
   if (t.mode === "fib") {
     patch[R + "stage"] = "fwrite";
     patch[R + "q"] = cleanText(item.q, 300);
-    patch["secret/" + code + "/real/" + n] = { k: fibKey(item.a) || "-" };
+    patch["secret/" + code + "/real/" + n] = deck.custom ? { k: fibKey(item.a) || "-", c: true } : { k: fibKey(item.a) || "-" };
   } else {
     patch[R + "stage"] = "vote";
     patch[R + "q"] = cleanText("Who is most likely to " + item.q + "?", 300);
@@ -3419,7 +4882,8 @@ async function revealVote() {
       if (v && ids.indexOf(v.p) !== -1) tally[v.p] = (tally[v.p] || 0) + 1;
     });
     const top = Object.keys(tally).reduce((m, k) => Math.max(m, tally[k]), 0);
-    const patch = { "trivia/stage": "vreveal", "trivia/open": false, "trivia/tally": Object.keys(tally).length ? tally : null };
+    await offsetReady;
+    const patch = { "trivia/stage": "vreveal", "trivia/open": false, "trivia/tally": Object.keys(tally).length ? tally : null, "trivia/due": dueIn(VOTE_REVEAL_MS) };
     const results = {};
     rows.forEach((row) => {
       const v = votes[row.pid];
@@ -3453,11 +4917,14 @@ async function openFibVote() {
     const fakes = (await get(ref(db, "secret/" + code + "/f/" + n))).val() || {};
     const realK = fibKey(item.a);
     const groups = [];
+    const kn = [];
     playerRows(false).forEach((row) => {
       const f = fakes[row.pid];
       if (!f || typeof f.t !== "string") return;
       const k = fibKey(f.t);
-      if (!k || k === realK || typedMatches(f.t, item.a)) return;
+      const real = k === realK || typedMatches(f.t, item.a);
+      if (real && k && deck.custom) kn.push(row.pid);
+      if (!k || real) return;
       let g = groups.find((x) => x.k === k);
       if (!g) {
         g = { t: cleanText(f.t, 40), k: k, a: [] };
@@ -3483,16 +4950,19 @@ async function openFibVote() {
         o.a.forEach((pid) => { own[i][pid] = true; });
       }
     });
-    deck.shown = { n: n, opts: opts.map((o) => ({ t: o.t, a: o.a, r: !!o.r })), ri: ri };
+    deck.shown = { n: n, opts: opts.map((o) => ({ t: o.t, a: o.a, r: !!o.r })), ri: ri, kn: kn };
     saveDeck(deck);
     const patch = {};
-    patch["secret/" + code + "/real/" + n] = { k: realK || "-", i: ri };
+    patch["secret/" + code + "/real/" + n] = deck.custom ? { k: realK || "-", i: ri, c: true } : { k: realK || "-", i: ri };
+    kn.forEach((pid) => { patch[R + "kn/" + pid] = true; });
     patch["secret/" + code + "/own/" + n] = Object.keys(own).length ? own : null;
     patch[R + "opts"] = list;
     patch[R + "stage"] = "fvote";
     patch[R + "open"] = true;
     patch[R + "redo"] = null;
     patch[R + "attempt"] = (typeof t.attempt === "number" ? t.attempt : 0) + 1;
+    patch[R + "due"] = t.bluff ? dueIn(FVOTE_MS) : null;
+    patch[R + "timer"] = t.bluff ? runTimer(FVOTE_MS) : null;
     await rootUpdate(patch);
   } catch (e) {
     setError(friendlyError(e));
@@ -3513,19 +4983,24 @@ async function revealFib() {
     const rows = playerRows(false);
     const gain = {};
     const picks = {};
+    const kn = shown.kn || [];
     rows.forEach((row) => {
       const v = votes[row.pid];
       const o = v && typeof v.o === "number" ? shown.opts[v.o] : null;
+      if (kn.indexOf(row.pid) !== -1) { gain[row.pid] = (gain[row.pid] || 0) + truthPts(t); return; }
       if (!o || o.a.indexOf(row.pid) !== -1) return;
       picks[row.pid] = v.o;
-      if (o.r) gain[row.pid] = (gain[row.pid] || 0) + TRUTH_PTS;
-      else o.a.forEach((pid) => { gain[pid] = (gain[pid] || 0) + FOOL_PTS; });
+      if (o.r) gain[row.pid] = (gain[row.pid] || 0) + truthPts(t);
+      else o.a.forEach((pid) => { gain[pid] = (gain[pid] || 0) + foolPts(t); });
     });
     const patch = {
       "trivia/stage": "freveal",
       "trivia/open": false,
       "trivia/ri": shown.ri,
-      "trivia/answer": cleanText(deck.items[n].a, 200) || "-"
+      "trivia/answer": cleanText(deck.items[n].a, 200) || "-",
+      /* Fib Hunt waits for Next so the breakdown can be read; Bluff rounds keep their timer. */
+      "trivia/due": t.bluff ? dueIn(VOTE_REVEAL_MS) : null,
+      "trivia/timer": null
     };
     const fauth = {};
     shown.opts.forEach((o, i) => {
@@ -3536,10 +5011,16 @@ async function revealFib() {
     patch["trivia/fauth"] = Object.keys(fauth).length ? fauth : null;
     const results = {};
     rows.forEach((row) => {
+      if ((t.fhit || {})[row.pid]) {
+        const hitGain = truthPts(t) + (gain[row.pid] || 0);
+        results[row.pid] = { ok: true, pts: truthPts(t), hit: true };
+        patch["players/" + row.pid + "/score"] = row.score + hitGain;
+        return;
+      }
       const g = gain[row.pid] || 0;
       const has = typeof picks[row.pid] === "number";
       if (!has && !g) return;
-      const res = { ok: has && !!shown.opts[picks[row.pid]].r, pts: g };
+      const res = { ok: kn.indexOf(row.pid) !== -1 || (has && !!shown.opts[picks[row.pid]].r), pts: g };
       if (has) res.p = picks[row.pid];
       results[row.pid] = res;
       if (g) patch["players/" + row.pid + "/score"] = row.score + g;
@@ -3560,8 +5041,8 @@ function partyReveal() {
   else if (stage === "fvote") revealFib();
 }
 
-/* Host phone: close voting when everyone's in, bounce fakes that are too
-   close to the truth, and move on to voting once every fake is in. */
+/* Host phone: if a fake matches the real answer, award points and skip
+   that player ahead. Move on to voting once every remaining fake is in. */
 async function fibCheck() {
   const t = trivia();
   const deck = readDeck();
@@ -3587,10 +5068,12 @@ async function fibCheck() {
       }
       fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt] = true;
       if (typedMatches(f.t, item.a)) {
+        const row = playerRows(false).find((r) => r.pid === pid);
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
-        patch["rooms/" + code + "/trivia/fdone/" + pid] = null;
-        patch["rooms/" + code + "/trivia/redo/" + pid] = n;
-        delete fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt];
+        patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
+        patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
+        if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
+        /* Points wait for the reveal (revealFib); the star shows it is pending. */
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
@@ -3608,7 +5091,7 @@ function partyAuto(t, stage) {
   if (!rows.length) return;
   if ((stage === "vote" || stage === "fvote") && t.open) {
     const flags = stage === "vote" ? t.voted : t.fvoted;
-    if (rows.every((row) => (flags || {})[row.pid])) {
+    if (rows.every((row) => (flags || {})[row.pid] || (stage === "fvote" && (t.kn || {})[row.pid]))) {
       const key = stage + ":" + t.n + ":" + t.attempt;
       if (autoKey !== key) {
         autoKey = key;
@@ -3645,8 +5128,12 @@ async function submitFake(text) {
   const clean = cleanText(text, 40);
   const k = fibKey(clean);
   if (!clean || !k) {
-    partyNote = "Write a fake answer first.";
-    render();
+    const form = els[(role === "host" ? "h" : "p") + "-fib"];
+    if (form) {
+      form.classList.remove("is-shake");
+      void form.offsetWidth;
+      form.classList.add("is-shake");
+    }
     return;
   }
   if (partySending || t.stage !== "fwrite" || !t.open || (t.fdone || {})[uid]) return;
@@ -3744,44 +5231,55 @@ function paintPartyPad(prefix, t, stage) {
   form.hidden = true;
   if (!active) {
     setText(note, "");
+    const state = document.getElementById(prefix + "-party-state");
+    if (state) state.hidden = true;
     return;
   }
   let html = "";
-  let msg = "";
+  let msg = partyNote || "";
+  let mark = "";
   if (stage === "vote") {
     if ((t.voted || {})[uid] || (partySending && myVoteValue("v", t) !== null)) {
-      const pick = myVoteValue("v", t);
-      const row = pick && room.players[pick];
-      msg = (partySending ? "Sending…" : "Vote in") + (row ? ": " + showName(row.name) : "") + ". Watch the TV.";
-    } else if (!t.open) {
-      msg = "Voting is closed.";
-    } else {
+      mark = partySending ? "pending" : "in";
+    } else if (t.open) {
       html = voteButtonsHtml(t);
-      msg = partyNote || "Vote for anyone (yourself too). Match the room for +" + VOTE_PTS + ".";
-    }
-  } else if (stage === "fwrite") {
-    const fake = myFake();
-    if ((t.fdone || {})[uid]) {
-      msg = "Fake in" + (fake && fake.n === t.n ? ": \u201c" + fake.t + "\u201d" : "") + ". Watch the TV.";
-    } else if (!t.open) {
-      msg = "Writing is closed.";
     } else {
+      mark = "in";
+    }
+  } else if ((stage === "fwrite" || stage === "fvote") && (t.kn || {})[uid]) {
+    html = '<div class="k-nailed" role="img" aria-label="Got it">\u2B50</div>';
+  } else if (stage === "fwrite") {
+    if ((t.fhit || {})[uid]) {
+      mark = "ready";
+    } else if ((t.fdone || {})[uid]) {
+      mark = "in";
+    } else if (t.open) {
       form.hidden = false;
-      const redo = (t.redo || {})[uid] === t.n;
-      msg = partySending ? "Sending…" : partyNote || (redo ? "Too close to the real answer! Try a different fake." : "Fool someone for +" + FOOL_PTS + ".");
+      if (partySending) mark = "pending";
     }
   } else if (stage === "fvote") {
-    if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
-      const pick = myVoteValue("fv", t);
-      const text = pick !== null ? (t.opts || {})[pick] : "";
-      msg = (partySending ? "Sending…" : "Vote in") + (text ? ": " + OPT_LETTERS[Number(pick)] + ". " + text : "") + ". Watch the TV.";
-    } else if (!t.open) {
-      msg = "Voting is closed.";
-    } else {
+    if ((t.fhit || {})[uid]) {
+      mark = "ready";
+    } else if ((t.fvoted || {})[uid] || (partySending && myVoteValue("fv", t) !== null)) {
+      mark = partySending ? "pending" : "in";
+    } else if (t.open) {
       html = fibButtonsHtml(t);
-      msg = partyNote || "Which one is true? +" + TRUTH_PTS + " if you find it.";
     }
   }
+  const state = document.getElementById(prefix + "-party-state");
+  if (state) {
+    /* Sent: your fake (or pick) sits in a chip under the mark while others finish. */
+    const fake = myFake();
+    const sentText = stage === "fwrite" && fake && fake.n === t.n && mark === "in" ? fake.t : "";
+    state.setAttribute("data-pts", "");
+    state.setAttribute("data-sent", sentText);
+    state.hidden = !mark;
+    state.classList.toggle("is-pending", mark === "pending");
+    state.classList.toggle("is-ready", mark === "ready");
+    state.classList.toggle("is-in", mark === "in");
+    state.classList.toggle("is-sparkle", mark === "ready");
+  }
+  if (mark) msg = "";
   if (html) {
     if (list.getAttribute("data-html") !== html) {
       list.innerHTML = html;
@@ -3806,7 +5304,7 @@ function partyResultLine(t, stage) {
     const x = t.results[pid];
     return typeof x.p === "number" && ((t.fauth || {})[x.p] || {})[uid];
   }).length;
-  let place = r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
+  let place = r && r.hit ? "You found it!" : r && r.ok ? "You found it!" : r && typeof r.p === "number" ? "Fooled!" : "No vote";
   let gap = "";
   if (r && typeof r.p === "number" && !r.ok) {
     const authors = Object.keys((t.fauth || {})[r.p] || {}).map((pid) => showName(room.players[pid] && room.players[pid].name));
@@ -3814,8 +5312,52 @@ function partyResultLine(t, stage) {
   }
   if (fooled) gap = (gap ? gap + " " : "") + "You fooled " + fooled + (fooled === 1 ? " player" : " players") + ".";
   if (r && r.pts) gap = (gap ? gap + " " : "") + "+" + r.pts + " points.";
-  if (!gap) gap = "Watch the TV.";
+  if (!gap) gap = "";
   return { place: place, gap: gap };
+}
+
+/* Fib reveal on the phones: each answer with who wrote it and who picked it. */
+function fibBreakdownHtml(t) {
+  const opts = optsList(t);
+  const res = t.results || {};
+  const fauth = t.fauth || {};
+  const players = (room && room.players) || {};
+  const chip = (pid, cls) => {
+    const p = players[pid] || {};
+    const row = { pid: pid, av: typeof p.av === "number" ? p.av : -1 };
+    const ico = validIcon(p.icon) ? p.icon : showName(p.name).charAt(0).toUpperCase();
+    return '<span class="t-fb-chip' + (cls || "") + (pid === uid ? " is-me" : "") + '" style="background:' + avColor(row) + '" title="' + esc(showName(p.name)) + '">' + esc(ico) + "</span>";
+  };
+  const rows = opts.map((o) => {
+    const truth = o.i === t.ri;
+    const voters = Object.keys(res).filter((pid) => res[pid] && res[pid].p === o.i && !res[pid].hit);
+    if (truth) Object.keys(res).forEach((pid) => { if (res[pid] && res[pid].hit && voters.indexOf(pid) === -1) voters.push(pid); });
+    const authors = Object.keys(fauth[o.i] || {});
+    return { o: o, truth: truth, voters: voters, authors: authors };
+  }).filter((x) => x.truth || x.voters.length || x.authors.length);
+  rows.sort((a, b) => (b.truth ? 1 : 0) - (a.truth ? 1 : 0) || b.voters.length - a.voters.length);
+  return rows.map((x) => '<div class="t-fb-row' + (x.truth ? " is-truth" : "") + '">' +
+    '<span class="t-fb-letter">' + (x.truth ? "\u2713" : OPT_LETTERS[x.o.i]) + "</span>" +
+    '<span class="t-fb-text">' + esc(x.o.t) + (x.authors.length ? '<span class="t-fb-by">' + x.authors.map((pid) => chip(pid, " is-by")).join("") + "</span>" : "") + "</span>" +
+    '<span class="t-fb-votes">' + x.voters.map((pid) => chip(pid)).join("") + "</span></div>").join("");
+}
+function paintFibBreakdown(prefix, t, stage) {
+  const anchor = els[prefix + "-answer"];
+  let box = document.getElementById(prefix + "-fbreak");
+  if (!box && anchor) {
+    box = document.createElement("div");
+    box.id = prefix + "-fbreak";
+    box.className = "t-fbreak";
+    anchor.parentNode.insertBefore(box, anchor.nextSibling);
+  }
+  if (!box) return;
+  const show = t.mode === "fib" || t.bluff ? stage === "freveal" && typeof t.ri === "number" : false;
+  box.hidden = !show;
+  const html = show ? fibBreakdownHtml(t) : "";
+  if (box.getAttribute("data-html") !== html) {
+    box.innerHTML = html;
+    box.setAttribute("data-html", html);
+  }
 }
 
 function renderPlayerParty(t, stage) {
@@ -3824,7 +5366,7 @@ function renderPlayerParty(t, stage) {
   els["p-cats"].hidden = true;
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
-  setText(els["p-meta"], partyTitle(t.mode) + (stage === "round" ? "" : " · " + (n + 1) + " of " + total));
+  setText(els["p-meta"], partyName(t) + (stage === "round" || t.bluff ? "" : " · " + (n + 1) + " of " + total));
   const showQ = stage !== "round" && t.q;
   els["p-question"].hidden = !showQ;
   setText(els["p-question"], showQ ? t.q : "");
@@ -3834,22 +5376,23 @@ function renderPlayerParty(t, stage) {
   let place = "";
   let gap = "";
   if (stage === "round") {
-    place = partyTitle(t.mode);
-    gap = t.mode === "fib" ? "Write a fake answer, then spot the real one." : "Vote for who fits each prompt best.";
+    place = partyName(t);
+    gap = "";
   } else if (stage === "vreveal" || stage === "freveal") {
     const line = partyResultLine(t, stage);
     place = line.place;
     gap = line.gap;
   } else if (stage === "vote") {
-    place = (t.voted || {})[uid] ? "Voted" : t.open ? "Your vote" : "Votes are in";
+    place = (t.voted || {})[uid] ? "" : t.open ? "Your vote" : "";
   } else if (stage === "fwrite") {
-    place = (t.fdone || {})[uid] ? "Fake in" : t.open ? "Write a fake" : "Fakes are in";
+    place = "";
   } else if (stage === "fvote") {
-    place = (t.fvoted || {})[uid] ? "Voted" : t.open ? "Spot the truth" : "Votes are in";
+    place = (t.fhit || {})[uid] || (t.fvoted || {})[uid] ? "" : t.open ? "Spot the truth" : "";
   }
   setText(els.place, place);
   setText(els.gap, gap);
   paintPartyPad("p", t, stage);
+  paintFibBreakdown("p", t, stage);
   els.board.innerHTML = scoresHtml(playerRows(true), false);
 }
 
@@ -3857,8 +5400,8 @@ function renderHostParty(t, stage) {
   ["h-cats", "h-order", "fair", "judge", "h-buzz", "h-me", "h-pad", "h-results", "wager-toggle"].forEach((id) => { if (els[id]) els[id].hidden = true; else $(id).hidden = true; });
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
-  const title = partyTitle(t.mode);
-  setText(els["q-meta"], title + (stage === "round" ? "" : " · " + (n + 1) + " of " + total));
+  const title = partyName(t);
+  setText(els["q-meta"], title + (stage === "round" || t.bluff ? "" : " · " + (n + 1) + " of " + total));
   setText(els["h-question"], stage === "round" ? title : (t.q || ""));
   const answerEl = els["h-answer"];
   if (t.mode === "fib" && (stage === "fwrite" || stage === "fvote")) {
@@ -3885,13 +5428,16 @@ function renderHostParty(t, stage) {
   els.reveal.hidden = !active;
   setText(els.reveal, stage === "vote" ? "Reveal votes" : stage === "fwrite" ? "Show the answers" : "Reveal the truth");
   els.advance.hidden = active;
-  setText(els.advance, stage === "round" ? "Show first prompt" : n + 1 >= total ? "Final scores" : "Next prompt");
-  els.remote.hidden = !active;
-  els.pause.hidden = true;
+  setText(els.advance, stage === "round" ? "Show first prompt" : n + 1 >= total ? "Final scores" : t.bluff ? "Next question" : "Next prompt");
+  const between = stage === "round" || stage === "vreveal" || stage === "freveal";
+  els.remote.hidden = !(active || between);
+  els.pause.hidden = !between;
+  setText(els.pause, t.paused ? "Resume" : "Pause");
   els.skip.hidden = !active;
   setText(els.skip, "Skip");
   els.skip.setAttribute("aria-label", "Skip prompt");
   paintPartyPad("h", t, stage);
+  paintFibBreakdown("h", t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
   primaryButtons(false);
   paintFolds(t, stage);
@@ -3920,12 +5466,14 @@ function bindParty() {
     els[prefix + "-fib-input"].addEventListener("input", () => { if (partyNote) { partyNote = ""; render(); } });
   });
   els["edit-prompts"].addEventListener("click", () => {
+    openSettings(false);
     els.setup.hidden = true;
     els.prompts.hidden = false;
     renderPrompts();
     els["prompt-text"].focus();
   });
   els["prompts-done"].addEventListener("click", () => {
+    openSettings(false);
     els.prompts.hidden = true;
     els.setup.hidden = false;
     renderSetupControls();
@@ -3985,7 +5533,7 @@ function buildMixDeck(pool, count, tally) {
   const byCat = {};
   CAT_IDS.forEach((id) => { byCat[id] = []; });
   pool.forEach((item) => { (byCat[CAT_IDS.indexOf(item.cat) !== -1 ? item.cat : "wild"]).push(item); });
-  CAT_IDS.forEach((id) => { byCat[id] = freshOrder(byCat[id]); });
+  CAT_IDS.forEach((id) => { byCat[id] = diffOrder(byCat[id], diffPref); });
   const total = Math.min(count > 0 ? count : pool.length, pool.length);
   const weight = (id) => 1 + 3 * (tally[id] || 0);
   const alloc = {};
@@ -4059,7 +5607,7 @@ function buildMixDeck(pool, count, tally) {
     if (k < minis.length) {
       const r = rounds.length;
       mini += 1;
-      rounds.push((catInfo(minis[k].cat) || { name: "Wild Card" }).name + " round");
+      rounds.push((catInfo(minis[k].cat) || { name: "General" }).name + " round");
       kinds.push("mini");
       rcats.push(minis[k].cat);
       cards.push(true);
@@ -4082,35 +5630,31 @@ async function startMix() {
   const t = trivia();
   const tally = cvoteTally(t);
   const pack = findPack(MIX_ID);
-  const built = buildMixDeck(pack.items, countPref, tally);
-  if (!built.items.length) {
+  const raw = buildMixDeck(pack.items, countPref, tally);
+  if (!raw.items.length) {
     setError("No questions to mix.");
     return;
   }
+  await offsetReady;
+  const built = addTwists(raw, pack.title);
   const cats = {};
-  built.items.forEach((item) => { if (CAT_IDS.indexOf(item.cat) !== -1) cats[item.cat] = true; });
-  const deck = { code: code, pack: pack.title, mix: true, items: built.items, rounds: built.rounds, kinds: built.kinds, rcats: built.rcats, cards: built.cards, rnums: built.rnums, wlog: {} };
+  built.items.forEach((item) => { if (!item.kind && CAT_IDS.indexOf(item.cat) !== -1) cats[item.cat] = true; });
+  const deck = { code: code, pack: pack.title, mix: true, items: built.items, rounds: built.rounds, kinds: built.kinds, rcats: built.rcats, cards: built.cards, rnums: built.rnums, ghostFrom: built.ghostFrom, streaks: {}, wlog: {} };
   saveDeck(deck);
   await clearSecret();
   const picked = CAT_IDS.filter((id) => tally[id] > 0).sort((a, b) => tally[b] - tally[a]).map((id) => catInfo(id).name);
   const patch = {
-    trivia: {
-      mode: modePref === "answer" ? "answer" : "buzz",
+    trivia: Object.assign(quizTrivia(), {
       mix: true,
       cats: cats,
-      wedgewin: wedgeWinPref,
-      wager: wagerPref,
+      wedgewin: false,
       stage: "round",
       rnd: 1,
       rkind: "mix",
       rtitle: cleanText(picked.length ? picked.slice(0, 3).join(" · ") : "Category mix", 40),
       pack: pack.title,
-      total: built.items.length,
-      n: 0,
-      attempt: (typeof t.attempt === "number" ? t.attempt : 0) + 1,
-      open: false,
-      pts: ptsPref
-    }
+      total: built.items.length
+    })
   };
   rows.forEach((row) => { patch["players/" + row.pid + "/score"] = 0; });
   setError("");
@@ -4245,19 +5789,17 @@ function bind() {
     const next = normalizeCode(els["join-code"].value);
     if (els["join-code"].value !== next) els["join-code"].value = next;
   });
-  els.packs.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-pack]");
-    if (!btn) return;
-    packId = btn.getAttribute("data-pack");
-    savePrefs();
-    renderSetupControls();
-    lobbySync();
-  });
   els.mode.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-mode]");
     if (!btn) return;
     const picked = btn.getAttribute("data-mode");
-    modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "buzz";
+    classicPref = picked === "wheel";
+    modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "answer";
+    if (modePref === "fib" && !classicPref) {
+      if (!allFibPacks().some((pack) => pack.id === packId)) packId = "fibs";
+    } else if (modePref === "answer" && packId === "fibs") {
+      packId = "mix";
+    }
     savePrefs();
     renderSetupControls();
     lobbySync();
@@ -4310,83 +5852,195 @@ function bind() {
     savePrefs();
     renderSetupControls();
   });
-  els.pts.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-pts]");
+  els.diff.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-diff]");
     if (!btn) return;
-    ptsPref = Number(btn.getAttribute("data-pts"));
+    const v = btn.getAttribute("data-diff");
+    diffPref = ["easy", "mixed", "hard"].indexOf(v) !== -1 ? v : "mixed";
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  els.finale.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-finale]");
+    if (!btn) return;
+    const v = btn.getAttribute("data-finale");
+    finalePref = ["double", "wager", "ghost"].indexOf(v) !== -1 ? v : "ghost";
+    wagerPref = finalePref === "wager";
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
+  });
+  els["twists-opt"].addEventListener("change", () => {
+    twistsPref = els["twists-opt"].checked;
     savePrefs();
     renderSetupControls();
   });
+  ["h", "p"].forEach((prefix) => {
+    els[prefix + "-screw"].addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-screw]");
+      if (btn && !btn.disabled) submitScrew(btn.getAttribute("data-screw"));
+      else if (event.target.closest("[data-screw-open]")) {
+        screwOpen = !screwOpen;
+        render();
+      }
+    });
+  });
   els.start.addEventListener("click", () => {
+    if (!iAmHost()) return;
     if (trivia().stage === "over") backToLobby();
     else startGame();
   });
-  els["edit-custom"].addEventListener("click", () => {
-    els.setup.hidden = true;
-    els.custom.hidden = false;
-    editIndex = -1;
-    renderCustom();
-    els["custom-q"].focus();
-  });
-  els["custom-done"].addEventListener("click", () => {
+  function closeSets() {
+    flushDrafts();
+    openSettings(false);
     els.custom.hidden = true;
     els.setup.hidden = false;
-    editIndex = -1;
-    els["custom-form"].reset();
+    editSetId = "";
+    tplOpen = false;
+    drafts = [];
     renderSetupControls();
     render();
+  }
+  els.packs.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-pack]");
+    if (!btn) return;
+    packId = btn.getAttribute("data-pack");
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
   });
-  els["custom-cancel"].addEventListener("click", () => {
-    editIndex = -1;
-    els["custom-form"].reset();
-    renderCustom();
-  });
-  els["custom-form"].addEventListener("submit", (event) => {
-    event.preventDefault();
-    const q = cleanText(els["custom-q"].value, 300);
-    const a = cleanText(els["custom-a"].value, 200);
-    if (!q || !a) {
-      setError("Add a question and its answer.");
+  els["custom-row"].addEventListener("click", (event) => {
+    if (event.target.closest("[data-sets]")) {
+      els.setup.hidden = true;
+      els.custom.hidden = false;
+      editSetId = "";
+      tplOpen = false;
+      renderSets();
       return;
     }
-    setError("");
-    const list = readCustom();
-    const cat = CAT_IDS.indexOf(els["custom-cat"].value) !== -1 ? els["custom-cat"].value : "wild";
-    if (editIndex >= 0 && editIndex < list.length) list[editIndex] = { q: q, a: a, cat: cat };
-    else list.push({ q: q, a: a, cat: cat });
-    writeCustom(list);
-    editIndex = -1;
-    els["custom-form"].reset();
-    els["custom-cat"].value = cat;
-    renderCustom();
-    els["custom-q"].focus();
+    const btn = event.target.closest("[data-pack]");
+    if (!btn) return;
+    const id = btn.getAttribute("data-pack");
+    packId = id === packId ? MIX_ID : id;
+    savePrefs();
+    renderSetupControls();
+    lobbySync();
   });
-  els["custom-list"].addEventListener("click", (event) => {
-    const edit = event.target.closest("[data-edit]");
-    const del = event.target.closest("[data-del]");
-    const list = readCustom();
-    if (edit) {
-      editIndex = Number(edit.getAttribute("data-edit"));
-      const item = list[editIndex];
-      if (!item) return;
-      els["custom-q"].value = item.q;
-      els["custom-a"].value = item.a;
-      els["custom-cat"].value = item.cat;
-      renderCustom();
-      els["custom-q"].focus();
-    } else if (del) {
-      const at = Number(del.getAttribute("data-del"));
-      list.splice(at, 1);
-      writeCustom(list);
-      if (editIndex === at) {
-        editIndex = -1;
-        els["custom-form"].reset();
-      } else if (editIndex > at) {
-        editIndex -= 1;
-      }
-      renderCustom();
+  els["custom-done"].addEventListener("click", closeSets);
+  els["sets-list"].addEventListener("click", (event) => {
+    const open = event.target.closest("[data-open]");
+    if (open) { openSet(open.getAttribute("data-open")); return; }
+    if (event.target.closest("[data-new]")) { tplOpen = true; renderSets(); }
+  });
+  els["tpl-back"].addEventListener("click", () => { tplOpen = false; renderSets(); });
+  els["tpl-list"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-tpl]");
+    if (!btn) return;
+    const tpl = TEMPLATES.find((x) => x.id === btn.getAttribute("data-tpl"));
+    if (!tpl) return;
+    const made = Sets.createSet(tpl.name, tpl.emoji, { color: tpl.color, items: tpl.items.map((i) => ({ q: i.q, a: i.a, wrong: i.wrong, t: i.t, cat: "wild" })) });
+    if (made) openSet(made.id);
+  });
+  els["set-back"].addEventListener("click", () => {
+    flushDrafts();
+    editSetId = "";
+    drafts = [];
+    setError("");
+    renderSets();
+  });
+  els["set-play"].addEventListener("click", () => {
+    flushDrafts();
+    const cur = Sets.getSet(editSetId);
+    if (cur && cur.items.length) { packId = "set:" + cur.id; savePrefs(); lobbySync(); }
+    closeSets();
+  });
+  els["set-name"].addEventListener("change", () => { if (editSetId) { const s = Sets.patchSet(editSetId, { name: els["set-name"].value }); if (s) els["set-name"].value = s.name; } });
+  els["set-emoji"].addEventListener("change", () => { if (editSetId) Sets.patchSet(editSetId, { emoji: els["set-emoji"].value }); });
+  els["set-meta"].addEventListener("submit", (event) => { event.preventDefault(); document.activeElement && document.activeElement.blur(); });
+  els["set-colors"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-color]");
+    if (!btn || !editSetId) return;
+    Sets.patchSet(editSetId, { color: btn.getAttribute("data-color") });
+    renderSets();
+  });
+  els["set-vis"].addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-vis]");
+    if (!btn || !editSetId) return;
+    Sets.patchSet(editSetId, { shared: btn.getAttribute("data-vis") === "shared" });
+    renderSets();
+  });
+  els["set-del"].addEventListener("click", () => {
+    if (!editSetId) return;
+    if (els["set-del"].getAttribute("data-sure") !== editSetId) {
+      els["set-del"].setAttribute("data-sure", editSetId);
+      els["set-del"].classList.add("is-sure");
+      setTimeout(() => { els["set-del"].removeAttribute("data-sure"); els["set-del"].classList.remove("is-sure"); }, 3000);
+      return;
+    }
+    els["set-del"].removeAttribute("data-sure");
+    els["set-del"].classList.remove("is-sure");
+    clearTimeout(draftTimer);
+    draftTimer = 0;
+    Sets.deleteSet(editSetId);
+    editSetId = "";
+    drafts = [];
+    renderSets();
+  });
+  els.qrows.addEventListener("input", (event) => {
+    const field = event.target.getAttribute && event.target.getAttribute("data-f");
+    const row = event.target.closest && event.target.closest("[data-i]");
+    if (!field || !row) return;
+    const d = drafts[Number(row.getAttribute("data-i"))];
+    if (!d) return;
+    if (field === "q") d.q = event.target.value;
+    else d.c[Number(field.slice(1))] = event.target.value;
+    row.classList.toggle("is-ready", !!(d.q.trim() && d.c.every((x) => x.trim())));
+    saveDrafts();
+  });
+  els.qrows.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-i]");
+    if (!row) return;
+    const i = Number(row.getAttribute("data-i"));
+    const d = drafts[i];
+    if (!d) return;
+    const shape = event.target.closest("[data-k]");
+    const tm = event.target.closest("[data-t]");
+    if (event.target.closest("[data-del]")) {
+      drafts.splice(i, 1);
+      if (!drafts.length) drafts.push(blankDraft());
+      renderRows();
+      saveDrafts();
+      flushDrafts();
+    } else if (shape) {
+      d.k = Number(shape.getAttribute("data-k"));
+      row.outerHTML = rowHtml(d, i);
+      saveDrafts();
+    } else if (tm) {
+      const n = Number(tm.getAttribute("data-t"));
+      d.t = d.t === n ? 0 : n;
+      row.querySelectorAll("[data-t]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-t")) === d.t)));
+      saveDrafts();
     }
   });
+  els["set-mc"].addEventListener("click", () => {
+    if (!editSetId || !Sets.myUid()) return;
+    const st = Sets.fillState(editSetId);
+    if (st && st.status === "pending") return;
+    Sets.requestFill(editSetId).then(() => { renderRows(); }).catch(() => { renderRows(); });
+  });
+  els["q-add"].addEventListener("click", () => {
+    drafts.push(blankDraft());
+    renderRows();
+    const rows = els.qrows.querySelectorAll(".k-q");
+    const last = rows[rows.length - 1];
+    if (last) { last.scrollIntoView({ block: "center" }); const f = last.querySelector("textarea"); if (f) f.focus(); }
+  });
+  window.addEventListener("pagehide", flushDrafts);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flushDrafts(); });
+  els["end-again"].addEventListener("click", () => { startGame(); });
+  els["end-new"].addEventListener("click", () => { backToLobby(); });
+  els["end-menu"].addEventListener("click", () => { leaveRoom(); });
   els["fair-presets"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-sec]");
     if (!btn) return;
@@ -4423,35 +6077,19 @@ function bind() {
     const btn = event.target.closest("[data-flip]");
     if (btn) flipResult(btn.getAttribute("data-flip"));
   });
-  els["wager-opt"].addEventListener("change", () => {
-    wagerPref = els["wager-opt"].checked;
-    savePrefs();
-    lobbySync();
-  });
-  els["classic-opt"].addEventListener("change", () => {
-    classicPref = els["classic-opt"].checked;
-    if (classicPref && modePref === "pursuit") modePref = "buzz";
-    savePrefs();
-    renderSetupControls();
-    lobbySync();
-  });
-  els["wedgewin-opt"].addEventListener("change", () => {
-    wedgeWinPref = els["wedgewin-opt"].checked;
-    savePrefs();
-  });
+
   ["h", "p"].forEach((prefix) => {
     els[prefix + "-cvote"].addEventListener("click", (event) => {
       const btn = event.target.closest("[data-cv]");
       if (btn && !btn.disabled) toggleCvote(btn.getAttribute("data-cv"));
     });
   });
-  els["wager-toggle"].addEventListener("click", () => {
-    const on = !trivia().wager;
-    wagerPref = on;
-    savePrefs();
-    hostUpdate({ "trivia/wager": on });
+
+  els.end.addEventListener("click", () => {
+    els["end-confirm"].hidden = false;
+    /* The confirm can open below the fold on a phone: bring it up. */
+    requestAnimationFrame(() => { try { els["end-confirm"].scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} });
   });
-  els.end.addEventListener("click", () => { els["end-confirm"].hidden = false; });
   els["end-no"].addEventListener("click", () => { els["end-confirm"].hidden = true; });
   els["end-yes"].addEventListener("click", () => { endGame(); });
   els["h-scores"].addEventListener("click", (event) => {
@@ -4463,8 +6101,8 @@ function bind() {
     if (btn) changeScore(btn.getAttribute("data-pid"), Number(btn.getAttribute("data-d")));
   });
   els.buzz.addEventListener("click", () => { buzz(); });
-  els["host-leave"].addEventListener("click", () => { openSettings(false); leaveRoom(); });
-  els["play-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["host-leave"].addEventListener("click", () => { openSettings(false); askLeave(); });
+  els["play-leave"].addEventListener("click", () => { askLeave(); });
   els["settings-open"].addEventListener("click", () => { openSettings(true); });
   els["settings-done"].addEventListener("click", () => { openSettings(false); });
   els.settings.addEventListener("click", (event) => { if (event.target === els.settings) openSettings(false); });
@@ -4479,9 +6117,14 @@ function bind() {
     bar.innerHTML = reactionsHtml();
     bar.addEventListener("click", (event) => {
       const btn = event.target.closest("[data-react]");
+      /* A fast second tap on an answer must not land on a reaction that slid up. */
+      if (btn && Date.now() < reactGuard) return;
       if (btn) sendReaction(btn.getAttribute("data-react"));
     });
   });
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target.closest && event.target.closest("[data-choice], [data-opt], [data-vote], .t-type button, .t-wager button")) reactGuard = Date.now() + 1200;
+  }, true);
   els["join-av"].innerHTML = avatarPickerHtml();
   els["join-av"].addEventListener("click", (event) => {
     const btn = event.target.closest("[data-av]");
@@ -4490,7 +6133,7 @@ function bind() {
     localStorage.setItem(AV_KEY, String(avPref));
     els["join-av"].querySelectorAll("[data-av]").forEach((b) => b.setAttribute("aria-checked", String(b === btn)));
   });
-  els["player-leave"].addEventListener("click", () => { leaveRoom(); });
+  els["player-leave"].addEventListener("click", () => { askLeave(); });
   bindParty();
 }
 
@@ -4508,6 +6151,11 @@ async function resume() {
   const saved = readJson(PLAYER_KEY, null);
   if (saved && /^[A-Z]{4}$/.test(saved.code) && cleanName(saved.name)) {
     try {
+      const data = (await get(ref(db, "rooms/" + saved.code))).val();
+      if (data && data.life && data.life.closed) {
+        localStorage.removeItem(PLAYER_KEY);
+        return false;
+      }
       if (await joinRoom(saved.code, cleanName(saved.name))) return true;
     } catch (e) {}
     localStorage.removeItem(PLAYER_KEY);
@@ -4543,7 +6191,30 @@ function boot() {
   setInterval(beat, BEAT_MS);
   setInterval(paintGone, 2000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
-  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; });
+  onUser((snap) => { if (snap && snap.uid) uid = snap.uid; syncCustomBackup(); refreshSets(); });
+  Sets.onChange(() => { if (code) Sets.publishToRoom(code); if (role === "host") renderSetupControls(); paintCloud(); });
+  const fillSeen = {};
+  Sets.onChange(() => {
+    let pull = false;
+    Sets.listSets().forEach((stSet) => {
+      const st = Sets.fillState(stSet.id);
+      const now = st ? st.status : "";
+      if (now === "Ready" && fillSeen[stSet.id] === "pending") pull = true;
+      fillSeen[stSet.id] = now;
+    });
+    if (pull) Sets.syncCloud().then(() => {
+      if (editSetId) {
+        const cur = Sets.getSet(editSetId);
+        if (cur) {
+          drafts = cur.items.map((i) => ({ q: i.q, c: [i.a].concat(i.wrong || []).concat(["", "", ""]).slice(0, 4), k: 0, t: i.t || 0, cat: i.cat }));
+          if (!drafts.length) drafts.push(blankDraft());
+        }
+        renderRows();
+        renderSets();
+      }
+    });
+  });
+  Sets.onDefaultEdit(pushCustomBackup);
   onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
     serverOffset = typeof snap.val() === "number" ? snap.val() : 0;
     if (!offsetKnown) {
@@ -4556,9 +6227,11 @@ function boot() {
   if (query.name) els["join-name"].value = query.name;
   ensureUser().then(async (user) => {
     uid = user.uid;
+    await syncCustomBackup();
     await offsetReady;
     await settleAuth();
     syncUid();
+    refreshSets();
     els.connect.hidden = true;
     if (query.code) {
       try {

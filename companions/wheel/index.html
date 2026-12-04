@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel of Misfortune · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1030">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="../blockbuster/blockbuster.css">
+<link rel="stylesheet" href="wheel.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="wheel">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Wheel of Misfortune</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Wheel of Misfortune">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=wheel" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="lights game-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<main class="room bb wl">
+  <p class="connect" id="connect" role="status">Connecting…</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section id="gate" hidden>
+    <p class="fine t-left">Open Wheel of Misfortune on this phone to host, or scan the QR code on the TV. Have a code? Type it here.</p>
+    <form id="join-form">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <div class="field">
+        <span id="av-label">Your color</span>
+        <div class="t-avs" id="join-av" role="radiogroup" aria-labelledby="av-label"></div>
+      </div>
+      <label class="t-check" for="join-host">
+        <input id="join-host" type="checkbox">
+        <span>I'm hosting <small>(runs the game from this phone and still plays)</small></span>
+      </label>
+      <button type="submit" class="btn btn-gold" id="join-submit" disabled>Join</button>
+    </form>
+  </section>
+
+  <section id="play" hidden>
+    <p class="kicker" id="code-label">Room code</p>
+    <p class="room-code t-code" id="room-code"></p>
+    <p class="room-hint" id="hint"></p>
+    <div id="qh-slot" hidden></div>
+    <div id="view"></div>
+    <div class="bb-remote wl-remote" id="remote" hidden></div>
+  </section>
+</main>
+<script src="../../settings.js"></script>
+<script src="../../chrome.js"></script>
+<script src="../../gn-host.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../../stats.js"></script>
+<script src="../../gn-achieve.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="puzzles.js"></script>
+<script src="engine.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

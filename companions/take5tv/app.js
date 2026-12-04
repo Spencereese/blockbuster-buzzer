@@ -5,7 +5,8 @@
    that it's your seat and the current turn, and that you only pick once.
    The host mirrors who has locked in (never the card) into the room, then
    reveals every card at once. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -130,7 +131,8 @@ function showCodeInUrl(next) {
   } catch (e) {}
 }
 function goGame(game, value, name) {
-  const dir = game === "trivia" || game === "blockbuster" || game === "halls" || game === "words" ? game : "room";
+  const known = window.HUB && window.HUB.GAMES ? window.HUB.GAMES : ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "buzzer", "spontuneous"];
+  const dir = known.indexOf(game) !== -1 ? game : "room";
   const url = new URL("../" + dir + "/index.html", location.href);
   url.searchParams.set("room", value);
   if (name) url.searchParams.set("name", name);
@@ -203,18 +205,14 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   });
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here
+     (compare-and-set), and this phone shows what the database says. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
-  }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
   code = value;
   myName = name;
   room = Object.assign({}, data, { hostId });
@@ -228,6 +226,17 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = t5().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: GAME, stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: GAME,
+    write: (patch) => update(ref(db, path()), patch)
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -238,6 +247,7 @@ function watchRoom() {
     watchMyPick();
     if (isHost()) { watchAllHands(); watchPicks(); pumpEngine(); }
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -288,10 +298,16 @@ function watchPicks() {
 
 function clearArm() { if (armedTimer) { clearTimeout(armedTimer); armedTimer = 0; } armedKey = ""; }
 function arm(key, at, fn) {
+  /* The time is part of the key, so a resumed pause (moved times) re-arms. */
+  key = key + "@" + at;
   if (armedKey === key) return;
   clearArm();
   armedKey = key;
-  armedTimer = setTimeout(() => { armedTimer = 0; armedKey = ""; fn(); }, Math.max(60, at - serverNow()) + 60);
+  armedTimer = setTimeout(() => {
+    armedTimer = 0; armedKey = "";
+    if (window.GnLife && window.GnLife.frozen()) return;
+    fn();
+  }, Math.max(60, at - serverNow()) + 60);
 }
 function once(key) { if (done[key]) return false; done[key] = true; return true; }
 
@@ -475,6 +491,7 @@ async function finish() {
 
 async function pumpEngine() {
   if (!isHost()) return;
+  if (window.GnLife && window.GnLife.frozen()) return;
   if (engineBusy) { engineAgain = true; return; }
   engineBusy = true;
   try {
@@ -559,10 +576,15 @@ function handHtml(hand, canPick, picked) {
   }).join("") + "</div>";
 }
 
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function renderLobby() {
   const players = room.players || {};
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
-  const list = ids.map((id) => esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
+  const list = ids.map((id) => icoOf(id) + esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
   const host = isHost();
   const chips = (key, values, now, unit) => values.map((v) =>
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`
@@ -684,11 +706,26 @@ async function quickHost() {
   return false;
 }
 
+/* Achievements: a painful hand, and the final standing. */
+function noteAch() {
+  const A = window.GNAchieve;
+  const s = t5();
+  if (!A || !uid || !isSeated()) return;
+  const key = code + ":" + (s.start || 0);
+  if (s.stage === "scored") A.event("take5tv", "hand", { key: key + ":" + (s.hand || 0), got: (s.got || {})[uid] || 0 });
+  if (s.stage === "over") {
+    const ids = seatIds();
+    const low = Math.min.apply(null, ids.map(bullsOf));
+    A.event("take5tv", "done", { key: key, host: isHost(), bulls: bullsOf(uid), hands: s.hand || 0, won: ids.length > 1 && bullsOf(uid) === low });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const s = t5();
   const stage = s.stage || "lobby";
+  noteAch();
   els["room-code"].textContent = "Room " + code;
   els["t5-me"].textContent = stage !== "lobby" && isSeated() ? "Your bulls: " + bullsOf(uid) : "";
   paintQuick(stage);

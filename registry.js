@@ -10,8 +10,10 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", or "hall" (otherwise the card shows mark text).
+      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", "wheel", or "gauge" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
+      Optional players: [min, max] and mins (typical minutes) feed the
+      TV picker preview (tv-picker.html).
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
       One tile per game: a helper for the same game played with real
@@ -37,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.29.0",
+  version: "2.85.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -149,6 +151,8 @@ window.HUB = {
       id: "trivia",
       title: "TV Trivia",
       blurb: "Pursuit, buzzer race and more.",
+      players: [2, 8],
+      mins: 20,
       href: "companions/trivia/index.html",
       mark: "TV",
       icon: "tv",
@@ -164,27 +168,14 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On the TV's web browser, open Game Night's tv.html. It opens a room with a code and a QR code.",
-          "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts, or tap I'm hosting.",
-          "The host plays too. The lobby shows who's in, a Settings link (game, questions, extras) and Start. Anyone can also press Start on the TV.",
-          "The host shows each question. The first buzz answers out loud.",
-          "The host's phone hides the answer until someone else buzzes. After seeing it, the host sits that question out.",
-          "The host marks it right or wrong. A wrong answer reopens buzzing for everyone else.",
-          "Category mix (the default): in the lobby everyone picks up to 3 favorite categories on their phone. Questions mix every category, with the room's picks showing up more, and each category flashes on the TV.",
-          "Every few questions there's a short themed mini-round (\"Movies round\") with its own card on the TV.",
-          "Wedges: your first right answer in a category earns you that wedge, shown as a ring around your avatar on the TV. Turn on Win with every wedge to end the game when someone has them all.",
-          "With a single pack, questions come in rounds of up to 5 and the TV shows a card before each round.",
-          "The host's phone is the remote: one big button for the next step, plus Pause, Skip, Timer and More (final wager, Fix scores, End game).",
-          "If the host's phone drops mid-game, any player can tap Take over hosting and carry on from the same question. Players who drop off are skipped until they're back.",
-          "Pursuit (Settings, then Game): the board game on your TV. Roll on your phone, pick where to land, and the next player reads your card and taps Right or Wrong. Wedges only come from the 6 HQs, a right answer keeps your turn, and roll-again spaces give a free roll. With all 6 wedges, land in the hub on an exact roll and answer a final question in a category another player picks. Quick board or Classic board.",
-          "Answer on phone: everyone answers every question on their phone (4 choices, or typed for My questions). Right answers score 100 plus up to 50 for speed.",
-          "Final wager: turn it on and, before the last question, everyone secretly bets up to their score. Right adds the bet, wrong takes it away.",
-          "Most likely to: the TV asks who is most likely to do something and everyone votes on their phone (yourself counts). Voting with the room scores 50.",
-          "Fib Hunt: the TV shows a weird true fact with a blank. Everyone writes a fake answer, then votes for the real one. Finding the truth scores 100, and each player your fake fools scores you 50.",
-          "Pick a color when you join. Tap the emoji buttons on your phone to send reactions to the TV.",
-          "Classic (board game) setting, off by default: take turns picking one of 6 colored categories on the Category wheel. Answer right to win that wedge. First to collect all 6 wins.",
-          "Add your own questions under Settings, My questions. They stay on the host's phone.",
-          "A room expires 12 hours after it was opened."
+          "Pick TV Trivia on the TV. Scan the QR code to join. The first phone in hosts and still plays.",
+          "Quiz: everyone locks in an answer on their phone before the clock runs out. Fast answers and streaks score more.",
+          "Twists: last place gets the Screw (a rival gets 6 seconds), Bluff rounds (write a fake, spot the truth: +600, +300 per player fooled) and a final: Ghost (double points, miss once for half points, survive for +1000), Double or Wager (bet up to your score).",
+          "Pursuit: the board game. Roll, move and answer on your phone. Win a wedge at each HQ, then roll into the hub for the final.",
+          "Category wheel: take turns picking a category. Answer right to win its wedge. First to all 6 wins.",
+          "Most Likely To: vote for who fits best, yourself included. Vote with the room for +50.",
+          "Fib Hunt: write a fake answer, then find the real one. +100 for the truth, +50 per player you fool.",
+          "Pause or quit from the TV's Back button or the phone's back arrow. The host can flip a wrong call and undo it."
         ]
       }
     },
@@ -193,6 +184,8 @@ window.HUB = {
       id: "halls",
       title: "Wild Halls",
       blurb: "Catch creatures, pick a route, and beat the keepers together.",
+      players: [2, 8],
+      mins: 30,
       href: "companions/halls/index.html",
       mark: "Hall",
       icon: "hall",
@@ -243,6 +236,8 @@ window.HUB = {
       id: "blockbuster",
       title: "Blockbuster",
       blurb: "Buzzer for the real board, or no board.",
+      players: [2, 8],
+      mins: 30,
       href: "companions/buzzer/index.html?host=1",
       mark: "BB",
       icon: "clapper",
@@ -296,6 +291,8 @@ window.HUB = {
       id: "take5tv",
       title: "Take 5",
       blurb: "Play on the TV, no cards needed.",
+      players: [2, 8],
+      mins: 20,
       href: "companions/take5tv/index.html",
       mark: "66",
       icon: "bull",
@@ -347,6 +344,8 @@ window.HUB = {
       id: "words",
       title: "Secret Words",
       blurb: "Find your team's words from one-word clues.",
+      players: [4, 8],
+      mins: 20,
       href: "companions/words/index.html",
       mark: "Words",
       icon: "grid",
@@ -368,6 +367,263 @@ window.HUB = {
           "On your turn, the clue-giver types a one-word clue and a number. Teammates tap words to suggest them, and the captain confirms each guess.",
           "You can guess up to the number plus one. A bystander or the other team's word ends your turn. You can also end it yourself.",
           "Find all your words first to win. Hit the trap word and you lose right away. The host can turn on a turn timer. Wins add up across games."
+        ]
+      }
+    },
+    {
+      id: "wheel",
+      title: "Wheel of Misfortune",
+      blurb: "Spin, call letters, and solve the puzzle. Watch out for Misfortune.",
+      players: [2, 8],
+      mins: 25,
+      href: "companions/wheel/index.html",
+      mark: "Spin",
+      icon: "wheel",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#1a1030",
+        bgGlow: "#5b2a86",
+        bgDeep: "#0d0818",
+        surface: "#24163d",
+        surface2: "#1b1030",
+        ink: "#f7f2ea",
+        inkDim: "#c9bfd8",
+        accent: "#f5c518",
+        accentHi: "#ffe56a",
+        accentInk: "#1a1030",
+        line: "rgba(245, 197, 24, 0.55)",
+        danger: "#e23b3b",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(13, 8, 24, 0.94)",
+        barInk: "#f5c518",
+        glow: "rgba(245, 197, 24, 0.35)",
+        markFrom: "#e8508f",
+        markTo: "#5b2a86",
+        markInk: "#ffe9a8",
+        title: "#ffe9a8",
+        focus: "#ffe56a",
+        hot: "#ffe56a",
+        overBg: "#5a1820",
+        overInk: "#f7f2ea",
+        bannerBg: "rgba(26, 16, 48, 0.92)",
+        themeColor: "#1a1030",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #7a2a6a 0%, #3a1f5e 52%, #1a1030 100%)"
+      },
+      rules: {
+        summary: [
+          "Open Wheel of Misfortune on your phone to host. Tap Show on TV (or Cast) and type the code the TV shows, or open companions/wheel/tv.html on the TV and scan its QR code. Everyone else scans or taps Join.",
+          "On your turn: Spin, Buy a vowel for $250, or Solve. Land on cash and call a consonant: each one on the board pays the wedge value. A letter that isn't there passes the turn.",
+          "Bankrupt wipes your round money. Lose a Turn passes the wheel.",
+          "Misfortune wedges: Swap Meet trades your round money with the leader (or with last place if you lead). Gift Card hands up to $500 to whoever has the least. Spoiler gives everyone a free letter.",
+          "Solve to bank your round money (at least $1,000). A wrong solve passes the turn. After 3 rounds, the highest total wins.",
+          "The host's phone can skip a turn, swap in a new puzzle, or reset the game."
+        ]
+      }
+    },
+    {
+      id: "close",
+      title: "Close Enough",
+      blurb: "Guess the weird number. Closest without going over wins.",
+      players: [2, 10],
+      mins: 15,
+      href: "companions/close/index.html",
+      mark: "#?",
+      icon: "gauge",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#0e2233",
+        bgGlow: "#1f6f78",
+        bgDeep: "#07131d",
+        surface: "#14324a",
+        surface2: "#0f2638",
+        ink: "#f6f1e7",
+        inkDim: "#b9cfd4",
+        accent: "#ff9f1c",
+        accentHi: "#ffc46b",
+        accentInk: "#0e2233",
+        line: "rgba(255, 159, 28, 0.55)",
+        danger: "#ef476f",
+        dangerHi: "#ff9fb2",
+        bar: "rgba(7, 19, 29, 0.94)",
+        barInk: "#ff9f1c",
+        glow: "rgba(255, 159, 28, 0.35)",
+        markFrom: "#2ec4b6",
+        markTo: "#1f6f78",
+        markInk: "#ffe3b0",
+        title: "#ffe3b0",
+        focus: "#ffc46b",
+        hot: "#ffc46b",
+        overBg: "#5a1830",
+        overInk: "#f6f1e7",
+        bannerBg: "rgba(14, 34, 51, 0.92)",
+        themeColor: "#0e2233",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #c2410c 0%, #1f6f78 55%, #0e2233 100%)"
+      },
+      rules: {
+        summary: [
+          "The TV asks a weird number question. Everyone types a hidden guess on their phone before the timer runs out.",
+          "Closest without going over wins 500. Dead on adds a 500 bonus. With 3 or more players, the runner-up gets 200. If everyone goes over, the lowest guess gets 200.",
+          "Range Bet: set a low and a high. The tightest range that holds the answer wins 600, other ranges that hold it get 250, and a pinpoint (low = high = answer) gets 1,000.",
+          "Higher or Lower: four quick calls against the TV's number. Right picks score 100, 200, 300, 400 as your streak grows. A miss resets it.",
+          "Fake-tip card: once per game, send another player a bad hint. It looks just like the real insider tips the game hands out.",
+          "The Showcase: the top two guess three numbers. Closest total without going over wins 1,500 (plus 1,000 if within 10%). Everyone else backs a finalist for 300.",
+          "Your Family pack: one player answers a question about themselves, everyone else guesses, and they score 100 for each guess that goes over."
+        ]
+      }
+    },
+    {
+      id: "charades",
+      title: "Charades",
+      blurb: "Act it out. No talking.",
+      players: [2, 12],
+      mins: 20,
+      href: "companions/charades/index.html",
+      mark: "Act",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#3a0d2e",
+        bgGlow: "#8a2266",
+        bgDeep: "#24081d",
+        surface: "#4a1640",
+        surface2: "#350d2c",
+        ink: "#fff3f9",
+        inkDim: "#e2b6ce",
+        accent: "#ffd54a",
+        accentHi: "#ffe58a",
+        accentInk: "#3a0d2e",
+        line: "rgba(255, 213, 74, 0.55)",
+        danger: "#ff5a6e",
+        dangerHi: "#ff9aa6",
+        bar: "rgba(36, 8, 29, 0.94)",
+        barInk: "#ffd54a",
+        glow: "rgba(255, 213, 74, 0.35)",
+        markFrom: "#c42a78",
+        markTo: "#3a0d2e",
+        markInk: "#ffd6ea",
+        title: "#ffd6ea",
+        focus: "#ffe58a",
+        hot: "#ffe58a",
+        overBg: "#5a1830",
+        overInk: "#fff3f9",
+        bannerBg: "rgba(58, 13, 46, 0.92)",
+        themeColor: "#3a0d2e",
+        scheme: "dark",
+        motif: "stage",
+        cardBg: "linear-gradient(160deg, #c42a78 0%, #6a1850 55%, #3a0d2e 100%)"
+      },
+      rules: {
+        summary: [
+          "Play in two teams or free-for-all. Take turns being the actor.",
+          "The actor's phone shows a secret prompt. Act it out with no talking, sounds, or pointing at things. Everyone else guesses out loud.",
+          "Got it: tap Got it (or tip the phone down from your forehead) for a point and the next prompt. Skip moves on with no point.",
+          "When the timer ring runs out, the TV shows the turn's prompts. Tap one to fix a mistake, then Next.",
+          "Each side gets the same number of turns. The most points wins."
+        ]
+      }
+    },
+    {
+      id: "doodle",
+      title: "Doodle Relay",
+      blurb: "Write it, draw it, guess it. See how it goes wrong.",
+      players: [3, 10],
+      mins: 20,
+      href: "companions/doodle/index.html",
+      mark: "Draw",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#1d0f33",
+        bgGlow: "#5b2a86",
+        bgDeep: "#120922",
+        surface: "#2c1a4a",
+        surface2: "#22133a",
+        ink: "#fff6e8",
+        inkDim: "#cbbbe0",
+        accent: "#ffd23f",
+        accentHi: "#ffe58a",
+        accentInk: "#2a1a08",
+        line: "rgba(255, 210, 63, 0.55)",
+        danger: "#ff6b9d",
+        dangerHi: "#ffb3cd",
+        bar: "rgba(18, 9, 34, 0.94)",
+        barInk: "#ffd23f",
+        glow: "rgba(255, 210, 63, 0.35)",
+        markFrom: "#ff6b9d",
+        markTo: "#5b2a86",
+        markInk: "#fff6e8",
+        title: "#ffe58a",
+        focus: "#ffe58a",
+        hot: "#ffe58a",
+        overBg: "#5a1840",
+        overInk: "#fff6e8",
+        bannerBg: "rgba(29, 15, 51, 0.92)",
+        themeColor: "#1d0f33",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #7c4dcc 0%, #3a1d63 55%, #1d0f33 100%)"
+      },
+      rules: {
+        summary: [
+          "3 to 10 players. Everyone writes a secret word or phrase on their phone.",
+          "Each step, every chain passes to the next player. If you get words, draw them. If you get a drawing, write what you think it is.",
+          "Keep going until every chain has gone around the group.",
+          "The TV reveals each chain one step at a time. Everyone votes for their favorite step with a star.",
+          "At the end, the TV shows the crowd's favorite moments."
+        ]
+      }
+    },
+    {
+      id: "wtj",
+      title: "Who's the Jew?",
+      blurb: "Secret roles. Blend in, or spot them.",
+      players: [4, 10],
+      mins: 15,
+      href: "companions/wtj/index.html",
+      mark: "?",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#0b1430",
+        bgGlow: "#1d3a8a",
+        bgDeep: "#060b1c",
+        surface: "#16244a",
+        surface2: "#101b3a",
+        ink: "#f7f0dc",
+        inkDim: "#b9c3e0",
+        accent: "#f2c14e",
+        accentHi: "#ffe7a3",
+        accentInk: "#14204a",
+        line: "rgba(242, 193, 78, 0.55)",
+        danger: "#ef476f",
+        dangerHi: "#ff9fb2",
+        bar: "rgba(6, 11, 28, 0.94)",
+        barInk: "#f2c14e",
+        glow: "rgba(242, 193, 78, 0.35)",
+        markFrom: "#2a4aa8",
+        markTo: "#0e1c4a",
+        markInk: "#ffe7a3",
+        title: "#ffe7a3",
+        focus: "#ffe7a3",
+        hot: "#ffe7a3",
+        overBg: "#3a3114",
+        overInk: "#f7f0dc",
+        bannerBg: "rgba(11, 20, 48, 0.92)",
+        themeColor: "#0b1430",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #2a4aa8 0%, #1d3a8a 55%, #0b1430 100%)"
+      },
+      rules: {
+        summary: [
+          "4 to 10 players. The host picks whether 1 or 2 players are secretly Jewish. Everyone peeks at their own card on their phone: Jewish, or Not Jewish.",
+          "Prompts go around the table, like \u201cDescribe your ideal holiday dinner\u201d or \u201cWhat\u2019s your mom\u2019s favorite guilt line?\u201d. The TV shows the prompt, whose turn it is and the timer. Answer out loud.",
+          "The Jewish players try to blend in. Everyone else tries to spot them.",
+          "After the prompt rounds, everyone votes on their phone for who they think is Jewish. Votes stay hidden until the reveal.",
+          "The TV flips every card. The players with the most votes are caught, but a tie at the cut lets them slip away.",
+          "Points: 100 for each Jewish player you voted for. A Jewish player who is not caught gets 200."
         ]
       }
     },
@@ -651,6 +907,121 @@ window.HUB = {
           "Select two or more names, then Tiebreak picks one of them."
         ]
       }
+    },
+    {
+      id: "dungeons",
+      title: "Epstein Dungeons",
+      blurb: "Created by Caleb",
+      players: [1, 8],
+      mins: 15,
+      href: "companions/dungeons/index.html",
+      mark: "ED",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#140c1c",
+        bgGlow: "#5b2a86",
+        bgDeep: "#0c0612",
+        surface: "#241430",
+        surface2: "#1a0e24",
+        ink: "#fff6ea",
+        inkDim: "#d9cbb8",
+        accent: "#f0c14a",
+        accentHi: "#ffe7a8",
+        accentInk: "#2a1a06",
+        line: "rgba(240, 193, 74, 0.55)",
+        danger: "#e23b4a",
+        dangerHi: "#ff8a96",
+        bar: "rgba(12, 6, 18, 0.94)",
+        barInk: "#f0c14a",
+        glow: "rgba(240, 193, 74, 0.35)",
+        markFrom: "#f0c14a",
+        markTo: "#5b2a86",
+        markInk: "#2a1a06",
+        title: "#ffe7a8",
+        focus: "#ffe7a8",
+        hot: "#ffe7a8",
+        overBg: "#4a1830",
+        overInk: "#fff6ea",
+        bannerBg: "rgba(20, 12, 28, 0.92)",
+        themeColor: "#140c1c",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #6a3a12 0%, #3a2060 48%, #140c1c 100%)"
+      },
+      rules: {
+        summary: [
+          "Open Epstein Dungeons on the TV. It shows a room code and a QR code.",
+          "Everyone joins on their phone, picks a color, and taps Join. Any number of players can play. The TV runs the fight.",
+          "Move with the stick. Attack swings a sword. Ability pops a star that hurts nearby monsters and helps a downed friend.",
+          "Clear the rooms of cartoon monsters. They poof into smoke. The last room is a goofy dungeon lord in a top hat.",
+          "Hearts show how you're doing. Stand next to a downed friend to bring them back. If everyone is down, the run ends.",
+          "A room expires 12 hours after it was opened."
+        ]
+      }
+    },
+    {
+      id: "timer",
+      title: "Timer",
+      blurb: "A countdown.",
+      href: "companions/timer/index.html",
+      mark: "1:00",
+      icon: "clock",
+      ready: true,
+      category: "companion",
+      menu: false,
+      theme: {
+        bg: "#1a1630",
+        accent: "#ffb45a",
+        accentHi: "#ffe0b0",
+        accentInk: "#2a1608",
+        themeColor: "#1a1630",
+        scheme: "dark",
+        title: "#ffe0b0"
+      }
+    },
+    {
+      id: "score",
+      title: "Score",
+      blurb: "Keep a tally.",
+      href: "companions/score/index.html",
+      mark: "+1",
+      icon: "score",
+      ready: true,
+      category: "companion",
+      menu: false,
+      theme: {
+        bg: "#14241c",
+        accent: "#7be0a8",
+        accentHi: "#d6ffe8",
+        accentInk: "#0b1c14",
+        themeColor: "#14241c",
+        scheme: "dark",
+        title: "#d6ffe8"
+      }
     }
   ]
+};
+
+/* Join routing: send a typed code to the matching companion, never a
+   fallback buzzer screen. Used by the home Join box (via the room page)
+   and by every game's own join field. */
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.hop = function (game, href, code, name, emu) {
+  var list = window.HUB.GAMES;
+  if (!game || list.indexOf(game) === -1) return "";
+  var here = (document.body && document.body.getAttribute("data-companion")) || "";
+  if (here === game) return "";
+  try {
+    var url = new URL(href);
+    var path = url.pathname;
+    var cut = path.lastIndexOf("/companions/");
+    var root = cut === -1 ? path.replace(/[^/]+$/, "") : path.slice(0, cut + 1);
+    url.pathname = root + "companions/" + game + "/index.html";
+    url.search = "";
+    url.hash = "";
+    if (code) url.searchParams.set("room", code);
+    if (name) url.searchParams.set("name", name);
+    if (emu) url.searchParams.set("emu", "1");
+    return url.href;
+  } catch (e) { return ""; }
 };

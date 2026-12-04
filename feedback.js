@@ -80,6 +80,8 @@
 
   var info = context();
   var selected = params().get("type") || "";
+  var prefill = params().get("message") || params().get("q") || "";
+  if (prefill && message && !message.value) message.value = prefill;
   if (about) {
     about.textContent = "About " + info.label + " · v" + window.HUB.version;
   }

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel of Misfortune · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1030">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Wheel of Misfortune. Same rules as tv.html: ES5 script,
+     Firebase 8 namespaced SDK, no CSS grid/gap/clamp, remote-only
+     navigation (arrow keys + OK), and ?via=cast|airplay|firetv|browser for
+     the Cast receiver, the iPhone app's AirPlay screen and the Fire TV app. -->
+<body class="tv">
+<div class="tv-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Wheel of Misfortune</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Mute sounds">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-entry" hidden>
+    <h1 class="tv-title">Wheel of Misfortune</h1>
+    <p class="tv-lede">Start a new room, or type a room code to go back to it.</p>
+    <form id="tv-form" class="tv-form" autocomplete="off">
+      <input id="tv-code" class="tv-input tv-focus" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+      <button type="submit" class="tv-btn tv-focus" id="tv-go">Show room</button>
+    </form>
+    <button type="button" class="tv-btn tv-gold tv-focus tv-new" id="tv-new">New room</button>
+  </section>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-steps" id="tv-steps">Scan to join</p>
+      <p class="tv-link" id="tv-link"></p>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <ul class="wl-legend" id="wl-legend"></ul>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start game</button>
+        <p class="tv-start-note" id="tv-start-note"></p>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+          </div>
+  </section>
+
+  <section class="tv-panel tv-game" id="tv-game" hidden>
+    <div class="wl-left">
+      <p class="wl-cat" id="wl-cat"></p>
+      <div class="wl-board" id="wl-board"></div>
+      <p class="wl-banner" id="wl-banner" role="status"></p>
+      <ol class="wl-scores" id="wl-scores"></ol>
+      <p class="wl-used" id="wl-used"></p>
+    </div>
+    <div class="wl-right">
+      <p class="wl-round" id="wl-round"></p>
+      <div class="wl-turn-row">
+        <p class="wl-turn" id="wl-turn"></p>
+        <div class="wl-ring" id="wl-ring" hidden>
+          <svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+            <circle class="wl-ring-track" cx="18" cy="18" r="15.5"></circle>
+            <circle class="wl-ring-val" cx="18" cy="18" r="15.5" stroke-dasharray="97.389" stroke-dashoffset="0"></circle>
+          </svg>
+        </div>
+      </div>
+      <div class="wl-wheel-box" id="wl-wheel-box"></div>
+      <p class="wl-join" id="wl-join" hidden></p>
+    </div>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <p class="tv-kicker">Game over</p>
+    <h1 class="wl-winner" id="wl-winner"></h1>
+    <ol class="wl-final" id="wl-final"></ol>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+      <p class="tv-start-note" id="tv-again-note"></p>
+    </div>
+  </section>
+</div>
+<div class="wl-confetti" id="wl-confetti" aria-hidden="true"></div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../../gn-host.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="puzzles.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 /* Blockbuster: phone view and host engine for the TV-plus-phones game.
    Winner draws 4, keeps 2, gives 2. Loser draws 2, keeps 1, gives 1.
    The host phone holds the deck. Titles live in secret/{code}/bb/hands. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -147,18 +148,14 @@ async function joinRoom(value, name, wantHost) {
   if (!snap.exists()) { setError("No room with that code."); return false; }
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
-  if (data.game === "trivia" || data.game === "words") {
-    const url = new URL("../" + data.game + "/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
-    if (EMULATOR) url.searchParams.set("emu", "1");
-    location.replace(url.href);
-    return true;
-  }
   if (data.game && data.game !== "blockbuster") {
-    const url = new URL("../room/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMULATOR);
+    const url = hop ? new URL(hop) : new URL("../" + (data.game === "room" ? "room" : data.game) + "/index.html", location.href);
+    if (!hop) {
+      url.searchParams.set("room", value);
+      url.searchParams.set("name", name);
+      if (EMULATOR) url.searchParams.set("emu", "1");
+    }
     location.replace(url.href);
     return true;
   }
@@ -169,21 +166,17 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   });
   if (previous && (previous.team === "gold" || previous.team === "blue")) {
     await update(mineRef, { team: previous.team });
   }
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here
+     (compare-and-set), and this phone shows what the database says. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
-  }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
   code = value;
   myName = name;
   room = Object.assign({}, data, { hostId });
@@ -198,12 +191,35 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js). The host's own pause freezes the clock. */
+let lifeOwnPause = false;
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = bb().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "blockbuster", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "blockbuster",
+    write: (patch) => update(ref(db, path()), patch),
+    hostPause: () => {
+      const s = bb();
+      if (!s.paused && s.timer && s.timer.status === "run") { lifeOwnPause = true; pauseToggle().catch(() => {}); }
+    },
+    shift: (lp) => {
+      if (lifeOwnPause && bb().paused) { lifeOwnPause = false; pauseToggle().catch(() => {}); return {}; }
+      lifeOwnPause = false;
+      return window.GnLife._shiftPatch(lp);
+    }
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
-    if (room.game === "trivia" || room.game === "take5tv" || room.game === "words") {
+    if (room.game && room.game !== "blockbuster") {
+      const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName, EMULATOR);
+      if (hop) { location.replace(hop); return; }
       const url = new URL("../" + room.game + "/index.html", location.href);
       url.searchParams.set("room", code);
       if (myName) url.searchParams.set("name", myName);
@@ -214,6 +230,7 @@ function watchRoom() {
     watchSecret();
     if (isHost()) pumpEngine();
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -297,10 +314,17 @@ function nextFace() {
 
 function clearExpire() { if (expireTimer) { window.clearTimeout(expireTimer); expireTimer = 0; } }
 
+let expireAt = 0;
 function armExpire(endsAt, fn) {
   clearExpire();
+  expireAt = endsAt;
   const wait = Math.max(50, endsAt - serverNow());
-  expireTimer = window.setTimeout(() => { expireTimer = 0; fn(); }, wait + 40);
+  expireTimer = window.setTimeout(() => {
+    expireTimer = 0;
+    /* Paused (gn-life.js): skip; the next update re-arms at the moved time. */
+    if (window.GnLife && window.GnLife.frozen()) { expireAt = 0; return; }
+    fn();
+  }, wait + 40);
 }
 
 async function writeTimer(ms) {
@@ -730,10 +754,10 @@ async function pumpEngine() {
       } else if (state.stage === "trade" && state.trade && state.trade.team) {
         await applyTrade(state.trade.team, state.trade.genre, state.trade.takeId);
       }
-      if (state.stage === "h2h" && state.timer && state.timer.status === "run" && state.timer.endsAt && !expireTimer) {
+      if (state.stage === "h2h" && state.timer && state.timer.status === "run" && state.timer.endsAt && (!expireTimer || expireAt !== state.timer.endsAt)) {
         armExpire(state.timer.endsAt, () => expireH2H());
       }
-      if (state.stage === "movie" && state.timer && state.timer.status === "run" && state.timer.endsAt && !expireTimer) {
+      if (state.stage === "movie" && state.timer && state.timer.status === "run" && state.timer.endsAt && (!expireTimer || expireAt !== state.timer.endsAt)) {
         armExpire(state.timer.endsAt, () => expireMovie());
       }
     } while (pumpEngine.again);
@@ -848,6 +872,7 @@ async function gotIt() {
   if (!cur || bb().stage !== "movie") return;
   if (!(isHost() || isClueGiver())) return;
   await update(ref(db, path() + "/blockbuster"), { claim: { team: cur.team, method: cur.method, at: serverTimestamp() } });
+  if (window.GNAchieve && isClueGiver()) window.GNAchieve.event("blockbuster", "got", {});
 }
 
 function isClueGiver() {
@@ -860,6 +885,7 @@ async function submitTrade(genre, takeId) {
   const team = myTeam();
   if (!team || bb().stage !== "trade") return;
   await update(ref(db, path() + "/blockbuster"), { trade: { team, genre, takeId, at: serverTimestamp() } });
+  if (window.GNAchieve) window.GNAchieve.event("blockbuster", "trade", {});
 }
 
 async function sendReact(id) {
@@ -880,14 +906,19 @@ async function balanceTeams() {
 
 /* ---------- render ---------- */
 
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function playerName(pid) {
   const row = room.players && room.players[pid];
   return row && row.name ? row.name : "Someone";
 }
 
 function renderLobby() {
-  const gold = teamPlayers("gold").map((pid) => esc(playerName(pid))).join(", ") || "Waiting";
-  const blue = teamPlayers("blue").map((pid) => esc(playerName(pid))).join(", ") || "Waiting";
+  const gold = teamPlayers("gold").map((pid) => icoOf(pid) + esc(playerName(pid))).join(", ") || "Waiting";
+  const blue = teamPlayers("blue").map((pid) => icoOf(pid) + esc(playerName(pid))).join(", ") || "Waiting";
   const team = myTeam();
   const packs = PACK.packs || [];
   const on = packsOn();
@@ -1067,10 +1098,25 @@ function paintTvRow(stage) {
   }).catch(() => {});
 }
 
+/* Achievements: winning a face-off and the final result. */
+function noteAch() {
+  const A = window.GNAchieve;
+  const b = bb();
+  if (!A || !uid || room.game !== "blockbuster") return;
+  const key = code + ":" + (b.start || 0) + ":" + (b.attempt || 0);
+  const face = b.face || {};
+  if (b.stage === "deal" && b.winner && face[b.winner] === uid) A.event("blockbuster", "duel", { key: key });
+  if (b.stage === "over" && (myTeam() || isHost())) {
+    const won = !!myTeam() && hasWon(b.collection || {}, myTeam());
+    A.event("blockbuster", "done", { key: key, host: isHost(), won: won, shutout: won && genresHeld(b.collection || {}, otherTeam(myTeam())).length === 0 });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const stage = (room.game === "blockbuster" ? (bb().stage || "lobby") : "lobby");
+  noteAch();
   if (els["room-code"]) els["room-code"].textContent = code;
   if (stage === "lobby") setHint("Pick Gold or Blue. The first phone in hosts.");
   else if (stage === "h2h") setHint("No sequels of a title already named.");

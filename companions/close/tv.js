@@ -1,0 +1,954 @@
+/* Close Enough: the TV view.
+   ES5 on purpose (old TV Chromium 65, Fire TV WebView 66): var/function
+   only, Firebase 8 namespaced SDK. The TV shows the question, the timer,
+   who has locked in, and the animated reveal. It also runs due game steps
+   (engine.js tick in a transaction) so a backgrounded host never stalls
+   play. Opening this page with no room makes one (rooms/{code}/tvId).
+   ?via=cast|airplay|firetv|browser works like the other TV pages. */
+(function () {
+  "use strict";
+
+  /* Keep in sync with firebaseConfig in auth.js. */
+  var CONFIG = {
+    apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
+    authDomain: "game-night-hub-sr.firebaseapp.com",
+    databaseURL: "https://game-night-hub-sr-default-rtdb.firebaseio.com",
+    projectId: "game-night-hub-sr",
+    appId: "1:364430667607:web:3ca3a4ee880d5a86519812",
+    messagingSenderId: "364430667607"
+  };
+  var TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  var GAME = "close";
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, charades: 1, doodle: 1, wtj: 1, lobby: 1 };
+  var E = window.CloseEngine;
+  var PK = window.CloseEnoughPacks;
+  var ROUND_OPTS = [5, 8, 10, 12];
+
+  function $(id) { return document.getElementById(id); }
+  var els = {};
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
+    "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-gear", "ce-gear", "ce-opt-pack", "ce-opt-rounds", "ce-opt-tw",
+    "ce-cfg", "tv-game", "ce-round", "ce-type", "ce-stage", "ce-timer", "ce-timer-bar", "ce-board", "tv-over",
+    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next"
+  ].forEach(function (id) { els[id] = $(id); });
+
+  var db = null;
+  var offset = 0;
+  var code = "";
+  var roomRef = null;
+  var room = null;
+  var S = null;
+  var sRaw = "";
+  var uid = "";
+  var creating = false;
+  var qrFor = "";
+  var startAsked = 0;
+  var ROOM_KEY = "gn-close-tv-room";
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+  function setHtml(el, html) { if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } }
+  function show(el, on) { if (!el) return; if (on) el.removeAttribute("hidden"); else el.setAttribute("hidden", ""); }
+  function hasClass(el, c) { return (" " + el.className + " ").indexOf(" " + c + " ") !== -1; }
+  function addClass(el, c) { if (el && !hasClass(el, c)) el.className += " " + c; }
+  function delClass(el, c) { if (el && hasClass(el, c)) el.className = (" " + el.className + " ").replace(" " + c + " ", " ").replace(/^\s+|\s+$/g, ""); }
+  function param(name) {
+    var match = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
+    return match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "";
+  }
+  function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+  function cleanName(value) {
+    var name = String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ");
+    name = name.replace(/^\s+|\s+$/g, "").slice(0, 16);
+    return name || "Player";
+  }
+  function serverNow() { return Date.now() + offset; }
+
+  function useEmulator() {
+    var host = location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    try {
+      if (param("emu") === "1") sessionStorage.setItem("gn-emu", "1");
+      return sessionStorage.getItem("gn-emu") === "1";
+    } catch (e) { return param("emu") === "1"; }
+  }
+  var EMU = useEmulator();
+  var VIA = (function () {
+    var v = String(param("via") || "").toLowerCase();
+    return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
+  })();
+  var NOINPUT = VIA === "cast" || VIA === "airplay";
+  var BRIDGE = window.GNBridge || null;
+  if (VIA) document.body.className += " via-" + VIA + (NOINPUT ? " is-noinput" : "");
+  function viaQuery() { return VIA ? "&via=" + VIA : ""; }
+  function emuQuery() { return EMU ? "&emu=1" : ""; }
+  function baseDir() { return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, ""); }
+  function joinUrl(roomCode) { return baseDir() + "?room=" + roomCode + emuQuery(); }
+
+  var SCREENS = ["tv-msg", "tv-lobby", "tv-game", "tv-over"];
+  function screen(id) {
+    for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
+    show(els["tv-change"], !NOINPUT);
+  }
+  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+
+  /* Inline SVG QR, not canvas (blank canvas QR on Fire TV WebView 66). */
+  function drawQr(text) {
+    var box = els["tv-qr"];
+    if (!box || typeof window.qrcode !== "function" || qrFor === text) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var count = qr.getModuleCount(), quiet = 4, total = count + quiet * 2, d = "";
+    for (var r = 0; r < count; r++) for (var c = 0; c < count; c++) if (qr.isDark(r, c)) d += "M" + (c + quiet) + " " + (r + quiet) + "h1v1h-1z";
+    box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total +
+      '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" focusable="false" aria-hidden="true">' +
+      '<rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + d + '" fill="#000000"/></svg>';
+    box.setAttribute("data-url", text);
+    qrFor = text;
+  }
+
+  /* ---------- data ---------- */
+
+  function node() { return (room && room.close) || {}; }
+  function gNode() { return node().g || {}; }
+  function cfg() { return E.cleanCfg(node().cfg); }
+  function players() {
+    var out = [];
+    var list = (room && room.players) || {};
+    Object.keys(list).forEach(function (pid) {
+      var row = list[pid] || {};
+      if (!row.name) return;
+      out.push({ pid: pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0,
+        av: typeof row.av === "number" && row.av >= 0 && row.av < E.AVATARS.length ? row.av : 0, off: row.on === false });
+    });
+    out.sort(function (a, b) { return (a.joined - b.joined) || (a.pid < b.pid ? -1 : 1); });
+    return out;
+  }
+  function joinOrder() { var l = players(), o = []; for (var i = 0; i < l.length; i++) o.push(l[i].pid); return o; }
+  function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
+  function avOf(pid) {
+    var row = room && room.players && room.players[pid];
+    var av = row && typeof row.av === "number" ? row.av : 0;
+    return E.AVATARS[av] || E.AVATARS[0];
+  }
+  function parseState() {
+    var raw = gNode().s;
+    if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
+    if (raw === sRaw) return;
+    try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+  }
+
+  /* Any device runs due steps; the TV is one of them. */
+  var tickBusy = false;
+  function tickClose() {
+    if (!roomRef || tickBusy || !room) return;
+    if (window.GnLife && window.GnLife.paused()) return;
+    if (room.life && room.life.closed) return;
+    var g = gNode();
+    var st = g.stage || "lobby";
+    if (st !== "play" && !(typeof g.start === "number")) return;
+    tickBusy = true;
+    var now = serverNow();
+    var n = node();
+    var opts = { order: joinOrder(), ins: n["in"] || {}, sabs: n.sab || {}, cfg: n.cfg, life: room.life || {} };
+    roomRef.child("close/g").transaction(function (cur) {
+      if (!cur) return;
+      var res = E.tick(cur, now, opts);
+      if (!res.changed) return;
+      return res.g;
+    }, function () { tickBusy = false; }, false);
+  }
+
+  /* ---------- sound ---------- */
+
+  var heardId = -1;
+  var lastBeep = 0;
+  function sounds() {
+    var snd = window.GnSound;
+    if (!snd || !S) return;
+    var e = S.e || {};
+    if (e.id && e.id !== heardId) {
+      var first = heardId === -1;
+      heardId = e.id;
+      if (!first) {
+        if (e.k === "round" || e.k === "start") snd.play("ding", 2);
+        else if (e.k === "open" || e.k === "tell") snd.play("timer");
+        else if (e.k === "all") snd.play("correct");
+        else if (e.k === "over") snd.play("fanfare");
+        else if (e.k === "skip") snd.play("miss");
+      }
+    }
+    if ((S.ph === "guess" || S.ph === "tell") && S.dl) {
+      var left = Math.ceil((S.dl - serverNow()) / 1000);
+      if (left > 0 && left <= 5 && left !== lastBeep) { lastBeep = left; snd.play("tick"); }
+    }
+  }
+
+  /* ---------- render ---------- */
+
+  var paintKey = "";
+  function render(force) {
+    if (!room) return;
+    parseState();
+    if (force) tickClose();
+    sounds();
+    var stage = gNode().stage || "lobby";
+    var g = gNode();
+    var list = players();
+    var stamp = (g.a || 0) + "|" + stage + "|" + (S && S.ph) + "|" + (S && S.id) + "|" + (S && S.link) + "|" + list.length + "|" + (room.hostId || "") + "|" + cfg().pack + "|" + cfg().rounds + "|" + cfg().tw;
+    if (!force && stamp === paintKey && stage === "play") { renderTimer(); paintNext(); return; }
+    paintKey = stamp;
+    setText(els["tv-room"], "Room " + code);
+    if (stage === "play" && S) { renderGame(); screen("tv-game"); }
+    else if (stage === "over" && S) { renderOver(); screen("tv-over"); }
+    else { renderLobby(); screen("tv-lobby"); }
+    confetti(stage === "over" && !!S);
+    tellShell(false);
+  }
+
+  function cfgLine(c) {
+    return "<b>" + esc(PK.names[c.pack]) + "</b> \u00b7 " + c.rounds + " rounds \u00b7 Twists " + (c.tw ? "on" : "off");
+  }
+  function renderLobby() {
+    var list = players();
+    setText(els["tv-code-big"], code);
+    drawQr(joinUrl(code));
+    setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
+    var chips = "";
+    for (var i = 0; i < list.length; i++) {
+      chips += '<li class="tv-chip"><i style="background:' + E.AVATARS[list[i].av] + '"></i>' + esc(list[i].name) +
+        (room.hostId === list[i].pid ? " \u00b7 host" : "") + "</li>";
+    }
+    setHtml(els["tv-chips"], chips);
+    var c = cfg();
+    setHtml(els["ce-cfg"], cfgLine(c));
+    setText(els["ce-opt-pack"], "Pack: " + PK.names[c.pack]);
+    setText(els["ce-opt-rounds"], "Rounds: " + c.rounds);
+    setText(els["ce-opt-tw"], "Twists: " + (c.tw ? "On" : "Off"));
+    paintStart(list, els["tv-start"], els["tv-start-note"]);
+  }
+  function paintStart(list, btn, note) {
+    var g = gNode();
+    var pending = startAsked && g.start && g.start >= startAsked - 5000;
+    var text = "";
+    if (!list.length) text = "Scan the code to join";
+    else if (list.length < 2) text = "Need 2 or more players";
+    else if (pending) text = "Starting\u2026";
+    else text = NOINPUT ? "The host starts from their phone" : "";
+    btn.disabled = list.length < 2 || !!pending;
+    setText(note, text);
+    if (btn.disabled && document.activeElement === btn) { try { btn.blur(); } catch (e) {} }
+    var active = document.activeElement;
+    if (!btn.disabled && (!active || active === document.body) && !NOINPUT) { try { btn.focus(); } catch (e2) {} }
+  }
+
+  function paintNext() {
+    var btn = els["tv-next"];
+    if (!btn) return;
+    var on = !NOINPUT && S && (S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && stageNow() === "play";
+    show(btn, on);
+  }
+  function askAdvance() {
+    if (!roomRef || !S) return;
+    var now = serverNow();
+    var opts = { order: joinOrder(), ins: node()["in"] || {}, sabs: node().sab || {}, cfg: cfg(), life: (room && room.life) || {}, rng: Math.random, adv: true };
+    tickBusy = true;
+    roomRef.child("close/g").transaction(function (cur) {
+      if (!cur) return cur;
+      var res = E.tick(cur, now, opts);
+      return res.changed ? res.g : undefined;
+    }, function () { tickBusy = false; render(true); }, false);
+  }
+
+  var BLURB = {
+    guess: "Lock a number on your phone. Closest without going over wins. Hit it dead on for a bonus.",
+    range: "Set a low and a high. The tightest range that catches the answer wins.",
+    hilo: "Higher or lower than the TV's number? Four in a row. Streaks score more.",
+    show: ""
+  };
+  function typeName() {
+    if (!S) return "";
+    if (S.q && S.q.fam && S.rt === "guess") return "Your Family";
+    var n = E.NAMES[S.rt] || "";
+    if (S.rt === "hilo" && S.ph !== "intro") n += " \u00b7 " + (S.link + 1) + " of " + E.HILO_LINKS;
+    return n;
+  }
+
+  var stageKey = "";
+  function renderGame() {
+    setText(els["ce-round"], (S.rt === "show" ? "Final round" : "Round " + S.r + " of " + S.n));
+    setText(els["ce-type"], S.ph === "intro" ? "" : typeName());
+    var key = S.r + "|" + S.ph + "|" + S.id + "|" + S.link;
+    if (key !== stageKey) {
+      var prev = stageKey;
+      var keep = S.ph === "board" && prev === [S.r, "reveal", S.id, S.link].join("|") && $("ce-rv");
+      stageKey = key;
+      if (keep) {
+        addClass(els["ce-stage"], "is-board");
+        addClass($("ce-say"), "is-in");
+        addClass($("ce-ans"), "is-in");
+        finishReveal(S.res);
+      } else {
+        delClass(els["ce-stage"], "is-board");
+        clearReveal();
+        var html = "";
+        if (S.ph === "intro") html = introHtml();
+        else if (S.ph === "tell") html = tellHtml();
+        else if (S.ph === "guess") html = questionHtml();
+        else if (S.ph === "reveal" || S.ph === "board") html = '<div class="ce-reveal" id="ce-rv"></div>';
+        els["ce-stage"].innerHTML = html;
+        if (S.ph === "reveal" || S.ph === "board") runReveal();
+        if (S.ph === "board") addClass(els["ce-stage"], "is-board");
+      }
+    }
+    renderTimer();
+    renderBoard();
+    paintNext();
+  }
+
+  function introHtml() {
+    var name = E.NAMES[S.rt];
+    var blurb = BLURB[S.rt];
+    if (S.pk === "family" && (S.rt === "guess" || S.rt === "range")) {
+      if (S.rt === "guess") name = "Your Family";
+      blurb = "One of you answers a question about yourself. Everyone else " + (S.rt === "range" ? "bets a range." : "guesses. Closest without going over.");
+    }
+    if (S.rt === "show") {
+      var f = S.fin || [];
+      blurb = esc(nameOf(f[0])) + " and " + esc(nameOf(f[1])) + " each guess three numbers. Closest total without going over wins big." +
+        (S.o.length > 2 ? " Everyone else: back a finalist." : "");
+      return '<div class="ce-intro"><p class="ce-rn">Final round</p><h2>' + esc(name) + "</h2><p>" + blurb + "</p></div>";
+    }
+    return '<div class="ce-intro"><p class="ce-rn">Round ' + S.r + "</p><h2>" + esc(name) + "</h2><p>" + esc(blurb) + "</p></div>";
+  }
+  function tellHtml() {
+    return '<div class="ce-card ce-tell"><p class="ce-k">Your Family</p><p class="ce-q">' + esc(nameOf(S.q.teller)) +
+      " is picking a question about themselves\u2026</p><p class=\"ce-u\">They type a true number on their phone. No peeking.</p></div>";
+  }
+  function questionHtml() {
+    var q = S.q || {};
+    if (S.rt === "show") {
+      var f = S.fin || [];
+      var parts = "";
+      for (var i = 0; i < q.parts.length; i++) parts += '<li><i>' + (i + 1) + "</i><span>" + esc(q.parts[i].q) + "</span><b></b></li>";
+      return '<div class="ce-card"><p class="ce-k">The Showcase</p><p class="ce-vs">' + esc(nameOf(f[0])) + "<em>vs</em>" + esc(nameOf(f[1])) +
+        '</p><ol class="ce-parts">' + parts + '</ol><p class="ce-u">Your total is what counts. Don\'t go over.</p></div>';
+    }
+    var kicker = q.fam ? esc(nameOf(q.teller)) + " asks" : esc(E.NAMES[S.rt]);
+    var text = q.text || "";
+    var extra = "";
+    if (S.rt === "hilo") extra = '<p class="ce-hl">Higher or lower than</p><p><span class="ce-dec">' + nf(q.dec) + "</span></p>";
+    else if (S.rt === "range") extra = '<p class="ce-u">Set a low and a high on your phone' + (q.u ? " (" + esc(q.u) + ")" : "") + ".</p>";
+    else if (q.u) extra = '<p class="ce-u">Answer in ' + esc(q.u) + "</p>";
+    return '<div class="ce-card"><p class="ce-k">' + kicker + '</p><p class="ce-q">' + esc(text) + "</p>" + extra + "</div>";
+  }
+
+  var timerFor = "";
+  function renderTimer() {
+    var box = els["ce-timer"], bar = els["ce-timer-bar"];
+    var end = 0, startAt = S.at || 0;
+    if ((S.ph === "guess" || S.ph === "tell") && S.dl) end = S.dl;
+    else if ((S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && S.nx) end = S.nx;
+    var on = !!end;
+    if (!on) { delClass(box, "is-on"); delClass(box, "is-low"); timerFor = ""; return; }
+    addClass(box, "is-on");
+    var now = serverNow();
+    var left = Math.max(0, end - now);
+    if (left <= 5000) addClass(box, "is-low"); else delClass(box, "is-low");
+    var key = S.id + ":" + S.ph + ":" + end;
+    if (timerFor === key) return;
+    timerFor = key;
+    var span = Math.max(1, end - (startAt || now));
+    var frac = Math.max(0, Math.min(1, left / span));
+    bar.style.webkitTransition = "none";
+    bar.style.transition = "none";
+    bar.style.webkitTransform = "scaleX(" + frac.toFixed(3) + ")";
+    bar.style.transform = "scaleX(" + frac.toFixed(3) + ")";
+    void bar.offsetWidth;
+    bar.style.webkitTransition = "-webkit-transform " + left + "ms linear";
+    bar.style.transition = "transform " + left + "ms linear";
+    bar.style.webkitTransform = "scaleX(0)";
+    bar.style.transform = "scaleX(0)";
+  }
+
+  function renderBoard() {
+    var n = node();
+    var ins = n["in"] || {};
+    var order = joinOrder();
+    var need = (S.ph === "guess" || S.ph === "tell") ? E.eligible(S, order) : [];
+    var html = "";
+    for (var i = 0; i < S.o.length; i++) {
+      var pid = S.o[i];
+      var here = order.indexOf(pid) !== -1;
+      var off = !here || (room.players[pid] && room.players[pid].on === false);
+      var waiting = need.indexOf(pid) !== -1;
+      var lk = waiting && E.locked(S, ins, pid);
+      var cls = (lk ? "is-locked" : "") + (off ? " is-off" : "") + (S.rt === "show" && S.fin && S.fin.indexOf(pid) !== -1 ? " is-fin" : "");
+      var status = "";
+      if (waiting) status = '<span class="ce-lock' + (lk ? " is-on" : "") + '"></span>';
+      if (S.ph === "tell" && S.q && S.q.teller === pid) status = '<span class="ce-lock' + (lk ? " is-on" : " is-think") + '"></span>';
+      if ((S.ph === "reveal" || S.ph === "board") && isClosest(pid)) cls += " is-closest";
+      html += '<li class="' + cls + '" data-pid="' + esc(pid) + '"><span class="ce-dot" style="background:' + avOf(pid) + '"></span>' +
+        esc(nameOf(pid)) + "<b>" + E.fmt((S.sc || {})[pid] || 0) + "</b>" + status + "</li>";
+    }
+    setHtml(els["ce-board"], html);
+  }
+
+  /* ---------- reveal animation ---------- */
+
+  var revTimers = [];
+  function later(fn, ms) { revTimers.push(setTimeout(fn, Math.max(0, ms))); }
+  function clearReveal() { for (var i = 0; i < revTimers.length; i++) clearTimeout(revTimers[i]); revTimers = []; }
+
+  function scaleFor(values) {
+    var lo = Infinity, hi = -Infinity, i;
+    for (i = 0; i < values.length; i++) { if (values[i] < lo) lo = values[i]; if (values[i] > hi) hi = values[i]; }
+    if (hi === lo) { lo = Math.max(0, lo - Math.max(1, lo * 0.5)); hi = hi + Math.max(1, hi * 0.5); }
+    var useLog = lo >= 0 && hi / (lo + 1) > 30;
+    var L = function (v) { return Math.log(v + 1); };
+    return function (v) {
+      var f = useLog ? (L(v) - L(lo)) / (L(hi) - L(lo)) : (v - lo) / (hi - lo);
+      return 0.06 + 0.88 * Math.max(0, Math.min(1, f));
+    };
+  }
+  function levels(items) {
+    var sorted = items.slice().sort(function (a, b) { return a.pos - b.pos; });
+    var lastAt = [-1, -1, -1, -1];
+    for (var i = 0; i < sorted.length; i++) {
+      var lv = 0;
+      while (lv < 3 && lastAt[lv] > sorted[i].pos - 0.12) lv++;
+      sorted[i].lv = lv;
+      lastAt[lv] = sorted[i].pos;
+    }
+  }
+  function pct(f) { return (f * 100).toFixed(2) + "%"; }
+
+  function sayHtml(res) {
+    var lines = [], i, r, win = [];
+    var unit = S.q && S.q.u;
+    for (i = 0; i < (res.rows || []).length; i++) if (res.rows[i].win || res.rows[i].best) win.push(res.rows[i]);
+    if (res.kind === "guess") {
+      if (!res.rows.length) lines.push("Nobody locked in!");
+      else if (res.allOver) lines.push("Everyone went over! " + esc(nameOf(win[0].p)) + " was closest: +" + E.PTS.allOver);
+      else {
+        var ex = false; for (i = 0; i < win.length; i++) if (win[i].exact) ex = true;
+        var names = []; for (i = 0; i < win.length; i++) names.push(esc(nameOf(win[i].p)));
+        lines.push(ex ? "DEAD ON! " + names.join(" & ") + " +" + E.fmt(E.PTS.win + E.PTS.exact) : names.join(" & ") + " " + (names.length > 1 ? "win" : "wins") + " +" + E.PTS.win);
+      }
+    } else if (res.kind === "range") {
+      if (!win.length) lines.push("Nobody caught it!");
+      else {
+        var nm = []; for (i = 0; i < win.length; i++) nm.push(esc(nameOf(win[i].p)));
+        lines.push((win[0].pin ? "PINPOINT! " : "Tightest range: ") + nm.join(" & ") + " +" + E.fmt(win[0].pts));
+      }
+    } else if (res.kind === "show") {
+      if (!res.winners.length) lines.push("No Showcase winner!");
+      else {
+        r = null; for (i = 0; i < res.rows.length; i++) if (res.rows[i].win) r = res.rows[i];
+        lines.push((r.perfect ? "PERFECT SHOWCASE! " : r.closest ? "Both went over! " : "") + esc(nameOf(r.p)) + " +" + E.fmt(r.pts));
+      }
+      var pr = []; for (i = 0; i < res.preds.length; i++) if (res.preds[i].ok) pr.push(esc(nameOf(res.preds[i].p)));
+      if (pr.length) lines.push("<small>Backed the winner: " + pr.join(", ") + " +" + E.PTS.pred + "</small>");
+    }
+    if (res.teller && res.teller.pts) lines.push("<small>" + esc(nameOf(res.teller.p)) + " stumped " + res.teller.n + ": +" + res.teller.pts + "</small>");
+    var sb = res.sb || [];
+    for (i = 0; i < sb.length; i++) lines.push("<small>Fake tip! " + esc(nameOf(sb[i].by)) + " slipped " + esc(nameOf(sb[i].to)) + " a bad hint.</small>");
+    if (res.missed && res.missed.length) {
+      var ms = []; for (i = 0; i < res.missed.length; i++) ms.push(esc(nameOf(res.missed[i])));
+      lines.push("<small>No answer: " + ms.join(", ") + "</small>");
+    }
+    var first = lines.shift() || "";
+    return first + lines.join("");
+  }
+
+  /* A guess or answer for this question (years without commas). */
+  function nf(n) { return E.fmt(n, !!(S && S.q && S.q.y)); }
+  function questionLine() {
+    var q = S.q || {};
+    if (S.rt === "show") return "Showcase total";
+    if (q.fam) return esc(nameOf(q.teller)) + ": \u201c" + esc(q.text) + "\u201d";
+    return esc(q.text || "");
+  }
+
+  function runReveal() {
+    var res = S.res;
+    var box = $("ce-rv");
+    if (!res || !box) return;
+    var since = serverNow() - (S.at || serverNow());
+    var snd = window.GnSound;
+    if (res.kind === "skip") {
+      box.innerHTML = '<div class="ce-intro"><h2>Skipped</h2><p>' + esc(nameOf(res.p)) + " didn't pick a number in time.</p></div>";
+      return;
+    }
+    if (res.kind === "hilo") { revealHilo(box, res, since); return; }
+    var items = [], i, r, vals = [res.a];
+    var rows = res.rows || [];
+    var showParts = res.kind === "show";
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      if (res.kind === "range") { vals.push(r.lo); vals.push(r.hi); }
+      else vals.push(showParts ? r.tot : r.v);
+    }
+    var sc = scaleFor(vals);
+    var html = '<p class="ce-rq">' + questionLine() + "</p>";
+    var lineTop = "";
+    if (showParts) {
+      var parts = "";
+      for (i = 0; i < S.q.parts.length; i++) parts += '<li><i>' + (i + 1) + "</i><span>" + esc(S.q.parts[i].q) + '</span><b id="ce-pa' + i + '">' + esc(E.withUnit(S.q.parts[i].a, S.q.parts[i].u)) + "</b></li>";
+      html = '<ol class="ce-parts is-sm">' + parts + "</ol>";
+      lineTop = "top:55%";
+    }
+    html += '<div class="ce-line" id="ce-line"' + (lineTop ? ' style="' + lineTop + '"' : "") + ">";
+    if (res.kind === "range") {
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i];
+        var a = sc(r.lo), b = sc(r.hi);
+        var rl = nf(r.lo) + "\u2013" + nf(r.hi);
+        html += '<div class="ce-range" id="ce-rg' + i + '" style="left:' + pct(a) + ";width:0;top:" + (-(2.8 + i * 2.6)).toFixed(1) + "rem;background:" + avOf(r.p) + '" data-l="' + pct(a) + '" data-w="' + pct(Math.max(0.006, b - a)) + '">' +
+          '<span class="ce-rtag ' + (a + b > 1 ? "is-l" : "is-r") + '">' + esc(nameOf(r.p)) + " <b>" + (r.lo === r.hi ? nf(r.lo) : rl) + "</b></span></div>";
+        items.push({ i: i, pos: (a + b) / 2, r: r, label: rl });
+      }
+    } else {
+      for (i = 0; i < rows.length; i++) items.push({ i: i, pos: sc(showParts ? rows[i].tot : rows[i].v), r: rows[i], label: showParts ? E.fmt(rows[i].tot) : nf(rows[i].v) });
+    }
+    if (res.kind !== "range") {
+      levels(items);
+      for (i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<div class="ce-mark lv' + it.lv + '" id="ce-mk' + i + '" style="left:' + (it.pos < 0.5 ? "0%" : "100%") + '" data-to="' + pct(it.pos) + '">' +
+          '<span class="ce-stem"></span><span class="ce-pin" style="background:' + avOf(it.r.p) + '"></span>' +
+          '<span class="ce-tag">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span></div>";
+      }
+    }
+    var aPos = sc(res.a);
+    html += '<div class="ce-ans" id="ce-ans" style="left:' + pct(aPos) + '"><span class="ce-bar"></span><span class="ce-val"><small>' + (showParts ? "Real total" : "Real answer") + "</small><b id=\"ce-anum\"></b></span></div>";
+    html += '<span class="ce-tickl">' + "</span></div>";
+    html += '<p class="ce-say" id="ce-say">' + sayHtml(res) + "</p>";
+    box.innerHTML = html;
+
+    var t0 = showParts ? 3200 : 300;
+    var step = 320;
+    var nRows = res.kind === "range" ? rows.length : items.length;
+    var tAns = t0 + nRows * step + 600;
+    var countMs = 2200;
+    var tWin = tAns + countMs + 200;
+    var sp = S.sp || 1;
+    var skip = since > tWin * sp + 400;
+    var at = function (ms) { return skip ? 0 : ms * sp - since; };
+    var unit = showParts ? "" : (S.q && S.q.u);
+    var plain = !showParts && !!(S.q && S.q.y);
+    if (showParts) {
+      for (i = 0; i < 3; i++) (function (k) { later(function () { addClass($("ce-pa" + k), "is-in"); if (!skip && snd) snd.play("ding"); }, at(600 + k * 900)); })(i);
+    }
+    for (i = 0; i < nRows; i++) (function (k) {
+      later(function () {
+        if (res.kind === "range") {
+          var rg = $("ce-rg" + k);
+          if (rg) { rg.style.width = rg.getAttribute("data-w"); }
+        } else {
+          var mk = $("ce-mk" + k);
+          if (mk) { mk.style.left = mk.getAttribute("data-to"); addClass(mk, "is-in"); }
+        }
+        if (!skip && snd) snd.play("tick");
+      }, at(t0 + k * step));
+    })(i);
+    later(function () {
+      addClass($("ce-ans"), "is-in");
+      if (!skip && snd) snd.play("buzz");
+      countUp($("ce-anum"), res.a, unit, plain, skip ? 0 : countMs * sp);
+    }, at(tAns));
+    later(function () {
+      finishReveal(res);
+      addClass($("ce-say"), "is-in");
+      if (!skip && snd) snd.play(anyWin(res) ? (/DEAD ON|PINPOINT|PERFECT/.test(sayHtml(res)) ? "fanfare" : "correct") : "miss");
+    }, at(tWin));
+  }
+
+  function anyWin(res) {
+    var rows = (res && res.rows) || [], i;
+    for (i = 0; i < rows.length; i++) if (isWinRow(rows[i])) return true;
+    return false;
+  }
+  function isWinRow(r) {
+    return !!(r && (r.win || r.exact || r.pin || r.perfect || r.best || r.closest));
+  }
+  function isClosest(pid) {
+    var res = S && S.res, i;
+    if (!res || !res.rows) return false;
+    for (i = 0; i < res.rows.length; i++) if (res.rows[i].p === pid && isWinRow(res.rows[i])) return true;
+    return false;
+  }
+  function finishReveal(res) {
+    if (!res) return;
+    var rows = res.rows || [], k, mk, rg;
+    if (res.kind === "range") {
+      for (k = 0; k < rows.length; k++) {
+        rg = $("ce-rg" + k);
+        if (rg) {
+          rg.style.opacity = rows[k].hit ? (rows[k].best ? "1" : "0.8") : "0.3";
+          if (rows[k].best) addClass(rg, "is-best");
+        }
+      }
+    } else if (res.kind !== "hilo" && res.kind !== "skip") {
+      for (k = 0; k < rows.length; k++) {
+        mk = $("ce-mk" + k);
+        if (!mk) continue;
+        if (rows[k].over && !rows[k].win) addClass(mk, "is-over");
+        if (isWinRow(rows[k])) addClass(mk, "is-win");
+      }
+    }
+    var anum = $("ce-anum");
+    if (anum && S && S.q) {
+      var showParts = res.kind === "show";
+      anum.textContent = E.withUnit(res.a, showParts ? "" : S.q.u, !showParts && S.q.y);
+    }
+  }
+  function countUp(el, target, unit, plain, dur) {
+    if (!el) return;
+    var finalText = E.withUnit(target, unit, plain);
+    if (!dur || dur < 40) { el.textContent = finalText; return; }
+    var start = Date.now();
+    var from = 0;
+    var safe = typeof target === "number" && isFinite(target) && Math.abs(target) <= 1e15;
+    function frame() {
+      var t = Math.min(1, (Date.now() - start) / dur);
+      var eased = 1 - Math.pow(1 - t, 3);
+      if (!safe) { el.textContent = finalText; return; }
+      el.textContent = E.withUnit(Math.round(from + (target - from) * eased), unit, plain);
+      if (t < 1) {
+        if (window.requestAnimationFrame) requestAnimationFrame(frame);
+        else setTimeout(frame, 16);
+      } else el.textContent = finalText;
+    }
+    frame();
+  }
+
+  function revealHilo(box, res, since) {
+    var right = res.right === "hi";
+    var picks = "";
+    for (var i = 0; i < res.rows.length; i++) {
+      var r = res.rows[i];
+      picks += '<li class="' + (r.ok ? "is-ok" : "is-no") + '"><span class="ce-dot" style="background:' + avOf(r.p) + '"></span>' + esc(nameOf(r.p)) + " " +
+        (r.hl === "hi" ? "\u25b2" : r.hl === "lo" ? "\u25bc" : "\u2013") + (r.ok ? " \u2713 +" + r.pts : " \u2717") + (r.streak > 1 ? "<em>x" + r.streak + "</em>" : "") + "</li>";
+    }
+    box.innerHTML = '<div class="ce-hilo" id="ce-hl"><p class="ce-rq">' + esc(S.q.text) + '</p><div class="ce-pair"><div class="ce-num"><small>The TV said</small>' + E.fmt(S.q.dec) +
+      '</div><div class="ce-arrow">' + (right ? "HIGHER \u25b2" : "LOWER \u25bc") + '</div><div class="ce-num is-ans"><small>Real answer</small><b id="ce-anum"></b>' +
+      '</div></div><ul class="ce-picks">' + picks + "</ul></div>";
+    var snd = window.GnSound;
+    later(function () {
+      addClass($("ce-hl"), "is-in");
+      countUp($("ce-anum"), res.a, S.q.u, !!(S.q && S.q.y), since > 900 ? 0 : 1800);
+      if (since < 900 && snd) snd.play("buzz");
+    }, since > 900 ? 0 : 700 - since);
+  }
+
+  function renderOver() {
+    var win = E.winners(S);
+    var names = [];
+    for (var i = 0; i < win.length; i++) names.push(nameOf(win[i]));
+    setText(els["ce-winner"], names.length > 1 ? names.join(" & ") + " tie!" : (names[0] || "Nobody") + " wins!");
+    var order = E.ranked(S);
+    var html = "";
+    for (var j = 0; j < order.length; j++) {
+      var pid = order[j];
+      html += "<li" + (win.indexOf(pid) !== -1 ? ' class="is-win"' : "") + "><span>" + (j + 1) + ". " + esc(nameOf(pid)) + "</span><em>" + E.fmt((S.sc || {})[pid] || 0) + "</em></li>";
+    }
+    setHtml(els["ce-final"], html);
+    paintStart(players(), els["tv-again"], els["tv-again-note"]);
+  }
+
+  var confettiOn = false;
+  function confetti(on) {
+    if (on === confettiOn) return;
+    confettiOn = on;
+    var box = els["ce-confetti"];
+    if (!on) { box.innerHTML = ""; return; }
+    var colors = ["#ff9f1c", "#2ec4b6", "#ffd166", "#ef476f", "#ffffff"];
+    var html = "";
+    for (var i = 0; i < 40; i++) {
+      var d = ((i * 0.23) % 3.6).toFixed(2);
+      html += '<i style="left:' + ((i * 37) % 100) + "%;background:" + colors[i % colors.length] + ";-webkit-animation-delay:" + d + "s;animation-delay:" + d + 's"></i>';
+    }
+    box.innerHTML = html;
+  }
+
+  /* ---------- lobby actions ---------- */
+
+  function askStart() {
+    if (!roomRef || !room) return;
+    startAsked = serverNow();
+    roomRef.child("close/g/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
+      startAsked = 0;
+      setText(els["tv-start-note"], "Couldn't start. Try again.");
+    });
+    render();
+  }
+  function setCfg(patch) {
+    if (!roomRef) return;
+    var c = cfg();
+    var next = { pack: c.pack, rounds: c.rounds, tw: c.tw };
+    for (var k in patch) if (patch.hasOwnProperty(k)) next[k] = patch[k];
+    roomRef.child("close/cfg").set(next).catch(function () {});
+  }
+
+  /* ---------- room ---------- */
+
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  function randomCode() { var out = ""; for (var i = 0; i < 4; i++) out += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length)); return out; }
+  function savedRoom() { try { return normalizeCode(localStorage.getItem(ROOM_KEY)); } catch (e) { return ""; } }
+  function saveRoom(value) { try { localStorage.setItem(ROOM_KEY, value); } catch (e) {} }
+  function expired(data) { return typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS; }
+
+  function createRoom(tries) {
+    if (creating && !tries) return;
+    creating = true;
+    tries = tries || 0;
+    if (tries > 8) {
+      creating = false;
+      message("Couldn't open a room. Check the TV's internet" + (VIA ? ". Trying again\u2026" : ", then reload."));
+      if (VIA) setTimeout(function () { if (!code || !room) createRoom(0); }, 10000);
+      return;
+    }
+    message("Opening a room\u2026");
+    var next = randomCode();
+    db.ref("rooms/" + next).transaction(function (current) {
+      if (current !== null) return undefined;
+      return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: GAME,
+        close: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 8, tw: true } } };
+    }, function (error, committed) {
+      if (error || !committed) { createRoom(tries + 1); return; }
+      creating = false;
+      saveRoom(next);
+      var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
+      if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: GAME }).catch(function () {});
+      watch(next);
+    }, false);
+  }
+  function openRoom() {
+    var last = VIA ? savedRoom() : "";
+    if (last.length !== 4) { createRoom(0); return; }
+    message("Opening a room\u2026");
+    db.ref("rooms/" + last).once("value", function (snap) {
+      var data = snap.val();
+      if (data && data.tvId === uid && data.game === GAME && !expired(data) && !(data.life && data.life.closed) && !(data.close && data.close.g && data.close.g.stage === "over")) watch(last);
+      else createRoom(0);
+    }, function () { createRoom(0); });
+  }
+  function goHubMenu() {
+    var q = [];
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
+  }
+  function stageNow() { return gNode().stage || "lobby"; }
+  function lifeCtx() {
+    var st = stageNow();
+    return {
+      side: "tv", code: code, uid: uid, game: GAME, stage: st,
+      inGame: st === "play", over: st === "over", isHost: false, now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  var leaving = false;
+  function leaveRoom(why) {
+    if (leaving) return;
+    leaving = true;
+    var from = code, ref = roomRef, done = false;
+    var go = function () { if (done) return; done = true; if (from && window.GnLife) window.GnLife.tvLeft(from); leaveNow(); };
+    if (ref && room && !(room.life && room.life.closed)) {
+      ref.child("life").update({ closed: serverNow(), why: why || (stageNow() === "over" ? "done" : "menu"), pause: null }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
+  }
+  function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+  function leaveNow() {
+    if (roomRef) roomRef.off();
+    roomRef = null; room = null; S = null; sRaw = ""; code = ""; qrFor = "";
+    setText(els["tv-room"], "");
+    confetti(false);
+    goHubMenu();
+  }
+  function toRootTv(roomCode) { location.replace("../../tv.html?room=" + roomCode + emuQuery() + viaQuery()); }
+
+  function watch(next) {
+    if (roomRef) roomRef.off();
+    code = next; room = null; S = null; sRaw = "";
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + emuQuery() + viaQuery()); } catch (e) {}
+    message("Finding room " + code + "\u2026");
+    roomRef = db.ref("rooms/" + code);
+    roomRef.on("value", function (snap) {
+      if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
+      var data = snap.val() || {};
+      if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
+      if (data.game !== GAME) {
+        if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
+        deadRoom("Room " + code + " is a different game.");
+        return;
+      }
+      clearTimeout(deadTimer);
+      if (followGo(data)) return;
+      room = data;
+      if (data.life && data.life.closed) {
+        if (NOINPUT) { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
+        leaveRoom("");
+        return;
+      }
+      render(true);
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
+    }, function () { message("Lost the connection. Check the TV's internet."); });
+  }
+  var deadTimer = 0;
+  function deadRoom(text) {
+    clearTimeout(deadTimer);
+    if (!VIA) { message(text + " Press Back for the menu."); return; }
+    message(text + " Opening a new room\u2026");
+    var from = code;
+    deadTimer = setTimeout(function () {
+      if (code !== from) return;
+      if (roomRef) roomRef.off();
+      roomRef = null; room = null;
+      createRoom(0);
+    }, 3000);
+  }
+  var bridgeSent = "";
+  function tellShell(force) {
+    if (!BRIDGE || !code || !room) return;
+    var stage = stageNow();
+    var key = code + "|" + GAME + "|" + stage;
+    if (!force && key === bridgeSent) return;
+    bridgeSent = key;
+    BRIDGE.send("tv-room", { code: code, url: joinUrl(code), game: GAME, stage: stage, via: VIA || "browser" });
+  }
+  if (BRIDGE) BRIDGE.on("hello", function () { tellShell(true); });
+
+  var going = "";
+  function followGo(data) {
+    var next = data && data.go;
+    if (!next || !uid || data.tvId !== uid || next === code || going === next) return false;
+    if (!/^[A-Z]{4}$/.test(next)) return false;
+    going = next;
+    var from = code;
+    db.ref("rooms/" + next).once("value", function (snap) {
+      var target = snap.val();
+      going = "";
+      if (from !== code) return;
+      var ok = target && target.tvId === uid && !expired(target) && !(target.life && target.life.closed) && (target.game === GAME || ROOT_GAMES[target.game]);
+      if (roomRef) roomRef.child("go").remove().catch(function () {});
+      if (!ok) return;
+      if (target.game !== GAME) { toRootTv(next); return; }
+      saveRoom(next);
+      watch(next);
+    }, function () { going = ""; });
+    return false;
+  }
+
+  /* ---------- remote control ---------- */
+
+  function focusables() {
+    var list = document.querySelectorAll(".tv-focus");
+    var out = [];
+    for (var i = 0; i < list.length; i++) if ((list[i].offsetWidth || list[i].offsetHeight) && !list[i].disabled) out.push(list[i]);
+    return out;
+  }
+  document.addEventListener("keydown", function (event) {
+    var kc = event.keyCode;
+    var key = event.key || "";
+    var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack" || kc === 8;
+    if (isBack && !event.defaultPrevented) {
+      var lifeOpen = document.getElementById("gn-life") && !document.getElementById("gn-life").hidden;
+      if (!lifeOpen && !(stageNow() === "play")) { event.preventDefault(); leave(); }
+      return;
+    }
+    var back = key === "ArrowUp" || key === "ArrowLeft" || kc === 37 || kc === 38;
+    var fwd = key === "ArrowDown" || key === "ArrowRight" || kc === 39 || kc === 40;
+    if (!back && !fwd) return;
+    var list = focusables();
+    if (!list.length) return;
+    var at = list.indexOf(document.activeElement);
+    var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
+    list[next].focus();
+    event.preventDefault();
+  });
+  els["tv-change"].addEventListener("click", leave);
+  els["tv-start"].addEventListener("click", askStart);
+  els["tv-again"].addEventListener("click", askStart);
+  els["tv-gear"].addEventListener("click", function () {
+    var open = els["ce-gear"].hasAttribute("hidden");
+    show(els["ce-gear"], open);
+    els["tv-gear"].setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { try { els["ce-opt-pack"].focus(); } catch (e) {} }
+  });
+  els["ce-opt-pack"].addEventListener("click", function () {
+    var o = PK.order, c = cfg();
+    setCfg({ pack: o[(o.indexOf(c.pack) + 1) % o.length] });
+  });
+  els["ce-opt-rounds"].addEventListener("click", function () {
+    var c = cfg(), at = ROUND_OPTS.indexOf(c.rounds);
+    setCfg({ rounds: ROUND_OPTS[(at + 1) % ROUND_OPTS.length] });
+  });
+  els["ce-opt-tw"].addEventListener("click", function () { setCfg({ tw: !cfg().tw }); });
+  if (els["tv-next"]) els["tv-next"].addEventListener("click", function () { askAdvance(); });
+  els["tv-full"].addEventListener("click", function () {
+    var root = document.documentElement, doc = document;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) doc.exitFullscreen(); else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      return;
+    }
+    try { if (root.requestFullscreen) root.requestFullscreen(); else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen(); } catch (e) {}
+  });
+  window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
+  setInterval(function () { if (room) { tickClose(); sounds(); if (S && stageNow() === "play") renderTimer(); } }, 500);
+  setInterval(function () { if (room) render(false); }, 2000);
+
+  function watchNet() {
+    var note = document.createElement("p");
+    note.className = "tv-net is-hidden";
+    note.id = "tv-net";
+    note.setAttribute("role", "status");
+    note.appendChild(document.createTextNode("Reconnecting\u2026"));
+    document.body.appendChild(note);
+    var ever = false, timer = 0;
+    db.ref(".info/connected").on("value", function (snap) {
+      var on = snap.val() === true;
+      clearTimeout(timer);
+      if (on) { ever = true; note.className = "tv-net is-hidden"; return; }
+      if (!ever) return;
+      timer = setTimeout(function () { note.className = "tv-net"; }, 1500);
+    });
+  }
+
+  function boot() {
+    if (!window.firebase || !E || !PK) { message("Couldn't load. Check the TV's internet, then reload."); return; }
+    var app = firebase.initializeApp(CONFIG);
+    var auth = firebase.auth(app);
+    db = firebase.database(app);
+    if (EMU) {
+      auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true });
+      db.useEmulator("127.0.0.1", 9000);
+    }
+    db.ref(".info/serverTimeOffset").on("value", function (snap) { var v = snap.val(); offset = typeof v === "number" ? v : 0; });
+    watchNet();
+    if (window.GnSound) { window.GnSound.music(true); window.GnSound.paint(); }
+    var first = normalizeCode(param("room") || param("code"));
+    message(first.length === 4 ? "Connecting\u2026" : "Opening a room\u2026");
+    var started = false;
+    auth.onAuthStateChanged(function (user) {
+      if (!user || started) return;
+      started = true;
+      uid = user.uid;
+      if (first.length === 4) watch(first);
+      else openRoom();
+    });
+    auth.signInAnonymously().catch(function () { if (!started) message("Couldn't connect. Check the TV's internet, then reload."); });
+  }
+  boot();
+})();

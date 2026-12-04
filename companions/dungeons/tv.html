@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Epstein Dungeons · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#140c1c">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view. ES5 script, Firebase 8 namespaced SDK, no CSS grid/gap/clamp.
+     ?via=cast|airplay|firetv|browser matches the other TV pages.
+     ?emu=1 on localhost uses the Firebase emulators. -->
+<body class="tv">
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Epstein Dungeons</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-icon tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Mute">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M4 9h3.2L12 5.2v13.6L7.2 15H4z"/>
+          <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9.2a3.2 3.2 0 0 1 0 5.6M17.8 7a6 6 0 0 1 0 10" class="waves"/>
+          <path fill="currentColor" d="M3.2 8.2 8.2 3.2 20.8 15.8 15.8 20.8z" class="slash"/>
+        </svg>
+      </button>
+      <button type="button" class="tv-btn tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-focus" id="tv-change">Back</button>
+    </div>
+  </header>
+  <div class="stage">
+    <canvas id="view" width="960" height="540"></canvas>
+    <p class="tv-msg" id="tv-msg"><span id="tv-msg-text">Connecting…</span></p>
+    <div class="lobby" id="lobby" hidden>
+      <div class="lobby-copy">
+        <h1 class="dg-logo">Epstein<br>Dungeons</h1>
+        <p class="dg-credit">Created by Caleb</p>
+        <p class="tv-code" id="tv-code"></p>
+        <ul class="tv-chips" id="tv-chips"></ul>
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+      </div>
+      <div class="lobby-qr">
+        <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      </div>
+    </div>
+    <button type="button" class="tv-btn tv-gold tv-focus tv-again" id="tv-again" hidden>Again</button>
+  </div>
+</div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

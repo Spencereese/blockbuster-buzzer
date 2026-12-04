@@ -1,0 +1,885 @@
+/* Wheel of Misfortune: the TV view.
+   ES5 on purpose (old Chromium on TVs, Fire TV WebView 66): var/function
+   only, Firebase 8 namespaced SDK. The TV draws the board, spins the
+   wheel, plays sounds, and also applies due game steps (land, the current
+   player's move, next round) so a backgrounded host never stalls play.
+   Opening this page with no room makes one (the TV is rooms/{code}/tvId).
+   ?via=cast|airplay|firetv|browser works like tv.html: no input needed. */
+(function () {
+  "use strict";
+
+  /* Keep in sync with firebaseConfig in auth.js. */
+  var CONFIG = {
+    apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
+    authDomain: "game-night-hub-sr.firebaseapp.com",
+    databaseURL: "https://game-night-hub-sr-default-rtdb.firebaseio.com",
+    projectId: "game-night-hub-sr",
+    appId: "1:364430667607:web:3ca3a4ee880d5a86519812",
+    messagingSenderId: "364430667607"
+  };
+  var TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, close: 1, charades: 1, doodle: 1, wtj: 1, lobby: 1 };
+  var E = window.WheelEngine;
+
+  function $(id) { return document.getElementById(id); }
+  var els = {};
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text", "tv-new",
+    "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note",
+    "tv-game", "tv-over", "tv-again", "tv-again-note", "wl-legend", "wl-board", "wl-cat", "wl-banner",
+    "wl-scores", "wl-used", "wl-round", "wl-turn", "wl-ring", "wl-wheel-box", "wl-join", "wl-winner", "wl-final", "wl-confetti"
+  ].forEach(function (id) { els[id] = $(id); });
+
+  var db = null;
+  var offset = 0;
+  var code = "";
+  var roomRef = null;
+  var room = null;
+  var S = null;
+  var sRaw = "";
+  var uid = "";
+  var creating = false;
+  var qrFor = "";
+  var startAsked = 0;
+  var ROOM_KEY = "gn-wheel-tv-room";
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+  function setHtml(el, html) { if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } }
+  function show(el, on) {
+    if (!el) return;
+    if (on) el.removeAttribute("hidden");
+    else el.setAttribute("hidden", "");
+  }
+  function param(name) {
+    var match = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
+    return match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "";
+  }
+  function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+  function cleanName(value) {
+    var name = String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ");
+    name = name.replace(/^\s+|\s+$/g, "").slice(0, 16);
+    return name || "Player";
+  }
+  function serverNow() { return Date.now() + offset; }
+
+  /* Test-only emulator switch, honored on localhost only. */
+  function useEmulator() {
+    var host = location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    try {
+      if (param("emu") === "1") sessionStorage.setItem("gn-emu", "1");
+      return sessionStorage.getItem("gn-emu") === "1";
+    } catch (e) {
+      return param("emu") === "1";
+    }
+  }
+  var EMU = useEmulator();
+
+  var VIA = (function () {
+    var v = String(param("via") || "").toLowerCase();
+    return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
+  })();
+  var NOINPUT = VIA === "cast" || VIA === "airplay";
+  var BRIDGE = window.GNBridge || null;
+  if (VIA) {
+    if ((" " + document.body.className + " ").indexOf(" via-" + VIA + " ") === -1) {
+      document.body.className += " via-" + VIA + (NOINPUT ? " is-noinput" : "");
+    }
+  }
+  function viaQuery() { return VIA ? "&via=" + VIA : ""; }
+  function emuQuery() { return EMU ? "&emu=1" : ""; }
+
+  function baseDir() { return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, ""); }
+  function joinUrl(roomCode) { return baseDir() + "?room=" + roomCode + emuQuery(); }
+
+  /* ---------- screens ---------- */
+
+  var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-over"];
+  var onScreen = "";
+  function screen(id) {
+    onScreen = id;
+    for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
+    show(els["tv-change"], id !== "tv-entry" && !NOINPUT);
+    if (id === "tv-entry") setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
+  }
+  function message(text) {
+    setText(els["tv-msg-text"], text);
+    screen("tv-msg");
+  }
+
+  /* Inline SVG, not canvas (blank canvas QR on Fire TV WebView 66). */
+  function drawQr(text) {
+    var box = els["tv-qr"];
+    if (!box || typeof window.qrcode !== "function" || qrFor === text) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var count = qr.getModuleCount();
+    var quiet = 4;
+    var total = count + quiet * 2;
+    var d = "";
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) d += "M" + (c + quiet) + " " + (r + quiet) + "h1v1h-1z";
+      }
+    }
+    box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total +
+      '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" focusable="false" aria-hidden="true">' +
+      '<rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + d + '" fill="#000000"/></svg>';
+    box.setAttribute("data-url", text);
+    qrFor = text;
+  }
+
+  /* ---------- data ---------- */
+
+  function players() {
+    var out = [];
+    var list = (room && room.players) || {};
+    Object.keys(list).forEach(function (pid) {
+      var row = list[pid] || {};
+      if (!row.name) return;
+      out.push({ pid: pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0,
+        av: typeof row.av === "number" && row.av >= 0 && row.av < E.AVATARS.length ? row.av : 0, off: row.on === false });
+    });
+    out.sort(function (a, b) { return (a.joined - b.joined) || (a.pid < b.pid ? -1 : 1); });
+    return out;
+  }
+  function nameOf(pid) {
+    var row = room && room.players && room.players[pid];
+    return row && row.name ? cleanName(row.name) : "Someone";
+  }
+  function avOf(pid) {
+    var row = room && room.players && room.players[pid];
+    var av = row && typeof row.av === "number" ? row.av : 0;
+    return E.AVATARS[av] || E.AVATARS[0];
+  }
+  function wheelNode() { return (room && room.wheel) || {}; }
+  function parseState() {
+    var raw = wheelNode().s;
+    if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
+    if (raw === sRaw) return;
+    try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+  }
+
+  function joinOrder() {
+    var players = (room && room.players) || {};
+    var ids = [];
+    var k;
+    for (k in players) {
+      if (players[k] && players[k].name) ids.push(k);
+    }
+    ids.sort(function (a, b) {
+      var ja = players[a].joined || 0, jb = players[b].joined || 0;
+      if (ja !== jb) return ja - jb;
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+    return ids;
+  }
+
+  var tickBusy = false;
+  function tickWheel() {
+    if (!roomRef || tickBusy || !room) return;
+    if (window.GnLife && window.GnLife.frozen()) return;
+    tickBusy = true;
+    var now = serverNow();
+    roomRef.child("wheel").transaction(function (cur) {
+      if (!cur) return;
+      var drop = cur && typeof cur.drop === "string" ? cur.drop : "";
+      var canDrop = !!(drop && window.GnHost && window.GnHost.isGone((room.players || {})[drop], now));
+      var res = E.tick(cur, now, { order: joinOrder(), drop: drop, canDrop: canDrop });
+      if (!res.changed) return;
+      return res.wheel;
+    }, function () { tickBusy = false; }, false);
+  }
+
+  var expireTimer = 0;
+  var expireFor = 0;
+  function armExpire(at) {
+    if (expireFor === at && expireTimer) return;
+    clearTimeout(expireTimer);
+    expireFor = at;
+    expireTimer = setTimeout(function () { expireTimer = 0; tickWheel(); }, Math.max(30, at - serverNow()) + 40);
+  }
+  var RING = 97.389;
+  function paintRing() {
+    var el = els["wl-ring"];
+    var val = el ? el.querySelector(".wl-ring-val") : null;
+    if (!el || !val) return;
+    var ticking = !!(S && (S.ph === "turn" || S.ph === "letter") && typeof S.td === "number");
+    if (!ticking) { el.hidden = true; val.style.webkitTransition = "none"; val.style.transition = "none"; return; }
+    el.hidden = false;
+    var now = serverNow();
+    var left = E.turnLeft(S, now);
+    var frac = E.turnFrac(S, now);
+    el.className = "wl-ring" + (frac < 0.2 ? " is-low" : "");
+    val.style.webkitTransition = "none";
+    val.style.transition = "none";
+    val.setAttribute("stroke-dashoffset", ((1 - frac) * RING).toFixed(2));
+    void el.offsetWidth;
+    if (left > 40) {
+      var trans = "stroke-dashoffset " + left + "ms linear";
+      val.style.webkitTransition = trans;
+      val.style.transition = trans;
+      val.setAttribute("stroke-dashoffset", String(RING));
+    }
+    armExpire(S.td);
+  }
+
+  var heardId = -1;
+  var tickTimer = 0;
+  function playSounds() {
+    var sound = window.WheelSound;
+    if (!sound || !S) return;
+    if (S.ph === "spun" && S.at && serverNow() < S.at) {
+      if (!tickTimer) {
+        function beat() {
+          if (!S || S.ph !== "spun" || serverNow() >= S.at) { clearInterval(tickTimer); tickTimer = 0; return; }
+          var left = S.at - serverNow();
+          sound.play("tick");
+          var wait = Math.max(60, Math.min(220, left / 8));
+          clearInterval(tickTimer);
+          tickTimer = setInterval(beat, wait);
+        }
+        tickTimer = setInterval(beat, 80);
+      }
+    } else if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+    var e = S.e || {};
+    if (e.id && e.id !== heardId) {
+      heardId = e.id;
+      sound.event(e);
+    }
+  }
+
+  function paintMute() {
+    var btn = els["tv-mute"];
+    var sound = window.WheelSound;
+    if (!btn || !sound) return;
+    var on = !sound.muted();
+    btn.setAttribute("aria-pressed", on ? "false" : "true");
+    btn.textContent = on ? "Sound on" : "Sound off";
+    btn.setAttribute("aria-label", on ? "Mute sounds" : "Unmute sounds");
+  }
+
+  /* ---------- render ---------- */
+
+  function render() {
+    if (!room) return;
+    parseState();
+    tickWheel();
+    playSounds();
+    var w = wheelNode();
+    var stage = w.stage || "lobby";
+    setText(els["tv-room"], "Room " + code);
+    if (stage === "play" && S) { renderGame(); screen("tv-game"); }
+    else if (stage === "over" && S) { renderOver(); screen("tv-over"); }
+    else { renderLobby(); screen("tv-lobby"); }
+    confetti(stage === "over" && !!S);
+    tellShell(false);
+  }
+
+  function legend() {
+    var rows = [
+      ["#0b0a0e", "#ffffff", "Bankrupt", "Lose your round money."],
+      ["#f4efe2", "#17141f", "Lose a Turn", "Pass the wheel."],
+      [E.SPECIAL.swap.fill, "#ffffff", "Swap Meet", "Trade round money with the leader."],
+      [E.SPECIAL.gift.fill, "#0b0a0e", "Gift Card", "Give 500 to whoever has the least."],
+      [E.SPECIAL.spoil.fill, "#0b0a0e", "Spoiler", "A free letter for everyone."]
+    ];
+    var html = '<li>Spin for cash, call consonants, buy vowels for $' + E.VOWEL_COST + ', and solve. 3 rounds.</li>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<li><b style="background:' + rows[i][0] + ";color:" + rows[i][1] + '">' + rows[i][2] + "</b>" + esc(rows[i][3]) + "</li>";
+    }
+    return html;
+  }
+
+  function renderLobby() {
+    var list = players();
+    setText(els["tv-code-big"], code);
+    var url = joinUrl(code);
+    /* "Scan to join" is already the line above; this one stays empty. */
+    setText(els["tv-link"], "");
+    drawQr(url);
+    setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
+    var chips = "";
+    for (var i = 0; i < list.length; i++) {
+      chips += '<li class="tv-chip"><i style="background:' + E.AVATARS[list[i].av] + '"></i>' + esc(list[i].name) +
+        (room.hostId === list[i].pid ? " \u00b7 host" : "") + "</li>";
+    }
+    setHtml(els["tv-chips"], chips);
+    setHtml(els["wl-legend"], legend());
+    paintStart(list, els["tv-start"], els["tv-start-note"]);
+  }
+
+  function paintStart(list, btn, note) {
+    var hostIn = !!(room && room.hostId && room.players && room.players[room.hostId]);
+    var w = wheelNode();
+    var pending = startAsked && w.start && w.start >= startAsked - 5000;
+    var text = "";
+    if (!list.length) text = "Waiting for players to join";
+    else if (!hostIn) text = "Waiting for a host";
+    else if (pending) text = "Starting on the host's phone\u2026";
+    else text = NOINPUT ? "The host starts from their phone" : "";
+    btn.disabled = !list.length || !hostIn || !!pending;
+    setText(note, text);
+    if (btn.disabled && document.activeElement === btn) { try { btn.blur(); } catch (e) {} }
+    var active = document.activeElement;
+    if (!btn.disabled && (!active || active === document.body) && !NOINPUT) { try { btn.focus(); } catch (e2) {} }
+  }
+
+  /* Board: tiles flip in when their letter is first called. */
+  var shownFor = "";
+  var shownRev = "";
+  function sizeBoardTiles() {
+    var board = els["wl-board"];
+    if (!board) return;
+    var tiles = board.querySelectorAll(".wl-tile");
+    if (!tiles.length) return;
+    var w = tiles[0].offsetWidth;
+    if (!w) return;
+    var h = Math.max(18, Math.round(w * 1.32));
+    var fs = Math.max(10, Math.round(w * 0.68));
+    var i;
+    for (i = 0; i < tiles.length; i++) {
+      tiles[i].style.height = h + "px";
+      tiles[i].style.lineHeight = h + "px";
+      tiles[i].style.fontSize = fs + "px";
+    }
+    /* Every row must have 14 tiles, including dead corner cells. */
+    var rows = board.querySelectorAll(".wl-row");
+    for (i = 0; i < rows.length; i++) {
+      if (rows[i].querySelectorAll(".wl-tile").length !== 14) {
+        /* Force a redraw with the shared layout if an old paint slipped through. */
+        board.__sig = "";
+      }
+    }
+  }
+
+  function renderBoard() {
+    var pz = E.puzzleOf(S);
+    var rev = S.rev || "";
+    var all = S.ph === "solved" || S.ph === "over";
+    var key = (S.r || 1) + "|" + pz.answer;
+    var before = key === shownFor ? shownRev : null;
+    var html = E.boardRows(S, { tile: "wl-tile", flip: true, before: before });
+    var sig = key + "|" + rev + "|" + all;
+    if (els["wl-board"].__sig !== sig) {
+      els["wl-board"].innerHTML = html;
+      els["wl-board"].__sig = sig;
+    }
+    shownFor = key;
+    shownRev = all ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : rev;
+    setText(els["wl-cat"], pz.cat);
+    sizeBoardTiles();
+  }
+
+  function renderUsed() {
+    var rev = S.rev || "";
+    var pz = E.puzzleOf(S).answer;
+    var html = "";
+    var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (var i = 0; i < abc.length; i++) {
+      var ch = abc.charAt(i);
+      if (rev.indexOf(ch) === -1) html += ch;
+      else if (pz.indexOf(ch) !== -1) html += "<b>" + ch + "</b>";
+      else html += "<s>" + ch + "</s>";
+    }
+    setHtml(els["wl-used"], html);
+  }
+
+  function renderScores() {
+    var turn = E.current(S);
+    var html = "";
+    for (var i = 0; i < S.o.length; i++) {
+      var pid = S.o[i];
+      var row = room.players && room.players[pid];
+      var off = !row || (window.GnHost ? window.GnHost.isGone(row, serverNow()) : row.on === false);
+      html += '<li class="wl-score' + (pid === turn && S.ph !== "solved" && S.ph !== "over" ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
+        '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
+        '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
+        '<p class="wl-score-tot">Bank ' + E.money((S.tot || {})[pid] || 0) + "</p></li>";
+    }
+    setHtml(els["wl-scores"], html);
+  }
+
+  var bannerId = -1;
+  function renderBanner() {
+    var e = S.e || {};
+    var now = serverNow();
+    var info;
+    if (S.ph === "spun" && now < S.at) info = { text: nameOf(E.current(S)) + " spins\u2026", tone: "" };
+    else info = E.describe(e, nameOf);
+    if (S.ph === "turn" && (e.k === "start" || e.k === "round" || e.k === "newpz")) {
+      info = { text: (e.k === "round" ? "Round " + S.r + ". " : e.k === "newpz" ? "New puzzle! " : "") + nameOf(E.current(S)) + ", spin, buy a vowel, or solve.", tone: "" };
+    }
+    var el = els["wl-banner"];
+    var cls = "wl-banner" + (info.tone ? " is-" + info.tone : "");
+    var big = e.id !== bannerId && (info.tone === "bad" || info.tone === "mis" || e.k === "solve");
+    bannerId = e.id;
+    if (big) {
+      el.className = cls;
+      void el.offsetWidth;
+      el.className = cls + " is-big";
+    } else if (el.className.replace(" is-big", "") !== cls) {
+      el.className = cls;
+    }
+    setText(el, info.text);
+  }
+
+  function renderGame() {
+    mountWheel();
+    var now = serverNow();
+    var spinning = S.ph === "spun" && S.at && now < S.at;
+    if (spinning) {
+      if (!spinArmed) {
+        setText(els["wl-round"], "Round " + S.r + " of " + S.n);
+        setText(els["wl-turn"], nameOf(E.current(S)));
+        setText(els["wl-banner"], nameOf(E.current(S)) + " spins\u2026");
+        els["wl-banner"].className = "wl-banner";
+      }
+      paintRing();
+      armCssSpin();
+      return;
+    }
+    endCssSpin();
+    renderBoard();
+    renderUsed();
+    renderScores();
+    renderBanner();
+    setText(els["wl-round"], "Round " + S.r + " of " + S.n);
+    var turnName = S.ph === "solved" ? nameOf((S.e || {}).p) + " solved it!" : nameOf(E.current(S));
+    setText(els["wl-turn"], turnName);
+    paintRing();
+  }
+
+  /* Render the wheel once as a bitmap (from the SVG) and spin it with a
+     single CSS transform transition. No per-frame JS, no filters. Built
+     for weak TV GPUs (webOS / Chromium 79 class). */
+  var spinArmed = "";
+  var spinDoneTimer = 0;
+  function mountWheel() {
+    var box = els["wl-wheel-box"];
+    if (!box || box.getAttribute("data-ready")) return;
+    var svg = E.wheelSvg({ layer: "disc" });
+    var uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    box.innerHTML =
+      '<div class="wl-wheel-stage">' +
+        '<img class="wl-wheel-disc" id="wl-rot" alt="" width="440" height="440" src="' + uri + '">' +
+        '<div class="wl-tick" aria-hidden="true"></div>' +
+        '<div class="wl-hub" aria-hidden="true">SPIN</div>' +
+      "</div>";
+    box.setAttribute("data-ready", "1");
+  }
+  function setDiscAngle(el, angle) {
+    var t = "rotate(" + angle.toFixed(2) + "deg)";
+    el.style.webkitTransform = t;
+    el.style.transform = t;
+    el.setAttribute("data-angle", angle.toFixed(2));
+  }
+  function setSpinningClass(on) {
+    var has = (" " + document.body.className + " ").indexOf(" wl-is-spinning ") !== -1;
+    if (on && !has) document.body.className += " wl-is-spinning";
+    if (!on && has) document.body.className = document.body.className.replace(/\s*wl-is-spinning/g, "");
+  }
+  function armCssSpin() {
+    var el = $("wl-rot");
+    if (!el || !S || !S.at) return;
+    var key = String(S.at) + ":" + String(S.rot);
+    if (spinArmed === key) return;
+    spinArmed = key;
+    var now = serverNow();
+    var left = S.at - now;
+    var from = E.spinAngle(S, now);
+    var to = S.rot || 0;
+    el.style.webkitTransition = "none";
+    el.style.transition = "none";
+    setDiscAngle(el, from);
+    void el.offsetWidth;
+    if (left <= 16) { setDiscAngle(el, to); setSpinningClass(false); return; }
+    var ease = "cubic-bezier(0.215, 0.61, 0.355, 1)";
+    el.style.webkitTransition = "-webkit-transform " + left + "ms " + ease;
+    el.style.transition = "transform " + left + "ms " + ease;
+    setDiscAngle(el, to);
+    setSpinningClass(true);
+    clearTimeout(spinDoneTimer);
+    spinDoneTimer = setTimeout(function () {
+      endCssSpin();
+      if (room) render();
+    }, left + 40);
+  }
+  function endCssSpin() {
+    clearTimeout(spinDoneTimer);
+    spinArmed = "";
+    setSpinningClass(false);
+    var el = $("wl-rot");
+    if (!el || !S) return;
+    el.style.webkitTransition = "none";
+    el.style.transition = "none";
+    setDiscAngle(el, S.rot || 0);
+  }
+
+  function renderOver() {
+    var win = E.winners(S);
+    var names = [];
+    for (var i = 0; i < win.length; i++) names.push(nameOf(win[i]));
+    setText(els["wl-winner"], names.length > 1 ? names.join(" & ") + " tie!" : (names[0] || "Nobody") + " wins!");
+    var order = S.o.slice().sort(function (a, b) { return ((S.tot || {})[b] || 0) - ((S.tot || {})[a] || 0); });
+    var html = "";
+    for (var j = 0; j < order.length; j++) {
+      var pid = order[j];
+      html += '<li' + (win.indexOf(pid) !== -1 ? ' class="is-win"' : "") + "><span>" + (j + 1) + ". " + esc(nameOf(pid)) + "</span><em>" +
+        E.money((S.tot || {})[pid] || 0) + "</em></li>";
+    }
+    setHtml(els["wl-final"], html);
+    paintStart(players(), els["tv-again"], els["tv-again-note"]);
+    if (!startAsked) setText(els["tv-again-note"], NOINPUT ? "The host can play again from their phone" : "");
+  }
+
+  var confettiOn = false;
+  function confetti(on) {
+    if (on === confettiOn) return;
+    confettiOn = on;
+    var box = els["wl-confetti"];
+    if (!on) { box.innerHTML = ""; return; }
+    var colors = ["#f5c518", "#e8508f", "#2f7fd8", "#3aa55d", "#f07f22", "#ffffff"];
+    var html = "";
+    for (var i = 0; i < 46; i++) {
+      html += '<i style="left:' + ((i * 37) % 100) + "%;background:" + colors[i % colors.length] +
+        ";-webkit-animation-delay:" + ((i * 0.23) % 3.6).toFixed(2) + "s;animation-delay:" + ((i * 0.23) % 3.6).toFixed(2) + 's"></i>';
+    }
+    box.innerHTML = html;
+  }
+
+  /* Start lives on the TV too: it writes wheel/start and the host's phone
+     starts the game. */
+  function askStart() {
+    if (!roomRef || !room) return;
+    startAsked = serverNow();
+    roomRef.child("wheel/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {
+      startAsked = 0;
+      setText(els["tv-start-note"], "Couldn't start. Try again.");
+    });
+    render();
+  }
+
+  /* ---------- room ---------- */
+
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  function randomCode() {
+    var out = "";
+    for (var i = 0; i < 4; i++) out += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length));
+    return out;
+  }
+  function savedRoom() { try { return normalizeCode(localStorage.getItem(ROOM_KEY)); } catch (e) { return ""; } }
+  function saveRoom(value) { try { localStorage.setItem(ROOM_KEY, value); } catch (e) {} }
+  function expired(data) { return typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS; }
+
+  function createRoom(tries) {
+    if (creating && !tries) return;
+    creating = true;
+    tries = tries || 0;
+    if (tries > 8) {
+      creating = false;
+      message("Couldn't open a room. Check the TV's internet" + (VIA ? ". Trying again\u2026" : ", then reload."));
+      if (VIA) setTimeout(function () { if (!code || !room) createRoom(0); }, 10000);
+      return;
+    }
+    message("Opening a room\u2026");
+    var next = randomCode();
+    db.ref("rooms/" + next).transaction(function (current) {
+      if (current !== null) return undefined;
+      return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: "wheel", wheel: { stage: "lobby" } };
+    }, function (error, committed) {
+      if (error || !committed) { createRoom(tries + 1); return; }
+      creating = false;
+      saveRoom(next);
+      if (window.GnLife) { window.GnLife.tvTrack(next); window.GnLife.tvSweep(db, uid, next); }
+      var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
+      if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "wheel" }).catch(function () {});
+      watch(next);
+    }, false);
+  }
+
+  /* Picking Wheel from the TV menu always opens a fresh lobby. Only a
+     no-input shell (Cast, AirPlay, Fire TV) reloading mid-game picks its
+     last room back up, and never one that ended. */
+  function openRoom() {
+    var last = VIA ? savedRoom() : "";
+    if (last.length !== 4) { createRoom(0); return; }
+    message("Opening a room\u2026");
+    db.ref("rooms/" + last).once("value", function (snap) {
+      var data = snap.val();
+      if (data && data.tvId === uid && data.game === "wheel" && !expired(data) && !(data.life && data.life.closed) && !(data.wheel && data.wheel.stage === "over")) watch(last);
+      else createRoom(0);
+    }, function () { createRoom(0); });
+  }
+
+  function goHubMenu() {
+    var q = [];
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
+  }
+
+  function stageNow() { return wheelNode().stage || "lobby"; }
+  function lifeCtx() {
+    var st = stageNow();
+    return {
+      side: "tv", code: code, uid: uid, game: "wheel", stage: st,
+      inGame: st === "play", over: st === "over", isHost: false, now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  /* Ends this room (unless it already ended) and goes to the TV menu once
+     the write is through, so phones see it before the page changes. */
+  var leaving = false;
+  function leaveRoom(why) {
+    if (leaving) return;
+    leaving = true;
+    var from = code;
+    var ref = roomRef;
+    var done = false;
+    var go = function () { if (done) return; done = true; if (from && window.GnLife) window.GnLife.tvLeft(from); leaveNow(); };
+    if (ref && room && !(room.life && room.life.closed)) {
+      ref.child("life").update({ closed: serverNow(), why: why || (stageNow() === "over" ? "done" : "menu"), pause: null }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
+  }
+  function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+  function leaveNow() {
+    if (roomRef) roomRef.off();
+    roomRef = null;
+    room = null;
+    S = null;
+    sRaw = "";
+    code = "";
+    qrFor = "";
+    setText(els["tv-room"], "");
+    confetti(false);
+    goHubMenu();
+  }
+
+  /* A different game in this room: the main TV page shows those. */
+  function toRootTv(roomCode) {
+    location.replace("../../tv.html?room=" + roomCode + emuQuery() + viaQuery());
+  }
+
+  function watch(next) {
+    if (roomRef) roomRef.off();
+    code = next;
+    room = null;
+    S = null;
+    sRaw = "";
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + emuQuery() + viaQuery()); } catch (e) {}
+    message("Finding room " + code + "\u2026");
+    roomRef = db.ref("rooms/" + code);
+    roomRef.on("value", function (snap) {
+      if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
+      var data = snap.val() || {};
+      if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
+      if (data.game !== "wheel") {
+        if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
+        deadRoom("Room " + code + " is a different game.");
+        return;
+      }
+      clearTimeout(deadTimer);
+      if (followGo(data)) return;
+      room = data;
+      if (data.life && data.life.closed) {
+        if (VIA === "cast" || VIA === "airplay") { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
+        leaveRoom("");
+        return;
+      }
+      render();
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
+    }, function () {
+      message("Lost the connection. Check the TV's internet.");
+    });
+  }
+
+  var deadTimer = 0;
+  function deadRoom(text) {
+    clearTimeout(deadTimer);
+    if (!VIA) { message(text + " Press Change room to open a new one."); return; }
+    message(text + " Opening a new room\u2026");
+    var from = code;
+    deadTimer = setTimeout(function () {
+      if (code !== from) return;
+      if (roomRef) roomRef.off();
+      roomRef = null;
+      room = null;
+      createRoom(0);
+    }, 3000);
+  }
+
+  var bridgeSent = "";
+  function tellShell(force) {
+    if (!BRIDGE || !code || !room) return;
+    var stage = wheelNode().stage || "lobby";
+    var key = code + "|wheel|" + stage;
+    if (!force && key === bridgeSent) return;
+    bridgeSent = key;
+    BRIDGE.send("tv-room", { code: code, url: joinUrl(code), game: "wheel", stage: stage, via: VIA || "browser" });
+  }
+  if (BRIDGE) BRIDGE.on("hello", function () { tellShell(true); });
+
+  /* A host phone typed this TV's code: it points rooms/{tv code}/go at its
+     own room and names this TV as that room's tvId. Move over to it. */
+  var going = "";
+  function followGo(data) {
+    var next = data && data.go;
+    if (!next || !uid || data.tvId !== uid || next === code || going === next) return false;
+    if (!/^[A-Z]{4}$/.test(next)) return false;
+    going = next;
+    var from = code;
+    db.ref("rooms/" + next).once("value", function (snap) {
+      var target = snap.val();
+      going = "";
+      if (from !== code) return;
+      var ok = target && target.tvId === uid && !expired(target) && !(target.life && target.life.closed) && (target.game === "wheel" || ROOT_GAMES[target.game]);
+      if (roomRef) roomRef.child("go").remove().catch(function () {});
+      if (!ok) return;
+      if (target.game !== "wheel") { toRootTv(next); return; }
+      saveRoom(next);
+      watch(next);
+    }, function () { going = ""; });
+    return false;
+  }
+
+  /* ---------- remote control ---------- */
+
+  function focusables() {
+    var list = document.querySelectorAll(".tv-focus");
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if ((el.offsetWidth || el.offsetHeight) && !el.disabled) out.push(el);
+    }
+    return out;
+  }
+  /* Remote Back: same as the on-screen Back button (mid-game, gn-life.js asks Pause or Quit first). */
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    event.preventDefault();
+    leave();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    var back = key === "ArrowUp" || key === "ArrowLeft" || kc === 37 || kc === 38;
+    var fwd = key === "ArrowDown" || key === "ArrowRight" || kc === 39 || kc === 40;
+    if (!back && !fwd) return;
+    var active = document.activeElement;
+    if (active && active.tagName === "INPUT" && (kc === 37 || kc === 39) && active.value) return;
+    var list = focusables();
+    if (!list.length) return;
+    var at = list.indexOf(active);
+    var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
+    list[next].focus();
+    event.preventDefault();
+  });
+  els["tv-code"].addEventListener("input", function () {
+    var next = normalizeCode(els["tv-code"].value);
+    if (els["tv-code"].value !== next) els["tv-code"].value = next;
+  });
+  els["tv-form"].addEventListener("submit", function (event) {
+    event.preventDefault();
+    var next = normalizeCode(els["tv-code"].value);
+    if (next.length !== 4) { els["tv-code"].focus(); return; }
+    try { els["tv-code"].blur(); } catch (e) {}
+    watch(next);
+  });
+  els["tv-change"].addEventListener("click", leave);
+  els["tv-new"].addEventListener("click", function () { createRoom(0); });
+  els["tv-start"].addEventListener("click", askStart);
+  els["tv-again"].addEventListener("click", askStart);
+  if (els["tv-mute"]) {
+    paintMute();
+    els["tv-mute"].addEventListener("click", function () {
+      if (window.WheelSound) window.WheelSound.toggle();
+      if (window.WheelSound) window.WheelSound.unlock();
+      paintMute();
+    });
+  }
+  setInterval(function () { if (room) tickWheel(); }, 1000);
+
+  els["tv-full"].addEventListener("click", function () {
+    var root = document.documentElement;
+    var doc = document;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) doc.exitFullscreen();
+      else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      return;
+    }
+    try {
+      if (root.requestFullscreen) root.requestFullscreen();
+      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+    } catch (e) {}
+  });
+
+  window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
+
+
+  function watchNet() {
+    var note = document.createElement("p");
+    note.className = "tv-net is-hidden";
+    note.id = "tv-net";
+    note.setAttribute("role", "status");
+    note.appendChild(document.createTextNode("Reconnecting\u2026"));
+    document.body.appendChild(note);
+    var ever = false;
+    var timer = 0;
+    db.ref(".info/connected").on("value", function (snap) {
+      var on = snap.val() === true;
+      clearTimeout(timer);
+      if (on) { ever = true; note.className = "tv-net is-hidden"; return; }
+      if (!ever) return;
+      timer = setTimeout(function () { note.className = "tv-net"; }, 1500);
+    });
+  }
+
+  function boot() {
+    if (!window.firebase || !E) { message("Couldn't load. Check the TV's internet, then reload."); return; }
+    var app = firebase.initializeApp(CONFIG);
+    var auth = firebase.auth(app);
+    db = firebase.database(app);
+    if (EMU) {
+      auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true });
+      db.useEmulator("127.0.0.1", 9000);
+    }
+    db.ref(".info/serverTimeOffset").on("value", function (snap) {
+      var value = snap.val();
+      offset = typeof value === "number" ? value : 0;
+    });
+    watchNet();
+    if (window.GnSound) {
+      window.GnSound.music(true);
+      window.GnSound.paint();
+    }
+    var first = normalizeCode(param("room") || param("code"));
+    message(first.length === 4 ? "Connecting\u2026" : "Opening a room\u2026");
+    var started = false;
+    auth.onAuthStateChanged(function (user) {
+      if (!user || started) return;
+      started = true;
+      uid = user.uid;
+      if (first.length === 4) watch(first);
+      else openRoom();
+    });
+    auth.signInAnonymously().catch(function () {
+      if (!started) message("Couldn't connect. Check the TV's internet, then reload.");
+    });
+  }
+
+  boot();
+})();

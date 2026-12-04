@@ -55,6 +55,14 @@ Stats are stored on the phone first, then copied to the Firebase account when th
 
 A co-op party game for 2 to 6 players. On the TV\'s browser, open `halls.html`. It opens a room with a code and a QR code. Phones join; the first one in hosts and also plays (if the host drops, another phone takes over). Catch 40 original creatures with phone minigames, vote on a branching route, and beat up to six hall keepers. The host phone runs the game engine (`companions/halls/engine.js`) and writes one state blob; the TV and other phones only show it. Creature art is drawn in code (`companions/halls/art.js`).
 
+## Wheel of Misfortune
+
+A Wheel of Fortune-style party game for 2 to 8 players, 3 rounds. Host from the phone (Show on TV or Cast pairs a TV), or open `companions/wheel/tv.html` on the TV's browser for a room code and QR code. Spin for cash, call consonants, buy vowels for $250 and solve. Besides Bankrupt and Lose a Turn, three Misfortune wedges shake things up: Swap Meet, Gift Card and Spoiler. Like Wild Halls, the host phone runs the rules (`companions/wheel/engine.js`, ES5 so the TV can draw the board and wheel too) and writes one state blob to `rooms/{code}/wheel/s`; other phones send moves to `wheel/in/{uid}`. The puzzle bank is `companions/wheel/puzzles.js`. When a phone pairs a wheel room to `tv.html` (Cast receiver, AirPlay, Fire TV), `tv.html` hands off to the wheel TV page and keeps `?via`.
+
+## Close Enough
+
+A weird-numbers game for 2 to 10 players. The TV asks a number question (how many teeth does a snail have?). Everyone locks a hidden guess on their phone before the timer runs out, and the closest guess without going over wins. Twists (on by default, toggle in the gear): Range Bet rounds, Higher or Lower chains, a one-per-game fake-tip card, and a Showcase finale for the top two. Packs live in `companions/close/packs.js` with a source note for each fact; the Your Family pack has players answer about themselves. Open `companions/close/tv.html` on the TV, or pick it from the TV menu. The rules are in `companions/close/engine.js` (ES5). There is no host loop: the TV or any phone advances `rooms/{code}/close/g` in a transaction, so a phone going to sleep never stalls the game. Guesses go to `close/in/{uid}` and fake tips to `close/sab/{uid}`.
+
 ## Shipping an update
 
 Installed phones keep a cached copy. On every release:
@@ -64,3 +72,13 @@ Installed phones keep a cached copy. On every release:
 3. Bump `version` in `registry.js` so feedback mail shows the new version.
 
 The new service worker deletes older caches, calls `skipWaiting` and `clients.claim`, and the page reloads once. HTML is fetched network-first, so the first open after a deploy picks up the new shell. A short "Updated" toast confirms the reload.
+
+## Game menus
+
+The home and the TV picker work like a console game menu. Each game has a looping animated teaser and a three-picture "how to play" strip, with almost no words. The teasers are the TV picker art (`tools/picker-art/art.html`) redrawn as layered SVG scenes in `gn-teaser.js` (same gradients, rays, glows, cards and gold), and `gn-teaser.css` animates the layers with transform and opacity only. Lettering is outlines from `gn-glyphs.js` (`python3 tools/gen-glyphs.py`), so no fonts load. The how-to pictures are small drawn stickers in each game's colors. There are no emoji glyphs anywhere; `node tools/menu-kit-test.js` checks that.
+
+- **Phone home** (`index.html`, `hub.js`, `gn-menu.css`): one big teaser card per game with players and minutes as icon chips. A tap opens `menu.html?g=<id>`.
+- **Phone game menu** (`menu.html`, `menu.js`): the teaser, then a big icon list: Play, How to play (three pictures), Sound (Quiet mode) and Back. Play opens the same page the home tile used to open. Touch, or arrows, Enter and Escape on a keyboard. Every move ticks, and Quiet mode silences it.
+- **TV picker** (`tv-picker.html`, `tv-picker.js`): the focused game's teaser plays behind the hero. OK on a game opens its menu: Play, Favorite, How to play (the pictures show while it is focused) and Back. The remote and the host phone's lobby remote use the same key path. `GnPicker.play(id)` still starts a game directly.
+
+To add a game to the menus, add a scene, a crop, steps and a META entry in `gn-teaser.js`, then run `node tools/menu-kit-test.js`.

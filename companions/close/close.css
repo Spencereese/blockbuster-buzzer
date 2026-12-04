@@ -1,0 +1,91 @@
+/* Close Enough, phone view. Lean HUD: the TV carries the info, the phone
+   is a keypad, a lock-in button and a small status chip. */
+.ce { padding-bottom: 24px; }
+.ce-avs { display: flex; flex-wrap: wrap; gap: 10px; }
+.ce-avs button { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; }
+.ce-avs button.is-on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent, #ff9f1c); }
+.ce-check { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 700; }
+.ce-check input { width: 22px; height: 22px; }
+
+.ce-hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 2px 0 10px; min-height: 30px; }
+.ce-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 13px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
+.ce-chip b { color: var(--accent, #ff9f1c); font-size: 15px; }
+.ce-chip.is-low { background: #7a1830; border-color: #ef476f; }
+.ce-chip.is-me i, .ce-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.ce-hl .ce-dot { width: 16px; height: 16px; margin-right: 10px; box-shadow: 0 0 0 2px #0e2233; vertical-align: middle; flex: none; }
+.ce-code { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: 0.14em; }
+
+.ce-big { margin: 10px 0 4px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim, #b9cfd4); }
+.ce-room { margin: 0 0 12px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 64px; letter-spacing: 0.12em; line-height: 1; color: var(--title, #ffe3b0); }
+.ce-people { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ce-people li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--surface, #14324a); font-weight: 700; }
+.ce-people li i { width: 10px; height: 10px; border-radius: 50%; }
+.ce-cfgline { margin: 0 0 12px; text-align: center; font-size: 14px; color: var(--ink-dim, #b9cfd4); }
+.ce-start { width: 100%; min-height: 64px; font-size: 24px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ce-row { display: flex; gap: 10px; margin-top: 10px; }
+.ce-row .btn { flex: 1; }
+.ce-wait { margin: 18px 0; text-align: center; font-size: 18px; font-weight: 700; }
+.ce-wait small { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-dim, #b9cfd4); font-weight: 600; }
+
+.ce-q { margin: 0 0 8px; text-align: center; font-size: 14px; line-height: 1.35; color: var(--ink-dim, #b9cfd4); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ce-q.is-tell { -webkit-line-clamp: 3; font-size: 18px; color: var(--ink, #f6f1e7); font-weight: 800; }
+.ce-display { display: flex; align-items: center; justify-content: center; min-height: 72px; margin: 0 0 6px; padding: 6px 12px; border-radius: 16px; background: #f6f1e7; color: #0e2233; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 44px; letter-spacing: 0.02em; position: relative; }
+.ce-display.is-empty { color: #8aa0aa; }
+.ce-display small { position: absolute; left: 12px; top: 6px; font-family: "Avenir Next", Arial, sans-serif; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #c2410c; }
+.ce-slots { display: flex; gap: 8px; margin: 0 0 6px; }
+.ce-slot { flex: 1; min-width: 0; min-height: 64px; border-radius: 14px; border: 3px solid transparent; background: #f6f1e7; color: #0e2233; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 26px; padding: 14px 6px 4px; position: relative; overflow: hidden; text-overflow: ellipsis; }
+.ce-slot small { position: absolute; left: 0; right: 0; top: 4px; font-family: "Avenir Next", Arial, sans-serif; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #c2410c; }
+.ce-slot.is-on { border-color: var(--accent, #ff9f1c); box-shadow: 0 0 0 2px rgba(255, 159, 28, 0.4); }
+.ce-slot.is-empty { color: #8aa0aa; }
+.ce-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
+.ce-key { min-height: 58px; border-radius: 14px; border: 0; background: var(--surface, #14324a); color: var(--ink, #f6f1e7); font-size: 28px; font-weight: 800; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ce-key:active { background: var(--accent, #ff9f1c); color: #0e2233; }
+.ce-key.is-fn { font-size: 18px; color: var(--ink-dim, #b9cfd4); }
+.ce-lock { width: 100%; min-height: 64px; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ce-locked { margin: 16px 0 8px; padding: 18px 12px; border-radius: 16px; text-align: center; background: rgba(46, 196, 182, 0.14); border: 2px solid #2ec4b6; }
+.ce-locked b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 40px; color: var(--title, #ffe3b0); }
+.ce-locked span { font-size: 13px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #2ec4b6; }
+.ce-hl { display: flex; flex-direction: column; gap: 12px; margin: 10px 0; }
+.ce-hl .btn { min-height: 92px; font-size: 30px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ce-dec { margin: 0 0 6px; text-align: center; font-size: 15px; font-weight: 700; }
+.ce-dec b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 44px; color: var(--title, #ffe3b0); }
+.ce-tip { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: #3a2a05; border: 2px solid #ffd166; color: #fff1c9; font-size: 15px; font-weight: 700; line-height: 1.3; animation: ce-pulse 1.4s ease-out 2; }
+.ce-tip i { font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd166; white-space: nowrap; }
+@keyframes ce-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.7); } 100% { box-shadow: 0 0 0 14px rgba(255, 209, 102, 0); } }
+.ce-card-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 6px; border-radius: 12px; border: 2px dashed rgba(239, 71, 111, 0.8); background: transparent; color: #ffb3c4; font-size: 15px; font-weight: 800; }
+.ce-res { margin: 18px 0 10px; padding: 20px 14px; border-radius: 18px; text-align: center; background: var(--surface, #14324a); }
+.ce-res .ce-pts { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 56px; line-height: 1; color: var(--title, #ffe3b0); }
+.ce-res.is-win { background: #ff9f1c; color: #0e2233; animation: ce-bounce 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.ce-res.is-win .ce-pts { color: #0e2233; }
+.ce-res p { margin: 8px 0 0; font-size: 16px; font-weight: 700; }
+@keyframes ce-bounce { from { transform: scale(0.7); } to { transform: none; } }
+.ce-intro { margin: 34px 0; text-align: center; }
+.ce-intro b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 40px; line-height: 1.05; text-transform: uppercase; color: var(--title, #ffe3b0); }
+.ce-intro span { display: block; margin-top: 8px; font-size: 15px; color: var(--ink-dim, #b9cfd4); }
+.ce-final { list-style: none; margin: 10px 0 14px; padding: 0; }
+.ce-final li { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface, #14324a); font-weight: 700; }
+.ce-final li.is-win { background: #ff9f1c; color: #0e2233; }
+.ce-final li.is-me { outline: 2px solid #2ec4b6; }
+.ce-win { margin: 10px 0 6px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 38px; text-transform: uppercase; color: var(--title, #ffe3b0); }
+
+.ce-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 60; background: rgba(4, 12, 18, 0.7); display: flex; align-items: flex-end; }
+.ce-sheet[hidden] { display: none; }
+.ce-sheet-in { width: 100%; max-height: 86vh; overflow: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--bg, #0e2233); border-top: 2px solid var(--accent, #ff9f1c); }
+.ce-sheet h2 { margin: 0 0 4px; font-size: 20px; }
+.ce-sheet p { margin: 0 0 12px; font-size: 14px; color: var(--ink-dim, #b9cfd4); }
+.ce-opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.ce-opts button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--surface, #14324a); color: var(--ink, #f6f1e7); font-weight: 800; font-size: 15px; }
+.ce-opts button.is-on { border-color: var(--accent, #ff9f1c); background: #3b2a12; color: #ffe3b0; }
+.ce-sheet .ce-label { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent, #ff9f1c); }
+
+.ce-lockmark { display: block; width: 22px; height: 22px; margin: 0 auto 8px; border-radius: 4px; border: 3px solid #2ec4b6; position: relative; }
+.ce-lockmark:before { content: ""; position: absolute; left: 4px; right: 4px; top: -10px; height: 10px; border: 3px solid #2ec4b6; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.ce-dots { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.ce-dots i { width: 12px; height: 12px; border-radius: 50%; opacity: 0.28; }
+.ce-dots i.is-on { opacity: 1; box-shadow: 0 0 0 2px rgba(46, 196, 182, 0.45); }
+.ce-next { width: 100%; min-height: 64px; margin-top: 12px; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ce-pulse { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
+.ce-pulse i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #ff9f1c); animation: ce-pulse 1.2s ease-in-out infinite; }
+.ce-pulse i:nth-child(2) { animation-delay: 0.2s; }
+.ce-pulse i:nth-child(3) { animation-delay: 0.4s; }
+.ce-dot-lg { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255,255,255,0.15); }

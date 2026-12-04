@@ -14,7 +14,9 @@
     take5: ["games", "rounds", "wins"],
     dice: ["rolls"],
     picker: ["picks"],
-    room: ["rounds"]
+    room: ["rounds"],
+    halls: ["runs", "wins"],
+    wheel: ["games", "wins", "solves"]
   };
 
   function empty() {
@@ -38,7 +40,9 @@
         take5: { games: 0, rounds: 0, wins: 0 },
         dice: { rolls: 0 },
         picker: { picks: 0 },
-        room: { rounds: 0 }
+        room: { rounds: 0 },
+        halls: { runs: 0, wins: 0 },
+        wheel: { games: 0, wins: 0, solves: 0 }
       }
     };
   }
@@ -170,7 +174,9 @@
         take5: { games: source.games.take5.games, rounds: source.games.take5.rounds, wins: source.games.take5.wins },
         dice: { rolls: source.games.dice.rolls },
         picker: { picks: source.games.picker.picks },
-        room: { rounds: source.games.room.rounds }
+        room: { rounds: source.games.room.rounds },
+        halls: { runs: source.games.halls.runs, wins: source.games.halls.wins },
+        wheel: { games: source.games.wheel.games, wins: source.games.wheel.wins, solves: source.games.wheel.solves }
       }
     };
     if (source.firstPlayed) payload.firstPlayed = source.firstPlayed;

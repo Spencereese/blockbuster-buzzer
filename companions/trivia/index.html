@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="../../hub.css">
 <link rel="stylesheet" href="../room/room.css">
 <link rel="stylesheet" href="trivia.css">
+<link rel="stylesheet" href="custom.css">
 <script src="../../pwa.js"></script>
 </head>
 <body class="companion" data-companion="trivia">
@@ -75,6 +76,7 @@
     <div class="t-hcode" id="h-code">
       <p class="kicker" id="code-label">Room code</p>
       <p class="room-code t-code" id="room-code" aria-labelledby="code-label"></p>
+      <button type="button" class="k-leave" id="host-leave" aria-label="Leave room"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9"/></svg></button>
     </div>
     <p class="room-hint" id="tv-hint"></p>
     <div id="qh-slot" hidden></div>
@@ -85,15 +87,30 @@
         <p class="winner-name" id="final-winner"></p>
         <button type="button" class="text-btn t-fix" id="final-fix" aria-pressed="false">Fix scores</button>
       </div>
+      <div class="k-end" id="end-actions" hidden>
+        <button type="button" class="k-end-btn is-again" id="end-again" aria-label="Play again"><span class="k-ico">↻</span><span>Again</span></button>
+        <button type="button" class="k-end-btn is-new" id="end-new" aria-label="New game"><span class="k-ico">✦</span><span>New</span></button>
+        <button type="button" class="k-end-btn is-menu" id="end-menu" aria-label="Menu"><span class="k-ico">⌂</span><span>Menu</span></button>
+      </div>
       <h2 class="section-label" id="lobby-label">Players</h2>
       <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
+      <div class="k-row" id="custom-row" role="radiogroup" aria-label="Custom"></div>
+      <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
+      <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
+        <button type="button" role="radio" data-mode="answer"><span class="k-ico">🧠</span><span>Quiz</span></button>
+        <button type="button" role="radio" data-mode="wheel"><span class="k-ico">🎡</span><span>Wheel</span></button>
+        <button type="button" role="radio" data-mode="pursuit"><span class="k-ico">🏁</span><span>Pursuit</span></button>
+        <button type="button" role="radio" data-mode="vote"><span class="k-ico">👉</span><span>Likely</span></button>
+        <button type="button" role="radio" data-mode="fib"><span class="k-ico">🤥</span><span>Fib</span></button>
+      </div>
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-cvote t-team" id="h-team" role="group" aria-label="Pick your team" hidden></div>
-      <button type="button" class="t-summary" id="settings-open" aria-haspopup="dialog" aria-controls="settings">
-        <span class="t-summary-text" id="settings-summary"></span>
-        <span class="t-summary-link">Settings</span>
-      </button>
-      <button type="button" class="btn btn-gold" id="start">Start game</button>
+      <div class="t-go">
+        <button type="button" class="t-gear" id="settings-open" aria-haspopup="dialog" aria-controls="settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>
+        </button>
+        <button type="button" class="btn btn-gold" id="start">Start game</button>
+      </div>
 
       <div class="t-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <div class="t-sheet-card">
@@ -101,15 +118,16 @@
             <h2 class="t-sheet-title" id="settings-title">Settings</h2>
             <button type="button" class="btn btn-gold t-sheet-done" id="settings-done">Done</button>
           </div>
-          <h2 class="section-label" id="mode-label">Game</h2>
-          <div class="kinds t-modes" id="mode" role="radiogroup" aria-labelledby="mode-label">
-            <button type="button" role="radio" data-mode="buzz">Buzzer race</button>
-            <button type="button" role="radio" data-mode="answer">Answer on phone</button>
-            <button type="button" role="radio" data-mode="vote">Most likely to</button>
-            <button type="button" role="radio" data-mode="fib">Fib Hunt</button>
-            <button type="button" role="radio" data-mode="pursuit">Pursuit</button>
+          <div class="t-opts" id="diff-opt">
+            <div class="t-opt">
+              <span class="t-opt-label" id="diff-label">Difficulty</span>
+              <div class="kinds" id="diff" role="radiogroup" aria-labelledby="diff-label">
+                <button type="button" role="radio" data-diff="easy">Easy</button>
+                <button type="button" role="radio" data-diff="mixed">Mixed</button>
+                <button type="button" role="radio" data-diff="hard">Hard</button>
+              </div>
+            </div>
           </div>
-          <p class="fine t-left t-mode-note" id="mode-note"></p>
           <div class="t-opts" id="plen-opt" hidden>
             <div class="t-opt">
               <span class="t-opt-label" id="plen-label">Board</span>
@@ -128,53 +146,40 @@
               </div>
             </div>
             <div class="t-opt">
-              <span class="t-opt-label" id="pcset-label">Categories</span>
+              <span class="t-opt-label" id="pcset-label">Names</span>
               <div class="kinds" id="pcset" role="radiogroup" aria-labelledby="pcset-label">
                 <button type="button" role="radio" data-pcset="">Game Night</button>
                 <button type="button" role="radio" data-pcset="six">Classic Six</button>
               </div>
             </div>
           </div>
-          <div id="buzz-opts">
-            <h2 class="section-label" id="pack-label">Questions</h2>
-            <div class="t-packs" id="packs" role="radiogroup" aria-labelledby="pack-label"></div>
-            <div class="t-opts">
-              <div class="t-opt">
-                <span class="t-opt-label" id="count-label">How many</span>
-                <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
-                  <button type="button" role="radio" data-count="10">10</button>
-                  <button type="button" role="radio" data-count="20">20</button>
-                  <button type="button" role="radio" data-count="0">All</button>
-                </div>
-              </div>
-              <div class="t-opt" id="pts-opt">
-                <span class="t-opt-label" id="pts-label">Points</span>
-                <div class="kinds" id="pts" role="radiogroup" aria-labelledby="pts-label">
-                  <button type="button" role="radio" data-pts="1">1</button>
-                  <button type="button" role="radio" data-pts="2">2</button>
-                  <button type="button" role="radio" data-pts="3">3</button>
-                </div>
+          <div class="t-opts" id="count-opt">
+            <div class="t-opt">
+              <span class="t-opt-label" id="count-label">How many</span>
+              <div class="kinds" id="count" role="radiogroup" aria-labelledby="count-label">
+                <button type="button" role="radio" data-count="10">10</button>
+                <button type="button" role="radio" data-count="20">20</button>
+                <button type="button" role="radio" data-count="0">All</button>
               </div>
             </div>
           </div>
-          <h2 class="section-label">Extras</h2>
-          <label class="t-check" for="wager-opt" id="wager-row">
-            <input id="wager-opt" type="checkbox">
-            <span>Final wager <small>Bet on the last question</small></span>
-          </label>
-          <label class="t-check" for="wedgewin-opt" id="wedgewin-row" hidden>
-            <input id="wedgewin-opt" type="checkbox">
-            <span>Win with every wedge <small>Ends when someone has them all</small></span>
-          </label>
-          <label class="t-check" for="classic-opt" id="classic-row">
-            <input id="classic-opt" type="checkbox">
-            <span>Classic (board game) <small>Take turns on the Category wheel</small></span>
+          <div class="t-opts" id="finale-opt">
+            <div class="t-opt">
+              <span class="t-opt-label" id="finale-label">Finale</span>
+              <div class="kinds" id="finale" role="radiogroup" aria-labelledby="finale-label">
+                <button type="button" role="radio" data-finale="ghost">Ghost</button>
+                <button type="button" role="radio" data-finale="double">Double</button>
+                <button type="button" role="radio" data-finale="wager">Wager</button>
+              </div>
+            </div>
+          </div>
+          <label class="t-check" for="twists-opt" id="twists-row">
+            <input id="twists-opt" type="checkbox">
+            <span>Twists</span>
           </label>
           <div class="t-sheet-links">
-            <button type="button" class="btn btn-ghost" id="edit-custom">My questions</button>
             <button type="button" class="btn btn-ghost" id="edit-prompts" hidden>My prompts</button>
           </div>
-          <button type="button" class="text-btn t-end" id="host-leave">Leave room</button>
         </div>
       </div>
     </div>
@@ -182,6 +187,7 @@
     <div id="prompts" hidden>
       <h2 class="section-label">My prompts</h2>
       <p class="fine t-left">Saved on this phone and mixed into Most likely to.</p>
+      <button type="button" class="btn btn-ghost" id="prompts-done">Done</button>
       <form id="prompt-form" class="t-custom-form">
         <label class="field" for="prompt-text">
           <span>Who is most likely to …</span>
@@ -192,38 +198,60 @@
         </div>
       </form>
       <ul class="score-list t-custom-list" id="prompt-list"></ul>
-      <button type="button" class="btn btn-ghost" id="prompts-done">Done</button>
     </div>
 
     <div id="custom" hidden>
-      <h2 class="section-label">My questions</h2>
-      <p class="fine t-left">Saved on this phone. The answer stays here until you reveal it.</p>
-      <form id="custom-form" class="t-custom-form">
-        <label class="field" for="custom-q">
-          <span id="custom-mode">New question</span>
-          <textarea id="custom-q" maxlength="300" rows="3" placeholder="Question"></textarea>
-        </label>
-        <label class="field" for="custom-a">
-          <span>Answer</span>
-          <input id="custom-a" type="text" maxlength="200" autocomplete="off" placeholder="Answer">
-        </label>
-        <label class="field" for="custom-cat">
-          <span>Category</span>
-          <select id="custom-cat" class="t-select"></select>
-        </label>
-        <div class="row-actions">
-          <button type="submit" class="btn btn-gold" id="custom-save">Add</button>
-          <button type="button" class="btn btn-ghost" id="custom-cancel" hidden>Cancel</button>
+      <div id="sets-home">
+        <div class="k-top">
+          <button type="button" class="k-icon" id="custom-done" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
         </div>
-      </form>
-      <ul class="score-list t-custom-list" id="custom-list"></ul>
-      <button type="button" class="btn btn-ghost" id="custom-done">Done</button>
+        <div class="k-grid" id="sets-list"></div>
+      </div>
+      <div id="tpl-view" hidden>
+        <div class="k-top">
+          <button type="button" class="k-icon" id="tpl-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+        </div>
+        <div class="k-grid k-tpl" id="tpl-list"></div>
+      </div>
+      <div id="set-view" hidden>
+        <div class="k-top">
+          <button type="button" class="k-icon" id="set-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+          <span class="k-cloud" id="set-cloud" role="img" aria-label="Saved"></span>
+          <span class="k-grow"></span>
+          <button type="button" class="k-icon is-play" id="set-play" aria-label="Play this set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg></button>
+        </div>
+        <form id="set-meta" class="t-set-meta" autocomplete="off">
+          <label class="field t-set-emoji" for="set-emoji">
+            <span class="sr-only">Emoji</span>
+            <input id="set-emoji" type="text" maxlength="8" placeholder="🙂" aria-label="Emoji">
+          </label>
+          <label class="field t-set-name" for="set-name">
+            <span class="sr-only">Name</span>
+            <input id="set-name" type="text" maxlength="24" placeholder="Name" aria-label="Set name">
+          </label>
+          <span id="set-saved" class="t-set-saved" aria-live="polite" hidden></span>
+        </form>
+        <div class="k-colors" id="set-colors" role="radiogroup" aria-label="Colour"></div>
+        <div class="kinds t-set-vis k-vis" id="set-vis" role="radiogroup" aria-label="Who can see it">
+          <button type="button" role="radio" data-vis="private" aria-label="Private">🔒</button>
+          <button type="button" role="radio" data-vis="shared" aria-label="Shared">👥</button>
+        </div>
+        <a class="t-set-nudge k-nudge" id="set-nudge" href="../../profile.html" aria-label="Sign in to share" hidden>🔑</a>
+        <button type="button" class="btn btn-ghost t-fill" id="set-mc" hidden aria-label="Fill in answers">
+          <span class="t-fill-label">Fill in answers</span>
+          <span class="t-fill-mark" aria-hidden="true"></span>
+        </button>
+        <div class="k-rows" id="qrows"></div>
+        <button type="button" class="k-add" id="q-add" aria-label="Add a question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="k-del" id="set-del" aria-label="Delete set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+      </div>
     </div>
 
     <div id="play" hidden>
       <p class="phase" id="q-meta"></p>
       <div class="t-pu" id="h-pu" hidden></div>
       <p class="t-question" id="h-question"></p>
+      <p class="player-fair" id="h-clock" hidden></p>
       <div class="t-cats" id="h-cats" hidden></div>
       <p class="t-answer" id="h-answer"></p>
       <div class="t-pad" id="h-pad" hidden>
@@ -240,6 +268,7 @@
           </div>
           <button type="submit" class="btn btn-gold">Lock bet</button>
         </form>
+        <div class="t-screw" id="h-screw" hidden></div>
         <p class="t-lock-note" id="h-lock-note" aria-live="polite"></p>
       </div>
       <div class="t-pad t-party" id="h-party" hidden>
@@ -248,6 +277,7 @@
           <input id="h-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
           <button type="submit" class="btn btn-gold">Send fake</button>
         </form>
+        <span class="t-state" id="h-party-state" hidden aria-hidden="true"><span class="t-state-mark"></span></span>
         <p class="t-lock-note" id="h-party-note" aria-live="polite"></p>
       </div>
       <button type="button" class="room-buzz t-hbuzz" id="h-buzz" hidden>Buzz</button>
@@ -300,9 +330,13 @@
 
   <section id="player" hidden>
     <p class="phase" id="p-meta"></p>
+    <div class="t-wait" id="p-wait" hidden>
+      <span class="t-wait-av" id="p-wait-av" aria-hidden="true"></span>
+      <span class="t-wait-dots" role="img" aria-label="Waiting for the host"><i></i><i></i><i></i></span>
+    </div>
     <p class="t-question t-small" id="p-question" hidden></p>
     <p class="player-fair" id="p-clock" hidden></p>
-    <p class="player-place" id="place" aria-live="polite">Ready</p>
+    <p class="player-place" id="place" aria-live="polite"></p>
     <p class="player-gap" id="gap"></p>
     <div class="t-gone" id="host-gone" hidden>
       <p class="t-gone-text" id="host-gone-name">The host's phone went quiet.</p>
@@ -327,6 +361,7 @@
         </div>
         <button type="submit" class="btn btn-gold">Lock bet</button>
       </form>
+      <div class="t-screw" id="p-screw" hidden></div>
       <p class="t-lock-note" id="p-lock-note" aria-live="polite"></p>
     </div>
     <div class="t-pad t-party" id="p-party" hidden>
@@ -335,6 +370,7 @@
         <input id="p-fib-input" type="text" maxlength="40" autocomplete="off" placeholder="Write a fake that sounds true" aria-label="Your fake answer">
         <button type="submit" class="btn btn-gold">Send fake</button>
       </form>
+      <span class="t-state" id="p-party-state" hidden aria-hidden="true"><span class="t-state-mark"></span></span>
       <p class="t-lock-note" id="p-party-note" aria-live="polite"></p>
     </div>
     <button type="button" class="room-buzz" id="buzz">Buzz</button>
@@ -350,12 +386,17 @@
 </noscript>
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>
+<script src="../../gn-host.js"></script>
+<script src="../../gn-life.js"></script>
 <script src="../../stats.js"></script>
+<script src="../../gn-achieve.js"></script>
 <script src="categories.js"></script>
 <script src="packs.js"></script>
+<script src="packs-plus.js"></script>
 <script src="packs-six.js"></script>
 <script src="party-packs.js"></script>
 <script src="pursuit-board.js"></script>
+<script src="tips.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

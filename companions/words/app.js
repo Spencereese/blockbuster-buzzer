@@ -3,7 +3,8 @@
    secret/{code}/words/key, readable only by the two clue-givers and the host.
    Guessing: anyone on the team taps words to suggest; one captain per team
    confirms each guess, so there is no vote to settle and no double taps. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { joinHost, takeHost } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -63,6 +64,11 @@ function myTeam() { return teamOf(uid); }
 function giverOf(team) { return (wd().givers || {})[team] || ""; }
 function capOf(team) { return (wd().caps || {})[team] || ""; }
 function isGiver() { return giverOf("gold") === uid || giverOf("blue") === uid; }
+/* A player's icon (validated: other players write it) for lobby lists. */
+function icoOf(pid) {
+  const r = room && room.players && room.players[pid];
+  return r && validIcon(r.icon) ? r.icon + " " : "";
+}
 function playerName(pid) {
   const row = room && room.players && room.players[pid];
   return row && row.name ? row.name : "Someone";
@@ -95,6 +101,8 @@ function showCodeInUrl(next) {
   } catch (e) {}
 }
 function goTo(game) {
+  const hop = window.HUB && window.HUB.hop && window.HUB.hop(game, location.href, code, myName, EMULATOR);
+  if (hop) { location.replace(hop); return; }
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
   if (myName) url.searchParams.set("name", myName);
@@ -139,14 +147,7 @@ async function joinRoom(value, name, wantHost) {
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
   code = value;
   myName = name;
-  if (data.game === "trivia" || data.game === "blockbuster" || data.game === "take5tv") { goTo(data.game); return true; }
-  if (data.game !== "words") {
-    const url = new URL("../room/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
-    location.replace(url.href);
-    return true;
-  }
+  if (data.game && data.game !== "words") { goTo(data.game); return true; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
@@ -154,20 +155,16 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref
+    av: avPref,
+    ...iconField()
   };
   if (previous && (previous.team === "gold" || previous.team === "blue")) row.team = previous.team;
   await set(mineRef, row);
-  let hostId = data.hostId || "";
+  /* First phone in hosts; a join never replaces a host who is still here
+     (compare-and-set), and this phone shows what the database says. */
   let note = "";
-  if (!hostId || (wantHost && hostId !== uid)) {
-    try {
-      await set(ref(db, "rooms/" + value + "/hostId"), uid);
-      hostId = uid;
-    } catch (e) {
-      if (wantHost) note = "Someone is already hosting, and the game has started. You're in as a player.";
-    }
-  }
+  const hostId = await joinHost(value, uid, data);
+  if (wantHost && hostId !== uid && data.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
   showCodeInUrl(value);
@@ -180,15 +177,27 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = wd().stage || "lobby";
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "words", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
+    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "words",
+    write: (patch) => update(ref(db, path()), patch)
+  });
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
-    if (room.game === "trivia" || room.game === "blockbuster" || room.game === "take5tv") { goTo(room.game); return; }
+    if (room.game && room.game !== "words") { goTo(room.game); return; }
     watchKey();
     if (isHost()) pumpEngine();
     render();
+    lifeSync();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -223,6 +232,7 @@ function armExpire(endsAt) {
   expireTimer = window.setTimeout(() => {
     expireTimer = 0;
     const w = wd();
+    if (window.GnLife && window.GnLife.frozen()) { expireFor = 0; return; }
     if (isHost() && (w.stage === "clue" || w.stage === "guess") && w.tend === endsAt) {
       update(ref(db, path() + "/words"), endTurnPatch(w, "time")).catch((e) => console.warn(e));
     }
@@ -471,7 +481,7 @@ async function backToLobby() {
 
 function teamLine(team) {
   const g = giverOf(team);
-  const names = teamPlayers(team).map((pid) => esc(playerName(pid)) + (pid === g ? " <small>(clues)</small>" : "")).join(", ");
+  const names = teamPlayers(team).map((pid) => icoOf(pid) + esc(playerName(pid)) + (pid === g ? " <small>(clues)</small>" : "")).join(", ");
   return names || "Waiting";
 }
 
@@ -653,11 +663,41 @@ async function quickHost() {
   return false;
 }
 
+/* Achievements: captain runs, and the final result. */
+let wordsRun = 0;
+let wordsSig = "";
+let wordsTurn = "";
+function noteAch() {
+  const A = window.GNAchieve;
+  const w = wd();
+  if (!A || !uid || !myTeam()) return;
+  const key = code + ":" + (w.start || 0) + ":" + (w.round || 1);
+  const last = w.last;
+  const sig = last ? w.g + ":" + last.i : "";
+  if (!sig) wordsSig = "";
+  if (sig && sig !== wordsSig) {
+    wordsSig = sig;
+    if (capOf(last.team) === uid) {
+      wordsRun = last.c === last.team ? wordsRun + 1 : 0;
+      if (wordsRun >= 3) A.event("words", "run", { key: key + ":" + w.g, n: wordsRun });
+    }
+  }
+  if (w.turn !== wordsTurn) { wordsTurn = w.turn; wordsRun = 0; clueDraft = { w: "", n: 0 }; }
+  if (w.stage === "over") {
+    const mine = myTeam();
+    A.event("words", "done", {
+      key: key, host: isHost(), won: w.winner === mine,
+      giver: giverOf(mine) === uid, trap: w.why === "assassin" && w.winner !== mine
+    });
+  }
+}
+
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
   const w = wd();
   const stage = w.stage || "lobby";
+  noteAch();
   const lobby = stage === "lobby";
   els.play.classList.toggle("is-ingame", !lobby);
   paintQuick(stage);

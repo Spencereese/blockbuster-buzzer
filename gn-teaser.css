@@ -1,0 +1,85 @@
+/* Animated game teasers (gn-teaser.js). A .gt fills its parent; the 16:9 scene
+   inside is positioned and cropped by inline percentages. Every loop moves only
+   transform and opacity, so it stays cheap on a TV. */
+.gt { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+.gt-s { position: absolute; }
+.gt-l { position: absolute; }
+.gt-l svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gt *, .gt-l { animation-duration: 3.2s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.gt.is-still *, .gt.is-still .gt-l { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .gt *, .gt-l { animation: none !important; } }
+
+/* drifting little things */
+.gt-float { animation-name: gt-float; animation-duration: 4.4s; }
+.gt-f2 { animation-delay: -1.4s; animation-duration: 5.2s; }
+.gt-f3 { animation-delay: -2.6s; animation-duration: 3.8s; }
+@keyframes gt-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-9%) rotate(6deg); } }
+.gt-twinkle { animation-name: gt-twinkle; animation-duration: 2.4s; opacity: 0; }
+@keyframes gt-twinkle { 0%, 100% { transform: scale(.2) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
+.gt-pulse { animation-name: gt-pulse; animation-duration: 3s; }
+@keyframes gt-pulse { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+.gt-bob { animation-name: gt-bob; animation-duration: 2.8s; }
+@keyframes gt-bob { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.06) rotate(2deg); } }
+
+/* trivia: the buzzer gets slapped, the ring flies out */
+.gt-press { animation-name: gt-press; animation-duration: 2s; }
+@keyframes gt-press { 0%, 52%, 100% { transform: translateY(0) scale(1); } 60% { transform: translateY(9%) scale(1.04, .9); } 76% { transform: translateY(0) scale(1); } }
+.gt-ripple { animation-name: gt-ripple; animation-duration: 2s; animation-timing-function: ease-out; opacity: 0; }
+@keyframes gt-ripple { 0%, 56% { transform: scale(.7); opacity: 0; } 62% { opacity: .9; } 100% { transform: scale(2); opacity: 0; } }
+
+/* wheel: a flick that coasts, bulbs chase, the pointer taps */
+.gt-wheelspin { animation-name: gt-wheelspin; animation-duration: 6s; animation-timing-function: cubic-bezier(.1,.6,.25,1); }
+@keyframes gt-wheelspin { 0% { transform: rotate(0); } 100% { transform: rotate(1000deg); } }
+.gt-bulbs { animation-name: gt-bulbs; animation-duration: .8s; animation-timing-function: steps(1, end); }
+.gt-bulbs2 { animation-name: gt-bulbs2; }
+@keyframes gt-bulbs { 0% { opacity: 1; } 50% { opacity: .25; } 100% { opacity: 1; } }
+@keyframes gt-bulbs2 { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .25; } }
+.gt-tick { animation-name: gt-tick; animation-duration: .5s; animation-timing-function: ease-out; }
+@keyframes gt-tick { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-16deg); } }
+.gt-rise { animation-name: gt-rise; animation-duration: 3s; animation-timing-function: ease-out; opacity: 0; }
+@keyframes gt-rise { 0% { transform: translateY(40%) scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-150%) scale(1); opacity: 0; } }
+
+/* close: pins drop onto the ruler, the guess pops up */
+.gt-drop { animation-name: gt-drop; animation-duration: 4s; animation-timing-function: cubic-bezier(.3,1.5,.5,1); opacity: 0; }
+@keyframes gt-drop { 0% { transform: translateY(-120%); opacity: 0; } 8% { opacity: 1; } 20%, 84% { transform: translateY(0); opacity: 1; } 96%, 100% { transform: translateY(0); opacity: 0; } }
+.gt-pop { animation-name: gt-pop; animation-duration: 4s; opacity: 0; }
+@keyframes gt-pop { 0%, 32% { transform: translateY(30%) scale(.5); opacity: 0; } 42%, 84% { transform: translateY(0) scale(1); opacity: 1; } 96%, 100% { transform: translateY(0) scale(1); opacity: 0; } }
+
+/* blockbuster: searchlights sweep, the film rolls, the clapper snaps */
+.gt-beam { animation-name: gt-beam; animation-duration: 5s; transform-origin: 62% 100%; }
+.gt-beam2 { animation-delay: -2.5s; transform-origin: 75% 100%; }
+@keyframes gt-beam { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.gt-reel { position: absolute; left: 0; top: 0; animation-name: gt-reel; animation-duration: 3s; animation-timing-function: linear; }
+.gt-reel svg { width: 100%; height: 100%; }
+@keyframes gt-reel { 0% { transform: translateX(0); } 100% { transform: translateX(-27%); } }
+.gt-clap { animation-name: gt-clap; animation-duration: 3s; }
+@keyframes gt-clap { 0%, 50% { transform: rotate(0); } 62% { transform: rotate(-24deg); } 70% { transform: rotate(0); } 100% { transform: rotate(0); } }
+
+/* take 5: cards are dealt in */
+.gt-deal { animation-name: gt-deal; animation-duration: 4.4s; animation-timing-function: cubic-bezier(.2,.9,.3,1); opacity: 0; }
+@keyframes gt-deal { 0% { transform: translate(40%, -40%) scale(.5) rotate(40deg); opacity: 0; } 14% { opacity: 1; } 28%, 84% { transform: none; opacity: 1; } 96%, 100% { transform: translateY(8%) scale(.96); opacity: 0; } }
+
+/* words: tiles flip to their team color */
+.gt-grid .gt-l { overflow: visible; }
+.gt-tf, .gt-tb { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation-duration: 5.6s; }
+.gt-tf svg, .gt-tb svg { width: 100%; height: 100%; display: block; }
+.gt-tf { animation-name: gt-tf; }
+.gt-tb { animation-name: gt-tb; transform: scaleX(0); }
+@keyframes gt-tf { 0%, 14% { transform: scaleX(1); } 22%, 80% { transform: scaleX(0); } 88%, 100% { transform: scaleX(1); } }
+@keyframes gt-tb { 0%, 18% { transform: scaleX(0); } 26%, 76% { transform: scaleX(1); } 84%, 100% { transform: scaleX(0); } }
+
+/* halls: eyes blink and look around, fireflies drift, leaves sway */
+.gt-eyes { animation-name: gt-eyes; animation-duration: 4.6s; }
+@keyframes gt-eyes { 0%, 6%, 100% { transform: scaleY(1); } 3% { transform: scaleY(.1); } 40% { transform: translateX(-5%) scaleY(1); } 70% { transform: translateX(5%) scaleY(1); } }
+.gt-fly { animation-name: gt-fly; animation-duration: 4.2s; opacity: 0; }
+@keyframes gt-fly { 0%, 100% { transform: translate(0, 0) scale(.6); opacity: 0; } 25% { opacity: 1; } 50% { transform: translate(40%, -60%) scale(1); opacity: .9; } 75% { opacity: 1; } }
+.gt-sway { animation-name: gt-sway; animation-duration: 6s; }
+@keyframes gt-sway { 0%, 100% { transform: rotate(-.6deg) translateX(-.4%); } 50% { transform: rotate(.6deg) translateX(.4%); } }
+
+/* dungeons: torchlight, a rolling die */
+.gt-glow { animation-name: gt-glow; animation-duration: 2.2s; }
+@keyframes gt-glow { 0%, 100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+.gt-flame { animation-name: gt-flame; animation-duration: .7s; transform-origin: 50% 100%; }
+@keyframes gt-flame { 0%, 100% { transform: scale(1, 1) rotate(-3deg); } 50% { transform: scale(.92, 1.12) rotate(3deg); } }
+.gt-roll { animation-name: gt-roll; animation-duration: 3.4s; }
+@keyframes gt-roll { 0%, 100% { transform: translateY(0) rotate(0); } 18% { transform: translateY(-18%) rotate(120deg); } 34% { transform: translateY(0) rotate(240deg); } 42% { transform: translateY(-5%) rotate(330deg); } 52%, 90% { transform: translateY(0) rotate(360deg); } }

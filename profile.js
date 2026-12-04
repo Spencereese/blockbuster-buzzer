@@ -3,6 +3,7 @@
 (function () {
   var preview = window.__GN_AUTH_PREVIEW || null;
   var appleOn = true;
+  var emailOn = false;
   var live = {
     anonymous: true,
     displayName: "",
@@ -17,9 +18,16 @@
   var avatar = document.getElementById("avatar");
   var accountState = document.getElementById("account-state");
   var signOutBtn = document.getElementById("sign-out");
+  var welcomeLink = document.getElementById("open-welcome");
+  var iconDialog = document.getElementById("icon-dialog");
   var signinCard = document.getElementById("signin-card");
   var signinError = document.getElementById("signin-error");
   var signApple = document.getElementById("sign-apple");
+  var methods = document.getElementById("methods");
+  var methodsError = document.getElementById("methods-error");
+  var methodEmail = document.getElementById("method-email");
+  var emailBox = document.getElementById("email-box");
+  var signEmail = document.getElementById("sign-email");
   var reopen = document.getElementById("signin-reopen");
   var grid = document.getElementById("stats-grid");
   var games = document.getElementById("stats-games");
@@ -59,6 +67,7 @@
   function providerLabel(id) {
     if (id === "google.com") return "Google";
     if (id === "apple.com") return "Apple";
+    if (id === "password") return "Email";
     return "";
   }
 
@@ -75,8 +84,21 @@
     if (stats) renderStats();
   }
 
+  function storedIcon() {
+    try {
+      var v = String(localStorage.getItem("gn-icon") || "");
+      return v && v.length <= 4 ? v : "";
+    } catch (e) { return ""; }
+  }
+
   function paintAvatar(name, photo) {
     avatar.textContent = "";
+    var icon = storedIcon();
+    avatar.classList.toggle("is-icon", !!icon);
+    if (icon) {
+      avatar.textContent = icon;
+      return;
+    }
     if (photo) {
       var img = document.createElement("img");
       img.alt = "";
@@ -101,6 +123,53 @@
     var label = providerLabel(live.provider);
     accountState.textContent = signed && label ? "Signed in with " + label : "Guest";
     signOutBtn.hidden = !signed;
+    if (welcomeLink) welcomeLink.hidden = !!signed;
+    renderMethods(!!signed);
+  }
+
+  /* Sign-in methods on the signed-in account: what's linked, and Add for the rest. */
+  function renderMethods(signed) {
+    methods.hidden = !signed;
+    if (!signed) {
+      methodEmail.hidden = true;
+      methodEmail.innerHTML = "";
+      return;
+    }
+    var have = live.providers || [];
+    Array.prototype.forEach.call(methods.querySelectorAll(".method"), function (row) {
+      var id = row.getAttribute("data-method");
+      var on = have.indexOf(id) !== -1;
+      if (id === "apple.com") row.hidden = !appleOn;
+      if (id === "password") row.hidden = !emailOn && !on;
+      row.querySelector("b").textContent = on ? (id === "password" && live.email ? live.email : "\u2713") : "";
+      row.querySelector("button").hidden = on;
+    });
+  }
+
+  function addMethod(which) {
+    methodsError.textContent = "";
+    if (which === "email") {
+      methodEmail.hidden = false;
+      import("./gn-email.js").then(function (mod) {
+        mod.mountEmailForm(methodEmail, {
+          add: true,
+          onDone: function () {
+            methodEmail.hidden = true;
+            methodEmail.innerHTML = "";
+          }
+        }).focus();
+      }).catch(function () {});
+      return;
+    }
+    var buttons = methods.querySelectorAll("button");
+    for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = true;
+    import("./auth.js").then(function (mod) {
+      return mod.addProvider(which).catch(function (error) {
+        methodsError.textContent = mod.signInMessage(error);
+      });
+    }).catch(function () {}).then(function () {
+      for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = false;
+    });
   }
 
   function favorite(view) {
@@ -111,7 +180,9 @@
       ["take5", Math.max(games.take5 && games.take5.games || 0, games.take5 && games.take5.rounds || 0)],
       ["dice", games.dice && games.dice.rolls || 0],
       ["picker", games.picker && games.picker.picks || 0],
-      ["room", games.room && games.room.rounds || 0]
+      ["room", games.room && games.room.rounds || 0],
+      ["halls", games.halls && games.halls.runs || 0],
+      ["wheel", games.wheel && games.wheel.games || 0]
     ];
     var best = 0;
     var id = "";
@@ -174,6 +245,7 @@
     var showCard = guest && !dismissed();
     signinCard.hidden = !showCard;
     if (signApple) signApple.hidden = !appleOn;
+    signEmail.hidden = !emailOn;
     reopen.hidden = !guest || showCard;
     if (!view) return;
     var played = (view.nights && view.nights.length) || view.hosted || view.buzzFirst || view.dice || view.picked;
@@ -216,6 +288,8 @@
     if (g.dice.rolls) lines.push(["Dice", g.dice.rolls + " rolls"]);
     if (g.picker.picks) lines.push(["Picker", g.picker.picks + " picks"]);
     if (g.room.rounds) lines.push(["Buzzer rooms", g.room.rounds + " rounds"]);
+    if (g.halls && g.halls.runs) lines.push(["Wild Halls", g.halls.runs + (g.halls.runs === 1 ? " run" : " runs") + " \u00b7 " + g.halls.wins + " wins"]);
+    if (g.wheel && g.wheel.games) lines.push(["Wheel of Misfortune", g.wheel.games + (g.wheel.games === 1 ? " game" : " games") + " \u00b7 " + g.wheel.wins + " wins \u00b7 " + g.wheel.solves + " solves"]);
     games.innerHTML = "";
     gamesLabel.hidden = !lines.length;
     lines.forEach(function (row) {
@@ -251,6 +325,13 @@
   /* Apple's return lands on #id_token=... or #error=...; treat it as Stats. */
   function startView() {
     var hash = location.hash || "";
+    try {
+      var back = localStorage.getItem("gn-return-view");
+      if (back) {
+        localStorage.removeItem("gn-return-view");
+        if (/[#&](id_token|error)=/.test(hash)) return back;
+      }
+    } catch (e) {}
     return hash === "#stats" || /[#&](id_token|error)=/.test(hash) ? "stats" : "profile";
   }
 
@@ -258,10 +339,12 @@
     var code = error && error.code || "";
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
     if (!signinError) return;
-    var text = "Couldn't sign in. Try again.";
-    if (!navigator.onLine) text = "You're offline.";
-    else if (code === "auth/redirect-lost") text = "Sign-in didn't come back to the app. Try again.";
-    if (code) text += " (" + code.replace(/^auth\//, "") + ")";
+    var text = window.HubAuth && window.HubAuth.signInMessage ? window.HubAuth.signInMessage(error) : "Couldn't sign in. Try again.";
+    if (!text) return;
+    if (!profileView.hidden && !methods.hidden) {
+      methodsError.textContent = text;
+      return;
+    }
     signinError.textContent = text;
     if (signinCard.hidden) {
       try { sessionStorage.removeItem("gn-signin-hide"); } catch (e) {}
@@ -296,6 +379,19 @@
     history.pushState(null, "", location.pathname + location.search);
     show("profile");
   });
+  /* Tap the picture to pick an icon. */
+  avatar.addEventListener("click", function () {
+    import("./gn-icons.js").then(function (icons) {
+      var picker = icons.mountPicker(document.getElementById("icon-grid"), icons.getIcon(), function (icon) {
+        icons.saveIcon(icon);
+        renderProfile();
+        import("./auth.js").then(function (mod) { mod.setMyIcon(icon); }).catch(function () {});
+      });
+      picker.set(icons.getIcon());
+      if (iconDialog.showModal) iconDialog.showModal();
+      else iconDialog.setAttribute("open", "");
+    }).catch(function () {});
+  });
   nameInput.addEventListener("change", saveName);
   nameInput.addEventListener("blur", saveName);
   signOutBtn.addEventListener("click", function () {
@@ -307,6 +403,15 @@
     });
   });
   document.getElementById("sign-google").addEventListener("click", function () { signIn("google"); });
+  document.getElementById("sign-email").addEventListener("click", function () {
+    emailBox.hidden = false;
+    import("./gn-email.js").then(function (mod) {
+      mod.mountEmailForm(emailBox, { onDone: function () { emailBox.hidden = true; emailBox.innerHTML = ""; renderStats(); } }).focus();
+    }).catch(function () {});
+  });
+  Array.prototype.forEach.call(methods.querySelectorAll("[data-add]"), function (btn) {
+    btn.addEventListener("click", function () { addMethod(btn.getAttribute("data-add")); });
+  });
   signApple.addEventListener("click", function () { signIn("apple"); });
   document.getElementById("not-now").addEventListener("click", function () {
     try { sessionStorage.setItem("gn-signin-hide", "1"); } catch (e) {}
@@ -332,6 +437,7 @@
       provider: preview.provider || ""
     };
     appleOn = !!preview.apple;
+    emailOn = !!preview.email;
     show(startView());
     render();
     return;
@@ -342,6 +448,8 @@
   render();
   import("./auth.js").then(function (mod) {
     appleOn = !!mod.APPLE_SIGNIN_ENABLED;
+    emailOn = !!mod.EMAIL_SIGNIN_ENABLED;
+    render();
     if (mod.takeLastError) {
       var early = mod.takeLastError();
       if (early) showError(early);

@@ -29,7 +29,7 @@
    and the 12-hour expiry check). The host phone deletes rooms older
    than 12 hours when it creates a new one.
 */
-import { db, auth, ensureUser, displayName } from "../../auth.js";
+import { db, auth, ensureUser, displayName, iconField, validIcon } from "../../auth.js";
 import {
   ref,
   get,
@@ -182,6 +182,16 @@ function setText(el, text) {
 function setError(message) {
   setText(errorEl, message || "");
 }
+/* A missing field shakes and glows red in place; nothing else moves. */
+function badField(input) {
+  if (!input) return;
+  input.classList.remove("is-bad");
+  void input.offsetWidth;
+  input.classList.add("is-bad");
+  try { input.focus(); } catch (e) {}
+  const clear = () => { input.classList.remove("is-bad"); input.removeEventListener("input", clear); };
+  input.addEventListener("input", clear);
+}
 
 function randomCode() {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -259,6 +269,7 @@ function playerRows(players) {
     rows.push({
       pid: pid,
       name: showName(row.name),
+      emo: validIcon(row.icon) ? row.icon + " " : "",
       score: typeof row.score === "number" ? row.score : 0,
       joined: typeof row.joined === "number" ? row.joined : 0
     });
@@ -474,6 +485,17 @@ function showGate() {
   prefillJoinName();
 }
 
+/* Room lifecycle (gn-life.js): Pause / Quit and the Home button. */
+function lifeSync() {
+  if (!window.GnLife || !room || !activeCode || !role) return;
+  window.GnLife.sync(room, {
+    side: "phone", code: activeCode, uid, game: room.game || gameId, stage: "play",
+    inGame: Object.keys(room.players || {}).length > 0, over: false,
+    isHost: role === "host", name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: () => Date.now() + serverOffset, node: "timer",
+    write: (patch) => update(ref(db, "rooms/" + activeCode), patch)
+  });
+}
+
 function watchRoom(code) {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -500,6 +522,7 @@ function watchRoom(code) {
     }
     applyRoomGame(room.game || gameId);
     render();
+    lifeSync();
   }, () => {
     setError("Lost the room connection. Check your connection.");
   });
@@ -556,7 +579,7 @@ function enterHost(code) {
 
 /* Blockbuster basics: the same room can switch to the app-run game or
    go up on a TV (the TV version is the app-run game). */
-const TV_GAMES = ["trivia", "blockbuster", "take5tv", "words"];
+const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "dungeons"];
 function gameUrl(game, code, name) {
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
@@ -648,7 +671,8 @@ async function joinRoom(code, name) {
   await set(playerRef, {
     name: name,
     score: score,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp()
+    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+    ...iconField()
   });
   myName = name;
   role = "player";
@@ -674,11 +698,11 @@ async function onJoin(event) {
   const name = cleanName(joinNameInput.value);
   joinCodeInput.value = code;
   if (code.length !== 4) {
-    setError("Enter the 4-letter room code.");
+    badField(joinCodeInput);
     return;
   }
   if (!name) {
-    setError("Add a name.");
+    badField(joinNameInput);
     return;
   }
   setGateBusy(true);
@@ -1039,7 +1063,7 @@ function renderPeople(list, rows, withControls) {
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="1" aria-label="Add a point to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
     return '<li class="score" data-pid="' + esc(row.pid) + '" data-score="' + row.score + '"><span class="who">' +
-      esc(row.name) + "</span>" + controls + "</li>";
+      (row.emo || "") + esc(row.name) + "</span>" + controls + "</li>";
   }).join("");
 }
 
@@ -1073,7 +1097,7 @@ function renderHost() {
     const lobbyList = $("lobby-people");
     if (lobbyList) {
       lobbyList.innerHTML = people.length
-        ? people.map((row) => '<li class="score"><span class="who">' + esc(row.name) + "</span></li>").join("")
+        ? people.map((row) => '<li class="score"><span class="who">' + (row.emo || "") + esc(row.name) + "</span></li>").join("")
         : '<li class="score"><span class="who">Waiting for players.</span></li>';
     }
   }
@@ -1227,7 +1251,8 @@ async function resume() {
   if (/^[A-Z]{4}$/.test(hostCode)) {
     try {
       const snap = await get(ref(db, "rooms/" + hostCode));
-      if (snap.exists() && snap.val() && snap.val().hostId === uid && !isExpired(snap.val().createdAt)) {
+      const data = snap.val();
+      if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && !(data.life && data.life.closed)) {
         enterHost(hostCode);
         return true;
       }
@@ -1237,6 +1262,11 @@ async function resume() {
   const saved = readPlayer();
   if (saved) {
     try {
+      const data = (await get(ref(db, "rooms/" + saved.code))).val();
+      if (data && data.life && data.life.closed) {
+        localStorage.removeItem(playerKey);
+        return false;
+      }
       const ok = await joinRoom(saved.code, saved.name);
       if (ok) return true;
     } catch (e) {}
@@ -1484,7 +1514,7 @@ async function redirectToGame(code, name) {
   if (!data) return false;
   const game = data.game;
   const here = document.body && document.body.getAttribute("data-companion");
-  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words") && here !== game) {
+  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words" || game === "wheel" || game === "close" || game === "charades" || game === "doodle" || game === "wtj" || game === "dungeons" || game === "lobby") && here !== game) {
     const url = new URL("../" + game + "/index.html", location.href);
     url.searchParams.set("room", code);
     if (name) url.searchParams.set("name", name);
@@ -1514,7 +1544,7 @@ async function resumeHost() {
   try {
     const snap = await get(ref(db, "rooms/" + hostCode));
     const data = snap.val();
-    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && (data.game || "room") === gameId) {
+    if (snap.exists() && data && data.hostId === uid && !isExpired(data.createdAt) && (data.game || "room") === gameId && !(data.life && data.life.closed)) {
       enterHost(hostCode);
       return true;
     }

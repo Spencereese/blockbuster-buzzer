@@ -1,0 +1,162 @@
+/* TV picker preview. Sized in vw so 720p and 1080p (16:9) match. No grid,
+   gap or clamp (older Tizen). Only transform and opacity animate. */
+@font-face { font-family: "Outfit"; font-weight: 500; src: url(fonts/outfit-500.woff2) format("woff2"); }
+@font-face { font-family: "Outfit"; font-weight: 800; src: url(fonts/outfit-800.woff2) format("woff2"); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; }
+body { color: #f4f1f8; font: 500 1.25vw/1.35 "Outfit", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+p, h1 { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; }
+button:focus { outline: none; }
+[hidden] { display: none !important; }
+
+/* Backdrop: focused game's art, right side, fading into the page. */
+.pk-back { position: absolute; top: 3vw; right: 6vw; width: 74vw; height: 41.6vw; overflow: hidden; }
+.pk-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; opacity: 0; -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
+.pk-bg.is-on { opacity: 1; }
+.pk-back:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(11,10,16,.7) 0%, rgba(11,10,16,0) 12%),
+              linear-gradient(90deg, #0b0a10 0%, rgba(11,10,16,.7) 14%, rgba(11,10,16,0) 42%),
+              linear-gradient(270deg, #0b0a10 0%, rgba(11,10,16,0) 14%),
+              linear-gradient(0deg, #0b0a10 0%, rgba(11,10,16,.7) 22%, rgba(11,10,16,0) 50%); }
+
+/* Top bar */
+.pk-top { position: absolute; top: 2.6vw; left: 5vw; right: 5vw; height: 2.8vw; }
+.pk-brand { float: left; font-weight: 800; font-size: 1.35vw; line-height: 2.8vw; letter-spacing: .02em; opacity: .9; }
+.pk-filters { float: right; white-space: nowrap; }
+.pk-count { display: inline-block; text-shadow: 0 0 .6vw #0b0a10; vertical-align: middle; margin-right: 1vw; color: #b8b2c6; font-size: 1.1vw; }
+.pk-pill { display: inline-block; vertical-align: middle; height: 2.6vw; line-height: 2.6vw; padding: 0 1.2vw; margin-left: .6vw; border-radius: 1.3vw;
+  background: rgba(30,27,40,.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #e9e5f0; font-size: 1.1vw; white-space: nowrap;
+  -webkit-transition: -webkit-transform .18s ease, background-color .18s ease, color .18s ease; transition: transform .18s ease, background-color .18s ease, color .18s ease; }
+.pk-pill b { font-weight: 800; color: #fff; }
+.pk-pill.is-set { background: rgba(70,64,88,.85); }
+.pk-pill:focus { background: #fff; color: #15121c; -webkit-transform: scale(1.06); transform: scale(1.06); }
+.pk-pill:focus b { color: #15121c; }
+
+/* Hero: what the focused game is */
+.pk-hero { position: absolute; left: 5vw; top: 8.6vw; width: 40vw; -webkit-transition: opacity .2s ease; transition: opacity .2s ease; }
+.pk-hero.is-swap { opacity: 0; -webkit-transition: none; transition: none; }
+.pk-title { font-weight: 800; font-size: 4.4vw; line-height: 1.02; letter-spacing: -.01em; text-shadow: 0 .2vw 1.4vw rgba(0,0,0,.5); }
+.pk-meta { margin-top: .9vw; font-size: 1.35vw; color: #e2ddea; }
+.pk-meta i { font-style: normal; opacity: .5; margin: 0 .5vw; }
+.pk-blurb { margin-top: .5vw; max-width: 34vw; font-size: 1.25vw; color: #b8b2c6; max-height: 3.4vw; overflow: hidden; }
+.pk-note { margin-top: .5vw; font-size: 1.15vw; color: #ffc35a; min-height: 1.6vw; }
+.pk-acts { margin-top: .6vw; white-space: nowrap; }
+.pk-ok { display: inline-block; vertical-align: middle; font-size: 1.15vw; color: #e2ddea; margin-right: .8vw; }
+.pk-ok b { display: inline-block; vertical-align: middle; background: #fff; color: #15121c; font-weight: 800; font-size: .95vw; line-height: 1.8vw; padding: 0 .55vw; border-radius: .4vw; margin-right: .5vw; }
+.pk-fav { margin-left: 0; }
+.pk-fav.is-on { color: #ff8fb1; }
+.pk-fav.is-on:focus { color: #c2185b; }
+
+/* Rows of art cards */
+.pk-rows { position: absolute; left: 0; right: 0; top: 29.4vw; bottom: 0; overflow: hidden; }
+.pk-rows-in { -webkit-transition: -webkit-transform .3s ease; transition: transform .3s ease; }
+.pk-row { height: 14.2vw; -webkit-transition: opacity .25s ease; transition: opacity .25s ease; }
+.pk-row.is-above { opacity: 0; }
+.pk-row-h { margin-left: 5vw; height: 2.6vw; line-height: 2.6vw; font-weight: 800; font-size: 1.3vw; color: #e9e5f0; }
+.pk-row.is-cur .pk-row-h { color: #fff; }
+.pk-track { padding-left: 5vw; white-space: nowrap; height: 11vw; -webkit-transition: -webkit-transform .3s ease; transition: transform .3s ease; }
+.pk-card { position: relative; display: inline-block; vertical-align: top; width: 17vw; height: 9.56vw; margin: .5vw 1.4vw 0 0; border-radius: .7vw; overflow: hidden;
+  background: #221e2c; box-shadow: 0 .4vw 1vw rgba(0,0,0,.35);
+  -webkit-transition: -webkit-transform .18s ease, box-shadow .18s ease, opacity .25s ease; transition: transform .18s ease, box-shadow .18s ease, opacity .25s ease; }
+.pk-card img { display: block; width: 100%; height: 100%; }
+.pk-card:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: .7vw; box-shadow: inset 0 0 0 .22vw rgba(255,255,255,0); -webkit-transition: box-shadow .18s ease; transition: box-shadow .18s ease; }
+.pk-card:focus { -webkit-transform: scale(1.08); transform: scale(1.08); box-shadow: 0 1.2vw 2.6vw rgba(0,0,0,.6); z-index: 2; }
+.pk-card:focus:after { box-shadow: inset 0 0 0 .22vw #fff; }
+.pk-card.is-off { opacity: .32; }
+.pk-card.is-off:focus { opacity: .75; }
+.pk-heart { position: absolute; top: .55vw; right: .55vw; width: 1.9vw; height: 1.9vw; line-height: 1.95vw; text-align: center; border-radius: 50%;
+  background: rgba(11,10,16,.65); color: #ff8fb1; font-size: 1.1vw; }
+
+/* Opening a game: three dots, no words */
+.pk-go { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(11,10,16,.92); z-index: 9; }
+.pk-go-dots { position: absolute; top: 50%; left: 0; right: 0; margin-top: -1vw; text-align: center; }
+.pk-go-dots i { display: inline-block; width: 2vw; height: 2vw; margin: 0 .8vw; border-radius: 50%; background: #fff; -webkit-animation: pk-dot 1s infinite ease-in-out; animation: pk-dot 1s infinite ease-in-out; }
+.pk-go-dots i:nth-child(2) { -webkit-animation-delay: .15s; animation-delay: .15s; }
+.pk-go-dots i:nth-child(3) { -webkit-animation-delay: .3s; animation-delay: .3s; }
+@-webkit-keyframes pk-dot { 0%, 100% { -webkit-transform: scale(.5); opacity: .4; } 50% { -webkit-transform: scale(1); opacity: 1; } }
+@keyframes pk-dot { 0%, 100% { transform: scale(.5); opacity: .4; } 50% { transform: scale(1); opacity: 1; } }
+
+/* The room: one code + QR in the corner. Phones scan or type it. */
+.pk-room { position: absolute; top: 7.4vw; right: 5vw; width: 13vw; padding: .9vw; border-radius: 1.2vw; text-align: center;
+  background: rgba(14,12,20,.78); box-shadow: 0 1vw 2.4vw rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12); z-index: 3;
+  -webkit-transition: opacity .3s ease; transition: opacity .3s ease; }
+.pk-room.is-wait { opacity: 0; }
+.pk-room-qr { width: 11.2vw; height: 11.2vw; border-radius: .6vw; overflow: hidden; background: #fff; }
+.pk-room-qr svg { display: block; width: 100%; height: 100%; }
+.pk-room-code { margin-top: .5vw; font-weight: 800; font-size: 3.1vw; line-height: 1; letter-spacing: .12em; padding-left: .12em; color: #fff; }
+.pk-room-who { list-style: none; margin: .6vw 0 0; padding: 0; min-height: 1.9vw; white-space: normal; font-size: 0; }
+.pk-who { display: inline-block; vertical-align: top; margin: .15vw; position: relative; }
+.pk-who span { display: block; width: 1.9vw; height: 1.9vw; line-height: 1.9vw; border-radius: 50%; color: #15121c; font-weight: 800; font-size: 1vw; text-align: center; }
+.pk-who.is-host:after { content: ""; position: absolute; top: -.25vw; right: -.25vw; width: .7vw; height: .7vw; border-radius: 50%; background: #ffc35a; box-shadow: 0 0 0 .14vw #0e0c14; }
+.pk-more span { background: rgba(255,255,255,.16); color: #fff; }
+/* Room card sits in the corner the backdrop art used: keep the hero narrower. */
+.pk-hero { width: 36vw; }
+.pk-cd-ico { display: inline-block; margin-right: .45vw; font-weight: 800; opacity: .8; }
+.is-noinput .pk-cd { display: none; }
+/* Typing a phone's room code on the TV (remote keyboard). */
+.pk-enter { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 8; background: rgba(11,10,16,.86); }
+.pk-enter-code { position: absolute; top: 50%; left: 50%; width: 30vw; height: 8vw; margin: -4vw 0 0 -15vw; box-sizing: border-box; border: 0; border-radius: 1.2vw;
+  background: #1d1a26; box-shadow: inset 0 0 0 .22vw #fff; color: #fff; font: 800 5vw/8vw "Outfit", Arial, sans-serif; letter-spacing: .3em; text-align: center; text-transform: uppercase; padding-left: .3em; outline: none; }
+.pk-enter-code::-webkit-input-placeholder { color: #4a4558; }
+.pk-enter.is-wait .pk-enter-code { box-shadow: inset 0 0 0 .22vw #ffc35a; }
+.pk-enter.is-bad .pk-enter-code { box-shadow: inset 0 0 0 .22vw #ff6b6b; -webkit-animation: pk-shake .3s; animation: pk-shake .3s; }
+@-webkit-keyframes pk-shake { 0%,100% { -webkit-transform: translateX(0); } 33% { -webkit-transform: translateX(-1vw); } 66% { -webkit-transform: translateX(1vw); } }
+@keyframes pk-shake { 0%,100% { transform: translateX(0); } 33% { transform: translateX(-1vw); } 66% { transform: translateX(1vw); } }
+
+/* Icons and chips (gn-teaser.js icons are 24x24 svg, currentColor). */
+.gi { display: block; width: 100%; height: 100%; }
+.pk-meta { margin-top: 1vw; font-size: 0; }
+.pk-chip { display: inline-block; vertical-align: middle; height: 3vw; line-height: 3vw; padding: 0 1.3vw 0 .9vw; margin-right: .7vw; border-radius: 1.5vw;
+  background: rgba(255,255,255,.14); color: #fff; font-weight: 800; font-size: 1.6vw; white-space: nowrap; }
+.pk-chip .gi { display: inline-block; vertical-align: middle; width: 1.7vw; height: 1.7vw; margin: -.2vw .5vw 0 0; }
+.pk-chip.is-bad { background: rgba(255,195,90,.24); color: #ffc35a; }
+.pk-ok-i { display: inline-block; vertical-align: middle; width: 1.6vw; height: 1.6vw; }
+.pk-title { max-width: 38vw; }
+.pk-fav { padding: 0 1.3vw; }
+
+/* The game menu (OK on a game): rows slide away, the list takes their place. */
+.pk-menu { position: absolute; left: 5vw; top: 25.4vw; width: 34vw; margin: 0; padding: 0; list-style: none; z-index: 4; }
+.pk-menu li { margin: 0 0 .9vw; }
+.pk-m { display: block; width: 100%; height: 4.7vw; padding: 0 1.6vw 0 1vw; border-radius: 1.5vw; text-align: left; white-space: nowrap;
+  background: rgba(30,27,40,.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); color: #fff; font-weight: 800; font-size: 1.9vw; line-height: 4.7vw;
+  -webkit-transition: -webkit-transform .15s ease, background-color .15s ease, color .15s ease; transition: transform .15s ease, background-color .15s ease, color .15s ease; }
+.pk-m-i { position: relative; display: inline-block; vertical-align: middle; width: 3vw; height: 3vw; margin: -.2vw 1.3vw 0 0; border-radius: 50%; background: rgba(255,255,255,.16); }
+.pk-m-i .gi { position: absolute; left: .75vw; top: .75vw; width: 1.5vw; height: 1.5vw; }
+.pk-m:focus, .pk-m.is-on { background: #fff; color: #15121c; -webkit-transform: scale(1.06); transform: scale(1.06); -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
+.pk-m:focus .pk-m-i, .pk-m.is-on .pk-m-i { background: #15121c; color: #fff; }
+.pk-m-play { height: 6.2vw; line-height: 6.2vw; font-size: 2.8vw; padding-left: 1.3vw; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 .6vw 1.6vw rgba(0,0,0,.4); }
+.pk-m-play .pk-m-i { width: 4vw; height: 4vw; margin-right: 1.6vw; background: #f5c518; background: var(--a, #f5c518); color: #1a1020; color: var(--ai, #1a1020); }
+.pk-m-play .pk-m-i .gi { left: 1.1vw; top: 1.1vw; width: 1.9vw; height: 1.9vw; }
+.pk-m-play:focus, .pk-m-play.is-on { background: #f5c518; background: var(--a, #f5c518); color: #1a1020; color: var(--ai, #1a1020); box-shadow: 0 0 0 .3vw #fff, 0 .6vw 1.6vw rgba(0,0,0,.4); }
+.pk-m-play:focus .pk-m-i, .pk-m-play.is-on .pk-m-i { background: rgba(0,0,0,.18); color: inherit; }
+.pk-m-fav .pk-m-i { color: #ff8fb1; }
+.pk-m:focus .pk-m-i .gi-heart, .pk-m.is-on .pk-m-i .gi-heart { color: #ff8fb1; }
+.is-menu .pk-rows { opacity: 0; visibility: hidden; }
+.is-menu .pk-acts { visibility: hidden; }
+.pk-rows { -webkit-transition: opacity .25s ease; transition: opacity .25s ease; }
+
+/* How to play: three pictures that pop in order while the item is focused. */
+.pk-how { position: absolute; left: 44vw; top: 34vw; width: 51vw; height: 17vw; text-align: center; white-space: nowrap; z-index: 4; padding-top: 1.4vw; border-radius: 1.6vw; background: rgba(11,10,16,.55); }
+.pk-how-s { display: inline-block; vertical-align: top; width: 14.5vw; }
+.pk-how-p { display: block; width: 8.4vw; height: 8.4vw; margin: 0 auto .9vw; border-radius: 1.8vw; overflow: hidden; box-shadow: 0 .4vw 0 rgba(0,0,0,.4), 0 .9vw 1.6vw rgba(0,0,0,.35); opacity: 0; }
+.pk-how-p svg { display: block; width: 100%; height: 100%; }
+.pk-how-s b { display: block; font-weight: 800; font-size: 1.55vw; color: #fff; }
+.pk-how-a { display: inline-block; vertical-align: top; width: 3vw; height: 3vw; margin: 2.7vw .6vw 0; color: rgba(255,255,255,.6); opacity: 0; }
+.pk-how-a .gi { -webkit-transform: rotate(180deg); transform: rotate(180deg); }
+.pk-how.is-in .pk-how-p { -webkit-animation: pk-pop .45s cubic-bezier(.3,1.5,.5,1) forwards; animation: pk-pop .45s cubic-bezier(.3,1.5,.5,1) forwards; }
+.pk-how.is-in .pk-how-s:nth-child(3) .pk-how-p { -webkit-animation-delay: .25s; animation-delay: .25s; }
+.pk-how.is-in .pk-how-s:nth-child(5) .pk-how-p { -webkit-animation-delay: .5s; animation-delay: .5s; }
+.pk-how.is-in .pk-how-a { -webkit-animation: pk-fade .3s ease forwards; animation: pk-fade .3s ease forwards; }
+.pk-how.is-in .pk-how-a:nth-child(2) { -webkit-animation-delay: .15s; animation-delay: .15s; }
+.pk-how.is-in .pk-how-a:nth-child(4) { -webkit-animation-delay: .4s; animation-delay: .4s; }
+@-webkit-keyframes pk-pop { 0% { -webkit-transform: scale(.5); opacity: 0; } 100% { -webkit-transform: scale(1); opacity: 1; } }
+@keyframes pk-pop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@-webkit-keyframes pk-fade { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes pk-fade { 0% { opacity: 0; } 100% { opacity: 1; } }
+.pk-fav .gi { display: inline-block; vertical-align: middle; width: 1.4vw; height: 1.4vw; margin-top: -.2vw; }
+
+/* Menu open: the list sits over the teaser's left edge, so fade that edge harder. */
+.is-menu .pk-back:after { background: linear-gradient(180deg, rgba(11,10,16,.7) 0%, rgba(11,10,16,0) 12%),
+              linear-gradient(90deg, #0b0a10 0%, rgba(11,10,16,.88) 22%, rgba(11,10,16,0) 52%),
+              linear-gradient(270deg, #0b0a10 0%, rgba(11,10,16,0) 14%),
+              linear-gradient(0deg, #0b0a10 0%, rgba(11,10,16,.7) 22%, rgba(11,10,16,0) 50%); }

@@ -25,10 +25,10 @@
 
   var els = {};
   ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
-    "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
+    "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
-    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again",
+    "tv-catband", "tv-wheel", "tv-new", "tv-start", "tv-start-note", "tv-again", "tv-over-menu", "tv-over-new",
     "tv-ring-fg", "tv-clock-num", "tv-order", "tv-paused", "tv-round", "tv-round-card", "tv-round-num",
     "tv-round-title", "tv-round-sub", "tv-podium", "tv-confetti", "tv-react-layer",
     "tv-choices", "tv-locked", "tv-wlocked", "tv-tally", "tv-cvote", "tv-t5", "tv-words", "tv-pursuit", "tv-over-note"
@@ -41,7 +41,6 @@
   var room = null;
   var clockTimer = 0;
   var qrFor = "";
-  var wakeLock = null;
   var uid = "";
   var creating = false;
   var startAsked = 0;
@@ -170,33 +169,31 @@
 
   /* ---------- QR ---------- */
 
+  /* Inline SVG, not canvas: the canvas QR came out blank on Android TV
+     WebView 66 (Fire TV class). One <path> scales with CSS, so no
+     devicePixelRatio or backing-size maths, and it draws in every browser
+     back to Chrome 56. */
   function drawQr(text) {
-    var canvas = els["tv-qr"];
-    if (!canvas || typeof window.qrcode !== "function") return;
-    if (qrFor === text + "|" + canvas.clientWidth) return;
+    var box = els["tv-qr"];
+    if (!box || typeof window.qrcode !== "function") return;
+    if (qrFor === text) return;
     var qr = window.qrcode(0, "M");
     qr.addData(text);
     qr.make();
     var count = qr.getModuleCount();
     var quiet = 4;
     var total = count + quiet * 2;
-    var css = canvas.clientWidth || 480;
-    var ratio = window.devicePixelRatio || 1;
-    var cell = Math.max(2, Math.floor((css * ratio) / total));
-    var size = cell * total;
-    canvas.width = size;
-    canvas.height = size;
-    var ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#000000";
+    var d = "";
     for (var r = 0; r < count; r++) {
       for (var c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+        if (qr.isDark(r, c)) d += "M" + (c + quiet) + " " + (r + quiet) + "h1v1h-1z";
       }
     }
-    canvas.setAttribute("data-url", text);
-    qrFor = text + "|" + canvas.clientWidth;
+    box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total +
+      '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" focusable="false" aria-hidden="true">' +
+      '<rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + d + '" fill="#000000"/></svg>';
+    box.setAttribute("data-url", text);
+    qrFor = text;
   }
 
   /* ---------- data helpers ---------- */
@@ -211,7 +208,7 @@
         score: typeof row.score === "number" ? row.score : 0,
         joined: typeof row.joined === "number" ? row.joined : 0,
         av: typeof row.av === "number" && row.av >= 0 && row.av < AVATARS.length ? row.av : -1,
-        off: row.on === false
+        off: !!(window.GnHost && window.GnHost.isGone(row, serverNow()))
       });
     });
     rows.sort(function (a, b) {
@@ -269,17 +266,40 @@
 
   var CROWN = '<svg class="tv-crown" viewBox="0 0 24 24" aria-label="Leader"><path d="M2 8.5l5.2 4L12 5l4.8 7.5L22 8.5 19.6 19H4.4z" fill="#ffc83d" stroke="#8a5a00" stroke-width="1"/></svg>';
 
+  var countFrom = {};
+  /* Count a bumped score up from its old total in ten quick steps. Only the
+     text changes, so the list's saved HTML (and FLIP) are untouched. */
+  function countUp(list) {
+    var items = list.querySelectorAll(".tv-pts.is-up[data-to]");
+    for (var i = 0; i < items.length; i++) {
+      (function (node) {
+        if (node.__counting) return;
+        node.__counting = true;
+        var from = Number(node.getAttribute("data-from")) || 0;
+        var to = Number(node.getAttribute("data-to")) || 0;
+        var step = 0;
+        node.textContent = String(from);
+        function tick() {
+          step += 1;
+          node.textContent = String(step >= 10 ? to : Math.round(from + (to - from) * step / 10));
+          if (step < 10) setTimeout(tick, 55);
+        }
+        setTimeout(tick, 55);
+      })(items[i]);
+    }
+  }
+
   function scoresHtml(rows, limit) {
     if (!rows.length) return '<li class="tv-empty">No players yet</li>';
     var top = rows[0].score;
     return rows.slice(0, limit).map(function (row, i) {
       var lead = row.score === top && top > 0;
-      if (typeof lastScores[row.pid] === "number" && row.score > lastScores[row.pid]) bumpAt[row.pid] = Date.now();
+      if (typeof lastScores[row.pid] === "number" && row.score > lastScores[row.pid]) { bumpAt[row.pid] = Date.now(); countFrom[row.pid] = lastScores[row.pid]; }
       var up = Date.now() - (bumpAt[row.pid] || 0) < 900;
       var trivia = (room && room.trivia) || {};
       var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
       return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + (row.off ? " is-off" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '">' + row.score + "</span></li>";
+        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? ' <span class="tv-ghost" aria-label="ghost">\ud83d\udc7b</span>' : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '"' + (up && typeof countFrom[row.pid] === "number" ? ' data-from="' + countFrom[row.pid] + '" data-to="' + row.score + '"' : "") + ">" + row.score + "</span></li>";
     }).join("");
   }
 
@@ -496,6 +516,7 @@
   function tvTimesUp(trivia, parts) {
     var t = trivia.timer;
     if (!room || room.game !== "trivia" || !uid || room.tvId !== uid || room.hostId === uid) return;
+    if (window.GnLife && window.GnLife.frozen()) return;
     if (!parts.running || trivia.open !== true || typeof t.endsAt !== "number") return;
     if (serverNow() < t.endsAt + 1200) return;
     var key = trivia.n + ":" + t.endsAt;
@@ -516,7 +537,7 @@
     if (window.Take5TV && window.Take5TV.tick) window.Take5TV.tick();
     var trivia = room && room.trivia;
     var el = els["tv-clock"];
-    var parts = trivia && trivia.stage === "question" ? clockParts(trivia.timer) : null;
+    var parts = trivia && (trivia.stage === "question" || (trivia.bluff && (trivia.stage === "fwrite" || trivia.stage === "fvote"))) ? clockParts(trivia.timer) : null;
     if (!parts) {
       show(el, false);
       return;
@@ -534,7 +555,10 @@
 
   function startClock() {
     if (clockTimer) return;
-    clockTimer = setInterval(paintClock, 200);
+    clockTimer = setInterval(function () {
+      paintClock();
+      if (typeof tvSfx === "function") tvSfx();
+    }, 200);
   }
 
   /* ---------- render ---------- */
@@ -569,6 +593,7 @@
     el.setAttribute("data-html", html);
   }
 
+  var CHOICE_SHAPES = "\u25B2\u25C6\u25CF\u25A0";
   function choicesHtml(trivia, stage, players) {
     var list = trivia.choices || {};
     var reveal = stage === "reveal" && typeof trivia.ci === "number";
@@ -577,7 +602,7 @@
     for (var i = 0; i < 4; i++) {
       var text = list[i] || list[String(i)];
       if (typeof text !== "string") continue;
-      var cls = "tv-choice";
+      var cls = "tv-choice k-c" + i;
       var who = "";
       if (reveal) {
         cls += i === trivia.ci ? " is-right" : " is-wrong";
@@ -586,11 +611,31 @@
           if (r && r.p === i) who += avatarHtml(players[j], "tv-av-pick");
         }
       }
-      html += '<li class="' + cls + '"><span class="tv-choice-letter">' + CHOICE_LETTERS[i] + '</span><span class="tv-choice-text">' + esc(text) + "</span>" +
+      html += '<li class="' + cls + '"><span class="tv-choice-letter">' + CHOICE_SHAPES.charAt(i) + '</span><span class="tv-choice-text">' + esc(text) + "</span>" +
         (who ? '<span class="tv-choice-who is-badge">' + who + "</span>" : "") + "</li>";
     }
     return html;
   }
+
+  var TIERS = ["", "Easy", "Medium", "Hard"];
+  function diffTag(trivia) { return trivia.d === 1 || trivia.d === 2 || trivia.d === 3 ? "  \u00b7  " + TIERS[trivia.d] : ""; }
+  /* The Screw: "Sam screwed Alex!" while it's live. */
+  function screwLine(trivia, players) {
+    var s = trivia.screw || {};
+    var out = "";
+    for (var by in s) {
+      if (!s.hasOwnProperty(by) || !s[by] || s[by].n !== trivia.n) continue;
+      var a = "Someone";
+      var b = "someone";
+      for (var i = 0; i < players.length; i++) {
+        if (players[i].pid === by) a = players[i].name;
+        if (players[i].pid === s[by].t) b = players[i].name;
+      }
+      out = "\ud83d\udca5 " + a + " screwed " + b + "!";
+    }
+    return out;
+  }
+  function partyName(trivia) { return trivia.bluff ? "Bluff round" : partyTitle(trivia.mode); }
 
   function signed(n) { return (n > 0 ? "+" : n < 0 ? "\u2212" : "+") + Math.abs(n); }
 
@@ -600,8 +645,14 @@
     rows.sort(function (a, b) { return (results[b.pid].pts - results[a.pid].pts) || (a.joined - b.joined); });
     return rows.map(function (row) {
       var r = results[row.pid];
+      var total = (r.pts || 0) + (r.k || 0) + (r.b || 0);
+      var tags = "";
+      if (r.s >= 2) tags += '<span class="tv-lock-tag is-streak">\ud83d\udd25' + r.s + "</span>";
+      if (typeof r.k === "number" && r.k) tags += '<span class="tv-lock-tag">\ud83d\udca5' + signed(r.k) + "</span>";
+      if (r.g) tags += '<span class="tv-lock-tag">\ud83d\udc7b</span>';
+      if (r.b) tags += '<span class="tv-lock-tag">survived</span>';
       return '<li class="tv-lock is-locked' + (r.ok ? " is-right" : " is-miss") + '">' + avatarHtml(row, "tv-av-lock") +
-        '<span class="tv-lock-name">' + esc(row.name) + '</span><span class="tv-lock-pts">' + (r.ok || r.pts ? signed(r.pts) : "0") + "</span></li>";
+        '<span class="tv-lock-name">' + esc(row.name) + '</span><span class="tv-lock-pts">' + (r.ok || total ? signed(total) : "0") + "</span>" + tags + "</li>";
     }).join("");
   }
 
@@ -705,9 +756,10 @@
     paintHtml(els["tv-order"], "");
     var n = typeof trivia.n === "number" ? trivia.n : 0;
     var total = typeof trivia.total === "number" ? trivia.total : 0;
-    var how = stage === "vote" ? "Vote on your phone" : stage === "fwrite" ? "Write a fake" : stage === "fvote" ? "Spot the truth" : stage === "vreveal" ? "The votes are in" : "The reveal";
-    setText(els["tv-meta"], partyTitle(trivia.mode) + "  \u00b7  " + (n + 1) + (total ? " of " + total : "") + "  \u00b7  " + how);
+    var how = stage === "vote" ? "Voting" : stage === "fwrite" ? "Writing fakes" : stage === "fvote" ? "Spot the truth" : stage === "vreveal" ? "The votes are in" : "The reveal";
+    setText(els["tv-meta"], partyName(trivia) + "  \u00b7  " + (trivia.bluff ? "" : (n + 1) + (total ? " of " + total : "") + "  \u00b7  ") + how);
     flipHtml(els["tv-scores"], scoresHtml(players, 8));
+    countUp(els["tv-scores"]);
     rememberScores(players);
 
     var fib = trivia.mode === "fib";
@@ -765,7 +817,7 @@
     } else {
       var flags = stage === "vote" ? trivia.voted : stage === "fwrite" ? trivia.fdone : trivia.fvoted;
       var done = countLocked(players, flags);
-      kicker = !trivia.open ? (stage === "fwrite" ? "Fakes are in" : "Votes are in") : stage === "vote" ? "Vote on your phone" : stage === "fwrite" ? "Write a fake answer" : "Which one is true?";
+      kicker = !trivia.open ? (stage === "fwrite" ? "Fakes are in" : "Votes are in") : stage === "vote" ? "Voting" : stage === "fwrite" ? "Writing fakes" : "Spot the truth";
       name = done + " of " + players.length + (stage === "fwrite" ? " fakes in" : " voted");
       paintHtml(lockList, lockedHtml(players, flags, stage + trivia.attempt));
     }
@@ -826,10 +878,14 @@
     var players = playerRows(room.players);
     var puInfo = trivia.mode === "pursuit" ? trivia.pursuit || {} : {};
     /* Classic Six renames and recolours the categories for a Pursuit game. */
-    if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(puInfo.cset === "six" ? "six" : "");
+    if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(puInfo.cset === "six" || trivia.six === true ? "six" : "");
     var puTeams = window.PursuitBoard && [2, 3, 4].indexOf(puInfo.teams) !== -1 ? window.PursuitBoard.TEAMS.slice(0, puInfo.teams) : [];
     show(els["tv-over-note"], false);
     setText(els["tv-room"], "Room " + code);
+    if (els["tv-brand-game"] && room) {
+      var titles = { trivia: "TV Trivia", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
+      setText(els["tv-brand-game"], titles[room.game] || "");
+    }
     setText(els["tv-join-small"], "Join with code " + code);
     if (stage !== "over") confetti(false);
     if (stage !== "question" && stage !== "reveal" && stage !== "vreveal" && stage !== "freveal") answerShown = "";
@@ -838,7 +894,7 @@
       screen("tv-lobby");
       setText(els["tv-code-big"], code);
       var url = joinUrl(code);
-      setText(els["tv-link"], url.replace(/^https?:\/\//, ""));
+      setText(els["tv-link"], "Scan to join");
       drawQr(url);
       setText(els["tv-count"], players.length ? players.length + (players.length === 1 ? " player in" : " players in") : "Waiting for players");
       els["tv-chips"].innerHTML = players.map(function (row) {
@@ -848,9 +904,13 @@
         for (var ti = 0; ti < puTeams.length; ti++) if (puTeams[ti].key === pick) tm = puTeams[ti];
         return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + (tm ? " has-team" : "") + '"' + (tm ? ' style="border-color:' + tm.color + '"' : "") + ">" + avatarHtml(row, "tv-av-chip") + esc(row.name) + (tm ? ' <span class="tv-host-tag" style="color:' + tm.color + '">' + esc(tm.short) + "</span>" : "") + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Classic \u00b7 Category wheel" : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") : (trivia.pack || "") + (trivia.mode === "answer" ? " \u00b7 Answer on phone" : "") + (trivia.wager && trivia.mode !== "wedges" ? " \u00b7 Final wager" : "");
+      var diffName = { easy: "Easy", mixed: "Mixed", hard: "Hard" }[trivia.diff] || "";
+      var finName = { ghost: "Ghost final", double: "Double final", wager: "Final wager" }[trivia.finale] || (trivia.wager ? "Final wager" : "");
+      /* Lobby line: the game and pack in plain words, e.g. "Movie Night quiz · Easy". */
+      var quizName = trivia.pack && trivia.pack !== "Quiz" && trivia.pack !== "TV Trivia" ? trivia.pack + " quiz" : "Quiz";
+      var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Wheel" + (diffName ? " \u00b7 " + diffName : "") : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") + (diffName ? " \u00b7 " + diffName : "") : quizName + (diffName ? " \u00b7 " + diffName : "") + (finName ? " \u00b7 " + finName : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
-      setText(els["tv-pack"], modeName ? "Up next: " + modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : room.hostId ? "  ·  the host picks the mode and pack" : "") : "");
+      setText(els["tv-pack"], modeName ? modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : "") : "");
       paintHtml(els["tv-cvote"], mixing ? cvoteHtml(trivia, players) : "");
       show(els["tv-cvote"], mixing);
       var lobbyEl = els["tv-lobby"];
@@ -893,7 +953,7 @@
     if (trivia.mode === "pursuit" && window.PursuitTV && stage !== "lobby") {
       window.PursuitTV.render({
         room: room, screen: screen, playerRows: playerRows, avatarHtml: avatarHtml,
-        avatarColor: avatarColor, esc: esc
+        avatarColor: avatarColor, esc: esc, serverNow: serverNow
       });
       return;
     }
@@ -953,7 +1013,7 @@
       setText(els["tv-round-title"], fcat ? fcat.name : "Final question");
       els["tv-round-title"].className = "tv-round-title";
       var nLocked = countLocked(players, trivia.wlocked);
-      setText(els["tv-round-sub"], "Bet up to your score on your phone  \u00b7  " + nLocked + " of " + players.length + " bets locked");
+      setText(els["tv-round-sub"], nLocked + " of " + players.length + " bets locked");
       paintHtml(wl, lockedHtml(players, trivia.wlocked, "w" + trivia.attempt));
       show(wl, true);
       if (roundShown !== "wager:" + trivia.attempt) {
@@ -969,7 +1029,7 @@
       screen("tv-round");
       var rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
       var rcat = trivia.rkind === "mini" ? catInfo(trivia.rcat) : null;
-      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : "Round " + rnd);
+      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : trivia.rkind === "bluff" ? "Twist" : trivia.rkind === "ghost" ? "\ud83d\udc7b Finale" : "Round " + rnd);
       var rtitle = trivia.rtitle || trivia.pack || "Trivia";
       setText(els["tv-round-title"], rtitle);
       /* Long titles (three picked categories, custom packs) drop a size so
@@ -979,10 +1039,12 @@
       card.style.borderColor = rcat ? rcat.color : "";
       card.style.boxShadow = rcat ? "0 0 3rem " + rcat.color : "";
       var first = (typeof trivia.n === "number" ? trivia.n : 0) + 1;
-      if (isParty(trivia.mode)) setText(els["tv-round-sub"], (trivia.total ? trivia.total + " prompts  \u00b7  " : "") + (trivia.mode === "fib" ? "Write a fake answer, then spot the truth" : "Vote on your phone"));
+      if (isParty(trivia.mode)) setText(els["tv-round-sub"], (trivia.total ? trivia.total + " prompts" : ""));
       else if (trivia.rkind === "mini") setText(els["tv-round-sub"], "Three " + (rcat ? rcat.name : "") + " questions  \u00b7  Question " + first + " of " + trivia.total);
-      else if (trivia.rkind === "mix") setText(els["tv-round-sub"], (trivia.total ? trivia.total + " questions, all mixed up  \u00b7  " : "") + "Win a wedge in each category");
-      else setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total + "  ·  " : "") + (trivia.mode === "answer" ? "Answer on your phone" : "Get your buzzers ready"));
+      else if (trivia.rkind === "mix") setText(els["tv-round-sub"], (trivia.total ? trivia.total + " questions, all mixed up" : ""));
+      else if (trivia.rkind === "bluff") setText(els["tv-round-sub"], "Fool your friends");
+      else if (trivia.rkind === "ghost") setText(els["tv-round-sub"], "Double points");
+      else setText(els["tv-round-sub"], (trivia.total ? "Question " + first + " of " + trivia.total : ""));
       var key = rnd + ":" + first;
       if (roundShown !== key) {
         roundShown = key;
@@ -1025,7 +1087,8 @@
     var total = typeof trivia.total === "number" ? trivia.total : 0;
     var phone = trivia.ask === "phone";
     setText(els["tv-meta"], trivia.final ? "Final question  \u00b7  Wagers are in" : (trivia.pack && !phone ? trivia.pack + "  ·  " : "") +
-      (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + (phone ? "  \u00b7  Answer on your phone" : ""));
+      (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + diffTag(trivia) +
+      (trivia.gf ? "  \u00b7  \ud83d\udc7b Ghost final" : trivia.x2 ? "  \u00b7  Double points" : ""));
     if (trivia.mix) trackWedges(trivia, players); else lastWedges = null;
     flipHtml(board, scoresHtml(players, 8));
     rememberScores(players);
@@ -1085,16 +1148,17 @@
         name = gotIt.length ? (gotIt.length > 2 ? gotIt.length + " players" : gotIt.join(" & ")) : "Nobody got it";
         paintHtml(lockList, resultsHtml(trivia, players));
       } else {
-        kicker = trivia.paused ? "Paused" : trivia.open ? "Answer on your phone" : "Answers are in";
+        kicker = trivia.paused ? "Paused" : trivia.open ? "Answering" : "Answers are in";
         name = lockedN + " of " + players.length + " locked in";
         paintHtml(lockList, lockedHtml(players, trivia.locked, "q" + trivia.attempt));
       }
+      var screwed = stage === "question" ? screwLine(trivia, players) : "";
       show(lockList, true);
       show(els["tv-order"], false);
-      show(els["tv-buzz-rest"], !!wedgeLine);
+      show(els["tv-buzz-rest"], !!(wedgeLine || screwed));
       setText(els["tv-buzz-kicker"], kicker);
       setText(els["tv-buzz-name"], name);
-      setText(els["tv-buzz-rest"], wedgeLine ? "Wedge: " + wedgeLine : "");
+      setText(els["tv-buzz-rest"], screwed || (wedgeLine ? "Wedge: " + wedgeLine : ""));
       els["tv-buzz-name"].className = "tv-buzz-name tv-lock-count";
       paintHtml(els["tv-order"], "");
       paintClock();
@@ -1153,7 +1217,7 @@
     for (var i = 0; i < players.length; i++) if (players[i].pid === trivia.turn) turnName = players[i].name;
     var cat = catInfo(trivia.cat);
     var result = trivia.result && trivia.result.n === trivia.n ? trivia.result : null;
-    setText(els["tv-meta"], "Category wheel  ·  " + (turnName ? turnName + "'s turn" : ""));
+    setText(els["tv-meta"], "Wheel  ·  " + (turnName ? turnName + "'s turn" : "") + (stage === "question" || stage === "reveal" ? diffTag(trivia) : ""));
     els["tv-order"].innerHTML = "";
     els["tv-order"].setAttribute("data-html", "");
     els["tv-scores"].innerHTML = wedgeHtml(players, trivia, 8);
@@ -1179,8 +1243,21 @@
       show(wheel, false);
       var text = String(trivia.q || "");
       setText(q, text);
-      q.className = "tv-question" + (text.length > 160 ? " is-long" : text.length > 90 ? " is-mid" : "");
-      if (stage === "reveal" && trivia.answer) {
+      var wChoices = trivia.ask === "phone" && !!trivia.choices;
+      q.className = "tv-question" + (text.length > 160 ? " is-long" : text.length > 90 ? " is-mid" : "") + (wChoices ? " has-choices" : "");
+      var wList = els["tv-choices"];
+      show(wList, wChoices);
+      if (wChoices) {
+        wList.className = "tv-choices";
+        paintHtml(wList, choicesHtml(trivia, stage, players));
+        if (stage === "reveal" && answerShown !== "c" + trivia.n) {
+          answerShown = "c" + trivia.n;
+          replay(wList, "is-revealing");
+        }
+      } else {
+        paintHtml(wList, "");
+      }
+      if (stage === "reveal" && trivia.answer && !wChoices) {
         setText(answer, trivia.answer);
         show(answer, true);
         var wKey = trivia.n + ":" + trivia.answer;
@@ -1200,7 +1277,8 @@
           name = "Next turn";
         }
       } else {
-        kicker = "Answering";
+        var wLocked = !!(trivia.locked || {})[trivia.turn];
+        kicker = trivia.paused ? "Paused" : wLocked ? "Locked in" : trivia.open ? "Answering" : "Time's up";
         name = turnName;
       }
     }
@@ -1261,7 +1339,9 @@
 
   /* Make a fresh room owned by this TV. A transaction only claims a free
      code, so two TVs can never end up in the same room. */
-  function createRoom(tries) {
+  var pendingGame = "trivia";
+  function createRoom(tries, game) {
+    if (game) pendingGame = game;
     if (creating && !tries) return;
     creating = true;
     tries = tries || 0;
@@ -1272,17 +1352,22 @@
       return;
     }
     message("Opening a room…");
+    var kind = pendingGame || "trivia";
     var next = randomCode();
     db.ref("rooms/" + next).transaction(function (current) {
       if (current !== null) return undefined;
-      return {
+      var seed = {
         createdAt: firebase.database.ServerValue.TIMESTAMP,
         tvId: uid,
         phase: "locked",
         round: 1,
-        game: "trivia",
-        trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" }
+        game: kind
       };
+      if (kind === "blockbuster") seed.blockbuster = { stage: "lobby" };
+      else if (kind === "take5tv") seed.take5tv = { stage: "lobby" };
+      else if (kind === "words") seed.words = { stage: "lobby" };
+      else seed.trivia = { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" };
+      return seed;
     }, function (error, committed) {
       if (error || !committed) {
         createRoom(tries + 1);
@@ -1290,6 +1375,9 @@
       }
       creating = false;
       saveRoom(next);
+      if (window.GnLife) { window.GnLife.tvTrack(next); window.GnLife.tvSweep(db, uid, next); }
+      var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
+      if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: kind }).catch(function () {});
       watch(next);
     }, false);
   }
@@ -1305,7 +1393,8 @@
     db.ref("rooms/" + last).once("value", function (snap) {
       var data = snap.val();
       var alive = data && data.tvId === uid && (data.game === "trivia" || data.game === "blockbuster" || data.game === "take5tv" || data.game === "words") &&
-        !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS);
+        !(typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) &&
+        !(data.life && data.life.closed) && !((data[data.game] || {}).stage === "over");
       if (alive) watch(last);
       else createRoom(0);
     }, function () {
@@ -1313,24 +1402,71 @@
     });
   }
 
-  function leave() {
+  /* Back: mid-game asks Pause or Quit (gn-life.js). From a lobby or after
+     game over it ends this room, and the next game the TV opens calls the
+     phones over. */
+  function gameStage(data) {
+    var d = data || room;
+    if (!d) return "";
+    var node = d[d.game === "trivia" || !d.game ? "trivia" : d.game] || {};
+    return node.stage || "lobby";
+  }
+  function midGame(data) {
+    var st = gameStage(data);
+    return !!st && st !== "lobby" && st !== "over";
+  }
+  function lifeCtx() {
+    return {
+      side: "tv",
+      code: code,
+      uid: uid,
+      game: room ? room.game : "",
+      stage: gameStage(),
+      inGame: midGame(),
+      over: gameStage() === "over",
+      isHost: false,
+      now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  function leaveRoom(why) {
+    var from = code;
+    var closed = room && room.life && room.life.closed;
+    if (from && roomRef && !closed) {
+      roomRef.child("life").update({ closed: serverNow(), why: why || (gameStage() === "over" ? "done" : "menu"), pause: null }).catch(function () {});
+    }
+    if (from && window.GnLife) window.GnLife.tvLeft(from);
     if (reactRef) reactRef.off();
     reactRef = null;
     confetti(false);
-    if (roomRef) roomRef.off();
-    roomRef = null;
-    room = null;
-    code = "";
-    qrFor = "";
-    setText(els["tv-room"], "");
-    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (e) {}
-    if (VIA && VIA !== "browser") {
-      /* No entry screen inside a shell: open a fresh room instead. */
-      createRoom(0);
-      return;
-    }
-    screen("tv-entry");
-    els["tv-code"].value = "";
+    showMenu();
+  }
+  /* Trivia: one short tip per mode, once per TV, and ? to see it again. */
+  function tvTips() {
+    var help = document.getElementById("tv-help");
+    var on = !!(room && room.game === "trivia" && window.TriviaTips && window.TriviaTips.keyFor(room.trivia || {}, ""));
+    if (help && help.hidden === on) help.hidden = !on;
+    if (on) window.TriviaTips.show(room.trivia || {}, "", { tv: true });
+  }
+  (function () {
+    var help = document.getElementById("tv-help");
+    if (help) help.addEventListener("click", function () {
+      if (room && window.TriviaTips) window.TriviaTips.again(room.trivia || {}, "", { tv: true });
+    });
+  })();
+  function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+
+  /* A name greys only after GnHost.GONE_MS off the network. No database event
+     arrives at that moment, so redraw once when the next one tips over. */
+  var expiryTimer = 0;
+  function redrawAtExpiry() {
+    clearTimeout(expiryTimer);
+    var wait = window.GnHost ? window.GnHost.nextExpiry(room, serverNow()) : 0;
+    if (wait) expiryTimer = setTimeout(function () { if (room) { render(); redrawAtExpiry(); } }, wait);
   }
 
   function watch(next) {
@@ -1352,18 +1488,63 @@
         deadRoom("Room " + code + " has expired.");
         return;
       }
+      if (data.game === "lobby") { toPicker(code); return; }
+      if (data.game === "wheel") { toWheel(code); return; }
+      if (data.game === "halls") { toHalls(code); return; }
+      if (data.game === "close") { toClose(code); return; }
+      if (data.game === "charades") { toCharades(code); return; }
+      if (data.game === "doodle") { toDoodle(code); return; }
+      if (data.game === "wtj") { toWtj(code); return; }
       if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv" && data.game !== "words") {
         deadRoom("Room " + code + " is a different game.");
         return;
       }
       clearTimeout(deadTimer);
       if (followGo(data)) return;
+      if (data.life && data.life.closed) {
+        /* Ended (Quit on a phone, or this TV left it): back to the menu. */
+        room = data;
+        if (window.GnLife) window.GnLife.tvLeft(code);
+        if (VIA && NOINPUT) { deadRoom("That game ended."); return; }
+        leaveRoom("");
+        return;
+      }
       room = data;
       render();
+      redrawAtExpiry();
+      tvSfx();
       tellShell(false);
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
+      tvTips();
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
+  }
+
+  /* Wheel of Misfortune has its own TV page. Same TV, same sign-in (same
+     origin), and ?via carries over, so the Cast receiver frame, AirPlay and
+     Fire TV just follow it there. */
+  function toWheel(roomCode) {
+    location.replace(baseDir() + "companions/wheel/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  /* A lobby room (one code, no game yet) shows on the picker. */
+  function toPicker(roomCode) {
+    location.replace(baseDir() + "tv-picker.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toClose(roomCode) {
+    location.replace(baseDir() + "companions/close/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toCharades(roomCode) {
+    location.replace(baseDir() + "companions/charades/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toDoodle(roomCode) {
+    location.replace(baseDir() + "companions/doodle/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toWtj(roomCode) {
+    location.replace(baseDir() + "companions/wtj/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toHalls(roomCode) {
+    location.replace(baseDir() + "halls.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }
 
   /* A room that ended or never existed. With a remote, the viewer presses
@@ -1412,11 +1593,18 @@
       var target = snap.val();
       going = "";
       if (from !== code) return;
-      var ok = target && target.tvId === uid &&
-        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words") &&
+      var ok = target && target.tvId === uid && !(target.life && target.life.closed) &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close" || target.game === "charades" || target.game === "doodle" || target.game === "wtj" || target.game === "lobby") &&
         !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
+      if (target.game === "lobby") { toPicker(next); return; }
+      if (target.game === "wheel") { toWheel(next); return; }
+      if (target.game === "halls") { toHalls(next); return; }
+      if (target.game === "close") { toClose(next); return; }
+      if (target.game === "charades") { toCharades(next); return; }
+      if (target.game === "doodle") { toDoodle(next); return; }
+      if (target.game === "wtj") { toWtj(next); return; }
       saveRoom(next);
       watch(next);
     }, function () {
@@ -1437,17 +1625,29 @@
     return out;
   }
 
+  /* Remote Back: same as the on-screen Back button (mid-game, gn-life.js asks Pause or Quit first). */
   document.addEventListener("keydown", function (event) {
     var key = event.key || "";
     var kc = event.keyCode;
-    var back = key === "ArrowUp" || key === "ArrowLeft" || kc === 37 || kc === 38;
-    var fwd = key === "ArrowDown" || key === "ArrowRight" || kc === 39 || kc === 40;
-    if (!back && !fwd) return;
+    if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    event.preventDefault();
+    leave();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    var key = event.key || "";
+    var kc = event.keyCode;
+    var left = key === "ArrowLeft" || kc === 37;
+    var right = key === "ArrowRight" || kc === 39;
+    var up = key === "ArrowUp" || kc === 38;
+    var down = key === "ArrowDown" || kc === 40;
+    if (!left && !right && !up && !down) return;
     var active = document.activeElement;
-    if (active && active.tagName === "INPUT" && (kc === 37 || kc === 39) && active.value) return;
+    if (active && active.tagName === "INPUT" && (left || right) && active.value) return;
     var list = focusables();
     if (!list.length) return;
     var at = list.indexOf(active);
+    var fwd = right || down;
     var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
     list[next].focus();
     event.preventDefault();
@@ -1497,6 +1697,11 @@
 
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
+  /* End screen: New game goes back to the Trivia page with the same room; Menu closes the room. */
+  els["tv-over-menu"].addEventListener("click", function () { leaveRoom("quit"); });
+  els["tv-over-new"].addEventListener("click", function () {
+    if (roomRef) roomRef.child("trivia/lobby").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {});
+  });
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
@@ -1512,25 +1717,52 @@
     } catch (e) {}
   });
 
-  /* Keep the screen awake where the Wake Lock API exists (Chromium 84+).
-     Older TVs ignore this; their own screen saver settings apply. */
-  function keepAwake() {
-    try {
-      if (!navigator.wakeLock || !navigator.wakeLock.request || wakeLock) return;
-      navigator.wakeLock.request("screen").then(function (lock) {
-        wakeLock = lock;
-        lock.addEventListener("release", function () { wakeLock = null; });
-      }).catch(function () {});
-    } catch (e) {}
-  }
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") keepAwake();
-  });
-
   window.addEventListener("resize", function () {
     qrFor = "";
     if (room) render();
   });
+
+
+  function pageQuery() {
+    var q = [];
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    return q.length ? "?" + q.join("&") : "";
+  }
+
+  /* The game menu is tv-picker.html. Anything that used to show the old
+     menu (Back from a lobby, ?menu=1) goes there instead. */
+  function showMenu() {
+    if (window.GnLife) window.GnLife.reset();
+    if (reactRef) { reactRef.off(); reactRef = null; }
+    if (roomRef) roomRef.off();
+    roomRef = null;
+    room = null;
+    code = "";
+    qrFor = "";
+    message("Opening the game menu\u2026");
+    location.replace(baseDir() + "tv-picker.html" + pageQuery());
+  }
+
+  function startPickedGame(id) {
+    if (id === "wheel") {
+      location.assign(baseDir() + "companions/wheel/tv.html" + pageQuery());
+      return;
+    }
+    if (id === "close") {
+      location.assign(baseDir() + "companions/close/tv.html" + pageQuery());
+      return;
+    }
+    if (id === "charades") {
+      location.assign(baseDir() + "companions/charades/tv.html" + pageQuery());
+      return;
+    }
+    if (id === "halls") {
+      location.assign(baseDir() + "halls.html" + pageQuery());
+      return;
+    }
+    createRoom(0, id);
+  }
 
   /* ---------- boot ---------- */
 
@@ -1558,7 +1790,40 @@
     });
   }
 
+
+  /* Shared TV sounds (gn-sound.js). Cheap cues only; Halls is not touched. */
+  var heardBuzz = "";
+  var heardStage = "";
+  var heardClock = 0;
+  function tvSfx() {
+    var sound = window.GnSound;
+    if (!sound || !room) return;
+    var trivia = room.trivia || {};
+    var stage = trivia.stage || "";
+    var buzzes = trivia.buzzes || {};
+    var ids = Object.keys(buzzes);
+    var top = ids.length ? ids.sort(function (a, b) { return (buzzes[a].at || 0) - (buzzes[b].at || 0); })[0] : "";
+    var key = top && buzzes[top] ? top + ":" + (buzzes[top].at || 0) : "";
+    if (key && key !== heardBuzz) { heardBuzz = key; sound.play("buzz"); }
+    if (stage && stage !== heardStage) {
+      heardStage = stage;
+      if (stage === "reveal" || stage === "freveal" || stage === "vreveal") sound.play("correct");
+      if (stage === "timeup") sound.play("timeup");
+    }
+    var parts, left;
+    if (trivia.timer && trivia.timer.status === "run" && typeof trivia.timer.endsAt === "number") {
+      left = Math.ceil((trivia.timer.endsAt - (typeof serverNow === "function" ? serverNow() : Date.now())) / 1000);
+      if (left <= 5 && left >= 1 && left !== heardClock) { heardClock = left; sound.play("timer"); }
+      if (left <= 0 && heardClock !== -1) { heardClock = -1; sound.play("timeup"); }
+    } else if (trivia.timer && trivia.timer.status === "pause" && trivia.timer.remainMs === 0 && heardClock > 0) {
+      heardClock = -1;
+      sound.play("timeup");
+    }
+  }
+
   function boot() {
+    if (window.GnSound) { window.GnSound.lofi("companions/trivia/lofi.mp3"); window.GnSound.music(true); }
+
     if (!window.firebase) {
       message("Couldn't load. Check the TV's internet, then reload.");
       return;
@@ -1575,17 +1840,22 @@
       offset = typeof value === "number" ? value : 0;
     });
     watchNet();
-    keepAwake();
     startClock();
     var first = normalizeCode(param("room") || param("code"));
-    message(first.length === 4 ? "Connecting…" : "Opening a room…");
+    var wantMenu = param("menu") === "1";
+    /* ?pick=<game>: opened by tv-picker.html. Open a fresh room for that game. */
+    var pick = param("pick");
+    if (pick !== "trivia" && pick !== "blockbuster" && pick !== "take5tv" && pick !== "words") pick = "";
+    message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : (pick ? "Opening a room…" : "Opening the game menu…")));
     var started = false;
     auth.onAuthStateChanged(function (user) {
       if (!user || started) return;
       started = true;
       uid = user.uid;
       if (first.length === 4) watch(first);
-      else openRoom();
+      else if (pick) startPickedGame(pick);
+      else if (NOINPUT && !wantMenu) openRoom();
+      else showMenu();
     });
     auth.signInAnonymously().catch(function () {
       if (!started) message("Couldn't connect. Check the TV's internet, then reload.");

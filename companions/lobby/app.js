@@ -1,0 +1,209 @@
+/* Phone lobby (rooms/{code}, game "lobby").
+   - ?room=CODE: join that room (from the TV's QR, the home Join box, or a
+     TV game's Back calling the phones over).
+   - no room: this phone hosts a fresh lobby (the home TV button), so it
+     can Cast/AirPlay it or have a TV browser type its code.
+   First phone in is the host. The host picks a game: with a TV it asks the
+   TV (lobby/pick) and the TV switches the room; with no TV this phone
+   switches it. Either way the room keeps its code and everyone follows
+   room.game to the game's page. With a TV on, the host also gets a remote
+   (lobby/key) for the TV picker, since a Cast/AirPlay screen has no remote. */
+import { db, auth, ensureUser, displayName, cleanName, iconField, EMULATOR } from "../../auth.js";
+import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { autoHost } from "../hostsync.js";
+import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
+
+const GAMES = ["trivia", "wheel", "close", "charades", "doodle", "wtj", "blockbuster", "take5tv", "words", "halls", "dungeons"];
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
+const $ = (id) => document.getElementById(id);
+const els = {};
+["connect", "error", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "games", "wait"].forEach((id) => { els[id] = $(id); });
+
+let uid = "";
+let code = "";
+let room = null;
+let myName = "";
+let offset = 0;
+let leaving = false;
+onValue(ref(db, ".info/serverTimeOffset"), (s) => { const v = s.val(); offset = typeof v === "number" ? v : 0; });
+const now = () => Date.now() + offset;
+const isHost = () => !!(room && room.hostId === uid);
+const expired = (d) => d && typeof d.createdAt === "number" && d.createdAt < now() - TWELVE_HOURS;
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function setError(t) { els.error.textContent = t || ""; }
+function title(id) { const c = (window.HUB.companions || []).find((x) => x.id === id); return c ? c.title : id; }
+
+function joinUrl(c) {
+  const u = new URL("./", location.href);
+  u.search = "";
+  u.searchParams.set("room", c);
+  if (EMULATOR) u.searchParams.set("emu", "1");
+  return u.href;
+}
+let qrFor = "";
+function drawQr(text) {
+  if (qrFor === text || typeof window.qrcode !== "function") return;
+  const qr = window.qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 2, total = n + q * 2;
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += "M" + (c + q) + " " + (r + q) + "h1v1h-1z";
+  els.qr.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total + '" shape-rendering="crispEdges" aria-hidden="true"><rect width="' + total + '" height="' + total + '" fill="#fff"/><path d="' + d + '" fill="#0b0a10"/></svg>';
+  els.qr.setAttribute("data-url", text);
+  qrFor = text;
+}
+
+/* ---------- follow the room's game ---------- */
+function gameUrl(game) {
+  const hop = window.HUB.hop && window.HUB.hop(game, location.href, code, myName, EMULATOR);
+  if (hop) return hop;
+  const u = new URL("../" + game + "/index.html", location.href);
+  u.searchParams.set("room", code);
+  if (myName) u.searchParams.set("name", myName);
+  if (EMULATOR) u.searchParams.set("emu", "1");
+  return u.href;
+}
+function follow(game) {
+  if (leaving || GAMES.indexOf(game) === -1) return;
+  leaving = true;
+  location.replace(gameUrl(game));
+}
+
+/* ---------- render ---------- */
+function players() {
+  const p = (room && room.players) || {};
+  return Object.keys(p).filter((k) => p[k] && p[k].name).map((k) => ({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 }))
+    .sort((a, b) => (a.joined - b.joined) || (a.id < b.id ? -1 : 1));
+}
+let gamesFor = "";
+function render() {
+  els.connect.hidden = true;
+  els["name-form"].hidden = true;
+  els.room.hidden = false;
+  els.code.textContent = code;
+  drawQr(joinUrl(code));
+  els.who.innerHTML = players().map((p, i) =>
+    '<li class="' + (p.id === room.hostId ? "is-host " : "") + (p.id === uid ? "is-me" : "") + '" style="background:' + COLORS[i % COLORS.length] + '" title="' + esc(p.name) + '">' +
+    esc(p.icon || p.name.charAt(0).toUpperCase()) + "</li>").join("");
+  const host = isHost();
+  const tv = !!room.tvId;
+  els.ontv.hidden = !tv;
+  els.pad.hidden = !(host && tv);
+  els.games.hidden = !host;
+  els.wait.hidden = host;
+  paintTvSlot(els["qh-slot"], host && !tv, { getCode: () => code, hasTv: () => !!(room && room.tvId) });
+  const key = host + "|" + tv;
+  if (host && gamesFor !== key) {
+    gamesFor = key;
+    els.games.innerHTML = GAMES.map((id) => '<button type="button" class="lb-game" data-game="' + id + '" aria-label="' + esc(title(id)) + '"><img src="../../picker-art/' + id + '-card.jpg" alt=""></button>').join("");
+  }
+}
+
+/* ---------- host actions ---------- */
+let n = 0;
+function tick() { n = Math.max(n + 1, now()); return n; }
+async function pick(id) {
+  if (!isHost() || leaving) return;
+  if (room.tvId) {
+    await set(ref(db, "rooms/" + code + "/lobby/pick"), { id, n: tick() }).catch(() => setError("Couldn't reach the TV."));
+    return;
+  }
+  /* No TV: this phone switches the room itself, same code. */
+  const patch = Object.assign({ game: id, lobby: null }, INIT[id] || {});
+  try { await update(ref(db, "rooms/" + code), patch); } catch (e) { setError("Couldn't start that game."); }
+}
+function key(k) {
+  if (!isHost() || !room.tvId) return;
+  set(ref(db, "rooms/" + code + "/lobby/key"), { k, n: tick() }).catch(() => {});
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+}
+els.games.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-game]");
+  if (b) { b.disabled = true; pick(b.getAttribute("data-game")).finally(() => { b.disabled = false; }); }
+});
+els.pad.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-k]");
+  if (b) key(b.getAttribute("data-k"));
+});
+
+/* ---------- join ---------- */
+function lifeSync() {
+  if (!window.GnLife || !room) return;
+  window.GnLife.sync(room, {
+    side: "phone", code, uid, game: "lobby", stage: "lobby", inGame: false, over: false, isHost: isHost(), name: myName,
+    write: (patch) => update(ref(db, "rooms/" + code), patch), now
+  });
+}
+function watch() {
+  onValue(ref(db, "rooms/" + code), (snap) => {
+    const d = snap.val();
+    if (!d || expired(d)) { setError("That room has ended."); els.room.hidden = true; return; }
+    room = d;
+    lifeSync();
+    if (d.life && d.life.closed) return;
+    if (d.game !== "lobby") { follow(d.game); return; }
+    if (!d.players || !d.players[uid]) { joinMe().catch(() => {}); return; }
+    claimHost();
+    render();
+  });
+}
+async function joinMe() {
+  const mine = ref(db, "rooms/" + code + "/players/" + uid);
+  const prev = (await get(mine)).val();
+  await set(mine, Object.assign({ name: myName, joined: prev && typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField()));
+}
+/* Nobody hosting (no host, or the host left): the first person in line takes
+   it, by compare-and-set. A host who is only asleep keeps the seat. */
+let claiming = false;
+async function claimHost() {
+  if (claiming || !room) return;
+  claiming = true;
+  try { await autoHost(code, uid, room, now()); } catch (e) {} finally { claiming = false; }
+}
+async function enter(c) {
+  const snap = await get(ref(db, "rooms/" + c));
+  const d = snap.val();
+  if (!d || expired(d) || (d.life && d.life.closed)) { els.connect.hidden = true; setError("No room " + c + "."); return; }
+  code = c;
+  if (d.game !== "lobby") { follow(d.game); return; }
+  try { localStorage.setItem("gn-player-lobby", JSON.stringify({ code, name: myName })); } catch (e) {}
+  await joinMe();
+  room = d;
+  watch();
+}
+function askName() {
+  return new Promise((resolve) => {
+    els.connect.hidden = true;
+    els["name-form"].hidden = false;
+    els["name-in"].focus();
+    els["name-form"].addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = cleanName(els["name-in"].value);
+      if (v) resolve(v);
+    });
+  });
+}
+
+async function boot() {
+  await ensureUser().catch(() => {});
+  uid = await settledUid();
+  if (!uid) { els.connect.hidden = true; setError("Couldn't connect. Check your internet."); return; }
+  const p = new URLSearchParams(location.search);
+  const c = normalizeCode(p.get("room") || p.get("code"));
+  myName = cleanName(p.get("name") || displayName() || "");
+  if (!myName) myName = await askName();
+  try {
+    if (c.length === 4) await enter(c);
+    else {
+      const next = await quickHostRoom("lobby");
+      try { history.replaceState(null, "", location.pathname + "?room=" + next + (EMULATOR ? "&emu=1" : "")); } catch (e) {}
+      await enter(next);
+    }
+  } catch (e) {
+    els.connect.hidden = true;
+    setError("Couldn't connect. Check your internet.");
+  }
+}
+boot();

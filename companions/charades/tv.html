@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charades · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3a0d2e">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Charades. Same rules as the other TV pages: ES5 script,
+     Firebase 8 namespaced SDK, no CSS grid/gap/clamp, remote-only
+     navigation (arrow keys + OK), and ?via=cast|airplay|firetv|browser.
+     The TV never shows the prompt: only the actor's phone does. -->
+<body class="tv">
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Charades</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <h1 class="ch-logo">Charades</h1>
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
+      <div class="ch-lobby-teams" id="ch-lobby-teams"></div>
+      <p class="ch-cfg" id="ch-cfg"></p>
+      <div class="ch-gear" id="ch-gear" hidden>
+        <button type="button" class="tv-btn tv-focus ch-opt" id="ch-opt-mode"></button>
+        <button type="button" class="tv-btn tv-focus ch-opt" id="ch-opt-secs"></button>
+        <button type="button" class="tv-btn tv-focus ch-opt" id="ch-opt-rounds"></button>
+      </div>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+        <button type="button" class="tv-btn tv-focus ch-gear-btn" id="tv-gear" aria-expanded="false">Settings</button>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap">Scan to join</p>
+    </div>
+  </section>
+
+  <section class="tv-panel ch-game" id="tv-game" hidden>
+    <div class="ch-main" id="ch-main"></div>
+    <aside class="ch-scores" id="ch-scores"></aside>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <p class="tv-kicker">Final scores</p>
+    <h1 class="ch-winner" id="ch-winner"></h1>
+    <ol class="ch-final" id="ch-final"></ol>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+    </div>
+  </section>
+</div>
+<div class="ch-flash" id="ch-flash" aria-hidden="true"></div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="packs.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

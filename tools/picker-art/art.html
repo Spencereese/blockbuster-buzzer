@@ -1,0 +1,296 @@
+<!doctype html>
+<!-- Source for the TV picker art (picker-art/*.jpg). Not shipped to players.
+     Rebuild: node tools/picker-art/build.js (needs Playwright and the Google
+     fonts named below installed on the machine). All shapes are drawn here;
+     no outside images. Fonts are SIL OFL and only baked into the JPEGs. -->
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}svg{display:block;width:100vw;height:100vh}</style>
+</head><body>
+<script>
+var q = new URLSearchParams(location.search);
+var G = q.get("g"), MODE = q.get("mode") || "card";
+var NOISE = '<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.07 0"/></filter>' +
+  '<filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.45"/></filter>' +
+  '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>' +
+  '<radialGradient id="vig" cx="50%" cy="45%" r="75%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.55"/></radialGradient>';
+function finish(defs, body, title) {
+  return '<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><defs>' + NOISE + defs + '</defs>' + body +
+    '<rect width="1600" height="900" fill="url(#vig)"/><rect width="1600" height="900" filter="url(#n)"/>' + (MODE === "card" ? title : "") + '</svg>';
+}
+function rays(cx, cy, n, col) {
+  var s = "", i, a0, a1;
+  for (i = 0; i < n; i += 2) {
+    a0 = i / n * Math.PI * 2; a1 = (i + 1) / n * Math.PI * 2;
+    s += '<path d="M' + cx + ' ' + cy + 'L' + (cx + Math.cos(a0) * 2000) + ' ' + (cy + Math.sin(a0) * 2000) + 'L' + (cx + Math.cos(a1) * 2000) + ' ' + (cy + Math.sin(a1) * 2000) + 'Z" fill="' + col + '"/>';
+  }
+  return s;
+}
+  /* Shared drawn pieces for Doodle Relay (also used in tools/picker-art/art.html). */
+  function drPaper(x, y, w, h, rot, body) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')">' +
+      '<rect x="' + (-w / 2 + 8) + '" y="' + (-h / 2 + 12) + '" width="' + w + '" height="' + h + '" rx="18" fill="#000" opacity=".3"/>' +
+      '<rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="18" fill="#fff8ec" stroke="#e7d6b8" stroke-width="4"/>' +
+      '<rect x="' + (-w / 2 + 14) + '" y="' + (-h / 2 - 14) + '" width="90" height="30" rx="6" fill="#ffd23f" opacity=".9" transform="rotate(-4)"/>' + body + "</g>";
+  }
+  function drLines(cx, cy, w, col) {
+    return '<path d="M' + (cx - w / 2) + " " + cy + "h" + w + "M" + (cx - w / 2) + " " + (cy + 34) + "h" + (w * 0.62) + '" stroke="' + col + '" stroke-width="16" stroke-linecap="round"/>';
+  }
+  function drCat(cx, cy, s) {
+    return '<g transform="translate(' + cx + " " + cy + ") scale(" + s + ')" fill="none" stroke="#7c4dcc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M-78 -20C-84 -80 -40 -104 0 -104C40 -104 84 -80 78 -20C74 40 44 74 0 74C-44 74 -74 40 -78 -20Z"/>' +
+      '<path d="M-72 -66L-84 -140L-28 -100M72 -66L84 -140L28 -100"/>' +
+      '<circle cx="-30" cy="-26" r="7" fill="#7c4dcc"/><circle cx="30" cy="-26" r="7" fill="#7c4dcc"/>' +
+      '<path d="M-12 8L0 18L12 8M0 18v12M0 30c-8 12 -22 10 -28 2M0 30c8 12 22 10 28 2"/>' +
+      '<path d="M-70 6l-56 -14M-70 26l-58 10M70 6l56 -14M70 26l58 10"/></g>';
+  }
+  function drPencil(x, y, rot, s) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ") scale(" + s + ')">' +
+      '<rect x="-26" y="-190" width="52" height="40" rx="10" fill="#f28ca6"/>' +
+      '<rect x="-28" y="-152" width="56" height="20" fill="#c9ced8"/>' +
+      '<rect x="-26" y="-132" width="52" height="210" fill="#ffd23f"/><rect x="-8" y="-132" width="10" height="210" fill="#f2b71a"/>' +
+      '<path d="M-26 78h52L0 140z" fill="#f3d2a0"/><path d="M-9 116L0 140l9-24z" fill="#2a2233"/></g>';
+  }
+  function drArrow(d) {
+    return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
+  }
+
+/* Who's the Jew?: a fan of face-down role cards on a holiday table, one card
+   turned face up with a gold Star of David, a magnifying glass, challah and
+   candles. Drawn, no emoji. */
+function wjStarPath(cx, cy, R) {
+  var d = "", t, i, a;
+  for (t = 0; t < 2; t++) for (i = 0; i < 3; i++) {
+    a = -Math.PI / 2 + t * Math.PI / 3 + i * 2 * Math.PI / 3;
+    d += (i ? "L" : "M") + (cx + Math.cos(a) * R).toFixed(1) + " " + (cy + Math.sin(a) * R).toFixed(1);
+  }
+  return d + "Z";
+}
+function wjCard(x, y, rot, face, s) {
+  var g = '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + (s || 1) + ')">';
+  g += '<rect x="-112" y="-156" width="240" height="340" rx="22" fill="#000" opacity=".32" transform="translate(10 14)"/>';
+  g += '<rect x="-120" y="-170" width="240" height="340" rx="22" fill="#fff8e8" stroke="#d9c59a" stroke-width="5"/>';
+  if (face === "back") {
+    g += '<rect x="-106" y="-156" width="212" height="312" rx="14" fill="url(#wjback)"/>';
+    var dots = "", r, c;
+    for (r = 0; r < 6; r++) for (c = 0; c < 4; c++) dots += '<path d="' + wjStarPath(-80 + c * 54 + (r % 2) * 27 - 13, -130 + r * 52, 13) + '" fill="none" stroke="#f2c14e" stroke-width="2.5" opacity=".55"/>';
+    g += dots;
+    g += '<circle cx="0" cy="0" r="64" fill="#0e1c4a" stroke="#f2c14e" stroke-width="6"/><path d="' + wjStarPath(0, 0, 46) + '" fill="url(#wjgold)" stroke="#fff1a8" stroke-width="3" stroke-linejoin="round"/>';
+  } else {
+    g += '<rect x="-106" y="-156" width="212" height="312" rx="14" fill="none" stroke="#f2c14e" stroke-width="6"/>';
+    g += '<circle cx="0" cy="-30" r="82" fill="#1d3a8a"/><path d="' + wjStarPath(0, -30, 62) + '" fill="url(#wjgold)" stroke="#fff1a8" stroke-width="3" stroke-linejoin="round"/>';
+    g += '<text x="0" y="122" text-anchor="middle" font-family="Titan One" font-size="50" fill="#1d3a8a">JEWISH</text>';
+  }
+  return g + "</g>";
+}
+function wjGlass(x, y, rot) {
+  return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ')">' +
+    '<path d="M78 78L190 190" stroke="#3a2a14" stroke-width="40" stroke-linecap="round"/><path d="M78 78L190 190" stroke="#8a5a2a" stroke-width="26" stroke-linecap="round"/>' +
+    '<circle cx="0" cy="0" r="118" fill="#bfe6ff" opacity=".28"/><circle cx="0" cy="0" r="118" fill="none" stroke="#f2c14e" stroke-width="22"/>' +
+    '<path d="M-62 -40a74 74 0 0 1 50 -46" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/></g>';
+}
+function wjTable() {
+  return '<ellipse cx="1160" cy="800" rx="520" ry="120" fill="#5a3418"/><ellipse cx="1160" cy="780" rx="520" ry="120" fill="#8a5428"/>' +
+    '<ellipse cx="1160" cy="770" rx="470" ry="100" fill="#a8693a" opacity=".7"/>';
+}
+function wjChallah(x, y, s) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><ellipse cx="0" cy="10" rx="150" ry="56" fill="#000" opacity=".25"/>' +
+    '<ellipse cx="0" cy="0" rx="150" ry="58" fill="#d9923b"/><ellipse cx="0" cy="-8" rx="146" ry="50" fill="#f0b458"/>' +
+    '<path d="M-120 -10c30 -40 60 30 90 -10s60 30 90 -10s60 30 80 -6" fill="none" stroke="#b8742a" stroke-width="9" stroke-linecap="round"/>' +
+    '<g fill="#fff3c4"><circle cx="-60" cy="-26" r="4"/><circle cx="-10" cy="-34" r="4"/><circle cx="40" cy="-24" r="4"/><circle cx="80" cy="-32" r="4"/></g></g>';
+}
+function wjCandle(x, y, s, ms) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><path d="M-40 0h80l-12 26h-56z" fill="#c9a24a"/><rect x="-14" y="-20" width="28" height="22" fill="#c9a24a"/>' +
+    '<rect x="-16" y="-170" width="32" height="152" rx="8" fill="#fff4dc"/><path d="M-16 -40h32" stroke="#e6d3a8" stroke-width="4"/>' +
+    '<g class="wj-flame"><path d="M0 -250c22 30 30 44 30 64a30 30 0 0 1-60 0c0-20 8-34 30-64z" fill="#ffb12e"/><path d="M0 -226c10 16 14 24 14 34a14 14 0 0 1-28 0c0-10 4-18 14-34z" fill="#fff3a8"/></g></g>';
+}
+
+var D = {
+  trivia: function () {
+    return finish('<radialGradient id="bg" cx="72%" cy="40%" r="80%"><stop offset="0" stop-color="#8d3cf0"/><stop offset="0.45" stop-color="#3d1288"/><stop offset="1" stop-color="#14062e"/></radialGradient>' +
+      '<radialGradient id="btn" cx="40%" cy="30%" r="70%"><stop offset="0" stop-color="#ff8a7a"/><stop offset="0.5" stop-color="#e5243b"/><stop offset="1" stop-color="#8f0f20"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1150, 380, 28, "rgba(255,255,255,0.045)") +
+      '<circle cx="1150" cy="380" r="260" fill="#ffc93c" opacity="0.35" filter="url(#glow)"/>' +
+      '<g font-family="Titan One" text-anchor="middle">' +
+      '<text x="1500" y="250" font-size="190" fill="#ff5fa2" opacity="0.55" transform="rotate(18 1500 250)">?</text>' +
+      '<text x="860" y="300" font-size="150" fill="#3ee0ff" opacity="0.5" transform="rotate(-20 860 300)">?</text>' +
+      '<text x="1420" y="800" font-size="130" fill="#3ee0ff" opacity="0.45" transform="rotate(12 1420 800)">?</text>' +
+      '<text x="1160" y="610" font-size="560" fill="#ffc93c" filter="url(#sh)" transform="rotate(8 1160 610)">?</text></g>' +
+      '<g transform="translate(1330 720)"><ellipse cx="0" cy="40" rx="150" ry="42" fill="#2a0b4d"/><rect x="-150" y="0" width="300" height="40" fill="#3a1166"/><ellipse cx="0" cy="0" rx="150" ry="42" fill="#4d1a80"/><ellipse cx="0" cy="-18" rx="112" ry="34" fill="url(#btn)"/><ellipse cx="-30" cy="-30" rx="40" ry="10" fill="#fff" opacity="0.45"/></g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="110" y="640" font-size="120" fill="#ffc93c">TV</text><text x="104" y="800" font-size="200" fill="#fff">TRIVIA</text></g>');
+  },
+  halls: function () {
+    var leaves = "", i;
+    var L = [[60, 120, -30, 1.3], [180, 40, 20, 1], [1540, 860, 150, 1.4], [1420, 900, 200, 1.1], [30, 880, 60, 1.2], [1580, 120, 120, 1]];
+    for (i = 0; i < L.length; i++) leaves += '<g transform="translate(' + L[i][0] + ' ' + L[i][1] + ') rotate(' + L[i][2] + ') scale(' + L[i][3] + ')"><path d="M0 0C60-70 160-70 230 0C160 70 60 70 0 0Z" fill="#2f7d3a"/><path d="M0 0L230 0" stroke="#1b4d22" stroke-width="6"/></g>';
+    var flies = "";
+    var F = [[820, 300], [900, 520], [1480, 380], [1260, 160], [980, 760], [1530, 620], [760, 640]];
+    for (i = 0; i < F.length; i++) flies += '<circle cx="' + F[i][0] + '" cy="' + F[i][1] + '" r="22" fill="#ffe28a" opacity="0.35" filter="url(#glow)"/><circle cx="' + F[i][0] + '" cy="' + F[i][1] + '" r="6" fill="#fff3c4"/>';
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c2416"/><stop offset="0.6" stop-color="#174a29"/><stop offset="1" stop-color="#0a1c11"/></linearGradient>' +
+      '<linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05110a"/><stop offset="1" stop-color="#0d2414"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1150" cy="420" r="330" fill="#e8b84a" opacity="0.3" filter="url(#glow)"/>' +
+      '<g transform="translate(1150 0)"><path d="M-330 900V430A330 330 0 0 1 330 430V900Z" fill="#4b5a3a"/><path d="M-280 900V440A280 280 0 0 1 280 440V900Z" fill="#6b7a52"/>' +
+      '<path d="M-230 900V450A230 230 0 0 1 230 450V900Z" fill="url(#door)"/>' +
+      '<g fill="#3d4a2e"><rect x="-330" y="560" width="50" height="34"/><rect x="280" y="620" width="50" height="34"/><rect x="-330" y="720" width="50" height="34"/><rect x="280" y="480" width="50" height="34"/></g>' +
+      '<ellipse cx="-62" cy="610" rx="34" ry="24" fill="#ffd34d"/><ellipse cx="62" cy="610" rx="34" ry="24" fill="#ffd34d"/><ellipse cx="-56" cy="612" rx="12" ry="18" fill="#05110a"/><ellipse cx="68" cy="612" rx="12" ry="18" fill="#05110a"/>' +
+      '<circle cx="-62" cy="610" r="70" fill="#ffd34d" opacity="0.25" filter="url(#glow)"/><circle cx="62" cy="610" r="70" fill="#ffd34d" opacity="0.25" filter="url(#glow)"/></g>' + flies + leaves,
+      '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="104" y="650" font-size="200" fill="#ffe9a8">WILD</text><text x="104" y="830" font-size="200" fill="#ffe9a8">HALLS</text></g>');
+  },
+  blockbuster: function () {
+    var holes = "", i;
+    for (i = -2; i < 22; i++) holes += '<rect x="' + (i * 90) + '" y="14" width="44" height="34" rx="6" fill="#26345e"/><rect x="' + (i * 90) + '" y="182" width="44" height="34" rx="6" fill="#26345e"/>';
+    var stars = "";
+    var S = [[700, 120], [980, 90], [1300, 150], [1520, 70], [860, 260], [1450, 300], [620, 60]];
+    for (i = 0; i < S.length; i++) stars += '<circle cx="' + S[i][0] + '" cy="' + S[i][1] + '" r="' + (3 + i % 3) + '" fill="#fff" opacity="0.8"/>';
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#040922"/><stop offset="1" stop-color="#10255e"/></linearGradient>' +
+      '<linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.55"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="0.55" stop-color="#ffc21a"/><stop offset="1" stop-color="#e08e00"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + stars +
+      '<path d="M980 900L760 0H900L1060 900Z" fill="url(#beam)"/><path d="M1300 900L1420 0H1560L1380 900Z" fill="url(#beam)"/><path d="M1140 900L1180 0H1260L1210 900Z" fill="url(#beam)" opacity="0.6"/>' +
+      '<g transform="translate(560 470) rotate(-14)"><rect x="-300" y="0" width="2200" height="230" fill="#0b0f1e"/>' + holes +
+      '<g fill="#1b2a55"><rect x="60" y="62" width="240" height="106" rx="6"/><rect x="330" y="62" width="240" height="106" rx="6"/><rect x="600" y="62" width="240" height="106" rx="6"/><rect x="870" y="62" width="240" height="106" rx="6"/><rect x="1140" y="62" width="240" height="106" rx="6"/></g>' +
+      '<g fill="#f5c518" opacity="0.85"><circle cx="450" cy="115" r="30"/><path d="M700 85l30 30-30 30z"/><rect x="960" y="95" width="60" height="40" rx="6"/></g></g>' +
+      '<g transform="translate(1300 330) rotate(-8)" filter="url(#sh)"><rect x="0" y="40" width="260" height="150" rx="10" fill="#151b2e" stroke="#f5c518" stroke-width="8"/><path d="M0 40L30 -20H260L230 40Z" fill="#f5c518"/><path d="M60 -20L90 40M120 -20L150 40M180 -20L210 40" stroke="#151b2e" stroke-width="22"/></g>',
+      '<g filter="url(#sh)" font-family="Anton"><text x="100" y="800" font-size="240" letter-spacing="4" fill="url(#gold)">BLOCKBUSTER</text></g>');
+  },
+  take5tv: function () {
+    var dots = "", x, y;
+    for (y = 20; y < 900; y += 40) for (x = (y / 40 % 2) * 20; x < 1600; x += 40) dots += '<circle cx="' + x + '" cy="' + y + '" r="5"/>';
+    function card(cx, cy, rot, n, red) {
+      return '<g transform="translate(' + cx + ' ' + cy + ') rotate(' + rot + ')" filter="url(#sh)"><rect x="-120" y="-170" width="240" height="340" rx="22" fill="' + (red ? "#b0102a" : "#fffaf0") + '" stroke="#b0102a" stroke-width="8"/>' +
+        '<text x="0" y="110" text-anchor="middle" font-family="Bungee" font-size="' + (n.length > 1 ? 120 : 150) + '" fill="' + (red ? "#fffaf0" : "#b0102a") + '">' + n + '</text>' +
+        '<path d="M-40 -110c-30 -10 -40 -40 -30 -60c10 30 40 30 70 30c30 0 60 0 70 -30c10 20 0 50 -30 60c0 30 -20 50 -40 50s-40 -20 -40 -50z" fill="' + (red ? "#fffaf0" : "#b0102a") + '" opacity="0.9" transform="scale(0.8) translate(0 -20)"/></g>';
+    }
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset="1" stop-color="#f08a00"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><g fill="#b0102a" opacity="0.07">' + dots + '</g>' +
+      card(980, 430, -18, "5", false) + card(1170, 400, -4, "11", false) + card(1360, 430, 10, "23", false) + card(1500, 520, 24, "66", true),
+      '<g filter="url(#sh)" font-family="Bungee"><text x="100" y="800" font-size="230" fill="#b0102a" stroke="#fffaf0" stroke-width="10" paint-order="stroke">TAKE 5</text></g>');
+  },
+  words: function () {
+    var W = ["MOON", "SPY", "APPLE", "TRAIN", "GHOST", "ROBOT", "PIANO", "SHARK", "CROWN", "LASER", "OCEAN", "CAKE", "KNIGHT", "HONEY", "COMET", "BRIDGE", "TIGER", "MAGIC", "ROCKET", "DRAGON"];
+    var C = ["#f4ead2", "#2f6fe0", "#f4ead2", "#e0384a", "#f4ead2", "#f4ead2", "#e0384a", "#2f6fe0", "#f4ead2", "#2f6fe0", "#e0384a", "#f4ead2", "#f4ead2", "#2f6fe0", "#f4ead2", "#1c1a24", "#e0384a", "#f4ead2", "#2f6fe0", "#f4ead2"];
+    var t = "", i, r, c;
+    for (i = 0; i < 20; i++) {
+      r = Math.floor(i / 5); c = i % 5;
+      var dark = C[i] !== "#f4ead2";
+      t += '<g transform="translate(' + (c * 250) + ' ' + (r * 150) + ')"><rect width="230" height="130" rx="14" fill="' + C[i] + '"/><text x="115" y="80" text-anchor="middle" font-family="Archivo Black" font-size="34" fill="' + (dark ? "#fff" : "#2a2633") + '">' + W[i] + '</text></g>';
+    }
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f1e4a"/><stop offset="0.55" stop-color="#1a2e6e"/><stop offset="1" stop-color="#5a1424"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1200" cy="380" r="320" fill="#3b7bff" opacity="0.25" filter="url(#glow)"/>' +
+      '<g transform="translate(720 -40) rotate(-12) skewX(-6)" filter="url(#sh)" opacity="0.95">' + t + '</g>',
+      '<g filter="url(#sh)" font-family="Archivo Black"><text x="100" y="650" font-size="150" fill="#fff">SECRET</text><text x="100" y="810" font-size="150" fill="#ffd54a">WORDS</text></g>');
+  },
+  wheel: function () {
+    var cols = ["#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#7a3a9a", "#e8508f", "#f5c518", "#2f7fd8", "#3aa55d", "#ff7a1a", "#1c1030"];
+    var s = "", i, a0, a1, R = 470, cx = 1460, cy = 450;
+    for (i = 0; i < 12; i++) {
+      a0 = (i / 12) * Math.PI * 2 - 0.2; a1 = ((i + 1) / 12) * Math.PI * 2 - 0.2;
+      s += '<path d="M' + cx + ' ' + cy + 'L' + (cx + Math.cos(a0) * R) + ' ' + (cy + Math.sin(a0) * R) + 'A' + R + ' ' + R + ' 0 0 1 ' + (cx + Math.cos(a1) * R) + ' ' + (cy + Math.sin(a1) * R) + 'Z" fill="' + cols[i] + '" stroke="#1a0826" stroke-width="6"/>';
+    }
+    var bulbs = "";
+    for (i = 0; i < 36; i++) { a0 = i / 36 * Math.PI * 2; bulbs += '<circle cx="' + (cx + Math.cos(a0) * (R + 26)) + '" cy="' + (cy + Math.sin(a0) * (R + 26)) + '" r="9" fill="' + (i % 2 ? "#fff6c8" : "#ffd54a") + '"/>'; }
+    return finish('<radialGradient id="bg" cx="70%" cy="50%" r="80%"><stop offset="0" stop-color="#6d1b8a"/><stop offset="1" stop-color="#1a0626"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="' + cx + '" cy="' + cy + '" r="560" fill="#ff5fa2" opacity="0.25" filter="url(#glow)"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R + 46) + '" fill="#2a0a3a" stroke="#f5c518" stroke-width="10"/>' + s + bulbs +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="70" fill="#1a0826" stroke="#f5c518" stroke-width="10"/>' +
+      '<path d="M' + (cx - R - 90) + ' ' + (cy - 30) + 'L' + (cx - R + 10) + ' ' + cy + 'L' + (cx - R - 90) + ' ' + (cy + 30) + 'Z" fill="#fff" filter="url(#sh)"/>',
+      '<g filter="url(#sh)"><text x="104" y="620" font-family="Outfit" font-weight="800" font-size="90" letter-spacing="10" fill="#ffd54a">WHEEL OF</text><text x="96" y="790" font-family="Shrikhand" font-size="128" fill="#fff">Misfortune</text></g>');
+  },
+  close: function () {
+    var ticks = "", i;
+    for (i = 0; i <= 24; i++) ticks += '<rect x="' + (700 + i * 36) + '" y="' + (i % 4 ? 560 : 540) + '" width="6" height="' + (i % 4 ? 40 : 80) + '" fill="#e6fffb" opacity="0.7"/>';
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062b35"/><stop offset="0.6" stop-color="#0b5a62"/><stop offset="1" stop-color="#073640"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1300" cy="300" r="300" fill="#ff9f1c" opacity="0.3" filter="url(#glow)"/>' +
+      '<text x="1560" y="420" text-anchor="end" font-family="Russo One" font-size="330" fill="none" stroke="#e6fffb" stroke-width="5" opacity="0.18">1,234</text>' +
+      '<rect x="700" y="575" width="870" height="12" rx="6" fill="#2ec4b6"/><rect x="1330" y="575" width="240" height="12" rx="6" fill="#ef476f"/>' + ticks +
+      '<text x="1450" y="660" text-anchor="middle" font-family="Russo One" font-size="40" fill="#ef476f">OVER</text>' +
+      '<g filter="url(#sh)"><path d="M900 470v100" stroke="#ffa94d" stroke-width="10"/><circle cx="900" cy="450" r="34" fill="#ffa94d"/>' +
+      '<path d="M1080 500v70" stroke="#4dabf7" stroke-width="10"/><circle cx="1080" cy="480" r="30" fill="#4dabf7"/>' +
+      '<path d="M1270 430v140" stroke="#ffd54a" stroke-width="12"/><circle cx="1270" cy="400" r="42" fill="#ffd54a"/>' +
+      '<path d="M1420 490v80" stroke="#f783ac" stroke-width="10"/><circle cx="1420" cy="470" r="30" fill="#f783ac"/></g>' +
+      '<rect x="1180" y="230" width="190" height="96" rx="20" fill="#fff" filter="url(#sh)"/><text x="1275" y="296" text-anchor="middle" font-family="Russo One" font-size="54" fill="#0b3c49">1,200</text><path d="M1262 326l13 20 13-20z" fill="#fff"/>',
+      '<g filter="url(#sh)" font-family="Russo One"><text x="100" y="650" font-size="150" fill="#fff">CLOSE</text><text x="100" y="810" font-size="150" fill="#ff9f1c">ENOUGH</text></g>');
+  },
+  charades: function () {
+    /* A lit stage: red curtains drawn back on both sides, a gold spotlight
+       on a mime-style actor (striped shirt, beret) holding a prompt card to
+       their forehead, and a big gold timer ring behind. */
+    var stripes = "", y;
+    for (y = -118; y <= -10; y += 27) stripes += '<path d="M-80 ' + y + 'H80" stroke="#3a0d2e" stroke-width="11"/>';
+    var actor = '<g filter="url(#sh)">' +
+      /* legs */
+      '<path d="M-34 -40L-58 150" stroke="#241023" stroke-width="40" stroke-linecap="round"/>' +
+      '<path d="M34 -40L66 150" stroke="#241023" stroke-width="40" stroke-linecap="round"/>' +
+      '<ellipse cx="-72" cy="156" rx="34" ry="14" fill="#241023"/><ellipse cx="82" cy="156" rx="34" ry="14" fill="#241023"/>' +
+      /* torso with stripes */
+      '<path d="M-62 -236C-62 -262 62 -262 62 -236L54 -30L-54 -30Z" fill="#fbf3e4"/>' +
+      '<g clip-path="url(#torso)">' + stripes + '</g>' +
+      /* arms: left up holding card to forehead, right out */
+      '<path d="M-52 -226C-130 -250 -150 -330 -118 -392" fill="none" stroke="#fbf3e4" stroke-width="34" stroke-linecap="round"/>' +
+      '<path d="M52 -226C120 -214 176 -250 206 -300" fill="none" stroke="#fbf3e4" stroke-width="34" stroke-linecap="round"/>' +
+      '<circle cx="-114" cy="-402" r="22" fill="#fbf3e4"/><circle cx="212" cy="-310" r="22" fill="#fbf3e4"/>' +
+      /* head */
+      '<circle cx="0" cy="-318" r="64" fill="#fbf3e4"/>' +
+      '<circle cx="-14" cy="-300" r="6" fill="#3a0d2e"/><circle cx="26" cy="-300" r="6" fill="#3a0d2e"/>' +
+      '<path d="M-8 -276C4 -266 20 -266 30 -278" fill="none" stroke="#3a0d2e" stroke-width="6" stroke-linecap="round"/>' +
+      /* beret */
+      '<path d="M-70 -356C-66 -404 70 -410 78 -366C60 -350 -40 -344 -70 -356Z" fill="#c4213f"/>' +
+      '<circle cx="8" cy="-404" r="9" fill="#c4213f"/>' +
+      '</g>';
+    var card = '<g transform="rotate(-10)" filter="url(#sh)"><rect x="-104" y="-62" width="208" height="124" rx="16" fill="#fff8ec" stroke="#e0b86a" stroke-width="6"/>' +
+      '<text x="0" y="26" text-anchor="middle" font-family="Archivo Black" font-size="76" fill="#3a0d2e">?</text></g>';
+    function curtain(side) {
+      var g = "", k;
+      if (side === "l") {
+        for (k = 0; k < 5; k++) g += '<path d="M' + (10 + k * 40) + ' 0C' + (k * 40 + 40) + ' 300 ' + (k * 40 - 10) + ' 620 ' + (k * 40 + 20) + ' 900" fill="none" stroke="#5a0a22" stroke-width="12" opacity="0.5"/>';
+        return '<g clip-path="url(#cl)"><path d="M0 0H230C210 260 150 520 40 760C20 700 6 640 0 560Z" fill="url(#cur)"/>' + g + '</g>';
+      }
+      for (k = 0; k < 5; k++) g += '<path d="M' + (110 + k * 40) + ' 0C' + (k * 40 + 90) + ' 300 ' + (k * 40 + 130) + ' 620 ' + (k * 40 + 100) + ' 900" fill="none" stroke="#5a0a22" stroke-width="12" opacity="0.5"/>';
+      return '<g clip-path="url(#cr)"><path d="M1370 0H1600V560C1594 640 1580 700 1560 760C1450 520 1390 260 1370 0Z" fill="url(#cur)"/>' + g + '</g>';
+    }
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1446"/><stop offset="0.6" stop-color="#3a0d2e"/><stop offset="1" stop-color="#24081d"/></linearGradient>' +
+      '<linearGradient id="cur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c42a4a"/><stop offset="0.5" stop-color="#8e1533"/><stop offset="1" stop-color="#b32444"/></linearGradient>' +
+      '<linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff09a"/><stop offset="1" stop-color="#e8a800"/></linearGradient>' +
+      '<clipPath id="cl"><path d="M0 0H230C210 260 150 520 40 760C20 700 6 640 0 560Z"/></clipPath>' +
+      '<clipPath id="cr"><path d="M1370 0H1600V560C1594 640 1580 700 1560 760C1450 520 1390 260 1370 0Z"/></clipPath>' +
+      '<clipPath id="torso"><path d="M-62 -236C-62 -262 62 -262 62 -236L54 -30L-54 -30Z"/></clipPath>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' +
+      '<path d="M1120 -40L760 900H1480Z" fill="#ffd54a" opacity="0.14"/>' +
+      '<ellipse cx="1120" cy="800" rx="420" ry="60" fill="#ffd54a" opacity="0.18"/>' +
+      '<g transform="translate(1290 440)"><circle r="190" fill="#2a0a22" opacity="0.55"/><circle r="190" fill="none" stroke="#5a3a10" stroke-width="38"/>' +
+      '<circle r="190" fill="none" stroke="url(#ring)" stroke-width="30"/>' +
+      '<path d="M0 -190A190 190 0 0 1 180 60" fill="none" stroke="#7a5410" stroke-width="30" stroke-linecap="butt" opacity="0.75"/>' +
+      '<rect x="-20" y="-238" width="40" height="36" rx="8" fill="url(#ring)"/><rect x="-8" y="-214" width="16" height="20" fill="#7a5410"/></g>' +
+      '<g transform="translate(1110 660)">' + actor + '</g>' +
+      '<g transform="translate(990 226)">' + card + '</g>' +
+      curtain("l") + curtain("r") +
+      '<rect x="0" y="0" width="1600" height="56" fill="#7a1028"/><path d="M0 56H1600" stroke="#ffd54a" stroke-width="8"/>',
+      '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="250" y="560" font-size="170" fill="#ffd6ea">CHARADES</text></g>');
+  },
+  doodle: function () {
+    return finish('<radialGradient id="bg" cx="72%" cy="45%" r="80%"><stop offset="0" stop-color="#7c4dcc"/><stop offset="0.5" stop-color="#3a1d63"/><stop offset="1" stop-color="#1d0f33"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1150, 430, 26, "rgba(255,255,255,0.04)") +
+      '<circle cx="1150" cy="430" r="330" fill="#ff6b9d" opacity="0.3" filter="url(#glow)"/>' +
+      '<g transform="translate(600 80)">' +
+      drArrow("M150 560C260 640 420 640 520 560") + drArrow("M560 250C660 170 800 170 880 240") +
+      drPaper(210, 250, 300, 360, -8, drLines(0, -30, 190, "#ff6b9d")) +
+      drPaper(540, 470, 320, 380, 4, drCat(0, 10, 1)) +
+      drPaper(800, 230, 300, 360, 8, drLines(0, -30, 190, "#1c7ed6")) +
+      '<g transform="translate(530 220)">' + drPencil(165, 210, 32, 1.25) + '</g></g>',
+      '<g filter="url(#sh)" font-family="Archivo Black"><text x="100" y="650" font-size="150" fill="#fff">DOODLE</text><text x="100" y="810" font-size="150" fill="#ffd23f">RELAY</text></g>');
+  },
+  wtj: function () {
+    return finish('<radialGradient id="bg" cx="72%" cy="42%" r="80%"><stop offset="0" stop-color="#2a4aa8"/><stop offset="0.5" stop-color="#142a6e"/><stop offset="1" stop-color="#070e2a"/></radialGradient>' +
+      '<linearGradient id="wjback" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a4aa8"/><stop offset="1" stop-color="#0e1c4a"/></linearGradient>' +
+      '<linearGradient id="wjgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#c98a12"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 400, 28, "rgba(255,255,255,0.045)") +
+      '<circle cx="1180" cy="400" r="330" fill="#f2c14e" opacity="0.28" filter="url(#glow)"/>' +
+      wjTable() + wjCandle(760, 760, 0.9) + wjCandle(1520, 760, 0.9) +
+      '<g filter="url(#sh)">' + wjCard(930, 440, -20, "back") + wjCard(1420, 450, 20, "back") + wjCard(1170, 400, 0, "jew") + '</g>' +
+      wjChallah(1000, 800, 0.9) +
+      '<g filter="url(#sh)">' + wjGlass(1390, 330, 0) + '</g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="100" y="600" font-size="120" fill="#fff">WHO\'S THE</text><text x="100" y="800" font-size="200" fill="#f2c14e">JEW?</text></g>');
+  }
+};
+document.body.innerHTML = D[G] ? D[G]() : "unknown game";
+</script>
+</body></html>
