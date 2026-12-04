@@ -15,6 +15,7 @@
 		516B27AAEF734AD6CB635B80 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBFBF4F0AA1D433ABDE84B67 /* Haptics.swift */; };
 		82AA5772F003338D02F878B4 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60367C6E5D1FA51B76D4143 /* CastBridge.swift */; };
 		84C79BBB669CF96F8A290C43 /* PutOnTVViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38E307F4719DE2C4B4475D63 /* PutOnTVViewController.swift */; };
+		C4571CA5700000000000AA01 /* CastPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4571CA5700000000000AA02 /* CastPicker.swift */; };
 		8F5D1CA5308F929AECCE2431 /* ExternalDisplaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A198FDC3DFE999C486B3BA2E /* ExternalDisplaySceneDelegate.swift */; };
 		AE424F4009A2C9DB61C31B44 /* TVScreenViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32EFAC0318E914FA8A7C7BD1 /* TVScreenViewController.swift */; };
 		B626C51E96B2C5AD1E939D2A /* PhoneViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCCF909B555C08D0CE127FAC /* PhoneViewController.swift */; };
@@ -29,6 +30,7 @@
 		32EFAC0318E914FA8A7C7BD1 /* TVScreenViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVScreenViewController.swift; sourceTree = "<group>"; };
 		36F693174FA2385E1EC32852 /* WebViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViews.swift; sourceTree = "<group>"; };
 		38E307F4719DE2C4B4475D63 /* PutOnTVViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PutOnTVViewController.swift; sourceTree = "<group>"; };
+		C4571CA5700000000000AA02 /* CastPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastPicker.swift; sourceTree = "<group>"; };
 		3F09A0E359EE6343C5B398F4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		508AB360437BB61E7C1FAD15 /* Shell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shell.swift; sourceTree = "<group>"; };
 		741003CC770B3125DDDBE6B1 /* GameNight.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GameNight.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -66,6 +68,7 @@
 				BCCF909B555C08D0CE127FAC /* PhoneViewController.swift */,
 				FC91D3CE439A3872A6B4CCC8 /* PrivacyInfo.xcprivacy */,
 				38E307F4719DE2C4B4475D63 /* PutOnTVViewController.swift */,
+				C4571CA5700000000000AA02 /* CastPicker.swift */,
 				098631A62B6E6EB0D8AA432E /* SceneDelegate.swift */,
 				508AB360437BB61E7C1FAD15 /* Shell.swift */,
 				32EFAC0318E914FA8A7C7BD1 /* TVScreenViewController.swift */,
@@ -184,6 +187,7 @@
 				516B27AAEF734AD6CB635B80 /* Haptics.swift in Sources */,
 				B626C51E96B2C5AD1E939D2A /* PhoneViewController.swift in Sources */,
 				84C79BBB669CF96F8A290C43 /* PutOnTVViewController.swift in Sources */,
+				C4571CA5700000000000AA01 /* CastPicker.swift in Sources */,
 				1F41A1D52AF434284377333C /* SceneDelegate.swift in Sources */,
 				C48800E59DE1F4D88969DEA2 /* Shell.swift in Sources */,
 				AE424F4009A2C9DB61C31B44 /* TVScreenViewController.swift in Sources */,

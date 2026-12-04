@@ -23,9 +23,12 @@ final class CastBridge: NSObject, GCKSessionManagerListener, GCKGenericChannelDe
         let criteria = GCKDiscoveryCriteria(applicationID: shell.config.castAppID)
         let options = GCKCastOptions(discoveryCriteria: criteria)
         options.physicalVolumeButtonsWillControlDeviceVolume = true
-        // Discovery starts on the first Cast button tap, so the Local Network
-        // prompt only appears when someone actually wants to cast.
-        options.startDiscoveryAfterFirstTapOnCastButton = true
+        // Start discovery at launch. With the "after first Cast button tap"
+        // setting on, the SDK waits for a tap on its own GCKUICastButton and
+        // shows its own local-network explainer first; our Cast button never
+        // taps that hidden button, so the Chromecast list could stay empty.
+        options.startDiscoveryAfterFirstTapOnCastButton = false
+        options.disableDiscoveryAutostart = false
         GCKCastContext.setSharedInstanceWith(options)
         let bridge = CastBridge()
         GCKCastContext.sharedInstance().sessionManager.add(bridge)

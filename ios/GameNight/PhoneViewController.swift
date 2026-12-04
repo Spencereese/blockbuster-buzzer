@@ -11,6 +11,7 @@ final class PhoneViewController: UIViewController, WKNavigationDelegate, WKUIDel
     private let offline = OfflineView()
     private let putOnTV = UIButton(type: .system)
     private let keepOpen = UILabel()
+    private var castPicker: CastPicker?
     /// UISceneAccessoryRegistration on iOS 27+ (typed Any so iOS 16 builds).
     private var displayRegistration: Any?
 
@@ -37,6 +38,7 @@ final class PhoneViewController: UIViewController, WKNavigationDelegate, WKUIDel
 
         buildPutOnTV()
         buildKeepOpen()
+        castPicker = CastPicker(host: self, castEnabled: shell.cast != nil)
         registerExternalDisplay()
 
         webView.load(URLRequest(url: shell.config.homeURL))
@@ -112,15 +114,11 @@ final class PhoneViewController: UIViewController, WKNavigationDelegate, WKUIDel
     func setPutOnTV(_ on: Bool) { putOnTV.isHidden = !on }
     func setKeepOpenBanner(_ on: Bool) { keepOpen.isHidden = !on }
 
-    func openCastSheet() { openPutOnTV() }
+    /// Home Cast button and the in-game pill: go straight to a real picker.
+    func openCastSheet() { castPicker?.present(from: nil) }
 
     @objc private func openPutOnTV() {
-        let sheet = PutOnTVViewController(castEnabled: shell.cast != nil)
-        if let presentation = sheet.sheetPresentationController {
-            presentation.detents = [.medium(), .large()]
-            presentation.prefersGrabberVisible = true
-        }
-        present(sheet, animated: true)
+        castPicker?.present(from: putOnTV)
     }
 
     // MARK: Navigation
