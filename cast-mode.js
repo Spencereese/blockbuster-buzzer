@@ -16,10 +16,10 @@
 (function () {
   "use strict";
   var KEY = "gn-cast";
-  var TV_GAMES = ["trivia", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "halls", "dungeons"];
+  var TV_GAMES = ["trivia", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "halls", "dungeons"];
   /* Games that lean on a shared screen. Without a TV they stay playable but
      sit in a "Best with a TV" group on the app's home. */
-  var BEST_TV = ["trivia", "doodle", "wtj", "charades", "dungeons"];
+  var BEST_TV = ["trivia", "doodle", "wtj", "ridgefire", "charades", "dungeons"];
   var bridge = window.GNBridge || null;
   var SELF = document.currentScript ? document.currentScript.src : location.href;
 
