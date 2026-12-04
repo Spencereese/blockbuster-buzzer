@@ -330,7 +330,13 @@ export function ensureUser() {
     return auth.currentUser || startAnonymous();
   });
 }
+let anonPending = null;
 function startAnonymous() {
+  if (anonPending) return anonPending;
+  anonPending = startAnonymousOnce().then(function (u) { anonPending = null; return u; }, function (e) { anonPending = null; throw e; });
+  return anonPending;
+}
+function startAnonymousOnce() {
   return new Promise(function (resolve, reject) {
     let settled = false;
     const unsub = onAuthStateChanged(auth, function (user) {
@@ -831,7 +837,7 @@ function takeRedirectPending() {
 
 onAuthStateChanged(auth, function (user) {
   if (!user) {
-    if (!signingOut) signInAnonymously(auth).catch(function () {});
+    if (!signingOut) startAnonymous().catch(function () {});
     notify();
     return;
   }

@@ -13,7 +13,7 @@ import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from 
 import { autoHost } from "../hostsync.js";
 import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
 
-const GAMES = ["trivia", "wheel", "close", "charades", "doodle", "blockbuster", "take5tv", "words", "halls", "dungeons"];
+const GAMES = ["trivia", "wheel", "close", "charades", "doodle", "wtj", "blockbuster", "take5tv", "words", "halls", "dungeons"];
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);

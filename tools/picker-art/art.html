@@ -54,6 +54,56 @@ function rays(cx, cy, n, col) {
     return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
   }
 
+/* Who's the Jew?: a fan of face-down role cards on a holiday table, one card
+   turned face up with a gold Star of David, a magnifying glass, challah and
+   candles. Drawn, no emoji. */
+function wjStarPath(cx, cy, R) {
+  var d = "", t, i, a;
+  for (t = 0; t < 2; t++) for (i = 0; i < 3; i++) {
+    a = -Math.PI / 2 + t * Math.PI / 3 + i * 2 * Math.PI / 3;
+    d += (i ? "L" : "M") + (cx + Math.cos(a) * R).toFixed(1) + " " + (cy + Math.sin(a) * R).toFixed(1);
+  }
+  return d + "Z";
+}
+function wjCard(x, y, rot, face, s) {
+  var g = '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + (s || 1) + ')">';
+  g += '<rect x="-112" y="-156" width="240" height="340" rx="22" fill="#000" opacity=".32" transform="translate(10 14)"/>';
+  g += '<rect x="-120" y="-170" width="240" height="340" rx="22" fill="#fff8e8" stroke="#d9c59a" stroke-width="5"/>';
+  if (face === "back") {
+    g += '<rect x="-106" y="-156" width="212" height="312" rx="14" fill="url(#wjback)"/>';
+    var dots = "", r, c;
+    for (r = 0; r < 6; r++) for (c = 0; c < 4; c++) dots += '<path d="' + wjStarPath(-80 + c * 54 + (r % 2) * 27 - 13, -130 + r * 52, 13) + '" fill="none" stroke="#f2c14e" stroke-width="2.5" opacity=".55"/>';
+    g += dots;
+    g += '<circle cx="0" cy="0" r="64" fill="#0e1c4a" stroke="#f2c14e" stroke-width="6"/><path d="' + wjStarPath(0, 0, 46) + '" fill="url(#wjgold)" stroke="#fff1a8" stroke-width="3" stroke-linejoin="round"/>';
+  } else {
+    g += '<rect x="-106" y="-156" width="212" height="312" rx="14" fill="none" stroke="#f2c14e" stroke-width="6"/>';
+    g += '<circle cx="0" cy="-30" r="82" fill="#1d3a8a"/><path d="' + wjStarPath(0, -30, 62) + '" fill="url(#wjgold)" stroke="#fff1a8" stroke-width="3" stroke-linejoin="round"/>';
+    g += '<text x="0" y="122" text-anchor="middle" font-family="Titan One" font-size="50" fill="#1d3a8a">JEWISH</text>';
+  }
+  return g + "</g>";
+}
+function wjGlass(x, y, rot) {
+  return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ')">' +
+    '<path d="M78 78L190 190" stroke="#3a2a14" stroke-width="40" stroke-linecap="round"/><path d="M78 78L190 190" stroke="#8a5a2a" stroke-width="26" stroke-linecap="round"/>' +
+    '<circle cx="0" cy="0" r="118" fill="#bfe6ff" opacity=".28"/><circle cx="0" cy="0" r="118" fill="none" stroke="#f2c14e" stroke-width="22"/>' +
+    '<path d="M-62 -40a74 74 0 0 1 50 -46" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/></g>';
+}
+function wjTable() {
+  return '<ellipse cx="1160" cy="800" rx="520" ry="120" fill="#5a3418"/><ellipse cx="1160" cy="780" rx="520" ry="120" fill="#8a5428"/>' +
+    '<ellipse cx="1160" cy="770" rx="470" ry="100" fill="#a8693a" opacity=".7"/>';
+}
+function wjChallah(x, y, s) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><ellipse cx="0" cy="10" rx="150" ry="56" fill="#000" opacity=".25"/>' +
+    '<ellipse cx="0" cy="0" rx="150" ry="58" fill="#d9923b"/><ellipse cx="0" cy="-8" rx="146" ry="50" fill="#f0b458"/>' +
+    '<path d="M-120 -10c30 -40 60 30 90 -10s60 30 90 -10s60 30 80 -6" fill="none" stroke="#b8742a" stroke-width="9" stroke-linecap="round"/>' +
+    '<g fill="#fff3c4"><circle cx="-60" cy="-26" r="4"/><circle cx="-10" cy="-34" r="4"/><circle cx="40" cy="-24" r="4"/><circle cx="80" cy="-32" r="4"/></g></g>';
+}
+function wjCandle(x, y, s, ms) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><path d="M-40 0h80l-12 26h-56z" fill="#c9a24a"/><rect x="-14" y="-20" width="28" height="22" fill="#c9a24a"/>' +
+    '<rect x="-16" y="-170" width="32" height="152" rx="8" fill="#fff4dc"/><path d="M-16 -40h32" stroke="#e6d3a8" stroke-width="4"/>' +
+    '<g class="wj-flame"><path d="M0 -250c22 30 30 44 30 64a30 30 0 0 1-60 0c0-20 8-34 30-64z" fill="#ffb12e"/><path d="M0 -226c10 16 14 24 14 34a14 14 0 0 1-28 0c0-10 4-18 14-34z" fill="#fff3a8"/></g></g>';
+}
+
 var D = {
   trivia: function () {
     return finish('<radialGradient id="bg" cx="72%" cy="40%" r="80%"><stop offset="0" stop-color="#8d3cf0"/><stop offset="0.45" stop-color="#3d1288"/><stop offset="1" stop-color="#14062e"/></radialGradient>' +
@@ -227,6 +277,18 @@ var D = {
       drPaper(800, 230, 300, 360, 8, drLines(0, -30, 190, "#1c7ed6")) +
       '<g transform="translate(530 220)">' + drPencil(165, 210, 32, 1.25) + '</g></g>',
       '<g filter="url(#sh)" font-family="Archivo Black"><text x="100" y="650" font-size="150" fill="#fff">DOODLE</text><text x="100" y="810" font-size="150" fill="#ffd23f">RELAY</text></g>');
+  },
+  wtj: function () {
+    return finish('<radialGradient id="bg" cx="72%" cy="42%" r="80%"><stop offset="0" stop-color="#2a4aa8"/><stop offset="0.5" stop-color="#142a6e"/><stop offset="1" stop-color="#070e2a"/></radialGradient>' +
+      '<linearGradient id="wjback" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a4aa8"/><stop offset="1" stop-color="#0e1c4a"/></linearGradient>' +
+      '<linearGradient id="wjgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#c98a12"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 400, 28, "rgba(255,255,255,0.045)") +
+      '<circle cx="1180" cy="400" r="330" fill="#f2c14e" opacity="0.28" filter="url(#glow)"/>' +
+      wjTable() + wjCandle(760, 760, 0.9) + wjCandle(1520, 760, 0.9) +
+      '<g filter="url(#sh)">' + wjCard(930, 440, -20, "back") + wjCard(1420, 450, 20, "back") + wjCard(1170, 400, 0, "jew") + '</g>' +
+      wjChallah(1000, 800, 0.9) +
+      '<g filter="url(#sh)">' + wjGlass(1390, 330, 0) + '</g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="100" y="600" font-size="120" fill="#fff">WHO\'S THE</text><text x="100" y="800" font-size="200" fill="#f2c14e">JEW?</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";
