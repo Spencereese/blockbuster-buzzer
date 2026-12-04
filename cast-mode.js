@@ -74,7 +74,7 @@
     return Promise.all([import("./auth.js"), import("https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js")]).then(function (mods) {
       var a = mods[0], d = mods[1];
       fb = { db: a.db, auth: a.auth, ensureUser: a.ensureUser, displayName: a.displayName, cleanName: a.cleanName, iconField: a.iconField,
-        ref: d.ref, get: d.get, set: d.set, onValue: d.onValue, runTransaction: d.runTransaction, serverTimestamp: d.serverTimestamp };
+        ref: d.ref, get: d.get, set: d.set, update: d.update, onValue: d.onValue, runTransaction: d.runTransaction, serverTimestamp: d.serverTimestamp };
       return fb;
     });
   }
@@ -99,10 +99,30 @@
     return u;
   }
 
+  /* Home and the game menu: the person walked back on purpose. Stay there
+     until they pick a game. Auto-following would bounce them back into the
+     game the TV is still showing. */
+  function onMenuPage() {
+    var p = page();
+    return p === "home" || p === "menu";
+  }
+  var parked = onMenuPage();
+
   function follow(game) {
-    if (following || TV_GAMES.indexOf(game) === -1) return;
+    if (parked || following || TV_GAMES.indexOf(game) === -1) return;
     following = game;
     location.replace(joinUrl(game, roomCode));
+  }
+
+  var returning = false;
+  function returnToLobby() {
+    if (returning || !fb || !roomCode || !isHost()) return;
+    if (!room || room.game === "lobby") return;
+    if (room.life && room.life.closed) return;
+    returning = true;
+    fb.update(fb.ref(fb.db, "rooms/" + roomCode), { game: "lobby", lobby: { stage: "lobby" } }).then(function () {
+      returning = false;
+    }, function () { returning = false; });
   }
 
   function claimHost(data) {
@@ -157,6 +177,7 @@
         if (!d || (d.life && d.life.closed)) { room = null; return; }
         room = d;
         if (d.game && d.game !== "lobby") {
+          if (parked) { returnToLobby(); return; }
           /* The lobby page follows room.game itself. */
           if (page() !== "lobby") follow(d.game);
           return;
@@ -172,6 +193,7 @@
 
   /* Ask the TV to start game id in its lobby room. */
   function pick(id) {
+    parked = false;
     if (TV_GAMES.indexOf(id) === -1 || !roomCode) return false;
     if (!room || room.game !== "lobby") { pendingPick = id; return true; }
     if (!isHost()) {
@@ -240,6 +262,7 @@
   };
 
   function boot() {
+    parked = onMenuPage();
     if (APP) document.documentElement.className += " gn-app";
     paintButtons();
     askShell();

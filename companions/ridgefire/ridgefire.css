@@ -45,3 +45,26 @@ body.rf-playing main.room { display: none; }
 .rf-rotate { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(7,13,34,0.94); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; color: #ffd27a; z-index: 5; }
 .rf-rotate svg { width: 40vmin; height: 40vmin; }
 @media (orientation: landscape) { .rf-rotate { display: none !important; } }
+
+/* The iPhone app is portrait-locked, so the web view never becomes landscape
+   and the rotate overlay would stay up forever. In portrait, turn the
+   landscape pad on its side: holding the phone sideways lines the stick up
+   with the left hand. A future app build that allows landscape uses the
+   normal layout as soon as the web view actually rotates. */
+body.rf-tilt .rf-rotate { display: none !important; }
+body.rf-tilt .rf-pad {
+  top: 50%; left: 50%; right: auto; bottom: auto;
+  width: 100vh; height: 100vw;
+  margin: 0;
+  -webkit-transform: translate(-50%, -50%) rotate(-90deg);
+  transform: translate(-50%, -50%) rotate(-90deg);
+  -webkit-transform-origin: center center;
+  transform-origin: center center;
+}
+.rf-leave {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 7vmin; height: 7vmin; margin-right: 2.5vmin;
+  color: #c9d6f5; text-decoration: none; border-radius: 50%;
+  background: rgba(20, 35, 80, 0.7); border: 0.4vmin solid rgba(255,255,255,0.25);
+}
+.rf-leave svg { width: 60%; height: 60%; display: block; }

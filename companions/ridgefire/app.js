@@ -83,6 +83,7 @@ async function joinRoom(value, name) {
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
   if (data.game !== GAME) {
+    if (data.game === "lobby") { location.replace("../../index.html"); return true; }
     const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMULATOR);
     if (hop) { location.replace(hop); return true; }
   }
@@ -139,6 +140,11 @@ let lastView = "";
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
+  if (room.game && room.game !== GAME) {
+    if (room.game === "lobby") { location.replace("../../index.html"); return; }
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName, EMULATOR);
+    if (hop) { location.replace(hop); return; }
+  }
   const st = stageNow();
   const playing = st === "play";
   document.body.classList.toggle("rf-playing", playing);
@@ -173,9 +179,17 @@ function paintLives() {
   for (let i = 0; i < 5; i++) h += `<i class="${i < lives ? "" : "is-lost"}"></i>`;
   if (els["pad-lives"].__h !== h) { els["pad-lives"].innerHTML = h; els["pad-lives"].__h = h; }
 }
+function padIsTilted() {
+  return document.body.classList.contains("rf-tilt");
+}
+
 function paintRotate() {
   const portrait = window.innerHeight > window.innerWidth;
-  show(els.rotate, portrait);
+  const playing = document.body.classList.contains("rf-playing");
+  /* Tilt the pad in portrait so a portrait-locked app can still play.
+     In a real landscape web view the normal layout is used. */
+  document.body.classList.toggle("rf-tilt", playing && portrait);
+  if (els.rotate) show(els.rotate, false);
 }
 window.addEventListener("resize", paintRotate);
 window.addEventListener("orientationchange", () => setTimeout(paintRotate, 200));
@@ -189,8 +203,11 @@ function stickCenter() {
   stick.r = r.width / 2;
 }
 function stickMove(ev) {
-  const dx = (ev.clientX - stick.cx) / (stick.r * 0.7);
-  const dy = (ev.clientY - stick.cy) / (stick.r * 0.7);
+  let dx = (ev.clientX - stick.cx) / (stick.r * 0.7);
+  let dy = (ev.clientY - stick.cy) / (stick.r * 0.7);
+  /* getBoundingClientRect is in viewport space. After the pad is tilted
+     90° CCW, a finger along the stick's visual X is a viewport Y change. */
+  if (padIsTilted()) { const vx = dx, vy = dy; dx = -vy; dy = vx; }
   const len = Math.sqrt(dx * dx + dy * dy);
   let kx = dx, ky = dy;
   if (len > 1) { kx = dx / len; ky = dy / len; }
