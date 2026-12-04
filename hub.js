@@ -40,6 +40,7 @@
     { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], href: "companions/wheel/index.html", blurb: "Spin, solve, and dodge Misfortune." },
     { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/close/index.html", blurb: "Weird numbers. Don't go over." },
     { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act it out. No talking." },
+    { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write, draw, guess. See how it goes wrong." },
     { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot them." },
     { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/buzzer/index.html?host=1&tv=1", blurb: "No board. The app runs it." },
     { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "No cards needed." },

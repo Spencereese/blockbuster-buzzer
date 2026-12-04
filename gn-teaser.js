@@ -79,7 +79,36 @@
     return lay("gt-twinkle", x - s, y - s, s * 2, s * 2, '<path d="M' + s + " 0L" + (s * 1.25) + " " + (s * 0.75) + " " + (s * 2) + " " + s + " " + (s * 1.25) + " " + (s * 1.25) + " " + s + " " + (s * 2) + " " + (s * 0.75) + " " + (s * 1.25) + " 0 " + s + " " + (s * 0.75) + " " + (s * 0.75) + 'Z" fill="' + col + '"/>', d0(ms));
   }
 
-  var STAGE_BASE = { trivia: "#14062e", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", charades: "#3a0d2e", wtj: "#070e2a" };;
+  /* Shared drawn pieces for Doodle Relay (also used in tools/picker-art/art.html). */
+  function drPaper(x, y, w, h, rot, body) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')">' +
+      '<rect x="' + (-w / 2 + 8) + '" y="' + (-h / 2 + 12) + '" width="' + w + '" height="' + h + '" rx="18" fill="#000" opacity=".3"/>' +
+      '<rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="18" fill="#fff8ec" stroke="#e7d6b8" stroke-width="4"/>' +
+      '<rect x="' + (-w / 2 + 14) + '" y="' + (-h / 2 - 14) + '" width="90" height="30" rx="6" fill="#ffd23f" opacity=".9" transform="rotate(-4)"/>' + body + "</g>";
+  }
+  function drLines(cx, cy, w, col) {
+    return '<path d="M' + (cx - w / 2) + " " + cy + "h" + w + "M" + (cx - w / 2) + " " + (cy + 34) + "h" + (w * 0.62) + '" stroke="' + col + '" stroke-width="16" stroke-linecap="round"/>';
+  }
+  function drCat(cx, cy, s) {
+    return '<g transform="translate(' + cx + " " + cy + ") scale(" + s + ')" fill="none" stroke="#7c4dcc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M-78 -20C-84 -80 -40 -104 0 -104C40 -104 84 -80 78 -20C74 40 44 74 0 74C-44 74 -74 40 -78 -20Z"/>' +
+      '<path d="M-72 -66L-84 -140L-28 -100M72 -66L84 -140L28 -100"/>' +
+      '<circle cx="-30" cy="-26" r="7" fill="#7c4dcc"/><circle cx="30" cy="-26" r="7" fill="#7c4dcc"/>' +
+      '<path d="M-12 8L0 18L12 8M0 18v12M0 30c-8 12 -22 10 -28 2M0 30c8 12 22 10 28 2"/>' +
+      '<path d="M-70 6l-56 -14M-70 26l-58 10M70 6l56 -14M70 26l58 10"/></g>';
+  }
+  function drPencil(x, y, rot, s) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ") scale(" + s + ')">' +
+      '<rect x="-26" y="-190" width="52" height="40" rx="10" fill="#f28ca6"/>' +
+      '<rect x="-28" y="-152" width="56" height="20" fill="#c9ced8"/>' +
+      '<rect x="-26" y="-132" width="52" height="210" fill="#ffd23f"/><rect x="-8" y="-132" width="10" height="210" fill="#f2b71a"/>' +
+      '<path d="M-26 78h52L0 140z" fill="#f3d2a0"/><path d="M-9 116L0 140l9-24z" fill="#2a2233"/></g>';
+  }
+  function drArrow(d) {
+    return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
+  }
+
+  var STAGE_BASE = { trivia: "#14062e", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", charades: "#3a0d2e", doodle: "#1d0f33", wtj: "#070e2a" };
 
   /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
   var SCENES = {
@@ -283,6 +312,19 @@
       out += lay("", 0, 0, 1600, 900, curtain("l") + curtain("r") + '<rect x="0" y="0" width="1600" height="56" fill="#7a1028"/><path d="M0 56H1600" stroke="#ffd54a" stroke-width="8"/>');
       return out;
     },
+    doodle: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(1150, 430, 26, "rgba(255,255,255,0.04)") + '<circle cx="1150" cy="430" r="440" fill="' + f("gl") + '"/>' + vig(), "",
+        rad("bg", [[0, "#7c4dcc"], [0.5, "#3a1d63"], [1, "#1d0f33"]], 'cx="72%" cy="45%" r="80%"') + rad("gl", [[0, "#ff6b9d", 0.35], [1, "#ff6b9d", 0]]) + VIG());
+      out += lay("", 600, 80, 1000, 760,
+        drArrow("M150 560C260 640 420 640 520 560") + drArrow("M560 250C660 170 800 170 880 240") +
+        drPaper(210, 250, 300, 360, -8, drLines(0, -30, 190, "#ff6b9d")) +
+        drPaper(540, 470, 320, 380, 4, drCat(0, 10, 1)) +
+        drPaper(800, 230, 300, 360, 8, drLines(0, -30, 190, "#1c7ed6")));
+      out += lay("gt-bob", 1080, 300, 330, 420, drPencil(165, 210, 32, 1.25), "transform-origin:50% 80%;");
+      out += spark(700, 150, 22, "#ffe58a", 0) + spark(1500, 700, 18, "#ffb3cd", 900) + spark(640, 760, 16, "#ffe58a", 1700);
+      return out;
+    },
     wtj: function () {
       function star(cx, cy, R) {
         var d = "", t, i, a;
@@ -351,11 +393,12 @@
     halls: { card: [660, 330, 940], stage: [600, 100, 1000] },
     dungeons: { card: [600, 260, 1000], stage: [600, 120, 1000] },
     charades: { card: [560, 40, 1040], stage: [560, 0, 1040] },
+    doodle: { card: [640, 120, 960], stage: [620, 60, 980] },
     wtj: { card: [640, 180, 960], stage: [620, 0, 980] }
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
-  var BACK = { trivia: ["#8d3cf0", "#3d1288"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], charades: ["#8a2266", "#3a0d2e"], wtj: ["#2a4aa8", "#0b1430"] };
+  var BACK = { trivia: ["#8d3cf0", "#3d1288"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], wtj: ["#2a4aa8", "#0b1430"] };
   function sticker(id, n, body, defs) {
     var b = BACK[id.replace(/p\d$/, "")];
     return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
@@ -428,14 +471,18 @@
       ["Beat the clock", function (id) { return sticker(id, 3, '<circle cx="48" cy="52" r="32" fill="#2a0a22"/><circle cx="48" cy="52" r="32" fill="none" stroke="#5a3a10" stroke-width="9"/><circle cx="48" cy="52" r="32" fill="none" stroke="url(#rg' + id + ')" stroke-width="7"/><path d="M48 20a32 32 0 0 1 30 42" fill="none" stroke="#7a5410" stroke-width="7"/>' +
 '<rect x="42" y="10" width="12" height="10" rx="3" fill="url(#rg' + id + ')"/>' + txt("russo", "60", 26, "#fff3f9", { x: 48, y: 61, a: "m" }), G("rg", id, "#fff09a", "#e8a800")); }]
     ],
+    doodle: [
+      ["Write", function (id) { return sticker(id, 1, '<g transform="rotate(-6 48 50)"><rect x="16" y="18" width="62" height="62" rx="6" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="16" y="18" width="62" height="62" rx="6" fill="#fff8ec"/><path d="M26 36h42M26 48h30" stroke="#ff6b9d" stroke-width="5" stroke-linecap="round"/></g>' + '<g transform="translate(66 62) rotate(40) scale(.17)">' + drPencil(0, 0, 0, 1) + "</g>"); }],
+      ["Draw", function (id) { return sticker(id, 2, '<g transform="rotate(5 48 50)"><rect x="14" y="16" width="66" height="66" rx="6" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="14" y="16" width="66" height="66" rx="6" fill="#fff8ec"/></g>' + drCat(46, 54, 0.26)); }],
+      ["Reveal", function (id) { return sticker(id, 3, '<rect x="8" y="30" width="26" height="34" rx="4" fill="#fff8ec" transform="rotate(-8 21 47)"/><rect x="36" y="26" width="26" height="40" rx="4" fill="#fff8ec"/><rect x="64" y="30" width="26" height="34" rx="4" fill="#fff8ec" transform="rotate(8 77 47)"/>' + drCat(49, 48, 0.1) + '<path d="' + starPath(48, 18, 13, 6) + '" fill="#ffd23f" stroke="#b8860b" stroke-width="1.6" stroke-linejoin="round"/>'); }]
+    ],
     wtj: [
       ["Peek", function (id) { return sticker(id, 1, '<g transform="rotate(-10 40 50)"><rect x="16" y="18" width="46" height="64" rx="6" fill="#000" opacity=".3" transform="translate(3 4)"/><rect x="16" y="18" width="46" height="64" rx="6" fill="#fff8e8"/><rect x="20" y="22" width="38" height="56" rx="4" fill="url(#wb' + id + ')"/><path d="' + wjs(39, 50, 12) + '" fill="url(#wg' + id + ')"/></g><path d="M50 56c0-6 10-6 10 0v14c6-4 12 0 12 6c0 8-6 14-16 14c-10 0-16-6-16-14V62c0-4 4-6 7-4z" fill="#f2c89a" stroke="#b8845a" stroke-width="2" stroke-linejoin="round"/>', lin2("wb", id, "#2a4aa8", "#0e1c4a") + goldG("wg", id)); }],
       ["Talk", function (id) { return sticker(id, 2, '<path d="M14 22h50a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H36l-12 10v-10h-10a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z" fill="#000" opacity=".3" transform="translate(2 3)"/><path d="M14 22h50a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H36l-12 10v-10h-10a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z" fill="#fff8e8"/>' + txt("titan", "?", 28, "#1d3a8a", { x: 39, y: 52, a: "m" }) + '<g transform="rotate(10 66 62)"><rect x="52" y="40" width="30" height="42" rx="4" fill="#fff8e8" stroke="#d9c59a" stroke-width="2"/><rect x="55" y="43" width="24" height="36" rx="3" fill="url(#wb' + id + ')"/><path d="' + wjs(67, 61, 8) + '" fill="url(#wg' + id + ')"/></g>', lin2("wb", id, "#2a4aa8", "#0e1c4a") + goldG("wg", id)); }],
       ["Reveal", function (id) { return sticker(id, 3, '<g transform="rotate(-14 30 52)"><rect x="16" y="26" width="32" height="46" rx="4" fill="#fff8e8" stroke="#d9c59a" stroke-width="2"/><rect x="19" y="29" width="26" height="40" rx="3" fill="url(#wb' + id + ')"/><path d="' + wjs(32, 49, 8) + '" fill="url(#wg' + id + ')"/></g><g transform="rotate(12 70 52)"><rect x="54" y="26" width="32" height="46" rx="4" fill="#fff8e8" stroke="#d9c59a" stroke-width="2"/><rect x="57" y="29" width="26" height="40" rx="3" fill="url(#wb' + id + ')"/><path d="' + wjs(70, 49, 8) + '" fill="url(#wg' + id + ')"/></g><g transform="translate(0 -4)"><rect x="30" y="14" width="36" height="52" rx="5" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="30" y="14" width="36" height="52" rx="5" fill="#fff8e8" stroke="#f2c14e" stroke-width="2.5"/><circle cx="48" cy="36" r="13" fill="#1d3a8a"/><path d="' + wjs(48, 36, 10) + '" fill="url(#wg' + id + ')"/>' + txt("archivo", "JEWISH", 9, "#1d3a8a", { x: 48, y: 60, a: "m" }) + '</g>', lin2("wb", id, "#2a4aa8", "#0e1c4a") + goldG("wg", id)); }]
     ]
+
   };
-
-
   /* Who's the Jew? sticker helpers: a Star of David path and a back gradient. */
   function wjs(cx, cy, R) {
     var d = "", t, i, a;
@@ -446,6 +493,7 @@
     return d + "Z";
   }
   function lin2(id, n, a, b) { return '<linearGradient id="' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>'; }
+
   function steps(id) {
     var s = STEPS[id] || [], out = [], i;
     for (i = 0; i < s.length; i++) out.push({ pic: s[i][1](id + "p" + i), label: s[i][0] });
@@ -465,6 +513,7 @@
     halls: { href: "companions/halls/index.html", accent: "#e8b84a", ink: "#1b2412", base: "#0a1c11" },
     dungeons: { href: "companions/dungeons/index.html", accent: "#f0c14a", ink: "#2a1608", base: "#140c1c", credit: "Caleb" },
     charades: { href: "companions/charades/index.html", accent: "#ffd54a", ink: "#3a0d2e", base: "#3a0d2e" },
+    doodle: { href: "companions/doodle/index.html", accent: "#ffd23f", ink: "#2a1a08", base: "#1d0f33" },
     wtj: { href: "companions/wtj/index.html", accent: "#f2c14e", ink: "#14204a", base: "#0b1430" }
   };
   function meta(id) { return META[id] || null; }

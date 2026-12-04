@@ -18,7 +18,7 @@
     messagingSenderId: "364430667607"
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, close: 1, charades: 1, wtj: 1, lobby: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, close: 1, charades: 1, doodle: 1, wtj: 1, lobby: 1 };
   var E = window.WheelEngine;
 
   function $(id) { return document.getElementById(id); }

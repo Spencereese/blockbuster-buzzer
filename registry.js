@@ -527,6 +527,56 @@ window.HUB = {
       }
     },
     {
+      id: "doodle",
+      title: "Doodle Relay",
+      blurb: "Write it, draw it, guess it. See how it goes wrong.",
+      players: [3, 10],
+      mins: 20,
+      href: "companions/doodle/index.html",
+      mark: "Draw",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#1d0f33",
+        bgGlow: "#5b2a86",
+        bgDeep: "#120922",
+        surface: "#2c1a4a",
+        surface2: "#22133a",
+        ink: "#fff6e8",
+        inkDim: "#cbbbe0",
+        accent: "#ffd23f",
+        accentHi: "#ffe58a",
+        accentInk: "#2a1a08",
+        line: "rgba(255, 210, 63, 0.55)",
+        danger: "#ff6b9d",
+        dangerHi: "#ffb3cd",
+        bar: "rgba(18, 9, 34, 0.94)",
+        barInk: "#ffd23f",
+        glow: "rgba(255, 210, 63, 0.35)",
+        markFrom: "#ff6b9d",
+        markTo: "#5b2a86",
+        markInk: "#fff6e8",
+        title: "#ffe58a",
+        focus: "#ffe58a",
+        hot: "#ffe58a",
+        overBg: "#5a1840",
+        overInk: "#fff6e8",
+        bannerBg: "rgba(29, 15, 51, 0.92)",
+        themeColor: "#1d0f33",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #7c4dcc 0%, #3a1d63 55%, #1d0f33 100%)"
+      },
+      rules: {
+        summary: [
+          "3 to 10 players. Everyone writes a secret word or phrase on their phone.",
+          "Each step, every chain passes to the next player. If you get words, draw them. If you get a drawing, write what you think it is.",
+          "Keep going until every chain has gone around the group.",
+          "The TV reveals each chain one step at a time. Everyone votes for their favorite step with a star.",
+          "At the end, the TV shows the crowd's favorite moments."
+        ]
+      }
+    },
+    {
       id: "wtj",
       title: "Who's the Jew?",
       blurb: "Secret roles. Blend in, or spot them.",
@@ -955,7 +1005,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

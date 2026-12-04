@@ -1,0 +1,103 @@
+/* Doodle Relay, phone view. Paper cards, a drawing pad, a few crayons. */
+.ce-avs { display: flex; flex-wrap: wrap; gap: 10px; }
+.ce-avs button { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; }
+.ce-avs button.is-on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent, #ffd23f); }
+.ce-check { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 700; }
+.ce-check input { width: 22px; height: 22px; }
+
+.dr-hud, .ce-hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 2px 0 10px; min-height: 30px; }
+.dr-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.dr-chip b { color: var(--accent, #ffd23f); font-size: 15px; }
+.dr-chip-kind { padding: 3px 9px; }
+.dr-chip-kind .dr-ico { width: 22px; height: 22px; }
+.dr-chip-time { width: 120px; height: 22px; padding: 3px; overflow: hidden; }
+.dr-chip-time i { display: block; height: 100%; border-radius: 999px; background: #6ee7b7; transition: width 0.5s linear; }
+.dr-chip-time.is-low i { background: #ff6b9d; }
+.dr-code { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: 0.14em; }
+
+.dr-big { margin: 10px 0 4px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim, #cbbbe0); }
+.dr-room { margin: 0 0 12px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 64px; letter-spacing: 0.12em; line-height: 1; color: var(--title, #ffe58a); }
+.dr-people { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.dr-people li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--surface, #2c1a4a); font-weight: 700; }
+.dr-people li i { width: 10px; height: 10px; border-radius: 50%; }
+.dr-range { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: var(--ink-dim, #cbbbe0); font-weight: 800; }
+.dr-range-ico { display: inline-flex; gap: 2px; }
+.dr-range .dr-ico { width: 26px; height: 26px; }
+.dr-start { width: 100%; min-height: 64px; font-size: 24px; letter-spacing: 0.08em; text-transform: uppercase; }
+.dr-row { display: flex; gap: 10px; margin-top: 10px; }
+.dr-row .btn { flex: 1; }
+.dr-wait { margin: 18px 0; text-align: center; }
+.dr-pulse { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
+.dr-pulse i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #ffd23f); animation: dr-pulse 1.2s ease-in-out infinite; }
+.dr-pulse i:nth-child(2) { animation-delay: 0.2s; }
+.dr-pulse i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dr-pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+
+.dr-ico { width: 28px; height: 28px; display: block; }
+
+/* Prompt (what you got) */
+.dr-prompt { margin: 0 0 10px; border-radius: 16px; background: #fff8ec; color: #2a2233; border: 3px solid #e7d6b8; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.dr-prompt-word { min-height: 64px; padding: 8px 14px; }
+.dr-prompt-draw { height: 34vh; min-height: 170px; }
+.dr-prompt .dr-draw, .dr-prompt .dr-svg { width: 100%; height: 100%; }
+.dr-prompt .dr-word { margin: 0; font-size: 24px; font-weight: 800; text-align: center; }
+
+/* Word entry */
+.dr-wordbox { display: flex; gap: 8px; margin: 0 0 10px; }
+.dr-wordbox input { flex: 1; min-width: 0; min-height: 60px; border-radius: 16px; border: 3px solid #e7d6b8; background: #fff8ec; color: #2a2233; font-size: 22px; font-weight: 800; padding: 0 14px; }
+.dr-idea { width: 60px; border-radius: 16px; border: 2px solid rgba(255, 255, 255, 0.18); background: var(--surface, #2c1a4a); display: flex; align-items: center; justify-content: center; }
+.dr-idea .dr-ico { width: 34px; height: 34px; }
+.dr-submit { width: 100%; min-height: 64px; display: flex; align-items: center; justify-content: center; }
+.dr-submit .dr-ico { width: 36px; height: 36px; }
+
+/* Drawing pad */
+.dr-canvas-wrap { width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: #fff8ec; border: 3px solid #e7d6b8; margin: 0 0 8px; }
+#pad { display: block; width: 100%; height: 100%; touch-action: none; }
+.dr-tools { display: flex; align-items: center; gap: 8px; }
+.dr-colors { flex: 1; display: flex; justify-content: space-between; gap: 6px; }
+.dr-color { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.25); padding: 0; }
+.dr-color.is-on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent, #ffd23f); transform: scale(1.08); }
+.dr-tool { width: 50px; height: 50px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.18); background: var(--surface, #2c1a4a); color: #fff6e8; display: flex; align-items: center; justify-content: center; padding: 0; }
+.dr-tool:disabled { opacity: 0.35; }
+.dr-done { background: var(--accent, #ffd23f); color: #2a1a08; border-color: var(--accent, #ffd23f); }
+
+/* Locked / waiting */
+.dr-locked { text-align: center; }
+.dr-check { display: inline-flex; width: 54px; height: 54px; border-radius: 50%; background: #2f9e44; color: #fff; align-items: center; justify-content: center; margin: 4px 0 10px; }
+.dr-check .dr-ico { width: 34px; height: 34px; }
+.dr-dots { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+.dr-dots i { width: 14px; height: 14px; border-radius: 50%; opacity: 0.28; }
+.dr-dots i.is-on { opacity: 1; box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.55); }
+
+/* Cards */
+.dr-card { position: relative; border-radius: 14px; background: #fff8ec; color: #2a2233; border: 3px solid #e7d6b8; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3); }
+.dr-card-in { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; aspect-ratio: 4 / 3; }
+.dr-card-word .dr-card-in { aspect-ratio: 4 / 3; }
+.dr-draw, .dr-svg { width: 100%; height: 100%; display: block; }
+.dr-word { margin: 0; font-size: 20px; font-weight: 800; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+.dr-blank { width: 42%; height: 8px; border-radius: 4px; background: #e7d6b8; }
+.dr-card-foot { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: #f3e7cf; font-size: 12px; font-weight: 800; }
+.dr-mini { width: 16px; height: 16px; }
+.dr-who { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr-who i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dr-locked .dr-card { max-width: 320px; margin: 0 auto; }
+
+/* Reveal on phone */
+.dr-rhead { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; font-size: 20px; font-weight: 800; }
+.dr-star-h { width: 34px; height: 34px; color: #ffd23f; }
+.dr-rcur { max-width: 340px; margin: 0 auto; }
+.dr-rcur .dr-card { animation: dr-in 0.5s ease-out both; }
+@keyframes dr-in { from { opacity: 0; transform: translateY(16px) scale(0.94); } to { opacity: 1; transform: none; } }
+.dr-steps { display: flex; justify-content: center; gap: 8px; margin: 12px 0 4px; }
+.dr-steps i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+.dr-steps i.is-on { background: #ffd23f; }
+.dr-vgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.dr-vgrid .dr-card { cursor: pointer; }
+.dr-card.is-picked { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f, 0 6px 14px rgba(0, 0, 0, 0.3); }
+.dr-card.is-fav { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f, 0 0 18px rgba(255, 210, 63, 0.6); }
+.dr-vcell { display: flex; flex-direction: column; }
+.dr-stars { display: flex; justify-content: center; gap: 2px; min-height: 22px; margin-top: 4px; }
+.dr-star { width: 20px; height: 20px; color: #ffd23f; }
+.dr-next { width: 100%; min-height: 60px; margin-top: 12px; display: flex; align-items: center; justify-content: center; }
+.dr-over-h { display: flex; justify-content: center; margin: 4px 0 10px; }
+.dr-over-h .dr-ico { width: 56px; height: 56px; }
