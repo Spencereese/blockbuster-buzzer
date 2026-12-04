@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.82.0",
+  version: "2.83.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -476,6 +476,57 @@ window.HUB = {
       }
     },
     {
+      id: "wtj",
+      title: "Who's the Jew?",
+      blurb: "Secret roles. Blend in, or spot them.",
+      players: [4, 10],
+      mins: 15,
+      href: "companions/wtj/index.html",
+      mark: "?",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#0b1430",
+        bgGlow: "#1d3a8a",
+        bgDeep: "#060b1c",
+        surface: "#16244a",
+        surface2: "#101b3a",
+        ink: "#f7f0dc",
+        inkDim: "#b9c3e0",
+        accent: "#f2c14e",
+        accentHi: "#ffe7a3",
+        accentInk: "#14204a",
+        line: "rgba(242, 193, 78, 0.55)",
+        danger: "#ef476f",
+        dangerHi: "#ff9fb2",
+        bar: "rgba(6, 11, 28, 0.94)",
+        barInk: "#f2c14e",
+        glow: "rgba(242, 193, 78, 0.35)",
+        markFrom: "#2a4aa8",
+        markTo: "#0e1c4a",
+        markInk: "#ffe7a3",
+        title: "#ffe7a3",
+        focus: "#ffe7a3",
+        hot: "#ffe7a3",
+        overBg: "#3a3114",
+        overInk: "#f7f0dc",
+        bannerBg: "rgba(11, 20, 48, 0.92)",
+        themeColor: "#0b1430",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #2a4aa8 0%, #1d3a8a 55%, #0b1430 100%)"
+      },
+      rules: {
+        summary: [
+          "4 to 10 players. The host picks whether 1 or 2 players are secretly Jewish. Everyone peeks at their own card on their phone: Jewish, or Not Jewish.",
+          "Prompts go around the table, like \u201cDescribe your ideal holiday dinner\u201d or \u201cWhat\u2019s your mom\u2019s favorite guilt line?\u201d. The TV shows the prompt, whose turn it is and the timer. Answer out loud.",
+          "The Jewish players try to blend in. Everyone else tries to spot them.",
+          "After the prompt rounds, everyone votes on their phone for who they think is Jewish. Votes stay hidden until the reveal.",
+          "The TV flips every card. The players with the most votes are caught, but a tie at the cut lets them slip away.",
+          "Points: 100 for each Jewish player you voted for. A Jewish player who is not caught gets 200."
+        ]
+      }
+    },
+    {
       id: "spontuneous",
       title: "Spontuneous",
       blurb: "Buzzer, timer, and scores.",
@@ -853,7 +904,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "wtj", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";
