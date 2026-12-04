@@ -25,6 +25,35 @@ function rays(cx, cy, n, col) {
   }
   return s;
 }
+  /* Shared drawn pieces for Doodle Relay (also used in tools/picker-art/art.html). */
+  function drPaper(x, y, w, h, rot, body) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')">' +
+      '<rect x="' + (-w / 2 + 8) + '" y="' + (-h / 2 + 12) + '" width="' + w + '" height="' + h + '" rx="18" fill="#000" opacity=".3"/>' +
+      '<rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="18" fill="#fff8ec" stroke="#e7d6b8" stroke-width="4"/>' +
+      '<rect x="' + (-w / 2 + 14) + '" y="' + (-h / 2 - 14) + '" width="90" height="30" rx="6" fill="#ffd23f" opacity=".9" transform="rotate(-4)"/>' + body + "</g>";
+  }
+  function drLines(cx, cy, w, col) {
+    return '<path d="M' + (cx - w / 2) + " " + cy + "h" + w + "M" + (cx - w / 2) + " " + (cy + 34) + "h" + (w * 0.62) + '" stroke="' + col + '" stroke-width="16" stroke-linecap="round"/>';
+  }
+  function drCat(cx, cy, s) {
+    return '<g transform="translate(' + cx + " " + cy + ") scale(" + s + ')" fill="none" stroke="#7c4dcc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M-78 -20C-84 -80 -40 -104 0 -104C40 -104 84 -80 78 -20C74 40 44 74 0 74C-44 74 -74 40 -78 -20Z"/>' +
+      '<path d="M-72 -66L-84 -140L-28 -100M72 -66L84 -140L28 -100"/>' +
+      '<circle cx="-30" cy="-26" r="7" fill="#7c4dcc"/><circle cx="30" cy="-26" r="7" fill="#7c4dcc"/>' +
+      '<path d="M-12 8L0 18L12 8M0 18v12M0 30c-8 12 -22 10 -28 2M0 30c8 12 22 10 28 2"/>' +
+      '<path d="M-70 6l-56 -14M-70 26l-58 10M70 6l56 -14M70 26l58 10"/></g>';
+  }
+  function drPencil(x, y, rot, s) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ") scale(" + s + ')">' +
+      '<rect x="-26" y="-190" width="52" height="40" rx="10" fill="#f28ca6"/>' +
+      '<rect x="-28" y="-152" width="56" height="20" fill="#c9ced8"/>' +
+      '<rect x="-26" y="-132" width="52" height="210" fill="#ffd23f"/><rect x="-8" y="-132" width="10" height="210" fill="#f2b71a"/>' +
+      '<path d="M-26 78h52L0 140z" fill="#f3d2a0"/><path d="M-9 116L0 140l9-24z" fill="#2a2233"/></g>';
+  }
+  function drArrow(d) {
+    return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
+  }
+
 var D = {
   trivia: function () {
     return finish('<radialGradient id="bg" cx="72%" cy="40%" r="80%"><stop offset="0" stop-color="#8d3cf0"/><stop offset="0.45" stop-color="#3d1288"/><stop offset="1" stop-color="#14062e"/></radialGradient>' +
@@ -130,6 +159,18 @@ var D = {
       '<path d="M1420 490v80" stroke="#f783ac" stroke-width="10"/><circle cx="1420" cy="470" r="30" fill="#f783ac"/></g>' +
       '<rect x="1180" y="230" width="190" height="96" rx="20" fill="#fff" filter="url(#sh)"/><text x="1275" y="296" text-anchor="middle" font-family="Russo One" font-size="54" fill="#0b3c49">1,200</text><path d="M1262 326l13 20 13-20z" fill="#fff"/>',
       '<g filter="url(#sh)" font-family="Russo One"><text x="100" y="650" font-size="150" fill="#fff">CLOSE</text><text x="100" y="810" font-size="150" fill="#ff9f1c">ENOUGH</text></g>');
+  },
+  doodle: function () {
+    return finish('<radialGradient id="bg" cx="72%" cy="45%" r="80%"><stop offset="0" stop-color="#7c4dcc"/><stop offset="0.5" stop-color="#3a1d63"/><stop offset="1" stop-color="#1d0f33"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1150, 430, 26, "rgba(255,255,255,0.04)") +
+      '<circle cx="1150" cy="430" r="330" fill="#ff6b9d" opacity="0.3" filter="url(#glow)"/>' +
+      '<g transform="translate(600 80)">' +
+      drArrow("M150 560C260 640 420 640 520 560") + drArrow("M560 250C660 170 800 170 880 240") +
+      drPaper(210, 250, 300, 360, -8, drLines(0, -30, 190, "#ff6b9d")) +
+      drPaper(540, 470, 320, 380, 4, drCat(0, 10, 1)) +
+      drPaper(800, 230, 300, 360, 8, drLines(0, -30, 190, "#1c7ed6")) +
+      '<g transform="translate(530 220)">' + drPencil(165, 210, 32, 1.25) + '</g></g>',
+      '<g filter="url(#sh)" font-family="Archivo Black"><text x="100" y="650" font-size="150" fill="#fff">DOODLE</text><text x="100" y="810" font-size="150" fill="#ffd23f">RELAY</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";

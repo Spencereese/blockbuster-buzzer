@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doodle Relay · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d0f33">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Doodle Relay. Same rules as the other TV pages: ES5 script,
+     Firebase 8 namespaced SDK, no CSS grid/gap/clamp, remote-only
+     navigation (arrow keys + OK), and ?via=cast|airplay|firetv|browser. -->
+<body class="tv">
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Doodle Relay</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <h1 class="dr-logo">Doodle <em>Relay</em></h1>
+      <p class="dr-sub">Write it, pass it, draw it, guess it. Watch how it all goes wrong.</p>
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+        <p class="tv-start-note" id="tv-start-note"></p>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap">Scan to join</p>
+    </div>
+  </section>
+
+  <section class="tv-panel dr-game" id="tv-game" hidden>
+    <div class="dr-top">
+      <p class="dr-round" id="dr-round"></p>
+      <div class="dr-kind" id="dr-kind"></div>
+    </div>
+    <div class="dr-stage" id="dr-stage"></div>
+    <div class="dr-timer" id="dr-timer"><i id="dr-timer-bar"></i></div>
+    <ol class="dr-board" id="dr-board"></ol>
+    <button type="button" class="tv-btn tv-gold tv-focus dr-next" id="tv-next" hidden>Next</button>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <div class="dr-stage" id="dr-over-stage"></div>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+      <p class="tv-start-note" id="tv-again-note"></p>
+    </div>
+  </section>
+</div>
+<div class="dr-confetti" id="dr-confetti" aria-hidden="true"></div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
