@@ -1,9 +1,10 @@
 import UIKit
+import AVKit
 #if canImport(GoogleCast)
 import GoogleCast
 #endif
 
-/// "Put it on the TV": AirPlay steps (there's no API to start AirPlay from an
+/// "Put it on the TV" (also opened by the home Cast button in cast mode): AirPlay route picker and steps (there's no API to start AirPlay from an
 /// app, so the user starts Screen Mirroring), the Cast button when the
 /// receiver is registered, and the browser fallback.
 final class PutOnTVViewController: UIViewController {
@@ -22,8 +23,20 @@ final class PutOnTVViewController: UIViewController {
 
         let title = label("Put it on the TV", style: .title2, color: .white)
         var rows: [UIView] = [title]
-        rows.append(section("Apple TV or AirPlay TV",
-                            "Open Control Center, tap Screen Mirroring and pick your TV. The TV shows the game, not your phone. Keep this app open while you play."))
+        let airplayRow = UIStackView()
+        airplayRow.axis = .horizontal
+        airplayRow.spacing = 12
+        airplayRow.alignment = .center
+        let route = AVRoutePickerView(frame: CGRect(x: 0, y: 0, width: 32, height: 32))
+        route.tintColor = Palette.accent
+        route.activeTintColor = Palette.accent
+        route.prioritizesVideoDevices = true
+        route.widthAnchor.constraint(equalToConstant: 32).isActive = true
+        route.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        airplayRow.addArrangedSubview(route)
+        airplayRow.addArrangedSubview(section("Apple TV or AirPlay TV",
+                            "Tap the AirPlay icon and pick your TV, or use Control Center > Screen Mirroring. The TV shows the game, not your phone. Keep this app open while you play."))
+        rows.append(airplayRow)
         #if canImport(GoogleCast)
         if castEnabled {
             let castRow = UIStackView()

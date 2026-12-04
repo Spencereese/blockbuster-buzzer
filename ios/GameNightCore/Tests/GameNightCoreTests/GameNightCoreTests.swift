@@ -127,4 +127,18 @@ final class CoordinatorTests: XCTestCase {
         _ = c.phoneHosting(RoomCode("HOST")!)
         XCTAssertEqual(c.phoneNavigated(), [.showPutOnTV(false)])
     }
+    func testCastStateForHomeCastMode() {
+        let c = TVCoordinator()
+        // Not connected: on 0, no code.
+        XCTAssertTrue(phoneScripts(c.castState()).first?.contains("\"on\":\"0\"") ?? false)
+        _ = c.airplay(connected: true)
+        // Connected, TV hasn't reported yet: on 1, no code.
+        let s1 = phoneScripts(c.castState()).first ?? ""
+        XCTAssertTrue(s1.contains("\"type\":\"cast-state\"") && s1.contains("\"on\":\"1\"") && s1.contains("\"via\":\"airplay\"") && s1.contains("\"code\":\"\""))
+        let a = c.tvReported(RoomCode("TVPK")!, from: .airplay)
+        XCTAssertTrue(phoneScripts(a).contains { $0.contains("\"code\":\"TVPK\"") })
+        let off = c.airplay(connected: false)
+        XCTAssertTrue(phoneScripts(off).contains { $0.contains("\"on\":\"0\"") })
+        XCTAssertEqual(c.openCastSheet(), [.openCastSheet])
+    }
 }

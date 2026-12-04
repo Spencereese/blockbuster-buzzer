@@ -88,7 +88,14 @@
   }
   function activate() {
     var key = keys[at];
-    if (key === "play") { markPlayed(); go(meta.href); }
+    if (key === "play") {
+      markPlayed();
+      /* Cast mode: the TV starts this game in its lobby room; this phone
+         follows room.game to the controller (cast-mode.js). */
+      var C = window.GnCastMode;
+      if (C && C.active() && C.pick(id)) { btns[at].className += " is-hit"; return; }
+      go(meta.href);
+    }
     else if (key === "how") how.className = how.className.indexOf("is-open") === -1 ? "gmenu-how is-open" : "gmenu-how";
     else if (key === "snd") setSound(btns[at]);
     else if (key === "back") go("index.html");

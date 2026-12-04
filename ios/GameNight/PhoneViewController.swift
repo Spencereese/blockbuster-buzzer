@@ -112,6 +112,8 @@ final class PhoneViewController: UIViewController, WKNavigationDelegate, WKUIDel
     func setPutOnTV(_ on: Bool) { putOnTV.isHidden = !on }
     func setKeepOpenBanner(_ on: Bool) { keepOpen.isHidden = !on }
 
+    func openCastSheet() { openPutOnTV() }
+
     @objc private func openPutOnTV() {
         let sheet = PutOnTVViewController(castEnabled: shell.cast != nil)
         if let presentation = sheet.sheetPresentationController {
@@ -142,6 +144,8 @@ final class PhoneViewController: UIViewController, WKNavigationDelegate, WKUIDel
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.scrollView.refreshControl?.endRefreshing()
+        // A new page missed earlier reports: tell it whether a TV is on (cast mode).
+        shell.perform(shell.coordinator.castState())
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }

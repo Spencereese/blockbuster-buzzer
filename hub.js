@@ -102,13 +102,31 @@
   }
 
   onMenu("game").forEach(function (game) { byId[game.id] = game; });
-  if (gameList) {
-    gameList.innerHTML = HOME_GAMES.filter(function (row) { return byId[row.id]; }).map(function (row) {
-      return tileHtml(byId[row.id], row);
-    }).join("");
+  /* iPhone app, not casting: games that lean on a shared screen sit in a
+     "Best with a TV" group under the others (cast-mode.js). */
+  function grouped() {
+    var C = window.GnCastMode;
+    return !!(C && C.inApp() && !C.active());
   }
+  var TV_LABEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/></svg>';
+  function renderGames() {
+    if (!gameList) return;
+    var rows = HOME_GAMES.filter(function (row) { return byId[row.id]; });
+    var C = window.GnCastMode;
+    if (!grouped()) {
+      gameList.innerHTML = rows.map(function (row) { return tileHtml(byId[row.id], row); }).join("");
+    } else {
+      var main = rows.filter(function (row) { return !C.bestWithTv(row.id); });
+      var best = rows.filter(function (row) { return C.bestWithTv(row.id); });
+      gameList.innerHTML = main.map(function (row) { return tileHtml(byId[row.id], row); }).join("") +
+        (best.length ? '<p class="hub-group" id="hub-best-tv">' + TV_LABEL + "Best with a TV</p>" +
+          best.map(function (row) { return tileHtml(byId[row.id], row); }).join("") : "");
+    }
+    if (window.GnTeaser) window.GnTeaser.watch(gameList);
+  }
+  renderGames();
+  if (window.GnCastMode) window.GnCastMode.on(renderGames);
   if (list) list.hidden = true;
-  if (gameList && window.GnTeaser) window.GnTeaser.watch(gameList);
   if (gameList) gameList.addEventListener("click", function (event) {
     var tile = event.target.closest ? event.target.closest(".tile") : null;
     if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));

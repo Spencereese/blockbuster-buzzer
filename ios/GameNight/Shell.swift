@@ -23,6 +23,10 @@ final class Shell {
             if fromTV { perform(coordinator.tvReported(code, from: .airplay)) }
         case let .hosting(code):
             if !fromTV { perform(coordinator.phoneHosting(code)) }
+        case .castOpen:
+            if !fromTV { perform(coordinator.openCastSheet()) }
+        case .castStatePlease:
+            if !fromTV { perform(coordinator.castState()) }
         case let .haptic(style):
             if !fromTV { Haptics.play(style) }
         case .unknown:
@@ -39,6 +43,7 @@ final class Shell {
             case let .keepAwake(on): UIApplication.shared.isIdleTimerDisabled = on
             case let .showKeepOpenBanner(on): phone?.setKeepOpenBanner(on)
             case let .showPutOnTV(on): phone?.setPutOnTV(on)
+            case .openCastSheet: phone?.openCastSheet()
             }
         }
     }

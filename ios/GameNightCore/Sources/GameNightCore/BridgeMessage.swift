@@ -9,6 +9,10 @@ public enum BridgeMessage: Equatable {
     case tvRoom(code: RoomCode, game: String, stage: String, via: String)
     /// From a phone page: it's hosting this room and has no TV yet.
     case hosting(code: RoomCode)
+    /// From a phone page: the home Cast button was tapped (show the Cast / AirPlay sheet).
+    case castOpen
+    /// From a phone page: it loaded and wants the current TV state ("cast-state").
+    case castStatePlease
     /// From any page (future web use): a native haptic tap.
     case haptic(style: HapticStyle)
     /// Anything else, ignored but logged in debug builds.
@@ -30,6 +34,10 @@ public enum BridgeMessage: Equatable {
         case "hosting":
             guard let code = RoomCode(msg["code"]) else { return nil }
             self = .hosting(code: code)
+        case "cast-open":
+            self = .castOpen
+        case "cast-state-please":
+            self = .castStatePlease
         case "haptic":
             self = .haptic(style: HapticStyle(rawValue: BridgeMessage.short(msg["style"])) ?? .light)
         default:
