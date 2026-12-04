@@ -19,7 +19,7 @@
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var GAME = "wtj";
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, lobby: 1, close: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, lobby: 1, close: 1, charades: 1 };
   var E = window.WtjEngine;
   var ART = window.WtjArt;
   var PROMPTS = window.WtjPrompts || [];

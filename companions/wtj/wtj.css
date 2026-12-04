@@ -51,7 +51,6 @@
 .wj-cardwrap .is-front { transform: rotateY(180deg); opacity: 0; }
 .wj-cardwrap.is-peek .is-back { transform: rotateY(-180deg); opacity: 0; }
 .wj-cardwrap.is-peek .is-front { transform: none; opacity: 1; }
-.wj-hint { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--ink-dim, #b9c3e0); font-weight: 700; }
 .wj-spot { width: min(50vw, 190px); margin: 30px auto 0; }
 .wj-peekbtn { display: block; width: 54px; margin: 14px auto 0; padding: 0; border: 0; background: none; touch-action: none; -webkit-touch-callout: none; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)); }
 
