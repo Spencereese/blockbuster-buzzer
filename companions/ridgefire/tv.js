@@ -578,13 +578,17 @@
       return { n: a.length, med: a[Math.floor(a.length / 2)], p95: a[Math.floor(a.length * 0.95)], max: a[a.length - 1] };
     },
     resetPerf: function () { perf.samples = []; },
-    warp: function (x) {
+    warp: function (x, zone) {
       if (!RFTEST || !S) return false;
       var i, p;
-      S.cam = Math.min(x, E.BOSS_X);
-      for (i = 0; i < S.players.length; i++) {
-        p = S.players[i];
-        p.x = S.cam + 160 + i * 50; p.y = 200; p.vy = 0;
+      if (zone && E.enterZone) E.enterZone(S, zone, typeof x === "number" ? x : 120, 200);
+      else {
+        if (S.zone && S.zone !== "main" && E.enterZone) E.enterZone(S, "main", x, 200);
+        S.cam = Math.min(x, (S.bossX != null ? S.bossX : E.BOSS_X));
+        for (i = 0; i < S.players.length; i++) {
+          p = S.players[i];
+          p.x = S.cam + 160 + i * 50; p.y = 200; p.vy = 0;
+        }
       }
       return true;
     },

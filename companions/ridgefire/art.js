@@ -111,10 +111,13 @@
   }
 
   /* ---------- terrain ---------- */
-  function drawTerrain(c, cam) {
-    var i, g;
-    for (i = 0; i < E.GROUNDS.length; i++) {
-      g = E.GROUNDS[i];
+  function groundsOf(S) { return (S && S.grounds) ? S.grounds : E.GROUNDS; }
+  function platsOf(S) { return (S && S.plats) ? S.plats : E.PLATS; }
+
+  function drawTerrain(c, S) {
+    var cam = S.cam, i, g, G = groundsOf(S);
+    for (i = 0; i < G.length; i++) {
+      g = G[i];
       var x = g[0] - cam;
       if (x > W || x + g[1] < 0) continue;
       /* cliff body */
@@ -139,8 +142,9 @@
       c.fillRect(x + g[1] - 6, g[2], 6, H - g[2]);
     }
     /* platforms: steel walkways */
-    for (i = 0; i < E.PLATS.length; i++) {
-      var p = E.PLATS[i], px = p[0] - cam;
+    var P = platsOf(S);
+    for (i = 0; i < P.length; i++) {
+      var p = P[i], px = p[0] - cam;
       if (px > W || px + p[2] < 0) continue;
       c.fillStyle = "#5b6478";
       c.fillRect(px, p[1], p[2], 12);
@@ -152,12 +156,13 @@
   }
 
   /* radar station props on the ridge */
-  function drawProps(c, cam, t) {
-    var spots = [520, 2380, 3900, 5300, 6400];
+  function drawProps(c, S, t) {
+    var cam = S.cam;
+    var spots = (S && S.props && S.props.length) ? S.props : [520, 2380, 3900, 5300, 6400];
     for (var i = 0; i < spots.length; i++) {
       var x = spots[i] - cam;
       if (x < -160 || x > W + 160) continue;
-      var top = E.groundTopAt(spots[i]);
+      var top = E.groundTopAt(spots[i], S);
       if (top == null) continue;
       /* mast */
       c.fillStyle = "#6b7388";
@@ -249,6 +254,14 @@
     c.beginPath(); c.moveTo(sx + ax * 14, sy + ay * 14 - 3); c.lineTo(sx + ax * 28, sy + ay * 28 - 3); c.stroke();
     c.restore();
 
+    if (p.shield > 0 && !p.down) {
+      var sx2 = p.x + E.PW / 2, sy2 = p.y + E.PH / 2;
+      c.strokeStyle = "rgba(126,231,255," + (0.45 + 0.25 * Math.sin(t * 8)) + ")";
+      c.lineWidth = 3;
+      c.beginPath(); c.arc(sx2, sy2, 34, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = "rgba(200,250,255,0.7)"; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(sx2, sy2, 28, 0, Math.PI * 2); c.stroke();
+    }
     /* slot marker above the head */
     if (!p.down) {
       c.fillStyle = col;
@@ -410,6 +423,11 @@
         c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill();
         c.fillStyle = "#ff5a5a";
         c.fillRect(x - 2, y - 10, 4, 4);
+      } else if (b.kind === "wave") {
+        c.strokeStyle = "rgba(255,180,90,0.85)"; c.lineWidth = 6; c.lineCap = "round";
+        c.beginPath(); c.moveTo(x - 10, y); c.quadraticCurveTo(x, y - 16, x + 10, y); c.stroke();
+        c.strokeStyle = "rgba(255,240,200,0.7)"; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x - 8, y); c.quadraticCurveTo(x, y - 10, x + 8, y); c.stroke();
       } else {
         c.fillStyle = "#ff6f91";
         c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill();
@@ -442,6 +460,12 @@
         c.beginPath(); c.moveTo(x - 8, y + 8); c.lineTo(x + 6, y - 6); c.stroke();
         c.beginPath(); c.moveTo(x - 8, y + 2); c.lineTo(x + 2, y - 8); c.stroke();
         c.beginPath(); c.moveTo(x - 2, y + 8); c.lineTo(x + 8, y - 2); c.stroke();
+      } else if (p.kind === "shield") {
+        c.strokeStyle = "#7ee7ff"; c.lineWidth = 3;
+        c.beginPath(); c.arc(x, y, 10, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.stroke();
+      } else if (p.kind === "life") {
+        helmet(c, x, y, 0.85, "#f4ead2");
       } else {
         c.strokeStyle = "#6ff0ff"; c.lineWidth = 4; c.lineCap = "round";
         c.beginPath(); c.moveTo(x + 3, y - 10); c.lineTo(x - 5, y + 1); c.lineTo(x + 3, y + 1); c.lineTo(x - 3, y + 10); c.stroke();
@@ -473,7 +497,10 @@
   function drawHud(c, S, links) {
     var i;
     /* shared lives */
-    for (i = 0; i < E.START_LIVES; i++) helmet(c, 30 + i * 30, 34, 1, i < S.lives ? "#f4ead2" : "rgba(244,234,210,0.18)");
+    var cap = E.MAX_LIVES || E.START_LIVES;
+    var show = Math.max(E.START_LIVES, S.lives);
+    if (show > cap) show = cap;
+    for (i = 0; i < show; i++) helmet(c, 30 + i * 30, 34, 1, i < S.lives ? "#f4ead2" : "rgba(244,234,210,0.18)");
     /* players: color dot + weapon */
     var n = 0;
     for (i = 0; i < S.players.length; i++) {
@@ -531,15 +558,123 @@
   }
 
   /* ---------- frame ---------- */
+
+  function drawVault(c, S) {
+    /* enclosed bunker instead of the open ridge sky */
+    c.fillStyle = "rgba(8, 10, 18, 0.78)";
+    c.fillRect(0, 0, W, H);
+    var i;
+    c.fillStyle = "#2a2436";
+    for (i = -40; i < W + 80; i += 48) {
+      var ox = ((i - (S.cam % 48)) | 0);
+      c.fillRect(ox, 0, 46, 70);
+      c.fillRect(ox, H - 28, 46, 28);
+    }
+    c.fillStyle = "rgba(255, 180, 90, 0.05)";
+    c.fillRect(0, 80, W, H - 120);
+  }
+
+  function drawBlocks(c, S) {
+    if (!S.blocks) return;
+    var i, b, x, y;
+    for (i = 0; i < S.blocks.length; i++) {
+      b = S.blocks[i];
+      if (b.gone) continue;
+      x = b.x - S.cam; y = b.y;
+      if (x > W || x + b.w < 0) continue;
+      if (b.kind === "prize") {
+        c.fillStyle = b.used ? "#6b7388" : "#e2b13a";
+        c.fillRect(x, y, b.w, b.h);
+        c.fillStyle = b.used ? "#9aa3b5" : "#ffe58a";
+        c.fillRect(x + 3, y + 3, b.w - 6, 5);
+        if (!b.used) {
+          c.strokeStyle = "#6a3d12"; c.lineWidth = 3; c.lineCap = "round";
+          /* a drawn gem mark, not a letter */
+          c.beginPath(); c.moveTo(x + 16, y + 8); c.lineTo(x + 24, y + 16); c.lineTo(x + 16, y + 24); c.lineTo(x + 8, y + 16); c.closePath(); c.stroke();
+        }
+      } else if (b.kind === "metal") {
+        c.fillStyle = "#6b7388";
+        c.fillRect(x, y, b.w, b.h);
+        c.fillStyle = "#9aa3b5";
+        c.fillRect(x + 3, y + 3, b.w - 6, 4);
+        c.fillStyle = "#3e4454";
+        c.fillRect(x + 8, y + 12, b.w - 16, 8);
+      } else {
+        c.fillStyle = "#b56a3a";
+        c.fillRect(x, y, b.w, b.h);
+        c.fillStyle = "#d08952";
+        c.fillRect(x + 2, y + 2, b.w - 4, 4);
+        c.strokeStyle = "#6a3518"; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x, y + 16); c.lineTo(x + b.w, y + 16); c.moveTo(x + 16, y); c.lineTo(x + 16, y + b.h); c.stroke();
+      }
+      c.strokeStyle = "rgba(0,0,0,0.35)"; c.lineWidth = 2;
+      c.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2);
+    }
+  }
+
+  function drawPipes(c, S) {
+    if (!S.pipes) return;
+    var i, p, x, y;
+    for (i = 0; i < S.pipes.length; i++) {
+      p = S.pipes[i];
+      x = p.x - S.cam; y = p.y;
+      if (x > W + 40 || x < -80) continue;
+      /* body */
+      c.fillStyle = "#1e6a42";
+      c.fillRect(x + 6, y + 16, 44, 48);
+      c.fillStyle = "#2f8f5b";
+      c.fillRect(x + 10, y + 16, 10, 48);
+      c.fillStyle = "#165233";
+      c.fillRect(x + 38, y + 16, 8, 48);
+      /* lip */
+      var lipY = p.dir === "up" ? y + 48 : y;
+      c.fillStyle = "#247a4c";
+      c.fillRect(x, lipY, 56, 18);
+      c.fillStyle = "#3aaa6c";
+      c.fillRect(x + 4, lipY + 2, 14, 14);
+      c.fillStyle = "#1a5a38";
+      c.fillRect(x + 40, lipY + 2, 12, 14);
+      /* dark opening */
+      c.fillStyle = "#0b2416";
+      if (p.dir === "down") c.fillRect(x + 8, y + 4, 40, 10);
+      else c.fillRect(x + 8, y + 50, 40, 10);
+    }
+  }
+
+  function drawDoors(c, S) {
+    if (!S.doors) return;
+    var i, d, x, y;
+    for (i = 0; i < S.doors.length; i++) {
+      d = S.doors[i];
+      x = d.x - S.cam; y = d.y;
+      if (x > W + 40 || x < -80) continue;
+      c.fillStyle = "#1a1624";
+      c.beginPath();
+      c.moveTo(x, y + 80);
+      c.lineTo(x, y + 22);
+      c.quadraticCurveTo(x + 26, y - 8, x + 52, y + 22);
+      c.lineTo(x + 52, y + 80);
+      c.closePath(); c.fill();
+      c.fillStyle = "#3a2e18";
+      c.fillRect(x + 6, y + 24, 40, 56);
+      c.strokeStyle = "#c9a45c"; c.lineWidth = 3;
+      c.strokeRect(x + 8, y + 26, 36, 52);
+      c.fillStyle = "#e2b13a";
+      c.beginPath(); c.arc(x + 36, y + 52, 4, 0, Math.PI * 2); c.fill();
+    }
+  }
+
   function draw(c, S, t, links) {
     init();
     c.drawImage(sky, 0, 0);
     blitLoop(c, far, S.cam * 0.15, farW);
     blitLoop(c, mid, S.cam * 0.35, midW);
-    drawProps(c, cam0(S) * 0.7 + S.cam * 0.3, t);
-    drawTerrain(c, S.cam);
-    /* sea in gaps (foreground water) */
-    drawGaps(c, S.cam, t);
+    if (S.theme === "vault") drawVault(c, S);
+    else drawProps(c, S, t);
+    drawTerrain(c, S);
+    drawGaps(c, S, t);
+    drawDoors(c, S);
+    drawBlocks(c, S);
     drawPicks(c, S);
     var i;
     for (i = 0; i < S.enemies.length; i++) {
@@ -552,16 +687,22 @@
       if (!p.active) continue;
       c.save(); c.translate(-S.cam, 0); drawPlayer(c, p, t); c.restore();
     }
+    drawPipes(c, S);
     drawBullets(c, S);
     drawParts(c, S);
+    if (S.transit > 0) {
+      c.fillStyle = "rgba(0,0,0," + (1 - Math.abs(S.transit - 0.22) / 0.22) + ")";
+      c.fillRect(0, 0, W, H);
+    }
     if (!S.attract) drawHud(c, S, links);
   }
   function cam0() { return 0; }
 
-  function drawGaps(c, cam, t) {
-    var i;
-    for (i = 0; i < E.GROUNDS.length - 1; i++) {
-      var a = E.GROUNDS[i], b = E.GROUNDS[i + 1];
+  function drawGaps(c, S, t) {
+    if (S.theme === "vault") return;
+    var i, G = groundsOf(S), cam = S.cam;
+    for (i = 0; i < G.length - 1; i++) {
+      var a = G[i], b = G[i + 1];
       var x0 = a[0] + a[1] - cam, x1 = b[0] - cam;
       if (x1 < 0 || x0 > W) continue;
       var top = Math.max(a[2], b[2]) + 30;

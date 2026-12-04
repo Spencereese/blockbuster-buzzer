@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ridgefire preview · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<style>
+  html, body { margin: 0; background: #070d22; color: #c9d6f5; font-family: Georgia, "Times New Roman", serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
+  canvas { width: min(100vw - 24px, 960px); height: auto; aspect-ratio: 960 / 540; background: #070d22; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 16px 40px rgba(0,0,0,0.45); image-rendering: auto; }
+  .keys { margin-top: 14px; font-size: 14px; letter-spacing: 0.02em; opacity: 0.8; text-align: center; max-width: 960px; }
+  .keys b { color: #ffd9a3; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="tv" width="960" height="540" aria-label="Ridgefire preview"></canvas>
+<p class="keys"><b>Arrows</b> move and aim · <b>Z</b> or Space jump · <b>X</b> fire · duck into a pipe, or hold up at a door · <b>R</b> start over. This page is a preview, not the live game.</p>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script>
+(function () {
+  var E = window.RidgeEngine, A = window.RidgeArt;
+  var c = document.getElementById("tv").getContext("2d");
+  var keys = { x: 0, y: 0, j: 0, jd: 0, f: 0 };
+  var S = null, acc = 0, last = 0, STEP = 1 / 60;
+
+  function reset() {
+    S = E.create(Math.floor(Math.random() * 1e9));
+    E.addPlayer(S, "preview");
+    S.players[0].inv = 1.2;
+  }
+  reset();
+
+  var down = {};
+  function bind(code, on, off) {
+    down[code] = { on: on, off: off };
+  }
+  bind("ArrowLeft", function () { keys.x = -1; }, function () { if (keys.x < 0) keys.x = 0; });
+  bind("ArrowRight", function () { keys.x = 1; }, function () { if (keys.x > 0) keys.x = 0; });
+  bind("ArrowUp", function () { keys.y = -1; }, function () { if (keys.y < 0) keys.y = 0; });
+  bind("ArrowDown", function () { keys.y = 1; }, function () { if (keys.y > 0) keys.y = 0; });
+  function jumpOn() { if (!keys.j) keys.jd++; keys.j = 1; }
+  function jumpOff() { keys.j = 0; }
+  bind("KeyZ", jumpOn, jumpOff);
+  bind("Space", jumpOn, jumpOff);
+  bind("KeyX", function () { keys.f = 1; }, function () { keys.f = 0; });
+  bind("KeyR", function () { reset(); }, function () {});
+
+  window.addEventListener("keydown", function (ev) {
+    var h = down[ev.code];
+    if (!h) return;
+    ev.preventDefault();
+    if (!ev.repeat) h.on();
+  });
+  window.addEventListener("keyup", function (ev) {
+    var h = down[ev.code];
+    if (!h) return;
+    ev.preventDefault();
+    h.off();
+  });
+
+  window.__ridgePreview = {
+    state: function () { return S; },
+    reset: reset,
+    enter: function (z, x, y) { return window.RidgeEngine.enterZone(S, z, x, y); },
+    warp: function (x) {
+      S.cam = Math.min(x, S.camMax || 0);
+      var i, p;
+      for (i = 0; i < S.players.length; i++) {
+        p = S.players[i];
+        p.x = S.cam + 180 + i * 40; p.y = 200; p.vy = 0; p.down = false;
+      }
+    },
+    keys: keys,
+    tough: function (on) { S.testTough = !!on; }
+  };
+
+  function frame(now) {
+    if (!last) last = now;
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    acc += dt;
+    var n = 0;
+    var inputs = { preview: keys };
+    while (acc >= STEP && n < 4) { E.step(S, inputs, STEP); acc -= STEP; n++; }
+    A.draw(c, S, S.t, null);
+    if (S.stage === "over") {
+      c.fillStyle = "rgba(0,0,0,0.35)";
+      c.fillRect(0, 0, 960, 540);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

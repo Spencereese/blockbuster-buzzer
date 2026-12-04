@@ -2,7 +2,10 @@
    World units: the view is 960 x 540. y grows downward.
    Players: run, jump, aim in 8 directions, fire. Shared lives. A hit knocks a
    player down; a teammate standing close revives them. If everyone is down,
-   one shared life is spent and everyone gets back up at the checkpoint. */
+   one shared life is spent and everyone gets back up at the checkpoint.
+
+   Preview (Contra + Mario): stomps, bumpable blocks, pipes and hidden doors
+   into short secret rooms with strong rewards. */
 (function (root) {
   "use strict";
 
@@ -11,84 +14,316 @@
   var RUN = 250;
   var JUMP_V = -760;
   var MAX_FALL = 1100;
-  var PW = 30, PH = 54;          /* player box */
+  var PW = 30, PH = 54;
   var CROUCH_H = 36;
   var FIRE_GAP = { rifle: 0.17, spread: 0.3, laser: 0.11 };
   var BULLET_SPEED = 780;
   var START_LIVES = 5;
+  var MAX_LIVES = 8;
   var REVIVE_RANGE = 64;
   var REVIVE_TIME = 1.6;
   var COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
+  var BLOCK = 32;
 
-  /* ---------- level: coastal radar ridge at night ---------- */
-  /* grounds: [x, width, top]. plats: [x, y, w] one-way platforms.
-     spawns: enemies. picks: weapon pods. */
-  var LEVEL_END = 12460;
-  var BOSS_X = 11620;             /* camera locks here for the boss */
-  var GROUNDS = [
-    [0, 1700, 440],
-    [1800, 1300, 440],
-    [3220, 900, 400],
-    [4240, 1500, 440],
-    [5860, 1300, 440],
-    [7280, 900, 400],
-    [8300, 1500, 440],
-    [9920, 3140, 440]
-  ];
-  var PLATS = [
-    [700, 330, 200],
-    [1150, 250, 180],
-    [2050, 330, 220],
-    [2500, 240, 200],
-    [3380, 290, 180],
-    [3700, 200, 160],
-    [4500, 330, 220],
-    [5000, 250, 200],
-    [5450, 330, 160],
-    [6050, 330, 220],
-    [6500, 240, 200],
-    [7400, 290, 180],
-    [7760, 200, 160],
-    [8560, 330, 220],
-    [9060, 250, 200],
-    [9510, 330, 160],
-    [10160, 320, 220],
-    [10660, 230, 200],
-    [11110, 320, 180],
-    [11700, 290, 190],
-    [11930, 215, 170]
-  ];
-  var SPAWNS = [
-    [900, "grunt", 440], [1300, "runner", 440],
-    [2150, "grunt", 440], [2300, "turret", 330], [2700, "drone", 200],
-    [3300, "runner", 400], [3550, "grunt", 400], [3760, "turret", 200],
-    [4400, "grunt", 440], [4700, "drone", 220], [5100, "turret", 250], [5400, "runner", 440],
-    [6150, "grunt", 440], [6300, "turret", 330], [6700, "drone", 200],
-    [7360, "runner", 400], [7610, "grunt", 400], [7820, "turret", 200],
-    [8460, "grunt", 440], [8760, "drone", 220], [9160, "turret", 250], [9460, "runner", 440],
-    [10110, "grunt", 440], [10360, "drone", 180], [10710, "turret", 230], [11060, "runner", 440], [11310, "grunt", 440]
-  ];
-  var PICKS = [
-    [1500, 380, "spread"],
-    [3450, 240, "laser"],
-    [5200, 200, "spread"],
-    [6700, 200, "laser"],
-    [9260, 200, "spread"],
-    [10760, 180, "laser"]
-  ];
-  var CHECKPOINTS = [0, 3100, 5740, 9800];
+  /* ---------- zones ---------- */
+  /* grounds: [x, width, top]. plats: [x, y, w].
+     spawns: [x, kind, groundTop]. picks: [x, y, kind].
+     blocks: [x, y, kind, item?]. kind brick | prize | metal.
+     pipes: { x, y, dir: "down"|"up", to, tx, ty }.
+     doors: { x, y, to, tx, ty }. */
+  var MAIN = {
+    name: "main",
+    theme: "ridge",
+    end: 28680,
+    bossX: 27620,
+    checkpoints: [0, 4780, 10840, 16400, 23000],
+    grounds: [
+      [0, 1880, 440],
+      [2020, 1560, 440],
+      [3720, 1100, 400],
+      [4960, 1680, 440],
+      [6800, 900, 400],
+      [7860, 2100, 440],
+      [10120, 1400, 400],
+      [11680, 1600, 440],
+      [13440, 1000, 400],
+      [14600, 1800, 440],
+      [16600, 1200, 400],
+      [17960, 2000, 440],
+      [20120, 1400, 400],
+      [21680, 1800, 440],
+      [23640, 1200, 400],
+      [25000, 3680, 440]
+    ],
+    plats: [
+      [1900, 400, 100], [3600, 360, 100], [4840, 360, 100], [6670, 360, 100],
+      [7730, 360, 100], [9990, 360, 100], [11550, 360, 100], [13310, 360, 100],
+      [14470, 360, 100], [16450, 360, 100], [17830, 360, 100], [19990, 360, 100],
+      [21550, 360, 100], [23510, 360, 100], [24870, 360, 100],
+      [520, 330, 180],
+      [900, 250, 160],
+      [1280, 330, 200],
+      [2180, 330, 200],
+      [2520, 240, 180],
+      [2860, 160, 140],
+      [3900, 290, 180],
+      [4240, 200, 160],
+      [5200, 330, 220],
+      [5620, 240, 180],
+      [6040, 330, 160],
+      [7000, 290, 180],
+      [7340, 200, 150],
+      [8200, 330, 200],
+      [8640, 240, 180],
+      [9080, 160, 140],
+      [9480, 330, 180],
+      [10400, 290, 200],
+      [10840, 200, 160],
+      [12000, 330, 220],
+      [12440, 240, 180],
+      [12880, 160, 150],
+      [13700, 290, 180],
+      [14080, 200, 150],
+      [15000, 330, 200],
+      [15440, 240, 180],
+      [15880, 160, 140],
+      [16920, 290, 180],
+      [17280, 200, 200],
+      [17640, 120, 140],
+      [18400, 330, 200],
+      [18840, 240, 180],
+      [18520, 320, 180],
+      [20400, 290, 200],
+      [20840, 200, 160],
+      [22000, 330, 220],
+      [22440, 240, 180],
+      [22880, 160, 150],
+      [23880, 290, 180],
+      [24240, 200, 160],
+      [25400, 330, 200],
+      [25840, 240, 180],
+      [27800, 290, 190],
+      [28040, 215, 170]
+    ],
+    spawns: [
+      [780, "grunt", 440], [1180, "runner", 440],
+      [2280, "grunt", 440], [2560, "turret", 240], [2920, "drone", 140],
+      [3860, "runner", 400], [4180, "grunt", 400], [4300, "turret", 200],
+      [5300, "grunt", 440], [5480, "drone", 200], [5680, "turret", 240], [6100, "runner", 440],
+      [7060, "runner", 400], [7380, "turret", 200], [7480, "grunt", 400],
+      [8300, "grunt", 440], [8500, "drone", 200], [8720, "turret", 240], [9160, "drone", 140], [9520, "runner", 440],
+      [10500, "grunt", 400], [10720, "turret", 290], [10900, "drone", 160], [11140, "runner", 400],
+      [12100, "grunt", 440], [12320, "drone", 200], [12500, "turret", 240], [12920, "runner", 160],
+      [13740, "runner", 400], [14120, "turret", 200], [14240, "grunt", 400],
+      [15120, "grunt", 440], [15340, "drone", 200], [15520, "turret", 240], [15920, "drone", 140], [16140, "runner", 440],
+      [17000, "grunt", 400], [17340, "turret", 200], [17700, "drone", 100],
+      [18500, "grunt", 440], [18740, "drone", 200], [18920, "turret", 240], [19200, "runner", 440],
+      [20480, "grunt", 400], [20720, "turret", 290], [20920, "drone", 160], [21200, "runner", 400],
+      [22100, "grunt", 440], [22320, "drone", 200], [22520, "turret", 240], [22900, "runner", 160],
+      [23920, "runner", 400], [24300, "turret", 200], [24420, "grunt", 400],
+      [25500, "grunt", 440], [25740, "drone", 200], [25920, "turret", 240], [26200, "runner", 440], [26800, "grunt", 440]
+    ],
+    picks: [
+      [1480, 380, "spread"],
+      [2920, 120, "laser"],
+      [6080, 280, "spread"],
+      [9100, 120, "laser"],
+      [12920, 120, "spread"],
+      [18880, 190, "laser"],
+      [22880, 120, "spread"],
+      [25880, 190, "laser"]
+    ],
+    blocks: [
+      /* intro prize: bump for a shield, teaches blocks */
+      [980, 248, "prize", "shield"],
+      [1012, 248, "brick"],
+      [1044, 248, "brick"],
+      /* stair of bricks toward a high plat */
+      [2740, 408, "brick"], [2772, 408, "brick"], [2804, 408, "brick"],
+      [2772, 376, "brick"], [2804, 376, "brick"],
+      [2804, 344, "prize", "spread"],
+      /* mid-path prizes */
+      [5660, 208, "prize", "shield"],
+      [8620, 208, "brick"], [8652, 208, "prize", "life"], [8684, 208, "brick"],
+      /* breakable wall hiding the vault door */
+      [10140, 368, "brick"], [10140, 336, "brick"], [10140, 304, "brick"], [10140, 272, "brick"],
+      [10172, 368, "brick"], [10172, 336, "brick"], [10172, 304, "metal"], [10172, 272, "brick"],
+      [10204, 368, "brick"], [10204, 336, "brick"], [10204, 304, "brick"], [10204, 272, "brick"],
+      /* late climb prizes */
+      [15840, 128, "prize", "shield"],
+      [17640, 88, "prize", "life"],
+      [22780, 128, "prize", "shield"],
+      [25780, 208, "brick"], [25812, 208, "prize", "life"]
+    ],
+    pipes: [
+      /* first secret: plainly on the ridge so you try ducking in */
+      { x: 1680, y: 376, dir: "down", to: "s1", tx: 80, ty: 386 },
+      /* high hidden pipe into the life well */
+      { x: 17680, y: 56, dir: "down", to: "s3", tx: 80, ty: 386 }
+    ],
+    doors: [
+      /* behind the brick wall */
+      { x: 10236, y: 320, to: "s2", tx: 80, ty: 386 }
+    ],
+    props: [520, 2380, 5100, 8400, 12200, 15100, 18480, 22200, 25600]
+  };
 
-  function groundTopAt(x) {
-    for (var i = 0; i < GROUNDS.length; i++) {
-      var g = GROUNDS[i];
+  var S1 = {
+    name: "s1",
+    theme: "vault",
+    end: 1400,
+    bossX: null,
+    checkpoints: [0],
+    grounds: [[0, 1400, 440]],
+    plats: [[360, 300, 180], [700, 220, 200], [1020, 300, 160]],
+    spawns: [
+      [400, "turret", 300], [760, "turret", 220], [1080, "grunt", 440], [520, "runner", 440]
+    ],
+    picks: [[1180, 250, "shield"]],
+    blocks: [
+      [300, 408, "brick"], [332, 408, "brick"], [900, 408, "prize", "spread"]
+    ],
+    pipes: [
+      { x: 40, y: 376, dir: "up", to: "main", tx: 1680, ty: 280 },
+      { x: 1260, y: 376, dir: "up", to: "main", tx: 1760, ty: 280 }
+    ],
+    doors: [],
+    props: []
+  };
+
+  var S2 = {
+    name: "s2",
+    theme: "vault",
+    end: 1680,
+    bossX: null,
+    checkpoints: [0],
+    grounds: [[0, 720, 440], [880, 800, 440]],
+    plats: [[200, 310, 160], [480, 230, 180], [940, 300, 200], [1280, 210, 180]],
+    spawns: [
+      [240, "runner", 440], [520, "drone", 200], [700, "grunt", 440],
+      [1000, "turret", 300], [1320, "drone", 180], [1480, "runner", 440]
+    ],
+    picks: [[1400, 170, "spread"]],
+    blocks: [
+      [116, 408, "brick"], [640, 408, "metal"], [1240, 178, "prize", "laser"]
+    ],
+    pipes: [
+      { x: 40, y: 376, dir: "up", to: "main", tx: 10300, ty: 240 }
+    ],
+    doors: [
+      { x: 1560, y: 360, to: "main", tx: 10300, ty: 240 }
+    ],
+    props: []
+  };
+
+  var S3 = {
+    name: "s3",
+    theme: "vault",
+    end: 1800,
+    bossX: null,
+    checkpoints: [0],
+    grounds: [[0, 520, 440], [680, 420, 400], [1260, 540, 440]],
+    plats: [[260, 300, 140], [720, 280, 160], [980, 200, 160], [1340, 300, 180]],
+    spawns: [
+      [300, "turret", 300], [760, "turret", 280], [860, "drone", 240],
+      [1020, "drone", 160], [1400, "grunt", 440], [1520, "runner", 440]
+    ],
+    picks: [[1480, 250, "life"]],
+    blocks: [
+      [200, 408, "brick"], [232, 408, "prize", "shield"], [1100, 368, "brick"]
+    ],
+    pipes: [
+      { x: 40, y: 376, dir: "up", to: "main", tx: 17740, ty: 40 },
+      { x: 1640, y: 376, dir: "up", to: "main", tx: 17740, ty: 40 }
+    ],
+    doors: [],
+    props: []
+  };
+
+  var ZONES = { main: MAIN, s1: S1, s2: S2, s3: S3 };
+
+  function cloneBlocks(list) {
+    var out = [], i, b;
+    for (i = 0; i < list.length; i++) {
+      b = list[i];
+      out.push({ x: b[0], y: b[1], w: BLOCK, h: BLOCK, kind: b[2], item: b[3] || "", used: false, gone: false });
+    }
+    return out;
+  }
+  function clonePicks(list) {
+    var out = [], i, p;
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      out.push({ x: p[0], y: p[1], kind: p[2], taken: false, bob: Math.random() * 6 });
+    }
+    return out;
+  }
+
+  function attachZone(S, z, reset) {
+    S.zone = z.name;
+    S.theme = z.theme;
+    S.grounds = z.grounds;
+    S.plats = z.plats;
+    S.pipes = z.pipes;
+    S.doors = z.doors;
+    S.props = z.props;
+    S.levelEnd = z.end;
+    S.bossX = z.bossX;
+    S.checkpoints = z.checkpoints;
+    S.camMax = z.bossX != null ? z.bossX : Math.max(0, z.end - VIEW_W);
+    if (reset || !S.zoneBag[z.name]) {
+      S.zoneBag[z.name] = {
+        spawned: {},
+        picks: clonePicks(z.picks),
+        blocks: cloneBlocks(z.blocks),
+        enemies: []
+      };
+    }
+    var bag = S.zoneBag[z.name];
+    S.spawned = bag.spawned;
+    S.picks = bag.picks;
+    S.blocks = bag.blocks;
+    S.enemies = bag.enemies;
+    S.spawns = z.spawns;
+  }
+
+  function enterZone(S, name, px, py) {
+    var z = ZONES[name];
+    if (!z) return false;
+    S.bullets = [];
+    S.ebullets = [];
+    S.boss = null;
+    S.bossLock = false;
+    attachZone(S, z, false);
+    S.cam = 0;
+    if (z.bossX == null) S.cam = 0;
+    var i, p, x = px, y = py;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      p.x = x + i * 40;
+      p.y = y;
+      p.vx = 0; p.vy = 0;
+      p.pipeT = 0;
+    }
+    S.cam = Math.max(0, Math.min(S.camMax, (px || 0) - 200));
+    ev(S, "zone", px || 0, py || 0, name);
+    return true;
+  }
+
+  function groundTopAtIn(grounds, x) {
+    var i, g;
+    for (i = 0; i < grounds.length; i++) {
+      g = grounds[i];
       if (x >= g[0] && x <= g[0] + g[1]) return g[2];
     }
     return null;
   }
+  function groundTopAt(x, S) {
+    return groundTopAtIn((S && S.grounds) ? S.grounds : MAIN.grounds, x);
+  }
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
-  /* aim index: 0 E, 1 NE, 2 N, 3 NW, 4 W, 5 SW, 6 S, 7 SE */
   var AIM = [[1, 0], [0.7071, -0.7071], [0, -1], [-0.7071, -0.7071], [-1, 0], [-0.7071, 0.7071], [0, 1], [0.7071, 0.7071]];
 
   function aimFrom(sx, sy, face) {
@@ -109,7 +344,7 @@
       face: 1, aim: 0, onGround: true, crouch: false,
       down: false, gone: false, revive: 0, inv: 2.0,
       weapon: "rifle", cool: 0, run: 0, flash: 0,
-      lastJd: 0, score: 0, active: true
+      lastJd: 0, score: 0, active: true, shield: 0, pipeT: 0
     };
   }
 
@@ -121,7 +356,8 @@
       bullets: [],
       ebullets: [],
       enemies: [],
-      picks: PICKS.map(function (p) { return { x: p[0], y: p[1], kind: p[2], taken: false, bob: Math.random() * 6 }; }),
+      picks: [],
+      blocks: [],
       spawned: {},
       parts: [],
       boss: null, bossLock: false,
@@ -129,8 +365,13 @@
       wipeT: 0,
       events: [],
       result: "",
-      rng: seed || 12345
+      rng: seed || 12345,
+      zone: "main",
+      theme: "ridge",
+      zoneBag: {},
+      transit: 0
     };
+    attachZone(S, MAIN, true);
     return S;
   }
   function rand(S) { S.rng = (S.rng * 1103515245 + 12345) & 0x7fffffff; return S.rng / 0x7fffffff; }
@@ -146,7 +387,7 @@
     while (used[slot]) slot++;
     var p = newPlayer(uid, slot);
     p.x = S.cam + 120 + slot * 40;
-    var top = groundTopAt(p.x + PW / 2);
+    var top = groundTopAt(p.x + PW / 2, S);
     p.y = (top == null ? 440 : top) - PH;
     S.players.push(p);
     return p;
@@ -155,27 +396,121 @@
     for (var i = 0; i < S.players.length; i++) if (S.players[i].uid === uid) { S.players.splice(i, 1); return; }
   }
 
-  /* ---------- collisions ---------- */
-  function landOn(p, prevBottom, nx, ny, dt) {
-    /* one-way platforms: land when falling onto the top */
-    var i, pl;
+  function liveBlocks(S) {
+    var out = [], i, b;
+    for (i = 0; i < S.blocks.length; i++) { b = S.blocks[i]; if (!b.gone) out.push(b); }
+    return out;
+  }
+
+  function landOn(S, p, prevBottom, nx, ny) {
+    var i, pl, b, top;
     if (p.vy >= 0) {
-      for (i = 0; i < PLATS.length; i++) {
-        pl = PLATS[i];
+      for (i = 0; i < S.plats.length; i++) {
+        pl = S.plats[i];
         if (nx + PW > pl[0] + 4 && nx < pl[0] + pl[2] - 4 && prevBottom <= pl[1] + 2 && ny + PH >= pl[1]) return pl[1];
       }
-      var g = groundTopAt(nx + PW / 2);
+      var g = groundTopAt(nx + PW / 2, S);
       if (g != null && prevBottom <= g + 2 && ny + PH >= g) return g;
-      /* edge: check feet corners so a player doesn't fall when half off */
-      var g2 = groundTopAt(nx + 4);
+      var g2 = groundTopAt(nx + 4, S);
       if (g2 != null && prevBottom <= g2 + 2 && ny + PH >= g2) return g2;
+      for (i = 0; i < S.blocks.length; i++) {
+        b = S.blocks[i];
+        if (b.gone) continue;
+        if (nx + PW > b.x + 2 && nx < b.x + b.w - 2 && prevBottom <= b.y + 2 && ny + PH >= b.y) return b.y;
+      }
     }
     return null;
   }
 
-  function solidGroundUnder(x) { return groundTopAt(x) != null; }
+  function bumpBlock(S, b, p) {
+    if (b.kind === "metal") { ev(S, "clink", b.x, b.y); return; }
+    if (b.kind === "prize") {
+      if (b.used) return;
+      b.used = true;
+      b.kind = "metal";
+      if (b.item) spawnPick(S, b.x + 16, b.y - 28, b.item);
+      ev(S, "prize", b.x, b.y, b.item);
+      burst(S, b.x + 16, b.y, "#ffe58a", 8, 180);
+      return;
+    }
+    if (b.kind === "brick") {
+      b.gone = true;
+      ev(S, "brick", b.x, b.y);
+      burst(S, b.x + 16, b.y + 16, "#c07a48", 10, 220);
+    }
+  }
 
-  /* ---------- enemies ---------- */
+  function spawnPick(S, x, y, kind) {
+    S.picks.push({ x: x, y: y, kind: kind, taken: false, bob: 0 });
+  }
+
+  function resolveX(S, p, prevX) {
+    var i, b;
+    for (i = 0; i < S.blocks.length; i++) {
+      b = S.blocks[i];
+      if (b.gone) continue;
+      if (overlap(p.x + 2, p.y + 4, PW - 4, PH - 6, b.x, b.y, b.w, b.h)) {
+        if (prevX + PW <= b.x + 2) p.x = b.x - PW;
+        else if (prevX >= b.x + b.w - 2) p.x = b.x + b.w;
+        p.vx = 0;
+      }
+    }
+  }
+
+  function headBump(S, p, prevTop) {
+    var i, b, top = p.y;
+    if (p.vy >= 0) return;
+    for (i = 0; i < S.blocks.length; i++) {
+      b = S.blocks[i];
+      if (b.gone) continue;
+      if (p.x + PW > b.x + 2 && p.x < b.x + b.w - 2 && prevTop >= b.y + b.h - 2 && top <= b.y + b.h) {
+        p.y = b.y + b.h;
+        p.vy = 80;
+        bumpBlock(S, b, p);
+        return;
+      }
+    }
+  }
+
+  function pipeBox(pp) { return { x: pp.x, y: pp.y, w: 56, h: 64 }; }
+
+  function tryEnter(S, p, inp, dt) {
+    var i, pp, d, box;
+    if (S.transit > 0) return;
+    /* pipes */
+    for (i = 0; i < S.pipes.length; i++) {
+      pp = S.pipes[i];
+      box = pipeBox(pp);
+      if (!overlap(p.x + 4, p.y + 8, PW - 8, PH - 8, box.x, box.y, box.w, box.h)) continue;
+      if (pp.dir === "down" && p.onGround && inp.y > 0) {
+        p.pipeT += dt;
+        if (p.pipeT > 0.22) startTransit(S, pp.to, pp.tx, pp.ty);
+        return;
+      }
+      if (pp.dir === "up" && inp.y < 0) {
+        p.pipeT += dt;
+        if (p.pipeT > 0.18) startTransit(S, pp.to, pp.tx, pp.ty);
+        return;
+      }
+    }
+    /* doors: hold up */
+    for (i = 0; i < S.doors.length; i++) {
+      d = S.doors[i];
+      if (overlap(p.x + 2, p.y + 2, PW - 4, PH - 2, d.x, d.y, 52, 80) && inp.y < 0) {
+        p.pipeT += dt;
+        if (p.pipeT > 0.18) startTransit(S, d.to, d.tx, d.ty);
+        return;
+      }
+    }
+    p.pipeT = 0;
+  }
+
+  function startTransit(S, name, x, y) {
+    S.transit = 0.45;
+    S.transitTo = { name: name, x: x, y: y };
+    ev(S, "pipe", x, y, name);
+  }
+
   function makeEnemy(kind, x, y) {
     var e = { kind: kind, x: x, y: y, vx: 0, vy: 0, hp: 2, t: 0, cool: 1 + Math.random(), flash: 0, dead: false, face: -1 };
     if (kind === "grunt") { e.w = 34; e.h = 52; e.hp = 2; e.y = y - e.h; }
@@ -210,7 +545,14 @@
 
   function hitPlayer(S, p) {
     if (p.inv > 0 || p.down || p.gone) return;
-    if (S.testTough) return; /* test harness only */
+    if (S.testTough) return;
+    if (p.shield > 0) {
+      p.shield -= 1;
+      p.inv = 1.1;
+      ev(S, "shield", p.x, p.y, p.slot);
+      burst(S, p.x + PW / 2, p.y + PH / 2, "#7ee7ff", 12, 280);
+      return;
+    }
     p.down = true;
     p.revive = 0;
     p.vy = -300;
@@ -223,9 +565,23 @@
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
   }
 
-  /* ---------- boss: the ridge radar walker ---------- */
-  function makeBoss() {
-    return { x: BOSS_X + 700, y: 440 - 250, w: 230, h: 250, hp: 48, max: 48, t: 0, cool: 2, phase: 1, flash: 0, dead: false, step: 0, beam: 0, beamY: 0, intro: 2.2 };
+  function applyPick(S, p, kind) {
+    if (kind === "life") {
+      if (S.lives < MAX_LIVES) S.lives++;
+      ev(S, "life", p.x, p.y);
+      return;
+    }
+    if (kind === "shield") {
+      p.shield = 2;
+      ev(S, "gotshield", p.x, p.y);
+      return;
+    }
+    p.weapon = kind;
+  }
+
+  function makeBoss(S) {
+    var bx = S.bossX || MAIN.bossX;
+    return { x: bx + 700, y: 440 - 250, w: 230, h: 250, hp: 60, max: 60, t: 0, cool: 1.6, phase: 1, flash: 0, dead: false, step: 0, beam: 0, beamY: 0, intro: 2.2, slam: 0 };
   }
 
   /* ---------- step ---------- */
@@ -235,7 +591,15 @@
     S.t += dt;
     var i, j, p, e, b;
 
-    /* players */
+    if (S.transit > 0) {
+      S.transit -= dt;
+      if (S.transit <= 0 && S.transitTo) {
+        var tr = S.transitTo; S.transitTo = null;
+        enterZone(S, tr.name, tr.x, tr.y);
+      }
+      return;
+    }
+
     var standing = 0, anyActive = 0;
     for (i = 0; i < S.players.length; i++) {
       p = S.players[i];
@@ -247,16 +611,14 @@
       if (p.cool > 0) p.cool -= dt;
 
       if (p.down) {
-        /* knocked down: falls and lies there */
         p.vy += GRAVITY * dt;
         var pb = p.y + PH;
         p.y += p.vy * dt;
         p.x += p.vx * dt;
         p.vx *= 0.9;
-        var lt = landOn(p, pb, p.x, p.y, dt);
+        var lt = landOn(S, p, pb, p.x, p.y, dt);
         if (lt != null) { p.y = lt - PH; p.vy = 0; }
         if (p.y > VIEW_H + 200) { p.y = 100; p.x = S.cam + 200; p.vy = 0; }
-        /* revive by a standing teammate nearby */
         var helper = false;
         for (j = 0; j < S.players.length; j++) {
           var q = S.players[j];
@@ -279,7 +641,6 @@
       p.vx = p.crouch ? 0 : sx * RUN;
       if (sx && p.onGround) p.run += dt * 12; else if (!sx) p.run = 0;
 
-      /* jump: on a new jump-down edge while grounded */
       var jd = inp.jd || 0;
       if (jd !== p.lastJd) {
         if (jd > p.lastJd && p.onGround) {
@@ -289,33 +650,36 @@
         }
         p.lastJd = jd;
       }
-      /* variable jump: releasing jump early cuts the rise */
       if (!inp.j && p.vy < -260) p.vy = -260;
 
       p.vy += GRAVITY * dt;
       if (p.vy > MAX_FALL) p.vy = MAX_FALL;
       var prevBottom = p.y + PH;
+      var prevTop = p.y;
+      var prevX = p.x;
       p.x += p.vx * dt;
-      /* keep inside camera and level */
-      var leftWall = S.cam + 6, rightWall = S.bossLock ? BOSS_X + VIEW_W - PW - 6 : LEVEL_END - PW;
-      /* the boss blocks the way: nobody walks through or behind it */
+      var leftWall = S.cam + 6, rightWall = (S.bossLock && S.bossX != null) ? S.bossX + VIEW_W - PW - 6 : S.levelEnd - PW;
       if (S.bossLock && S.boss && !S.boss.dead) rightWall = Math.min(rightWall, S.boss.x - PW + 4);
       p.x = clamp(p.x, leftWall, rightWall);
+      resolveX(S, p, prevX);
       p.y += p.vy * dt;
-      var top = landOn(p, prevBottom, p.x, p.y, dt);
+      headBump(S, p, prevTop);
+      var top = landOn(S, p, prevBottom, p.x, p.y, dt);
       if (top != null) { p.y = top - PH; p.vy = 0; p.onGround = true; }
       else if (p.vy !== 0) p.onGround = false;
       else {
-        /* walked off an edge? */
-        var g = groundTopAt(p.x + PW / 2);
+        var g = groundTopAt(p.x + PW / 2, S);
         var onPlat = false;
-        for (j = 0; j < PLATS.length; j++) {
-          var pl = PLATS[j];
+        for (j = 0; j < S.plats.length; j++) {
+          var pl = S.plats[j];
           if (p.x + PW > pl[0] + 4 && p.x < pl[0] + pl[2] - 4 && Math.abs(p.y + PH - pl[1]) < 2) onPlat = true;
+        }
+        for (j = 0; !onPlat && j < S.blocks.length; j++) {
+          var bb = S.blocks[j];
+          if (!bb.gone && p.x + PW > bb.x + 2 && p.x < bb.x + bb.w - 2 && Math.abs(p.y + PH - bb.y) < 2) onPlat = true;
         }
         if (!onPlat && (g == null || Math.abs(p.y + PH - g) > 2)) p.onGround = false;
       }
-      /* fell in the sea */
       if (p.y > VIEW_H + 60) {
         p.down = true; p.revive = 0;
         p.x = S.cam + 160; p.y = 60; p.vy = 0;
@@ -323,14 +687,14 @@
         continue;
       }
 
-      /* fire */
+      tryEnter(S, p, inp, dt);
+
       if (inp.f && p.cool <= 0) {
         fire(S, p);
         p.cool = FIRE_GAP[p.weapon] || 0.17;
       }
     }
 
-    /* all down: spend a shared life */
     if (anyActive && standing === 0) {
       S.wipeT += dt;
       if (S.wipeT > 1.6) {
@@ -341,15 +705,19 @@
           S.stage = "over"; S.result = "lose";
           ev(S, "lose", 0, 0);
         } else {
-          var cx = CHECKPOINTS[S.checkpoint] || 0;
+          var cx = S.checkpoints[S.checkpoint] || 0;
+          if (S.zone !== "main") {
+            enterZone(S, "main", Math.max(cx, 80) + 80, 200);
+          }
           for (i = 0; i < S.players.length; i++) {
             p = S.players[i];
             if (!p.active) continue;
             p.down = false; p.revive = 0; p.inv = 3;
-            p.x = Math.max(cx, S.bossLock ? BOSS_X + 80 : 0) + 100 + i * 46;
-            var gt = groundTopAt(p.x + PW / 2);
+            p.x = Math.max(cx, S.bossLock && S.bossX != null ? S.bossX + 80 : 0) + 100 + i * 46;
+            var gt = groundTopAt(p.x + PW / 2, S);
             p.y = (gt == null ? 440 : gt) - PH; p.vy = 0;
             if (p.weapon !== "rifle") p.weapon = "rifle";
+            p.shield = 0;
           }
           if (!S.bossLock) S.cam = Math.max(0, cx - 40);
           ev(S, "respawn", 0, 0);
@@ -366,20 +734,20 @@
         var want = lead - VIEW_W * 0.38;
         if (want > S.cam) S.cam += Math.min(want - S.cam, 420 * dt);
       }
-      S.cam = clamp(S.cam, 0, BOSS_X);
-      if (S.cam >= BOSS_X - 1) {
+      S.cam = clamp(S.cam, 0, S.camMax);
+      if (S.zone === "main" && S.bossX != null && S.cam >= S.bossX - 1) {
         S.bossLock = true;
-        S.cam = BOSS_X;
-        S.boss = makeBoss();
+        S.cam = S.bossX;
+        S.boss = makeBoss(S);
         ev(S, "boss", 0, 0);
       }
-      for (i = 0; i < CHECKPOINTS.length; i++) if (S.cam >= CHECKPOINTS[i] && i > S.checkpoint) S.checkpoint = i;
+      for (i = 0; i < S.checkpoints.length; i++) if (S.cam >= S.checkpoints[i] && i > S.checkpoint) S.checkpoint = i;
     }
 
     /* spawn enemies as the camera reaches them */
-    for (i = 0; i < SPAWNS.length; i++) {
+    for (i = 0; i < S.spawns.length; i++) {
       if (S.spawned[i]) continue;
-      var sp = SPAWNS[i];
+      var sp = S.spawns[i];
       if (sp[0] < S.cam + VIEW_W + 80 && sp[0] > S.cam - 100) {
         S.spawned[i] = 1;
         S.enemies.push(makeEnemy(sp[1], sp[0], sp[2]));
@@ -396,8 +764,8 @@
         var spd = e.kind === "runner" ? 170 : 70;
         if (tgt) e.face = tgt.x < e.x ? -1 : 1;
         var nx = e.x + e.face * spd * dt;
-        if (groundTopAt(nx + e.w / 2) != null) e.x = nx;
-        var gy = groundTopAt(e.x + e.w / 2);
+        if (groundTopAt(nx + e.w / 2, S) != null) e.x = nx;
+        var gy = groundTopAt(e.x + e.w / 2, S);
         if (gy != null) e.y = gy - e.h;
         e.cool -= dt;
         if (e.kind === "grunt" && tgt && e.cool <= 0 && Math.abs(tgt.x - e.x) < 700) {
@@ -420,15 +788,26 @@
         }
       }
       if (e.x < S.cam - 200) { S.enemies.splice(i, 1); continue; }
-      /* touch a player */
       for (j = 0; j < S.players.length; j++) {
         p = S.players[j];
-        if (!p.active) continue;
-        if (overlap(p.x + 4, p.y + 4, PW - 8, PH - 6, e.x, e.y, e.w, e.h)) hitPlayer(S, p);
+        if (!p.active || p.down) continue;
+        if (!overlap(p.x + 4, p.y + 4, PW - 8, PH - 6, e.x, e.y, e.w, e.h)) continue;
+        /* Mario stomp: falling onto their head */
+        if (p.vy > 80 && p.y + PH < e.y + e.h * 0.55) {
+          e.hp -= 2; e.flash = 0.1;
+          p.vy = -520;
+          ev(S, "stomp", e.x, e.y);
+          burst(S, e.x + e.w / 2, e.y, "#fff1b0", 8, 200);
+          if (e.hp <= 0) {
+            burst(S, e.x + e.w / 2, e.y + e.h / 2, "#ffb347", 14, 300);
+            ev(S, "boom", e.x, e.y);
+            p.score += 150;
+            S.enemies.splice(i, 1);
+          }
+        } else hitPlayer(S, p);
       }
     }
 
-    /* boss */
     if (S.boss && !S.boss.dead) stepBoss(S, dt);
 
     /* player bullets */
@@ -438,8 +817,17 @@
       b.life -= dt;
       var gone = b.life <= 0 || b.x < S.cam - 40 || b.x > S.cam + VIEW_W + 40 || b.y < -40 || b.y > VIEW_H + 40;
       if (!gone) {
-        var gt2 = groundTopAt(b.x);
+        var gt2 = groundTopAt(b.x, S);
         if (gt2 != null && b.y > gt2 && b.vy > 0) gone = true;
+      }
+      for (j = 0; !gone && j < S.blocks.length; j++) {
+        var blk = S.blocks[j];
+        if (blk.gone) continue;
+        if (overlap(b.x - 4, b.y - 4, 8, 8, blk.x, blk.y, blk.w, blk.h)) {
+          if (blk.kind === "brick") bumpBlock(S, blk, S.players[b.owner] || S.players[0]);
+          else if (blk.kind === "prize") bumpBlock(S, blk, S.players[b.owner] || S.players[0]);
+          if (!b.pierce) gone = true;
+        }
       }
       for (j = 0; !gone && j < S.enemies.length; j++) {
         e = S.enemies[j];
@@ -458,10 +846,8 @@
       }
       var bo = S.boss;
       if (!gone && bo && !bo.dead && bo.intro <= 0) {
-        /* weak point: the radar dish core */
         var cx2 = bo.x + bo.w * 0.5, cy2 = bo.y + 40;
         if (overlap(b.x - 4, b.y - 4, 8, 8, cx2 - 62, cy2 - 80, 124, 160)) {
-          /* the core only takes one hit every 0.2 s, so a full squad can't melt it */
           if (!(bo.hurtT > 0)) { bo.hp -= b.dmg; bo.hurtT = 0.2; }
           bo.flash = 0.08;
           burst(S, b.x, b.y, "#9ff3ff", 3, 120);
@@ -490,7 +876,7 @@
       b = S.ebullets[i];
       b.x += b.vx * dt; b.y += b.vy * dt;
       b.life -= dt;
-      var eg = groundTopAt(b.x);
+      var eg = groundTopAt(b.x, S);
       var kill = b.life <= 0 || b.x < S.cam - 40 || b.x > S.cam + VIEW_W + 40 || b.y > VIEW_H + 20 || (eg != null && b.y > eg && b.vy > 0);
       for (j = 0; !kill && j < S.players.length; j++) {
         p = S.players[j];
@@ -512,7 +898,7 @@
         if (!p.active || p.down) continue;
         if (overlap(p.x, p.y, PW, PH, pk.x - 18, pk.y - 18, 36, 36)) {
           pk.taken = true;
-          p.weapon = pk.kind;
+          applyPick(S, p, pk.kind);
           ev(S, "pick", pk.x, pk.y, pk.kind);
           burst(S, pk.x, pk.y, "#ffe58a", 8, 200);
         }
@@ -550,52 +936,52 @@
 
   function stepBoss(S, dt) {
     var bo = S.boss;
+    var arena = S.bossX || MAIN.bossX;
     bo.t += dt;
     if (bo.flash > 0) bo.flash -= dt;
     if (bo.hurtT > 0) bo.hurtT -= dt;
     if (bo.intro > 0) {
       bo.intro -= dt;
-      /* walk in from the right edge of the arena */
-      bo.x = BOSS_X + VIEW_W - 40 - bo.w + (bo.intro / 2.2) * 200;
+      bo.x = arena + VIEW_W - 40 - bo.w + (bo.intro / 2.2) * 200;
       return;
     }
     bo.phase = bo.hp < bo.max * 0.45 ? 2 : 1;
-    /* walk back and forth in the right half */
     bo.step += dt;
-    var target = BOSS_X + 640 + Math.sin(bo.step * 0.5) * 60;
-    bo.x += (target - bo.x) * Math.min(1, dt * 1.5);
+    var target = arena + 640 + Math.sin(bo.step * 0.55) * 80;
+    bo.x += (target - bo.x) * Math.min(1, dt * 1.6);
     bo.cool -= dt;
+    if (bo.slam > 0) bo.slam -= dt;
     var tgt = nearestPlayer(S, bo.x);
-    if (bo.beam > 0) {
-      bo.beam -= dt;
-    }
+    if (bo.beam > 0) bo.beam -= dt;
     if (tgt && bo.cool <= 0) {
       var roll = rand(S);
-      if (bo.phase === 2 && roll < 0.35) {
-        /* sweeping beam from the dish */
+      if (bo.phase === 2 && roll < 0.28) {
+        /* ground slam: shockwave along the floor, jump it */
+        bo.slam = 0.8;
+        ev(S, "slam", bo.x, bo.y);
+        S.ebullets.push({ x: bo.x, y: 440 - 18, vx: -320, vy: 0, kind: "wave", life: 3 });
+        if (bo.phase === 2) S.ebullets.push({ x: bo.x, y: 440 - 18, vx: -420, vy: 0, kind: "wave", life: 3 });
+        bo.cool = 3.4;
+      } else if (bo.phase === 2 && roll < 0.55) {
         bo.beam = 1.4;
-        /* beam at standing-chest height over the ground: crouch under it */
-        var bg = groundTopAt(tgt.x + PW / 2);
+        var bg = groundTopAt(tgt.x + PW / 2, S);
         bo.beamY = (bg == null ? 440 : bg) - 46;
-        bo.cool = 4.0;
+        bo.cool = 3.6;
         ev(S, "beam", 0, 0);
       } else if (roll < 0.7) {
-        /* aimed shot, plus one high shot in phase 2 */
-        for (var s = 0; s <= (bo.phase === 2 ? 1 : 0); s++) {
-          var ang = Math.atan2(tgt.y + 20 - (bo.y + 150), tgt.x - bo.x) - s * 0.35;
-          S.ebullets.push({ x: bo.x + 30, y: bo.y + 150, vx: Math.cos(ang) * 250, vy: Math.sin(ang) * 250, kind: "orb", life: 4 });
+        for (var s = 0; s <= (bo.phase === 2 ? 2 : 0); s++) {
+          var ang = Math.atan2(tgt.y + 20 - (bo.y + 150), tgt.x - bo.x) - s * 0.32;
+          S.ebullets.push({ x: bo.x + 30, y: bo.y + 150, vx: Math.cos(ang) * 260, vy: Math.sin(ang) * 260, kind: "orb", life: 4 });
         }
-        bo.cool = bo.phase === 2 ? 2.4 : 3.0;
+        bo.cool = bo.phase === 2 ? 2.1 : 2.7;
       } else {
-        /* lob a shell */
-        S.ebullets.push({ x: bo.x + 60, y: bo.y + 60, vx: -260, vy: -420, kind: "shell", life: 5, grav: 520 });
-        bo.cool = 3.2;
+        S.ebullets.push({ x: bo.x + 60, y: bo.y + 60, vx: -280, vy: -440, kind: "shell", life: 5, grav: 520 });
+        if (bo.phase === 2) S.ebullets.push({ x: bo.x + 80, y: bo.y + 70, vx: -200, vy: -500, kind: "shell", life: 5, grav: 520 });
+        bo.cool = 2.8;
       }
     }
-    /* shell gravity */
     var i, b;
     for (i = 0; i < S.ebullets.length; i++) { b = S.ebullets[i]; if (b.grav) b.vy += b.grav * dt; }
-    /* beam hits players: the beam box vs the player's current box (crouching is shorter) */
     if (bo.beam > 0 && bo.beam < 1.0) {
       for (i = 0; i < S.players.length; i++) {
         var p = S.players[i];
@@ -605,7 +991,6 @@
         if (p.x < bo.x + 40 && top2 < bo.beamY + 6 && p.y + PH > bo.beamY - 6) hitPlayer(S, p);
       }
     }
-    /* touch boss */
     for (i = 0; i < S.players.length; i++) {
       var q = S.players[i];
       if (!q.active) continue;
@@ -615,8 +1000,10 @@
 
   root.RidgeEngine = {
     VIEW_W: VIEW_W, VIEW_H: VIEW_H, COLORS: COLORS, PH: PH, PW: PW, CROUCH_H: CROUCH_H,
-    LEVEL_END: LEVEL_END, BOSS_X: BOSS_X, GROUNDS: GROUNDS, PLATS: PLATS,
+    LEVEL_END: MAIN.end, BOSS_X: MAIN.bossX, GROUNDS: MAIN.grounds, PLATS: MAIN.plats,
+    START_LIVES: START_LIVES, MAX_LIVES: MAX_LIVES,
     create: create, step: step, addPlayer: addPlayer, removePlayer: removePlayer,
-    groundTopAt: groundTopAt, aimFrom: aimFrom, AIM: AIM, START_LIVES: START_LIVES
+    enterZone: enterZone, groundTopAt: groundTopAt, aimFrom: aimFrom, AIM: AIM,
+    ZONES: ZONES
   };
 })(window);
