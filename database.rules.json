@@ -821,7 +821,7 @@
           }
         },
         "game": {
-          ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|buzzer|spontuneous|room|halls|take5tv|words|wheel|close|lobby|dungeons|doodle)$/) && (newData.val() === data.val() || !data.exists() || newData.parent().child('tvId').val() === auth.uid || newData.parent().child('hostId').val() === auth.uid)"
+          ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|buzzer|spontuneous|room|halls|take5tv|words|wheel|close|charades|lobby|dungeons|doodle)$/) && (newData.val() === data.val() || !data.exists() || newData.parent().child('tvId').val() === auth.uid || newData.parent().child('hostId').val() === auth.uid)"
         },
         "blockbuster": {
           "stage": {
@@ -1519,6 +1519,50 @@
             ".validate": false
           }
         },
+        "charades": {
+          "g": {
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists()",
+            "stage": {
+              ".validate": "newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
+            },
+            "s": {
+              ".validate": "newData.isString() && newData.val().length <= 30000"
+            },
+            "a": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+            },
+            "start": {
+              ".validate": "newData.val() === data.val() || newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "cfg": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.hasChildren(['mode', 'secs', 'rounds', 'cats'])",
+            "mode": {
+              ".validate": "newData.isString() && newData.val().matches(/^(teams|ffa)$/)"
+            },
+            "secs": {
+              ".validate": "newData.isNumber() && (newData.val() === 30 || newData.val() === 60 || newData.val() === 90)"
+            },
+            "rounds": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 6"
+            },
+            "cats": {
+              ".validate": "newData.isString() && newData.val().length <= 60 && newData.val().matches(/^[a-z,]*$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "custom": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.isString() && newData.val().length <= 2500"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "dungeons": {
           "stage": {
             ".validate": "(newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid) && newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
@@ -1614,7 +1658,7 @@
             ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{4}$/) && newData.val() !== $code && newData.parent().parent().child('tvId').val() === auth.uid && newData.parent().parent().parent().child(newData.val()).child('tvId').val() === auth.uid"
           },
           "nextGame": {
-            ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|words|wheel|halls|close|lobby|dungeons|doodle)$/) && newData.parent().parent().child('tvId').val() === auth.uid"
+            ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|words|wheel|halls|close|charades|lobby|dungeons|doodle)$/) && newData.parent().parent().child('tvId').val() === auth.uid"
           },
           "pause": {
             ".validate": "newData.hasChildren(['at', 'by']) && auth != null",
@@ -1676,7 +1720,7 @@
           "pick": {
             ".validate": "newData.hasChildren(['id','n']) && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)",
             "id": {
-              ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|words|wheel|close|halls|dungeons|doodle)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|words|wheel|close|charades|halls|dungeons|doodle)$/)"
             },
             "n": {
               ".validate": "newData.isNumber()"

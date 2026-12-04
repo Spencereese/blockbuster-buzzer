@@ -26,7 +26,7 @@
 (function () {
   if (window.GnLife) return;
 
-  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", doodle: "doodle", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", dungeons: "dungeons", buzzer: "room", room: "room", lobby: "lobby" };
+  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", charades: "charades", doodle: "doodle", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", dungeons: "dungeons", buzzer: "room", room: "room", lobby: "lobby" };
   var room = null;
   var ctx = null;
   var styled = false;

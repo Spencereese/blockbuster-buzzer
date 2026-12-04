@@ -160,6 +160,62 @@ var D = {
       '<rect x="1180" y="230" width="190" height="96" rx="20" fill="#fff" filter="url(#sh)"/><text x="1275" y="296" text-anchor="middle" font-family="Russo One" font-size="54" fill="#0b3c49">1,200</text><path d="M1262 326l13 20 13-20z" fill="#fff"/>',
       '<g filter="url(#sh)" font-family="Russo One"><text x="100" y="650" font-size="150" fill="#fff">CLOSE</text><text x="100" y="810" font-size="150" fill="#ff9f1c">ENOUGH</text></g>');
   },
+  charades: function () {
+    /* A lit stage: red curtains drawn back on both sides, a gold spotlight
+       on a mime-style actor (striped shirt, beret) holding a prompt card to
+       their forehead, and a big gold timer ring behind. */
+    var stripes = "", y;
+    for (y = -118; y <= -10; y += 27) stripes += '<path d="M-80 ' + y + 'H80" stroke="#3a0d2e" stroke-width="11"/>';
+    var actor = '<g filter="url(#sh)">' +
+      /* legs */
+      '<path d="M-34 -40L-58 150" stroke="#241023" stroke-width="40" stroke-linecap="round"/>' +
+      '<path d="M34 -40L66 150" stroke="#241023" stroke-width="40" stroke-linecap="round"/>' +
+      '<ellipse cx="-72" cy="156" rx="34" ry="14" fill="#241023"/><ellipse cx="82" cy="156" rx="34" ry="14" fill="#241023"/>' +
+      /* torso with stripes */
+      '<path d="M-62 -236C-62 -262 62 -262 62 -236L54 -30L-54 -30Z" fill="#fbf3e4"/>' +
+      '<g clip-path="url(#torso)">' + stripes + '</g>' +
+      /* arms: left up holding card to forehead, right out */
+      '<path d="M-52 -226C-130 -250 -150 -330 -118 -392" fill="none" stroke="#fbf3e4" stroke-width="34" stroke-linecap="round"/>' +
+      '<path d="M52 -226C120 -214 176 -250 206 -300" fill="none" stroke="#fbf3e4" stroke-width="34" stroke-linecap="round"/>' +
+      '<circle cx="-114" cy="-402" r="22" fill="#fbf3e4"/><circle cx="212" cy="-310" r="22" fill="#fbf3e4"/>' +
+      /* head */
+      '<circle cx="0" cy="-318" r="64" fill="#fbf3e4"/>' +
+      '<circle cx="-14" cy="-300" r="6" fill="#3a0d2e"/><circle cx="26" cy="-300" r="6" fill="#3a0d2e"/>' +
+      '<path d="M-8 -276C4 -266 20 -266 30 -278" fill="none" stroke="#3a0d2e" stroke-width="6" stroke-linecap="round"/>' +
+      /* beret */
+      '<path d="M-70 -356C-66 -404 70 -410 78 -366C60 -350 -40 -344 -70 -356Z" fill="#c4213f"/>' +
+      '<circle cx="8" cy="-404" r="9" fill="#c4213f"/>' +
+      '</g>';
+    var card = '<g transform="rotate(-10)" filter="url(#sh)"><rect x="-104" y="-62" width="208" height="124" rx="16" fill="#fff8ec" stroke="#e0b86a" stroke-width="6"/>' +
+      '<text x="0" y="26" text-anchor="middle" font-family="Archivo Black" font-size="76" fill="#3a0d2e">?</text></g>';
+    function curtain(side) {
+      var g = "", k;
+      if (side === "l") {
+        for (k = 0; k < 5; k++) g += '<path d="M' + (10 + k * 40) + ' 0C' + (k * 40 + 40) + ' 300 ' + (k * 40 - 10) + ' 620 ' + (k * 40 + 20) + ' 900" fill="none" stroke="#5a0a22" stroke-width="12" opacity="0.5"/>';
+        return '<g clip-path="url(#cl)"><path d="M0 0H230C210 260 150 520 40 760C20 700 6 640 0 560Z" fill="url(#cur)"/>' + g + '</g>';
+      }
+      for (k = 0; k < 5; k++) g += '<path d="M' + (110 + k * 40) + ' 0C' + (k * 40 + 90) + ' 300 ' + (k * 40 + 130) + ' 620 ' + (k * 40 + 100) + ' 900" fill="none" stroke="#5a0a22" stroke-width="12" opacity="0.5"/>';
+      return '<g clip-path="url(#cr)"><path d="M1370 0H1600V560C1594 640 1580 700 1560 760C1450 520 1390 260 1370 0Z" fill="url(#cur)"/>' + g + '</g>';
+    }
+    return finish('<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1446"/><stop offset="0.6" stop-color="#3a0d2e"/><stop offset="1" stop-color="#24081d"/></linearGradient>' +
+      '<linearGradient id="cur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c42a4a"/><stop offset="0.5" stop-color="#8e1533"/><stop offset="1" stop-color="#b32444"/></linearGradient>' +
+      '<linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff09a"/><stop offset="1" stop-color="#e8a800"/></linearGradient>' +
+      '<clipPath id="cl"><path d="M0 0H230C210 260 150 520 40 760C20 700 6 640 0 560Z"/></clipPath>' +
+      '<clipPath id="cr"><path d="M1370 0H1600V560C1594 640 1580 700 1560 760C1450 520 1390 260 1370 0Z"/></clipPath>' +
+      '<clipPath id="torso"><path d="M-62 -236C-62 -262 62 -262 62 -236L54 -30L-54 -30Z"/></clipPath>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' +
+      '<path d="M1120 -40L760 900H1480Z" fill="#ffd54a" opacity="0.14"/>' +
+      '<ellipse cx="1120" cy="800" rx="420" ry="60" fill="#ffd54a" opacity="0.18"/>' +
+      '<g transform="translate(1290 440)"><circle r="190" fill="#2a0a22" opacity="0.55"/><circle r="190" fill="none" stroke="#5a3a10" stroke-width="38"/>' +
+      '<circle r="190" fill="none" stroke="url(#ring)" stroke-width="30"/>' +
+      '<path d="M0 -190A190 190 0 0 1 180 60" fill="none" stroke="#7a5410" stroke-width="30" stroke-linecap="butt" opacity="0.75"/>' +
+      '<rect x="-20" y="-238" width="40" height="36" rx="8" fill="url(#ring)"/><rect x="-8" y="-214" width="16" height="20" fill="#7a5410"/></g>' +
+      '<g transform="translate(1110 660)">' + actor + '</g>' +
+      '<g transform="translate(990 226)">' + card + '</g>' +
+      curtain("l") + curtain("r") +
+      '<rect x="0" y="0" width="1600" height="56" fill="#7a1028"/><path d="M0 56H1600" stroke="#ffd54a" stroke-width="8"/>',
+      '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="250" y="560" font-size="170" fill="#ffd6ea">CHARADES</text></g>');
+  },
   doodle: function () {
     return finish('<radialGradient id="bg" cx="72%" cy="45%" r="80%"><stop offset="0" stop-color="#7c4dcc"/><stop offset="0.5" stop-color="#3a1d63"/><stop offset="1" stop-color="#1d0f33"/></radialGradient>',
       '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1150, 430, 26, "rgba(255,255,255,0.04)") +
