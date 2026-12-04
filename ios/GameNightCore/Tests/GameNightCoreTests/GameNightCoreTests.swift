@@ -76,8 +76,9 @@ final class NavigationTests: XCTestCase {
 }
 
 final class CoordinatorTests: XCTestCase {
+    /// Scripts run in the phone page, without the cast-mode "cast-state" reports.
     func phoneScripts(_ a: [TVCoordinator.Action]) -> [String] {
-        a.compactMap { if case .runInPhone(let s) = $0 { return s } else { return nil } }
+        a.compactMap { if case .runInPhone(let s) = $0, !s.contains("\"cast-state\"") { return s } else { return nil } }
     }
     func testAirPlayHandsTvCodeToHostingPhone() {
         let c = TVCoordinator()
