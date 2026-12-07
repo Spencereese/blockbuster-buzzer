@@ -47,7 +47,7 @@
     { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "No cards needed." },
     { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Team word clues." },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." },
-    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Created by Caleb" }
+    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Needs a TV \u00B7 Created by Caleb", note: true }
   ];
   var byId = {};
 
@@ -69,7 +69,7 @@
   }
 
   function tileHtml(game, way) {
-    if (window.GnTeaser && window.GnTeaser.has(game.id)) return menuTile(game);
+    if (window.GnTeaser && window.GnTeaser.has(game.id)) return menuTile(game, way);
     var art = (window.HubTileArt || {})[game.id];
     var mark = art
       ? '<span class="tile-emblem" aria-hidden="true">' + art.emblem + "</span>"
@@ -83,8 +83,10 @@
 
   /* Console-style card: the game's looping teaser, its name, and icon chips
      (players, minutes). A tap opens that game's menu (menu.html). */
-  function menuTile(game) {
+  function menuTile(game, way) {
     var T = window.GnTeaser, p = game.players || [2, 8], m = game.mins || 20, mt = T.meta(game.id) || {};
+    /* A row with note: true shows its blurb as a small badge on the art. */
+    var note = way && way.note ? (way.blurb || game.blurb || "") : "";
     return '<div class="card-row tile gm-card" data-companion="' + esc(game.id) + '" style="--gm-accent:' + (mt.accent || "#f5c518") + ";--gm-ink:" + (mt.ink || "#1a1020") + '">' +
       '<a class="card" href="menu.html?g=' + esc(game.id) + '">' +
       '<span class="gm-art" aria-hidden="true">' + T.html(game.id, "card") + "</span>" +
@@ -92,6 +94,7 @@
       '<span class="gm-info"><span class="card-title gm-title">' + esc(game.title) + "</span>" +
       '<span class="gm-chips"><span class="gm-chip">' + T.icon("people") + p[0] + "\u2013" + p[1] + "</span>" +
       '<span class="gm-chip">' + T.icon("clock") + m + "</span></span></span>" +
+      (note ? '<span class="gm-note">' + esc(note) + "</span>" : "") +
       '<span class="gm-go" aria-hidden="true">' + T.icon("play") + "</span></a></div>";
   }
 
