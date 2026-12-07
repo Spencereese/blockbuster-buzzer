@@ -273,9 +273,11 @@
   function paint() {
     var btn = root.document && root.document.getElementById("tv-mute");
     if (!btn) return;
+    var word = root.document.getElementById("tv-mute-word");
     if (btn.classList) btn.classList.toggle("is-muted", muted);
     btn.setAttribute("aria-pressed", muted ? "true" : "false");
-    btn.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+    btn.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+    if (word) word.textContent = muted ? "Off" : "On";
   }
 
   function effect(name) {
