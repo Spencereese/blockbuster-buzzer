@@ -92,16 +92,17 @@
       kind: "boss",
       x: 730,
       y: 270,
-      hp: 560,
-      maxHp: 560,
-      r: 44,
-      speed: 50,
+      hp: 620,
+      maxHp: 620,
+      r: 48,
+      speed: 54,
       flash: 0,
       hurt: 0,
       t: 0,
       mode: 0,
-      modeT: 0.4,
-      hat: 0,
+      modeT: 0.6,
+      puff: 0,
+      dying: 0,
       spin: 0,
       swing: 0,
       pulse: 0
@@ -274,16 +275,21 @@
   function hurtFoe(state, f, n, ev) {
     if (!f || f.hp <= 0) return;
     f.hp -= n;
-    f.flash = 0.14;
+    f.flash = 0.22;
     f.hurt = 0.12;
-    state.fx.push({ k: "num", x: f.x, y: f.y - (f.kind === "boss" ? 78 : 40), n: n, t: 0, life: 0.62, bad: 0 });
+    state.fx.push({ k: "num", x: f.x, y: f.y - (f.kind === "boss" ? 100 : 40), n: n, t: 0, life: 0.62, bad: 0 });
     ev.push("hit");
-    if (f.hp <= 0) {
-      f.hp = 0;
-      poof(state, f.x, f.y);
-      if (f.kind === "boss") burst(state, f.x, f.y - 20, 10, 160, 0.8, "star");
-      ev.push("poof");
+    if (f.hp > 0) return;
+    f.hp = 0;
+    if (f.kind === "boss") {
+      f.dying = 1.4;
+      f.spin = 0;
+      f.puff = 0;
+      ev.push("cackle");
+      return;
     }
+    poof(state, f.x, f.y);
+    ev.push("poof");
   }
 
   function reviveNow(state, p, ev) {
@@ -389,60 +395,77 @@
     }
   }
 
+  function shootPuff(state, f, ang) {
+    state.shots.push({
+      k: "puff",
+      x: f.x + Math.cos(ang) * 36,
+      y: f.y + Math.sin(ang) * 16 + 10,
+      vx: Math.cos(ang) * 165,
+      vy: Math.sin(ang) * 165,
+      t: 0,
+      life: 1.7,
+      hit: {}
+    });
+  }
+
   function updateBoss(state, f, p, dt, ev) {
-    var dx, dy, d, i, pl;
-    f.hat -= dt;
+    var dx, dy, d, i, pl, dir, aim;
+    f.puff -= dt;
+    if (f.puff < 0) f.puff = 0;
+    if (f.dying > 0) {
+      f.dying -= dt;
+      return;
+    }
     f.spin -= dt;
+    if (f.spin < 0) f.spin = 0;
     f.swing -= dt;
     f.modeT += dt;
-    if (p && f.spin <= 0) {
+    if (p && f.spin <= 0 && f.puff <= 0) {
       dx = p.x - f.x;
       dy = p.y - f.y;
       d = Math.sqrt(dx * dx + dy * dy) || 1;
-      f.x += dx / d * f.speed * dt;
-      f.y += dy / d * f.speed * dt;
+      dir = 0;
+      if (d > 100) dir = 1;
+      else if (d < 68) dir = -1;
+      f.x += dx / d * f.speed * dir * dt;
+      f.y += dy / d * f.speed * dir * dt;
+      f.x += Math.cos(state.time * 1.3) * 20 * dt;
+      f.y += Math.sin(state.time * 1.6) * 14 * dt;
       f.face = Math.atan2(dy, dx);
-      if (d < f.r + 18 && f.swing <= 0) {
-        hurtPlayer(state, p, 8, ev);
-        f.swing = 0.85;
-        state.fx.push({ k: "slash", x: f.x, y: f.y, face: f.face || 0, omni: 0, t: 0, life: 0.16, c: 3 });
+      if (d < f.r + 8 && f.swing <= 0) {
+        hurtPlayer(state, p, 6, ev);
+        f.swing = 1.1;
       }
     }
     if (f.spin > 0) {
       f.pulse -= dt;
       if (f.pulse <= 0) {
-        f.pulse = 0.32;
+        f.pulse = 0.48;
         for (i = 0; i < state.players.length; i++) {
           pl = state.players[i];
           dx = pl.x - f.x;
           dy = pl.y - f.y;
-          if (dx * dx + dy * dy < 130 * 130) hurtPlayer(state, pl, 10, ev);
+          if (dx * dx + dy * dy < 86 * 86) hurtPlayer(state, pl, 8, ev);
         }
         state.fx.push({ k: "ring", x: f.x, y: f.y, t: 0, life: 0.28, c: 4 });
       }
     }
-    if (f.modeT > 2.6) {
+    if (f.modeT > 2.8) {
       f.modeT = 0;
       f.mode = (f.mode + 1) % 3;
+      aim = 0;
+      if (p) aim = Math.atan2(p.y - f.y, p.x - f.x);
       if (f.mode === 1 && p) {
-        dx = p.x - f.x;
-        dy = p.y - (f.y - 30);
-        d = Math.sqrt(dx * dx + dy * dy) || 1;
-        state.shots.push({
-          k: "hat",
-          x: f.x,
-          y: f.y - 36,
-          vx: dx / d * 250,
-          vy: dy / d * 250,
-          t: 0,
-          life: 1.55,
-          hit: {}
-        });
-        f.hat = 1.55;
+        f.puff = 0.85;
+        shootPuff(state, f, aim);
+        ev.push("cackle");
       }
       if (f.mode === 2) {
-        f.spin = 1.3;
-        f.pulse = 0.05;
+        f.spin = 1.05;
+        f.pulse = 0.15;
+        shootPuff(state, f, aim - 0.55);
+        shootPuff(state, f, aim + 0.55);
+        ev.push("cackle");
       }
     }
   }
@@ -502,13 +525,18 @@
       if (f.kind === "boss") updateBoss(state, f, p, dt, ev);
       else updateSmall(state, f, p, dt, ev);
       clampBody(f, f.r);
-      if (f.hp > 0) live.push(f);
+      if (f.hp > 0 || (f.kind === "boss" && f.dying > 0)) live.push(f);
+      else if (f.kind === "boss") {
+        poof(state, f.x, f.y);
+        burst(state, f.x, f.y - 10, 12, 140, 0.8, "star");
+        ev.push("poof");
+      }
     }
     state.foes = live;
   }
 
   function updateShots(state, dt, ev) {
-    var i, j, s, p, dx, dy, live = [];
+    var i, j, s, p, dx, dy, rad, dmg, live = [];
     for (i = 0; i < state.shots.length; i++) {
       s = state.shots[i];
       s.t += dt;
@@ -521,9 +549,11 @@
         if (p.down || s.hit[p.id]) continue;
         dx = p.x - s.x;
         dy = p.y - s.y;
-        if (dx * dx + dy * dy < 34 * 34) {
+        rad = s.k === "puff" ? 22 : 34;
+        dmg = s.k === "puff" ? 8 : 10;
+        if (dx * dx + dy * dy < rad * rad) {
           s.hit[p.id] = 1;
-          hurtPlayer(state, p, 10, ev);
+          hurtPlayer(state, p, dmg, ev);
         }
       }
       if (s.t < s.life) live.push(s);

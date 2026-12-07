@@ -1,6 +1,7 @@
 /* Cartoon drawing for Epstein Dungeons. ES5, canvas only.
-   The boss is a made-up dungeon lord: huge top hat, cape, cane, rosy
-   round face. No real person, no realistic portrait. */
+   The boss is a big floating cartoon head: swept-back grey hair, heavy
+   brows, a long chin, and a smug grin. Saturday-morning villain, nothing
+   graphic. */
 (function (root) {
   "use strict";
 
@@ -526,133 +527,232 @@
     ctx.restore();
   }
 
-  function drawBoss(ctx, f, time, tilt) {
-    var spin = f.spin > 0 ? time * 10 : 0;
+  function eye(ctx, x, look) {
     ctx.save();
-    ctx.translate(f.x, f.y);
-    ctx.rotate(spin);
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.ellipse(0, 48, 28, 8, 0, 0, 6.3);
+    ctx.rect(x - 12, 1, 24, 12);
+    ctx.clip();
+    ctx.fillStyle = "#fffaf4";
+    ctx.beginPath();
+    ctx.ellipse(x, 0, 10, 7, 0, 0, 6.3);
     ctx.fill();
-    ctx.fillStyle = "#5b2a86";
+    ctx.fillStyle = "#1a120c";
     ctx.beginPath();
-    ctx.moveTo(-16, -10);
-    ctx.lineTo(-48, 36);
-    ctx.lineTo(20, 20);
+    ctx.arc(x + look, 3, 2.8, 0, 6.3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function facePath(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.bezierCurveTo(34, -48, 40, -10, 32, 16);
+    ctx.bezierCurveTo(28, 36, 14, 52, 0, 56);
+    ctx.bezierCurveTo(-14, 52, -28, 36, -32, 16);
+    ctx.bezierCurveTo(-40, -10, -34, -48, 0, -46);
+    ctx.closePath();
+  }
+
+  function drawBoss(ctx, f, time, tilt) {
+    var shrink = 1;
+    var squash = 1;
+    var spin = 0;
+    var bob = Math.sin(time * 2.4) * 8;
+    var brow = Math.sin(time * 6.5) * 3;
+    var puff = f.puff > 0;
+    var cackle = f.spin > 0 && !puff;
+    var dying = f.dying > 0;
+    var aura, i;
+    if (dying) {
+      shrink = f.dying / 1.4;
+      if (shrink < 0.12) shrink = 0.12;
+      squash = 0.45 + 0.55 * shrink;
+      spin = (1.4 - f.dying) * 10;
+      bob *= shrink;
+    } else if (f.spin > 0) {
+      spin = time * 9;
+    }
+    if (puff) brow += 7;
+    if (cackle) brow += 4;
+    ctx.save();
+    ctx.translate(f.x, f.y + bob);
+    ctx.rotate((tilt || 0) + spin);
+    ctx.scale(shrink, shrink * squash);
+    aura = ctx.createRadialGradient(0, 6, 10, 0, 8, 108);
+    aura.addColorStop(0, "rgba(255, 214, 90, 0.42)");
+    aura.addColorStop(0.5, "rgba(150, 70, 210, 0.28)");
+    aura.addColorStop(1, "rgba(150, 70, 210, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 8, 108, 0, 6.3);
+    ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 78, 36, 8, 0, 0, 6.3);
     ctx.fill();
     ctx.strokeStyle = "#1a1020";
     ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = "#3b1460";
-    rr(ctx, -22, -8, 44, 40, 16);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#f0c14a";
+    ctx.fillStyle = "#f0c09a";
+    ctx.fillRect(-14, 40, 28, 16);
+    ctx.strokeRect(-14, 40, 28, 16);
+    ctx.fillStyle = "#f7f4ee";
     ctx.beginPath();
-    ctx.arc(0, 2, 3, 0, 6.3);
-    ctx.arc(0, 14, 3, 0, 6.3);
-    ctx.arc(0, 26, 3, 0, 6.3);
-    ctx.fill();
-    ctx.fillStyle = "#f2c14a";
-    ctx.beginPath();
-    ctx.ellipse(-16, 42, 10, 6, 0, 0, 6.3);
-    ctx.ellipse(16, 42, 10, 6, 0, 0, 6.3);
+    ctx.moveTo(-12, 48);
+    ctx.lineTo(-36, 78);
+    ctx.lineTo(-4, 58);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#ffe1c4";
     ctx.beginPath();
-    ctx.arc(0, -28, 20, 0, 6.3);
+    ctx.moveTo(12, 48);
+    ctx.lineTo(36, 78);
+    ctx.lineTo(4, 58);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "rgba(255,120,140,0.55)";
+    ctx.fillStyle = "#243044";
     ctx.beginPath();
-    ctx.ellipse(-10, -22, 5, 3, 0, 0, 6.3);
-    ctx.ellipse(10, -22, 5, 3, 0, 0, 6.3);
+    ctx.moveTo(-8, 50);
+    ctx.lineTo(0, 64);
+    ctx.lineTo(8, 50);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#1a1020";
+    ctx.fillStyle = "#f3c7a4";
+    facePath(ctx);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e8eef6";
     ctx.beginPath();
-    ctx.arc(-7, -30, 2.3, 0, 6.3);
-    ctx.arc(6, -30, 2.3, 0, 6.3);
+    ctx.moveTo(-18, -34);
+    ctx.quadraticCurveTo(-34, -62, 2, -72);
+    ctx.quadraticCurveTo(30, -80, 42, -48);
+    ctx.quadraticCurveTo(48, -28, 26, -30);
+    ctx.quadraticCurveTo(8, -44, -6, -36);
+    ctx.quadraticCurveTo(-14, -30, -18, -34);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(8, -40);
+    ctx.quadraticCurveTo(28, -58, 46, -24);
+    ctx.quadraticCurveTo(30, -36, 12, -32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#b7c2d2";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -64);
+    ctx.quadraticCurveTo(10, -58, 28, -36);
+    ctx.moveTo(2, -68);
+    ctx.quadraticCurveTo(18, -60, 36, -34);
+    ctx.stroke();
     ctx.strokeStyle = "#1a1020";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
+    ctx.fillStyle = "#f3c7a4";
     ctx.beginPath();
-    ctx.arc(0, -20, 8, 0.15, Math.PI - 0.15);
-    ctx.stroke();
-    ctx.fillStyle = "#6a3a1a";
-    ctx.beginPath();
-    ctx.moveTo(-16, -18);
-    ctx.quadraticCurveTo(-20, -8, -4, -14);
-    ctx.quadraticCurveTo(0, -6, 4, -14);
-    ctx.quadraticCurveTo(20, -8, 16, -18);
-    ctx.quadraticCurveTo(0, -12, -16, -18);
+    ctx.ellipse(-36, 6, 7, 10, 0, 0, 6.3);
     ctx.fill();
-    ctx.strokeStyle = "#f0c14a";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(8, -30, 8, 0, 6.3);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(14, -24);
-    ctx.lineTo(18, -14);
+    ctx.ellipse(36, 6, 7, 10, 0, 0, 6.3);
+    ctx.fill();
     ctx.stroke();
-    if (!(f.hat > 0)) {
-      ctx.save();
-      ctx.translate(0, -28);
-      ctx.rotate(tilt || 0);
-      ctx.fillStyle = "#161616";
-      ctx.fillRect(-16, -46, 32, 30);
-      ctx.fillRect(-26, -18, 52, 8);
+    ctx.strokeStyle = "#2a2118";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-30, -16 + brow);
+    ctx.quadraticCurveTo(-16, -30 + brow, -4, -12 + brow * 0.25);
+    ctx.moveTo(30, -20 + brow);
+    ctx.quadraticCurveTo(16, -32 + brow, 4, -14 + brow * 0.25);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    if (cackle || dying) {
+      ctx.strokeStyle = "#1a120c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-24, -4);
+      ctx.quadraticCurveTo(-16, -12, -8, -4);
+      ctx.moveTo(8, -4);
+      ctx.quadraticCurveTo(16, -12, 24, -4);
+      ctx.stroke();
+    } else {
+      eye(ctx, -16, 2);
+      eye(ctx, 16, -1);
+    }
+    ctx.strokeStyle = "#c48a62";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(1, 4);
+    ctx.quadraticCurveTo(18, 14, 4, 26);
+    ctx.quadraticCurveTo(-2, 30, 1, 22);
+    ctx.stroke();
+    if (puff) {
+      ctx.fillStyle = "rgba(255, 150, 160, 0.8)";
+      ctx.beginPath();
+      ctx.ellipse(-24, 22, 12, 10, 0, 0, 6.3);
+      ctx.ellipse(24, 22, 12, 10, 0, 0, 6.3);
+      ctx.fill();
+      ctx.fillStyle = "#4a2030";
+      ctx.beginPath();
+      ctx.ellipse(0, 30, 12, 14, 0, 0, 6.3);
+      ctx.fill();
       ctx.strokeStyle = "#1a1020";
       ctx.lineWidth = 3;
-      ctx.strokeRect(-16, -46, 32, 30);
-      ctx.fillStyle = "#f0c14a";
-      ctx.fillRect(-16, -22, 32, 5);
-      star(ctx, 0, -40, 7, "#ffe56a");
-      ctx.restore();
-    } else {
-      ctx.strokeStyle = "#6a3a1a";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, -46, 8, Math.PI, 0);
       ctx.stroke();
-    }
-    ctx.strokeStyle = "#f0c14a";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(24, 8);
-    ctx.lineTo(46, 40);
-    ctx.stroke();
-    star(ctx, 24, 4, 8, "#ffe56a");
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(22, 6, 6, 0, 6.3);
-    ctx.fill();
-    ctx.strokeStyle = "#1a1020";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    if (f.flash > 0) {
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = "#fff";
+    } else {
+      ctx.fillStyle = "#4a2030";
       ctx.beginPath();
-      ctx.arc(0, 0, 48, 0, 6.3);
+      ctx.moveTo(-28, 24);
+      ctx.quadraticCurveTo(0, 58, 28, 22);
+      ctx.quadraticCurveTo(0, 34, -28, 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#1a1020";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = "#fff8ee";
+      for (i = 0; i < 6; i++) ctx.fillRect(-22 + i * 7, 28, 5, 9);
+    }
+    if (f.flash > 0) {
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = "#fff";
+      facePath(ctx);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  function drawHatShot(ctx, s, time) {
+  function drawShot(ctx, s, time) {
     ctx.save();
     ctx.translate(s.x, s.y);
-    ctx.rotate(time * 8);
-    ctx.fillStyle = "#161616";
-    ctx.fillRect(-10, -16, 20, 18);
-    ctx.fillRect(-16, 0, 32, 6);
-    ctx.strokeStyle = "#f0c14a";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-10, -16, 20, 18);
-    star(ctx, 0, -8, 5, "#ffe56a");
+    if (s.k === "puff") {
+      ctx.rotate(Math.sin(time * 9) * 0.25);
+      ctx.fillStyle = "#ffe7a8";
+      ctx.beginPath();
+      ctx.arc(-8, 2, 10, 0, 6.3);
+      ctx.arc(7, -2, 12, 0, 6.3);
+      ctx.arc(2, 8, 9, 0, 6.3);
+      ctx.fill();
+      ctx.strokeStyle = "#6a4010";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = "#3a2010";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(2, 2, 4, 0.3, Math.PI - 0.2);
+      ctx.stroke();
+    } else {
+      ctx.rotate(time * 8);
+      ctx.fillStyle = "#161616";
+      ctx.fillRect(-10, -16, 20, 18);
+      ctx.fillRect(-16, 0, 32, 6);
+      ctx.strokeStyle = "#f0c14a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-10, -16, 20, 18);
+      star(ctx, 0, -8, 5, "#ffe56a");
+    }
     ctx.restore();
   }
 
@@ -933,7 +1033,7 @@
         else drawBoss(ctx, f, state.time, 0);
       }
     }
-    for (i = 0; i < state.shots.length; i++) drawHatShot(ctx, state.shots[i], state.time);
+    for (i = 0; i < state.shots.length; i++) drawShot(ctx, state.shots[i], state.time);
     for (i = 0; i < state.fx.length; i++) {
       if (state.fx[i].k !== "smoke" && state.fx[i].k !== "star") drawFx(ctx, state.fx[i]);
     }
@@ -946,8 +1046,13 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       if (boss) {
-        tilt = Math.sin(state.phaseT * 2.2) * 0.18;
+        tilt = Math.sin(state.phaseT * 2.2) * 0.1;
+        ctx.save();
+        ctx.translate(480, 268);
+        ctx.scale(1.55, 1.55);
+        ctx.translate(-boss.x, -boss.y);
         drawBoss(ctx, boss, state.time, tilt);
+        ctx.restore();
       }
       overlayName(ctx, state);
     }
@@ -998,6 +1103,29 @@
     }, time, true);
   }
 
+  function head(ctx, time, flash) {
+    var w = ctx.canvas.width;
+    var h = ctx.canvas.height;
+    var cx = w / 2;
+    var cy = h / 2 + 20;
+    ctx.fillStyle = "#140c1c";
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(3.15, 3.15);
+    ctx.translate(-cx, -cy);
+    drawBoss(ctx, {
+      x: cx,
+      y: cy,
+      flash: flash ? 0.2 : 0,
+      puff: 0,
+      spin: 0,
+      dying: 0,
+      t: time || 0
+    }, time || 0, 0);
+    ctx.restore();
+  }
+
   root.DungeonArt = {
     COLORS: COLORS,
     colorOf: colorOf,
@@ -1006,6 +1134,18 @@
     frame: frame,
     lobby: lobby,
     bust: bust,
-    heart: heart
+    heart: heart,
+    head: head,
+    stamp: function (ctx, time) {
+      drawBoss(ctx, {
+        x: ctx.canvas.width / 2,
+        y: ctx.canvas.height / 2,
+        flash: 0,
+        puff: 0,
+        spin: 0,
+        dying: 0,
+        t: time || 0
+      }, time || 0, 0);
+    }
   };
 })(window);

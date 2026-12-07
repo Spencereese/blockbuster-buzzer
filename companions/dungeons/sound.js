@@ -302,8 +302,14 @@
       tone("sine", 784, t + 0.09, 0.16, 0.1, sfxGain);
     } else if (name === "clear") sting([392, 523.25, 659.25], 0.12);
     else if (name === "boss") {
-      tone("sawtooth", 70, t, 0.55, 0.1, sfxGain);
-      tone("triangle", 140, t + 0.08, 0.4, 0.06, sfxGain);
+      tone("sawtooth", 70, t, 0.4, 0.08, sfxGain);
+      tone("triangle", 392, t + 0.16, 0.09, 0.07, sfxGain);
+      tone("triangle", 311, t + 0.26, 0.09, 0.07, sfxGain);
+      tone("triangle", 523, t + 0.38, 0.16, 0.08, sfxGain);
+    } else if (name === "cackle") {
+      tone("triangle", 494, t, 0.08, 0.07, sfxGain);
+      tone("triangle", 370, t + 0.09, 0.08, 0.07, sfxGain);
+      tone("triangle", 587, t + 0.18, 0.12, 0.08, sfxGain);
     } else if (name === "go") tone("sine", 520, t, 0.08, 0.06, sfxGain);
     else if (name === "win") setMode("win");
     else if (name === "lose") setMode("lose");
