@@ -962,7 +962,7 @@ window.HUB = {
     {
       id: "dungeons",
       title: "Epstein Dungeons",
-      blurb: "Created by Caleb",
+      blurb: "Needs a TV. Created by Caleb",
       players: [1, 8],
       mins: 15,
       href: "companions/dungeons/index.html",
@@ -1001,8 +1001,8 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "Open Epstein Dungeons on the TV. It shows a room code and a QR code.",
-          "Everyone joins on their phone, picks a color, and taps Join. Any number of players can play. The TV runs the fight.",
+          "Needs a TV. Open Epstein Dungeons on the TV first. It shows a room code and a QR code. Phones join that code; they cannot start a room.",
+          "Start stays off until a phone is in the room. A 3-2-1 countdown plays, then the monsters move.",
           "Move with the stick. Attack swings a sword. Ability pops a star that hurts nearby monsters and helps a downed friend.",
           "Clear the rooms of cartoon monsters. They poof into smoke. The last room is a goofy dungeon lord in a top hat.",
           "Hearts show how you're doing. Stand next to a downed friend to bring them back. If everyone is down, the run ends.",
