@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.81.0",
+  version: "2.88.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -476,6 +476,209 @@ window.HUB = {
       }
     },
     {
+      id: "charades",
+      title: "Charades",
+      blurb: "Act it out. No talking.",
+      players: [2, 12],
+      mins: 20,
+      href: "companions/charades/index.html",
+      mark: "Act",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#3a0d2e",
+        bgGlow: "#8a2266",
+        bgDeep: "#24081d",
+        surface: "#4a1640",
+        surface2: "#350d2c",
+        ink: "#fff3f9",
+        inkDim: "#e2b6ce",
+        accent: "#ffd54a",
+        accentHi: "#ffe58a",
+        accentInk: "#3a0d2e",
+        line: "rgba(255, 213, 74, 0.55)",
+        danger: "#ff5a6e",
+        dangerHi: "#ff9aa6",
+        bar: "rgba(36, 8, 29, 0.94)",
+        barInk: "#ffd54a",
+        glow: "rgba(255, 213, 74, 0.35)",
+        markFrom: "#c42a78",
+        markTo: "#3a0d2e",
+        markInk: "#ffd6ea",
+        title: "#ffd6ea",
+        focus: "#ffe58a",
+        hot: "#ffe58a",
+        overBg: "#5a1830",
+        overInk: "#fff3f9",
+        bannerBg: "rgba(58, 13, 46, 0.92)",
+        themeColor: "#3a0d2e",
+        scheme: "dark",
+        motif: "stage",
+        cardBg: "linear-gradient(160deg, #c42a78 0%, #6a1850 55%, #3a0d2e 100%)"
+      },
+      rules: {
+        summary: [
+          "Play in two teams or free-for-all. Take turns being the actor.",
+          "The actor's phone shows a secret prompt. Act it out with no talking, sounds, or pointing at things. Everyone else guesses out loud.",
+          "Got it: tap Got it (or tip the phone down from your forehead) for a point and the next prompt. Skip moves on with no point.",
+          "When the timer ring runs out, the TV shows the turn's prompts. Tap one to fix a mistake, then Next.",
+          "Each side gets the same number of turns. The most points wins."
+        ]
+      }
+    },
+    {
+      id: "doodle",
+      title: "Doodle Relay",
+      blurb: "Write it, draw it, guess it. See how it goes wrong.",
+      players: [3, 10],
+      mins: 20,
+      href: "companions/doodle/index.html",
+      mark: "Draw",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#1d0f33",
+        bgGlow: "#5b2a86",
+        bgDeep: "#120922",
+        surface: "#2c1a4a",
+        surface2: "#22133a",
+        ink: "#fff6e8",
+        inkDim: "#cbbbe0",
+        accent: "#ffd23f",
+        accentHi: "#ffe58a",
+        accentInk: "#2a1a08",
+        line: "rgba(255, 210, 63, 0.55)",
+        danger: "#ff6b9d",
+        dangerHi: "#ffb3cd",
+        bar: "rgba(18, 9, 34, 0.94)",
+        barInk: "#ffd23f",
+        glow: "rgba(255, 210, 63, 0.35)",
+        markFrom: "#ff6b9d",
+        markTo: "#5b2a86",
+        markInk: "#fff6e8",
+        title: "#ffe58a",
+        focus: "#ffe58a",
+        hot: "#ffe58a",
+        overBg: "#5a1840",
+        overInk: "#fff6e8",
+        bannerBg: "rgba(29, 15, 51, 0.92)",
+        themeColor: "#1d0f33",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #7c4dcc 0%, #3a1d63 55%, #1d0f33 100%)"
+      },
+      rules: {
+        summary: [
+          "3 to 10 players. Everyone writes a secret word or phrase on their phone.",
+          "Each step, every chain passes to the next player. If you get words, draw them. If you get a drawing, write what you think it is.",
+          "Keep going until every chain has gone around the group.",
+          "The TV reveals each chain one step at a time. Everyone votes for their favorite step with a star.",
+          "At the end, the TV shows the crowd's favorite moments."
+        ]
+      }
+    },
+    {
+      id: "wtj",
+      title: "Who's the Jew?",
+      blurb: "Secret roles. Blend in, or spot them.",
+      players: [4, 10],
+      mins: 15,
+      href: "companions/wtj/index.html",
+      mark: "?",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#0b1430",
+        bgGlow: "#1d3a8a",
+        bgDeep: "#060b1c",
+        surface: "#16244a",
+        surface2: "#101b3a",
+        ink: "#f7f0dc",
+        inkDim: "#b9c3e0",
+        accent: "#f2c14e",
+        accentHi: "#ffe7a3",
+        accentInk: "#14204a",
+        line: "rgba(242, 193, 78, 0.55)",
+        danger: "#ef476f",
+        dangerHi: "#ff9fb2",
+        bar: "rgba(6, 11, 28, 0.94)",
+        barInk: "#f2c14e",
+        glow: "rgba(242, 193, 78, 0.35)",
+        markFrom: "#2a4aa8",
+        markTo: "#0e1c4a",
+        markInk: "#ffe7a3",
+        title: "#ffe7a3",
+        focus: "#ffe7a3",
+        hot: "#ffe7a3",
+        overBg: "#3a3114",
+        overInk: "#f7f0dc",
+        bannerBg: "rgba(11, 20, 48, 0.92)",
+        themeColor: "#0b1430",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #2a4aa8 0%, #1d3a8a 55%, #0b1430 100%)"
+      },
+      rules: {
+        summary: [
+          "4 to 10 players. The host picks whether 1 or 2 players are secretly Jewish. Everyone peeks at their own card on their phone: Jewish, or Not Jewish.",
+          "Prompts go around the table, like \u201cDescribe your ideal holiday dinner\u201d or \u201cWhat\u2019s your mom\u2019s favorite guilt line?\u201d. The TV shows the prompt, whose turn it is and the timer. Answer out loud.",
+          "The Jewish players try to blend in. Everyone else tries to spot them.",
+          "After the prompt rounds, everyone votes on their phone for who they think is Jewish. Votes stay hidden until the reveal.",
+          "The TV flips every card. The players with the most votes are caught, but a tie at the cut lets them slip away.",
+          "Points: 100 for each Jewish player you voted for. A Jewish player who is not caught gets 200."
+        ]
+      }
+    },
+    {
+      id: "ridgefire",
+      title: "Ridgefire",
+      blurb: "Co-op run-and-gun. Hold your phone sideways.",
+      players: [1, 4],
+      mins: 5,
+      href: "companions/ridgefire/index.html",
+      mark: "RF",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#070d22",
+        bgGlow: "#1b2f63",
+        bgDeep: "#04081a",
+        surface: "#14234d",
+        surface2: "#0e1a3c",
+        ink: "#fff6e8",
+        inkDim: "#b9c3e0",
+        accent: "#ff9f43",
+        accentHi: "#ffd9a3",
+        accentInk: "#2a1608",
+        line: "rgba(255, 176, 82, 0.55)",
+        danger: "#f04a3a",
+        dangerHi: "#ff9a7a",
+        bar: "rgba(4, 8, 26, 0.94)",
+        barInk: "#ff9f43",
+        glow: "rgba(255, 159, 67, 0.35)",
+        markFrom: "#ff6a3d",
+        markTo: "#1b2f63",
+        markInk: "#fff6e8",
+        title: "#ffd9a3",
+        focus: "#ffd9a3",
+        hot: "#ffd9a3",
+        overBg: "#3a1f14",
+        overInk: "#fff6e8",
+        bannerBg: "rgba(7, 13, 34, 0.92)",
+        themeColor: "#070d22",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #1b2f63 0%, #0d1d4a 55%, #070d22 100%)"
+      },
+      rules: {
+        summary: [
+          "1 to 4 players on the TV. Each phone is a controller: turn it sideways.",
+          "The stick on the left runs and aims in 8 directions. Up aims up, down crouches. Jump and Fire are on the right.",
+          "Cross the coastal radar ridge at night. Grab the parachute pods for the spread shot or the laser.",
+          "A hit knocks you down. A teammate standing close gets you back up.",
+          "If everyone is down, the team spends one shared life and starts again at the last checkpoint.",
+          "The ridge radar walker waits at the end. Shoot its glowing dish to win."
+        ]
+      }
+    },
+    {
       id: "spontuneous",
       title: "Spontuneous",
       blurb: "Buzzer, timer, and scores.",
@@ -853,7 +1056,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

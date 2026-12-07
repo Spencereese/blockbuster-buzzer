@@ -79,9 +79,130 @@
     return lay("gt-twinkle", x - s, y - s, s * 2, s * 2, '<path d="M' + s + " 0L" + (s * 1.25) + " " + (s * 0.75) + " " + (s * 2) + " " + s + " " + (s * 1.25) + " " + (s * 1.25) + " " + s + " " + (s * 2) + " " + (s * 0.75) + " " + (s * 1.25) + " 0 " + s + " " + (s * 0.75) + " " + (s * 0.75) + 'Z" fill="' + col + '"/>', d0(ms));
   }
 
-  var STAGE_BASE = { trivia: "#14062e", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c" };
+  /* Shared drawn pieces for Doodle Relay (also used in tools/picker-art/art.html). */
+  function drPaper(x, y, w, h, rot, body) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')">' +
+      '<rect x="' + (-w / 2 + 8) + '" y="' + (-h / 2 + 12) + '" width="' + w + '" height="' + h + '" rx="18" fill="#000" opacity=".3"/>' +
+      '<rect x="' + (-w / 2) + '" y="' + (-h / 2) + '" width="' + w + '" height="' + h + '" rx="18" fill="#fff8ec" stroke="#e7d6b8" stroke-width="4"/>' +
+      '<rect x="' + (-w / 2 + 14) + '" y="' + (-h / 2 - 14) + '" width="90" height="30" rx="6" fill="#ffd23f" opacity=".9" transform="rotate(-4)"/>' + body + "</g>";
+  }
+  function drLines(cx, cy, w, col) {
+    return '<path d="M' + (cx - w / 2) + " " + cy + "h" + w + "M" + (cx - w / 2) + " " + (cy + 34) + "h" + (w * 0.62) + '" stroke="' + col + '" stroke-width="16" stroke-linecap="round"/>';
+  }
+  function drCat(cx, cy, s) {
+    return '<g transform="translate(' + cx + " " + cy + ") scale(" + s + ')" fill="none" stroke="#7c4dcc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M-78 -20C-84 -80 -40 -104 0 -104C40 -104 84 -80 78 -20C74 40 44 74 0 74C-44 74 -74 40 -78 -20Z"/>' +
+      '<path d="M-72 -66L-84 -140L-28 -100M72 -66L84 -140L28 -100"/>' +
+      '<circle cx="-30" cy="-26" r="7" fill="#7c4dcc"/><circle cx="30" cy="-26" r="7" fill="#7c4dcc"/>' +
+      '<path d="M-12 8L0 18L12 8M0 18v12M0 30c-8 12 -22 10 -28 2M0 30c8 12 22 10 28 2"/>' +
+      '<path d="M-70 6l-56 -14M-70 26l-58 10M70 6l56 -14M70 26l58 10"/></g>';
+  }
+  function drPencil(x, y, rot, s) {
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ") scale(" + s + ')">' +
+      '<rect x="-26" y="-190" width="52" height="40" rx="10" fill="#f28ca6"/>' +
+      '<rect x="-28" y="-152" width="56" height="20" fill="#c9ced8"/>' +
+      '<rect x="-26" y="-132" width="52" height="210" fill="#ffd23f"/><rect x="-8" y="-132" width="10" height="210" fill="#f2b71a"/>' +
+      '<path d="M-26 78h52L0 140z" fill="#f3d2a0"/><path d="M-9 116L0 140l9-24z" fill="#2a2233"/></g>';
+  }
+  function drArrow(d) {
+    return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
+  }
+
+  var STAGE_BASE = { trivia: "#14062e", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", charades: "#3a0d2e", doodle: "#1d0f33", wtj: "#070e2a", ridgefire: "#070d22" };
 
   /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
+  /* ---------- Ridgefire: coastal radar ridge at night (drawn) ---------- */
+  function rfStars() {
+    var s = "", i, x = 97, y = 31;
+    for (i = 0; i < 70; i++) {
+      x = (x * 7919 + 104729) % 1600; y = (y * 6151 + 31337) % 470;
+      s += '<circle cx="' + x + '" cy="' + y + '" r="' + (i % 5 === 0 ? 2.6 : 1.6) + '" fill="#fff7dc" opacity="' + (0.35 + (i % 4) * 0.16).toFixed(2) + '"/>';
+    }
+    return s;
+  }
+  function rfMoon(x, y, r) {
+    return '<circle cx="' + x + '" cy="' + y + '" r="' + (r * 3) + '" fill="#fff2c4" opacity="0.08"/>' +
+      '<circle cx="' + x + '" cy="' + y + '" r="' + (r * 1.8) + '" fill="#fff2c4" opacity="0.12"/>' +
+      '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff2c4"/>' +
+      '<circle cx="' + (x - r * 0.4) + '" cy="' + (y - r * 0.25) + '" r="' + (r * 0.88) + '" fill="#0b1740"/>';
+  }
+  function rfSea(y) {
+    var s = '<rect x="0" y="' + y + '" width="1600" height="' + (900 - y) + '" fill="#0a1f4d"/>' +
+      '<path d="M' + 1120 + ' ' + y + 'L1060 900H1380L1260 ' + y + 'Z" fill="#fff2c4" opacity="0.10"/>';
+    var i;
+    for (i = 0; i < 9; i++) s += '<path d="M' + (40 + i * 190) + ' ' + (y + 30 + (i % 3) * 36) + 'q22 -10 44 0t44 0" stroke="#3d64a8" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.7"/>';
+    return s;
+  }
+  function rfHeadlands() {
+    return '<path d="M0 520L140 440L300 470L470 400L650 450L820 420L1000 470L1180 430L1360 470L1600 410V640H0Z" fill="#132453"/>' +
+      '<g transform="translate(250 330)"><path d="M-20 120L-12 0H12L20 120Z" fill="#e8e3d2"/><rect x="-15" y="30" width="30" height="16" fill="#d8453e"/><rect x="-15" y="76" width="30" height="16" fill="#d8453e"/>' +
+      '<rect x="-17" y="-16" width="34" height="18" rx="3" fill="#2a1a08"/><rect x="-9" y="-12" width="18" height="10" fill="#ffe7a3"/><path d="M-34 -12L-250 -70V46Z" fill="#ffe7a3" opacity="0.10"/><path d="M34 -12L250 -70V46Z" fill="#ffe7a3" opacity="0.12"/></g>';
+  }
+  function rfRidge(top) {
+    return '<path d="M0 ' + (top + 40) + 'C260 ' + (top - 30) + ' 520 ' + (top + 10) + ' 800 ' + (top - 10) + 'C1080 ' + (top - 30) + ' 1340 ' + (top + 20) + ' 1600 ' + (top - 20) + 'V900H0Z" fill="#2a263d"/>' +
+      '<path d="M0 ' + (top + 40) + 'C260 ' + (top - 30) + ' 520 ' + (top + 10) + ' 800 ' + (top - 10) + 'C1080 ' + (top - 30) + ' 1340 ' + (top + 20) + ' 1600 ' + (top - 20) + 'L1600 ' + (top - 4) + 'C1340 ' + (top + 36) + ' 1080 ' + (top - 14) + ' 800 ' + (top + 6) + 'C520 ' + (top + 26) + ' 260 ' + (top - 14) + ' 0 ' + (top + 56) + 'Z" fill="#4f8a5c"/>';
+  }
+  function rfMast(x, y, s) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')" stroke="#1a2246" fill="#1a2246">' +
+      '<path d="M-26 0L-8 -190H8L26 0" stroke-width="7" fill="none"/><path d="M-20 -60H20M-16 -120H16" stroke-width="5"/>' +
+      '<path d="M-40 -200A40 34 0 0 1 40 -200Z" fill="#2a3666" stroke="none"/><circle cx="0" cy="-206" r="6" fill="#ff5a5a" stroke="none"/></g>';
+  }
+  /* Ridge scout, feet at (0,0), faces right. ~60 wide, 120 tall. col = suit. */
+  function rfScout(x, y, s, col, dark, aim) {
+    var gun = aim === "up" ? '<g transform="rotate(-45 4 -66)">' : '<g>';
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+      '<ellipse cx="0" cy="2" rx="34" ry="7" fill="#000" opacity="0.3"/>' +
+      '<path d="M-8 -40L-14 -6" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/><path d="M8 -40L14 -6" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/>' +
+      '<rect x="-26" y="-8" width="22" height="9" rx="3" fill="#1a1d2b"/><rect x="4" y="-8" width="22" height="9" rx="3" fill="#1a1d2b"/>' +
+      '<rect x="-21" y="-82" width="42" height="44" rx="11" fill="' + col + '"/><rect x="-21" y="-48" width="42" height="8" fill="' + dark + '"/>' +
+      '<circle cx="2" cy="-94" r="17" fill="#f1c9a0"/>' +
+      '<path d="M-19 -97A19 19 0 0 1 19 -97L21 -93H-21Z" fill="' + dark + '"/>' +
+      '<rect x="6" y="-97" width="14" height="5" rx="2" fill="#1b2238"/>' +
+      gun + '<path d="M4 -66L26 -66" stroke="#f1c9a0" stroke-width="11" stroke-linecap="round"/>' +
+      '<rect x="18" y="-73" width="46" height="12" rx="4" fill="#3a3f52"/><rect x="26" y="-82" width="14" height="10" rx="2" fill="#3a3f52"/><rect x="22" y="-58" width="10" height="14" rx="3" fill="#2b3147"/>' +
+      '<rect x="44" y="-71" width="22" height="3" fill="#ffb347"/></g></g>';
+  }
+  function rfMuzzle(x, y, s, rot) {
+    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + (rot || 0) + ') scale(' + s + ')">' +
+      '<path d="M0 0L26 -16L20 -4L46 0L20 6L26 18Z" fill="#ffd23f"/><path d="M4 0L20 -8L16 -2L30 0L16 3L20 9Z" fill="#fff6c8"/></g>';
+  }
+  function rfDrone(x, y, s) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+      '<rect x="-60" y="-30" width="40" height="5" rx="2" fill="#c8dcff" opacity="0.35"/><rect x="20" y="-30" width="40" height="5" rx="2" fill="#c8dcff" opacity="0.35"/>' +
+      '<ellipse cx="0" cy="0" rx="40" ry="21" fill="#5a6a8e"/><ellipse cx="0" cy="-6" rx="26" ry="10" fill="#7c8cb0"/>' +
+      '<circle cx="-12" cy="2" r="7" fill="#ff5a5a"/><circle cx="-14" cy="0" r="2.5" fill="#ffd1dc"/></g>';
+  }
+  /* The ridge radar walker boss, feet at (0,0). ~330 wide, 380 tall. */
+  function rfBoss(x, y, s) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+      '<ellipse cx="0" cy="4" rx="170" ry="18" fill="#000" opacity="0.35"/>' +
+      '<path d="M-60 -110L-90 -16" stroke="#3a4258" stroke-width="30" stroke-linecap="round"/><path d="M60 -110L90 -16" stroke="#3a4258" stroke-width="30" stroke-linecap="round"/>' +
+      '<rect x="-130" y="-20" width="80" height="20" rx="6" fill="#232838"/><rect x="50" y="-20" width="80" height="20" rx="6" fill="#232838"/>' +
+      '<rect x="-140" y="-250" width="280" height="150" rx="30" fill="#4a5570"/><rect x="-112" y="-222" width="224" height="48" rx="12" fill="#364058"/>' +
+      '<g fill="#e8b23a"><path d="M-104 -222h16l-8 48h-16z"/><path d="M-68 -222h16l-8 48h-16z"/><path d="M-32 -222h16l-8 48h-16z"/><path d="M4 -222h16l-8 48h-16z"/><path d="M40 -222h16l-8 48h-16z"/><path d="M76 -222h16l-8 48h-16z"/></g>' +
+      '<rect x="-200" y="-160" width="70" height="24" rx="6" fill="#2b3147"/>' +
+      '<circle cx="-70" cy="-140" r="11" fill="#ff4d4d"/><circle cx="-74" cy="-144" r="4" fill="#ffc0c0"/>' +
+      '<rect x="-14" y="-290" width="28" height="50" rx="6" fill="#364058"/>' +
+      '<g transform="translate(0 -300) rotate(-22)">' +
+      '<path d="M-92 0A92 76 0 0 1 92 0L0 16Z" fill="#b9c4da"/><path d="M-68 0A68 54 0 0 1 68 0L0 8Z" fill="#7f8ba6"/>' +
+      '<path d="M0 -76V-120" stroke="#b9c4da" stroke-width="7"/><circle cx="0" cy="-44" r="18" fill="#78f0ff"/><circle cx="0" cy="-44" r="34" fill="#78f0ff" opacity="0.25"/></g></g>';
+  }
+  function rfBeam(x1, x2, y) {
+    return '<rect x="' + x1 + '" y="' + (y - 7) + '" width="' + (x2 - x1) + '" height="14" rx="7" fill="#ff5a6e" opacity="0.9"/><rect x="' + x1 + '" y="' + (y - 2) + '" width="' + (x2 - x1) + '" height="4" fill="#fff"/>';
+  }
+  function rfPod(x, y, s, kind) {
+    var c = kind === "laser" ? "#6ff0ff" : "#ffb347";
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+      '<path d="M-44 -30A44 40 0 0 1 44 -30Z" fill="#f4ead2"/><path d="M-44 -30L-18 10M0 -34V12M44 -30L18 10" stroke="#c9b58a" stroke-width="3"/>' +
+      '<rect x="-20" y="10" width="40" height="30" rx="6" fill="' + c + '" stroke="#2b3147" stroke-width="4"/>' +
+      (kind === "laser" ? '<path d="M-10 25H10" stroke="#0b3c49" stroke-width="6" stroke-linecap="round"/>' : '<path d="M-9 31L0 18L9 31M-9 22L0 9L9 22" stroke="#5a2a08" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') + '</g>';
+  }
+  function rfBullets(x, y, dx, dy, n, col) {
+    var s = "", i;
+    for (i = 1; i <= n; i++) s += '<circle cx="' + (x + dx * i) + '" cy="' + (y + dy * i) + '" r="' + (7 - i * 0.8).toFixed(1) + '" fill="' + col + '"/>';
+    return s;
+  }
+
   var SCENES = {
     trivia: function () {
       var out = lay("", 0, 0, 1600, 900,
@@ -233,7 +354,136 @@
         lin("dg1", [[0, "#ffe680"], [0.5, "#f0c14a"], [1, "#c8891a"]]));
       out += spark(560, 360, 22, "#ffe680", 0) + spark(1500, 300, 18, "#fff3c4", 900) + spark(380, 640, 16, "#ffe680", 1600);
       return out;
-    }
+    },
+    charades: function () {
+      var stripes = "", y;
+      for (y = -118; y <= -10; y += 27) stripes += '<path d="M-80 ' + y + 'H80" stroke="#3a0d2e" stroke-width="11"/>';
+      var actor = '<g>' +
+        '<path d="M-34 -40L-58 150" stroke="#241023" stroke-width="40" stroke-linecap="round"/>' +
+        '<path d="M34 -40L66 150" stroke="#241023" stroke-width="40" stroke-linecap="round"/>' +
+        '<ellipse cx="-72" cy="156" rx="34" ry="14" fill="#241023"/><ellipse cx="82" cy="156" rx="34" ry="14" fill="#241023"/>' +
+        '<path d="M-62 -236C-62 -262 62 -262 62 -236L54 -30L-54 -30Z" fill="#fbf3e4"/>' +
+        '<g clip-path="url(#' + u("torso") + ')">' + stripes + '</g>' +
+        '<path d="M-52 -226C-130 -250 -150 -330 -118 -392" fill="none" stroke="#fbf3e4" stroke-width="34" stroke-linecap="round"/>' +
+        '<path d="M52 -226C120 -214 176 -250 206 -300" fill="none" stroke="#fbf3e4" stroke-width="34" stroke-linecap="round"/>' +
+        '<circle cx="-114" cy="-402" r="22" fill="#fbf3e4"/><circle cx="212" cy="-310" r="22" fill="#fbf3e4"/>' +
+        '<circle cx="0" cy="-318" r="64" fill="#fbf3e4"/>' +
+        '<circle cx="-14" cy="-300" r="6" fill="#3a0d2e"/><circle cx="26" cy="-300" r="6" fill="#3a0d2e"/>' +
+        '<path d="M-8 -276C4 -266 20 -266 30 -278" fill="none" stroke="#3a0d2e" stroke-width="6" stroke-linecap="round"/>' +
+        '<path d="M-70 -356C-66 -404 70 -410 78 -366C60 -350 -40 -344 -70 -356Z" fill="#c4213f"/>' +
+        '<circle cx="8" cy="-404" r="9" fill="#c4213f"/>' +
+        '</g>';
+      var card = '<g transform="rotate(-10)"><rect x="-104" y="-62" width="208" height="124" rx="16" fill="#000" opacity=".25" transform="translate(4 8)"/><rect x="-104" y="-62" width="208" height="124" rx="16" fill="#fff8ec" stroke="#e0b86a" stroke-width="6"/>' +
+        txt("titan", "?", 86, "#3a0d2e", { x: 0, y: 30, a: "m" }) + '</g>';
+      function curtain(side) {
+        var g = "", k;
+        if (side === "l") {
+          for (k = 0; k < 5; k++) g += '<path d="M' + (10 + k * 40) + ' 0C' + (k * 40 + 40) + ' 300 ' + (k * 40 - 10) + ' 620 ' + (k * 40 + 20) + ' 900" fill="none" stroke="#5a0a22" stroke-width="12" opacity="0.5"/>';
+          return '<g clip-path="url(#' + u("cl") + ')"><path d="M0 0H230C210 260 150 520 40 760C20 700 6 640 0 560Z" fill="' + f("cur") + '"/>' + g + '</g>';
+        }
+        for (k = 0; k < 5; k++) g += '<path d="M' + (110 + k * 40) + ' 0C' + (k * 40 + 90) + ' 300 ' + (k * 40 + 130) + ' 620 ' + (k * 40 + 100) + ' 900" fill="none" stroke="#5a0a22" stroke-width="12" opacity="0.5"/>';
+        return '<g clip-path="url(#' + u("cr") + ')"><path d="M1370 0H1600V560C1594 640 1580 700 1560 760C1450 520 1390 260 1370 0Z" fill="' + f("cur") + '"/>' + g + '</g>';
+      }
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' +
+        '<path d="M1120 -40L760 900H1480Z" fill="#ffd54a" opacity="0.14"/>' +
+        '<ellipse cx="1120" cy="800" rx="420" ry="60" fill="#ffd54a" opacity="0.18"/>' + vig(), "",
+        lin("bg", [[0, "#5a1446"], [0.6, "#3a0d2e"], [1, "#24081d"]]) +
+        lin("cur", [[0, "#c42a4a"], [0.5, "#8e1533"], [1, "#b32444"]], 'x1="0" y1="0" x2="1" y2="0"') +
+        lin("ring", [[0, "#fff09a"], [1, "#e8a800"]], 'x1="0" y1="0" x2="1" y2="1"') +
+        '<clipPath id="' + u("cl") + '"><path d="M0 0H230C210 260 150 520 40 760C20 700 6 640 0 560Z"/></clipPath>' +
+        '<clipPath id="' + u("cr") + '"><path d="M1370 0H1600V560C1594 640 1580 700 1560 760C1450 520 1390 260 1370 0Z"/></clipPath>' +
+        '<clipPath id="' + u("torso") + '"><path d="M-62 -236C-62 -262 62 -262 62 -236L54 -30L-54 -30Z"/></clipPath>' + VIG());
+      out += lay("gt-tick", 1050, 200, 480, 480,
+        '<circle cx="240" cy="240" r="190" fill="#2a0a22" opacity="0.55"/><circle cx="240" cy="240" r="190" fill="none" stroke="#5a3a10" stroke-width="38"/>' +
+        '<circle cx="240" cy="240" r="190" fill="none" stroke="' + f("ring") + '" stroke-width="30"/>' +
+        '<path d="M240 50A190 190 0 0 1 420 300" fill="none" stroke="#7a5410" stroke-width="30" opacity="0.75"/>' +
+        '<rect x="220" y="2" width="40" height="36" rx="8" fill="' + f("ring") + '"/><rect x="232" y="26" width="16" height="20" fill="#7a5410"/>', "transform-origin:50% 8%;");
+      out += lay("gt-sway", 810, 140, 600, 760, '<g transform="translate(300 520)">' + actor + '</g>', "transform-origin:50% 90%;");
+      out += lay("gt-float", 780, 24, 420, 400, '<g transform="translate(210 202)">' + card + '</g>');
+      out += lay("", 0, 0, 1600, 900, curtain("l") + curtain("r") + '<rect x="0" y="0" width="1600" height="56" fill="#7a1028"/><path d="M0 56H1600" stroke="#ffd54a" stroke-width="8"/>');
+      return out;
+    },
+    doodle: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(1150, 430, 26, "rgba(255,255,255,0.04)") + '<circle cx="1150" cy="430" r="440" fill="' + f("gl") + '"/>' + vig(), "",
+        rad("bg", [[0, "#7c4dcc"], [0.5, "#3a1d63"], [1, "#1d0f33"]], 'cx="72%" cy="45%" r="80%"') + rad("gl", [[0, "#ff6b9d", 0.35], [1, "#ff6b9d", 0]]) + VIG());
+      out += lay("", 600, 80, 1000, 760,
+        drArrow("M150 560C260 640 420 640 520 560") + drArrow("M560 250C660 170 800 170 880 240") +
+        drPaper(210, 250, 300, 360, -8, drLines(0, -30, 190, "#ff6b9d")) +
+        drPaper(540, 470, 320, 380, 4, drCat(0, 10, 1)) +
+        drPaper(800, 230, 300, 360, 8, drLines(0, -30, 190, "#1c7ed6")));
+      out += lay("gt-bob", 1080, 300, 330, 420, drPencil(165, 210, 32, 1.25), "transform-origin:50% 80%;");
+      out += spark(700, 150, 22, "#ffe58a", 0) + spark(1500, 700, 18, "#ffb3cd", 900) + spark(640, 760, 16, "#ffe58a", 1700);
+      return out;
+    },
+    wtj: function () {
+      function star(cx, cy, R) {
+        var d = "", t, i, a;
+        for (t = 0; t < 2; t++) for (i = 0; i < 3; i++) {
+          a = -Math.PI / 2 + t * Math.PI / 3 + i * 2 * Math.PI / 3;
+          d += (i ? "L" : "M") + (cx + Math.cos(a) * R).toFixed(1) + " " + (cy + Math.sin(a) * R).toFixed(1);
+        }
+        return d + "Z";
+      }
+      /* One role card in a 260 x 370 box. face: back | jew | not */
+      function card(face) {
+        var g = '<rect x="14" y="18" width="240" height="340" rx="22" fill="#000" opacity=".32"/>' +
+          '<rect x="4" y="4" width="240" height="340" rx="22" fill="#fff8e8" stroke="#d9c59a" stroke-width="5"/>';
+        if (face === "back") {
+          g += '<rect x="18" y="18" width="212" height="312" rx="14" fill="' + f("wjb") + '"/>';
+          var dots = "", r, c;
+          for (r = 0; r < 6; r++) for (c = 0; c < 4; c++) dots += '<path d="' + star(44 + c * 54 + (r % 2) * 27 - 13, 44 + r * 52, 13) + '" fill="none" stroke="#f2c14e" stroke-width="2.5" opacity=".55"/>';
+          g += dots + '<circle cx="124" cy="174" r="64" fill="#0e1c4a" stroke="#f2c14e" stroke-width="6"/><path d="' + star(124, 174, 46) + '" fill="' + f("wjg") + '" stroke="#fff1a8" stroke-width="3" stroke-linejoin="round"/>';
+        } else {
+          g += '<rect x="18" y="18" width="212" height="312" rx="14" fill="none" stroke="#f2c14e" stroke-width="6"/>' +
+            '<circle cx="124" cy="144" r="82" fill="#1d3a8a"/><path d="' + star(124, 144, 62) + '" fill="' + f("wjg") + '" stroke="#fff1a8" stroke-width="3" stroke-linejoin="round"/>' +
+            txt("archivo", "JEWISH", 46, "#1d3a8a", { x: 124, y: 300, a: "m" });
+        }
+        return g;
+      }
+      function placed(x, y, rot) { return ' transform="translate(' + x + " " + y + ") rotate(" + rot + " 130 185) translate(-130 -185)" + '"'; }
+      function flame(x, y, ms) {
+        return lay("gt-flame", x - 40, y - 90, 80, 100, '<path d="M40 4c22 30 30 44 30 64a30 30 0 0 1-60 0c0-20 8-34 30-64z" fill="#ffb12e"/><path d="M40 28c10 16 14 24 14 34a14 14 0 0 1-28 0c0-10 4-18 14-34z" fill="#fff3a8"/>', "transform-origin:50% 90%;" + d0(ms));
+      }
+      function candle(x, y) {
+        return '<path d="M' + (x - 40) + " " + y + 'h80l-12 26h-56z" fill="#c9a24a"/><rect x="' + (x - 14) + '" y="' + (y - 20) + '" width="28" height="22" fill="#c9a24a"/>' +
+          '<rect x="' + (x - 16) + '" y="' + (y - 170) + '" width="32" height="152" rx="8" fill="#fff4dc"/><path d="M' + (x - 16) + " " + (y - 40) + 'h32" stroke="#e6d3a8" stroke-width="4"/>';
+      }
+      var defs = lin("wjb", [[0, "#2a4aa8"], [1, "#0e1c4a"]], 'x1="0" y1="0" x2="1" y2="1"') + lin("wjg", [[0, "#fff1a8"], [0.5, "#f2c14e"], [1, "#c98a12"]]);
+      var out = lay("", 0, 0, 1600, 900, '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(1180, 400, 28, "rgba(255,255,255,0.045)") + vig(), "",
+        rad("bg", [[0, "#2a4aa8"], [0.5, "#142a6e"], [1, "#070e2a"]], 'cx="72%" cy="42%" r="80%"') + VIG());
+      out += lay("gt-glow", 850, 70, 660, 660, '<circle cx="330" cy="330" r="330" fill="' + f("gl") + '"/>', "", rad("gl", [[0, "#f2c14e", 0.32], [1, "#f2c14e", 0]]));
+      out += lay("", 0, 0, 1600, 900,
+        '<ellipse cx="1160" cy="800" rx="520" ry="120" fill="#5a3418"/><ellipse cx="1160" cy="780" rx="520" ry="120" fill="#8a5428"/><ellipse cx="1160" cy="770" rx="470" ry="100" fill="#a8693a" opacity=".7"/>' +
+        candle(760, 760) + candle(1520, 760) +
+        '<g' + placed(800, 255, -20) + '>' + card("back") + "</g>" +
+        '<g' + placed(1290, 265, 20) + '>' + card("back") + "</g>" +
+        '<g transform="translate(870 690) scale(0.9)"><ellipse cx="0" cy="10" rx="150" ry="56" fill="#000" opacity=".25"/><ellipse cx="0" cy="0" rx="150" ry="58" fill="#d9923b"/><ellipse cx="0" cy="-8" rx="146" ry="50" fill="#f0b458"/>' +
+        '<path d="M-120 -10c30 -40 60 30 90 -10s60 30 90 -10s60 30 80 -6" fill="none" stroke="#b8742a" stroke-width="9" stroke-linecap="round"/><g fill="#fff3c4"><circle cx="-60" cy="-26" r="4"/><circle cx="-10" cy="-34" r="4"/><circle cx="40" cy="-24" r="4"/><circle cx="80" cy="-32" r="4"/></g></g>', "", defs);
+      /* the middle card flips from face down to the Jewish card and back */
+      out += '<div class="gt-l" style="left:' + (1040 / 16) + "%;top:" + (215 / 9) + "%;width:" + (260 / 16) + "%;height:" + (370 / 9) + '%"><div class="gt-tf"><svg viewBox="0 0 260 370" aria-hidden="true" focusable="false"><defs>' + defs + "</defs>" + card("back") + '</svg></div><div class="gt-tb"><svg viewBox="0 0 260 370" aria-hidden="true" focusable="false"><defs>' + defs + "</defs>" + card("jew") + "</svg></div></div>";
+      out += flame(760, 590, 0) + flame(1520, 590, -350);
+      out += lay("gt-float", 1260, 110, 400, 400,
+        '<path d="M196 196L308 308" stroke="#3a2a14" stroke-width="40" stroke-linecap="round"/><path d="M196 196L308 308" stroke="#8a5a2a" stroke-width="26" stroke-linecap="round"/>' +
+        '<circle cx="118" cy="118" r="118" fill="#bfe6ff" opacity=".28"/><circle cx="118" cy="118" r="118" fill="none" stroke="#f2c14e" stroke-width="22"/>' +
+        '<path d="M56 78a74 74 0 0 1 50 -46" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/>');
+      out += spark(900, 180, 22, "#fff3c4", 0) + spark(1490, 620, 18, "#ffe7a3", 900);
+      return out;
+    },
+    ridgefire: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("rfsky") + '"/>' + rfStars() + rfMoon(1190, 170, 70) +
+        rfHeadlands() + rfSea(540) + rfRidge(660) + rfMast(640, 672, 0.9), "",
+        '<linearGradient id="' + u("rfsky") + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050a22"/><stop offset="0.5" stop-color="#0d1d4a"/><stop offset="1" stop-color="#1b2f63"/></linearGradient>');
+      out += lay("gt-float", 1050, 180, 500, 560, '<g transform="translate(250 520)">' + rfBoss(0, 0, 1.15) + '</g>', "transform-origin:50% 90%;");
+      out += lay("", 0, 0, 1600, 900, rfBeam(560, 1100, 600) + rfPod(760, 330, 1.1, "spread"));
+      out += lay("gt-bob", 900, 220, 160, 120, '<g transform="translate(80 70)">' + rfDrone(0, 0, 1.3) + '</g>');
+      out += lay("", 0, 0, 1600, 900,
+        '<g>' + rfScout(700, 690, 2.0, "#ff6a3d", "#b83a18") + rfScout(560, 700, 1.9, "#36c5f0", "#1678a0") + '</g>' +
+        rfMuzzle(830, 556, 1.6, 0) + rfBullets(860, 556, 60, 0, 4, "#fff3b0"));
+      return out;
+    },
   };
 
   /* ---------- crops: which part of the scene shows where ---------- */
@@ -246,11 +496,15 @@
     take5tv: { card: [600, 170, 1000], stage: [600, 110, 1000] },
     words: { card: [640, 30, 960], stage: [620, 0, 980] },
     halls: { card: [660, 330, 940], stage: [600, 100, 1000] },
-    dungeons: { card: [600, 260, 1000], stage: [600, 120, 1000] }
+    dungeons: { card: [600, 260, 1000], stage: [600, 120, 1000] },
+    charades: { card: [560, 40, 1040], stage: [560, 0, 1040] },
+    doodle: { card: [640, 120, 960], stage: [620, 60, 980] },
+    ridgefire: { card: [520, 140, 1040], stage: [500, 40, 1080] },
+    wtj: { card: [640, 180, 960], stage: [620, 0, 980] }
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
-  var BACK = { trivia: ["#8d3cf0", "#3d1288"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"] };
+  var BACK = { trivia: ["#8d3cf0", "#3d1288"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"] };
   function sticker(id, n, body, defs) {
     var b = BACK[id.replace(/p\d$/, "")];
     return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
@@ -315,8 +569,41 @@
       ["Explore", function (id) { return sticker(id, 1, '<path d="M20 90V46a28 28 0 0 1 56 0v44z" fill="#4a3166" stroke="#f0c14a" stroke-width="3.5"/><path d="M28 90V48a20 20 0 0 1 40 0v42z" fill="url(#dr' + id + ')"/><path d="M12 90h72" stroke="#f0c14a" stroke-width="3.5"/>', G("dr", id, "#1a0f26", "#e07a2a")); }],
       ["Roll", function (id) { return sticker(id, 2, '<path d="M48 10L82 30V66L48 86L14 66V30Z" fill="#000" opacity=".3" transform="translate(3 4)"/><path d="M48 10L82 30V66L48 86L14 66V30Z" fill="url(#dd' + id + ')" stroke="#fff3c4" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 28L66 60H30Z" fill="#ffe680" opacity=".85"/><path d="M48 10v18M14 30l16 30M82 30L66 60M30 60l18 26 18-26" fill="none" stroke="#a87a10" stroke-width="2" stroke-linejoin="round"/>' + txt("archivo", "20", 15, "#6a4600", { x: 48, y: 52, a: "m" }), G("dd", id, "#ffe680", "#c8891a")); }],
       ["Fight", function (id) { return sticker(id, 3, '<g transform="rotate(45 48 48)"><path d="M48 8l7 10v44H41V18z" fill="#000" opacity=".28" transform="translate(3 3)"/><path d="M48 8l7 10v44H41V18z" fill="url(#bl' + id + ')"/><path d="M48 12v50" stroke="#fff" stroke-width="2" opacity=".6"/><rect x="30" y="62" width="36" height="8" rx="4" fill="#f0c14a"/><rect x="43.5" y="70" width="9" height="18" rx="3" fill="#6a3a1a"/></g><path d="M20 24l4 6 6 4-6 4-4 6-4-6-6-4 6-4z" fill="#ffe680"/>', G("bl", id, "#f2f4fa", "#8a94b0")); }]
+    ],
+    charades: [
+      ["Act it out", function (id) { return sticker(id, 1, '<circle cx="48" cy="40" r="15" fill="#fbf3e4"/><path d="M30 88V66c0-10 8-16 18-16s18 6 18 16v22z" fill="#fbf3e4"/><path d="M30 70h36M30 78h36" stroke="#3a0d2e" stroke-width="4"/><path d="M32 58C20 50 18 36 26 24" fill="none" stroke="#fbf3e4" stroke-width="8" stroke-linecap="round"/><path d="M64 58c12-4 20-12 24-22" fill="none" stroke="#fbf3e4" stroke-width="8" stroke-linecap="round"/><path d="M32 28C34 16 62 14 66 26c-6 4-26 6-34 2z" fill="#c4213f"/>'); }],
+      ["Got it", function (id) { return sticker(id, 2, '<circle cx="48" cy="48" r="32" fill="#000" opacity=".25" transform="translate(2 4)"/><circle cx="48" cy="48" r="32" fill="url(#ck' + id + ')"/>' +
+'<path d="M33 49l11 11 20-23" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>', G("ck", id, "#6bdc7a", "#1f9a3a")); }],
+      ["Beat the clock", function (id) { return sticker(id, 3, '<circle cx="48" cy="52" r="32" fill="#2a0a22"/><circle cx="48" cy="52" r="32" fill="none" stroke="#5a3a10" stroke-width="9"/><circle cx="48" cy="52" r="32" fill="none" stroke="url(#rg' + id + ')" stroke-width="7"/><path d="M48 20a32 32 0 0 1 30 42" fill="none" stroke="#7a5410" stroke-width="7"/>' +
+'<rect x="42" y="10" width="12" height="10" rx="3" fill="url(#rg' + id + ')"/>' + txt("russo", "60", 26, "#fff3f9", { x: 48, y: 61, a: "m" }), G("rg", id, "#fff09a", "#e8a800")); }]
+    ],
+    doodle: [
+      ["Write", function (id) { return sticker(id, 1, '<g transform="rotate(-6 48 50)"><rect x="16" y="18" width="62" height="62" rx="6" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="16" y="18" width="62" height="62" rx="6" fill="#fff8ec"/><path d="M26 36h42M26 48h30" stroke="#ff6b9d" stroke-width="5" stroke-linecap="round"/></g>' + '<g transform="translate(66 62) rotate(40) scale(.17)">' + drPencil(0, 0, 0, 1) + "</g>"); }],
+      ["Draw", function (id) { return sticker(id, 2, '<g transform="rotate(5 48 50)"><rect x="14" y="16" width="66" height="66" rx="6" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="14" y="16" width="66" height="66" rx="6" fill="#fff8ec"/></g>' + drCat(46, 54, 0.26)); }],
+      ["Reveal", function (id) { return sticker(id, 3, '<rect x="8" y="30" width="26" height="34" rx="4" fill="#fff8ec" transform="rotate(-8 21 47)"/><rect x="36" y="26" width="26" height="40" rx="4" fill="#fff8ec"/><rect x="64" y="30" width="26" height="34" rx="4" fill="#fff8ec" transform="rotate(8 77 47)"/>' + drCat(49, 48, 0.1) + '<path d="' + starPath(48, 18, 13, 6) + '" fill="#ffd23f" stroke="#b8860b" stroke-width="1.6" stroke-linejoin="round"/>'); }]
+    ],
+    wtj: [
+      ["Peek", function (id) { return sticker(id, 1, '<g transform="rotate(-10 40 50)"><rect x="16" y="18" width="46" height="64" rx="6" fill="#000" opacity=".3" transform="translate(3 4)"/><rect x="16" y="18" width="46" height="64" rx="6" fill="#fff8e8"/><rect x="20" y="22" width="38" height="56" rx="4" fill="url(#wb' + id + ')"/><path d="' + wjs(39, 50, 12) + '" fill="url(#wg' + id + ')"/></g><path d="M50 56c0-6 10-6 10 0v14c6-4 12 0 12 6c0 8-6 14-16 14c-10 0-16-6-16-14V62c0-4 4-6 7-4z" fill="#f2c89a" stroke="#b8845a" stroke-width="2" stroke-linejoin="round"/>', lin2("wb", id, "#2a4aa8", "#0e1c4a") + goldG("wg", id)); }],
+      ["Talk", function (id) { return sticker(id, 2, '<path d="M14 22h50a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H36l-12 10v-10h-10a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z" fill="#000" opacity=".3" transform="translate(2 3)"/><path d="M14 22h50a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H36l-12 10v-10h-10a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z" fill="#fff8e8"/>' + txt("titan", "?", 28, "#1d3a8a", { x: 39, y: 52, a: "m" }) + '<g transform="rotate(10 66 62)"><rect x="52" y="40" width="30" height="42" rx="4" fill="#fff8e8" stroke="#d9c59a" stroke-width="2"/><rect x="55" y="43" width="24" height="36" rx="3" fill="url(#wb' + id + ')"/><path d="' + wjs(67, 61, 8) + '" fill="url(#wg' + id + ')"/></g>', lin2("wb", id, "#2a4aa8", "#0e1c4a") + goldG("wg", id)); }],
+      ["Reveal", function (id) { return sticker(id, 3, '<g transform="rotate(-14 30 52)"><rect x="16" y="26" width="32" height="46" rx="4" fill="#fff8e8" stroke="#d9c59a" stroke-width="2"/><rect x="19" y="29" width="26" height="40" rx="3" fill="url(#wb' + id + ')"/><path d="' + wjs(32, 49, 8) + '" fill="url(#wg' + id + ')"/></g><g transform="rotate(12 70 52)"><rect x="54" y="26" width="32" height="46" rx="4" fill="#fff8e8" stroke="#d9c59a" stroke-width="2"/><rect x="57" y="29" width="26" height="40" rx="3" fill="url(#wb' + id + ')"/><path d="' + wjs(70, 49, 8) + '" fill="url(#wg' + id + ')"/></g><g transform="translate(0 -4)"><rect x="30" y="14" width="36" height="52" rx="5" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="30" y="14" width="36" height="52" rx="5" fill="#fff8e8" stroke="#f2c14e" stroke-width="2.5"/><circle cx="48" cy="36" r="13" fill="#1d3a8a"/><path d="' + wjs(48, 36, 10) + '" fill="url(#wg' + id + ')"/>' + txt("archivo", "JEWISH", 9, "#1d3a8a", { x: 48, y: 60, a: "m" }) + '</g>', lin2("wb", id, "#2a4aa8", "#0e1c4a") + goldG("wg", id)); }]
+    ],
+    ridgefire: [
+      ["Hold sideways", function (id) { return sticker(id, 1, '<g transform="rotate(-90 48 50)"><rect x="30" y="12" width="36" height="70" rx="7" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="30" y="12" width="36" height="70" rx="7" fill="#1b2238" stroke="#c9ced8" stroke-width="2.5"/><rect x="34" y="19" width="28" height="54" rx="3" fill="#142a5a"/><circle cx="44" cy="46" r="6" fill="#ff9f43"/><circle cx="55" cy="40" r="3.5" fill="#2aa6e0"/><circle cx="57" cy="52" r="4.5" fill="#f04a3a"/></g>' + '<path d="M22 80A34 34 0 0 0 74 80" fill="none" stroke="#ffd27a" stroke-width="5" stroke-linecap="round"/><path d="M72 70l6 12-13 2z" fill="#ffd27a"/>'); }],
+      ["Run and shoot", function (id) { return sticker(id, 2, '<ellipse cx="40" cy="82" rx="26" ry="5" fill="#000" opacity=".3"/>' + '<g transform="translate(0 4)">' + rfScout(36, 78, 0.62, "#ff6a3d", "#b83a18") + '</g>' + rfMuzzle(70, 33, 0.55, 0) + rfBullets(76, 33, 8, 0, 2, "#fff3b0")); }],
+      ["Beat the boss", function (id) { return sticker(id, 3, '<g transform="translate(50 84)">' + rfBoss(0, 0, 0.2) + '</g>' + '<circle cx="50" cy="30" r="14" fill="none" stroke="#ff5a6e" stroke-width="3"/><circle cx="50" cy="30" r="5" fill="#ff5a6e"/><path d="M50 8v8M50 44v8M28 30h8M64 30h8" stroke="#ff5a6e" stroke-width="3" stroke-linecap="round"/>'); }]
     ]
   };
+  /* Who's the Jew? sticker helpers: a Star of David path and a back gradient. */
+  function wjs(cx, cy, R) {
+    var d = "", t, i, a;
+    for (t = 0; t < 2; t++) for (i = 0; i < 3; i++) {
+      a = -Math.PI / 2 + t * Math.PI / 3 + i * 2 * Math.PI / 3;
+      d += (i ? "L" : "M") + (cx + Math.cos(a) * R).toFixed(1) + " " + (cy + Math.sin(a) * R).toFixed(1);
+    }
+    return d + "Z";
+  }
+  function lin2(id, n, a, b) { return '<linearGradient id="' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>'; }
+
   function steps(id) {
     var s = STEPS[id] || [], out = [], i;
     for (i = 0; i < s.length; i++) out.push({ pic: s[i][1](id + "p" + i), label: s[i][0] });
@@ -334,7 +621,11 @@
     take5tv: { href: "companions/take5tv/index.html", accent: "#ffd84a", ink: "#7a0a1c", base: "#5a0c18" },
     words: { href: "companions/words/index.html", accent: "#ffd54a", ink: "#1a2c70", base: "#0f1e4a" },
     halls: { href: "companions/halls/index.html", accent: "#e8b84a", ink: "#1b2412", base: "#0a1c11" },
-    dungeons: { href: "companions/dungeons/index.html", accent: "#f0c14a", ink: "#2a1608", base: "#140c1c", credit: "Caleb" }
+    dungeons: { href: "companions/dungeons/index.html", accent: "#f0c14a", ink: "#2a1608", base: "#140c1c", credit: "Caleb" },
+    charades: { href: "companions/charades/index.html", accent: "#ffd54a", ink: "#3a0d2e", base: "#3a0d2e" },
+    doodle: { href: "companions/doodle/index.html", accent: "#ffd23f", ink: "#2a1a08", base: "#1d0f33" },
+    wtj: { href: "companions/wtj/index.html", accent: "#f2c14e", ink: "#14204a", base: "#0b1430" },
+    ridgefire: { href: "companions/ridgefire/index.html", accent: "#ff9f43", ink: "#2a1608", base: "#070d22" }
   };
   function meta(id) { return META[id] || null; }
   function has(id) { return !!SCENES[id]; }

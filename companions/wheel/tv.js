@@ -18,7 +18,7 @@
     messagingSenderId: "364430667607"
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, close: 1, lobby: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, close: 1, charades: 1, doodle: 1, wtj: 1, lobby: 1 };
   var E = window.WheelEngine;
 
   function $(id) { return document.getElementById(id); }
@@ -300,7 +300,8 @@
     var list = players();
     setText(els["tv-code-big"], code);
     var url = joinUrl(code);
-    setText(els["tv-link"], "Scan to join");
+    /* "Scan to join" is already the line above; this one stays empty. */
+    setText(els["tv-link"], "");
     drawQr(url);
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
     var chips = "";
@@ -595,6 +596,7 @@
       if (error || !committed) { createRoom(tries + 1); return; }
       creating = false;
       saveRoom(next);
+      if (window.GnLife) { window.GnLife.tvTrack(next); window.GnLife.tvSweep(db, uid, next); }
       var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
       if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "wheel" }).catch(function () {});
       watch(next);
@@ -617,6 +619,7 @@
 
   function goHubMenu() {
     var q = [];
+    if (code) q.push("room=" + code);
     if (EMU) q.push("emu=1");
     if (VIA) q.push("via=" + VIA);
     location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
@@ -682,6 +685,7 @@
       if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
+      if (data.game === "lobby") { goHubMenu(); return; }
       if (data.game !== "wheel") {
         if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
         deadRoom("Room " + code + " is a different game.");

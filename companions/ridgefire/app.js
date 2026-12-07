@@ -1,0 +1,341 @@
+/* Ridgefire: phone view. In the lobby the phone shows the room code and who
+   is in. Once the TV starts, the phone turns into a landscape gamepad: a
+   virtual stick (8 directions: run, aim up/down/diagonals, crouch) on the
+   left, Jump and Fire on the right. Input goes to the TV over WebRTC
+   (link.js) with an RTDB fallback shown by a lag icon (no text). */
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
+import { joinHost, markOnline } from "../hostsync.js";
+import {
+  ref, get, set, update, onValue, serverTimestamp, onDisconnect
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const GAME = "ridgefire";
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const PLAYER_KEY = "gn-player-ridgefire";
+const COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
+
+const $ = (id) => document.getElementById(id);
+const els = {};
+["connect", "error", "gate", "join-form", "join-code", "join-name", "join-submit", "lobby", "lobby-code", "lobby-people",
+  "lobby-start", "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-slot", "pad-lag", "pad-lives", "rotate", "qh-slot"
+].forEach((id) => { els[id] = $(id); });
+
+let uid = "";
+let code = "";
+let room = null;
+let myName = "";
+let link = null;
+let tvState = {};
+let mode = "connecting";
+
+function setError(text) { if (els.error) els.error.textContent = text || ""; }
+function show(el, on) { if (el) el.hidden = !on; }
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
+function param(name) { return new URLSearchParams(location.search).get(name) || ""; }
+function isExpired(createdAt) { return typeof createdAt === "number" && createdAt < Date.now() - TWELVE_HOURS; }
+function isHost() { return !!(room && room.hostId === uid); }
+function gNode() { return (room && room.ridgefire && room.ridgefire.g) || {}; }
+function stageNow() { return gNode().stage || "lobby"; }
+
+function players() {
+  const list = (room && room.players) || {};
+  return Object.keys(list).filter((pid) => list[pid] && list[pid].name)
+    .map((pid) => ({ pid, name: cleanName(list[pid].name), joined: typeof list[pid].joined === "number" ? list[pid].joined : 0, off: list[pid].on === false }))
+    .sort((a, b) => (a.joined - b.joined) || a.pid.localeCompare(b.pid));
+}
+function mySlot() {
+  const seats = players().slice(0, 4).map((p) => p.pid);
+  return seats.indexOf(uid);
+}
+
+/* modular SDK adapter for link.js */
+function modDb() {
+  return {
+    set: (p, v) => set(ref(db, p), v),
+    update: (p, v) => update(ref(db, p), v),
+    remove: (p) => set(ref(db, p), null),
+    on: (p, cb) => onValue(ref(db, p), (s) => cb(s.val())),
+    onChild: () => () => {},
+    onDisconnectRemove: (p) => { onDisconnect(ref(db, p)).remove().catch(() => {}); }
+  };
+}
+
+/* ---------- join ---------- */
+function savedPlayer() { try { return JSON.parse(localStorage.getItem(PLAYER_KEY) || "null"); } catch (e) { return null; } }
+function showGate(prefCode) {
+  show(els.connect, false);
+  show(els.lobby, false);
+  show(els.gate, true);
+  if (prefCode) els["join-code"].value = prefCode;
+  const saved = savedPlayer();
+  if (!els["join-name"].value) els["join-name"].value = (saved && saved.name) || displayName() || "";
+  els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
+}
+
+async function joinRoom(value, name) {
+  uid = (auth.currentUser && auth.currentUser.uid) || uid;
+  const snap = await get(ref(db, "rooms/" + value));
+  if (!snap.exists()) { setError("No room with that code."); return false; }
+  const data = snap.val() || {};
+  if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
+  if (data.game !== GAME) {
+    if (data.game === "lobby") { location.replace("../../index.html"); return true; }
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMULATOR);
+    if (hop) { location.replace(hop); return true; }
+  }
+  code = value;
+  myName = name;
+  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
+  const mine = await get(mineRef);
+  const previous = mine.exists() ? mine.val() : null;
+  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), ...iconField() });
+  try { await joinHost(value, uid, data); } catch (e) {}
+  try { markOnline(value, uid); } catch (e) {}
+  try { localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name })); } catch (e) {}
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("room", value);
+    history.replaceState(null, "", url.href);
+  } catch (e) {}
+  document.title = name + " \u00b7 " + value;
+  setError("");
+  show(els.gate, false);
+  startLink();
+  onValue(ref(db, "rooms/" + code), (s) => {
+    if (!s.exists()) { setError("The room closed."); return; }
+    room = s.val() || {};
+    render();
+  });
+  return true;
+}
+
+function startLink() {
+  if (link) return;
+  link = RidgeLink.phone({
+    db: modDb(), code, uid,
+    forceRtdb: param("force") === "rtdb",
+    onEvent: (ev, m) => { if (ev === "mode") { mode = m; paintLag(); } },
+    onTv: (v) => { tvState = v || {}; paintLives(); },
+    onHaptic: () => {}
+  });
+  window.__rfPhone = { link, mode: () => link.mode() };
+}
+
+/* ---------- render ---------- */
+let qh = null;
+function paintQuick() {
+  const slotEl = els["qh-slot"];
+  const on = isHost() && stageNow() === "lobby" && !room.tvId;
+  if (!slotEl || (!on && slotEl.hidden)) return;
+  if (!on) { slotEl.hidden = true; return; }
+  const go = (mod) => mod.paintTvSlot(slotEl, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId) });
+  if (qh) go(qh); else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
+}
+
+let lastView = "";
+function render() {
+  show(els.connect, false);
+  if (!code || !room) return;
+  if (room.game && room.game !== GAME) {
+    if (room.game === "lobby") { location.replace("../../index.html"); return; }
+    const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName, EMULATOR);
+    if (hop) { location.replace(hop); return; }
+  }
+  const st = stageNow();
+  const playing = st === "play";
+  document.body.classList.toggle("rf-playing", playing);
+  show(els.pad, playing);
+  show(els.lobby, !playing);
+  if (playing) {
+    const slot = mySlot();
+    els["pad-slot"].style.background = slot >= 0 ? COLORS[slot] : "#556";
+    paintLag();
+    paintLives();
+    paintRotate();
+    return;
+  }
+  paintQuick();
+  const list = players();
+  const html = list.map((p, i) => `<li class="${p.off ? "is-off" : ""}"><i style="background:${i < 4 ? COLORS[i] : "#556"}"></i>${esc(p.name)}${p.pid === uid ? " (you)" : ""}</li>`).join("");
+  const key = code + "|" + html + "|" + isHost() + "|" + st;
+  if (key === lastView) return;
+  lastView = key;
+  els["lobby-code"].textContent = code;
+  els["lobby-people"].innerHTML = html;
+  show(els["lobby-start"], isHost() && list.length >= 1);
+  els["lobby-start"].textContent = st === "over" ? "Back to lobby" : "Start";
+}
+
+function paintLag() {
+  els["pad-lag"].classList.toggle("is-on", mode === "rtdb");
+}
+function paintLives() {
+  const lives = typeof tvState.lives === "number" ? tvState.lives : 5;
+  let h = "";
+  for (let i = 0; i < 5; i++) h += `<i class="${i < lives ? "" : "is-lost"}"></i>`;
+  if (els["pad-lives"].__h !== h) { els["pad-lives"].innerHTML = h; els["pad-lives"].__h = h; }
+}
+function padIsTilted() {
+  return document.body.classList.contains("rf-tilt");
+}
+
+function paintRotate() {
+  const portrait = window.innerHeight > window.innerWidth;
+  const playing = document.body.classList.contains("rf-playing");
+  /* Tilt the pad in portrait so a portrait-locked app can still play.
+     In a real landscape web view the normal layout is used. */
+  document.body.classList.toggle("rf-tilt", playing && portrait);
+  if (els.rotate) show(els.rotate, false);
+}
+window.addEventListener("resize", paintRotate);
+window.addEventListener("orientationchange", () => setTimeout(paintRotate, 200));
+
+/* ---------- controls ---------- */
+const stick = { id: null, cx: 0, cy: 0, r: 1 };
+function stickCenter() {
+  const r = els.stick.getBoundingClientRect();
+  stick.cx = r.left + r.width / 2;
+  stick.cy = r.top + r.height / 2;
+  stick.r = r.width / 2;
+}
+function stickMove(ev) {
+  let dx = (ev.clientX - stick.cx) / (stick.r * 0.7);
+  let dy = (ev.clientY - stick.cy) / (stick.r * 0.7);
+  /* getBoundingClientRect is in viewport space. After the pad is tilted
+     90° CCW, a finger along the stick's visual X is a viewport Y change. */
+  if (padIsTilted()) { const vx = dx, vy = dy; dx = -vy; dy = vx; }
+  const len = Math.sqrt(dx * dx + dy * dy);
+  let kx = dx, ky = dy;
+  if (len > 1) { kx = dx / len; ky = dy / len; }
+  els.knob.style.transform = `translate(${(kx * stick.r * 0.45).toFixed(1)}px, ${(ky * stick.r * 0.45).toFixed(1)}px)`;
+  if (!link) return;
+  if (len < 0.28) { link.stick(0, 0); return; }
+  /* snap to 8 directions */
+  const ang = Math.atan2(dy, dx);
+  const oct = Math.round(ang / (Math.PI / 4));
+  const sx = Math.round(Math.cos(oct * Math.PI / 4));
+  const sy = Math.round(Math.sin(oct * Math.PI / 4));
+  link.stick(sx, sy);
+}
+function stickEnd(ev) {
+  if (stick.id !== null && ev.pointerId !== stick.id) return;
+  stick.id = null;
+  els.knob.style.transform = "translate(0px, 0px)";
+  if (link) link.stick(0, 0);
+}
+els.stick.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  stickCenter();
+  stick.id = ev.pointerId;
+  try { els.stick.setPointerCapture(ev.pointerId); } catch (e) {}
+  stickMove(ev);
+});
+els.stick.addEventListener("pointermove", (ev) => { if (stick.id === ev.pointerId) stickMove(ev); });
+els.stick.addEventListener("pointerup", stickEnd);
+els.stick.addEventListener("pointercancel", stickEnd);
+
+function bindButton(el, name) {
+  const down = (ev) => {
+    ev.preventDefault();
+    el.classList.add("is-down");
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (link) link.button(name, true);
+  };
+  const up = (ev) => {
+    if (ev) ev.preventDefault();
+    if (!el.classList.contains("is-down")) return;
+    el.classList.remove("is-down");
+    if (link) link.button(name, false);
+  };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+bindButton(els["btn-jump"], "j");
+bindButton(els["btn-fire"], "f");
+
+/* keyboard on a laptop used as a controller (testing) */
+const keyMap = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const keyState = { x: 0, y: 0 };
+document.addEventListener("keydown", (ev) => {
+  if (els.pad.hidden) return;
+  if (keyMap[ev.key]) { const d = keyMap[ev.key]; if (d[0]) keyState.x = d[0]; if (d[1]) keyState.y = d[1]; if (link) link.stick(keyState.x, keyState.y); ev.preventDefault(); }
+  if ((ev.key === "z" || ev.key === " ") && link && !ev.repeat) link.button("j", true);
+  if (ev.key === "x" && link && !ev.repeat) link.button("f", true);
+});
+document.addEventListener("keyup", (ev) => {
+  if (keyMap[ev.key]) { const d = keyMap[ev.key]; if (d[0]) keyState.x = 0; if (d[1]) keyState.y = 0; if (link) link.stick(keyState.x, keyState.y); }
+  if ((ev.key === "z" || ev.key === " ") && link) link.button("j", false);
+  if (ev.key === "x" && link) link.button("f", false);
+});
+
+els["lobby-start"].addEventListener("click", async () => {
+  try {
+    if (stageNow() === "over") await update(ref(db, "rooms/" + code + "/ridgefire/g"), { stage: "lobby", start: null });
+    else await update(ref(db, "rooms/" + code + "/ridgefire/g"), { stage: "play", start: serverTimestamp() });
+  } catch (e) { setError("Only the host or the TV can start."); }
+});
+
+["join-code", "join-name"].forEach((id) => {
+  els[id].addEventListener("input", () => {
+    if (id === "join-code") { const next = normalizeCode(els[id].value); if (els[id].value !== next) els[id].value = next; }
+    els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
+  });
+});
+els["join-form"].addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!uid) { try { const user = await ensureUser(); if (user) uid = user.uid; } catch (e) {} }
+  const value = normalizeCode(els["join-code"].value);
+  const name = cleanName(els["join-name"].value);
+  if (value.length !== 4 || !name) return;
+  els["join-submit"].disabled = true;
+  try { const ok = await joinRoom(value, name); if (!ok) els["join-submit"].disabled = false; }
+  catch (e) { setError("Couldn't join that room. Try again."); els["join-submit"].disabled = false; }
+});
+
+let qhMod = null;
+async function quickHost() {
+  try {
+    const mod = qhMod || await import("../quickhost.js");
+    qhMod = mod;
+    if (!mod.wantsQuickHost()) return false;
+    show(els.gate, false);
+    show(els.connect, true);
+    const next = await mod.quickHostRoom(GAME);
+    uid = (await mod.settledUid()) || uid;
+    if (await joinRoom(next, mod.hostName())) return true;
+  } catch (e) {
+    setError(e && e.message ? e.message : "Couldn't open a room. Try again.");
+  }
+  showGate("");
+  return false;
+}
+
+function boot() {
+  show(els.connect, true);
+  let started = false;
+  onUser((user) => {
+    if (!user || !user.uid || started) return;
+    started = true;
+    uid = user.uid;
+    const qCode = normalizeCode(param("room") || param("code"));
+    const qName = cleanName(param("name"));
+    if (qName && !els["join-name"].value) els["join-name"].value = qName;
+    showGate(qCode);
+    const saved = savedPlayer();
+    const name = qName || cleanName(saved && saved.code === qCode ? saved.name : "");
+    if (qCode.length === 4 && name) joinRoom(qCode, name);
+    else if (qCode.length !== 4) quickHost();
+  });
+  ensureUser().catch(() => {
+    show(els.connect, false);
+    setError("Couldn't connect. Check your internet.");
+    showGate(normalizeCode(param("room")));
+  });
+}
+boot();

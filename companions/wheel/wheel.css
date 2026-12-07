@@ -434,3 +434,9 @@ body.wl-spin-moment .wl-tools {
   .wl-spin-wheel button.wl-hub { top: calc(22px + var(--d) * 0.5); font-size: 14px; }
   .wl-acts-row .btn { min-height: 42px; }
 }
+
+/* The TV's line, mirrored big on the phone before your next spin (2.81). */
+.wl-banner.is-ann { padding: 14px 14px; border-radius: 16px; font-size: 22px; line-height: 1.2; text-align: center; background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(255, 255, 255, 0.18); animation: wl-ann-pop .4s ease-out; }
+.wl-banner.is-ann.is-good { background: rgba(58, 165, 93, 0.3); border-color: #3aa55d; }
+.wl-banner.is-ann.is-bad { border-color: #e23b3b; }
+@keyframes wl-ann-pop { 0% { transform: scale(.85); opacity: 0; } 70% { transform: scale(1.04); opacity: 1; } 100% { transform: none; } }

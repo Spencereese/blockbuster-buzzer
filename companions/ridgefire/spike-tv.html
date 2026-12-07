@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ridgefire lag spike · TV</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#070d22;color:#e8f1ff;font-family:Arial,sans-serif;overflow:hidden}
+#stage{position:absolute;top:0;left:0;right:0;bottom:0}
+#flash{position:absolute;left:50%;top:46%;width:34vh;height:34vh;margin:-17vh 0 0 -17vh;border-radius:50%;background:#1b2a55;border:1.2vh solid #3a5196}
+#flash.on{background:#ffd23f;border-color:#fff3b0}
+#code{position:absolute;top:4vh;left:4vw;font-size:7vh;font-weight:bold;letter-spacing:.2em;color:#ffd23f}
+#qr{position:absolute;right:4vw;top:6vh;width:26vh;height:26vh;background:#fff;padding:1vh}
+#log{position:absolute;left:4vw;bottom:3vh;font-size:2.6vh;line-height:1.4;white-space:pre;color:#bcd}
+</style></head>
+<body>
+<div id="stage"><div id="flash"></div><div id="code"></div><div id="qr"></div><pre id="log"></pre></div>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="link.js"></script>
+<script src="spike.js"></script>
+</body></html>

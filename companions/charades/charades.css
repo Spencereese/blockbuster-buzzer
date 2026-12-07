@@ -1,0 +1,122 @@
+/* Charades, phone view. The actor's phone is the prompt card with Got it
+   and Skip; everyone else sees the clock and who's acting. State is shown
+   with color and shapes, not status sentences. */
+.ch { padding-bottom: 24px; }
+.ch-avs { display: flex; flex-wrap: wrap; gap: 10px; }
+.ch-avs button { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; }
+.ch-avs button.is-on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent, #ff5fa2); }
+.ch-check { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 700; }
+.ch-check input { width: 22px; height: 22px; }
+
+.ch-hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 2px 0 10px; min-height: 30px; }
+.ch-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.ch-chip b { color: var(--accent, #ff7ab8); font-size: 15px; }
+.ch-chip i, .ch-final i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.ch-chip.is-me { border-color: var(--accent, #ff7ab8); }
+.ch-code { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: 0.14em; }
+
+.ch-big { margin: 10px 0 4px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim, #d8b8cc); }
+.ch-room { margin: 0 0 12px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 64px; letter-spacing: 0.12em; line-height: 1; color: var(--title, #ffd6ea); }
+.ch-people { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ch-people li { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; border-radius: 14px; background: var(--surface, #4a1640); font-weight: 700; }
+.ch-people li > i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.ch-pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-host { width: 16px; height: 12px; flex: none; background: #ffd54a; clip-path: polygon(0 100%, 0 30%, 25% 60%, 50% 0, 75% 60%, 100% 30%, 100% 100%); }
+.ch-teams { display: flex; gap: 6px; flex: none; }
+.ch-team { min-height: 34px; padding: 0 10px; border-radius: 10px; border: 2px solid transparent; font-weight: 800; font-size: 13px; opacity: 0.45; }
+.ch-team-gold { background: #f2b632; color: #3a2600; }
+.ch-team-blue { background: #3f7fe0; color: #fff; }
+.ch-team.is-on { opacity: 1; border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.ch-cfgline { margin: 0 0 12px; text-align: center; font-size: 14px; color: var(--ink-dim, #d8b8cc); }
+.ch-start { width: 100%; min-height: 64px; font-size: 24px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ch-row { display: flex; gap: 10px; margin-top: 10px; }
+.ch-row .btn { flex: 1; }
+.ch-wait { margin: 18px 0; text-align: center; }
+.ch-small { min-height: 44px; margin-top: 14px; }
+
+/* Ready */
+.ch-ready, .ch-watch { margin: 18px 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ch-actor-av { width: 96px; height: 96px; border-radius: 50%; margin: 10px 0; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.35); }
+.ch-av-sm { width: 40px; height: 40px; margin: 0; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14); }
+.ch-actor-name { margin: 4px 0 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 34px; text-transform: uppercase; color: var(--title, #ffd6ea); }
+.ch-sidetag { display: inline-block; padding: 4px 14px; border-radius: 999px; font-weight: 900; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.ch-ready.is-mine .ch-actor-av { animation: ch-bob 1.6s ease-in-out infinite; }
+@keyframes ch-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.ch-gobtn { width: 100%; min-height: 96px; margin-top: 18px; font-size: 36px; letter-spacing: 0.1em; text-transform: uppercase; border-radius: 22px; }
+
+/* Acting */
+.ch-act { display: flex; flex-direction: column; gap: 12px; }
+.ch-clock { position: relative; width: 92px; height: 92px; margin: 0 auto; }
+.ch-clock-lg { width: 200px; height: 200px; }
+.ch-ring { display: block; width: 100%; height: 100%; }
+.ch-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 9; }
+.ch-ring-fg { fill: none; stroke: #4ad6a0; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+.ch-clock.is-low .ch-ring-fg { stroke: #ff5a6e; }
+.ch-clock b { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 40px; color: var(--ink, #fff); }
+.ch-clock-lg b { font-size: 84px; }
+.ch-prompt { display: flex; align-items: center; justify-content: center; min-height: 170px; padding: 18px 16px; border-radius: 22px; background: #fff8ec; color: #2a0f24; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 46px; line-height: 1.05; text-transform: uppercase; box-shadow: 0 10px 0 #d9b98a, 0 18px 30px rgba(0, 0, 0, 0.35); overflow-wrap: anywhere; }
+.ch-act.flash-got .ch-prompt { background: #b8f5cf; }
+.ch-act.flash-skip .ch-prompt { background: #ffd2c2; }
+.ch-actions { display: flex; gap: 12px; }
+.ch-actions button { flex: 1; min-height: 110px; border: 0; border-radius: 22px; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 34px; letter-spacing: 0.06em; text-transform: uppercase; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ch-got { background: #2fbf71; color: #062a16; box-shadow: 0 8px 0 #1b7d47; }
+.ch-skip { background: #ff8a5b; color: #3a1405; box-shadow: 0 8px 0 #b8542c; }
+.ch-actions button:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); }
+.ch-actfoot { display: flex; align-items: center; justify-content: space-between; }
+.ch-gotcount { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 999px; background: rgba(47, 191, 113, 0.2); border: 2px solid #2fbf71; font-weight: 900; font-size: 22px; color: #b8f5cf; }
+.ch-tilt { width: 48px; height: 48px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.2); background: transparent; color: var(--ink-dim, #d8b8cc); padding: 7px; }
+.ch-tilt svg { display: block; width: 100%; height: 100%; }
+.ch-tilt.is-on { border-color: #4ad6a0; color: #4ad6a0; background: rgba(74, 214, 160, 0.12); }
+
+/* Review */
+.ch-revhead { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0 12px; }
+.ch-revpts { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 44px; color: var(--title, #ffd6ea); }
+.ch-log { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ch-log li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface, #4a1640); font-weight: 700; font-size: 18px; }
+.ch-log li[data-flip] { cursor: pointer; }
+.ch-log li.is-miss span:last-child { opacity: 0.6; text-decoration: line-through; }
+.ch-mark { width: 28px; height: 28px; border-radius: 50%; flex: none; position: relative; }
+.ch-mark.is-got { background: #2fbf71; }
+.ch-mark.is-got:after { content: ""; position: absolute; left: 8px; top: 5px; width: 8px; height: 14px; border: solid #062a16; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.ch-mark.is-miss { background: #ff8a5b; }
+.ch-mark.is-miss:before, .ch-mark.is-miss:after { content: ""; position: absolute; left: 12px; top: 6px; width: 3px; height: 16px; background: #3a1405; }
+.ch-mark.is-miss:before { transform: rotate(45deg); }
+.ch-mark.is-miss:after { transform: rotate(-45deg); }
+
+/* Over */
+.ch-final { list-style: none; margin: 10px 0 14px; padding: 0; }
+.ch-final li { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface, #4a1640); font-weight: 700; }
+.ch-final li span { display: inline-flex; align-items: center; gap: 8px; }
+.ch-final i { width: 16px; height: 16px; }
+.ch-final li.is-win { background: var(--accent, #ff5fa2); color: #2a0f24; }
+.ch-final li.is-me { outline: 2px solid #4ad6a0; }
+.ch-win { margin: 10px 0 6px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 38px; text-transform: uppercase; color: var(--title, #ffd6ea); }
+
+/* Settings sheet */
+.ch-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 60; background: rgba(20, 4, 16, 0.7); display: flex; align-items: flex-end; }
+.ch-sheet[hidden] { display: none; }
+.ch-sheet-in { width: 100%; max-height: 88vh; overflow: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--bg, #3a0d2e); border-top: 2px solid var(--accent, #ff5fa2); }
+.ch-sheet h2 { margin: 0 0 10px; font-size: 20px; }
+.ch-opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.ch-opts button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--surface, #4a1640); color: var(--ink, #fff); font-weight: 800; font-size: 15px; }
+.ch-opts button.is-on { border-color: var(--accent, #ff5fa2); background: #6b1d52; color: #ffd6ea; }
+.ch-sheet .ch-label { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent, #ff7ab8); }
+.ch-sheet .ch-label small { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: 0.8; margin-left: 6px; }
+.ch-custom { width: 100%; box-sizing: border-box; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.16); background: #2a0a22; color: var(--ink, #fff); font: inherit; font-size: 16px; padding: 10px; margin: 0 0 8px; resize: vertical; }
+.ch-savecustom { width: 100%; margin: 0 0 12px; }
+
+.ch-pulse { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
+.ch-pulse i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #ff5fa2); animation: ch-pulse 1.2s ease-in-out infinite; }
+.ch-pulse i:nth-child(2) { animation-delay: 0.2s; }
+.ch-pulse i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes ch-pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+
+/* The acting phone held to the forehead is often sideways. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ch-act { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "clock prompt" "actions actions" "foot foot"; gap: 10px; align-items: center; }
+  .ch-clock { grid-area: clock; width: 80px; height: 80px; }
+  .ch-prompt { grid-area: prompt; min-height: 110px; font-size: 40px; }
+  .ch-actions { grid-area: actions; }
+  .ch-actions button { min-height: 80px; }
+  .ch-actfoot { grid-area: foot; }
+}

@@ -1,0 +1,426 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0959401BA2FD1AED38E45306 /* GameNightCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9285EA0EE02302D31BAF00AD /* GameNightCore */; };
+		0B990E3E3F08C12A0205C57D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FC91D3CE439A3872A6B4CCC8 /* PrivacyInfo.xcprivacy */; };
+		1F41A1D52AF434284377333C /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 098631A62B6E6EB0D8AA432E /* SceneDelegate.swift */; };
+		4118BB8E2E9ED14EFB625D09 /* GoogleCastDynamic in Frameworks */ = {isa = PBXBuildFile; productRef = 88F1580127739724CC29AC7E /* GoogleCastDynamic */; };
+		5028B9258C9848F7B898FC78 /* WebViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F693174FA2385E1EC32852 /* WebViews.swift */; };
+		516B27AAEF734AD6CB635B80 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBFBF4F0AA1D433ABDE84B67 /* Haptics.swift */; };
+		82AA5772F003338D02F878B4 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60367C6E5D1FA51B76D4143 /* CastBridge.swift */; };
+		84C79BBB669CF96F8A290C43 /* PutOnTVViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38E307F4719DE2C4B4475D63 /* PutOnTVViewController.swift */; };
+		C4571CA5700000000000AA01 /* CastPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4571CA5700000000000AA02 /* CastPicker.swift */; };
+		8F5D1CA5308F929AECCE2431 /* ExternalDisplaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A198FDC3DFE999C486B3BA2E /* ExternalDisplaySceneDelegate.swift */; };
+		AE424F4009A2C9DB61C31B44 /* TVScreenViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32EFAC0318E914FA8A7C7BD1 /* TVScreenViewController.swift */; };
+		B626C51E96B2C5AD1E939D2A /* PhoneViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCCF909B555C08D0CE127FAC /* PhoneViewController.swift */; };
+		B9E6E9BC3F6AF446F3E38982 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 15DEB0951CE98339F2E2354C /* Assets.xcassets */; };
+		C48800E59DE1F4D88969DEA2 /* Shell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 508AB360437BB61E7C1FAD15 /* Shell.swift */; };
+		C81A1743F43193B40CC8DE86 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A47443BBBD5F5916A634023F /* AppDelegate.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		098631A62B6E6EB0D8AA432E /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		15DEB0951CE98339F2E2354C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		32EFAC0318E914FA8A7C7BD1 /* TVScreenViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVScreenViewController.swift; sourceTree = "<group>"; };
+		36F693174FA2385E1EC32852 /* WebViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViews.swift; sourceTree = "<group>"; };
+		38E307F4719DE2C4B4475D63 /* PutOnTVViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PutOnTVViewController.swift; sourceTree = "<group>"; };
+		C4571CA5700000000000AA02 /* CastPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastPicker.swift; sourceTree = "<group>"; };
+		3F09A0E359EE6343C5B398F4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		508AB360437BB61E7C1FAD15 /* Shell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shell.swift; sourceTree = "<group>"; };
+		741003CC770B3125DDDBE6B1 /* GameNight.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GameNight.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A198FDC3DFE999C486B3BA2E /* ExternalDisplaySceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalDisplaySceneDelegate.swift; sourceTree = "<group>"; };
+		A47443BBBD5F5916A634023F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A60367C6E5D1FA51B76D4143 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
+		BCCF909B555C08D0CE127FAC /* PhoneViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneViewController.swift; sourceTree = "<group>"; };
+		D38BB9AAE84FF1463C9EB5A8 /* GameNightCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GameNightCore; path = GameNightCore; sourceTree = SOURCE_ROOT; };
+		EBFBF4F0AA1D433ABDE84B67 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		FC91D3CE439A3872A6B4CCC8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7A80A797822F5F90E1186349 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0959401BA2FD1AED38E45306 /* GameNightCore in Frameworks */,
+				4118BB8E2E9ED14EFB625D09 /* GoogleCastDynamic in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		48574BC30B49C47BE3D066D2 /* GameNight */ = {
+			isa = PBXGroup;
+			children = (
+				A47443BBBD5F5916A634023F /* AppDelegate.swift */,
+				15DEB0951CE98339F2E2354C /* Assets.xcassets */,
+				A60367C6E5D1FA51B76D4143 /* CastBridge.swift */,
+				A198FDC3DFE999C486B3BA2E /* ExternalDisplaySceneDelegate.swift */,
+				EBFBF4F0AA1D433ABDE84B67 /* Haptics.swift */,
+				3F09A0E359EE6343C5B398F4 /* Info.plist */,
+				BCCF909B555C08D0CE127FAC /* PhoneViewController.swift */,
+				FC91D3CE439A3872A6B4CCC8 /* PrivacyInfo.xcprivacy */,
+				38E307F4719DE2C4B4475D63 /* PutOnTVViewController.swift */,
+				C4571CA5700000000000AA02 /* CastPicker.swift */,
+				098631A62B6E6EB0D8AA432E /* SceneDelegate.swift */,
+				508AB360437BB61E7C1FAD15 /* Shell.swift */,
+				32EFAC0318E914FA8A7C7BD1 /* TVScreenViewController.swift */,
+				36F693174FA2385E1EC32852 /* WebViews.swift */,
+			);
+			path = GameNight;
+			sourceTree = "<group>";
+		};
+		87EA7F5F5824EA3D8DE2565F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				741003CC770B3125DDDBE6B1 /* GameNight.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9A0A186B4C7032E6BEA39FB8 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				D38BB9AAE84FF1463C9EB5A8 /* GameNightCore */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		F77CBCB5E4B0A3AD4BF4C525 = {
+			isa = PBXGroup;
+			children = (
+				48574BC30B49C47BE3D066D2 /* GameNight */,
+				9A0A186B4C7032E6BEA39FB8 /* Packages */,
+				87EA7F5F5824EA3D8DE2565F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		75CD55396B656CDC23C43D79 /* GameNight */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 53A235A7B29198BF51C1DB67 /* Build configuration list for PBXNativeTarget "GameNight" */;
+			buildPhases = (
+				066BC686C27BFC8B997B6E6A /* Sources */,
+				1631729002116DF8B33CD6C1 /* Resources */,
+				7A80A797822F5F90E1186349 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GameNight;
+			packageProductDependencies = (
+				9285EA0EE02302D31BAF00AD /* GameNightCore */,
+				88F1580127739724CC29AC7E /* GoogleCastDynamic */,
+			);
+			productName = GameNight;
+			productReference = 741003CC770B3125DDDBE6B1 /* GameNight.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		89435D42E4FE488A5AB2DEBC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					75CD55396B656CDC23C43D79 = {
+						DevelopmentTeam = K4ZTXPQ8J9;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 8200D1DEE9E0C821B4393B8F /* Build configuration list for PBXProject "GameNight" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = F77CBCB5E4B0A3AD4BF4C525;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D70297345E0B3431FEAFA76A /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */,
+				D0A866B9C6A7762B7BF30723 /* XCLocalSwiftPackageReference "GameNightCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 87EA7F5F5824EA3D8DE2565F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				75CD55396B656CDC23C43D79 /* GameNight */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1631729002116DF8B33CD6C1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9E6E9BC3F6AF446F3E38982 /* Assets.xcassets in Resources */,
+				0B990E3E3F08C12A0205C57D /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		066BC686C27BFC8B997B6E6A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C81A1743F43193B40CC8DE86 /* AppDelegate.swift in Sources */,
+				82AA5772F003338D02F878B4 /* CastBridge.swift in Sources */,
+				8F5D1CA5308F929AECCE2431 /* ExternalDisplaySceneDelegate.swift in Sources */,
+				516B27AAEF734AD6CB635B80 /* Haptics.swift in Sources */,
+				B626C51E96B2C5AD1E939D2A /* PhoneViewController.swift in Sources */,
+				84C79BBB669CF96F8A290C43 /* PutOnTVViewController.swift in Sources */,
+				C4571CA5700000000000AA01 /* CastPicker.swift in Sources */,
+				1F41A1D52AF434284377333C /* SceneDelegate.swift in Sources */,
+				C48800E59DE1F4D88969DEA2 /* Shell.swift in Sources */,
+				AE424F4009A2C9DB61C31B44 /* TVScreenViewController.swift in Sources */,
+				5028B9258C9848F7B898FC78 /* WebViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		01EAC80B413C8B2DE857165E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 144;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		0C1A51ED771BA08944101CB3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 144;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		6BA4C1C1E6255A809E39580E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = K4ZTXPQ8J9;
+				GENERATE_INFOPLIST_FILE = NO;
+				GN_CAST_APP_ID = 1FD547EE;
+				GN_SITE_BASE = "https://spencereese.github.io/blockbuster-buzzer/";
+				INFOPLIST_FILE = GameNight/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.spencereese.gamenight;
+				PRODUCT_NAME = GameNight;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FB18C039452B8902872FFB20 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = K4ZTXPQ8J9;
+				GENERATE_INFOPLIST_FILE = NO;
+				GN_CAST_APP_ID = 1FD547EE;
+				GN_SITE_BASE = "https://spencereese.github.io/blockbuster-buzzer/";
+				INFOPLIST_FILE = GameNight/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.spencereese.gamenight;
+				PRODUCT_NAME = GameNight;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		53A235A7B29198BF51C1DB67 /* Build configuration list for PBXNativeTarget "GameNight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6BA4C1C1E6255A809E39580E /* Debug */,
+				FB18C039452B8902872FFB20 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8200D1DEE9E0C821B4393B8F /* Build configuration list for PBXProject "GameNight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0C1A51ED771BA08944101CB3 /* Debug */,
+				01EAC80B413C8B2DE857165E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D0A866B9C6A7762B7BF30723 /* XCLocalSwiftPackageReference "GameNightCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GameNightCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D70297345E0B3431FEAFA76A /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googlecast/google-cast-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.8.6;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		88F1580127739724CC29AC7E /* GoogleCastDynamic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D70297345E0B3431FEAFA76A /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */;
+			productName = GoogleCastDynamic;
+		};
+		9285EA0EE02302D31BAF00AD /* GameNightCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GameNightCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 89435D42E4FE488A5AB2DEBC /* Project object */;
+}

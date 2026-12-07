@@ -5,9 +5,9 @@
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost } from "../hostsync.js";
+import { joinHost, takeHost, handOff } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp, runTransaction
+  ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const E = window.WheelEngine;
@@ -177,12 +177,30 @@ function showGate(prefCode) {
   els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
 }
 
+/* Two phones never get the same color: a taken one moves to the next free one. */
+function freeAv(players, want) {
+  const n = AVATARS.length;
+  if (!n) return want;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => { const r = players[pid]; if (pid !== uid && r && typeof r.av === "number") used[r.av] = true; });
+  for (let i = 0; i < n; i += 1) {
+    const c = (want + i) % n;
+    if (!used[c]) return c;
+  }
+  return want;
+}
 async function joinRoom(value, name, wantHost) {
   syncUid();
   const snap = await get(ref(db, "rooms/" + value));
   if (!snap.exists()) { setError("No room with that code."); return false; }
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
+  /* A finished or closed game can't be rejoined by someone who left it. */
+  const seated = !!(data.players && data.players[uid]);
+  if (data.game === "wheel" && ((data.life && typeof data.life.closed === "number") || (data.wheel && data.wheel.stage === "over" && !seated))) {
+    setError("That game has ended. Ask for a new code.");
+    return false;
+  }
   code = value;
   myName = name;
   if (ROOT_TV.indexOf(data.game) !== -1 || data.game === "halls") { goTo(data.game); return true; }
@@ -200,7 +218,7 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref,
+    av: freeAv(data.players, avPref),
     ...iconField()
   });
   /* First phone in hosts; a join never replaces a host who is still here
@@ -220,13 +238,52 @@ async function joinRoom(value, name, wantHost) {
   return true;
 }
 
+let leaving = false;
+let seenAsPlayer = false;
+let hostPopOkAt = 0;
+/* Leaving removes my seat. The last one out deletes the room; after the game
+   the host leaving ends it for everyone; mid-game the next player is crowned. */
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
+  const now = serverNow();
+  const players = room0.players || {};
+  const alive = Object.keys(players).filter((pid) => pid !== uid && !(window.GnHost && window.GnHost.isGone(players[pid], now)));
+  const stage = (room0.wheel && room0.wheel.stage) || "lobby";
+  const tv = !!room0.tvId;
+  const closed = !!(room0.life && room0.life.closed);
+  try {
+    if (!tv && !alive.length) {
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "beats/" + was)).catch(() => {});
+      await remove(ref(db, "rooms/" + was));
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (wasHost) {
+      if (stage === "over" && !tv && !closed) await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
+      await handOff(was, uid, room0, now);
+    }
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
+}
+
 /* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
 function lifeSync() {
   if (!window.GnLife || !room || !code) return;
   const st = wn().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: "wheel", stage: st, inGame: st === "play", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "wheel",
+    isHost: isHost(), hostQuit: true, onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "wheel",
     write: (patch) => update(ref(db, path()), patch)
   });
 }
@@ -234,8 +291,22 @@ function lifeSync() {
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
-    if (!snap.exists()) { setError("The room closed."); return; }
+    if (!snap.exists()) {
+      if (leaving) return;
+      if (unwatch) unwatch();
+      unwatch = null;
+      localStorage.removeItem(PLAYER_KEY);
+      code = "";
+      room = null;
+      showCodeInUrl("");
+      showGate("");
+      setError("That room is gone.");
+      return;
+    }
     room = snap.val() || {};
+    /* The host seat moved to me (the host left): crown pop. */
+    if (room.hostId === uid && seenAsPlayer && Date.now() > hostPopOkAt && wn().stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
+    seenAsPlayer = room.hostId !== uid;
     if (room.game !== "wheel") {
       if (ROOT_TV.indexOf(room.game) !== -1 || room.game === "halls") goTo(room.game);
       return;
@@ -498,6 +569,7 @@ async function hostTool(kind) {
 }
 
 async function takeOver() {
+  hostPopOkAt = Date.now() + 8000;
   try { const got = await takeHost(code, uid, room); if (!got.ok) setError("Someone else is hosting now."); } catch (e) { setError("Couldn't take over. Try again in a moment."); }
 }
 
@@ -548,7 +620,7 @@ function bannerHtml() {
   if (S.ph === "spun" && serverNow() < S.at) info = { text: (myTurn() ? "You spin" : nameOf(E.current(S)) + " spins") + "\u2026", tone: "" };
   if (S.ph === "turn" && S.e && (S.e.k === "start" || S.e.k === "round" || S.e.k === "newpz")) info = { text: (S.e.k === "round" ? "Round " + S.r + ". " : S.e.k === "newpz" ? "New puzzle! " : "") + "Let's spin!", tone: "" };
   if (S.ph === "letter" && myTurn()) return "";
-  return `<p class="wl-banner${info.tone ? " is-" + info.tone : ""}" role="status">${esc(info.text)}</p>`;
+  return `<p class="wl-banner${info.tone ? " is-" + info.tone : ""}${announcing() ? " is-ann" : ""}" role="status">${esc(info.text)}</p>`;
 }
 
 /* A player's icon (validated: other players write it) for lobby lists. */
@@ -620,6 +692,7 @@ function turnHtml() {
         <button type="button" class="btn wl-act" id="act-solve">Solve</button>
       </div>${waiting}`;
   }
+  if (announcing()) return "";
   return spinStageHtml(typeof restRot === "number" ? restRot : (S.rot || 0), false, false) + tip;
 }
 
@@ -659,9 +732,33 @@ function takeoverHtml() {
   return `<p class="fine t-left"><button type="button" class="btn btn-ghost" id="take-over">Host from this phone</button></p>`;
 }
 
+/* After a result comes back to you (a hit, Lose a Turn, Spoiler, a miss in a
+   one-phone game), the phone shows the board with the TV's line first, then
+   the wheel. Spinning is held until then. */
+let annSeen = "";
+let annUntil = 0;
+function announcing() { return !!(S && S.ph === "turn" && Date.now() < annUntil); }
+function noteAnnounce() {
+  if (!S || wn().stage !== "play" || !S.e) return;
+  const key = String(S.r) + ":" + String(S.e.id) + ":" + String(S.e.k);
+  if (key === annSeen) return;
+  /* The first state this phone sees (a reload) is old news. */
+  const first = !annSeen;
+  annSeen = key;
+  if (first || S.ph !== "turn" || !myTurn()) return;
+  if (["start", "round", "newpz", "spin", "time"].indexOf(S.e.k) !== -1) return;
+  if (!E.describe(S.e, nameOf).text) return;
+  const from = Math.max(Date.now(), landHold || 0);
+  annUntil = from + 2600;
+  setTimeout(render, annUntil - Date.now() + 40);
+}
+function isSpinMoment() {
+  return !!(S && !mode && myTurn() && ((S.ph === "turn" && !announcing()) || S.ph === "spun" || (landHold && Date.now() < landHold)));
+}
+
 function renderPlay() {
   const mine = (S.rb || {})[uid] || 0;
-  const spinMoment = !!(S && !mode && myTurn() && (S.ph === "turn" || S.ph === "spun" || (landHold && Date.now() < landHold)));
+  const spinMoment = isSpinMoment();
   if (spinMoment) {
     return `<div class="wl-turn">${turnHtml()}</div>`;
   }
@@ -763,6 +860,7 @@ function render() {
     if (buzz && buzz !== lastTurnBuzz && navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }
     lastTurnBuzz = buzz;
   }
+  noteAnnounce();
   let html = "";
   if (stage === "lobby") html = renderLobby();
   else if (stage === "over") html = renderOver();
@@ -794,7 +892,7 @@ function render() {
     });
   }
   sizePhoneBoard();
-  const spinMoment = !!(S && !mode && myTurn() && (S.ph === "turn" || S.ph === "spun" || (landHold && Date.now() < landHold)));
+  const spinMoment = isSpinMoment();
   document.body.classList.toggle("wl-spin-moment", spinMoment);
   document.documentElement.classList.toggle("wl-spin-moment", spinMoment);
   show(els.remote, !!remote && !spinMoment);
@@ -916,7 +1014,7 @@ function bindFlick() {
   };
   const fromHub = (ev) => !!(ev.target && ev.target.closest && ev.target.closest("#act-spin, button.wl-hub"));
   const start = (ev) => {
-    if (!myTurn() || S.ph !== "turn") return;
+    if (!myTurn() || S.ph !== "turn" || announcing() || sending) return;
     if (fromHub(ev)) return;
     down = true; samples = [];
     lastA = angleAt(ev);
@@ -959,6 +1057,13 @@ function bindFlick() {
     /* Held or slow release: the wheel stays where you left it. No turn used. */
     if (!isFinite(vel) || Math.abs(vel) < REST_VEL) {
       restRot = cur;
+      if (ev) ev.preventDefault();
+      return;
+    }
+    /* The turn moved on while the finger was down: put the wheel back. */
+    if (!myTurn() || S.ph !== "turn" || announcing()) {
+      restRot = null;
+      setDiscAngle(disc, S.rot || 0);
       if (ev) ev.preventDefault();
       return;
     }

@@ -6,11 +6,12 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v111";
+var CACHE = "blockbuster-hub-v119";
 var ASSETS = [
   "./index.html",
   "./hub.css",
   "./hub.js",
+  "./cast-mode.js",
   "./tile-art.js",
   "./gn-glyphs.js",
   "./gn-teaser.js",
@@ -95,6 +96,14 @@ var ASSETS = [
   "./picker-art/wheel-back.jpg",
   "./picker-art/close-card.jpg",
   "./picker-art/close-back.jpg",
+  "./picker-art/charades-card.jpg",
+  "./picker-art/charades-back.jpg",
+  "./picker-art/doodle-card.jpg",
+  "./picker-art/doodle-back.jpg",
+  "./picker-art/wtj-card.jpg",
+  "./picker-art/wtj-back.jpg",
+  "./picker-art/ridgefire-card.jpg",
+  "./picker-art/ridgefire-back.jpg",
   "./picker-art/dungeons-card.jpg",
   "./picker-art/dungeons-back.jpg",
   "./gn-bridge.js",
@@ -160,6 +169,39 @@ var ASSETS = [
   "./companions/close/tv.html",
   "./companions/close/tv.js",
   "./companions/close/tv.css",
+  "./companions/charades/index.html",
+  "./companions/charades/app.js",
+  "./companions/charades/charades.css",
+  "./companions/charades/engine.js",
+  "./companions/charades/packs.js",
+  "./companions/charades/tv.html",
+  "./companions/charades/tv.js",
+  "./companions/charades/tv.css",
+  "./companions/doodle/index.html",
+  "./companions/doodle/app.js",
+  "./companions/doodle/doodle.css",
+  "./companions/doodle/engine.js",
+  "./companions/doodle/tv.html",
+  "./companions/doodle/tv.js",
+  "./companions/doodle/tv.css",
+  "./companions/wtj/index.html",
+  "./companions/wtj/app.js",
+  "./companions/wtj/wtj.css",
+  "./companions/wtj/engine.js",
+  "./companions/wtj/prompts.js",
+  "./companions/wtj/art.js",
+  "./companions/wtj/tv.html",
+  "./companions/wtj/tv.js",
+  "./companions/wtj/tv.css",
+  "./companions/ridgefire/index.html",
+  "./companions/ridgefire/app.js",
+  "./companions/ridgefire/ridgefire.css",
+  "./companions/ridgefire/link.js",
+  "./companions/ridgefire/engine.js",
+  "./companions/ridgefire/art.js",
+  "./companions/ridgefire/tv.html",
+  "./companions/ridgefire/tv.js",
+  "./companions/ridgefire/tv.css",
   "./companions/blockbuster/index.html",
   "./companions/blockbuster/app.js",
   "./companions/blockbuster/blockbuster.css",
@@ -309,7 +351,7 @@ self.addEventListener("fetch", function (event) {
 function networkFirst(request) {
   return caches.open(CACHE).then(function (cache) {
     return fetch(request).then(function (response) {
-      if (response && response.ok) cache.put(request, response.clone());
+      if (response && response.status === 200 && !request.headers.get("range")) cache.put(request, response.clone());
       return response;
     }).catch(function () {
       return cache.match(request, { ignoreSearch: true }).then(function (hit) {
@@ -323,7 +365,7 @@ function cacheFirst(request) {
   return caches.open(CACHE).then(function (cache) {
     return cache.match(request, { ignoreSearch: true }).then(function (hit) {
       var network = fetch(request).then(function (response) {
-        if (response && response.ok) cache.put(request, response.clone());
+        if (response && response.status === 200 && !request.headers.get("range")) cache.put(request, response.clone());
         return response;
       }).catch(function () {
         return hit;

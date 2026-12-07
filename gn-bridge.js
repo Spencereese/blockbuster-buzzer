@@ -25,7 +25,12 @@
      phone   -> shell:   "hosting"  { code, game }
      shell   -> phone:   "tv-room"  { code }   (AirPlay screen's own code; the
                                                 phone pairs it like a typed code)
-     shell   -> TV page: "hello"    {}         (asks the TV to resend tv-room) */
+     shell   -> TV page: "hello"    {}         (asks the TV to resend tv-room)
+   Cast mode (iPhone app home, cast-mode.js):
+     phone   -> shell:   "cast-open" {}        (home Cast button: show the Cast / AirPlay sheet)
+     phone   -> shell:   "cast-state-please" {} (page loaded: resend cast-state)
+     shell   -> phone:   "cast-state" { on: "1"|"0", via, code }
+                                               (a TV is on; code = the TV picker's lobby room) */
 (function () {
   "use strict";
   if (window.GNBridge) return;

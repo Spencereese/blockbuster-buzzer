@@ -24,10 +24,12 @@
     stepHtml += (i ? '<span class="gmenu-arrow">' + T.icon("back") + "</span>" : "") +
       '<span class="gmenu-step"><span class="pic">' + steps[i].pic + "</span><b>" + esc(steps[i].label) + "</b></span>";
   }
-  function item(key, cls, ico, label) {
+  function item(key, cls, ico, label, tail) {
     return '<li><button type="button" class="gmenu-item ' + cls + '" data-key="' + key + '"><span class="ico">' + T.icon(ico) + '</span><span class="lab">' + label + "</span>" +
-      '<span class="gmenu-pt">' + T.icon("play") + "</span></button></li>";
+      (tail || '<span class="gmenu-pt">' + T.icon("play") + "</span>") + "</button></li>";
   }
+  /* Sound shows its state as a switch: lit and right = on. */
+  function sw(on) { return '<span class="gm-switch' + (on ? " is-on" : "") + '" aria-hidden="true"><i></i></span>'; }
   var quiet = !!(window.HubSound && window.HubSound.quiet());
   root.innerHTML =
     '<div class="gmenu-stage">' + T.html(id, "stage") + "</div>" +
@@ -39,7 +41,7 @@
     item("play", "is-play", "play", "Play") +
     item("how", "", "help", "How to play") +
     '<li class="gmenu-how" id="gmenu-how"><div class="gmenu-steps">' + stepHtml + "</div></li>" +
-    item("snd", quiet ? "is-off" : "", quiet ? "mute" : "sound", "Sound") +
+    item("snd", quiet ? "is-off" : "", quiet ? "mute" : "sound", "Sound", sw(!quiet)) +
     item("back", "", "back", "Back") +
     "</ul>";
   /* The how-to panel is not a menu item; it opens under its row. */
@@ -79,11 +81,21 @@
     var off = window.HubSound.quiet();
     btn.className = "gmenu-item" + (off ? " is-off" : "") + " is-focus";
     btn.querySelector(".ico").innerHTML = T.icon(off ? "mute" : "sound");
+    var swEl = btn.querySelector(".gm-switch");
+    if (swEl) swEl.className = "gm-switch" + (off ? "" : " is-on");
+    btn.setAttribute("aria-pressed", off ? "false" : "true");
     if (!off) tick();
   }
   function activate() {
     var key = keys[at];
-    if (key === "play") { markPlayed(); go(meta.href); }
+    if (key === "play") {
+      markPlayed();
+      /* Cast mode: the TV starts this game in its lobby room; this phone
+         follows room.game to the controller (cast-mode.js). */
+      var C = window.GnCastMode;
+      if (C && C.active() && C.pick(id)) { btns[at].className += " is-hit"; return; }
+      go(meta.href);
+    }
     else if (key === "how") how.className = how.className.indexOf("is-open") === -1 ? "gmenu-how is-open" : "gmenu-how";
     else if (key === "snd") setSound(btns[at]);
     else if (key === "back") go("index.html");

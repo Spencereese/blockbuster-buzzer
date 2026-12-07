@@ -182,6 +182,16 @@ function setText(el, text) {
 function setError(message) {
   setText(errorEl, message || "");
 }
+/* A missing field shakes and glows red in place; nothing else moves. */
+function badField(input) {
+  if (!input) return;
+  input.classList.remove("is-bad");
+  void input.offsetWidth;
+  input.classList.add("is-bad");
+  try { input.focus(); } catch (e) {}
+  const clear = () => { input.classList.remove("is-bad"); input.removeEventListener("input", clear); };
+  input.addEventListener("input", clear);
+}
 
 function randomCode() {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -569,7 +579,7 @@ function enterHost(code) {
 
 /* Blockbuster basics: the same room can switch to the app-run game or
    go up on a TV (the TV version is the app-run game). */
-const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "dungeons"];
+const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "dungeons"];
 function gameUrl(game, code, name) {
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
@@ -688,11 +698,11 @@ async function onJoin(event) {
   const name = cleanName(joinNameInput.value);
   joinCodeInput.value = code;
   if (code.length !== 4) {
-    setError("Enter the 4-letter room code.");
+    badField(joinCodeInput);
     return;
   }
   if (!name) {
-    setError("Add a name.");
+    badField(joinNameInput);
     return;
   }
   setGateBusy(true);
@@ -1504,7 +1514,7 @@ async function redirectToGame(code, name) {
   if (!data) return false;
   const game = data.game;
   const here = document.body && document.body.getAttribute("data-companion");
-  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words" || game === "wheel" || game === "close" || game === "dungeons" || game === "lobby") && here !== game) {
+  if ((game === "trivia" || game === "halls" || game === "blockbuster" || game === "take5tv" || game === "words" || game === "wheel" || game === "close" || game === "charades" || game === "doodle" || game === "wtj" || game === "ridgefire" || game === "dungeons" || game === "lobby") && here !== game) {
     const url = new URL("../" + game + "/index.html", location.href);
     url.searchParams.set("room", code);
     if (name) url.searchParams.set("name", name);

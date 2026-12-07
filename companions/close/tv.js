@@ -19,7 +19,7 @@
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var GAME = "close";
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, lobby: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, charades: 1, doodle: 1, wtj: 1, lobby: 1 };
   var E = window.CloseEngine;
   var PK = window.CloseEnoughPacks;
   var ROUND_OPTS = [5, 8, 10, 12];
@@ -741,6 +741,7 @@
   }
   function goHubMenu() {
     var q = [];
+    if (code) q.push("room=" + code);
     if (EMU) q.push("emu=1");
     if (VIA) q.push("via=" + VIA);
     location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
@@ -789,6 +790,7 @@
       if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
+      if (data.game === "lobby") { goHubMenu(); return; }
       if (data.game !== GAME) {
         if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
         deadRoom("Room " + code + " is a different game.");
