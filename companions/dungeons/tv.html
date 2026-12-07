@@ -19,12 +19,13 @@
     <p class="tv-brand">Game Night <span>Epstein Dungeons</span></p>
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
-      <button type="button" class="tv-btn tv-icon tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Mute">
+      <button type="button" class="tv-btn tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Sound on">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" d="M4 9h3.2L12 5.2v13.6L7.2 15H4z"/>
           <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9.2a3.2 3.2 0 0 1 0 5.6M17.8 7a6 6 0 0 1 0 10" class="waves"/>
           <path fill="currentColor" d="M3.2 8.2 8.2 3.2 20.8 15.8 15.8 20.8z" class="slash"/>
         </svg>
+        <span class="mute-word" id="tv-mute-word">On</span>
       </button>
       <button type="button" class="tv-btn tv-focus" id="tv-full">Full screen</button>
       <button type="button" class="tv-btn tv-focus" id="tv-change">Back</button>
@@ -39,7 +40,8 @@
         <p class="dg-credit">Created by Caleb</p>
         <p class="tv-code" id="tv-code"></p>
         <ul class="tv-chips" id="tv-chips"></ul>
-        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+        <p class="tv-wait" id="tv-wait">Needs a phone</p>
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" hidden disabled>Start</button>
       </div>
       <div class="lobby-qr">
         <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
@@ -52,6 +54,8 @@
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-host.js"></script>
+<script src="../../gn-life.js"></script>
 <script src="../../gn-bridge.js"></script>
 <script src="../../gn-wake.js"></script>
 <script src="../../gn-sound.js"></script>
