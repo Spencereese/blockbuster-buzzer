@@ -28,7 +28,7 @@
     return '<li><button type="button" class="gmenu-item ' + cls + '" data-key="' + key + '"><span class="ico">' + T.icon(ico) + '</span><span class="lab">' + label + "</span>" +
       (tail || '<span class="gmenu-pt">' + T.icon("play") + "</span>") + "</button></li>";
   }
-  /* Sound shows its state as a switch: lit and right = on. */
+  /* Sound shows its state as a switch (lit and right = on) and in its label. */
   function sw(on) { return '<span class="gm-switch' + (on ? " is-on" : "") + '" aria-hidden="true"><i></i></span>'; }
   var quiet = !!(window.HubSound && window.HubSound.quiet());
   root.innerHTML =
@@ -41,7 +41,7 @@
     item("play", "is-play", "play", "Play") +
     item("how", "", "help", "How to play") +
     '<li class="gmenu-how" id="gmenu-how"><div class="gmenu-steps">' + stepHtml + "</div></li>" +
-    item("snd", quiet ? "is-off" : "", quiet ? "mute" : "sound", "Sound", sw(!quiet)) +
+    item("snd", quiet ? "is-off" : "", quiet ? "mute" : "sound", quiet ? "Sound off" : "Sound on", sw(!quiet)) +
     item("back", "", "back", "Back") +
     "</ul>";
   /* The how-to panel is not a menu item; it opens under its row. */
@@ -83,6 +83,8 @@
     btn.querySelector(".ico").innerHTML = T.icon(off ? "mute" : "sound");
     var swEl = btn.querySelector(".gm-switch");
     if (swEl) swEl.className = "gm-switch" + (off ? "" : " is-on");
+    var lab = btn.querySelector(".lab");
+    if (lab) lab.textContent = off ? "Sound off" : "Sound on";
     btn.setAttribute("aria-pressed", off ? "false" : "true");
     if (!off) tick();
   }

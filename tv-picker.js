@@ -36,6 +36,10 @@
   /* ---------- games, from the registry ---------- */
   var games = [];
   var byId = {};
+  /* Art kept outside picker-art/, by game id. */
+  var ART = {
+    dungeons: { card: "companions/dungeons/picker/card.jpg", back: "companions/dungeons/picker/back.jpg" }
+  };
   (function () {
     var order = HUB.GAMES && HUB.GAMES.length ? HUB.GAMES : [];
     var i, j, c, g;
@@ -50,8 +54,8 @@
         min: c.players ? c.players[0] : FALLBACK.players[0],
         max: c.players ? c.players[1] : FALLBACK.players[1],
         mins: c.mins || FALLBACK.mins,
-        card: "picker-art/" + c.id + "-card.jpg",
-        back: "picker-art/" + c.id + "-back.jpg"
+        card: ART[c.id] ? ART[c.id].card : "picker-art/" + c.id + "-card.jpg",
+        back: ART[c.id] ? ART[c.id].back : "picker-art/" + c.id + "-back.jpg"
       };
       games.push(g);
       byId[g.id] = g;
