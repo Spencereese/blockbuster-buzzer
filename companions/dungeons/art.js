@@ -808,7 +808,8 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
-    ctx.translate(480, 168);
+    ctx.translate(480, 250);
+    ctx.scale(1.75, 1.75);
     ctx.fillStyle = "#f0c14a";
     ctx.beginPath();
     ctx.moveTo(-34, -28);
@@ -840,6 +841,23 @@
     ctx.strokeRect(-30, 26, 60, 8);
     star(ctx, 0, 8, 8, "#fff");
     ctx.restore();
+    ctx.font = "800 72px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = "#2a1408";
+    ctx.fillStyle = "#ffe7a8";
+    ctx.strokeText("You win", W / 2, 448);
+    ctx.fillText("You win", W / 2, 448);
+  }
+
+  function drawClear(ctx) {
+    ctx.font = "800 54px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#2a1408";
+    ctx.fillStyle = "#ffe7a8";
+    ctx.strokeText("Clear", W / 2, 108);
+    ctx.fillText("Clear", W / 2, 108);
   }
 
   function drawReady(ctx, state) {
@@ -934,6 +952,7 @@
       overlayName(ctx, state);
     }
     if (state.phase === "ready") drawReady(ctx, state);
+    if (state.phase === "clear") drawClear(ctx);
     if (state.phase === "victory") drawVictory(ctx, state);
     if (state.phase === "defeat") drawDefeat(ctx);
     drawHud(ctx, state);

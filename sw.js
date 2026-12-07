@@ -229,7 +229,9 @@ var ASSETS = [
   "./companions/dungeons/engine.js",
   "./companions/dungeons/art.js",
   "./companions/dungeons/sound.js",
-  "./companions/dungeons/proposed-rules.md"
+  "./companions/dungeons/proposed-rules.md",
+  "./companions/dungeons/picker/card.jpg",
+  "./companions/dungeons/picker/back.jpg"
 ];
 
 self.addEventListener("install", function (event) {

@@ -319,12 +319,12 @@
       dy = f.y - p.y;
       dist = Math.sqrt(dx * dx + dy * dy);
       if (dist > reach + f.r) continue;
-      if (!omni) {
+      if (!omni && dist > f.r + 28) {
         ang = Math.atan2(dy, dx);
         diff = ang - p.face;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        if (diff > 1.2 || diff < -1.2) continue;
+        if (diff > 1.65 || diff < -1.65) continue;
       }
       hurtFoe(state, f, f.kind === "boss" ? dmg : dmg + 2, ev);
     }
@@ -482,7 +482,10 @@
       f.x += dx / d * sp * dt;
       f.y += dy / d * sp * dt;
     }
-    if (d < f.r + 20) {
+    dx = p.x - f.x;
+    dy = p.y - f.y;
+    d = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (d < f.r + 22) {
       var touch = f.kind === "bat" ? 7 : f.kind === "bone" ? 11 : 8;
       hurtPlayer(state, p, touch, ev);
     }
@@ -659,7 +662,7 @@
 
     up = 0;
     for (i = 0; i < state.players.length; i++) if (!state.players[i].down) up++;
-    if (state.players.length && !up) {
+    if (!up) {
       state.downT += dt;
       if (state.downT > 2.3) {
         state.phase = "defeat";
