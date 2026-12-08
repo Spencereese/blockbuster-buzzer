@@ -561,6 +561,75 @@
     location.href = homeUrl();
   }
 
+  /* ---------- TV presence ----------
+     A TV page (body.tv, or the TV picker) writes rooms/{code}/tvSeen every
+     10 s while it shows that room (the room code is in the page URL). When
+     the TV leaves the page the writes stop. Phones treat a lobby whose
+     tvSeen is older than 45 s as "no TV": they can't join it and the home
+     Resume chip hides it. Rooms without tvSeen (older rooms, the Roku
+     channel) are left alone. Nothing is written to life, so a TV that comes
+     back (reload, sleep) picks its room up again and the phones follow. */
+  var TV_BEAT_MS = 10000;
+  var TV_STALE_MS = 45000;
+  var tvBeatOn = false;
+  function isTvPage() {
+    try {
+      if (document.body && /(^|\s)tv(\s|$)/.test(document.body.className || "")) return true;
+      return /\/tv-picker\.html$/i.test(location.pathname || "");
+    } catch (e) { return false; }
+  }
+  function urlRoom() {
+    var m = /[?&](?:room|code)=([^&#]*)/.exec(location.search || "");
+    var c = m ? decodeURIComponent(m[1].replace(/\+/g, " ")).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) : "";
+    return c.length === 4 ? c : "";
+  }
+  function compat() {
+    try {
+      if (!window.firebase || !firebase.apps || !firebase.apps.length) return null;
+      return { db: firebase.database(), auth: firebase.auth(), ts: firebase.database.ServerValue.TIMESTAMP };
+    } catch (e) { return null; }
+  }
+  function tvBeat() {
+    var c = urlRoom();
+    var fb = compat();
+    if (!c || !fb) return;
+    var user = fb.auth.currentUser;
+    if (!user) return;
+    var uid = user.uid;
+    fb.db.ref("rooms/" + c).once("value", function (snap) {
+      var d = snap.val();
+      if (!d || d.tvId !== uid || (d.life && d.life.closed)) return;
+      fb.db.ref("rooms/" + c + "/tvSeen").set(fb.ts).catch(function () {});
+    }, function () {});
+  }
+  function startTvBeat() {
+    if (tvBeatOn || !isTvPage()) return;
+    tvBeatOn = true;
+    tvBeat();
+    setInterval(tvBeat, TV_BEAT_MS);
+    /* The TV pages put ?room= in the URL after they open a room (often a
+       second or two after load). Beat as soon as that happens. */
+    var h = window.history;
+    if (h && h.replaceState) {
+      var origReplace = h.replaceState, origPush = h.pushState;
+      h.replaceState = function () { var r = origReplace.apply(this, arguments); setTimeout(tvBeat, 0); return r; };
+      if (origPush) h.pushState = function () { var r = origPush.apply(this, arguments); setTimeout(tvBeat, 0); return r; };
+    }
+    /* Back on this page from the back/forward cache: beat right away. */
+    window.addEventListener("pageshow", function () { tvBeat(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) tvBeat(); });
+  }
+  /* Phone side. nowFn returns server ms. Only lobby rooms: a game in
+     progress on the phones carries on even if the TV screen goes away. */
+  function tvAway(d, nowFn) {
+    if (!d || !d.tvId || d.game !== "lobby") return false;
+    if (typeof d.tvSeen !== "number") return false;
+    var t = nowFn ? nowFn() : Date.now();
+    return d.tvSeen < t - TV_STALE_MS;
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startTvBeat);
+  else startTvBeat();
+
   /* ---------- public ---------- */
 
   function sync(data, c) {
@@ -612,6 +681,8 @@
     crown: crown,
     tvTrack: tvTrack,
     tvSweep: tvSweep,
+    tvAway: tvAway,
+    tvBeat: tvBeat,
     leaveNow: leaveNow,
     tip: tip,
     hideTip: hideTip,

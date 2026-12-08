@@ -440,3 +440,28 @@ body.wl-spin-moment .wl-tools {
 .wl-banner.is-ann.is-good { background: rgba(58, 165, 93, 0.3); border-color: #3aa55d; }
 .wl-banner.is-ann.is-bad { border-color: #e23b3b; }
 @keyframes wl-ann-pop { 0% { transform: scale(.85); opacity: 0; } 70% { transform: scale(1.04); opacity: 1; } 100% { transform: none; } }
+
+/* Leave (and, on the spin moment, the players) at the bottom of the board. */
+.wl-play-foot {
+  display: flex; align-items: center; gap: 8px;
+  margin: 10px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.wl-foot-who {
+  list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0;
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.wl-foot-who li {
+  display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: var(--surface, #24163d); border: 2px solid transparent; font-size: 13px; font-weight: 700;
+  max-width: 100%;
+}
+.wl-foot-who li.is-turn { border-color: var(--accent, #f5c518); }
+.wl-foot-who li i { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.wl-foot-who li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-foot-who li b { color: var(--title, #ffe9a8); }
+.wl-leave {
+  margin-left: auto; flex: 0 0 auto; min-height: 36px; padding: 6px 16px; border-radius: 999px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.28)); background: transparent;
+  color: var(--ink-dim, #c4bba6); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+body.wl-spin-moment .wl-play-foot { margin-top: 6px; padding: 0 12px; }

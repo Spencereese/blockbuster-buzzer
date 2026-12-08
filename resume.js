@@ -36,7 +36,15 @@ import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/fir
     /* Left the room (Leave removes your seat) or the game is over: nothing to resume. */
     if (myUid && data.players && !data.players[myUid]) return true;
     if (data.trivia && data.trivia.stage === "over") return true;
+    /* A TV lobby whose TV left the page (no tvSeen for 45 s). */
+    if (tvAway(data)) return true;
     return false;
+  }
+  var TV_STALE_MS = 45000;
+  function tvAway(d) {
+    if (!d || !d.tvId || d.game !== "lobby") return false;
+    if (typeof d.tvSeen !== "number") return false;
+    return d.tvSeen < Date.now() - TV_STALE_MS;
   }
   function titleFor(game) {
     if (game === "lobby") return "Game Night TV";
@@ -93,7 +101,9 @@ import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/fir
       }
     }
   }
+  var lastData = null;
   function consider(rec, data) {
+    lastData = data;
     if (!rec || !/^[A-Z]{4}$/.test(rec.code || "")) { hide(); return; }
     if (ended(data)) { clear(); return; }
     var game = rec.game || (data && data.game) || "";
@@ -128,6 +138,14 @@ import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/fir
       }).catch(function () { hide(); });
     }).catch(function () { hide(); });
   }
+
+  /* tvSeen stops changing when the TV leaves, so re-check on a timer. */
+  setInterval(function () {
+    if (box.hidden) return;
+    var rec = load();
+    if (!rec) return;
+    consider(rec, lastData);
+  }, 5000);
 
   start();
 })();

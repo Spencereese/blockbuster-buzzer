@@ -760,10 +760,21 @@ function renderPlay() {
   const mine = (S.rb || {})[uid] || 0;
   const spinMoment = isSpinMoment();
   if (spinMoment) {
-    return `<div class="wl-turn">${turnHtml()}</div>`;
+    return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml(true)}`;
   }
   return `<p class="wl-round">Round ${S.r} of ${S.n} \u00b7 You: <b>${E.money(mine)}</b></p>
-    ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${takeoverHtml()}`;
+    ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${takeoverHtml()}${playFootHtml(false)}`;
+}
+
+/* Leave on the board itself (the spin moment hides the scores and the host
+   tools). It asks "Leave?" first, same as the back arrow. */
+function playFootHtml(withScores) {
+  const turn = E.current(S);
+  const chips = withScores ? '<ul class="wl-foot-who" aria-label="Players">' + S.o.map((pid) =>
+    `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
+    `<i style="background:${avOf(pid)}"></i><span>${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
+    `<b>${E.money((S.rb || {})[pid] || 0)}</b></li>`).join("") + "</ul>" : "";
+  return `<div class="wl-play-foot">${chips}<button type="button" class="wl-leave" id="wl-leave">Leave</button></div>`;
 }
 
 function renderLobby() {
@@ -1097,6 +1108,7 @@ function bindView() {
   on("cancel", () => { mode = ""; note = ""; render(); });
   on("solve-go", () => doMove("solve", solveDraft));
   on("take-over", () => takeOver());
+  on("wl-leave", () => { if (window.GnLife && window.GnLife.back && window.GnLife.back()) return; });
   els.view.querySelectorAll("[data-letter]").forEach((btn) => btn.addEventListener("click", () => doMove("letter", btn.getAttribute("data-letter"))));
   els.view.querySelectorAll("[data-vowel]").forEach((btn) => btn.addEventListener("click", () => doMove("vowel", btn.getAttribute("data-vowel"))));
   const input = $("solve-text");
