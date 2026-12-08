@@ -1565,11 +1565,29 @@ body.tv {
   cursor: pointer;
   font: inherit;
 }
-.tv-mode-card:focus, .tv-mode-card.is-on {
+.tv-mode-card { position: relative; }
+/* Selected mode: gold border. Remote focus: bright ring plus a ▸ cursor on the
+   right, so the focused card and the selected card never look the same. */
+.tv-mode-card.is-on {
   border-color: #e8b84a;
   background: rgba(28, 24, 10, 0.9);
   box-shadow: 0 0 0 2px rgba(232, 184, 74, 0.35);
-  outline: none;
+}
+.tv-mode-card:focus {
+  border-color: #fff3b0;
+  outline: 0.22rem solid #fff3b0;
+  outline-offset: 0.18rem;
+  box-shadow: 0 0 1.4rem rgba(255, 243, 176, 0.75);
+}
+.tv-mode-card:focus:before {
+  content: "\25B8";
+  position: absolute;
+  right: 0.9rem;
+  top: 50%;
+  margin-top: -0.7em;
+  color: #fff3b0;
+  font-size: 1.8rem;
+  text-shadow: 0 0 0.8rem rgba(255, 225, 138, 0.9);
 }
 .wh-mode-ico, .tv-mode-card .wh-mode-ico {
   width: 3.2rem;
