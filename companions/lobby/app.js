@@ -30,6 +30,13 @@ onValue(ref(db, ".info/serverTimeOffset"), (s) => { const v = s.val(); offset = 
 const now = () => Date.now() + offset;
 const isHost = () => !!(room && room.hostId === uid);
 const expired = (d) => d && typeof d.createdAt === "number" && d.createdAt < now() - TWELVE_HOURS;
+/* The TV that opened this lobby stopped checking in (it left the page). */
+const tvAway = (d) => !!(window.GnLife && window.GnLife.tvAway && window.GnLife.tvAway(d, now));
+/* tvSeen only changes while the TV is there, so re-check on a timer. */
+setInterval(() => {
+  if (!room || !code || leaving) return;
+  if (tvAway(room) && !(room.life && room.life.closed)) { setError("That room has ended."); els.room.hidden = true; }
+}, 5000);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function setError(t) { els.error.textContent = t || ""; }
 function title(id) { const c = (window.HUB.companions || []).find((x) => x.id === id); return c ? c.title : id; }
@@ -81,6 +88,7 @@ let gamesFor = "";
 function render() {
   els.connect.hidden = true;
   els["name-form"].hidden = true;
+  setError("");
   els.room.hidden = false;
   els.code.textContent = code;
   drawQr(joinUrl(code));
@@ -142,6 +150,7 @@ function watch() {
     if (!d || expired(d)) { setError("That room has ended."); els.room.hidden = true; return; }
     room = d;
     lifeSync();
+    if (tvAway(d) && !(d.life && d.life.closed)) { setError("That room has ended."); els.room.hidden = true; return; }
     if (d.life && d.life.closed) return;
     if (d.game !== "lobby") { follow(d.game); return; }
     if (!d.players || !d.players[uid]) { joinMe().catch(() => {}); return; }
@@ -165,7 +174,7 @@ async function claimHost() {
 async function enter(c) {
   const snap = await get(ref(db, "rooms/" + c));
   const d = snap.val();
-  if (!d || expired(d) || (d.life && d.life.closed)) { els.connect.hidden = true; setError("No room " + c + "."); return; }
+  if (!d || expired(d) || (d.life && d.life.closed) || tvAway(d)) { els.connect.hidden = true; setError("No room " + c + "."); return; }
   code = c;
   if (d.game !== "lobby") { follow(d.game); return; }
   try { localStorage.setItem("gn-player-lobby", JSON.stringify({ code, name: myName })); } catch (e) {}
