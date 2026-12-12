@@ -17,7 +17,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-cd"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-cls", "dg-needs", "dg-end", "dg-end-title", "btn-again", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -29,12 +29,16 @@
   var roomRef = null;
   var offset = 0;
   var av = 0;
+  var cls = 0;
   var myName = "";
+  var lastHp = -1;
+  var hitTimer = 0;
   var taken = {};
   var stickX = 0;
   var stickY = 0;
   var atkCount = 0;
   var abCount = 0;
+  var againCount = 0;
   var lastSend = 0;
   var pointing = false;
   var holdingAtk = false;
@@ -74,17 +78,86 @@
   function savedName() {
     try { return cleanName(localStorage.getItem("gn-display-name") || ""); } catch (e) { return ""; }
   }
+  try {
+    var savedCls = parseInt(localStorage.getItem("gn-dg-cls") || "0", 10);
+    if (!isNaN(savedCls) && savedCls >= 0 && savedCls <= 3) cls = savedCls;
+  } catch (eCls) {}
+
+  var ATK_SVG = [
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M30 4h4l2 32h-8zm-14 32h36v7H16zm13 7h6v12h-6z"/><circle cx="32" cy="58" r="4.5" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M8 34 L40 8 l6 6 L20 40z"/><circle cx="46" cy="18" r="8" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M14 8h6l18 28h-6zm22 20h6L28 56h-6z"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="40" cy="18" r="10" fill="currentColor"/><rect x="36" y="26" width="8" height="28" rx="3" fill="currentColor"/></svg>'
+  ];
+  var AB_SVG = [
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M8 18h28v28H8z"/><path fill="currentColor" d="M36 28h16l-8 20z"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M32 6l4 14h14l-11 8 4 14-11-8-11 8 4-14-11-8h14z"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="24" cy="34" r="12" fill="currentColor"/><circle cx="40" cy="28" r="10" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="26" y="10" width="12" height="44" rx="3" fill="currentColor"/><rect x="10" y="26" width="44" height="12" rx="3" fill="currentColor"/></svg>'
+  ];
+
+  function paintClasses() {
+    var boxes = [els["join-cls"], els["play-cls"]];
+    var b, n, html, meta, canvases;
+    if (!A || !A.CLASSES) return;
+    for (b = 0; b < boxes.length; b++) {
+      if (!boxes[b]) continue;
+      html = "";
+      for (n = 0; n < A.CLASSES.length; n++) {
+        meta = A.CLASSES[n];
+        html += '<button type="button" data-cls="' + n + '" class="' + (n === cls ? "is-on" : "") + '" style="--chip:' + meta.accent + '" aria-label="' + meta.name + '">';
+        html += '<canvas width="96" height="96"></canvas><b>' + meta.name + "</b></button>";
+      }
+      boxes[b].innerHTML = html;
+      canvases = boxes[b].getElementsByTagName("canvas");
+      for (n = 0; n < canvases.length; n++) A.icon(canvases[n].getContext("2d"), n, n);
+    }
+    paintWeapons();
+  }
+
+  function paintWeapons() {
+    var n = cls;
+    if (n < 0 || n > 3) n = 0;
+    if (els["atk-ico"]) els["atk-ico"].innerHTML = ATK_SVG[n];
+    if (els["ab-ico"]) els["ab-ico"].innerHTML = AB_SVG[n];
+  }
+
+  function chooseClass(n) {
+    var meta;
+    if (isNaN(n) || n < 0 || n > 3) return;
+    cls = n;
+    try { localStorage.setItem("gn-dg-cls", String(cls)); } catch (e) {}
+    paintClasses();
+    applyMe();
+    if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/cls").set(cls);
+  }
+
+  function onClassClick(ev) {
+    var btn = ev.target;
+    var n, ph;
+    while (btn && btn !== els["join-cls"] && btn !== els["play-cls"]) {
+      if (btn.getAttribute && btn.getAttribute("data-cls")) break;
+      btn = btn.parentNode;
+    }
+    if (!btn || !btn.getAttribute || !btn.getAttribute("data-cls")) return;
+    if (els.play && !els.play.hidden) {
+      ph = snap && snap.ph ? snap.ph : "lobby";
+      if (ph !== "lobby" && ph !== "win" && ph !== "lose") return;
+    }
+    n = parseInt(btn.getAttribute("data-cls"), 10);
+    chooseClass(n);
+  }
 
   function paintColors() {
     var box = els["join-av"];
     var html = "";
-    var n, col, cls;
+    var n, col, mark;
     if (!box || !A) return;
     for (n = 0; n < A.COLORS.length; n++) {
       col = A.COLORS[n].hex;
-      cls = n === av ? "is-on" : "";
-      if (taken[n]) cls += " is-taken";
-      html += '<button type="button" data-av="' + n + '" class="' + cls + '" style="background:' + col + '" aria-label="Color ' + (n + 1) + '"></button>';
+      mark = n === av ? "is-on" : "";
+      if (taken[n]) mark += " is-taken";
+      html += '<button type="button" data-av="' + n + '" class="' + mark + '" style="background:' + col + '" aria-label="Color ' + (n + 1) + '"></button>';
     }
     box.innerHTML = html;
   }
@@ -98,10 +171,13 @@
   function applyMe() {
     var col = A.colorOf(av);
     var pad = els.play;
+    var meta;
     if (!pad) return;
+    meta = A.CLASSES && A.CLASSES[cls] ? A.CLASSES[cls] : null;
     pad.style.setProperty("--me", col.hex);
     pad.style.setProperty("--me-dark", col.dark);
     pad.style.setProperty("--me-ink", col.ink);
+    if (meta) pad.style.setProperty("--cls", meta.accent);
     pad.style.background = "linear-gradient(180deg, " + col.hex + " 0px, #140c1c 168px)";
   }
 
@@ -112,7 +188,15 @@
     if (pref) els["join-code"].value = pref;
     if (!els["join-name"].value) els["join-name"].value = savedName();
     paintColors();
+    paintClasses();
+    paintNeeds();
     refreshSubmit();
+  }
+
+  function paintNeeds() {
+    var banner = els["dg-needs"];
+    var filled = normalizeCode(els["join-code"] ? els["join-code"].value : "").length === 4;
+    if (banner) banner.hidden = !!filled;
   }
 
   function refreshSubmit() {
@@ -184,7 +268,16 @@
       name: myName,
       anon: !auth.currentUser || !!auth.currentUser.isAnonymous,
       now: serverNow,
-      write: function (patch) { return db.ref("rooms/" + code).update(patch); }
+      write: function (patch) { return db.ref("rooms/" + code).update(patch); },
+      onLeave: function () {
+        var ref;
+        if (!db || !code || !uid) return null;
+        ref = db.ref("rooms/" + code + "/players/" + uid);
+        try { ref.child("on").onDisconnect().cancel(); } catch (eLeave) {}
+        try { ref.child("offAt").onDisconnect().cancel(); } catch (eOff) {}
+        db.ref("rooms/" + code + "/dungeons/in/" + uid).remove();
+        return ref.update({ on: false, offAt: firebase.database.ServerValue.TIMESTAMP });
+      }
     });
   }
 
@@ -229,10 +322,35 @@
     }
     if (els.hearts.innerHTML !== hearts) els.hearts.innerHTML = hearts;
     phase = snap && snap.ph ? snap.ph : "lobby";
-    els.play.className = "dg-pad" + (mine && mine.dn ? " is-down" : "") + (phase === "win" ? " is-win" : "") + (phase === "lose" ? " is-lose" : "");
+    var hitOn = els.play.className.indexOf("is-hit") !== -1;
+    els.play.className = "dg-pad" + (mine && mine.dn ? " is-ghost" : "") + (phase === "win" ? " is-win" : "") + (phase === "lose" ? " is-lose" : "") + (hitOn ? " is-hit" : "");
+    if (mine && typeof mine.cls === "number" && mine.cls !== cls && phase !== "lobby" && phase !== "win" && phase !== "lose") cls = mine.cls;
     applyMe();
+    paintWeapons();
+    if (els["play-cls"]) show(els["play-cls"], phase === "lobby" || phase === "win" || phase === "lose");
+    if (els["dg-end"]) {
+      var ended = phase === "lose" || phase === "win";
+      show(els["dg-end"], ended);
+      if (ended && els["dg-end-title"]) {
+        els["dg-end-title"].textContent = phase === "lose" ? "Defeated — look at the TV" : "You win";
+      }
+    }
     if (els["atk-cd"]) els["atk-cd"].style.height = Math.max(0, Math.min(1, mine ? mine.ac || 0 : 0)) * 100 + "%";
-    if (els["ab-cd"]) els["ab-cd"].style.height = Math.max(0, Math.min(1, mine ? mine.bc || 0 : 0)) * 100 + "%";
+    if (els["ab-ring"]) {
+      var circ = 2 * Math.PI * 40;
+      var remain = Math.max(0, Math.min(1, mine ? mine.bc || 0 : 0));
+      els["ab-ring"].style.strokeDasharray = circ + " " + circ;
+      els["ab-ring"].style.strokeDashoffset = String(circ * remain);
+    }
+    if (mine && typeof mine.hp === "number") {
+      if (lastHp >= 0 && mine.hp < lastHp) {
+        els.play.classList.add("is-hit");
+        if (navigator.vibrate) { try { navigator.vibrate(28); } catch (eHit) {} }
+        clearTimeout(hitTimer);
+        hitTimer = setTimeout(function () { if (els.play) els.play.classList.remove("is-hit"); }, 180);
+      }
+      lastHp = mine.dn ? 0 : mine.hp;
+    }
     if (mine && typeof mine.c === "number" && mine.c !== av) {
       av = mine.c;
       applyMe();
@@ -264,6 +382,7 @@
         score: 0,
         joined: firebase.database.ServerValue.TIMESTAMP,
         av: av,
+        cls: cls,
         on: true,
         beat: firebase.database.ServerValue.TIMESTAMP
       }, function (err) {
@@ -353,11 +472,18 @@
   els["btn-atk"].addEventListener("pointerup", releaseAtk);
   els["btn-atk"].addEventListener("pointercancel", releaseAtk);
   els["btn-atk"].addEventListener("pointerleave", releaseAtk);
+  if (els["btn-again"]) els["btn-again"].addEventListener("click", function () {
+    againCount += 1;
+    if (navigator.vibrate) { try { navigator.vibrate(16); } catch (eAg) {} }
+    if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/again").set(againCount);
+  });
   els["btn-ab"].addEventListener("pointerdown", function (ev) {
     ev.preventDefault();
     pressAb();
   });
 
+  if (els["join-cls"]) els["join-cls"].addEventListener("click", onClassClick);
+  if (els["play-cls"]) els["play-cls"].addEventListener("click", onClassClick);
   els["join-av"].addEventListener("click", function (ev) {
     var btn = ev.target;
     var n;
@@ -374,6 +500,7 @@
     setError("");
     refreshSubmit();
     if (next.length === 4) peekColors(next);
+    paintNeeds();
   });
   els["join-name"].addEventListener("input", function () {
     setError("");
@@ -394,16 +521,38 @@
 
   function loopPortrait() {
     var c = els.portrait;
-    var down = els.play && els.play.className.indexOf("is-down") !== -1;
+    var down = els.play && els.play.className.indexOf("is-ghost") !== -1;
     if (c && els.play && !els.play.hidden) {
       var g = c.getContext("2d");
-      A.bust(g, av, Date.now() / 1000, down);
+      A.bust(g, av, Date.now() / 1000, down, cls);
     }
     window.requestAnimationFrame(loopPortrait);
   }
 
   function boot() {
-    if (!window.firebase || !A) {
+    var preview = param("preview");
+    if (!A) {
+      setError("Couldn't load the game. Reload the page.");
+      return;
+    }
+    if (preview === "1" || preview === "pad" || preview === "lose") {
+      var pick = parseInt(param("cls") || "", 10);
+      if (!isNaN(pick) && pick >= 0 && pick <= 3) cls = pick;
+      paintClasses();
+      if (preview === "pad" || preview === "lose") {
+        uid = "preview";
+        snap = { ph: preview === "lose" ? "lose" : "lobby", p: [{ id: "preview", hp: preview === "lose" ? 0 : 96, mx: 130, dn: preview === "lose" ? 1 : 0, c: av, cls: cls, ac: 0.15, bc: 0.45, fl: 0 }] };
+        show(els.connect, false);
+        show(els.gate, false);
+        show(els.play, true);
+        setText(els["me-name"], "Ada");
+        setText(els["me-code"], "PLAY");
+        renderPlay();
+      } else showGate(normalizeCode(param("room") || param("code")));
+      window.requestAnimationFrame(loopPortrait);
+      return;
+    }
+    if (!window.firebase) {
       setError("Couldn't load the game. Reload the page.");
       return;
     }
