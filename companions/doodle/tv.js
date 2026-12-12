@@ -129,6 +129,17 @@
     return out;
   }
   function joinOrder() { var l = players(), o = []; for (var i = 0; i < l.length; i++) o.push(l[i].pid); return o; }
+  function liveOrder() {
+    var now = serverNow(), out = [], i, pid, row;
+    var list = joinOrder();
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      row = room && room.players && room.players[pid];
+      if (window.GnHost && window.GnHost.isGone(row, now)) continue;
+      out.push(pid);
+    }
+    return out;
+  }
   function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
   function avOf(pid) {
     var row = room && room.players && room.players[pid];
@@ -155,7 +166,7 @@
     tickBusy = true;
     var now = serverNow();
     var n = node();
-    var opts = { order: joinOrder(), book: n.b || {}, votes: n.v || {}, life: room.life || {}, adv: !!adv, fast: fastMode() };
+    var opts = { order: liveOrder(), book: n.b || {}, votes: n.v || {}, life: room.life || {}, adv: !!adv, fast: fastMode() };
     roomRef.child("doodle/g").transaction(function (cur) {
       if (!cur) return;
       var res = E.tick(cur, now, opts);
@@ -238,7 +249,8 @@
   }
 
   function renderLobby() {
-    var list = players();
+    var ids = liveOrder();
+    var list = players().filter(function (p) { return ids.indexOf(p.pid) !== -1; });
     setText(els["tv-code-big"], code);
     drawQr(joinUrl(code));
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
@@ -289,8 +301,8 @@
 
   /* One album card. state: "" | "is-new" | "is-fav" */
   function cardHtml(c, k, extra) {
-    var kind = E.kindOf(k);
     var e = entry(c, k);
+    var kind = E.entryKind(e, k);
     var body;
     if (!e) body = '<div class="dr-blank" aria-label="No entry"></div>';
     else if (kind === "word") body = '<p class="dr-word">' + esc(e.w || "") + "</p>";
@@ -303,13 +315,17 @@
   }
 
   function chainHtml(c, upto, votesOn) {
+    var steps = E.visibleSteps(S, book(), liveOrder(), c);
     var html = '<div class="dr-chain-head">' + whoTag(S.o[c], "dr-owner") + '<span class="dr-chain-n">' + (c + 1) + " / " + S.n + "</span></div>";
-    var rows = S.n > 6 ? 2 : 1, per = Math.ceil(S.n / rows), size = rows === 2 ? "dr-w" + per : "dr-n" + S.n;
+    var n = Math.max(1, steps.length);
+    var rows = n > 6 ? 2 : 1, per = Math.ceil(n / rows), size = rows === 2 ? "dr-w" + per : "dr-n" + n;
     html += '<div class="dr-strip' + (rows === 2 ? " dr-rows" : "") + '" id="dr-strip">';
     for (var r = 0; r < rows; r++) {
       html += '<div class="dr-srow ' + size + '">';
-      for (var k = r * per; k < Math.min(S.n, (r + 1) * per); k++) {
-        if (k % per) html += arrowIcon();
+      for (var i = r * per; i < Math.min(n, (r + 1) * per); i++) {
+        var k = steps[i];
+        if (i % per) html += arrowIcon();
+        if (typeof k !== "number") continue;
         if (k <= upto) html += cardHtml(c, k, k === upto ? "is-new" : "");
         else html += '<div class="dr-card dr-card-later"><span class="dr-qmark">?</span></div>';
       }
@@ -364,18 +380,25 @@
   var stageKey = "";
 
   /* Play: a big drawn icon of the task and a ring of players with done marks. */
+  function taskLine() {
+    if (!S) return "";
+    if (E.kindOf(S.r) === "draw") return "Draw this";
+    if (S.r === 0) return "Write a secret phrase";
+    return "Caption the drawing";
+  }
   function playHtml() {
     var kind = E.kindOf(S.r);
     return '<div class="dr-play"><div class="dr-task">' + (kind === "word" ? wordIcon("dr-big") : pencilIcon("dr-big")) +
-      '</div><ul class="dr-ring" id="dr-ring"></ul></div>';
+      '<p class="dr-taskline">' + esc(taskLine()) + '</p></div><ul class="dr-ring" id="dr-ring"></ul></div>';
   }
   function paintPlay() {
     var ring = $("dr-ring");
     if (!ring) { els["dr-stage"].innerHTML = playHtml(); ring = $("dr-ring"); }
     var done = E.doneList(S, book());
+    var here = E.present(S, liveOrder());
     var html = "";
-    for (var i = 0; i < S.o.length; i++) {
-      var p = S.o[i];
+    for (var i = 0; i < here.length; i++) {
+      var p = here[i];
       html += '<li class="' + (E.indexOf(done, p) !== -1 ? "is-done" : "") + '"><i style="background:' + avOf(p) + '"></i><span>' + esc(nameOf(p)) + "</span></li>";
     }
     setHtml(ring, html);
@@ -399,14 +422,16 @@
     var html = "", i, p;
     if (S.ph === "play") {
       var done = E.doneList(S, book());
-      for (i = 0; i < S.o.length; i++) {
-        p = S.o[i];
+      var here = E.present(S, liveOrder());
+      for (i = 0; i < here.length; i++) {
+        p = here[i];
         html += '<li class="' + (E.indexOf(done, p) !== -1 ? "is-done" : "") + '"><i class="dr-dot" style="background:' + avOf(p) + '"></i>' + esc(nameOf(p)) + '<span class="dr-lock"></span></li>';
       }
     } else if (S.ph === "vote") {
       var voted = E.votedList(S, votes());
-      for (i = 0; i < S.o.length; i++) {
-        p = S.o[i];
+      var voters = E.present(S, liveOrder());
+      for (i = 0; i < voters.length; i++) {
+        p = voters[i];
         html += '<li class="' + (E.indexOf(voted, p) !== -1 ? "is-done" : "") + '"><i class="dr-dot" style="background:' + avOf(p) + '"></i>' + esc(nameOf(p)) + starIcon("dr-lockstar") + "</li>";
       }
     } else {
@@ -429,14 +454,20 @@
       }
       html += "</div>";
     } else {
-      /* No votes: show the last step of every chain, a row of doodles. */
+      /* No votes: show the last real card of a few chains. */
       html += '<div class="dr-favs">';
-      for (var c = 0; c < Math.min(S.n, 3); c++) html += '<div class="dr-fav"><div class="dr-fav-card">' + cardHtml(c, S.n - 1, "") + "</div></div>";
+      for (var c = 0; c < Math.min(S.n, 3); c++) {
+        var steps = E.visibleSteps(S, book(), liveOrder(), c);
+        var last = steps.length ? steps[steps.length - 1] : -1;
+        if (last < 0) continue;
+        html += '<div class="dr-fav"><div class="dr-fav-card">' + cardHtml(c, last, "") + "</div></div>";
+      }
       html += "</div>";
     }
     html += "</div>";
     setHtml(box, html);
-    paintStart(players(), els["tv-again"], els["tv-again-note"]);
+    var ids = liveOrder();
+    paintStart(players().filter(function (p) { return ids.indexOf(p.pid) !== -1; }), els["tv-again"], els["tv-again-note"]);
   }
 
   var confettiOn = false;

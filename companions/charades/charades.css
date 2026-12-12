@@ -43,6 +43,10 @@
 .ch-ready.is-mine .ch-actor-av { animation: ch-bob 1.6s ease-in-out infinite; }
 @keyframes ch-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .ch-gobtn { width: 100%; min-height: 96px; margin-top: 18px; font-size: 36px; letter-spacing: 0.1em; text-transform: uppercase; border-radius: 22px; }
+.ch-you { margin: 8px 0 0; font-size: 22px; font-weight: 800; letter-spacing: 0.04em; color: #ffe6f2; }
+.ch-hint { margin: 14px 0 0; font-size: 20px; font-weight: 800; color: #fff6ea; }
+.ch-count { width: 100%; margin: 28px 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ch-num { display: block; margin: 8px 0 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 140px; line-height: 0.85; text-align: center; color: #fff6ea; }
 
 /* Acting */
 .ch-act { display: flex; flex-direction: column; gap: 12px; }

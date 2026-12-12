@@ -6,7 +6,7 @@
    turn) go to rooms/{code}/wtj/in/{uid}. At the reveal the dealer (host
    phone, or the TV) copies roles and votes into the public state. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, handOff } from "../hostsync.js";
+import { joinHost, handOff, markOnline, markLeaving } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -77,8 +77,13 @@ function freeAv(players, want) {
 }
 function joinOrder() {
   const players = (room && room.players) || {};
-  return Object.keys(players).filter((pid) => players[pid] && players[pid].name)
-    .sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b)).slice(0, E.MAX_PLAYERS);
+  const now = serverNow();
+  return Object.keys(players).filter((pid) => {
+    const row = players[pid];
+    if (!row || !row.name) return false;
+    if (window.GnHost && window.GnHost.isGone(row, now)) return false;
+    return true;
+  }).sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b)).slice(0, E.MAX_PLAYERS);
 }
 function parseState() {
   const raw = gn().s;
@@ -155,6 +160,7 @@ async function joinRoom(value, name) {
   const previous = mine.exists() ? mine.val() : null;
   const av = previous && typeof previous.av === "number" ? previous.av : freeAv(data.players, avPref);
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av, ...iconField() });
+  markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
@@ -197,6 +203,7 @@ async function leaveRoom() {
       if (stage === "over" && !tv && !closed) await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
       await handOff(was, uid, room0, now);
     }
+    await markLeaving(was, uid);
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
 }
@@ -342,6 +349,7 @@ function pump() {
 /* ---------- actions ---------- */
 
 async function startGame() {
+  if (joinOrder().length < E.MIN_PLAYERS) { render(); return; }
   try { await set(ref(db, path() + "/wtj/g/start"), serverTimestamp()); } catch (e) { setError("Couldn't start. Try again."); return; }
   maybeDeal();
 }
@@ -418,7 +426,7 @@ function hudHtml(stage) {
 function peopleHtml(order, mark) {
   return `<ul class="wj-people">${order.map((p) => `<li class="${p === uid ? "is-me" : ""}"><i style="background:${avOf(p)}"></i>${icoOf(p)}${esc(nameOf(p))}${room.hostId === p ? '<span class="wj-crown" aria-label="host"></span>' : ""}${mark && mark[p] ? '<span class="wj-dot-on" aria-hidden="true"></span>' : ""}</li>`).join("")}</ul>`;
 }
-function cardSvg(face) { return ART.card(face); }
+function cardSvg(face, hint) { return ART.card(face, hint); }
 
 function renderLobby() {
   const order = joinOrder();
@@ -428,12 +436,14 @@ function renderLobby() {
   const ok = n >= E.MIN_PLAYERS && n <= E.MAX_PLAYERS;
   return `<p class="wj-big">Room code</p><p class="wj-room">${esc(code)}</p>
     ${peopleHtml(order)}
-    <div class="wj-setrow" aria-label="Secret Jewish players">
-      ${E.JEW_OPTS.map((j) => `<button type="button" class="wj-opt${c.jews === j ? " is-on" : ""}" data-cfg-jews="${j}" ${can ? "" : "disabled"} aria-label="${j} secret"><span class="wj-mini">${cardSvg("jew")}</span><b>${j}</b></button>`).join("")}
+    <p class="wj-count">${n} ${n === 1 ? "player" : "players"}</p>
+    <p class="wj-seclab">Secrets</p>
+    <div class="wj-setrow" aria-label="Secrets">
+      ${E.JEW_OPTS.map((j) => `<button type="button" class="wj-opt${c.jews === j ? " is-on" : ""}" data-cfg-jews="${j}" ${can ? "" : "disabled"} aria-label="${j} ${j === 1 ? "secret" : "secrets"}"><span class="wj-mini">${cardSvg("jew")}</span><b>${j}</b></button>`).join("")}
     </div>
     ${can ? `<button type="button" class="btn btn-gold wj-start" id="start" ${ok ? "" : "disabled"}>Start</button>
       <div class="wj-row"><button type="button" class="btn btn-ghost" id="gear" aria-label="Settings">Settings</button></div>
-      ${ok ? "" : `<div class="wj-need" aria-label="Needs ${E.MIN_PLAYERS} to ${E.MAX_PLAYERS} players"><span>${n}</span><i>/</i><span>${E.MIN_PLAYERS}</span></div>`}`
+      ${ok ? "" : `<p class="wj-needline">Need ${E.MIN_PLAYERS} players</p>`}`
     : `<div class="wj-pulse" aria-hidden="true"><i></i><i></i><i></i></div>`}`;
 }
 
@@ -449,7 +459,7 @@ function renderDeal() {
   const marks = {};
   order.forEach((p) => { if (S.seen && S.seen[p]) marks[p] = 1; });
   return `<div class="wj-cardwrap${peeking ? " is-peek" : ""}" id="peek" role="button" tabindex="0" aria-label="Hold to peek at your card">
-      <div class="wj-card is-back">${cardSvg("back")}</div>
+      <div class="wj-card is-back">${cardSvg("back", "peek")}</div>
       <div class="wj-card is-front">${face ? cardSvg(face) : cardSvg("back")}</div>
     </div>
     ${seen ? `<div class="wj-pulse" aria-hidden="true"><i></i><i></i><i></i></div>` : `<button type="button" class="btn btn-gold wj-wide" id="seen">Got it</button>`}
@@ -517,7 +527,9 @@ function renderReveal(final) {
   }).join("");
   const hero = inGame() ? `<div class="wj-hero${pts > 0 ? " is-win" : ""}"><span class="wj-mini">${cardSvg(meJew ? "jew" : "not")}</span><span class="wj-pts">${pts > 0 ? "+" + pts : "0"}</span>${meJew ? `<span class="wj-tag ${caught ? "is-caught" : "is-safe"}">${caught ? "Caught" : "Safe"}</span>` : ""}</div>` : "";
   const board = final ? `<ol class="wj-final">${E.ranked(S).map((p, i) => `<li class="${E.winners(S).indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. <i style="background:${avOf(p)}"></i>${esc(nameOf(p))}</span><b>${(S.sc || {})[p] || 0}</b></li>`).join("")}</ol>` : "";
-  const hostBtns = final && isHost() ? `<div class="wj-row"><button type="button" class="btn btn-gold" id="again">Play again</button><button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>` : "";
+  const short = final && joinOrder().length < E.MIN_PLAYERS;
+  const need = short ? `<p class="wj-needline">Need 4 players. Wait for another, or end the game.</p>` : "";
+  const hostBtns = final && isHost() ? `${need}<div class="wj-row"><button type="button" class="btn btn-gold" id="again" ${short ? "disabled" : ""}>Play again</button><button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>` : (final ? need : "");
   return `${hero}<ul class="wj-reveal">${rows}</ul>${board}${hostBtns}`;
 }
 function voteDots(target, res) {

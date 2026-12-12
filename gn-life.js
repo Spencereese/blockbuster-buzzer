@@ -249,6 +249,7 @@
         '<div class="gnl-row">' + btn("pause", "Pause", true) + btn("quit", "Quit game") + btn("keep", "Keep playing") + "</div>";
     } else {
       html = '<p class="gnl-ask">Leave?</p>' +
+        (ctx.isHost && ctx.leaveNote ? "<p>" + esc(ctx.leaveNote) + "</p>" : "") +
         '<button type="button" class="btn btn-gold gnl-b gnl-stay" data-gnl="keep">Stay</button>' +
         '<button type="button" class="btn gnl-go" data-gnl="leave">Leave</button>' +
         (ctx.isHost && ctx.hostQuit ? '<button type="button" class="btn gnl-go" data-gnl="quit">End game for all</button>' : "");

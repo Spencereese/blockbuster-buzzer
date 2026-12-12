@@ -37,6 +37,9 @@
 .wj-row .btn { flex: 1; }
 .wj-wide { width: 100%; min-height: 60px; margin-top: 12px; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
 .wj-need { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin-top: 12px; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 30px; color: var(--ink-dim, #b9c3e0); }
+.wj-count { margin: 0 0 10px; text-align: center; font-size: 16px; font-weight: 800; color: #f7f0dc; }
+.wj-seclab { margin: 0 0 6px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #f2c14e; }
+.wj-needline { margin: 12px 0 0; text-align: center; font-size: 16px; font-weight: 800; line-height: 1.35; color: #fff6e8; }
 .wj-need span:first-child { color: var(--accent, #f2c14e); }
 .wj-pulse { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; margin-top: 10px; }
 .wj-pulse i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #f2c14e); animation: wj-pulse 1.2s ease-in-out infinite; }

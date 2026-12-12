@@ -129,7 +129,15 @@
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.pid < b.pid ? -1 : 1); });
     return out;
   }
-  function joinOrder() { var l = players(), o = []; for (var i = 0; i < l.length; i++) o.push(l[i].pid); return o; }
+  function joinOrder() {
+    var now = serverNow(), l = players(), o = [], i, row;
+    for (i = 0; i < l.length; i++) {
+      row = room && room.players && room.players[l[i].pid];
+      if (window.GnHost && window.GnHost.isGone(row, now)) continue;
+      o.push(l[i].pid);
+    }
+    return o;
+  }
   function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
   function avOf(pid) {
     var row = room && room.players && room.players[pid];
@@ -372,6 +380,8 @@
       var cls = li.className.replace(/\s*is-on/g, "");
       li.className = cls + (on ? " is-on" : "");
     }
+    var title = $("wj-vote-n");
+    if (title && S && S.ph === "vote") setText(title, voteCountText());
   }
 
   function talkHtml() {
@@ -389,12 +399,17 @@
     setHtml(box, '<div class="wj-who"><i style="background:' + avOf(who) + '"></i><b>' + esc(nameOf(who)) + '</b></div><ol class="wj-turns">' + strip + "</ol>");
   }
 
+  function voteCountText() {
+    var list = E.seated(S, joinOrder()), k = knownSecrets(), n = 0, i;
+    for (i = 0; i < list.length; i++) if (k.voted[list[i]]) n++;
+    return n + " of " + list.length + " voted";
+  }
   function voteHtml() {
     var list = E.seated(S, joinOrder()), html = "", i;
     for (i = 0; i < list.length; i++) {
       html += '<li class="wj-pcard is-voter" data-p="' + esc(list[i]) + '"><span class="wj-av-lg" style="background:' + avOf(list[i]) + '">' + esc(nameOf(list[i]).charAt(0).toUpperCase()) + '</span><span class="wj-pname">' + esc(nameOf(list[i])) + '</span><span class="wj-seen"></span></li>';
     }
-    return '<div class="wj-vote"><div class="wj-vote-title">Vote</div><ul class="wj-cards">' + html + "</ul></div>";
+    return '<div class="wj-vote"><div class="wj-vote-title" id="wj-vote-n">' + voteCountText() + '</div><ul class="wj-cards">' + html + "</ul></div>";
   }
 
   function renderBoard() {
@@ -483,6 +498,14 @@
 
   function renderOver() {
     if (!S) return;
+    var n = joinOrder().length;
+    if (n < E.MIN_PLAYERS) {
+      els["tv-again"].disabled = true;
+      setText(els["tv-again-note"], "Need 4 players. Wait for another, or end the game.");
+    } else {
+      els["tv-again"].disabled = !!NOINPUT;
+      setText(els["tv-again-note"], "");
+    }
     var win = E.winners(S), names = [], i;
     for (i = 0; i < win.length; i++) names.push(esc(nameOf(win[i])));
     setHtml(els["wj-winner"], names.join(" &amp; "));
@@ -512,6 +535,7 @@
 
   function askStart() {
     if (!roomRef || !room) return;
+    if (joinOrder().length < E.MIN_PLAYERS) { render(); return; }
     startAsked = serverNow();
     roomRef.child("wtj/g/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () { startAsked = 0; });
     render();
