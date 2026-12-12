@@ -135,7 +135,9 @@ main.trivia { width: min(560px, 100%); }
 
 /* Reactions */
 .t-reacts { display: flex; justify-content: center; gap: 8px; margin: 14px 0 6px; flex-wrap: wrap; }
-.t-react { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 24px; line-height: 1; cursor: pointer; }
+.t-react { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 24px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.t-react svg { width: 28px; height: 28px; display: block; }
+.t-ghost { width: 18px; height: 18px; vertical-align: -3px; }
 .t-react:active { transform: scale(0.92); }
 .t-react:disabled { opacity: 0.45; }
 
@@ -179,9 +181,18 @@ main.trivia { width: min(560px, 100%); }
 
 /* Declutter (v2.19.0): one main action per stage, the rest folded away. */
 .room-hint { margin-bottom: 4px; }
-#host.is-playing .t-hcode { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 2px 0 0; }
-#host.is-playing .t-hcode .kicker { margin: 0; font-size: 11px; }
-#host.is-playing .t-code { margin: 0; font-size: 22px; letter-spacing: 0.18em; text-shadow: none; }
+/* Playing header: Host sits on the left, the code in the middle, leave on the right.
+   The leave control is 44px and used to hang over the Host pill. */
+#host.is-playing { position: relative; }
+#host.is-playing .t-hcode {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; margin: 0 0 8px; padding: 0 52px 0 84px;
+}
+#host.is-playing .t-hcode .kicker { margin: 0; font-size: 11px; flex: none; }
+#host.is-playing .t-code { margin: 0; font-size: 22px; letter-spacing: 0.12em; text-shadow: none; }
+#host.is-playing .k-leave { top: 2px; }
+#host.is-playing .t-host-row { position: absolute; left: 0; top: 0; margin: 0; z-index: 2; }
+#host.is-playing .t-host-open { min-width: 64px; min-height: 40px; padding: 0 12px; }
 #host.is-playing .phase { margin-top: 2px; }
 .t-lobby-row { min-height: 44px; }
 .t-host-tag { margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
@@ -695,7 +706,7 @@ body.t-sheet-open { overflow: hidden; }
 @keyframes t-wait-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-9px); opacity: 1; } }
 
 /* The leave button sits top right; keep the question line clear of it. */
-#host.is-playing #q-meta { padding: 0 50px; }
+#host.is-playing #q-meta { padding: 0; }
 
 #gate input.is-bad { border-color: #ff6b6b; box-shadow: 0 0 0 3px rgba(255, 107, 107, .35); animation: t-shake .35s ease; }
 

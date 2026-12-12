@@ -308,13 +308,31 @@
     return rawAvatarColor(row);
   }
 
+  /* Letter chips ("Tes") collide when names share a prefix. Trivia and
+     Take 5 draw a face instead, and the full name sits beside it. */
+  function drawnFaces() {
+    return !!(room && (room.game === "trivia" || room.game === "take5tv") && window.GN_FACE);
+  }
+  function faceIndex(row) {
+    var n = typeof row.av === "number" && row.av >= 0 ? row.av : 0;
+    var id = String(row.pid || row.name || "");
+    var i;
+    for (i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 997;
+    return Math.abs(n) % 8;
+  }
   function avatarHtml(row, cls) {
+    var extra = cls ? " " + cls : "";
+    var color = avatarColor(row);
+    if (drawnFaces()) {
+      return '<span class="tv-av tv-av-face' + extra + '" style="background:' + color + '">' + window.GN_FACE(faceIndex(row)) + "</span>";
+    }
     var mark = avatarMark(row);
     var long = mark.length > 1 ? " is-long" : "";
-    return '<span class="tv-av' + long + (cls ? " " + cls : "") + '" style="background:' + avatarColor(row) + '">' + esc(mark) + "</span>";
+    return '<span class="tv-av' + long + extra + '" style="background:' + color + '">' + esc(mark) + "</span>";
   }
 
   var CROWN = '<svg class="tv-crown" viewBox="0 0 24 24" aria-label="Leader"><path d="M2 8.5l5.2 4L12 5l4.8 7.5L22 8.5 19.6 19H4.4z" fill="#ffc83d" stroke="#8a5a00" stroke-width="1"/></svg>';
+  var GHOST = '<svg class="tv-ghost-ico" viewBox="0 0 24 24" aria-label="ghost"><path d="M6 11c0-4 2.8-7 6-7s6 3 6 7v8l-2-1.5L14 19l-2-1.5L10 19l-2-1.5L6 19z" fill="#f7f2ea" stroke="#1a1224" stroke-width="1.4"/><circle cx="10" cy="11" r="1.1" fill="#1a1224"/><circle cx="14" cy="11" r="1.1" fill="#1a1224"/></svg>';
 
   var countFrom = {};
   /* Count a bumped score up from its old total in ten quick steps. Only the
@@ -349,7 +367,7 @@
       var trivia = (room && room.trivia) || {};
       var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
       return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + (row.off ? " is-off" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? ' <span class="tv-ghost" aria-label="ghost">\ud83d\udc7b</span>' : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '"' + (up && typeof countFrom[row.pid] === "number" ? ' data-from="' + countFrom[row.pid] + '" data-to="' + row.score + '"' : "") + ">" + row.score + "</span></li>";
+        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? " " + GHOST : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '"' + (up && typeof countFrom[row.pid] === "number" ? ' data-from="' + countFrom[row.pid] + '" data-to="' + row.score + '"' : "") + ">" + row.score + "</span></li>";
     }).join("");
   }
 
@@ -531,7 +549,8 @@
     var el = document.createElement("div");
     el.className = "tv-react";
     el.style.left = (3 + reactLane * 9 + Math.random() * 3).toFixed(1) + "%";
-    el.innerHTML = '<span class="tv-react-emoji">' + info.emoji + '</span><span class="tv-react-name">' + esc(cleanName(who && who.name)) + "</span>";
+    var icon = window.TRIVIA_REACTION_SVG ? window.TRIVIA_REACTION_SVG(info.id) : "";
+    el.innerHTML = '<span class="tv-react-emoji">' + icon + '</span><span class="tv-react-name">' + esc(cleanName(who && who.name)) + "</span>";
     layer.appendChild(el);
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3600);
   }
@@ -699,7 +718,7 @@
       var tags = "";
       if (r.s >= 2) tags += '<span class="tv-lock-tag is-streak">\ud83d\udd25' + r.s + "</span>";
       if (typeof r.k === "number" && r.k) tags += '<span class="tv-lock-tag">\ud83d\udca5' + signed(r.k) + "</span>";
-      if (r.g) tags += '<span class="tv-lock-tag">\ud83d\udc7b</span>';
+      if (r.g) tags += '<span class="tv-lock-tag">' + GHOST + "</span>";
       if (r.b) tags += '<span class="tv-lock-tag">survived</span>';
       return '<li class="tv-lock is-locked' + (r.ok ? " is-right" : " is-miss") + '">' + avatarHtml(row, "tv-av-lock") +
         '<span class="tv-lock-name">' + esc(row.name) + '</span><span class="tv-lock-pts">' + (r.ok || total ? signed(total) : "0") + "</span>" + tags + "</li>";
@@ -889,8 +908,13 @@
     return n;
   }
 
+  function couchNames(on) {
+    var cls = document.body.className.replace(/\s*is-couch\b/g, "");
+    document.body.className = on ? (cls + " is-couch") : cls;
+  }
   function render() {
     if (!room) return;
+    couchNames(room.game === "trivia" || room.game === "take5tv");
     if (window.BlockbusterTV && window.BlockbusterTV.paintShell) {
       window.BlockbusterTV.paintShell({ room: room, els: els, setText: setText, show: show });
     }
@@ -1079,7 +1103,7 @@
       screen("tv-round");
       var rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
       var rcat = trivia.rkind === "mini" ? catInfo(trivia.rcat) : null;
-      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : trivia.rkind === "bluff" ? "Twist" : trivia.rkind === "ghost" ? "\ud83d\udc7b Finale" : "Round " + rnd);
+      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : trivia.rkind === "bluff" ? "Twist" : trivia.rkind === "ghost" ? "Ghost finale" : "Round " + rnd);
       var rtitle = trivia.rtitle || trivia.pack || "Trivia";
       setText(els["tv-round-title"], rtitle);
       /* Long titles (three picked categories, custom packs) drop a size so
@@ -1138,7 +1162,7 @@
     var phone = trivia.ask === "phone";
     setText(els["tv-meta"], trivia.final ? "Final question  \u00b7  Wagers are in" : (trivia.pack && !phone ? trivia.pack + "  ·  " : "") +
       (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + diffTag(trivia) +
-      (trivia.gf ? "  \u00b7  \ud83d\udc7b Ghost final" : trivia.x2 ? "  \u00b7  Double points" : ""));
+      (trivia.gf ? "  \u00b7  Ghost final" : trivia.x2 ? "  \u00b7  Double points" : ""));
     if (trivia.mix) trackWedges(trivia, players); else lastWedges = null;
     flipHtml(board, scoresHtml(players, 8));
     rememberScores(players);

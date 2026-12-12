@@ -1,5 +1,16 @@
 /* Take 5 (TV + phones) phone view. */
 .t5 { padding-bottom: 24px; }
+body[data-companion="take5tv"] { min-height: 100dvh; display: flex; flex-direction: column; }
+body[data-companion="take5tv"] main.t5 { flex: 1 1 auto; display: flex; flex-direction: column; }
+body[data-companion="take5tv"] #play,
+body[data-companion="take5tv"] #view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.t5-screen { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - 150px); }
+.t5-roster { list-style: none; margin: 0 0 12px; padding: 0; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.t5-roster li { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 12px 14px; border-radius: 16px; background: var(--surface); font-weight: 800; font-size: 22px; color: var(--ink); }
+.t5-face { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 3px rgba(42, 18, 12, 0.18); }
+.t5-face svg { display: block; width: 100%; height: 100%; }
+.t5-screen .t5-hand { margin-top: auto; }
+.t5-pad { margin-top: auto; padding: 22px 16px; border-radius: 20px; background: var(--surface); text-align: center; font-weight: 800; }
 .t-avs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .t-avs button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
 .t-avs button.is-on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }

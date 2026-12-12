@@ -274,10 +274,9 @@ function myPrompt() {
 }
 /* write: a fresh phrase. caption: a drawing. draw: a word. */
 function myTask() {
-  const p = myPrompt();
-  if (!p || !p.e) return "write";
-  if (p.e.d) return "caption";
-  return "draw";
+  if (!S) return "write";
+  const task = E.taskFor(S, book(), liveOrder(), uid);
+  return task || "write";
 }
 function taskCopy(task) {
   if (task === "caption") return "Caption the drawing";
@@ -404,7 +403,9 @@ function hudHtml(stage) {
       chips.push(`<span class="dr-chip">${S.r + 1} / ${S.n}</span>`);
       chips.push(`<span class="dr-chip dr-chip-kind">${E.kindOf(S.r) === "word" ? wordIcon() : pencilIcon()}</span>`);
     } else {
-      chips.push(`<span class="dr-chip">${S.c + 1} / ${S.n}</span>`);
+      const active = E.activeChains(S, liveOrder());
+      const pos = E.indexOf(active, S.c);
+      chips.push(`<span class="dr-chip">${(pos < 0 ? 1 : pos + 1)} / ${active.length}</span>`);
     }
     if ((S.ph === "play" || S.ph === "vote") && S.dl) {
       const left = Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
@@ -466,14 +467,19 @@ function renderTurn() {
       ${dots(here, done)}</div>`;
   }
   const task = myTask();
+  if (task === "wait") {
+    return `<div class="dr-locked"><span class="dr-check" aria-hidden="true">${checkIcon()}</span><p class="dr-waitline">${esc(waitingLine())}</p>
+      ${dots(here, done)}</div>`;
+  }
   const line = `<p class="dr-taskline">${esc(taskCopy(task))}</p>`;
   if (task === "draw") {
     return `${line}${promptHtml()}
       <div class="dr-canvas-wrap"><canvas id="pad" width="800" height="600" aria-label="Drawing pad"></canvas></div>
       ${canvasTools()}`;
   }
+  const hint = task === "write" ? "Try a cat on a skateboard" : "What is this?";
   return `${line}${promptHtml()}
-    <div class="dr-wordbox"><input id="word" type="text" maxlength="${E.WORD_MAX}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" value="${esc(word)}" aria-label="${esc(taskCopy(task))}">
+    <div class="dr-wordbox"><input id="word" type="text" maxlength="${E.WORD_MAX}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(word)}" aria-label="${esc(taskCopy(task))}">
     ${task === "write" ? `<button type="button" class="dr-idea" id="idea" aria-label="Give me an idea">${diceIcon()}</button>` : ""}</div>
     <button type="button" class="btn btn-gold dr-submit" id="submit" aria-label="Done" ${E.cleanWord(word) && !sending ? "" : "disabled"}>${checkIcon()}</button>`;
 }
@@ -539,10 +545,11 @@ function paintQuick(stage) {
   if (qh) go(qh); else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
 }
 
-function viewKey() {
-  /* Inputs and the canvas keep their own DOM: rebuild only when the step changes. */
-  return "";
+function stepStamp() {
+  if (!S) return "";
+  return S.gid + ":" + S.ph + ":" + S.r + ":" + myTask();
 }
+let keptStep = "";
 
 function render() {
   show(els.connect, false);
@@ -556,12 +563,15 @@ function render() {
   else if (S.ph === "play") html = renderTurn();
   else html = renderReveal();
   if (html !== lastHtml) {
-    /* Keep focus/typing in the word box if only other things changed. */
+    /* Keep the caret while typing this step. A new step must rebuild,
+       even if the box still has focus, or a Write prompt goes stale. */
     const input = $("word");
-    const keepWord = input && document.activeElement === input && html.indexOf('id="word"') !== -1;
+    const stamp = stepStamp();
+    const keepWord = input && document.activeElement === input && html.indexOf('id="word"') !== -1 && stamp === keptStep;
     if (!keepWord) {
       els.view.innerHTML = html;
       lastHtml = html;
+      keptStep = stamp;
       bindView();
       setupPad();
     }

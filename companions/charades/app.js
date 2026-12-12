@@ -59,6 +59,14 @@ function custom() { return PK.parseCustom(cn().custom); }
 function isHost() { return !!(room && room.hostId === uid); }
 function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : "Someone"; }
 function avOf(pid) { const row = room && room.players && room.players[pid]; return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0]; }
+function faceMark(pid, cls) {
+  const row = room && room.players && room.players[pid];
+  let n = row && typeof row.av === "number" ? row.av : 0;
+  const id = String(pid || "");
+  for (let i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 997;
+  const svg = window.GN_FACE ? window.GN_FACE(Math.abs(n) % 8) : "";
+  return `<span class="ch-face${cls ? " " + cls : ""}" style="background:${avOf(pid)}">${svg}</span>`;
+}
 function joinOrder() {
   const players = (room && room.players) || {};
   return Object.keys(players).filter((pid) => players[pid] && players[pid].name)
@@ -383,18 +391,19 @@ function renderLobby() {
   const people = order.map((p) => {
     const editable = p === uid || isHost();
     const team = c.mode === "teams" ? `<span class="ch-teams">${teamPickHtml(p, teams[p], editable)}</span>` : "";
-    return `<li><i style="background:${avOf(p)}"></i><span class="ch-pname">${esc(nameOf(p))}${p === uid ? " (you)" : ""}</span>${room.hostId === p ? '<span class="ch-host" aria-label="Host"></span>' : ""}${team}</li>`;
+    return `<li>${faceMark(p)}<span class="ch-pname">${esc(nameOf(p))}${p === uid ? " (you)" : ""}</span>${room.hostId === p ? '<span class="ch-host" aria-label="Host"></span>' : ""}${team}</li>`;
   }).join("");
   const catNames = c.cats.map((k) => PK.NAMES[k]).filter(Boolean).join(", ");
   const line = `${c.mode === "teams" ? "Teams" : "Free-for-all"} \u00b7 ${c.secs}s turns \u00b7 ${c.rounds} rounds${catNames ? " \u00b7 " + esc(catNames) : ""}${cust.length && c.cats.indexOf("custom") !== -1 ? " (" + cust.length + ")" : ""}`;
   const can = isHost();
   const ready = E.canStart(order, c, teamsNow(), cust);
-  return `<p class="ch-big">Room code</p><p class="ch-room">${esc(code)}</p>
+  return `<div class="ch-screen"><p class="ch-big">Room code</p><p class="ch-room">${esc(code)}</p>
     <ul class="ch-people">${people || "<li>Nobody yet</li>"}</ul>
     <p class="ch-cfgline">${line}</p>
     ${can ? `<button type="button" class="btn btn-gold ch-start" id="start" ${ready ? "" : "disabled"}>Start</button>
       <div class="ch-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button></div>`
-    : `<div class="ch-pulse ch-wait" aria-hidden="true"><i></i><i></i><i></i></div>`}`;
+    : '<div class="ch-pulse ch-wait" aria-hidden="true"><i></i><i></i><i></i></div>'}
+    <div class="ch-stage" aria-hidden="true"><svg viewBox="0 0 120 36"><path d="M8 30c8-16 18-16 26 0 8-16 18-16 26 0 8-16 18-16 26 0 8-16 16-16 26 0" fill="none" stroke="#ffd6ea" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="10" r="4" fill="#ffd54a"/><circle cx="60" cy="8" r="5" fill="#ff7ab8"/><circle cx="98" cy="11" r="4" fill="#4ad6a0"/></svg><p>Act it out. Everyone else guesses.</p></div></div>`;
 }
 
 function logHtml(log, editable) {
@@ -408,11 +417,10 @@ function renderReady() {
   const mine = a === uid;
   const teamTag = S.mode === "teams" ? `<span class="ch-sidetag" style="background:${sideColor(s)}">${TEAM_NAMES[s]}</span>` : "";
   if (mine) {
-    return `<div class="ch-ready is-mine">${teamTag}<div class="ch-actor-av" style="background:${avOf(a)}"></div>
-      <p class="ch-you">You're up!</p><p class="ch-actor-name">${esc(nameOf(a))}</p>
+    return `<div class="ch-screen ch-ready is-mine">${teamTag}${faceMark(a, "ch-actor-av")}<p class="ch-you">You're up!</p><p class="ch-actor-name">${esc(nameOf(a))}</p>
       <button type="button" class="btn btn-gold ch-gobtn" id="go">Start</button></div>`;
   }
-  return `<div class="ch-ready">${teamTag}<div class="ch-actor-av" style="background:${avOf(a)}"></div><p class="ch-actor-name">${esc(nameOf(a))}</p>
+  return `<div class="ch-screen ch-ready">${teamTag}${faceMark(a, "ch-actor-av")}<p class="ch-actor-name">${esc(nameOf(a))}</p>
     ${isHost() ? '<button type="button" class="btn btn-ghost ch-small" id="go">Start</button>' : '<div class="ch-pulse" aria-hidden="true"><i></i><i></i><i></i></div>'}</div>`;
 }
 
@@ -435,9 +443,9 @@ function renderAct() {
       </div>
     </div>`;
   }
-  return `<div class="ch-watch">
+  return `<div class="ch-screen ch-watch">
     <div class="ch-clock ch-clock-lg${low}" id="ch-clock">${ringSvg(left, S.secs)}<b id="ch-secs">${left}</b></div>
-    <div class="ch-actor-av" style="background:${avOf(a)}"></div><p class="ch-actor-name">${esc(nameOf(a))}</p>
+    ${faceMark(a, "ch-actor-av")}<p class="ch-actor-name">${esc(nameOf(a))}</p>
     <p class="ch-hint">Guess out loud!</p>
   </div>`;
 }

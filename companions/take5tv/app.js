@@ -5,7 +5,7 @@
    that it's your seat and the current turn, and that you only pick once.
    The host mirrors who has locked in (never the card) into the room, then
    reveals every card at once. */
-import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
+import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
 import { joinHost, handOff, autoHost, markOnline, markLeaving } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
@@ -697,21 +697,27 @@ function handHtml(hand, canPick, picked) {
   }).join("") + "</div>";
 }
 
-/* A player's icon (validated: other players write it) for lobby lists. */
-function icoOf(pid) {
+function faceOf(pid) {
   const r = room && room.players && room.players[pid];
-  return r && validIcon(r.icon) ? r.icon + " " : "";
+  const av = r && typeof r.av === "number" ? r.av : 0;
+  let n = av;
+  const id = String(pid || "");
+  for (let i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 997;
+  const colors = window.TRIVIA_AVATARS || ["#ff6b6b"];
+  const color = colors[(av % colors.length + colors.length) % colors.length] || colors[0];
+  const svg = window.GN_FACE ? window.GN_FACE(Math.abs(n) % 8) : "";
+  return `<span class="t5-face" style="background:${color}">${svg}</span>`;
 }
 function renderLobby() {
   const players = room.players || {};
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
-  const list = ids.map((id) => icoOf(id) + esc(nameOf(id)) + (id === room.hostId ? ' <span class="t5-host">Host</span>' : "")).join(", ") || "Waiting";
+  const roster = ids.map((id) => `<li>${faceOf(id)}<span>${esc(nameOf(id))}</span>${id === room.hostId ? '<span class="t5-host">Host</span>' : ""}</li>`).join("");
   const host = isHost();
   const chips = (key, values, now, unit) => values.map((v) =>
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`
   ).join("");
-  return `
-    <p class="t5-status">${ids.length} in: ${list}</p>
+  return `<div class="t5-screen">
+    <ul class="t5-roster">${roster || "<li>Waiting</li>"}</ul>`
     ${ids.length > MAX_SEATS ? `<p class="fine t-left">Up to ${MAX_SEATS} play. The first ${MAX_SEATS} in get seats.</p>` : ""}
     <h2 class="section-label">Play to</h2>
     <div class="t5-chips">${chips("target", TARGETS, target(), "")}</div>
@@ -719,7 +725,7 @@ function renderLobby() {
     <div class="t5-chips">${chips("secs", TIMERS, secs(), "s")}</div>
     ${host ? `<button type="button" class="btn btn-gold t5-go" id="start" ${ids.length >= 2 ? "" : "disabled"}>Start game</button>
       ${ids.length < 2 ? `<p class="fine">Need at least 2 players.</p>` : ""}`
-      : `<p class="t5-status">Waiting for the host to start.</p>`}`;
+      : `<p class="t5-pad">Waiting for the host to start.</p>`}</div>`;
 }
 
 function renderPick() {
@@ -758,7 +764,7 @@ function renderRow() {
 function renderPlace() {
   const s = t5();
   const auto = (s.auto || {})[uid];
-  return `<p class="t5-status">${auto ? "Time ran out, so you played " + (cardsMap(s.shown)[uid] || "a random card") + ". " : ""}Watch the TV.</p>
+  return `<p class="t5-pad">${auto ? "Time ran out, so you played " + (cardsMap(s.shown)[uid] || "a random card") + ". " : ""}Watch the TV.</p>
     ${handHtml(myHand, false, null)}`;
 }
 
@@ -857,6 +863,7 @@ function render() {
   else if (stage === "scored") html = renderScored();
   else if (stage === "over") html = renderOver();
   else html = renderLobby();
+  if (html.indexOf("t5-screen") === -1) html = '<div class="t5-screen">' + html + "</div>";
   if (els.view.dataset.html !== html) {
     els.view.innerHTML = html;
     els.view.dataset.html = html;

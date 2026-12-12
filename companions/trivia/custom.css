@@ -16,7 +16,8 @@
 .t-tiles .t-pack { min-height: 44px; }
 #mode.t-modes-row { flex-wrap: nowrap; gap: 6px; margin: 8px 0 12px; }
 #mode.t-modes-row button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 16px; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
-#mode .k-ico { font-size: 24px; line-height: 1; }
+#mode .k-ico { display: block; width: 28px; height: 28px; line-height: 0; }
+#mode .k-ico svg { display: block; width: 28px; height: 28px; }
 .t-go { position: sticky; bottom: 0; z-index: 5; margin: 0 -2px; padding: 12px 2px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(23, 20, 31, 0), #17141f 38%); }
 .t-go .btn { min-height: 56px; font-size: 20px; }
 .t-hcode { position: relative; }
@@ -61,7 +62,8 @@
 .k-colors { display: flex; gap: 10px; margin: 10px 0; }
 .k-dot { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; background: var(--k); padding: 0; cursor: pointer; }
 .k-dot[aria-checked="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--k); }
-.k-vis button { font-size: 22px; min-width: 56px; min-height: 48px; }
+.k-vis button { font-size: 22px; min-width: 56px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.k-vis button svg, .k-nudge svg { width: 26px; height: 26px; display: block; }
 .k-nudge { display: inline-flex; align-items: center; justify-content: center; font-size: 22px; min-height: 48px; min-width: 48px; text-decoration: none; }
 .k-rows { display: flex; flex-direction: column; gap: 14px; margin: 14px 0; }
 .k-q { background: var(--surface-2, #2a2436); border-radius: 20px; padding: 12px; border-left: 8px solid var(--line, #4a4258); }
