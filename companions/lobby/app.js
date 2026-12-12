@@ -18,7 +18,7 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);
 const els = {};
-["connect", "error", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "games", "wait"].forEach((id) => { els[id] = $(id); });
+["connect", "error", "miss", "miss-title", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "games", "wait"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -32,6 +32,14 @@ const isHost = () => !!(room && room.hostId === uid);
 const expired = (d) => d && typeof d.createdAt === "number" && d.createdAt < now() - TWELVE_HOURS;
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function setError(t) { els.error.textContent = t || ""; }
+function showMiss(text) {
+  els.connect.hidden = true;
+  if (els["name-form"]) els["name-form"].hidden = true;
+  if (els.room) els.room.hidden = true;
+  setError("");
+  if (els["miss-title"]) els["miss-title"].textContent = text || "No room.";
+  if (els.miss) els.miss.hidden = false;
+}
 function title(id) { const c = (window.HUB.companions || []).find((x) => x.id === id); return c ? c.title : id; }
 
 function joinUrl(c) {
@@ -139,7 +147,7 @@ function lifeSync() {
 function watch() {
   onValue(ref(db, "rooms/" + code), (snap) => {
     const d = snap.val();
-    if (!d || expired(d)) { setError("That room has ended."); els.room.hidden = true; return; }
+    if (!d || expired(d)) { showMiss("That room has ended."); return; }
     room = d;
     lifeSync();
     if (d.life && d.life.closed) return;
@@ -165,7 +173,7 @@ async function claimHost() {
 async function enter(c) {
   const snap = await get(ref(db, "rooms/" + c));
   const d = snap.val();
-  if (!d || expired(d) || (d.life && d.life.closed)) { els.connect.hidden = true; setError("No room " + c + "."); return; }
+  if (!d || expired(d) || (d.life && d.life.closed)) { showMiss("No room " + c + "."); return; }
   code = c;
   if (d.game !== "lobby") { follow(d.game); return; }
   try { localStorage.setItem("gn-player-lobby", JSON.stringify({ code, name: myName })); } catch (e) {}

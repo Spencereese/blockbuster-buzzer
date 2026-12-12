@@ -2,7 +2,7 @@
    Winner draws 4, keeps 2, gives 2. Loser draws 2, keeps 1, gives 1.
    The host phone holds the deck. Titles live in secret/{code}/bb/hands. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, handOff, autoHost, markOnline, markLeaving } from "../hostsync.js";
+import { joinHost, handOff, autoHost, takeHost, markOnline, markLeaving } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -259,10 +259,16 @@ function hostWatch() {
     const stage = bb().stage || "lobby";
     if (stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
   }
-  if (handoffBusy || !window.GnHost || !window.GnHost.hostAbsent(room)) return;
+  if (handoffBusy || !window.GnHost) return;
   if ((room.life && room.life.closed) || bb().stage === "over") return;
+  const host = window.GnHost.host(room);
+  const seat = host.id && room.players && room.players[host.id];
+  const gone = !!(host.id && seat && window.GnHost.isGone(seat, serverNow()));
+  if (!window.GnHost.hostAbsent(room) && !gone) return;
+  if (host.id === uid) return;
   handoffBusy = true;
-  autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
+  const job = gone && !window.GnHost.hostAbsent(room) ? takeHost(code, uid, room) : autoHost(code, uid, room, serverNow());
+  Promise.resolve(job).catch(() => false).then(() => { handoffBusy = false; });
 }
 
 /* Room lifecycle (gn-life.js). The host's own pause freezes the clock. */
@@ -996,6 +1002,14 @@ function playerName(pid) {
   return row && row.name ? row.name : "Someone";
 }
 
+function hostMissing() {
+  if (!room || !window.GnHost) return false;
+  if (window.GnHost.hostAbsent(room)) return true;
+  const host = window.GnHost.host(room);
+  const seat = host.id && room.players && room.players[host.id];
+  return !!(host.id && seat && window.GnHost.isGone(seat, serverNow()));
+}
+
 function renderLobby() {
   const who = (pid) => icoOf(pid) + esc(playerName(pid)) + (pid === room.hostId ? ' <span class="bb-host">Host</span>' : "");
   const gold = teamPlayers("gold").map(who).join(", ") || "Waiting";
@@ -1027,7 +1041,7 @@ function renderLobby() {
     <div class="bb-packs">${packBits}</div>
     ${modeBits}
     ${isHost() ? `<button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
-      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>` : `<p class="bb-status">Waiting for the host to start.</p>`}`;
+      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>` : `<p class="bb-status">${hostMissing() ? "The host left. Someone here will start." : "Waiting for the host to start."}</p>`}`;
 }
 
 function renderH2h() {
@@ -1402,19 +1416,37 @@ els["join-form"].addEventListener("submit", async (event) => {
 
 /* ---------- boot ---------- */
 
+async function quickHost() {
+  try {
+    const mod = await import("../quickhost.js");
+    if (!mod.wantsQuickHost()) return false;
+    show(els.gate, false);
+    show(els.connect, true);
+    const next = await mod.quickHostRoom("blockbuster");
+    uid = (await mod.settledUid()) || uid;
+    if (await joinRoom(next, mod.hostName(), true)) return true;
+  } catch (e) {
+    setError(e && e.message ? e.message : "Couldn't open a room. Try again.");
+  }
+  showGate("");
+  return false;
+}
+
 function boot() {
   show(els.connect, true);
+  let started = false;
   onUser((user) => {
-    if (!user) return;
+    if (!user || !user.uid || started) return;
+    started = true;
     uid = user.uid;
     const qCode = normalizeCode(param("room") || param("code"));
     const qName = cleanName(param("name"));
     if (qName && !els["join-name"].value) els["join-name"].value = qName;
     showGate(qCode);
-    if (qCode.length === 4 && (qName || (JSON.parse(localStorage.getItem(PLAYER_KEY) || "null") || {}).name)) {
-      const name = qName || cleanName(JSON.parse(localStorage.getItem(PLAYER_KEY)).name);
-      if (name) joinRoom(qCode, name, param("host") === "1");
-    }
+    const saved = (() => { try { return JSON.parse(localStorage.getItem(PLAYER_KEY) || "null"); } catch (e) { return null; } })();
+    const name = qName || (saved && saved.code === qCode ? cleanName(saved.name) : "");
+    if (qCode.length === 4 && name) joinRoom(qCode, name, param("host") === "1");
+    else if (qCode.length !== 4) quickHost();
   });
   ensureUser().catch(() => {
     show(els.connect, false);

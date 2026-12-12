@@ -42,13 +42,13 @@
       body += '<rect x="16" y="16" width="200" height="300" rx="14" fill="none" stroke="#f2c14e" stroke-width="5"/>' +
         '<circle cx="116" cy="140" r="78" fill="#1d3a8a"/>' +
         star(116, 140, 58, "url(#" + id + "g)", "#fff1a8", 2.5) +
-        '<text x="116" y="278" text-anchor="middle" font-family="Avenir Next Condensed, Arial Narrow, Impact, sans-serif" font-weight="800" font-size="40" fill="#1d3a8a" textLength="148" lengthAdjust="spacing">' + (label || "JEWISH") + "</text>";
+        '<text x="116" y="274" text-anchor="middle" font-family="Avenir Next Condensed, Arial Narrow, Helvetica Neue Condensed, Impact, sans-serif" font-weight="800" font-size="28" fill="#1d3a8a">' + (label || "JEWISH") + "</text>";
     } else {
       body += '<rect x="16" y="16" width="200" height="300" rx="14" fill="none" stroke="#c9d3ea" stroke-width="5"/>' +
         '<circle cx="116" cy="140" r="78" fill="#e8ecf6"/>' +
         '<circle cx="116" cy="112" r="28" fill="#8d9cc4"/><path d="M66 196c6-40 94-40 100 0z" fill="#8d9cc4"/>' +
-        '<text x="116" y="268" text-anchor="middle" font-family="Avenir Next Condensed, Arial Narrow, Impact, sans-serif" font-weight="800" font-size="32" fill="#3a4a78">NOT</text>' +
-        '<text x="116" y="308" text-anchor="middle" font-family="Avenir Next Condensed, Arial Narrow, Impact, sans-serif" font-weight="800" font-size="32" fill="#3a4a78" textLength="148" lengthAdjust="spacing">JEWISH</text>';
+        '<text x="116" y="262" text-anchor="middle" font-family="Avenir Next Condensed, Arial Narrow, Helvetica Neue Condensed, Impact, sans-serif" font-weight="800" font-size="26" fill="#3a4a78">NOT</text>' +
+        '<text x="116" y="296" text-anchor="middle" font-family="Avenir Next Condensed, Arial Narrow, Helvetica Neue Condensed, Impact, sans-serif" font-weight="800" font-size="26" fill="#3a4a78">JEWISH</text>';
     }
     return '<svg viewBox="0 0 240 340" aria-hidden="true" focusable="false">' + defs + body + "</svg>";
   }

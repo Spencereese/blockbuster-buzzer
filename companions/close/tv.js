@@ -29,7 +29,7 @@
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-gear", "ce-gear", "ce-opt-pack", "ce-opt-rounds", "ce-opt-tw",
     "ce-cfg", "tv-game", "ce-round", "ce-clock", "ce-type", "ce-stage", "ce-timer", "ce-timer-bar", "ce-board", "tv-over",
-    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next"
+    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next", "tv-home"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -94,7 +94,7 @@
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], !NOINPUT);
   }
-  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+  function message(text) { setText(els["tv-msg-text"], text); show(els["tv-home"], false); screen("tv-msg"); }
 
   /* Inline SVG QR, not canvas (blank canvas QR on Fire TV WebView 66). */
   function drawQr(text) {
@@ -393,10 +393,14 @@
       var now = serverNow();
       var left = Math.max(0, end - now);
       if (clock) {
-        var secs = String(Math.ceil(left / 1000));
-        if (clock.textContent !== secs) clock.textContent = secs;
-        if (left <= 5000 && (S.ph === "guess" || S.ph === "tell")) addClass(clock, "is-low");
-        else delClass(clock, "is-low");
+        var guessing = S && (S.ph === "guess" || S.ph === "tell") && !S.early && left > 900;
+        if (!guessing) { clock.textContent = ""; delClass(clock, "is-low"); }
+        else {
+          var secs = String(Math.ceil(left / 1000));
+          if (clock.textContent !== secs) clock.textContent = secs;
+          if (left <= 5000) addClass(clock, "is-low");
+          else delClass(clock, "is-low");
+        }
       }
       var startAt = S.at || now;
       var span = Math.max(1, end - startAt);
@@ -412,7 +416,10 @@
         bar.__t = next;
       }
       if (left > 40) requestFrame(step);
-      else timerOn = false;
+      else {
+        timerOn = false;
+        if (clock) { clock.textContent = ""; delClass(clock, "is-low"); }
+      }
     };
     requestFrame(step);
   }
@@ -457,15 +464,28 @@
       return 0.06 + 0.88 * Math.max(0, Math.min(1, f));
     };
   }
+  /* Close guesses share one row and step sideways, so labels never stack
+     up over the question or the TV header. */
   function levels(items) {
     var sorted = items.slice().sort(function (a, b) { return a.pos - b.pos; });
-    var lastAt = [-1, -1, -1, -1];
-    for (var i = 0; i < sorted.length; i++) {
-      var lv = 0;
-      while (lv < 3 && lastAt[lv] > sorted[i].pos - 0.2) lv++;
-      sorted[i].lv = lv;
-      lastAt[lv] = sorted[i].pos;
+    var cluster = [], i, k, base, mid;
+    function flush() {
+      if (!cluster.length) return;
+      mid = (cluster.length - 1) / 2;
+      for (k = 0; k < cluster.length; k++) {
+        base = (k - mid) * 8;
+        if (cluster[0].pos < 0.28) base = k * 8;
+        else if (cluster[cluster.length - 1].pos > 0.72) base = (k - (cluster.length - 1)) * 8;
+        cluster[k].lv = 0;
+        cluster[k].nudge = base;
+      }
+      cluster = [];
     }
+    for (i = 0; i < sorted.length; i++) {
+      if (cluster.length && sorted[i].pos - cluster[cluster.length - 1].pos > 0.22) flush();
+      cluster.push(sorted[i]);
+    }
+    flush();
   }
   function pct(f) { return (f * 100).toFixed(2) + "%"; }
 
@@ -609,7 +629,7 @@
         var it = items[i];
         html += '<div class="ce-mark lv' + it.lv + (showParts ? " is-dot" : "") + '" id="ce-mk' + i + '" style="left:' + (it.pos < 0.5 ? "0%" : "100%") + '" data-to="' + pct(it.pos) + '">' +
           '<span class="ce-stem"></span>' + pinSvg(avOf(it.r.p)) +
-          (showParts ? "" : '<span class="ce-tag">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span>") + "</div>";
+          (showParts ? "" : '<span class="ce-tag" style="margin-left:' + (it.nudge || 0) + 'rem">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span>") + "</div>";
       }
     }
     var aPos = sc(res.a);
@@ -911,7 +931,7 @@
   var deadTimer = 0;
   function deadRoom(text) {
     clearTimeout(deadTimer);
-    if (!VIA) { message(text + " Press Back for the menu."); return; }
+    if (!VIA) { message(text); show(els["tv-home"], true); return; }
     message(text + " Opening a new room\u2026");
     var from = code;
     deadTimer = setTimeout(function () {
@@ -981,6 +1001,7 @@
     event.preventDefault();
   });
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-home"]) els["tv-home"].addEventListener("click", goHubMenu);
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
   els["tv-gear"].addEventListener("click", function () {

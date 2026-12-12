@@ -24,7 +24,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-chips",
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-home", "tv-lobby", "tv-code-big", "tv-chips",
     "tv-start", "tv-over", "tv-over-title", "tv-scores", "tv-again", "tv-to-lobby", "rf-canvas", "rf-over-art", "tv-qr", "rf-splash"
   ].forEach(function (id) { els[id] = $(id); });
 
@@ -91,6 +91,7 @@
   }
   function message(text) {
     setText(els["tv-msg-text"], text || "");
+    show(els["tv-home"], false);
     if (text) {
       screen("tv-msg");
       show(els["rf-splash"], false);
@@ -534,7 +535,7 @@
   var deadTimer = 0;
   function deadRoom(text) {
     clearTimeout(deadTimer);
-    if (!VIA) { message(text + " Press Back for the menu."); return; }
+    if (!VIA) { message(text); show(els["tv-home"], true); return; }
     message(text + " Opening a new room\u2026");
     var from = code;
     deadTimer = setTimeout(function () {
@@ -615,6 +616,7 @@
     if (kc === 88 || kc === 67) keys.f = 0;
   });
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-home"]) els["tv-home"].addEventListener("click", goHubMenu);
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
   els["tv-to-lobby"].addEventListener("click", function () { ending = false; setStage("lobby"); });

@@ -43,7 +43,7 @@
     { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write, draw, guess. See how it goes wrong." },
     { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot them." },
     { id: "ridgefire", players: [1, 4], occasion: ["party", "family"], href: "companions/ridgefire/index.html", blurb: "Co-op run-and-gun. Hold your phone sideways." },
-    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/buzzer/index.html?host=1&tv=1", blurb: "No board. The app runs it." },
+    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/blockbuster/index.html", blurb: "Teams buzz and name the movie." },
     { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "No cards needed." },
     { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Team word clues." },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." },

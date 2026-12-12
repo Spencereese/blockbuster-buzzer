@@ -1548,11 +1548,10 @@ label[for="join-host"] { display: none !important; }
 input.is-bad { border-color: #ff6b6b !important; box-shadow: 0 0 0 3px rgba(255, 107, 107, .35); animation: gn-bad-shake .35s ease; }
 @keyframes gn-bad-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
-/* Resume: a labeled pill pinned to the bottom, so the cards never jump when it
-   shows up or goes away (2.81). */
+/* Resume sits in the page flow, full width, so it cannot cover the next card. */
 #home-resume.resume-card {
-  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  max-width: 520px; margin: 0 auto; min-height: 0; padding: 10px 14px; gap: 12px;
+  position: relative; left: auto; right: auto; bottom: auto; z-index: 1;
+  max-width: none; margin: 0 0 12px; min-height: 0; padding: 10px 14px; gap: 12px;
   animation: gn-resume-in .28s ease-out;
 }
 #home-resume .mark, #home-resume .tile-emblem { width: 44px; height: 44px; flex: 0 0 44px; }
@@ -1561,7 +1560,7 @@ input.is-bad { border-color: #ff6b6b !important; box-shadow: 0 0 0 3px rgba(255,
 #home-resume .resume-text .resume-code { margin-left: 0; font-size: 22px; letter-spacing: 0.16em; line-height: 1.1; }
 #home-resume .resume-go { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent, #f5c518); color: #1a1422; }
 #home-resume .resume-go svg { width: 22px; height: 22px; margin-left: 2px; }
-body.has-resume .wrap { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+body.has-resume .wrap { padding-bottom: 22px; }
 @keyframes gn-resume-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* iPhone app: Cast button in place of the home TV button (cast-mode.js). */

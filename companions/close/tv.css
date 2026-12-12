@@ -40,14 +40,15 @@ body.tv {
 .tv-gold { background: #ff9f1c; color: #0e2233; border-color: #ff9f1c; box-shadow: 0 0 1rem rgba(255, 159, 28, 0.4); }
 .tv-focus:focus { outline: 0.25rem solid #ffe3b0; outline-offset: 0.3rem; box-shadow: 0 0 1.4rem rgba(255, 227, 176, 0.6); }
 .tv-panel { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; padding-top: 1.4rem; position: relative; }
+.ce-stage { overflow: visible; }
 #tv-msg, .tv-over:not([hidden]) { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; }
 .tv-lede { margin: 0 0 2rem; font-size: 2.2rem; max-width: 60rem; line-height: 1.3; }
 
 /* Lobby */
 .tv-lobby:not([hidden]) { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
 .tv-lobby-copy { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 3rem; }
-.ce-logo { margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 5.6rem; line-height: 1; text-transform: uppercase; color: #ffe3b0; text-shadow: 0.25rem 0.25rem 0 #c2410c; }
-.ce-logo em { color: #2ec4b6; text-shadow: 0.25rem 0.25rem 0 #0b5d55; }
+.ce-logo { margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif; font-style: normal; font-weight: 800; font-size: 5.2rem; line-height: 0.92; letter-spacing: 0.045em; text-transform: uppercase; color: #ffe3b0; text-shadow: 0.14rem 0.14rem 0 #9a3412; }
+.ce-logo em { font-style: normal; color: #7eeadf; text-shadow: 0.14rem 0.14rem 0 #0b5d55; }
 .ce-sub { margin: 0.4rem 0 1.2rem; font-size: 1.6rem; color: #cfe3e6; }
 .tv-kicker { color: #ff9f1c; font-size: 1.2rem; }
 .tv-code { margin: 0 0 0.6rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 8rem; letter-spacing: 0.12em; line-height: 1; color: #ffe3b0; text-shadow: 0 0 2rem rgba(255, 159, 28, 0.35); }
@@ -93,7 +94,7 @@ body.tv {
 /* Intro card */
 .ce-intro { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; -webkit-animation: ce-zoom 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; animation: ce-zoom 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .ce-intro .ce-rn { margin: 0; font-size: 2rem; color: #2ec4b6; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 800; }
-.ce-intro h2 { margin: 0.4rem 0 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 6.4rem; line-height: 1; text-transform: uppercase; color: #ffe3b0; text-shadow: 0.3rem 0.3rem 0 #c2410c; }
+.ce-intro h2 { margin: 0.4rem 0 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif; font-style: normal; font-weight: 800; font-size: 5.6rem; line-height: 0.95; letter-spacing: 0.04em; text-transform: uppercase; color: #ffe3b0; text-shadow: 0.16rem 0.16rem 0 #9a3412; }
 .ce-intro p { margin: 0; font-size: 2rem; color: #cfe3e6; max-width: 62rem; line-height: 1.35; }
 @-webkit-keyframes ce-zoom { from { opacity: 0; -webkit-transform: scale(0.6); } to { opacity: 1; -webkit-transform: scale(1); } }
 @keyframes ce-zoom { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
@@ -156,9 +157,13 @@ body.tv {
 .ce-mark .ce-pin { position: absolute; left: -0.95rem; top: -2.15rem; width: 1.9rem; height: 2.5rem; display: block; overflow: visible; }
 .ce-mark .ce-tag { position: absolute; left: 0; bottom: 2.5rem; -webkit-transform: translateX(-50%); transform: translateX(-50%); white-space: nowrap; padding: 0.35rem 0.9rem; border-radius: 0.7rem; background: #123247; border: 2px solid rgba(255, 255, 255, 0.35); font-size: 1.5rem; font-weight: 700; text-align: center; }
 .ce-mark .ce-tag b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 2.05rem; color: #ffe3b0; }
-.ce-mark.lv1 .ce-tag { bottom: 7.2rem; } .ce-mark.lv2 .ce-tag { bottom: 11.9rem; } .ce-mark.lv3 .ce-tag { bottom: 16.6rem; }
+.ce-mark.lv1 .ce-tag { bottom: 5.4rem; }
+.ce-mark.lv2 .ce-tag, .ce-mark.lv3 .ce-tag { bottom: 5.4rem; }
+.ce-mark.is-shift .ce-tag { margin-left: 5.2rem; }
+.ce-mark.is-shift.is-left .ce-tag { margin-left: -5.2rem; }
 .ce-mark .ce-stem { position: absolute; left: -1px; bottom: 0.5rem; width: 2px; background: rgba(255, 255, 255, 0.45); }
-.ce-mark.lv0 .ce-stem { height: 2rem; } .ce-mark.lv1 .ce-stem { height: 6.6rem; } .ce-mark.lv2 .ce-stem { height: 11.3rem; } .ce-mark.lv3 .ce-stem { height: 16rem; }
+.ce-mark.lv0 .ce-stem { height: 2rem; }
+.ce-mark.lv1 .ce-stem, .ce-mark.lv2 .ce-stem, .ce-mark.lv3 .ce-stem { height: 4.8rem; }
 .ce-mark.is-over { opacity: 1; }
 .ce-mark.is-over .ce-pin { opacity: 0.7; }
 .ce-mark.is-over .ce-tag { border-color: #ef476f; background: #3a1c2a; }
@@ -208,7 +213,8 @@ body.tv {
 .ce-picks li em { font-style: normal; color: #ffd166; margin-left: 0.5rem; }
 
 /* Over */
-.ce-winner { margin: 0.4rem 0 1.4rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 6rem; line-height: 1; text-transform: uppercase; color: #ffe3b0; text-shadow: 0.3rem 0.3rem 0 #c2410c; -webkit-animation: ce-zoom 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; animation: ce-zoom 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.ce-winner { margin: 0.4rem 0 1.4rem; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif; font-style: normal; font-weight: 800; font-size: 5.4rem; line-height: 0.95; letter-spacing: 0.03em; text-transform: uppercase; color: #ffe3b0; text-shadow: 0.16rem 0.16rem 0 #9a3412; -webkit-animation: ce-zoom 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; animation: ce-zoom 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.tv-home { margin-top: 1.6rem; }
 .ce-final { list-style: none; margin: 0; padding: 0; width: 44rem; }
 .ce-final li { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; margin: 0 0 0.6rem; padding: 0.7rem 1.4rem; border-radius: 0.9rem; background: #123247; font-size: 2rem; font-weight: 700; }
 .ce-final li.is-win { background: #ff9f1c; color: #0e2233; }

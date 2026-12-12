@@ -86,11 +86,34 @@
     var lobby = !st || st === "lobby";
     var picks = { trivia: $("tv-pick-trivia"), blockbuster: $("tv-pick-bb"), take5tv: $("tv-pick-t5") };
     if (games) games.style.display = lobby ? "" : "none";
+    var lobbyEl = $("tv-lobby");
+    if (lobbyEl) {
+      var cn = String(lobbyEl.className || "").replace(/\s*is-bb/g, "");
+      if (game === "blockbuster") cn += " is-bb";
+      if (lobbyEl.className !== cn) lobbyEl.className = cn;
+    }
     for (var id in picks) {
       if (picks.hasOwnProperty(id) && picks[id]) picks[id].className = "tv-btn tv-focus tv-game-pick" + (id === key ? " is-on" : "");
     }
     if (brand && setText) setText(brand, names[key]);
     try { document.title = names[key] + " · Game Night"; } catch (e) {}
+  }
+
+  function faceSvg(row) {
+    var id = String((row && (row.pid || row.name)) || "p");
+    var n = 0, i;
+    for (i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) >>> 0;
+    var ring = ["#f5c518", "#7eb6ff", "#ff8a5b", "#69db7c", "#e599f7", "#ffd43b"][n % 6];
+    var hairs = [
+      '<path d="M16 30c0-14 32-16 32 2v6H16z" fill="#2a2118"/>',
+      '<path d="M14 32c2-16 36-14 36 4-2 4-6 2-8 0-6 6-14 6-20 0-2 2-6 4-8-4z" fill="#1c140c"/>',
+      '<path d="M18 30c2-12 26-14 28 2" fill="none" stroke="#2a2118" stroke-width="7" stroke-linecap="round"/>',
+      '<path d="M14 28h36v8c-8 4-28 4-36 0z" fill="#3a2a18"/>'
+    ];
+    return '<svg class="gn-face" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="36" r="24" fill="#fff6e8"/><circle cx="32" cy="36" r="24" fill="none" stroke="' + ring + '" stroke-width="5"/>' +
+      hairs[n % 4] +
+      '<circle cx="24" cy="36" r="3" fill="#1a1408"/><circle cx="40" cy="36" r="3" fill="#1a1408"/>' +
+      '<path d="M25 46c4 4 10 4 14 0" fill="none" stroke="#1a1408" stroke-width="2.4" stroke-linecap="round"/></svg>';
   }
 
   function lobbyRows(ctx) {
@@ -120,8 +143,8 @@
       if (!people.length) return "<li class=\"bb-wait\">Waiting</li>";
       return people.map(function (row) {
         var host = row.pid === ctx.room.hostId;
-        return '<li class="bb-person' + (host ? " is-host" : "") + '">' + ctx.avatarHtml(row, "tv-av-chip") +
-          "<span>" + ctx.esc(row.name) + "</span>" +
+        return '<li class="bb-person' + (host ? " is-host" : "") + '">' + faceSvg(row) +
+          '<span class="bb-name">' + ctx.esc(row.name) + "</span>" +
           (host ? '<span class="tv-host-tag">Host</span>' : "") + "</li>";
       }).join("");
     }
@@ -182,7 +205,7 @@
         var on = n >= need;
         var partial = n > 0 && !on;
         var style = on ? "background:" + g.color + ";color:" + g.ink : "";
-        var name = compact && g.short ? g.short : g.name;
+        var name = g.short || g.name;
         var count = need > 1 ? " " + Math.min(n, need) + "/" + need : "";
         return '<li class="' + (on ? "is-on" : partial ? "is-partial" : "") + '" style="' + style + '">' + ctx.esc(name + count) + "</li>";
       }).join("");
@@ -279,7 +302,9 @@
     ctx.show($("tv-bb"), false);
     ctx.setText(ctx.els["tv-code-big"], ctx.code);
     var url = ctx.joinUrl(ctx.code);
-    ctx.setText(ctx.els["tv-link"], url.replace(/^https?:\/\//, ""));
+    ctx.setText(ctx.els["tv-link"], "Scan to join");
+    var games = $("tv-games");
+    if (games) games.style.display = "none";
     ctx.drawQr(url);
     var n = lobbyRows(ctx).length;
     ctx.setText(ctx.els["tv-count"], n ? n + (n === 1 ? " player in" : " players in") : "Waiting for players");
@@ -304,7 +329,7 @@
     var box = $("bb-face");
     if (!box) return;
     var face = bb.face || {};
-    var rows = lobbyRows(ctx);
+    var rows = ctx.playerRows(ctx.room.players);
     function byId(pid) {
       var i;
       for (i = 0; i < rows.length; i++) if (rows[i].pid === pid) return rows[i];
@@ -314,13 +339,13 @@
       var row = byId(face[team]);
       var live = bb.turn === team;
       var ready = !bb.turn;
-      var name = row ? ctx.esc(row.name) : "Waiting";
-      var av = row ? ctx.avatarHtml(row, "tv-av-big") : "";
+      var name = row && row.name ? ctx.esc(row.name) : "Waiting";
+      var av = row ? faceSvg(row) : "";
       var note = live ? "15 seconds" : ready ? "Ready to buzz" : "Buzzed";
       return '<div class="bb-face is-' + team + (live || ready ? " is-live" : "") + '">' + av +
-        '<span class="bb-face-team">' + label + "</span>" +
+        '<span class="bb-face-copy"><span class="bb-face-team">' + label + "</span>" +
         '<span class="bb-face-name">' + name + "</span>" +
-        '<span class="bb-face-note">' + note + "</span></div>";
+        '<span class="bb-face-note">' + note + "</span></span></div>";
     }
     var html = side("gold", "Gold") + '<div class="bb-face-vs">vs</div>' + side("blue", "Blue");
     if (box.getAttribute("data-html") !== html) {
@@ -343,10 +368,10 @@
     var gold = nameOf(ctx, face.gold);
     var blue = nameOf(ctx, face.blue);
     var line = gold + " vs " + blue;
-    if (bb.challenge) line = "Challenge! The host will decide.";
-    else if (bb.turn === "gold") line = gold + " has 15 seconds";
-    else if (bb.turn === "blue") line = blue + " has 15 seconds";
-    else line = "First to buzz starts the clock";
+    if (bb.challenge) line = gold + " vs " + blue + "  ·  Challenge. The host will decide.";
+    else if (bb.turn === "gold") line = gold + " vs " + blue + "  ·  " + gold + " has 15 seconds";
+    else if (bb.turn === "blue") line = gold + " vs " + blue + "  ·  " + blue + " has 15 seconds";
+    else line = gold + " vs " + blue + "  ·  First to buzz starts the clock";
     ctx.setText($("bb-join-small"), line);
     paintRacks(ctx, bb);
     paintClock(ctx);
@@ -417,7 +442,7 @@
     if (ctx.els["tv-podium"]) {
       ctx.els["tv-podium"].innerHTML = podium.slice(0, 3).map(function (row, i) {
         return '<li class="tv-score' + (i === 0 ? " is-lead" : "") + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-          ctx.avatarHtml(row, "tv-av-chip") + '<span class="tv-who">' + ctx.esc(row.name) + "</span></li>";
+          faceSvg(row) + '<span class="tv-who">' + ctx.esc(row.name) + "</span></li>";
       }).join("");
     }
     if (ctx.els["tv-final"]) {

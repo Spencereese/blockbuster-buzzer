@@ -64,13 +64,13 @@ body[data-companion="close"] .gn-ach-toast { top: calc(var(--safe-top, 0px) + 58
 .ce-res p { margin: 8px 0 0; font-size: 16px; font-weight: 700; }
 @keyframes ce-bounce { from { transform: scale(0.7); } to { transform: none; } }
 .ce-intro { margin: 34px 0; text-align: center; }
-.ce-intro b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 40px; line-height: 1.05; text-transform: uppercase; color: var(--title, #ffe3b0); }
+.ce-intro b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif; font-style: normal; font-weight: 800; font-size: 36px; line-height: 0.95; letter-spacing: 0.04em; text-transform: uppercase; color: var(--title, #ffe3b0); }
 .ce-intro span { display: block; margin-top: 8px; font-size: 15px; color: var(--ink-dim, #b9cfd4); }
 .ce-final { list-style: none; margin: 10px 0 14px; padding: 0; }
 .ce-final li { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface, #14324a); font-weight: 700; }
 .ce-final li.is-win { background: #ff9f1c; color: #0e2233; }
 .ce-final li.is-me { outline: 2px solid #2ec4b6; }
-.ce-win { margin: 10px 0 6px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-style: italic; font-weight: 800; font-size: 38px; text-transform: uppercase; color: var(--title, #ffe3b0); }
+.ce-win { margin: 10px 0 6px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif; font-style: normal; font-weight: 800; font-size: 34px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--title, #ffe3b0); }
 
 .ce-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 60; background: rgba(4, 12, 18, 0.7); display: flex; align-items: flex-end; }
 .ce-sheet[hidden] { display: none; }
