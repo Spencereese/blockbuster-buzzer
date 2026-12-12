@@ -29,10 +29,19 @@
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
   var MAXV = 999999999999;
   var T = { intro: 7000, tell: 60000, guess: 45000, range: 55000, hilo: 25000, show: 75000 };
-  var REV = { guess: 12000, range: 12000, hilo: 8000, show: 15000, skip: 4500 };
+  var REV = { guess: 12000, range: 12000, hilo: 10000, show: 15000, skip: 6000 };
+  /* After the last lock, hold the guesses a beat so the flip into the
+     reveal doesn't cut the round off. A last-second lock still closes
+     on the original deadline. */
+  var EARLY_BEAT = 2800;
+  /* After the clock hits zero, wait so a lock that left the phone at
+     the buzzer can land before the answer is scored. */
+  var LOCK_GRACE = 700;
   var BOARD = { guess: 8000, range: 8000, hilo: 6000, show: 8000, skip: 0 };
   var HILO_LINKS = 4;
-  var PTS = { win: 500, exact: 500, second: 200, allOver: 200, teller: 100, rBest: 600, rHit: 250, rPin: 1000, hilo: 100, show: 1500, perfect: 1000, showOver: 500, pred: 300 };
+  /* Showcase is a finale, not the whole match: a perfect one (800) is less
+     than one exact guess (1,000). A huge range scores 0, not a free hit. */
+  var PTS = { win: 500, exact: 500, second: 200, allOver: 200, teller: 100, rBest: 600, rHit: 200, rPin: 800, hilo: 100, show: 600, perfect: 200, showOver: 200, pred: 150 };
   var NAMES = { guess: "Closest Without Going Over", range: "Range Bet", hilo: "Higher or Lower", show: "The Showcase" };
 
   function P() { return root.CloseEnoughPacks; }
@@ -166,7 +175,7 @@
 
   /* ---------- packs ---------- */
 
-  var FACT_PACKS = ["animals", "space", "food", "history", "body"];
+  var FACT_PACKS = ["animals", "space", "food", "history", "body", "movies", "sports", "everyday", "weird"];
   function factPool(pack) {
     var packs = P().packs;
     var list = [];
@@ -248,23 +257,43 @@
     return { rows: out, allOver: allOver };
   }
 
-  /* Range bets. rows: [{ p, lo, hi }]. The tightest range that holds the
-     answer wins; any other range that holds it scores a little; a
-     pinpoint (lo = hi = answer) scores the most. */
-  function scoreRange(a, rows) {
+  /* Widest range that can still score. A span of 1 to 99,999 is over
+     this for every real answer, so it pays nothing. */
+  function rangeCap(a, year) {
+    a = a > 0 ? a : 0;
+    if (year) return 100;
+    if (a < 20) return Math.max(8, a * 3);
+    return Math.max(20, nice(a) * 2);
+  }
+  /* 1 at a pinpoint width, 0 at the cap. Squared so a sloppy range
+     falls off fast instead of collecting a flat bonus. */
+  function rangeFactor(a, width, year) {
+    var cap = rangeCap(a, year);
+    if (!(width >= 0) || width >= cap) return 0;
+    var t = 1 - width / cap;
+    return t * t;
+  }
+  /* Range bets. rows: [{ p, lo, hi }]. Only a tight range that holds the
+     answer scores. The tightest of those wins; a pinpoint scores the most.
+     year: true for "what year" questions (a shorter cap). */
+  function scoreRange(a, rows, year) {
     var out = [], i, r, w = Infinity;
     for (i = 0; i < rows.length; i++) {
       var lo = Math.min(rows[i].lo, rows[i].hi), hi = Math.max(rows[i].lo, rows[i].hi);
-      r = { p: rows[i].p, lo: lo, hi: hi, hit: lo <= a && a <= hi, pts: 0, width: hi - lo };
+      r = { p: rows[i].p, lo: lo, hi: hi, hit: lo <= a && a <= hi, pts: 0, width: hi - lo, wide: false };
       out.push(r);
       if (r.hit && r.width < w) w = r.width;
     }
     for (i = 0; i < out.length; i++) {
       r = out[i];
       if (!r.hit) continue;
-      if (r.width === 0) { r.pin = true; r.best = true; r.pts = PTS.rPin; }
-      else if (r.width === w) { r.best = true; r.pts = PTS.rBest; }
-      else r.pts = PTS.rHit;
+      var pay = rangeFactor(a, r.width, year);
+      if (pay <= 0) { r.wide = true; continue; }
+      if (r.width === 0) { r.pin = true; r.best = true; r.pts = PTS.rPin; continue; }
+      var pts = Math.round((r.width === w ? PTS.rBest : PTS.rHit) * pay);
+      if (pts < 50) continue;
+      if (r.width === w) r.best = true;
+      r.pts = pts;
     }
     return { rows: out };
   }
@@ -554,7 +583,7 @@
         if (S.rt === "guess") rows.push({ p: list[i], v: x.v });
         else rows.push({ p: list[i], lo: x.lo, hi: x.hi });
       }
-      res = S.rt === "guess" ? scoreGuess(S.q.a, rows) : scoreRange(S.q.a, rows);
+      res = S.rt === "guess" ? scoreGuess(S.q.a, rows) : scoreRange(S.q.a, rows, !!(S.q && S.q.y));
       res.kind = S.rt;
       res.missed = [];
       for (i = 0; i < list.length; i++) if (!inputOf(S, ins, list[i])) res.missed.push(list[i]);
@@ -654,6 +683,61 @@
     return out;
   }
 
+  function lateJoin(S, order) {
+    for (var i = 0; i < order.length; i++) if (S.o.indexOf(order[i]) === -1) return true;
+    return false;
+  }
+  /* A fake tip the engine would actually apply. An invalid card must not
+     keep a transaction firing every tick. */
+  function sabPending(S, sabs, order) {
+    if (!S.tw || !sabs || S.ph !== "guess" || (S.rt !== "guess" && S.rt !== "range")) return false;
+    var list = eligible(S, order);
+    var by, s;
+    for (by in sabs) {
+      if (!sabs.hasOwnProperty(by)) continue;
+      s = sabs[by];
+      if (!s || s.q !== S.id || (S.su && S.su[by]) || S.o.indexOf(by) === -1) continue;
+      if (s.to === by || list.indexOf(s.to) === -1) continue;
+      return true;
+    }
+    return false;
+  }
+  function allLocked(S, ins, order) {
+    var list = eligible(S, order);
+    if (!list.length) return false;
+    for (var i = 0; i < list.length; i++) if (!locked(S, ins, list[i])) return false;
+    return true;
+  }
+  /* True only when tick() would write. Callers use this to skip idle
+     transactions on rooms/{code}/close/g. */
+  function stepDue(g, now, opts) {
+    opts = opts || {};
+    if (!g) return false;
+    var life = opts.life || {};
+    if (life.pause || life.closed) return false;
+    var order = opts.order || [];
+    var stage = g.stage || "lobby";
+    if ((stage === "lobby" || stage === "over") && typeof g.start === "number" && g.start > now - 60000) return order.length > 0;
+    if (stage !== "play" || typeof g.s !== "string") return false;
+    var S;
+    try { S = JSON.parse(g.s); } catch (e) { return false; }
+    if (life.lastPause && life.lastPause.id && S.pz !== life.lastPause.id) return true;
+    var ins = opts.ins || {};
+    if (S.ph === "intro" || S.ph === "board") return now >= (S.nx || 0) || lateJoin(S, order);
+    if (S.ph === "tell") {
+      if (now >= S.dl) return true;
+      if (!S.q || order.indexOf(S.q.teller) === -1) return true;
+      return !!inputOf(S, ins, S.q.teller);
+    }
+    if (S.ph === "guess") {
+      if (now >= S.dl + (S.early ? 0 : LOCK_GRACE)) return true;
+      if (!S.early && allLocked(S, ins, order)) return true;
+      return sabPending(S, opts.sabs, order);
+    }
+    if (S.ph === "reveal") return now >= (S.nx || 0);
+    return false;
+  }
+
   /* One due step on rooms/{code}/close/g. opts: order, ins, sabs, cfg,
      life, rng, avoid. Returns { changed, g }. */
   function tick(g, now, opts) {
@@ -711,12 +795,12 @@
       for (var i = 0; i < list.length; i++) if (!locked(S, ins, list[i])) { all = false; break; }
       if (all && !S.early) {
         S.early = 1;
-        if (S.dl > now + 1200) S.dl = now + 1200;
+        if (S.dl > now + EARLY_BEAT) S.dl = now + EARLY_BEAT;
         ev(S, "all", now);
         changed = true;
       }
       /* Grace after the deadline so a last-second lock reaches every device. */
-      if (now >= S.dl + (S.early ? 0 : 700)) { reveal(S, ins, now, order); changed = true; }
+      if (now >= S.dl + (S.early ? 0 : LOCK_GRACE)) { reveal(S, ins, now, order); changed = true; }
     } else if (S.ph === "reveal") {
       if (due || now >= S.nx) {
         if (shouldBoard(S)) {
@@ -749,6 +833,7 @@
     fmt: fmt, parseDec: parseDec, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
     scoreGuess: scoreGuess, scoreRange: scoreRange, scoreHilo: scoreHilo, scoreShow: scoreShow,
     trueTip: trueTip, fakeTip: fakeTip, newGame: newGame, tick: tick, eligible: eligible, role: role,
-    inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool
+    inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool,
+    stepDue: stepDue
   };
 })(typeof window !== "undefined" ? window : this);
