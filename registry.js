@@ -14,6 +14,8 @@
       To add an icon, draw it in hub.js.
       Optional players: [min, max] and mins (typical minutes) feed the
       TV picker preview (tv-picker.html).
+      Optional needsTv: true when a phone cannot start the game.
+      The home tile shows "Needs a TV" and the menu button says "Enter TV code".
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
       One tile per game: a helper for the same game played with real
@@ -191,6 +193,7 @@ window.HUB = {
       icon: "hall",
       ready: true,
       category: "game",
+      needsTv: true,
       theme: {
         bg: "#141810",
         bgGlow: "#3d5a28",
@@ -969,6 +972,7 @@ window.HUB = {
       mark: "ED",
       ready: true,
       category: "game",
+      needsTv: true,
       theme: {
         bg: "#140c1c",
         bgGlow: "#5b2a86",

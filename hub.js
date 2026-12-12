@@ -85,8 +85,10 @@
      (players, minutes). A tap opens that game's menu (menu.html). */
   function menuTile(game, way) {
     var T = window.GnTeaser, p = game.players || [2, 8], m = game.mins || 20, mt = T.meta(game.id) || {};
-    /* A row with note: true shows its blurb as a small badge on the art. */
+    /* A row with note: true shows its blurb as a small badge on the art.
+       Every TV-only game (registry needsTv) shows "Needs a TV" the same way. */
     var note = way && way.note ? (way.blurb || game.blurb || "") : "";
+    if (!note && game.needsTv) note = "Needs a TV";
     return '<div class="card-row tile gm-card" data-companion="' + esc(game.id) + '" style="--gm-accent:' + (mt.accent || "#f5c518") + ";--gm-ink:" + (mt.ink || "#1a1020") + '">' +
       '<a class="card" href="menu.html?g=' + esc(game.id) + '">' +
       '<span class="gm-art" aria-hidden="true">' + T.html(game.id, "card") + "</span>" +
@@ -158,11 +160,13 @@
     });
     joinForm.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (joinBusy) return;
       var code = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       var name = joinName.value.replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
       joinCode.value = code;
+      if (joinError) joinError.textContent = "";
       if (code.length !== 4) {
-        badField(joinCode);
+        sayJoin("Enter the 4-letter code on the TV", joinCode);
         return;
       }
       if (!name) {
@@ -170,11 +174,69 @@
         badField(joinName);
         return;
       }
-      location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
+      joinBusy = true;
+      var btn = joinForm.querySelector("button");
+      if (btn) btn.disabled = true;
+      lookupRoom(code).then(function (open) {
+        if (!open) {
+          sayJoin("Check the code on the TV", joinCode);
+          return;
+        }
+        location.href = joinHref(code, name);
+      }).catch(function () {
+        location.href = joinHref(code, name);
+      }).then(function () {
+        joinBusy = false;
+        if (btn && document.body.contains(btn)) btn.disabled = false;
+      });
     });
+    showReturnedCode();
   }
 
-  /* A missing field shakes and glows red in place; no error line pushes the layout. */
+  var joinBusy = false;
+  function sayJoin(message, field) {
+    if (joinError) joinError.textContent = message || "";
+    if (field) badField(field);
+  }
+  function joinHref(code, name) {
+    return "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
+  }
+  /* A room we can sit down in: it exists, it is not closed, and it is not past 12 hours. */
+  function roomIsOpen(data) {
+    if (!data) return false;
+    if (data.life && data.life.closed) return false;
+    if (typeof data.createdAt === "number" && data.createdAt > 0 && data.createdAt < Date.now() - 12 * 60 * 60 * 1000) return false;
+    return true;
+  }
+  function lookupRoom(code) {
+    return Promise.all([
+      import("./auth.js"),
+      import("https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js")
+    ]).then(function (mods) {
+      return mods[0].ensureUser().then(function () {
+        return mods[1].get(mods[1].ref(mods[0].db, "rooms/" + code));
+      });
+    }).then(function (snap) {
+      if (!snap || !snap.exists()) return false;
+      return roomIsOpen(snap.val() || {});
+    });
+  }
+  /* The room page sends a bad code back here instead of staying on Buzzer Room. */
+  function showReturnedCode() {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get("badcode") !== "1") return;
+      var code = String(q.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      if (code) joinCode.value = code;
+      sayJoin("Check the code on the TV", joinCode);
+      q.delete("badcode");
+      q.delete("code");
+      var qs = q.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    } catch (e) {}
+  }
+
+  /* A missing field shakes, glows, and takes focus. The join box also sets a short line. */
   function badField(input) {
     input.classList.remove("is-bad");
     void input.offsetWidth;

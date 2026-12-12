@@ -95,6 +95,8 @@ body.gmenu * { box-sizing: border-box; }
 .gmenu-item.is-play .gmenu-pt { color: var(--gm-ink); }
 .gmenu-item.is-play.is-focus { border-color: #fff; background: var(--gm-accent); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 8px 24px rgba(0, 0, 0, 0.4); }
 .gmenu-item.is-play.is-focus .ico { background: rgba(0, 0, 0, 0.2); color: var(--gm-ink); }
+.gmenu-item.is-play.is-code { font-size: 20px; letter-spacing: 0.02em; }
+.gmenu-item.is-play.is-code .lab { white-space: nowrap; }
 .gmenu-item.is-off .ico { opacity: 0.6; }
 
 /* how to play: three pictures, no paragraph */
