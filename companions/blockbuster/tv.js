@@ -49,19 +49,31 @@
     return out;
   }
 
+  function gone(room, row) {
+    return !!(row && window.GnHost && window.GnHost.isGone(row, Date.now()));
+  }
+
+  function here(room, pid) {
+    var row = room.players && room.players[pid];
+    return !!(row && !gone(room, row));
+  }
+
   function countTeam(room, team) {
     var n = 0, id, row;
     for (id in (room.players || {})) {
       if (!room.players.hasOwnProperty(id)) continue;
       row = room.players[id] || {};
-      if (row.team === team) n++;
+      if (row.team === team && !gone(room, row)) n++;
     }
     return n;
   }
 
+  function hostHere(room) {
+    return !!(room.hostId && here(room, room.hostId));
+  }
+
   function canStart(room) {
-    var hostIn = !!(room.hostId && room.players && room.players[room.hostId]);
-    return hostIn && countTeam(room, "gold") >= 2 && countTeam(room, "blue") >= 2;
+    return hostHere(room) && countTeam(room, "gold") >= 2 && countTeam(room, "blue") >= 2;
   }
 
   function paintPicker(room, els, setText) {
@@ -81,6 +93,12 @@
     try { document.title = names[key] + " · Game Night"; } catch (e) {}
   }
 
+  function lobbyRows(ctx) {
+    var rows = ctx.playerRows(ctx.room.players).filter(function (row) { return !row.off; });
+    rows.sort(function (a, b) { return a.joined - b.joined; });
+    return rows;
+  }
+
   function paintTeams(ctx) {
     var box = $("tv-teams");
     var chips = ctx.els["tv-chips"];
@@ -90,20 +108,32 @@
       if (chips) ctx.show(chips, true);
       return;
     }
-    var gold = teamRows(ctx, "gold");
-    var blue = teamRows(ctx, "blue");
-    function list(rows) {
-      if (!rows.length) return "<li>Waiting</li>";
-      return rows.map(function (row) {
+    var rows = lobbyRows(ctx);
+    var gold = [], blue = [], open = [], i;
+    for (i = 0; i < rows.length; i++) {
+      var team = teamOf(ctx.room, rows[i].pid);
+      if (team === "gold") gold.push(rows[i]);
+      else if (team === "blue") blue.push(rows[i]);
+      else open.push(rows[i]);
+    }
+    function list(people) {
+      if (!people.length) return "<li class=\"bb-wait\">Waiting</li>";
+      return people.map(function (row) {
         var host = row.pid === ctx.room.hostId;
-        return "<li>" + ctx.esc(row.name) + (host ? " (host)" : "") + "</li>";
+        return '<li class="bb-person' + (host ? " is-host" : "") + '">' + ctx.avatarHtml(row, "tv-av-chip") +
+          "<span>" + ctx.esc(row.name) + "</span>" +
+          (host ? '<span class="tv-host-tag">Host</span>' : "") + "</li>";
       }).join("");
     }
+    var extra = open.length
+      ? '<div class="bb-team is-open"><p class="bb-team-name">Picking a team</p><ul class="bb-team-list">' + list(open) + "</ul></div>"
+      : "";
     box.innerHTML =
       '<div class="bb-team is-gold"><p class="bb-team-name">Gold</p><ul class="bb-team-list">' + list(gold) + "</ul></div>" +
-      '<div class="bb-team is-blue"><p class="bb-team-name">Blue</p><ul class="bb-team-list">' + list(blue) + "</ul></div>";
+      '<div class="bb-team is-blue"><p class="bb-team-name">Blue</p><ul class="bb-team-list">' + list(blue) + "</ul></div>" + extra;
     ctx.show(box, true);
     if (chips) ctx.show(chips, false);
+    return rows.length;
   }
 
   function collection(bb, team) {
@@ -216,16 +246,16 @@
       ring.setAttribute("stroke-dasharray", RING.toFixed(1));
       ring.setAttribute("stroke-dashoffset", (RING * (1 - frac)).toFixed(1));
     }
-    el.className = "tv-clock" + (parts.left <= 5000 ? " is-urgent" : "") + (parts.running ? "" : " is-paused");
+    el.className = "tv-clock" + (text === "Time" ? " is-label" : "") + (parts.left <= 5000 && text !== "Time" ? " is-urgent" : "") + (parts.running ? "" : " is-paused");
     if (ctx.show) ctx.show($("bb-paused"), !!bb.paused);
   }
 
   function paintStartBb(ctx, btn, note) {
     var room = ctx.room;
     var bb = room.blockbuster || {};
-    var players = ctx.playerRows(room.players);
-    var hostIn = !!(room.hostId && room.players && room.players[room.hostId]);
-    var pending = ctx.startAsked && bb.start && bb.start >= ctx.startAsked - 5000;
+    var players = lobbyRows(ctx);
+    var hostIn = hostHere(room);
+    var pending = hostIn && ctx.startAsked && bb.start && bb.start >= ctx.startAsked - 5000;
     var text = "";
     if (!players.length) text = "Waiting for players to join";
     else if (!hostIn) text = "Waiting for a host";
@@ -251,7 +281,7 @@
     var url = ctx.joinUrl(ctx.code);
     ctx.setText(ctx.els["tv-link"], url.replace(/^https?:\/\//, ""));
     ctx.drawQr(url);
-    var n = ctx.playerRows(room.players).length;
+    var n = lobbyRows(ctx).length;
     ctx.setText(ctx.els["tv-count"], n ? n + (n === 1 ? " player in" : " players in") : "Waiting for players");
     ctx.setText(ctx.els["tv-pack"], "Up next: Blockbuster  ·  " + packLabel(bb));
     paintTeams(ctx);
@@ -270,6 +300,36 @@
     return row && row.name ? ctx.esc(row.name) : "Someone";
   }
 
+  function paintFace(ctx, bb) {
+    var box = $("bb-face");
+    if (!box) return;
+    var face = bb.face || {};
+    var rows = lobbyRows(ctx);
+    function byId(pid) {
+      var i;
+      for (i = 0; i < rows.length; i++) if (rows[i].pid === pid) return rows[i];
+      return null;
+    }
+    function side(team, label) {
+      var row = byId(face[team]);
+      var live = bb.turn === team;
+      var ready = !bb.turn;
+      var name = row ? ctx.esc(row.name) : "Waiting";
+      var av = row ? ctx.avatarHtml(row, "tv-av-big") : "";
+      var note = live ? "15 seconds" : ready ? "Ready to buzz" : "Buzzed";
+      return '<div class="bb-face is-' + team + (live || ready ? " is-live" : "") + '">' + av +
+        '<span class="bb-face-team">' + label + "</span>" +
+        '<span class="bb-face-name">' + name + "</span>" +
+        '<span class="bb-face-note">' + note + "</span></div>";
+    }
+    var html = side("gold", "Gold") + '<div class="bb-face-vs">vs</div>' + side("blue", "Blue");
+    if (box.getAttribute("data-html") !== html) {
+      box.innerHTML = html;
+      box.setAttribute("data-html", html);
+    }
+    ctx.show(box, true);
+  }
+
   function paintH2h(ctx, bb) {
     showBb(ctx);
     ctx.setText($("bb-meta"), "Head-to-Head  ·  Round " + (bb.round || 1));
@@ -277,6 +337,7 @@
     ctx.show(band, true);
     ctx.setText(band, "Category");
     ctx.setText($("bb-question"), bb.cat || "Get ready…");
+    paintFace(ctx, bb);
     ctx.show($("bb-lot"), false);
     var face = bb.face || {};
     var gold = nameOf(ctx, face.gold);
@@ -296,7 +357,8 @@
     ctx.setText($("bb-meta"), "Dealing  ·  Round " + (bb.round || 1));
     ctx.show($("bb-catband"), false);
     var winner = bb.winner === "blue" ? "Blue" : "Gold";
-    ctx.setText($("bb-question"), winner + " won the buzz. The winner keeps 2 of 4, the loser keeps 1 of 2.");
+    var why = bb.cat === "Time ran out." || bb.cat === "Valid title." || bb.cat === "The title was thrown out." ? " " + bb.cat : "";
+    ctx.setText($("bb-question"), winner + " won the buzz." + why + " The winner keeps 2 of 4, the loser keeps 1 of 2.");
     ctx.show($("bb-lot"), false);
     ctx.setText($("bb-join-small"), "Clue-givers are picking on their phones.");
     paintRacks(ctx, bb);
@@ -378,6 +440,7 @@
     ctx.setText(ctx.els["tv-room"], "Room " + ctx.code);
     paintShell(ctx);
     if (stage !== "over" && ctx.confetti) ctx.confetti(false);
+    if (stage !== "h2h") ctx.show($("bb-face"), false);
     if (stage === "lobby" || !stage) { paintLobby(ctx); return true; }
     if (stage === "over") { paintOver(ctx, bb); return true; }
     if (stage === "h2h") { paintH2h(ctx, bb); return true; }
