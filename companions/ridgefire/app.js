@@ -17,7 +17,9 @@ const COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-submit", "lobby", "lobby-code", "lobby-people",
-  "lobby-start", "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-slot", "pad-lag", "pad-lives", "rotate", "qh-slot"
+  "lobby-start", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
+  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-slot", "pad-lag", "pad-lives", "rotate", "qh-slot",
+  "pad-home", "bar-home", "home-ask", "home-stay", "home-go"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -119,7 +121,7 @@ function startLink() {
     db: modDb(), code, uid,
     forceRtdb: param("force") === "rtdb",
     onEvent: (ev, m) => { if (ev === "mode") { mode = m; paintLag(); } },
-    onTv: (v) => { tvState = v || {}; paintLives(); },
+    onTv: (v) => { tvState = v || {}; paintLives(); if (stageNow() === "over") paintOver(); },
     onHaptic: () => {}
   });
   window.__rfPhone = { link, mode: () => link.mode() };
@@ -147,9 +149,12 @@ function render() {
   }
   const st = stageNow();
   const playing = st === "play";
+  const over = st === "over";
   document.body.classList.toggle("rf-playing", playing);
   show(els.pad, playing);
-  show(els.lobby, !playing);
+  show(els.over, over);
+  show(els.lobby, !playing && !over);
+  if (!playing) show(els["home-ask"], false);
   if (playing) {
     const slot = mySlot();
     els["pad-slot"].style.background = slot >= 0 ? COLORS[slot] : "#556";
@@ -158,6 +163,7 @@ function render() {
     paintRotate();
     return;
   }
+  if (over) { paintOver(); return; }
   paintQuick();
   const list = players();
   const html = list.map((p, i) => `<li class="${p.off ? "is-off" : ""}"><i style="background:${i < 4 ? COLORS[i] : "#556"}"></i>${esc(p.name)}${p.pid === uid ? " (you)" : ""}</li>`).join("");
@@ -167,7 +173,19 @@ function render() {
   els["lobby-code"].textContent = code;
   els["lobby-people"].innerHTML = html;
   show(els["lobby-start"], isHost() && list.length >= 1);
-  els["lobby-start"].textContent = st === "over" ? "Back to lobby" : "Start";
+  els["lobby-start"].textContent = "Start";
+}
+
+function paintOver() {
+  const list = players().slice(0, 4).map((p, i) => {
+    const row = (room.players || {})[p.pid] || {};
+    return { name: p.name, score: typeof row.score === "number" ? row.score : 0, color: i < 4 ? COLORS[i] : "#556" };
+  }).sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
+  const html = list.map((p) => `<li><i style="background:${p.color}"></i><span>${esc(p.name)}</span><b>${p.score}</b></li>`).join("");
+  if (els["over-scores"].__h !== html) { els["over-scores"].innerHTML = html; els["over-scores"].__h = html; }
+  const won = tvState.st === "over" && typeof tvState.lives === "number" && tvState.lives > 0;
+  els["over-title"].textContent = won ? "You made it" : "Game over";
+  show(els["over-actions"], isHost());
 }
 
 function paintLag() {
@@ -179,17 +197,10 @@ function paintLives() {
   for (let i = 0; i < 5; i++) h += `<i class="${i < lives ? "" : "is-lost"}"></i>`;
   if (els["pad-lives"].__h !== h) { els["pad-lives"].innerHTML = h; els["pad-lives"].__h = h; }
 }
-function padIsTilted() {
-  return document.body.classList.contains("rf-tilt");
-}
-
 function paintRotate() {
   const portrait = window.innerHeight > window.innerWidth;
   const playing = document.body.classList.contains("rf-playing");
-  /* Tilt the pad in portrait so a portrait-locked app can still play.
-     In a real landscape web view the normal layout is used. */
-  document.body.classList.toggle("rf-tilt", playing && portrait);
-  if (els.rotate) show(els.rotate, false);
+  show(els.rotate, playing && portrait);
 }
 window.addEventListener("resize", paintRotate);
 window.addEventListener("orientationchange", () => setTimeout(paintRotate, 200));
@@ -203,11 +214,8 @@ function stickCenter() {
   stick.r = r.width / 2;
 }
 function stickMove(ev) {
-  let dx = (ev.clientX - stick.cx) / (stick.r * 0.7);
-  let dy = (ev.clientY - stick.cy) / (stick.r * 0.7);
-  /* getBoundingClientRect is in viewport space. After the pad is tilted
-     90° CCW, a finger along the stick's visual X is a viewport Y change. */
-  if (padIsTilted()) { const vx = dx, vy = dy; dx = -vy; dy = vx; }
+  const dx = (ev.clientX - stick.cx) / (stick.r * 0.7);
+  const dy = (ev.clientY - stick.cy) / (stick.r * 0.7);
   const len = Math.sqrt(dx * dx + dy * dy);
   let kx = dx, ky = dy;
   if (len > 1) { kx = dx / len; ky = dy / len; }
@@ -274,12 +282,33 @@ document.addEventListener("keyup", (ev) => {
   if (ev.key === "x" && link) link.button("f", false);
 });
 
+async function setStage(next) {
+  const patch = { stage: next };
+  if (next === "play") patch.start = serverTimestamp();
+  await update(ref(db, "rooms/" + code + "/ridgefire/g"), patch);
+}
 els["lobby-start"].addEventListener("click", async () => {
-  try {
-    if (stageNow() === "over") await update(ref(db, "rooms/" + code + "/ridgefire/g"), { stage: "lobby", start: null });
-    else await update(ref(db, "rooms/" + code + "/ridgefire/g"), { stage: "play", start: serverTimestamp() });
-  } catch (e) { setError("Only the host or the TV can start."); }
+  try { await setStage("play"); }
+  catch (e) { setError("Only the host or the TV can start."); }
 });
+els["over-again"].addEventListener("click", async () => {
+  try { await setStage("play"); }
+  catch (e) { setError("Only the host or the TV can start."); }
+});
+els["over-lobby"].addEventListener("click", async () => {
+  try { await setStage("lobby"); }
+  catch (e) { setError("Only the host or the TV can start."); }
+});
+
+function askHome(event) {
+  if (!document.body.classList.contains("rf-playing")) return;
+  event.preventDefault();
+  show(els["home-ask"], true);
+}
+els["pad-home"].addEventListener("click", askHome);
+els["bar-home"].addEventListener("click", askHome);
+els["home-stay"].addEventListener("click", () => show(els["home-ask"], false));
+els["home-go"].addEventListener("click", () => { location.href = "../../index.html"; });
 
 ["join-code", "join-name"].forEach((id) => {
   els[id].addEventListener("input", () => {
