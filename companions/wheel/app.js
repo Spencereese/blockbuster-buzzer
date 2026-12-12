@@ -502,6 +502,8 @@ function pump() {
 /* ---------- moves ---------- */
 
 async function doMove(k, v) {
+  /* The letter tap is the gesture that unlocks audio, before the result comes back. */
+  if (window.WheelTone) { try { window.WheelTone.unlock(); } catch (e) {} }
   if (!S) return;
   /* Don't drop a new spin/vowel after a hit just because the previous
      write is still finishing. Firebase already applied it (a moved). */
@@ -646,8 +648,28 @@ function wheelHtml() {
 
 function lettersHtml(set, kind) {
   const rev = S.rev || "";
-  return `<div class="wl-keys is-${kind}">` + set.split("").map((ch) =>
-    `<button type="button" class="wl-key" data-${kind}="${ch}" ${rev.indexOf(ch) !== -1 ? "disabled" : ""}>${ch}</button>`).join("") + "</div>";
+  const answer = E.puzzleOf(S).answer;
+  return `<div class="wl-keys is-${kind}">` + set.split("").map((ch) => {
+    const used = rev.indexOf(ch) !== -1;
+    const hit = used && answer.indexOf(ch) !== -1;
+    const miss = used && !hit;
+    const cls = "wl-key" + (hit ? " is-hit" : "") + (miss ? " is-miss" : "");
+    const label = miss ? ch + ", not in the puzzle" : hit ? ch + ", in the puzzle" : ch;
+    return `<button type="button" class="${cls}" data-${kind}="${ch}" aria-label="${esc(label)}" ${used ? "disabled" : ""}>${ch}</button>`;
+  }).join("") + "</div>";
+}
+
+function usedHtml() {
+  const rev = S.rev || "";
+  const answer = E.puzzleOf(S).answer;
+  let html = '<p class="wl-used" aria-label="Letters called">';
+  for (let i = 0; i < 26; i++) {
+    const ch = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".charAt(i);
+    if (rev.indexOf(ch) === -1) html += "<span>" + ch + "</span>";
+    else if (answer.indexOf(ch) !== -1) html += '<b class="is-hit">' + ch + "</b>";
+    else html += '<s class="is-miss">' + ch + "</s>";
+  }
+  return html + "</p>";
 }
 
 function turnHtml() {
@@ -768,7 +790,7 @@ function renderPlay() {
     return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
   }
   return `<p class="wl-round">Round ${S.r} of ${S.n} \u00b7 You: <b>${E.money(mine)}</b></p>
-    ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${takeoverHtml()}`;
+    ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${usedHtml()}${takeoverHtml()}`;
 }
 
 /* Spin moment hides the scores and the top-right row, and it has no letter
@@ -880,6 +902,72 @@ async function quickHost() {
 }
 
 let lastTurnBuzz = "";
+let cueSeen = -1;
+let missTimer = 0;
+function cueFresh(e) {
+  if (!e || typeof e.at !== "number") return false;
+  const age = serverNow() - e.at;
+  return age >= -1000 && age < 2200;
+}
+function dismissMiss() {
+  clearTimeout(missTimer);
+  missTimer = 0;
+  const box = $("wl-miss");
+  if (!box) return;
+  box.classList.remove("is-on");
+  box.hidden = true;
+}
+function paintMiss(letter) {
+  const box = $("wl-miss");
+  if (!box || !E.missCallout) return;
+  const call = E.missCallout(letter);
+  const title = $("wl-miss-title");
+  const sub = $("wl-miss-sub");
+  if (title) title.textContent = call.title;
+  if (sub) sub.textContent = call.sub;
+  box.hidden = false;
+  box.classList.remove("is-on");
+  void box.offsetWidth;
+  box.classList.add("is-on");
+  clearTimeout(missTimer);
+  missTimer = setTimeout(dismissMiss, E.MISS_HOLD || 2000);
+}
+function playLetterCue(e) {
+  const tone = window.WheelTone;
+  const sound = window.WheelSound || window.GnSound;
+  if (tone && tone.event && tone.event(e)) return;
+  /* Don't open an AudioContext here. A tap already unlocked the shared player, or sound stays off. */
+  if (!sound || !sound.play || !sound.ready || !sound.ready()) return;
+  if (sound.muted && sound.muted()) return;
+  try {
+    if (e.k === "miss" || e.k === "vmiss") sound.play("miss");
+    else sound.play("ding", e.n || 1);
+  } catch (err) {}
+}
+function noteCue(stage) {
+  if (stage !== "play" || !S || !S.e || typeof S.e.id !== "number") {
+    if (stage !== "play") dismissMiss();
+    return;
+  }
+  if (S.e.id === cueSeen) return;
+  const first = cueSeen < 0;
+  cueSeen = S.e.id;
+  const k = S.e.k;
+  const letter = k === "miss" || k === "vmiss" || k === "hit" || k === "vowel";
+  if (first && !(letter && cueFresh(S.e))) return;
+  if (k === "miss" || k === "vmiss") {
+    paintMiss(S.e.l);
+    if (S.e.p === uid && window.WheelVibe) { try { window.WheelVibe.miss(); } catch (err) {} }
+    playLetterCue(S.e);
+    return;
+  }
+  if (k === "hit" || k === "vowel") {
+    dismissMiss();
+    playLetterCue(S.e);
+    return;
+  }
+  if (k === "solve" || k === "over") dismissMiss();
+}
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -898,6 +986,7 @@ function render() {
     lastTurnBuzz = buzz;
   }
   noteAnnounce();
+  noteCue(stage);
   let html = "";
   if (stage === "lobby") html = renderLobby();
   else if (stage === "over") html = renderOver();
@@ -1189,7 +1278,61 @@ window.addEventListener("resize", () => sizePhoneBoard());
 
 /* ---------- boot ---------- */
 
+/* Localhost only: paint a real missed-letter result without opening a room. */
+function localMissPreview() {
+  let host = "";
+  try { host = location.hostname; } catch (e) { return false; }
+  if (host !== "localhost" && host !== "127.0.0.1") return false;
+  if (param("preview") !== "miss") return false;
+  const order = ["p1", "p2"];
+  let s = E.newGame(order, [0, 0, 0], 1);
+  let spun = E.act(s, "p1", "spin", { w: 0, ms: 2200 }, 20);
+  if (!spun.ok) return false;
+  s = E.land(spun.state, 3000);
+  const hit = E.act(s, "p1", "letter", "T", 4000);
+  if (!hit.ok || hit.state.e.k !== "hit") return false;
+  s = hit.state;
+  spun = E.act(s, "p1", "spin", { w: 1, ms: 2200 }, 5000);
+  if (!spun.ok) return false;
+  s = E.land(spun.state, 8000);
+  let ch = "Q";
+  const answer = E.puzzleOf(s).answer;
+  if (answer.indexOf(ch) !== -1) {
+    const cons = E.CONSONANTS;
+    for (let i = 0; i < cons.length; i++) {
+      if (answer.indexOf(cons.charAt(i)) === -1) { ch = cons.charAt(i); break; }
+    }
+  }
+  const missed = E.act(s, "p1", "letter", ch, 9000);
+  if (!missed.ok || missed.state.e.k !== "miss") return false;
+  s = missed.state;
+  s.e.at = Date.now();
+  uid = "p1";
+  code = "PLAY";
+  myName = "Sam";
+  room = {
+    hostId: "p2",
+    game: "wheel",
+    tvId: "tv",
+    players: {
+      p1: { name: "Sam", av: 0, joined: 1 },
+      p2: { name: "Alex", av: 1, joined: 2 }
+    },
+    wheel: { stage: "play", a: 3, s: JSON.stringify(s) }
+  };
+  S = s;
+  sRaw = room.wheel.s;
+  show(els.connect, false);
+  show(els.gate, false);
+  show(els.play, true);
+  if (els["room-code"]) els["room-code"].textContent = "PLAY";
+  document.title = "Sam \u00b7 PLAY";
+  render();
+  return true;
+}
+
 function boot() {
+  if (localMissPreview()) return;
   show(els.connect, true);
   let started = false;
   onUser((user) => {

@@ -47,6 +47,57 @@
 }
 .wl-key:active { background: var(--accent, #f5c518); color: var(--accent-ink, #1a1030); }
 .wl-key:disabled { opacity: 0.25; text-decoration: line-through; }
+.wl-key.is-hit,
+.wl-key.is-hit:disabled {
+  opacity: 1;
+  text-decoration: none;
+  background: #f5c518;
+  color: #1a1030;
+  border-color: #f5c518;
+}
+.wl-key.is-miss,
+.wl-key.is-miss:disabled {
+  opacity: 1;
+  color: #fff7f2;
+  border-color: #ffb4a8;
+  text-decoration: line-through;
+  text-decoration-color: #ffb4a8;
+  text-decoration-thickness: 3px;
+  background:
+    linear-gradient(#ffb4a8, #ffb4a8) center / 68% 3px no-repeat,
+    #4a0d12;
+}
+.wl-used {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  color: #e4d9c8;
+}
+.wl-used span,
+.wl-used b,
+.wl-used s {
+  min-width: 1.2em;
+  padding: 0 2px;
+  border-radius: 3px;
+  text-align: center;
+  text-decoration: none;
+}
+.wl-used .is-hit {
+  background: #f5c518;
+  color: #1a1030;
+}
+.wl-used .is-miss {
+  background: #ffb4a8;
+  color: #2a0a0e;
+  text-decoration: line-through;
+  text-decoration-color: #2a0a0e;
+  text-decoration-thickness: 2px;
+}
 .wl-field input { font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
 .wl-mini { width: min(64vw, 260px); margin: 4px auto 6px; }
 .wl-mini svg { display: block; width: 100%; height: auto; }
@@ -542,5 +593,48 @@ body.wl-spin-moment .wl-tools {
   margin-left: auto; flex: 0 0 auto; min-height: 36px; padding: 6px 16px; border-radius: 999px;
   border: 1px solid var(--line, rgba(255, 255, 255, 0.28)); background: transparent;
   color: var(--ink-dim, #c4bba6); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+/* Wrong letter: a short, high-contrast callout over the phone. */
+.wl-miss {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 108px 24px 24px;
+  background: rgba(8, 4, 14, 0.72);
+  pointer-events: none;
+}
+.wl-miss[hidden] { display: none !important; }
+.wl-miss-card {
+  width: min(92vw, 420px);
+  margin: 0;
+  padding: 22px 18px 20px;
+  border-radius: 18px;
+  background: #4a0d12;
+  color: #fff7f2;
+  border: 3px solid #ffb4a8;
+  text-align: center;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.wl-miss.is-on .wl-miss-card { animation: wl-miss-pop 0.55s ease-out; }
+.wl-miss-mark { display: block; width: 64px; height: 64px; margin: 0 auto 8px; color: #ffb4a8; }
+.wl-miss-title { margin: 0; font-size: 40px; font-weight: 900; line-height: 1.05; letter-spacing: 0.01em; color: inherit; }
+.wl-miss-sub { margin: 8px 0 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: inherit; }
+@keyframes wl-miss-pop {
+  0% { transform: translateX(0); background: #ffd0c4; color: #2a0a0e; border-color: #2a0a0e; }
+  16% { transform: translateX(-8px); }
+  32% { transform: translateX(7px); background: #4a0d12; color: #fff7f2; border-color: #ffb4a8; }
+  48% { transform: translateX(-4px); }
+  64% { transform: translateX(3px); background: #ffd0c4; color: #2a0a0e; border-color: #2a0a0e; }
+  100% { transform: translateX(0); background: #4a0d12; color: #fff7f2; border-color: #ffb4a8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wl-miss.is-on .wl-miss-card { animation: none; }
 }
 body.wl-spin-moment .wl-play-foot { margin-top: 6px; padding: 0 12px; }

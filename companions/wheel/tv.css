@@ -188,7 +188,11 @@ body.tv {
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .wl-banner.is-good { background: rgba(58, 165, 93, 0.3); color: #d8ffe5; }
-.wl-banner.is-bad { background: #0b0a0e; color: #ff8a7a; border: 2px solid #e23b3b; }
+.wl-banner.is-bad {
+  background: #0b0a0e; color: #ff8a7a; border: 2px solid #e23b3b;
+  white-space: normal; overflow: visible; text-overflow: clip;
+  -webkit-flex: 0 0 auto; flex: 0 0 auto;
+}
 .wl-banner.is-mis { background: rgba(232, 80, 143, 0.35); color: #ffe0ee; border: 2px solid #e8508f; }
 .wl-banner.is-big { -webkit-animation: wl-pop 0.5s ease-out; animation: wl-pop 0.5s ease-out; }
 @-webkit-keyframes wl-pop { 0% { -webkit-transform: scale(0.85); opacity: 0.2; } 100% { -webkit-transform: scale(1); opacity: 1; } }
@@ -208,9 +212,25 @@ body.tv {
 .wl-score-name i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.45rem; border-radius: 50%; }
 .wl-score-rb { margin: 0; font-size: 2.2rem; font-weight: 900; color: #ffe9a8; line-height: 1.15; }
 .wl-score-tot { margin: 0; font-size: 1.05rem; color: #cbbfae; }
-.wl-used { margin: 0.35rem 0 0; font-size: 1.25rem; letter-spacing: 0.18em; color: #9e93b0; }
-.wl-used s { color: #7b6f8e; }
-.wl-used b { color: #ffe9a8; }
+.wl-used { margin: 0.35rem 0 0; font-size: 1.25rem; letter-spacing: 0.12em; color: #e4d9c8; font-weight: 800; }
+.wl-used .is-hit,
+.wl-used b.is-hit {
+  color: #1a1030;
+  background: #f5c518;
+  text-decoration: none;
+  font-weight: 900;
+  padding: 0 0.12rem;
+  border-radius: 0.18rem;
+}
+.wl-used .is-miss,
+.wl-used s.is-miss {
+  color: #2a0a0e;
+  background: #ffb4a8;
+  text-decoration: line-through;
+  padding: 0 0.2rem;
+  border-radius: 0.18rem;
+  border-bottom: 0.14rem solid #2a0a0e;
+}
 .wl-right {
   -webkit-flex: 0 0 34rem; flex: 0 0 34rem;
   display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
@@ -327,3 +347,77 @@ body.wl-is-spinning * {
 /* Couch-size rules (2.81). */
 .wl-legend li { font-size: 1.7rem; margin-bottom: 0.55rem; }
 .wl-legend b { min-width: 11.5rem; font-size: 1.3rem; padding: 0.2rem 0.8rem; }
+
+/* Wrong letter: a short callout over the board. No grid, gap, or inset (old TVs). */
+.wl-miss {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: start;
+  -webkit-align-items: flex-start;
+  align-items: flex-start;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  padding-top: 7rem;
+  background: rgba(8, 4, 14, 0.72);
+}
+.wl-miss-card {
+  width: 36rem;
+  max-width: 86%;
+  margin: 0;
+  padding: 1.4rem 1.4rem 1.3rem;
+  border-radius: 1rem;
+  background: #4a0d12;
+  color: #fff7f2;
+  border: 0.2rem solid #ffb4a8;
+  text-align: center;
+  box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.45);
+}
+.wl-miss.is-on .wl-miss-card {
+  -webkit-animation: wl-miss-pop 0.55s ease-out;
+  animation: wl-miss-pop 0.55s ease-out;
+}
+.wl-miss-mark { display: block; width: 4.4rem; height: 4.4rem; margin: 0 auto 0.45rem; color: #ffb4a8; }
+.wl-miss-title {
+  margin: 0;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-size: 4.2rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: inherit;
+}
+.wl-miss-sub {
+  margin: 0.45rem 0 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
+}
+@-webkit-keyframes wl-miss-pop {
+  0% { -webkit-transform: translateX(0); background: #ffd0c4; color: #2a0a0e; border-color: #2a0a0e; }
+  16% { -webkit-transform: translateX(-0.55rem); }
+  32% { -webkit-transform: translateX(0.45rem); background: #4a0d12; color: #fff7f2; border-color: #ffb4a8; }
+  48% { -webkit-transform: translateX(-0.3rem); }
+  64% { -webkit-transform: translateX(0.2rem); background: #ffd0c4; color: #2a0a0e; border-color: #2a0a0e; }
+  100% { -webkit-transform: translateX(0); background: #4a0d12; color: #fff7f2; border-color: #ffb4a8; }
+}
+@keyframes wl-miss-pop {
+  0% { transform: translateX(0); background: #ffd0c4; color: #2a0a0e; border-color: #2a0a0e; }
+  16% { transform: translateX(-0.55rem); }
+  32% { transform: translateX(0.45rem); background: #4a0d12; color: #fff7f2; border-color: #ffb4a8; }
+  48% { transform: translateX(-0.3rem); }
+  64% { transform: translateX(0.2rem); background: #ffd0c4; color: #2a0a0e; border-color: #2a0a0e; }
+  100% { transform: translateX(0); background: #4a0d12; color: #fff7f2; border-color: #ffb4a8; }
+}
+.wl-miss { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wl-miss.is-on .wl-miss-card { -webkit-animation: none; animation: none; }
+}

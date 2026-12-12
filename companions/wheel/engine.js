@@ -750,6 +750,13 @@
     return (n < 0 ? "-$" : "$") + out;
   }
 
+  /* Two lines for a letter that is not in the puzzle. Same words on the TV and the phone. */
+  function missCallout(letter) {
+    var L = String(letter || "").toUpperCase().replace(/[^A-Z]/g, "").charAt(0);
+    if (!L) return { title: "Not in the puzzle", sub: "Next player!" };
+    return { title: "No " + L + "'s", sub: "No " + L + " in the puzzle \u2014 next player!" };
+  }
+
   /* One line for the TV banner and the phones. name(pid) gives a name.
      tone: "good" | "bad" | "mis" | "" */
   function describe(e, name) {
@@ -762,9 +769,9 @@
       case "spin": return { text: who + " spins\u2026", tone: "" };
       case "cash": return { text: who + " landed on " + money(e.amt) + ". Pick a consonant.", tone: "" };
       case "hit": return { text: (e.n === 1 ? "There's one " + L : "There are " + e.n + " " + L + "'s") + ". +" + money(e.amt) + " for " + who, tone: "good" };
-      case "miss": return { text: "No " + L + ". " + who + "'s turn is over.", tone: "" };
+      case "miss": return { text: missCallout(L).sub, tone: "bad" };
       case "vowel": return { text: who + " bought " + (e.n === 1 ? "one " : e.n + " ") + L + (e.n === 1 ? "" : "'s") + ".", tone: "good" };
-      case "vmiss": return { text: "No " + L + ". " + who + "'s turn is over.", tone: "" };
+      case "vmiss": return { text: missCallout(L).sub, tone: "bad" };
       case "bankrupt": return { text: "BANKRUPT! " + who + (e.amt ? " loses " + money(e.amt) + "." : " had nothing to lose."), tone: "bad" };
       case "lose": return { text: "Lose a Turn! Sorry, " + who + ".", tone: "bad" };
       case "swap": return { text: to ? "Swap Meet! " + who + " swaps money with " + to + "." : "Swap Meet! Nobody to swap with.", tone: "mis" };
@@ -792,6 +799,189 @@
     act: act, land: land, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, pass: pass,
     targetRot: targetRot, coastFromVel: coastFromVel, wedgeAt: wedgeAt, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
     spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
-    money: money, describe: describe
+    money: money, describe: describe, missCallout: missCallout, MISS_HOLD: 2000
   };
+})();
+
+/* Letter hit and miss tones for the TV and the phone. ES5, no sound files.
+   Mute follows the TV Sound button (WheelSound) and the phone Quiet setting
+   (HubSound). Audio starts on a tap so the guess that follows can be heard. */
+(function () {
+  "use strict";
+  var ctx = null;
+  var unlocked = false;
+  var resumeP = null;
+
+  function AC() {
+    return window.AudioContext || window.webkitAudioContext;
+  }
+
+  function soundOff() {
+    var ws, gs, hub;
+    try {
+      ws = window.WheelSound;
+      if (ws && typeof ws.muted === "function" && ws.muted()) return true;
+      gs = window.GnSound;
+      if (gs && gs !== ws && typeof gs.muted === "function" && gs.muted()) return true;
+      hub = window.HubSound;
+      if (hub && typeof hub.quiet === "function" && hub.quiet()) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function context() {
+    var C = AC();
+    if (!C) return null;
+    if (!ctx) {
+      try { ctx = new C(); } catch (e) { ctx = null; return null; }
+    }
+    return ctx;
+  }
+
+  function unlock() {
+    var c, b, s, p;
+    c = context();
+    if (!c) return false;
+    unlocked = true;
+    if (c.state === "suspended" && c.resume) {
+      try {
+        p = c.resume();
+        resumeP = p;
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+    }
+    try {
+      b = c.createBuffer(1, 1, 22050);
+      s = c.createBufferSource();
+      s.buffer = b;
+      s.connect(c.destination);
+      if (s.start) s.start(0);
+      else if (s.noteOn) s.noteOn(0);
+    } catch (e2) {}
+    return true;
+  }
+
+  function tone(c, type, freq, at, dur, vol, slide) {
+    var osc, amp, start, len, gain;
+    if (!c) return;
+    try {
+      osc = c.createOscillator();
+      amp = c.createGain();
+    } catch (e) { return; }
+    start = c.currentTime + (at || 0);
+    len = dur || 0.12;
+    gain = vol || 0.16;
+    osc.type = type || "square";
+    osc.frequency.setValueAtTime(freq, start);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slide), start + len);
+    amp.gain.setValueAtTime(0.0001, start);
+    amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), start + 0.01);
+    amp.gain.exponentialRampToValueAtTime(0.0001, start + len);
+    osc.connect(amp);
+    amp.connect(c.destination);
+    try {
+      if (osc.start) { osc.start(start); osc.stop(start + len + 0.02); }
+      else { osc.noteOn(start); osc.noteOff(start + len + 0.02); }
+    } catch (e2) {}
+  }
+
+  /* Classic two-beat wrong-letter buzzer: ehh, ehh. */
+  function buzz(c) {
+    tone(c, "sawtooth", 196, 0, 0.16, 0.34, 120);
+    tone(c, "square", 98, 0.012, 0.14, 0.12);
+    tone(c, "sawtooth", 174, 0.28, 0.2, 0.36, 90);
+    tone(c, "square", 87, 0.292, 0.18, 0.13);
+  }
+
+  /* Short rising ding, the opposite of the buzzer. */
+  function chime(c, n) {
+    var i, count;
+    count = n > 1 ? n : 1;
+    if (count > 4) count = 4;
+    for (i = 0; i < count; i++) {
+      tone(c, "sine", 880, i * 0.12, 0.09, 0.2);
+      tone(c, "sine", 1320, i * 0.12 + 0.045, 0.12, 0.16);
+      tone(c, "triangle", 1760, i * 0.12 + 0.07, 0.1, 0.06);
+    }
+  }
+
+  function run(fn) {
+    var c, p;
+    if (soundOff() || !unlocked) return false;
+    c = context();
+    if (!c) return false;
+    if (c.state === "running") { fn(c); return true; }
+    if (c.resume) {
+      try {
+        p = resumeP || c.resume();
+        resumeP = p;
+        if (p && p.then) {
+          p.then(function () {
+            if (!soundOff() && c.state === "running") fn(c);
+          }).catch(function () {});
+          return true;
+        }
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  function event(e) {
+    var k;
+    if (!e || !e.k) return false;
+    k = e.k;
+    if (k === "miss" || k === "vmiss") return run(buzz);
+    if (k === "hit" || k === "vowel") return run(function (c) { chime(c, e.n || 1); });
+    return false;
+  }
+
+  function bind() {
+    function once() { unlock(); }
+    document.addEventListener("pointerdown", once, true);
+    document.addEventListener("touchstart", once, true);
+    document.addEventListener("click", once, true);
+    document.addEventListener("keydown", once, true);
+  }
+
+  if (typeof document !== "undefined" && document && document.addEventListener) bind();
+
+  window.WheelTone = {
+    unlock: unlock,
+    event: event,
+    muted: soundOff,
+    ready: function () { return unlocked; }
+  };
+})();
+
+/* Miss buzz for the guesser's phone. Never throws, and never calls vibrate
+   on iOS, where the call can log a console error. */
+(function () {
+  "use strict";
+  function ios() {
+    var ua, plat, touches;
+    try {
+      ua = String(navigator.userAgent || "");
+      plat = String(navigator.platform || "");
+      touches = navigator.maxTouchPoints || 0;
+    } catch (e) { return true; }
+    if (/iP(hone|ad|od)/.test(ua)) return true;
+    if (plat === "MacIntel" && touches > 1) return true;
+    return false;
+  }
+
+  function miss() {
+    var vibe;
+    try {
+      if (typeof navigator === "undefined" || !navigator) return false;
+      if (ios()) return false;
+      vibe = navigator.vibrate;
+      if (typeof vibe !== "function") return false;
+      vibe.call(navigator, [36, 50, 64]);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  window.WheelVibe = { miss: miss };
 })();
