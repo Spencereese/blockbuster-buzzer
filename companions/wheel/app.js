@@ -22,7 +22,10 @@ const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls", "close"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
-  "play", "room-code", "code-label", "hint", "view", "remote"].forEach((id) => { els[id] = $(id); });
+  "play", "room-code", "code-label", "hint", "view", "host-open", "host-sheet", "host-done",
+  "h-newpz", "h-newpz-ask", "h-newpz-yes", "h-newpz-no",
+  "h-drop", "h-drop-ask", "h-drop-ask-text", "h-drop-yes", "h-drop-no",
+  "h-reset", "h-reset-ask", "h-reset-yes", "h-reset-no"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -40,7 +43,7 @@ let lastHtml = "";
 let sending = false;
 let sendingA = -1;
 let note = "";
-let resetArm = 0;
+let hostOpen = false;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function setHint(text) { if (els.hint) els.hint.textContent = text || ""; }
@@ -656,7 +659,9 @@ function turnHtml() {
   const waiting = sending ? '<p class="fine t-left">Sending\u2026</p>' : "";
   const tip = note ? `<p class="wl-note" role="alert">${esc(note)}</p>` : "";
   if (S.ph === "solved") {
-    return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p><p class="fine t-left">${S.r >= S.n ? "Final scores coming up\u2026" : "Next round in a moment\u2026"}</p>`;
+    const last = S.r >= S.n;
+    return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p>` +
+      `<button type="button" class="btn btn-gold" id="act-next">${last ? "Final scores" : "Next round"}</button>`;
   }
   if (S.ph === "spun" || (landHold && Date.now() < landHold)) {
     const ang = S.ph === "spun" ? (S.rf || 0) : (S.rot || 0);
@@ -803,16 +808,27 @@ function renderOver() {
       <button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>`;
 }
 
-function remoteHtml() {
-  if (!isHost() || !S || wn().stage !== "play") return "";
-  const who = nameOf(E.current(S));
-  const solved = S.ph === "solved";
-  const gone = !solved && S.o.length > 1 && playerGone(E.current(S));
-  return `<p class="wl-remote-label">Host tools</p><div class="wl-tools">
-    ${solved ? `<button type="button" class="btn btn-ghost" id="h-next">Next round now</button>` : ""}
-    <button type="button" class="btn btn-ghost" id="h-newpz">New puzzle</button>
-    ${gone ? `<button type="button" class="btn btn-ghost" id="h-drop">Remove ${esc(who)}</button>` : ""}
-    <button type="button" class="btn btn-ghost wl-danger" id="h-reset">${resetArm > Date.now() ? "Tap again to reset" : "Reset game"}</button></div>`;
+function closeHostAsks() {
+  ["h-newpz-ask", "h-drop-ask", "h-reset-ask"].forEach((id) => { if (els[id]) els[id].hidden = true; });
+}
+function openHost(on) {
+  hostOpen = !!on;
+  if (!hostOpen) closeHostAsks();
+  show(els["host-sheet"], hostOpen);
+  if (els["host-open"]) els["host-open"].setAttribute("aria-expanded", String(hostOpen));
+  document.body.classList.toggle("wl-sheet-open", hostOpen);
+}
+function paintHostTools() {
+  const on = isHost() && !!S && wn().stage === "play" && !isSpinMoment();
+  show(els["host-open"], on);
+  if (!on && hostOpen) openHost(false);
+  const who = S ? nameOf(E.current(S)) : "";
+  const solved = S && S.ph === "solved";
+  const gone = !!(S && !solved && S.o.length > 1 && playerGone(E.current(S)));
+  show(els["h-drop"], gone);
+  if (!gone && els["h-drop-ask"]) els["h-drop-ask"].hidden = true;
+  if (els["h-drop"]) els["h-drop"].textContent = gone ? "Remove " + who : "Remove player";
+  if (els["h-drop-ask-text"]) els["h-drop-ask-text"].textContent = "Remove " + who + "?";
 }
 
 let qh = null;
@@ -876,26 +892,12 @@ function render() {
       try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
     }
   }
-  const remote = remoteHtml();
-  if (els.remote.innerHTML !== remote) {
-    els.remote.innerHTML = remote;
-    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
-    on("h-skip", () => hostTool("skip"));
-    on("h-next", () => hostTool("next"));
-    on("h-newpz", () => hostTool("newpz"));
-    on("h-drop", () => hostTool("drop"));
-    on("h-reset", () => {
-      if (resetArm > Date.now()) { resetArm = 0; resetGame(); return; }
-      resetArm = Date.now() + 4000;
-      render();
-      setTimeout(render, 4100);
-    });
-  }
+  paintHostTools();
   sizePhoneBoard();
   const spinMoment = isSpinMoment();
   document.body.classList.toggle("wl-spin-moment", spinMoment);
   document.documentElement.classList.toggle("wl-spin-moment", spinMoment);
-  show(els.remote, !!remote && !spinMoment);
+  if (spinMoment && hostOpen) openHost(false);
   document.body.classList.remove("wl-has-peek");
   document.documentElement.classList.remove("wl-has-peek");
   const turnKey = S ? String(S.t) + ":" + String(S.ph) + ":" + String(E.current(S) || "") : "";
@@ -1091,6 +1093,7 @@ function bindView() {
   on("lobby", () => resetGame());
   on("ts-down", () => setTurnSec(turnSecCfg() - 15));
   on("ts-up", () => setTurnSec(turnSecCfg() + 15));
+  on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
   on("act-solve", () => { mode = "solve"; note = ""; render(); setTimeout(() => { const i = $("solve-text"); if (i) i.focus(); }, 0); });
@@ -1122,6 +1125,19 @@ els["join-av"].addEventListener("click", (event) => {
     els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
   });
 });
+els["host-open"].addEventListener("click", () => { openHost(!hostOpen); });
+els["host-done"].addEventListener("click", () => { openHost(false); });
+els["host-sheet"].addEventListener("click", (event) => { if (event.target === els["host-sheet"]) openHost(false); });
+els["h-newpz"].addEventListener("click", () => { closeHostAsks(); els["h-newpz-ask"].hidden = false; });
+els["h-newpz-no"].addEventListener("click", () => { els["h-newpz-ask"].hidden = true; });
+els["h-newpz-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); hostTool("newpz"); });
+els["h-drop"].addEventListener("click", () => { closeHostAsks(); els["h-drop-ask"].hidden = false; });
+els["h-drop-no"].addEventListener("click", () => { els["h-drop-ask"].hidden = true; });
+els["h-drop-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); hostTool("drop"); });
+els["h-reset"].addEventListener("click", () => { closeHostAsks(); els["h-reset-ask"].hidden = false; });
+els["h-reset-no"].addEventListener("click", () => { els["h-reset-ask"].hidden = true; });
+els["h-reset-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); resetGame(); });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && hostOpen) openHost(false); });
 els["join-form"].addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!uid) {

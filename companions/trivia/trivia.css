@@ -255,12 +255,51 @@ body.t-sheet-open { overflow: hidden; }
 .t-hme { margin: 0 0 6px; }
 .t-hme[hidden] { display: none; }
 
+/* One forward button, pinned so a timer tick cannot slide it out from under a tap.
+   Host-only actions live in the sheet, not in this row. */
+.t-forward {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(528px, calc(100% - 24px));
+  display: grid;
+}
+.t-forward .btn {
+  grid-area: 1 / 1;
+  min-height: 56px;
+  touch-action: manipulation;
+}
+#play.has-forward { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+#play.has-forward ~ #h-reacts { margin-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+.t-host-row { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.t-host-open {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.t-host-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.t-host-actions .btn { width: 100%; min-height: 48px; }
+.t-host-sheet .new-confirm span { color: var(--ink); font-weight: 700; }
+#remote[hidden] { display: none; }
+
 /* Slim remote bar + folded panels */
 #reveal { margin-top: 6px; }
 .t-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 4px; }
 .t-bar-group { display: contents; }
 .t-bar-group[hidden], .t-bar-btn[hidden] { display: none; }
-.t-bar-btn { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-dim); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
+.t-bar-btn { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
 .t-bar-btn.is-on, .t-bar-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-hi); }
 #pause.btn-gold { background: var(--accent); color: #2a140e; border-color: var(--accent); }
 .t-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 4px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
@@ -310,7 +349,7 @@ body.t-sheet-open { overflow: hidden; }
 .score.is-off { opacity: 0.45; }
 
 /* ---------- Pursuit: one big action at a time ---------- */
-#play.is-pu > :not(#h-pu):not(#h-bar):not(#more):not(#fair):not(#h-pad):not(#h-clock),
+#play.is-pu > :not(#h-pu):not(#h-bar):not(#h-pad):not(#h-clock),
 #player.is-pu > #p-meta, #player.is-pu > #p-question,
 #player.is-pu > #place, #player.is-pu > #gap, #player.is-pu > #p-cats, #player.is-pu > #p-cvote,
 #player.is-pu > #p-party, #player.is-pu > #buzz, #player.is-pu > #p-answer,
@@ -405,7 +444,7 @@ body.t-sheet-open { overflow: hidden; }
 
 /* Undo a right/wrong call. */
 .t-undo-toast {
-  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
   display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 999px;
   background: #f7f2ea; color: #17141f; font-weight: 800; font-size: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   animation: t-undo-in 0.25s ease-out;
