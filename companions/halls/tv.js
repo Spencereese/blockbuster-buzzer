@@ -51,6 +51,7 @@
   var startAsked = 0;
   var contAsked = 0;
   var optsOpen = false;
+  var overOptsOpen = false;
   var modesOpen = false;
   var viewHtml = "";
   var viewKey = "";
@@ -272,6 +273,10 @@
     flashKey = key;
     if (first) return;
     if (window.HJ && JUICE_COVERS[(key.match(/^[a-z]+/) || [""])[0]]) return;
+    if (window.HJ && window.HJ.cue) { window.HJ.cue(function () { showFlash(text, kind); }, 2300); return; }
+    showFlash(text, kind);
+  }
+  function showFlash(text, kind) {
     var el = els["tv-flash"];
     el.className = "tv-flash" + (kind ? " is-" + kind : "");
     el.innerHTML = "<span>" + esc(text) + "</span>";
@@ -611,10 +616,10 @@
       var q = typeof inp.q === "number" ? inp.q : 0;
       return '<div class="tv-lane is-locked' + (q >= 90 ? " is-perfect" : q >= 60 ? " is-good" : "") + '"><span class="tv-lane-q">' + grade(q) + " " + esc(q) + "</span></div>";
     }
-    if (g === "net") return '<div class="tv-lane is-net"><span class="tv-lane-t">hold…</span></div>';
-    if (g === "shy") return '<div class="tv-lane is-shy"><span class="tv-lane-t">still…</span></div>';
-    if (g === "rhythm") return '<div class="tv-lane is-drum"><span class="tv-pulse"></span><span class="tv-lane-t">drum…</span></div>';
-    if (g === "aim") return '<div class="tv-lane is-aim"><span class="tv-sweep"></span><span class="tv-lane-t">aim…</span></div>';
+    if (g === "net") return '<div class="tv-lane is-net"><span class="tv-lane-t">Holding</span></div>';
+    if (g === "shy") return '<div class="tv-lane is-shy"><span class="tv-lane-t">Stay still</span></div>';
+    if (g === "rhythm") return '<div class="tv-lane is-drum"><span class="tv-pulse"></span><span class="tv-lane-t">Drumming</span></div>';
+    if (g === "aim") return '<div class="tv-lane is-aim"><span class="tv-sweep"></span><span class="tv-lane-t">Aiming</span></div>';
     var ph = E.meterPhase ? E.meterPhase(pid) : 0;
     var el = serverNow() - ((S.tc || serverNow()) + ph);
     var e = ((el % 2600) + 2600) % 2600;
@@ -695,6 +700,7 @@
     }
     var ids = (S.order || []).filter(function (pid) { return S.wm && S.wm[pid]; });
     var many = ids.length > 3;
+    var nCls = " n" + Math.min(6, ids.length);
     var cards = ids.map(function (pid) {
       var w2 = S.wm[pid];
       var ci = creature(w2.id) || { name: "?", typ: "ember", rarity: 0 };
@@ -709,7 +715,7 @@
     var nk = freed && S.cr.nk ? hallInfo(S.cr.nk) : null;
     var title = freed ? "Freed!" + (nk && S.cr.b ? " " + typBadge(S.cr.b) + " " + ico("sword") + esc(nk.keeper) : "") : ids.length > 1 ? ico("bolt") + "Swarm! Everyone throw" : ico("bolt") + "Throw!";
     return '<p class="tv-map-lede tv-swarm-title">' + title + "</p>" +
-      '<div class="tv-swarm' + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
+      '<div class="tv-swarm' + nCls + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
   function catchBanter(id, salt) {
     if (!W.banter || !id) return "";
@@ -759,7 +765,7 @@
         '<p class="tv-swc-j' + (o.q >= 90 ? " is-perfect" : o.q >= 60 ? " is-good" : "") + '">' + (o.miss ? "—" : grade(o.q || 0) + " " + esc(o.q || 0)) + "</p></div>";
     }).join("");
     return '<p class="tv-map-lede tv-swarm-title">' + ids.filter(function (pid) { return res[pid].ok; }).length + " / " + ids.length + " caught!</p>" +
-      '<div class="tv-swarm' + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
+      '<div class="tv-swarm n' + Math.min(6, ids.length) + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
   function viewMap() {
     var fl = S.map.fl[S.map.f];
@@ -997,7 +1003,7 @@
       var lead = cueLead();
       S.clash.hits.forEach(function (h, k) {
         if (!h.d) return;
-        dm += '<span class="tv-dmg' + (h.eff > 0 ? " is-eff" : h.eff < 0 ? " is-dull" : h.crit ? " is-crit" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 23) % 70) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + (h.eff > 0 ? "▲" : h.eff < 0 ? "▼" : "") + esc(h.d) + "</span>";
+        dm += '<span class="tv-dmg' + (h.eff > 0 ? " is-eff" : h.eff < 0 ? " is-dull" : h.crit ? " is-crit" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 29) % 66) + "%;top:" + (40 - (k % 3) * 16) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + (h.eff > 0 ? "▲" : h.eff < 0 ? "▼" : "") + esc(h.d) + "</span>";
       });
     }
     var hit = mode === "clash" && S.clash && S.clash.dmg > 0;
@@ -1090,7 +1096,10 @@
       var rank = function (x) { return /is-combo/.test(x) ? 0 : /is-strong|is-dull/.test(x) ? 1 : /is-stagger/.test(x) ? 2 : /is-team/.test(x) ? 3 : 4; };
       tags = tg.map(function (x, i) { return { x: x, r: rank(x) * 10 + i }; }).sort(function (p, q) { return p.r - q.r; }).slice(0, 3).map(function (o) { return o.x; }).join("");
     }
-    var mid = call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + sayBubble(S.boss.name, c.say, true) + banterBox(c.bt) + burstSeq(c) + evoFanfare(c.rise);
+    /* Playtester: at most two floating callouts at once. A TEAM BURST card owns the middle, so the hit line and chatter step aside. */
+    var bs = burstSeq(c);
+    var mid = bs ? (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + bs + evoFanfare(c.rise) :
+      call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + (call && tags ? sayBubble(S.boss.name, c.say, true) : sayBubble(S.boss.name, c.say, true) + banterBox(c.bt)) + evoFanfare(c.rise);
     return arenaWrap("clash", a, mid);
   }
   function viewHallwin() {
@@ -1127,7 +1136,7 @@
     var rc = S.recap || { awards: [] };
     var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
     var ft = !!rc.first;
-    var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Defeat") + "</p>" +
+    var html = '<div class="tv-over-wrap' + (overOptsOpen ? " is-opts" : "") + '"><div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Defeat") + "</p>" +
       '<h1 class="tv-title">' + (ft ? (won ? "You're ready!" : "Nice try!") : won ? "Victory!" : "Defeat") + "</h1>" +
       (typeof rc.score === "number" ? '<p class="tv-score">Score <b>' + esc(rc.score) + "</b></p>" : "") +
       '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '<i class="tv-wlab">' + (rc.halls === 1 ? "Hall" : "Halls") + '</i></span><span class="tv-wchip">' + ico("clock") + mins + '<i class="tv-wlab">min</i></span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + '<i class="tv-wlab">Team Combos</i></span>' + (rc.ecs ? '<span class="tv-wchip">' + ico("bolt") + esc(rc.ecs) + '<i class="tv-wlab">Combos</i></span>' : "") + (rc.tbs ? '<span class="tv-wchip">' + ico("team") + esc(rc.tbs) + '<i class="tv-wlab">Team Bursts</i></span>' : "") + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + '<i class="tv-wlab">Duos</i></span>' : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + '<i class="tv-wlab">Caught</i></span></p></div>' +
@@ -1150,7 +1159,8 @@
     (S.order || []).forEach(function (pid) {
       var p = S.P[pid];
       var c = p && starOf(p);
-      if (!c) return;
+      /* Playtester: someone who pressed Leave room is gone from the room, so they drop off the results row */
+      if (!c || !(room.players && room.players[pid])) return;
       var info = creature(c.id) || { name: c.id };
       stars += '<div class="tv-star">' + art(c.id, { bloom: !!c.bl, shimmer: !!c.sh, still: (S.order || []).length > 4 }) + '<p class="tv-star-p">' + dot(pid) + esc(p.n) + '</p><p class="tv-star-c">Lv ' + esc(c.lv) + "</p></div>";
     });
@@ -1165,14 +1175,14 @@
     var d = cfg.d || S.cfg.d || "standard";
     var l = (cfg.l || S.cfg.l) === 4 ? 4 : 6;
     html += '<div class="tv-center"><button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-again">' + (ft && cfg.m !== "first" ? "Start the full trail" : "Play again") + '</button>' +
-      '<button type="button" class="tv-opts-btn tv-focus" id="tv-over-opts" aria-expanded="false">Options</button>' +
-      '<div class="tv-cfg is-shut" id="tv-over-cfg"><div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>' +
+      '<button type="button" class="tv-opts-btn tv-focus" id="tv-over-opts" aria-expanded="' + (overOptsOpen ? "true" : "false") + '">' + (overOptsOpen ? "Close options" : "Options") + '</button>' +
+      '<div class="tv-cfg' + (overOptsOpen ? "" : " is-shut") + '" id="tv-over-cfg"><div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>' +
       ["cozy", "standard", "wild"].map(function (k) { return '<button type="button" class="tv-seg tv-focus' + (d === k ? " is-on" : "") + '" data-cfg="d:' + k + '">' + esc((W.DIFFS[k] || {}).name || k) + "</button>"; }).join("") +
       '<span class="tv-cfg-label" style="margin-left:1.5rem">Length</span>' +
       '<button type="button" class="tv-seg tv-focus' + (l === 4 ? " is-on" : "") + '" data-cfg="l:4">Quick</button><button type="button" class="tv-seg tv-focus' + (l === 6 ? " is-on" : "") + '" data-cfg="l:6">Full</button>' +
       '</div><div class="tv-cfg-row"><span class="tv-cfg-label">Trail</span>' +
       '<button type="button" class="tv-seg tv-focus' + (cfg.m !== "daily" && cfg.m !== "first" ? " is-on" : "") + '" data-cfg="m:free">Fresh</button><button type="button" class="tv-seg tv-focus' + (cfg.m === "daily" ? " is-on" : "") + '" data-cfg="m:daily">Daily</button><button type="button" class="tv-seg tv-focus' + (cfg.m === "first" ? " is-on" : "") + '" data-cfg="m:first">First</button></div></div>' +
-      '<p class="tv-start-note" id="tv-again-note"></p></div>';
+      '<p class="tv-start-note" id="tv-again-note"></p></div></div>';
     return html;
   }
 
@@ -1198,7 +1208,9 @@
       var p = S.P[pid];
       if (!p) return "";
       var gone = !(room.players && room.players[pid]);
-      var away = gone || on[pid] === false;
+      /* Leave room removes the player from the room: drop them. A dropped connection keeps them as "away". */
+      if (gone) return "";
+      var away = on[pid] === false;
       var turn = S.stage === "catch" && !(ins[pid] && ins[pid].k === "toss") && (S.sight || (S.wm && S.wm[pid]));
       var tgt = it && (it.u === pid || it.u2 === pid);
       var tick = ins[pid] && (S.stage === "battle" || S.stage === "map" || S.stage === "event" || S.stage === "shop" || S.stage === "catch" || S.stage === "camp");
@@ -1591,6 +1603,10 @@
     }
     var key = stage + ":" + S.a;
     var view = els["tv-view"];
+    var overNow = stage === "victory" || stage === "defeat";
+    if (!overNow) overOptsOpen = false;
+    var vcls = "tv-view" + (overNow ? " is-over" : "");
+    if (view.className !== vcls) view.className = vcls;
     if (key !== viewKey) {
       viewKey = key;
       view.style.webkitAnimation = "none"; view.style.animation = "none";
@@ -1614,13 +1630,7 @@
         wireCfg(view.querySelector(".tv-cfg"));
         var overOpts = $("tv-over-opts");
         var overCfg = $("tv-over-cfg");
-        if (overOpts && overCfg) {
-          overOpts.addEventListener("click", function () {
-            var open = overCfg.className.indexOf("is-shut") !== -1;
-            overCfg.className = open ? "tv-cfg" : "tv-cfg is-shut";
-            overOpts.setAttribute("aria-expanded", open ? "true" : "false");
-          });
-        }
+        if (overOpts && overCfg) overOpts.addEventListener("click", function () { toggleOverOpts(); });
       }
       paintStart(players, again, $("tv-again-note"));
     }
@@ -1869,6 +1879,15 @@
       setText(els["tv-start-note"], "Couldn't continue. Try again.");
     });
     render();
+  }
+  /* End screen Options: kept open across re-renders, opens in view (the recap trims down), Back closes it. */
+  function toggleOverOpts(force) {
+    overOptsOpen = force === true || force === false ? force : !overOptsOpen;
+    viewHtml = "";
+    render();
+    var tgt = overOptsOpen ? els["tv-view"].querySelector("#tv-over-cfg .tv-seg.is-on") || els["tv-view"].querySelector("#tv-over-cfg .tv-focus") : $("tv-over-opts");
+    if (tgt) { try { tgt.focus(); } catch (e) {} if (tgt.scrollIntoView) try { tgt.scrollIntoView(false); } catch (e2) {} }
+    tone([overOptsOpen ? 660 : 520], 50);
   }
   function toggleOpts(force) {
     if (force === true || force === false) optsOpen = force;
@@ -2159,6 +2178,7 @@
     event.preventDefault();
     if (modesOpen) { toggleModes(false); return; }
     if (optsOpen) { toggleOpts(false); return; }
+    if (overOptsOpen && S && (S.stage === "victory" || S.stage === "defeat")) { toggleOverOpts(false); return; }
     leave();
   });
 

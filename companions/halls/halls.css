@@ -919,3 +919,48 @@ body.is-halls-lobby .wh-turn { display: none; }
 .wh-wander-2 { left: 52%; width: 5rem; }
 .wh-wander-3 { left: 76%; }
 
+
+/* ---------- v8.1 Playtester polish (390x844 phone) ---------- */
+/* Round label and timer pill get their own rows, so neither ever clips. */
+.halls .phase { margin-bottom: 0.35rem; overflow-wrap: anywhere; }
+.wh-clock { float: none; display: table; margin: 0 0 0.6rem auto; line-height: 1.3; }
+/* Leave room sits well clear of the move stack and needs a second tap. */
+.wh-foot { margin-top: 2.6rem; padding-top: 1rem; border-top: 1px solid rgba(232, 184, 74, 0.25); }
+.wh-foot #leave { margin-left: auto; }
+.wh-foot #leave.is-armed { color: #2a1e08; background: #ff8a7a; border-color: #ff8a7a; font-weight: 900; }
+/* End screen: one headline, labelled chips, breathing room at the edges. */
+body.is-halls-over .wh-view { padding: 0 0.6rem; }
+.win-chips .chip-st b { font-size: 1.05rem; margin: 0 0.1rem 0 0.25rem; }
+.win-chips .chip-lab { font-style: normal; font-size: 0.72rem; font-weight: 700; margin-left: 0.25rem; opacity: 0.85; }
+.win-k { margin: 0.8rem 0 0; text-align: center; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent, #e8b84a); }
+.win-k .ic { width: 0.9rem; height: 0.9rem; margin-right: 0.3rem; vertical-align: -0.1rem; }
+/* Late joiners: live reactions instead of a dead screen. */
+.late-card { margin: 0.6rem 0 1rem; padding: 0.8rem 0.7rem 0.4rem; border-radius: 1rem; border: 2px dashed rgba(232, 184, 74, 0.5); background: rgba(10, 8, 4, 0.35); }
+.late-card .h-line { margin: 0; text-align: center; }
+.late-card .rx-bar { margin-top: 0.7rem; opacity: 1; }
+/* Camp Game / catch aim pad: shorter so pad + Lock fit above the 844px fold. */
+.aim { height: 12.5rem; }
+.aim-lock { display: block; width: 100%; margin-top: 0.6rem; min-height: 3.2rem; font-size: 1.1rem; letter-spacing: 0.08em; text-transform: uppercase; }
+/* Creature Log header: title + count on one line, stats as chips below. */
+.dex-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 0 0 0.3rem; }
+.dex-head .section-label { margin: 0; }
+.dex-of { font-size: 1rem; color: #ffe18a; white-space: nowrap; }
+.dex-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0 0.7rem; padding: 0; }
+.dex-chips span { padding: 0.15rem 0.55rem; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #d8d0c0; white-space: nowrap; }
+/* How to play: a three-step picture card. */
+.wh-rules { width: min(400px, calc(100vw - 28px)); max-height: calc(100dvh - 48px); overflow: auto; margin: auto; padding: 18px 16px 16px; border: 1px solid var(--accent, #e8b84a); border-radius: 18px; background: var(--surface, #1e2618); color: var(--ink, #f4efe2); }
+.wh-rules::backdrop { background: rgba(8, 6, 12, 0.78); }
+.wh-rules h2 { margin: 0 0 12px; font-family: var(--display); font-size: 24px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--title, #efe4c8); text-align: center; }
+.wh-rule-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.wh-rule { display: flex; align-items: center; gap: 0.7rem; margin: 0 0 0.6rem; padding: 0.6rem 0.7rem; border-radius: 14px; background: rgba(10, 8, 4, 0.45); border: 1px solid rgba(232, 184, 74, 0.35); }
+.wh-rule-n { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--accent, #e8b84a); color: #2a1e08; font-weight: 900; text-align: center; line-height: 1.7rem; }
+.wh-rule-art { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 3.4rem; min-height: 2.6rem; color: #ffe18a; }
+.wh-rule-art .ic { width: 1.6rem; height: 1.6rem; }
+.wh-rule-art > .ic { width: 2.2rem; height: 2.2rem; }
+.wh-rule-art .huddle-ico .ic { width: 1.05rem; height: 1.05rem; }
+.wh-rule-tx b { display: block; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.wh-rule-tx small { display: block; margin-top: 0.15rem; font-size: 0.82rem; line-height: 1.35; color: #d8d0c0; }
+.wh-rule-join { margin: 0 0 12px; text-align: center; }
+.wh-rules .btn { width: 100%; }
+.wh-rule-art .tv-lan-mini { width: 1.8rem; height: 2.3rem; margin: 0; }
+.wh-rule-art .huddle-ico { margin: 0; gap: 0.12rem; }
