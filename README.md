@@ -73,6 +73,12 @@ Installed phones keep a cached copy. On every release:
 
 The new service worker deletes older caches, calls `skipWaiting` and `clients.claim`, and the page reloads once. HTML is fetched network-first, so the first open after a deploy picks up the new shell. A short "Updated" toast confirms the reload.
 
+## Preflight
+
+Before a merge, run `node scripts/preflight.js` (or `npm run preflight`). It runs `node tools/menu-kit-test.js`, `node tools/check-packs.js`, and `node tools/close-fmt-test.js`, then checks `sw.js` `ASSETS`, `HUB.version` together with `CACHE`, registry fields and contrast, HTML paths, join routing, and JavaScript syntax.
+
+`node scripts/preflight.js --smoke` also loads the home page, the TV picker, and the menu games in headless Chrome at phone size (390×844) and TV size (1280×720). Chrome is only needed for `--smoke`. See `scripts/README.md`.
+
 ## Game menus
 
 The home and the TV picker work like a console game menu. Each game has a looping animated teaser and a three-picture "how to play" strip, with almost no words. The teasers are the TV picker art (`tools/picker-art/art.html`) redrawn as layered SVG scenes in `gn-teaser.js` (same gradients, rays, glows, cards and gold), and `gn-teaser.css` animates the layers with transform and opacity only. Lettering is outlines from `gn-glyphs.js` (`python3 tools/gen-glyphs.py`), so no fonts load. The how-to pictures are small drawn stickers in each game's colors. There are no emoji glyphs anywhere; `node tools/menu-kit-test.js` checks that.
