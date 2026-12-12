@@ -248,6 +248,9 @@
     </div>
 
     <div id="play" hidden>
+      <div class="t-host-row" id="h-bar">
+        <button type="button" class="t-host-open" id="host-open" aria-haspopup="dialog" aria-controls="host-sheet" aria-expanded="false">Host</button>
+      </div>
       <p class="phase" id="q-meta"></p>
       <div class="t-pu" id="h-pu" hidden></div>
       <p class="t-question" id="h-question"></p>
@@ -289,41 +292,55 @@
       </div>
       <ol class="order" id="h-order" aria-label="Buzz order"></ol>
       <ul class="score-list t-results" id="h-results" aria-label="Answers (tap to flip right or wrong)" hidden></ul>
-      <button type="button" class="btn btn-gold" id="advance">Show question</button>
-      <button type="button" class="btn btn-gold" id="reveal">Reveal answer</button>
-      <div class="t-bar" id="h-bar">
-        <span class="t-bar-group" id="remote" hidden>
-          <button type="button" class="t-bar-btn" id="pause">Pause</button>
-          <button type="button" class="t-bar-btn" id="skip" aria-label="Skip question">Skip</button>
-        </span>
-        <button type="button" class="t-bar-btn" id="timer-open" aria-expanded="false" aria-controls="fair" hidden>Timer</button>
-        <button type="button" class="t-bar-btn" id="more-open" aria-expanded="false" aria-controls="more">More</button>
-      </div>
-      <div class="fair" id="fair" hidden>
-        <p class="fair-time" id="fair-time">0:20</p>
-        <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
-          <button type="button" data-sec="10">10s</button>
-          <button type="button" data-sec="20" aria-pressed="true">20s</button>
-          <button type="button" data-sec="30">30s</button>
-        </div>
-        <div class="fair-actions">
-          <button type="button" class="btn btn-gold" id="fair-go">Start</button>
-          <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
-        </div>
-      </div>
-      <div class="t-more" id="more" hidden>
-        <button type="button" class="t-bar-btn" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
-        <button type="button" class="t-bar-btn" id="adjust-scores" aria-pressed="false">Fix scores</button>
-        <button type="button" class="t-bar-btn" id="end">End game</button>
-        <button type="button" class="t-bar-btn" id="play-leave">Leave room</button>
-        <p class="new-confirm" id="end-confirm" hidden>
-          <span>End the game and show final scores?</span>
-          <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
-          <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
-        </p>
+      <div class="t-forward" id="t-forward">
+        <button type="button" class="btn btn-gold" id="advance" data-act="advance">Next question</button>
+        <button type="button" class="btn btn-gold" id="reveal" hidden>Reveal answer</button>
       </div>
       <h2 class="section-label" id="scores-label">Scores</h2>
       <ul class="score-list people t-hscores" id="h-scores" aria-labelledby="scores-label"></ul>
+    </div>
+    <div class="t-sheet t-host-sheet" id="host-sheet" role="dialog" aria-modal="true" aria-labelledby="host-sheet-title" hidden>
+      <div class="t-sheet-card">
+        <div class="t-sheet-head">
+          <h2 class="t-sheet-title" id="host-sheet-title">Host</h2>
+          <button type="button" class="btn btn-gold t-sheet-done" id="host-done">Done</button>
+        </div>
+        <div class="t-host-actions">
+          <div id="remote">
+            <button type="button" class="btn btn-ghost" id="pause">Pause</button>
+            <button type="button" class="btn btn-ghost" id="skip" aria-label="Skip question">Skip question</button>
+            <p class="new-confirm" id="skip-confirm" hidden>
+              <span id="skip-ask">Skip this question?</span>
+              <button type="button" class="btn btn-gold" id="skip-yes">Yes, skip</button>
+              <button type="button" class="btn btn-ghost" id="skip-no">Keep playing</button>
+            </p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="adjust-scores" aria-pressed="false">Fix scores</button>
+          <button type="button" class="btn btn-ghost" id="end">End game</button>
+          <p class="new-confirm" id="end-confirm" hidden>
+            <span>End the game and show final scores?</span>
+            <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
+            <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
+          </p>
+          <button type="button" class="btn btn-ghost" id="play-leave">Leave room</button>
+          <button type="button" class="t-bar-btn" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
+          <button type="button" class="t-bar-btn" id="timer-open" aria-expanded="false" aria-controls="fair" hidden>Timer</button>
+          <button type="button" class="t-bar-btn" id="more-open" aria-expanded="false" aria-controls="more" hidden>More</button>
+          <div class="fair" id="fair" hidden>
+            <p class="fair-time" id="fair-time">0:20</p>
+            <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
+              <button type="button" data-sec="10">10s</button>
+              <button type="button" data-sec="20" aria-pressed="true">20s</button>
+              <button type="button" data-sec="30">30s</button>
+            </div>
+            <div class="fair-actions">
+              <button type="button" class="btn btn-gold" id="fair-go">Start</button>
+              <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
+            </div>
+          </div>
+          <div class="t-more" id="more" hidden></div>
+        </div>
+      </div>
     </div>
     <div class="t-reacts" id="h-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
   </section>

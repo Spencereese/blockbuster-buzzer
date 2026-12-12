@@ -70,9 +70,39 @@
     <p class="room-code t-code" id="room-code"></p>
     <p class="room-hint" id="hint"></p>
     <div id="qh-slot" hidden></div>
+    <div class="wl-host-row">
+      <button type="button" class="wl-host-open" id="host-open" hidden aria-haspopup="dialog" aria-controls="host-sheet" aria-expanded="false">Host</button>
+    </div>
     <div id="view"></div>
-    <div class="bb-remote wl-remote" id="remote" hidden></div>
   </section>
+    <div class="t-sheet wl-sheet" id="host-sheet" role="dialog" aria-modal="true" aria-labelledby="host-sheet-title" hidden>
+      <div class="wl-sheet-card">
+        <div class="wl-sheet-head">
+          <h2 class="wl-sheet-title" id="host-sheet-title">Host</h2>
+          <button type="button" class="btn btn-gold wl-sheet-done" id="host-done">Done</button>
+        </div>
+        <div class="wl-host-actions">
+          <button type="button" class="btn btn-ghost" id="h-newpz">New puzzle</button>
+          <p class="wl-ask" id="h-newpz-ask" hidden>
+            <span>Throw out this puzzle?</span>
+            <button type="button" class="btn btn-gold" id="h-newpz-yes">Yes, new puzzle</button>
+            <button type="button" class="btn btn-ghost" id="h-newpz-no">Keep it</button>
+          </p>
+          <button type="button" class="btn btn-ghost" id="h-drop" hidden>Remove player</button>
+          <p class="wl-ask" id="h-drop-ask" hidden>
+            <span id="h-drop-ask-text">Remove this player?</span>
+            <button type="button" class="btn btn-gold" id="h-drop-yes">Yes, remove</button>
+            <button type="button" class="btn btn-ghost" id="h-drop-no">Keep them</button>
+          </p>
+          <button type="button" class="btn btn-ghost wl-danger" id="h-reset">Reset game</button>
+          <p class="wl-ask" id="h-reset-ask" hidden>
+            <span>Reset the whole game?</span>
+            <button type="button" class="btn btn-gold" id="h-reset-yes">Yes, reset</button>
+            <button type="button" class="btn btn-ghost" id="h-reset-no">Keep playing</button>
+          </p>
+        </div>
+      </div>
+    </div>
 </main>
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>
