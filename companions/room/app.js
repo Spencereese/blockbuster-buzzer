@@ -158,6 +158,7 @@ let fairSeconds = 30;
 let autoHost = false;
 let pendingCode = "";
 let pendingName = "";
+let fromHomeJoin = false;
 let liveCode = "";
 let readyRound = null;
 let readyAt = 0;
@@ -432,6 +433,19 @@ function setTitle(text) {
   document.title = text;
 }
 
+function barTitle(text) {
+  const title = document.querySelector(".game-bar-title");
+  if (title) title.textContent = text;
+}
+
+/* A code typed on the home Join box should come back there, not sit on this page. */
+function sendHome(code) {
+  const url = new URL("../../index.html", location.href);
+  url.searchParams.set("badcode", "1");
+  if (code) url.searchParams.set("code", code);
+  location.replace(url.href);
+}
+
 function applyRoomGame(game) {
   const requested = game === "buzzer" || game === "spontuneous" ? game : "";
   const onRoomPage = document.body && document.body.getAttribute("data-companion") === "room";
@@ -480,6 +494,7 @@ function showGate() {
   playerEl.hidden = true;
   setBarLabel("Join");
   paintClose();
+  barTitle("Buzzer Room");
   setTitle("Buzzer Room · Game Night");
   emitStatus();
   prefillJoinName();
@@ -655,12 +670,22 @@ async function joinRoom(code, name) {
   const roomRef = ref(db, "rooms/" + code);
   const snap = await get(roomRef);
   if (!snap.exists()) {
-    setError("No room with that code.");
+    if (fromHomeJoin) {
+      fromHomeJoin = false;
+      sendHome(code);
+      return true;
+    }
+    setError("Check the code on the TV");
     return false;
   }
   const data = snap.val() || {};
   applyRoomGame(data.game || gameId);
   if (isExpired(data.createdAt)) {
+    if (fromHomeJoin) {
+      fromHomeJoin = false;
+      sendHome(code);
+      return true;
+    }
     setError("That room has expired. Ask for a new code.");
     return false;
   }
@@ -676,6 +701,7 @@ async function joinRoom(code, name) {
   });
   myName = name;
   role = "player";
+  if (document.querySelector(".game-bar-title") && document.querySelector(".game-bar-title").textContent === "Game Night") barTitle("Buzzer Room");
   activeCode = code;
   localStorage.setItem(playerKey, JSON.stringify({ code: code, name: name }));
   localStorage.removeItem(hostCodeKey);
@@ -1568,6 +1594,11 @@ export function startBuzzerRoom(options) {
     const query = queryJoin();
     pendingCode = query.code;
     pendingName = query.name;
+    fromHomeJoin = pendingCode.length === 4 && !!pendingName;
+    if (fromHomeJoin) {
+      barTitle("Game Night");
+      setTitle("Game Night");
+    }
   } else {
     pendingCode = "";
     pendingName = "";

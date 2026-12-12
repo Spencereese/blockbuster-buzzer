@@ -117,6 +117,7 @@
   var els = {};
   var rows = [];          /* [{ key, title, ids }] */
   var zone = 2, col = 0;  /* zone 0 = top pills (players, time, sound), 1 = hero favorite, 2+ = rows */
+  var focusHome = false;  /* first paint and back-from-cache: All games, not Recent */
   var cols = {};          /* remembered column per row key */
   var current = games.length ? games[0].id : "";
   var STEP = 18.4;        /* card width + margin, in vw */
@@ -133,6 +134,13 @@
     if (rec.length) rows.push({ key: "rec", title: "Recent", ids: rec });
     if (fav.length) rows.push({ key: "fav", title: "Favorites", ids: fav });
     rows.push({ key: "all", title: "All games", ids: allOrder() });
+  }
+  /* Recent and Favorites shift around. All games stays in catalog order, so
+     a remote always starts there (first card) and ArrowRight is predictable. */
+  function allZone() {
+    var i;
+    for (i = 0; i < rows.length; i++) if (rows[i].key === "all") return i + 2;
+    return 2;
   }
   function rowOffset(n, c) { return Math.max(0, Math.min(c - 1, n - VISIBLE)); }
 
@@ -151,6 +159,12 @@
       html += "</div></section>";
     }
     els.rowsIn.innerHTML = html;
+    if (focusHome) {
+      focusHome = false;
+      zone = allZone();
+      col = 0;
+      current = "";
+    }
     els.pl.innerHTML = "Players <b>" + (filter.players || "Any") + "</b>";
     els.tm.innerHTML = "Time <b>" + (filter.time ? filter.time + " min" : "Any") + "</b>";
     els.pl.className = "pk-f pk-pill" + (filter.players ? " is-set" : "");
@@ -489,7 +503,7 @@
   }
   window.addEventListener("pageshow", function (ev) {
     if (!ev.persisted) return;
-    going = false; els.go.hidden = true; load(); zone = 2; col = 0; cols = {}; if (mode === "menu") closeMenu(); render();
+    going = false; els.go.hidden = true; load(); cols = {}; focusHome = true; if (mode === "menu") closeMenu(); render();
   });
 
   /* ---------- boot ---------- */
@@ -500,6 +514,7 @@
     for (var n in names) if (names.hasOwnProperty(n)) els[n] = $(names[n]);
     load();
     current = "";
+    focusHome = true;
     els.okI.innerHTML = icon("play");
     render();
     /* Same ambient music as the old menu; keys and clicks unlock audio. */

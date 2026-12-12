@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Buzzer Room · Game Night</title>
+<script>
+(function () {
+  try {
+    var q = new URLSearchParams(location.search);
+    var code = (q.get("room") || q.get("code") || "").toUpperCase();
+    if (/^[A-Z]{4}$/.test(code) && q.get("name")) document.title = "Game Night";
+  } catch (e) {}
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#140814">
 <meta name="color-scheme" content="dark">
@@ -39,6 +48,19 @@
     </a>
   </div>
   <h1 class="game-bar-title">Buzzer Room</h1>
+  <script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var code = (q.get("room") || q.get("code") || "").toUpperCase();
+      if (/^[A-Z]{4}$/.test(code) && q.get("name")) {
+        document.title = "Game Night";
+        var t = document.querySelector(".game-bar-title");
+        if (t) t.textContent = "Game Night";
+      }
+    } catch (e) {}
+  })();
+  </script>
   <div class="game-bar-tools">
     <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Buzzer Room">?</button>
     <a class="icon-btn" href="../../feedback.html?companion=room" aria-label="Send feedback">
