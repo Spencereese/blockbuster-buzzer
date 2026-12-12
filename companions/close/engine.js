@@ -29,7 +29,14 @@
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
   var MAXV = 999999999999;
   var T = { intro: 7000, tell: 60000, guess: 45000, range: 55000, hilo: 25000, show: 75000 };
-  var REV = { guess: 12000, range: 12000, hilo: 8000, show: 15000, skip: 4500 };
+  var REV = { guess: 12000, range: 12000, hilo: 10000, show: 15000, skip: 6000 };
+  /* After the last lock, hold the guesses a beat so the flip into the
+     reveal doesn't cut the round off. A last-second lock still closes
+     on the original deadline. */
+  var EARLY_BEAT = 2800;
+  /* After the clock hits zero, wait so a lock that left the phone at
+     the buzzer can land before the answer is scored. */
+  var LOCK_GRACE = 700;
   var BOARD = { guess: 8000, range: 8000, hilo: 6000, show: 8000, skip: 0 };
   var HILO_LINKS = 4;
   var PTS = { win: 500, exact: 500, second: 200, allOver: 200, teller: 100, rBest: 600, rHit: 250, rPin: 1000, hilo: 100, show: 1500, perfect: 1000, showOver: 500, pred: 300 };
@@ -166,7 +173,7 @@
 
   /* ---------- packs ---------- */
 
-  var FACT_PACKS = ["animals", "space", "food", "history", "body"];
+  var FACT_PACKS = ["animals", "space", "food", "history", "body", "movies", "sports", "everyday", "weird"];
   function factPool(pack) {
     var packs = P().packs;
     var list = [];
@@ -654,6 +661,61 @@
     return out;
   }
 
+  function lateJoin(S, order) {
+    for (var i = 0; i < order.length; i++) if (S.o.indexOf(order[i]) === -1) return true;
+    return false;
+  }
+  /* A fake tip the engine would actually apply. An invalid card must not
+     keep a transaction firing every tick. */
+  function sabPending(S, sabs, order) {
+    if (!S.tw || !sabs || S.ph !== "guess" || (S.rt !== "guess" && S.rt !== "range")) return false;
+    var list = eligible(S, order);
+    var by, s;
+    for (by in sabs) {
+      if (!sabs.hasOwnProperty(by)) continue;
+      s = sabs[by];
+      if (!s || s.q !== S.id || (S.su && S.su[by]) || S.o.indexOf(by) === -1) continue;
+      if (s.to === by || list.indexOf(s.to) === -1) continue;
+      return true;
+    }
+    return false;
+  }
+  function allLocked(S, ins, order) {
+    var list = eligible(S, order);
+    if (!list.length) return false;
+    for (var i = 0; i < list.length; i++) if (!locked(S, ins, list[i])) return false;
+    return true;
+  }
+  /* True only when tick() would write. Callers use this to skip idle
+     transactions on rooms/{code}/close/g. */
+  function stepDue(g, now, opts) {
+    opts = opts || {};
+    if (!g) return false;
+    var life = opts.life || {};
+    if (life.pause || life.closed) return false;
+    var order = opts.order || [];
+    var stage = g.stage || "lobby";
+    if ((stage === "lobby" || stage === "over") && typeof g.start === "number" && g.start > now - 60000) return order.length > 0;
+    if (stage !== "play" || typeof g.s !== "string") return false;
+    var S;
+    try { S = JSON.parse(g.s); } catch (e) { return false; }
+    if (life.lastPause && life.lastPause.id && S.pz !== life.lastPause.id) return true;
+    var ins = opts.ins || {};
+    if (S.ph === "intro" || S.ph === "board") return now >= (S.nx || 0) || lateJoin(S, order);
+    if (S.ph === "tell") {
+      if (now >= S.dl) return true;
+      if (!S.q || order.indexOf(S.q.teller) === -1) return true;
+      return !!inputOf(S, ins, S.q.teller);
+    }
+    if (S.ph === "guess") {
+      if (now >= S.dl + (S.early ? 0 : LOCK_GRACE)) return true;
+      if (!S.early && allLocked(S, ins, order)) return true;
+      return sabPending(S, opts.sabs, order);
+    }
+    if (S.ph === "reveal") return now >= (S.nx || 0);
+    return false;
+  }
+
   /* One due step on rooms/{code}/close/g. opts: order, ins, sabs, cfg,
      life, rng, avoid. Returns { changed, g }. */
   function tick(g, now, opts) {
@@ -711,12 +773,12 @@
       for (var i = 0; i < list.length; i++) if (!locked(S, ins, list[i])) { all = false; break; }
       if (all && !S.early) {
         S.early = 1;
-        if (S.dl > now + 1200) S.dl = now + 1200;
+        if (S.dl > now + EARLY_BEAT) S.dl = now + EARLY_BEAT;
         ev(S, "all", now);
         changed = true;
       }
       /* Grace after the deadline so a last-second lock reaches every device. */
-      if (now >= S.dl + (S.early ? 0 : 700)) { reveal(S, ins, now, order); changed = true; }
+      if (now >= S.dl + (S.early ? 0 : LOCK_GRACE)) { reveal(S, ins, now, order); changed = true; }
     } else if (S.ph === "reveal") {
       if (due || now >= S.nx) {
         if (shouldBoard(S)) {
@@ -749,6 +811,7 @@
     fmt: fmt, parseDec: parseDec, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
     scoreGuess: scoreGuess, scoreRange: scoreRange, scoreHilo: scoreHilo, scoreShow: scoreShow,
     trueTip: trueTip, fakeTip: fakeTip, newGame: newGame, tick: tick, eligible: eligible, role: role,
-    inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool
+    inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool,
+    stepDue: stepDue
   };
 })(typeof window !== "undefined" ? window : this);
