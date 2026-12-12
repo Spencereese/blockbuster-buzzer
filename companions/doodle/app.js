@@ -6,9 +6,9 @@
    The phone is the pad: a word box, or a canvas with a few colors, undo
    and clear, plus a timer bar. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost } from "../hostsync.js";
+import { joinHost, handOff, markOnline, markLeaving } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp, runTransaction
+  ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const E = window.DoodleEngine;
@@ -39,6 +39,7 @@ let unwatch = null;
 let offset = 0;
 let lastHtml = "";
 let sending = false;
+let leaving = false;
 let qh = null;
 
 /* Draft for the current step (kept across re-renders). */
@@ -74,6 +75,14 @@ function joinOrder() {
   const players = (room && room.players) || {};
   return Object.keys(players).filter((pid) => players[pid] && players[pid].name)
     .sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b));
+}
+/* Seated players who have not been gone long enough to count as left. */
+function liveOrder() {
+  const now = serverNow();
+  return joinOrder().filter((pid) => {
+    const row = room.players[pid];
+    return !(window.GnHost && window.GnHost.isGone(row, now));
+  });
 }
 function parseState() {
   const raw = gn().s;
@@ -141,6 +150,7 @@ async function joinRoom(value, name) {
   const previous = seated ? data.players[uid] : null;
   const av = previous && typeof previous.av === "number" ? previous.av : freeAv(data.players, avPref);
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av, ...iconField() });
+  markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
@@ -158,16 +168,35 @@ function lifeSync() {
   const st = gn().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: GAME, stage: st, inGame: st === "play", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow,
+    isHost: isHost(), onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow,
     shift: () => ({}),
     write: (patch) => update(ref(db, path()), patch)
   });
 }
 
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
+  const now = serverNow();
+  try { await markLeaving(was, uid); } catch (e) {}
+  try {
+    if (wasHost) await handOff(was, uid, room0, now);
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
-    if (!snap.exists()) { setError("The room closed."); return; }
+    if (!snap.exists()) { if (!leaving) setError("The room closed."); return; }
     room = snap.val() || {};
     if (room.game !== GAME) { goTo(room.game); return; }
     parseState();
@@ -185,7 +214,7 @@ async function tick(adv) {
   if (window.GnLife && window.GnLife.paused()) return false;
   if (room.life && room.life.closed) return false;
   const n = dn();
-  const opts = { order: joinOrder(), book: n.b || {}, votes: n.v || {}, life: room.life || {}, rng: Math.random, adv: !!adv, fast: fastMode() };
+  const opts = { order: liveOrder(), book: n.b || {}, votes: n.v || {}, life: room.life || {}, rng: Math.random, adv: !!adv, fast: fastMode() };
   const now = serverNow();
   busy = true;
   try {
@@ -213,13 +242,15 @@ function pump() {
   if (st !== "play") return;
   const now = serverNow();
   /* Time's up: send whatever is on the pad or in the word box. */
-  if (S.ph === "play" && now >= S.dl - 400 && !myEntry() && myIndex() >= 0 && !sending) {
+  if (S.ph === "play" && now >= S.dl - 400 && !myEntry() && myIndex() >= 0 && E.present(S, liveOrder()).indexOf(uid) !== -1 && !sending) {
     const box = $("word");
     if (box) word = box.value;
-    if (E.kindOf(S.r) === "draw" ? strokes.length > 0 : !!E.cleanWord(word)) submitEntry();
+    const task = myTask();
+    if (task === "draw" ? strokes.length > 0 : !!E.cleanWord(word)) submitEntry();
   }
   if (S.ph === "play" || S.ph === "vote") {
-    const all = S.ph === "play" ? E.doneList(S, book()).length >= S.o.length : E.votedList(S, votes()).length >= S.o.length;
+    const order = liveOrder();
+    const all = S.ph === "play" ? E.allDone(S, book(), order) : E.allVoted(S, votes(), order);
     if (now >= S.dl || (all && !S.early)) tick();
   } else if (now >= S.nx) tick();
 }
@@ -235,15 +266,29 @@ function myEntry() {
   const e = E.entryAt(book(), S.gid, c, S.r);
   return e && e.by === uid ? e : null;
 }
-function promptEntry() {
-  if (!S || S.ph !== "play" || S.r === 0) return null;
-  return E.entryAt(book(), S.gid, myChain(), S.r - 1);
+function myPrompt() {
+  if (!S || S.ph !== "play") return null;
+  const c = myChain();
+  if (c < 0) return null;
+  return E.priorEntry(S, book(), liveOrder(), c, S.r);
+}
+/* write: a fresh phrase. caption: a drawing. draw: a word. */
+function myTask() {
+  const p = myPrompt();
+  if (!p || !p.e) return "write";
+  if (p.e.d) return "caption";
+  return "draw";
+}
+function taskCopy(task) {
+  if (task === "caption") return "Caption the drawing";
+  if (task === "draw") return "Draw this";
+  return "Write a secret phrase";
 }
 
 /* ---------- actions ---------- */
 
 async function startGame() {
-  const n = joinOrder().length;
+  const n = liveOrder().length;
   if (n < E.MIN || n > E.MAX) return;
   try { await set(ref(db, path() + "/doodle/g/start"), serverTimestamp()); } catch (e) { setError("Couldn't start. Try again."); return; }
   tick();
@@ -254,18 +299,20 @@ async function resetLobby() {
 }
 async function submitEntry() {
   if (!S || S.ph !== "play" || sending || myIndex() < 0) return;
+  if (E.present(S, liveOrder()).indexOf(uid) === -1) return;
   const c = myChain();
-  const kind = E.kindOf(S.r);
+  const task = myTask();
   const entry = { by: uid };
   const box = $("word");
   if (box) word = box.value;
-  if (kind === "word") {
+  if (task === "draw") {
+    const d = E.encode(strokes);
+    if (d) entry.d = d;
+    else return;
+  } else {
     const w = E.cleanWord(word);
     if (!w) return;
     entry.w = w;
-  } else {
-    const d = E.encode(strokes);
-    if (d) entry.d = d;
   }
   sending = true;
   buzz([20, 30, 50]);
@@ -325,8 +372,8 @@ function whoTag(pid) {
 }
 function authorOf(c, k) { return S.o[E.mod(c + k, S.n)]; }
 function cardHtml(c, k, extra, attrs) {
-  const kind = E.kindOf(k);
   const e = E.entryAt(book(), S.gid, c, k);
+  const kind = E.entryKind(e, k);
   let body;
   if (!e || (kind === "word" && !e.w) || (kind === "draw" && !e.d)) body = '<div class="dr-blank"></div>';
   else if (kind === "word") body = `<p class="dr-word">${esc(e.w)}</p>`;
@@ -373,7 +420,7 @@ function timePct() {
 }
 
 function renderLobby() {
-  const order = joinOrder();
+  const order = liveOrder();
   const people = order.map((p) => `<li><i style="background:${avOf(p)}"></i>${icoOf(p)}${esc(nameOf(p))}${p === uid ? " (you)" : ""}${room.hostId === p ? " \u00b7 host" : ""}</li>`).join("");
   const can = isHost() || !room.hostId;
   const ok = order.length >= E.MIN && order.length <= E.MAX;
@@ -393,66 +440,76 @@ function canvasTools() {
 }
 
 function promptHtml() {
-  if (S.r === 0) return "";
-  const e = promptEntry();
-  const prevKind = E.kindOf(S.r - 1);
-  let body;
-  if (!e || (prevKind === "word" && !e.w) || (prevKind === "draw" && !e.d)) body = '<div class="dr-blank"></div>';
-  else if (prevKind === "word") body = `<p class="dr-word">${esc(e.w)}</p>`;
-  else body = `<div class="dr-draw">${E.svg(e.d)}</div>`;
-  return `<div class="dr-prompt dr-prompt-${prevKind}">${body}</div>`;
+  const p = myPrompt();
+  if (!p || !p.e) return "";
+  const kind = p.e.d ? "draw" : "word";
+  const body = kind === "word" ? `<p class="dr-word">${esc(p.e.w)}</p>` : `<div class="dr-draw">${E.svg(p.e.d)}</div>`;
+  return `<div class="dr-prompt dr-prompt-${kind}">${body}</div>`;
+}
+function waitingLine() {
+  const here = E.present(S, liveOrder());
+  const done = E.doneList(S, book());
+  let n = 0;
+  here.forEach((p) => { if (done.indexOf(p) === -1) n += 1; });
+  if (n <= 0) return "Everyone's in";
+  return "Waiting for " + n + " more";
 }
 
 function renderTurn() {
   resetDraft();
-  const kind = E.kindOf(S.r);
+  const here = E.present(S, liveOrder());
   const done = E.doneList(S, book());
-  if (myIndex() < 0) return `<div class="dr-wait dr-pulse" aria-hidden="true"><i></i><i></i><i></i></div>`;
+  if (myIndex() < 0 || here.indexOf(uid) === -1) return `<div class="dr-wait dr-pulse" aria-hidden="true"><i></i><i></i><i></i></div>`;
   const mine = myEntry();
   if (mine) {
-    const body = kind === "word" ? `<p class="dr-word">${esc(mine.w || "")}</p>` : `<div class="dr-draw">${E.svg(mine.d || "")}</div>`;
-    return `<div class="dr-locked"><span class="dr-check">${checkIcon()}</span><div class="dr-card dr-card-${kind}"><div class="dr-card-in">${mine.w || mine.d ? body : '<div class="dr-blank"></div>'}</div></div>
-      ${dots(S.o, done)}</div>`;
+    return `<div class="dr-locked"><span class="dr-check" aria-hidden="true">${checkIcon()}</span><p class="dr-waitline">${esc(waitingLine())}</p>
+      ${dots(here, done)}</div>`;
   }
-  if (kind === "word") {
-    return `${promptHtml()}
-      <div class="dr-wordbox"><input id="word" type="text" maxlength="${E.WORD_MAX}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" value="${esc(word)}" aria-label="Your word or phrase">
-      ${S.r === 0 ? `<button type="button" class="dr-idea" id="idea" aria-label="Give me an idea">${diceIcon()}</button>` : ""}</div>
-      <button type="button" class="btn btn-gold dr-submit" id="submit" ${E.cleanWord(word) && !sending ? "" : "disabled"}>${checkIcon()}</button>`;
+  const task = myTask();
+  const line = `<p class="dr-taskline">${esc(taskCopy(task))}</p>`;
+  if (task === "draw") {
+    return `${line}${promptHtml()}
+      <div class="dr-canvas-wrap"><canvas id="pad" width="800" height="600" aria-label="Drawing pad"></canvas></div>
+      ${canvasTools()}`;
   }
-  return `${promptHtml()}
-    <div class="dr-canvas-wrap"><canvas id="pad" width="800" height="600" aria-label="Drawing pad"></canvas></div>
-    ${canvasTools()}`;
+  return `${line}${promptHtml()}
+    <div class="dr-wordbox"><input id="word" type="text" maxlength="${E.WORD_MAX}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" value="${esc(word)}" aria-label="${esc(taskCopy(task))}">
+    ${task === "write" ? `<button type="button" class="dr-idea" id="idea" aria-label="Give me an idea">${diceIcon()}</button>` : ""}</div>
+    <button type="button" class="btn btn-gold dr-submit" id="submit" aria-label="Done" ${E.cleanWord(word) && !sending ? "" : "disabled"}>${checkIcon()}</button>`;
 }
 
+function chainSteps(c) { return E.visibleSteps(S, book(), liveOrder(), c); }
 function voteGridHtml() {
   const v = votes()[uid];
   const mine = v && v.g === S.gid && v.c === S.c ? v.k : -1;
+  const steps = chainSteps(S.c);
   let html = '<div class="dr-vgrid">';
-  for (let k = 0; k < S.n; k++) html += cardHtml(S.c, k, mine === k ? "is-picked" : "", `data-vote="${k}" role="button" tabindex="0"`);
+  steps.forEach((k) => { html += cardHtml(S.c, k, mine === k ? "is-picked" : "", `data-vote="${k}" role="button" tabindex="0"`); });
   html += "</div>";
   return html;
 }
 
 function renderReveal() {
   const host = isHost() ? `<button type="button" class="btn btn-gold dr-next" id="next" aria-label="Next">${nextIcon()}</button>` : "";
+  const steps = chainSteps(S.c);
   if (S.ph === "reveal") {
+    const shown = steps.filter((k) => k <= S.k);
     return `<div class="dr-rhead">${whoTag(S.o[S.c])}</div><div class="dr-rcur">${cardHtml(S.c, S.k, "is-new")}</div>
-      <div class="dr-steps" aria-hidden="true">${Array.from({ length: S.n }, (_, k) => `<i class="${k <= S.k ? "is-on" : ""}"></i>`).join("")}</div>${host}`;
+      <div class="dr-steps" aria-hidden="true">${shown.map((k) => `<i class="${k <= S.k ? "is-on" : ""}"></i>`).join("")}${steps.filter((k) => k > S.k).map(() => "<i></i>").join("")}</div>${host}`;
   }
   if (S.ph === "vote") {
     const voted = E.votedList(S, votes());
-    return `<div class="dr-rhead">${starIcon("dr-star-h")}${whoTag(S.o[S.c])}</div>${voteGridHtml()}${dots(S.o, voted)}${host}`;
+    return `<div class="dr-rhead">${starIcon("dr-star-h")}${whoTag(S.o[S.c])}</div>${voteGridHtml()}${dots(E.present(S, liveOrder()), voted)}${host}`;
   }
   /* finale: stars per card */
   const t = E.tally(S, votes(), S.c);
-  const best = Math.max.apply(null, t);
+  const best = steps.length ? Math.max.apply(null, steps.map((k) => t[k])) : 0;
   let html = `<div class="dr-rhead">${starIcon("dr-star-h")}${whoTag(S.o[S.c])}</div><div class="dr-vgrid">`;
-  for (let k = 0; k < S.n; k++) {
+  steps.forEach((k) => {
     let stars = "";
     for (let i = 0; i < Math.min(t[k], 5); i++) stars += starIcon("dr-star");
     html += `<div class="dr-vcell">${cardHtml(S.c, k, best > 0 && t[k] === best ? "is-fav" : "")}<div class="dr-stars">${stars}</div></div>`;
-  }
+  });
   html += "</div>" + host;
   return html;
 }

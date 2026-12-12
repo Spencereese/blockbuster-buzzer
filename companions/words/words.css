@@ -38,6 +38,9 @@
 .wd-cell.is-blue, .wd-cell.k-blue { background: #2f6fe0; color: #fff; }
 .wd-cell.is-n, .wd-cell.k-n { background: #6e6658; color: #efe7d6; }
 .wd-cell.is-x, .wd-cell.k-x { background: #0b0a0e; color: #ff8a7a; border-color: #e23b3b; }
+.wd-x { position: absolute; top: 2px; left: 50%; width: 11px; height: 11px; margin-left: -5px; pointer-events: none; }
+.wd-cell.k-x { padding: 18px 2px 3px; }
+.wd-cell.is-long { font-size: 9.5px; letter-spacing: -0.03em; line-height: 1.05; overflow-wrap: normal; word-break: normal; }
 .wd-grid.is-key .wd-cell.is-rev span { text-decoration: line-through; opacity: 0.55; }
 .wd-field input { font-size: 20px; }
 .wd-label { margin: 0 0 6px; font-size: 14px; font-weight: 700; }

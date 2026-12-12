@@ -25,9 +25,21 @@
     return n;
   }
 
+  function countActive(room, team, now) {
+    var n = 0, id, row;
+    now = now || Date.now();
+    for (id in (room.players || {})) {
+      if (!room.players.hasOwnProperty(id)) continue;
+      row = room.players[id];
+      if (!row || row.team !== team) continue;
+      if (window.GnHost && window.GnHost.isGone(row, now)) continue;
+      n++;
+    }
+    return n;
+  }
   function canStart(room) {
     var hostIn = !!(room.hostId && room.players && room.players[room.hostId]);
-    return hostIn && countTeam(room, "gold") >= 2 && countTeam(room, "blue") >= 2;
+    return hostIn && countActive(room, "gold") >= 2 && countActive(room, "blue") >= 2;
   }
 
   /* Total words per team: the team that goes first has 9, the other 8. */
@@ -110,7 +122,7 @@
     var text = "";
     if (!players.length) text = "Waiting for players to join";
     else if (!hostIn) text = "Waiting for a host";
-    else if (countTeam(room, "gold") < 2 || countTeam(room, "blue") < 2) text = "Need at least two players on each team";
+    else if (countActive(room, "gold", ctx.serverNow()) < 2 || countActive(room, "blue", ctx.serverNow()) < 2) text = "Need at least two players on each team";
     else if (pending) text = "Starting on the host's phone…";
     if (btn) btn.disabled = !canStart(room) || !!pending;
     if (note) ctx.setText(note, text);
@@ -131,12 +143,12 @@
     if (lobbyEl && lobbyEl.className !== "tv-panel tv-lobby has-teams") lobbyEl.className = "tv-panel tv-lobby has-teams";
     ctx.setText(ctx.els["tv-code-big"], ctx.code);
     var url = ctx.joinUrl(ctx.code);
-    ctx.setText(ctx.els["tv-link"], url.replace(/^https?:\/\//, ""));
+    ctx.setText(ctx.els["tv-link"], "Scan to join");
     ctx.drawQr(url);
     var n = ctx.playerRows(room.players).length;
     ctx.setText(ctx.els["tv-count"], n ? n + (n === 1 ? " player in" : " players in") : "Waiting for players");
     var timer = w.tlen ? w.tlen + "s turns" : "No timer";
-    ctx.setText(ctx.els["tv-pack"], "Up next: Secret Words  ·  " + timer + "  ·  pick a team and a clue-giver on your phone");
+    ctx.setText(ctx.els["tv-pack"], "Secret Words  ·  " + timer + "  ·  Pick a team");
     ctx.show(ctx.els["tv-cvote"], false);
     paintTeams(ctx);
     paintStart(ctx, ctx.els["tv-start"], ctx.els["tv-start-note"]);
@@ -171,15 +183,16 @@
   /* Shrink a word until it fits its card on one line. Anything still too
      wide at the smallest size (only very long custom words) wraps to two. */
   function fit(el) {
-    var size = 2.4;
+    var text = el.textContent || "";
+    var size = text.length >= 9 ? 1.65 : text.length >= 8 ? 1.85 : 2.15;
     el.className = "wd-word";
     el.style.fontSize = size + "rem";
-    var room = el.parentNode.clientWidth - 12;
-    while (el.offsetWidth > room && size > 1.55) {
-      size = Math.max(1.5, size - 0.1);
+    var room = el.parentNode.clientWidth - 28;
+    while (el.scrollWidth > room && size > 1.2) {
+      size = Math.max(1.2, +(size - 0.08).toFixed(2));
       el.style.fontSize = size.toFixed(2) + "rem";
     }
-    if (el.offsetWidth > room) el.className = "wd-word is-wrap";
+    if (el.scrollWidth > room) el.className = "wd-word is-wrap";
   }
 
   function showWords(ctx) {
@@ -233,7 +246,11 @@
     $("wd-left-blue").className = "wd-left is-blue" + (turn === "blue" ? " is-turn" : "");
     var clue = w.clue && w.clue.team === turn ? w.clue : null;
     var kicker = $("wd-kicker"), clueEl = $("wd-clue");
-    if (w.stage === "guess" && clue) {
+    if (countActive(ctx.room, turn, ctx.serverNow()) < 2) {
+      ctx.setText(kicker, TEAM[turn] + " needs another player");
+      ctx.setText(clueEl, "Wait, or skip this turn");
+      clueEl.className = "wd-clue is-wait";
+    } else if (w.stage === "guess" && clue) {
       ctx.setText(kicker, TEAM[turn] + "'s clue  ·  " + (w.left || 0) + (w.left === 1 ? " guess left" : " guesses left"));
       ctx.setText(clueEl, String(clue.w).toUpperCase() + "  ·  " + clue.n);
       clueEl.className = "wd-clue is-" + turn;

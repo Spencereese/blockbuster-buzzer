@@ -5,9 +5,9 @@
    prompt. Optional tilt: hold the phone to your forehead; tip it down for
    Got it, back up for Skip, and bring it upright between prompts. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
-import { joinHost } from "../hostsync.js";
+import { joinHost, handOff, markOnline, markLeaving } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp, runTransaction
+  ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const E = window.CharadesEngine;
@@ -38,6 +38,7 @@ let offset = 0;
 let lastHtml = "";
 let sheet = "";
 let sending = false;
+let leaving = false;
 let customDraft = null;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
@@ -62,6 +63,10 @@ function joinOrder() {
   const players = (room && room.players) || {};
   return Object.keys(players).filter((pid) => players[pid] && players[pid].name)
     .sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b));
+}
+function liveOrder() {
+  const now = serverNow();
+  return joinOrder().filter((pid) => !(window.GnHost && window.GnHost.isGone(room.players[pid], now)));
 }
 function teamsNow() {
   const players = (room && room.players) || {}, out = {};
@@ -129,6 +134,7 @@ async function joinRoom(value, name, wantHost) {
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
+  markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));
@@ -146,16 +152,36 @@ function lifeSync() {
   const st = gn().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: GAME, stage: st, inGame: st === "play", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow,
+    isHost: isHost(), onLeave: () => leaveRoom(), leaveNote: isHost() ? "The next player becomes host." : "",
+    name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow,
     shift: () => ({}),
     write: (patch) => update(ref(db, path()), patch)
   });
 }
 
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
+  const now = serverNow();
+  try { await markLeaving(was, uid); } catch (e) {}
+  try {
+    if (wasHost) await handOff(was, uid, room0, now);
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
+}
+
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
-    if (!snap.exists()) { setError("The room closed."); return; }
+    if (!snap.exists()) { if (!leaving) setError("The room closed."); return; }
     room = snap.val() || {};
     if (room.game !== GAME) { goTo(room.game); return; }
     parseState();
@@ -171,7 +197,7 @@ let busy = false;
 let queued = null;
 function tickOpts(move) {
   const c = cn();
-  return { order: joinOrder(), cfg: c.cfg, teams: teamsNow(), custom: custom(), life: (room && room.life) || {}, host: (room && room.hostId) || "", move: move || null, rng: Math.random };
+  return { order: liveOrder(), cfg: c.cfg, teams: teamsNow(), custom: custom(), life: (room && room.life) || {}, host: (room && room.hostId) || "", move: move || null, rng: Math.random };
 }
 async function tick(move) {
   if (busy) {
@@ -207,6 +233,9 @@ function pump() {
   if ((st === "lobby" || st === "over") && typeof g.start === "number" && g.start > serverNow() - 60000) { tick(); return; }
   if (st !== "play" || !S) return;
   const now = serverNow();
+  const gone = E.actor(S) && liveOrder().indexOf(E.actor(S)) === -1;
+  if (gone) tick();
+  if (S.ph === "count" && now >= S.nx) tick();
   if (S.ph === "act" && now >= S.dl) tick();
   if (S.ph === "review" && now >= S.nx) tick();
 }
@@ -347,7 +376,7 @@ function teamPickHtml(pid, picked, editable) {
 }
 
 function renderLobby() {
-  const order = joinOrder();
+  const order = liveOrder();
   const c = cfg();
   const teams = c.mode === "teams" ? E.assignTeams(order, teamsNow()) : {};
   const cust = custom();
@@ -380,6 +409,7 @@ function renderReady() {
   const teamTag = S.mode === "teams" ? `<span class="ch-sidetag" style="background:${sideColor(s)}">${TEAM_NAMES[s]}</span>` : "";
   if (mine) {
     return `<div class="ch-ready is-mine">${teamTag}<div class="ch-actor-av" style="background:${avOf(a)}"></div>
+      <p class="ch-you">You're up!</p><p class="ch-actor-name">${esc(nameOf(a))}</p>
       <button type="button" class="btn btn-gold ch-gobtn" id="go">Start</button></div>`;
   }
   return `<div class="ch-ready">${teamTag}<div class="ch-actor-av" style="background:${avOf(a)}"></div><p class="ch-actor-name">${esc(nameOf(a))}</p>
@@ -408,7 +438,14 @@ function renderAct() {
   return `<div class="ch-watch">
     <div class="ch-clock ch-clock-lg${low}" id="ch-clock">${ringSvg(left, S.secs)}<b id="ch-secs">${left}</b></div>
     <div class="ch-actor-av" style="background:${avOf(a)}"></div><p class="ch-actor-name">${esc(nameOf(a))}</p>
+    <p class="ch-hint">Guess out loud!</p>
   </div>`;
+}
+function countNum() { return S && S.nx ? Math.max(1, Math.ceil((S.nx - serverNow()) / 1000)) : 3; }
+function renderCount() {
+  const a = actor();
+  const mine = a === uid;
+  return `<div class="ch-count">${mine ? '<p class="ch-you">Get ready</p>' : `<p class="ch-actor-name">${esc(nameOf(a))}</p>`}<b class="ch-num" id="ch-num">${countNum()}</b></div>`;
 }
 
 function tiltIcon() {
@@ -437,6 +474,7 @@ function renderOver() {
 
 function renderPlay() {
   if (S.ph === "ready") return renderReady();
+  if (S.ph === "count") return renderCount();
   if (S.ph === "act") return renderAct();
   if (S.ph === "review") return renderReview();
   if (S.ph === "over") return renderOver();
@@ -599,6 +637,11 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(() => {
   pump();
   const b = $("ch-secs");
+  const num = $("ch-num");
+  if (num && S && S.ph === "count") {
+    const n = String(countNum());
+    if (num.textContent !== n) num.textContent = n;
+  }
   if (b && S && S.ph === "act") {
     const left = secsLeft();
     if (b.textContent !== String(left)) b.textContent = String(left);

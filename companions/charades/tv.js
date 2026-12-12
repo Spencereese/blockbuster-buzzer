@@ -125,6 +125,16 @@
     return out;
   }
   function joinOrder() { var l = players(), o = []; for (var i = 0; i < l.length; i++) o.push(l[i].pid); return o; }
+  function liveOrder() {
+    var now = serverNow(), out = [], i, pid, row, list = joinOrder();
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      row = room && room.players && room.players[pid];
+      if (window.GnHost && window.GnHost.isGone(row, now)) continue;
+      out.push(pid);
+    }
+    return out;
+  }
   function teamsNow() { var l = players(), o = {}; for (var i = 0; i < l.length; i++) if (l[i].team) o[l[i].pid] = l[i].team; return o; }
   function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
   function avOf(pid) {
@@ -160,11 +170,12 @@
     if (room.life && room.life.closed) return;
     var g = gNode();
     var st = g.stage || "lobby";
-    var due = st === "play" && S && ((S.ph === "act" && serverNow() >= S.dl) || (S.ph === "review" && serverNow() >= S.nx));
+    var actorGone = st === "play" && S && E.actor(S) && liveOrder().indexOf(E.actor(S)) === -1;
+    var due = st === "play" && S && (actorGone || (S.ph === "count" && serverNow() >= S.nx) || (S.ph === "act" && serverNow() >= S.dl) || (S.ph === "review" && serverNow() >= S.nx));
     if (!due && !(typeof g.start === "number")) return;
     tickBusy = true;
     var now = serverNow();
-    var opts = { order: joinOrder(), cfg: node().cfg, teams: teamsNow(), custom: custom(), life: room.life || {}, host: room.hostId || "" };
+    var opts = { order: liveOrder(), cfg: node().cfg, teams: teamsNow(), custom: custom(), life: room.life || {}, host: room.hostId || "" };
     roomRef.child("charades/g").transaction(function (cur) {
       if (!cur) return;
       var res = E.tick(cur, now, opts);
@@ -246,7 +257,10 @@
     var a = E.actor(S), s = E.side(S);
     var round = '<p class="ch-round">Round ' + Math.min(S.r, S.n) + " / " + S.n + "</p>";
     if (S.ph === "ready") {
-      html = round + actorBlock(a, s, "is-ready") + '<div class="ch-ready-ring">' + ring(1, false, S.secs) + "</div>";
+      html = round + actorBlock(a, s, "is-ready") + '<p class="ch-you">You\'re up!</p><div class="ch-ready-ring">' + ring(1, false, S.secs) + "</div>";
+    } else if (S.ph === "count") {
+      var n = Math.max(1, Math.ceil(((S.nx || 0) - serverNow()) / 1000));
+      html = round + actorBlock(a, s, "is-ready") + '<p class="ch-count-num" id="ch-count-num">' + n + "</p>";
     } else if (S.ph === "act") {
       var leftMs = Math.max(0, S.dl - serverNow());
       html = round + '<div class="ch-act-row">' + ring(leftMs / (S.secs * 1000), leftMs <= 5000, Math.ceil(leftMs / 1000)) +
@@ -281,9 +295,10 @@
     setHtml(els["ch-scores"], html);
   }
   function teamMembers(team) {
-    var html = "", i, pid;
+    var html = "", i, pid, live = liveOrder();
     for (i = 0; i < S.o.length; i++) {
       pid = S.o[i];
+      if (live.indexOf(pid) === -1) continue;
       if (S.tm && S.tm[pid] === team) html += '<span class="ch-mem"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</span>";
     }
     return '<span class="ch-mems">' + html + "</span>";
@@ -317,7 +332,7 @@
     setText(els["ch-opt-mode"], c.mode === "teams" ? "Teams" : "Free-for-all");
     setText(els["ch-opt-secs"], c.secs + "s turns");
     setText(els["ch-opt-rounds"], c.rounds + " rounds");
-    var ready = E.canStart(joinOrder(), c, teamsNow(), cust);
+    var ready = E.canStart(liveOrder(), c, teamsNow(), cust);
     var g = gNode();
     var pending = startAsked && g.start && g.start >= startAsked - 5000;
     els["tv-start"].disabled = !ready || !!pending || NOINPUT;
@@ -553,7 +568,14 @@
     } catch (e) {}
   });
 
-  setInterval(function () { if (room) { tickGame(); sounds(); renderRing(); } }, 250);
+  setInterval(function () {
+    if (!room) return;
+    tickGame();
+    sounds();
+    renderRing();
+    var num = $("ch-count-num");
+    if (num && S && S.ph === "count") setText(num, String(Math.max(1, Math.ceil(((S.nx || 0) - serverNow()) / 1000))));
+  }, 250);
   setInterval(function () { if (room) render(false); }, 2000);
 
   function boot() {
