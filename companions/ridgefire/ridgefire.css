@@ -8,6 +8,22 @@
 .rf-people li.is-off { opacity: 0.45; }
 .rf-start { min-width: 12rem; margin-top: 0.6rem; }
 
+/* Shown the moment the page opens, before the room is ready. */
+.rf-ready { display: flex; align-items: center; justify-content: center; min-height: 52vh; margin: 0; }
+.rf-ready svg { width: 72%; max-width: 280px; height: auto; display: block; }
+
+/* Run results. */
+.rf-over { text-align: center; padding-top: 0.6rem; }
+.rf-over-title { margin: 0 0 0.6rem; font-size: 2rem; line-height: 1.1; font-weight: 800; color: #ffd9a3; }
+.rf-over-art { width: min(320px, 100%); margin: 0 auto 0.8rem; }
+.rf-over-art svg { display: block; width: 100%; height: auto; }
+.rf-scores { list-style: none; margin: 0 0 1rem; padding: 0; text-align: left; }
+.rf-scores li { display: flex; align-items: center; margin: 0.35rem 0; padding: 0.55rem 0.9rem; border-radius: 999px; background: #14234d; color: #fff6e8; font-weight: 700; }
+.rf-scores i { flex: 0 0 auto; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.55rem; }
+.rf-scores span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-scores b { flex: 0 0 auto; margin-left: auto; padding-left: 0.8rem; color: #ffd9a3; font-variant-numeric: tabular-nums; }
+.rf-over-actions .btn { margin-top: 0.55rem; }
+
 /* Controller */
 body.rf-playing { overflow: hidden; background: #070d22; }
 body.rf-playing .game-bar { display: none; }
@@ -42,25 +58,16 @@ body.rf-playing main.room { display: none; }
 .rf-lives i { display: inline-block; width: 4.2vmin; height: 3.4vmin; margin-right: 1vmin; border-radius: 2.2vmin 2.2vmin 0.6vmin 0.6vmin; background: #f4ead2; }
 .rf-lives i.is-lost { background: rgba(244,234,210,0.18); }
 
-.rf-rotate { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(7,13,34,0.94); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; color: #ffd27a; z-index: 5; }
-.rf-rotate svg { width: 40vmin; height: 40vmin; }
+.rf-rotate { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #070d22; display: flex; align-items: center; justify-content: center; z-index: 40; text-align: center; }
+.rf-rotate-card { width: min(78vw, 280px); }
+.rf-rotate svg { display: block; width: 100%; height: auto; }
+.rf-rotate p { margin: 0.8rem 0 0; color: #fff6e8; font-size: 1.35rem; font-weight: 800; letter-spacing: 0.02em; }
 @media (orientation: landscape) { .rf-rotate { display: none !important; } }
 
-/* The iPhone app is portrait-locked, so the web view never becomes landscape
-   and the rotate overlay would stay up forever. In portrait, turn the
-   landscape pad on its side: holding the phone sideways lines the stick up
-   with the left hand. A future app build that allows landscape uses the
-   normal layout as soon as the web view actually rotates. */
-body.rf-tilt .rf-rotate { display: none !important; }
-body.rf-tilt .rf-pad {
-  top: 50%; left: 50%; right: auto; bottom: auto;
-  width: 100vh; height: 100vw;
-  margin: 0;
-  -webkit-transform: translate(-50%, -50%) rotate(-90deg);
-  transform: translate(-50%, -50%) rotate(-90deg);
-  -webkit-transform-origin: center center;
-  transform-origin: center center;
-}
+.rf-ask { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #070d22; text-align: center; padding: 1.2rem; }
+.rf-ask p { margin: 0 0 1rem; color: #fff6e8; font-size: 1.35rem; font-weight: 800; }
+.rf-ask-actions { display: flex; width: min(420px, 100%); }
+.rf-ask-actions .btn { width: auto; flex: 1; margin: 0 0.35rem; }
 .rf-leave {
   display: inline-flex; align-items: center; justify-content: center;
   width: 7vmin; height: 7vmin; margin-right: 2.5vmin;

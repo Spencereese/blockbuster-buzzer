@@ -17,6 +17,7 @@
      input over a WebRTC data channel, with RTDB as the fallback. -->
 <body class="tv">
 <canvas id="rf-canvas" width="960" height="540" aria-hidden="true"></canvas>
+<div class="rf-splash" id="rf-splash" aria-hidden="true"><svg viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="rfs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050a22"/><stop offset="0.55" stop-color="#0d1d4a"/><stop offset="1" stop-color="#1b2f63"/></linearGradient></defs><rect width="960" height="540" fill="url(#rfs)"/><circle cx="760" cy="96" r="36" fill="#fff2c4"/><circle cx="746" cy="86" r="32" fill="#0d1d4a"/><path d="M0 360C180 300 360 340 520 320C700 296 820 340 960 300V540H0Z" fill="#132453"/><path d="M0 400C200 360 420 380 640 360C780 348 880 380 960 360V540H0Z" fill="#2a263d"/><path d="M0 400C200 360 420 380 640 360C780 348 880 380 960 360V372C780 392 420 392 200 372C80 362 0 412 0 412Z" fill="#3f6b4a"/><circle cx="280" cy="372" r="16" fill="#ff6a3d"/><rect x="264" y="384" width="32" height="18" rx="4" fill="#ffd9a3"/><rect x="292" y="380" width="28" height="6" rx="3" fill="#c9d2e3"/></svg></div>
 <div class="tv-safe" id="tv-ui">
   <header class="tv-head">
     <p class="tv-brand">Game Night <span>Ridgefire</span></p>
@@ -49,9 +50,12 @@
   </section>
 
   <section class="tv-panel tv-over" id="tv-over" hidden>
+    <h2 class="rf-over-title" id="tv-over-title">Game over</h2>
     <div class="rf-over-art" id="rf-over-art" aria-hidden="true"></div>
+    <ul class="rf-scores" id="tv-scores"></ul>
     <div class="tv-start-row">
       <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+      <button type="button" class="tv-btn tv-focus" id="tv-to-lobby">Lobby</button>
     </div>
   </section>
 </div>

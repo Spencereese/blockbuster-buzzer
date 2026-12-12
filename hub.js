@@ -113,9 +113,19 @@
     return !!(C && C.inApp() && !C.active());
   }
   var TV_LABEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/></svg>';
+  /* Same order as the TV picker (HUB.GAMES). */
+  function byHubOrder(rows) {
+    var rank = {}, list = (window.HUB && window.HUB.GAMES) || [], i;
+    for (i = 0; i < list.length; i++) rank[list[i]] = i;
+    return rows.slice().sort(function (a, b) {
+      var ra = Object.prototype.hasOwnProperty.call(rank, a.id) ? rank[a.id] : 1000;
+      var rb = Object.prototype.hasOwnProperty.call(rank, b.id) ? rank[b.id] : 1000;
+      return ra - rb;
+    });
+  }
   function renderGames() {
     if (!gameList) return;
-    var rows = HOME_GAMES.filter(function (row) { return byId[row.id]; });
+    var rows = byHubOrder(HOME_GAMES.filter(function (row) { return byId[row.id]; }));
     var C = window.GnCastMode;
     if (!grouped()) {
       gameList.innerHTML = rows.map(function (row) { return tileHtml(byId[row.id], row); }).join("");
