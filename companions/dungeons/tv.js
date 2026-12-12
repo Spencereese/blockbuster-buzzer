@@ -78,6 +78,13 @@
   }
   var EMU = useEmulator();
   DEBUG = param("debug") === "1";
+  var SIM = param("sim") === "1";
+  var BOTS = SIM && param("bots") !== "0";
+  var SIM_FAST = 1;
+  var simRoster = [];
+  var simGone = {};
+  var simPaused = false;
+  var seenAgain = {};
   var VIA = (function () {
     var v = String(param("via") || "").toLowerCase();
     return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
@@ -114,7 +121,14 @@
 
   function roster() {
     var out = [];
-    var list = (room && room.players) || {};
+    var list, n;
+    if (SIM) {
+      for (n = 0; n < simRoster.length; n++) {
+        if (!simGone[simRoster[n].id]) out.push(simRoster[n]);
+      }
+      return out;
+    }
+    list = (room && room.players) || {};
     var now = serverNow();
     var pid, row;
     for (pid in list) {
@@ -125,6 +139,7 @@
         id: pid,
         name: cleanName(row.name),
         color: typeof row.av === "number" ? row.av : 0,
+        cls: typeof row.cls === "number" ? row.cls : 0,
         joined: typeof row.joined === "number" ? row.joined : 0
       });
     }
@@ -143,14 +158,17 @@
 
   function sweepStale() {
     var list, pid, row, now;
-    if (!roomRef || !room || sim) return;
+    if (!roomRef || !room || SIM) return;
     list = room.players || {};
     now = serverNow();
     for (pid in list) {
       if (!list.hasOwnProperty(pid)) continue;
       row = list[pid] || {};
-      if (isLive(row, now)) continue;
+      if (sim) {
+        if (row.on === true) continue;
+      } else if (isLive(row, now)) continue;
       roomRef.child("players/" + pid).remove();
+      roomRef.child("dungeons/in/" + pid).remove();
     }
   }
 
@@ -175,7 +193,45 @@
     show(els["tv-start"], list.length > 0);
     show(els["tv-wait"], list.length === 0);
     els["tv-start"].disabled = !list.length;
-    if (!sim) sweepStale();
+    sweepStale();
+  }
+
+  function stampAgain() {
+    var list = (room && room.players) || {};
+    var pid, row;
+    for (pid in list) {
+      if (!list.hasOwnProperty(pid)) continue;
+      row = list[pid] || {};
+      seenAgain[pid] = typeof row.again === "number" ? row.again : 0;
+    }
+  }
+
+  function checkRematch() {
+    var list, pid, row, n;
+    if (!sim || !room) return;
+    if (sim.phase !== "victory" && sim.phase !== "defeat") return;
+    list = room.players || {};
+    for (pid in list) {
+      if (!list.hasOwnProperty(pid)) continue;
+      row = list[pid] || {};
+      if (!isLive(row, serverNow())) continue;
+      n = typeof row.again === "number" ? row.again : 0;
+      if (n > (seenAgain[pid] || 0)) {
+        seenAgain[pid] = n;
+        begin();
+        return;
+      }
+    }
+  }
+
+  function urgent(ev) {
+    var n, name;
+    if (!ev) return false;
+    for (n = 0; n < ev.length; n++) {
+      name = ev[n];
+      if (name === "heal" || name === "revive" || name === "hurt" || name === "down" || name === "clear" || name === "go" || name === "boss" || name === "win" || name === "lose") return true;
+    }
+    return false;
   }
 
   function controlMap() {
@@ -224,8 +280,11 @@
           mx: p.maxHp,
           dn: p.down ? 1 : 0,
           c: p.color,
-          ac: p.atkCd > 0 ? p.atkCd / 0.4 : 0,
-          bc: p.abCd > 0 ? p.abCd / 3.2 : 0
+          cls: p.cls || 0,
+          fl: p.flash > 0 ? 1 : 0,
+          rv: p.down ? p.revive || 0 : 0,
+          ac: p.atkCd > 0 ? p.atkCd / (p.atkMax || 0.4) : 0,
+          bc: p.abCd > 0 ? p.abCd / (p.abMax || 4) : 0
         });
       }
     }
@@ -280,14 +339,22 @@
     var dt = last ? (now - last) / 1000 : 0;
     var ev;
     last = now;
-    if (sim && room) {
-      if (window.GnLife && window.GnLife.paused()) {
+    if (sim && (room || SIM)) {
+      if (!SIM && window.GnLife && window.GnLife.paused()) {
         publish(false);
-      } else {
+      } else if (!simPaused) {
+        var steps = SIM ? SIM_FAST : 1;
+        var k, rush = false;
         E.syncPlayers(sim, roster());
-        ev = E.step(sim, dt, controlMap());
-        if (ev.length) playSound(ev);
-        publish(false);
+        for (k = 0; k < steps; k++) {
+          ev = E.step(sim, SIM ? 0.05 : dt, (SIM && BOTS) ? E.bot(sim) : controlMap());
+          if (ev && ev.length) {
+            playSound(ev);
+            if (urgent(ev)) rush = true;
+          }
+          if (sim.phase === "victory" || sim.phase === "defeat") break;
+        }
+        publish(rush);
       }
       show(els["tv-again"], sim.phase === "victory" || sim.phase === "defeat");
       show(els.lobby, false);
@@ -302,26 +369,54 @@
   function expose() {
     window.__DUNGEON = function () {
       var ps = [];
-      var n, p, bossHp = 0, bossMax = 0;
-      if (!sim) return { phase: "lobby", level: 0, players: ps, foes: 0, bossHp: 0, bossMax: 0, theme: "moss" };
+      var n, p, b, bossHp = 0, bossMax = 0, bossPhase = 0, bossSlam = 0, bossStun = 0;
+      if (!sim) return { phase: "lobby", level: 0, players: ps, foes: 0, bossHp: 0, bossMax: 0, theme: "crypt" };
       for (n = 0; n < sim.players.length; n++) {
         p = sim.players[n];
-        ps.push({ id: p.id, name: p.name, x: Math.round(p.x), y: Math.round(p.y), hp: Math.round(p.hp), down: !!p.down, color: p.color });
+        ps.push({
+          id: p.id,
+          name: p.name,
+          x: Math.round(p.x),
+          y: Math.round(p.y),
+          hp: Math.round(p.hp),
+          down: !!p.down,
+          cls: p.cls || 0,
+          color: p.color,
+          revive: p.revive || 0,
+          score: Math.round(p.score || 0)
+        });
       }
       for (n = 0; n < sim.foes.length; n++) {
         if (sim.foes[n].kind === "boss") {
-          bossHp = Math.round(sim.foes[n].hp);
-          bossMax = sim.foes[n].maxHp;
+          b = sim.foes[n];
+          bossHp = Math.round(b.hp);
+          bossMax = b.maxHp;
+          bossPhase = b.phase || 1;
+          bossSlam = b.slamT > 0 ? 1 : 0;
+          bossStun = b.stun > 0 ? 1 : 0;
         }
       }
       return {
         phase: sim.phase,
         level: sim.level,
+        phaseT: sim.phaseT,
         theme: sim.theme,
         players: ps,
         foes: sim.foes.length,
+        shots: sim.shots.length,
+        props: sim.props.length,
+        drops: sim.drops.length,
         bossHp: bossHp,
-        bossMax: bossMax
+        bossMax: bossMax,
+        bossPhase: bossPhase,
+        bossSlam: bossSlam,
+        bossStun: bossStun,
+        opens: sim.stats ? sim.stats.opens : 0,
+        picks: sim.stats ? sim.stats.picks : 0,
+        revives: sim.stats ? sim.stats.revives : 0,
+        phases: sim.stats ? sim.stats.phases : {},
+        floors: sim.stats ? sim.stats.floors : {},
+        mvp: typeof sim.mvp === "number" ? sim.mvp : -1
       };
     };
   }
@@ -337,6 +432,7 @@
     show(els["tv-again"], false);
     publish(true);
     if (window.DungeonSound) window.DungeonSound.unlock();
+    stampAgain();
   }
 
   var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -413,7 +509,10 @@
         show(els["tv-msg"], false);
         show(els.lobby, true);
         paintLobby();
-      } else paintLobby();
+      } else {
+        paintLobby();
+        checkRematch();
+      }
     }, function (err) {
       message("Lost the connection. " + (err && err.message ? err.message : ""));
     });
@@ -499,7 +598,58 @@
     } catch (e) {}
   });
 
+  function startSim() {
+    var n = parseInt(param("players") || "1", 10);
+    var raw = String(param("cls") || "").split(",");
+    var names = ["Ada", "Bo", "Caz", "Dee"];
+    var i, hero;
+    if (isNaN(n) || n < 1) n = 1;
+    if (n > 4) n = 4;
+    SIM_FAST = parseInt(param("fast") || "1", 10);
+    if (isNaN(SIM_FAST) || SIM_FAST < 1) SIM_FAST = 1;
+    if (SIM_FAST > 10) SIM_FAST = 10;
+    simRoster = [];
+    simGone = {};
+    for (i = 0; i < n; i++) {
+      hero = parseInt(raw[i], 10);
+      if (isNaN(hero)) hero = i % 4;
+      simRoster.push({ id: "bot" + i, name: names[i] || "Hero", color: i, cls: hero, joined: i });
+    }
+    show(els["tv-msg"], false);
+    show(els.lobby, false);
+    sim = E.create();
+    E.start(sim, roster());
+    window.__DUNGEON_PAUSE = function (v) { simPaused = v ? true : false; };
+    window.__DUNGEON_FAST = function (n) {
+      n = parseInt(n, 10);
+      if (isNaN(n) || n < 1) n = 1;
+      if (n > 10) n = 10;
+      SIM_FAST = n;
+    };
+    window.__DUNGEON_DOWN = function (index) {
+      var p = sim && sim.players[index];
+      if (!p || p.down) return;
+      p.hp = 0;
+      p.down = true;
+      p.revive = 0;
+    };
+    window.__DUNGEON_LEAVE = function (index) {
+      if (!simRoster[index]) return;
+      simGone[simRoster[index].id] = 1;
+    };
+  }
+
   function boot() {
+    if (SIM) {
+      if (!E || !A) {
+        message("Couldn't load the game. Reload the page.");
+        return;
+      }
+      startSim();
+      if (DEBUG) expose();
+      window.requestAnimationFrame(loop);
+      return;
+    }
     if (!window.firebase || !E || !A) {
       message("Couldn't load the game. Reload the page.");
       return;

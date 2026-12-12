@@ -287,7 +287,35 @@
     t = ctx.currentTime;
     note("sfx " + name);
     if (name === "swing") noiseBurst(t, 0.09, 0.16, 900, "bandpass", sfxGain);
-    else if (name === "hit") tone("square", 640, t, 0.07, 0.12, sfxGain);
+    else if (name === "dagger") {
+      noiseBurst(t, 0.05, 0.14, 1800, "highpass", sfxGain);
+      noiseBurst(t + 0.05, 0.05, 0.1, 2200, "highpass", sfxGain);
+    } else if (name === "mace") {
+      tone("sine", 90, t, 0.12, 0.2, sfxGain);
+      noiseBurst(t, 0.1, 0.16, 240, "lowpass", sfxGain);
+    } else if (name === "bolt") tone("square", 880, t, 0.08, 0.08, sfxGain);
+    else if (name === "dash") noiseBurst(t, 0.12, 0.16, 500, "bandpass", sfxGain);
+    else if (name === "nova") {
+      tone("sine", 990, t, 0.12, 0.08, sfxGain);
+      tone("triangle", 660, t + 0.06, 0.16, 0.07, sfxGain);
+    } else if (name === "blink") noiseBurst(t, 0.14, 0.18, 700, "bandpass", sfxGain);
+    else if (name === "heal") {
+      tone("sine", 523, t, 0.1, 0.08, sfxGain);
+      tone("sine", 784, t + 0.08, 0.14, 0.08, sfxGain);
+    } else if (name === "chest" || name === "crate") {
+      noiseBurst(t, 0.12, 0.18, 280, "lowpass", sfxGain);
+      tone("square", 520, t + 0.04, 0.06, 0.06, sfxGain);
+    } else if (name === "pickup") tone("triangle", 1046, t, 0.1, 0.1, sfxGain);
+    else if (name === "combo") {
+      tone("square", 880, t, 0.06, 0.07, sfxGain);
+      tone("square", 1174, t + 0.06, 0.08, 0.07, sfxGain);
+    } else if (name === "slam") {
+      tone("sine", 70, t, 0.2, 0.18, sfxGain);
+      noiseBurst(t, 0.18, 0.2, 200, "lowpass", sfxGain);
+    } else if (name === "phase") {
+      tone("sawtooth", 90, t, 0.28, 0.08, sfxGain);
+      tone("triangle", 440, t + 0.12, 0.16, 0.07, sfxGain);
+    } else if (name === "hit") tone("square", 640, t, 0.07, 0.12, sfxGain);
     else if (name === "poof") noiseBurst(t, 0.28, 0.2, 500, "lowpass", sfxGain);
     else if (name === "hurt") tone("sine", 140, t, 0.16, 0.2, sfxGain);
     else if (name === "ability") {
@@ -302,8 +330,14 @@
       tone("sine", 784, t + 0.09, 0.16, 0.1, sfxGain);
     } else if (name === "clear") sting([392, 523.25, 659.25], 0.12);
     else if (name === "boss") {
-      tone("sawtooth", 70, t, 0.55, 0.1, sfxGain);
-      tone("triangle", 140, t + 0.08, 0.4, 0.06, sfxGain);
+      tone("sawtooth", 70, t, 0.4, 0.08, sfxGain);
+      tone("triangle", 392, t + 0.16, 0.09, 0.07, sfxGain);
+      tone("triangle", 311, t + 0.26, 0.09, 0.07, sfxGain);
+      tone("triangle", 523, t + 0.38, 0.16, 0.08, sfxGain);
+    } else if (name === "cackle") {
+      tone("triangle", 494, t, 0.08, 0.07, sfxGain);
+      tone("triangle", 370, t + 0.09, 0.08, 0.07, sfxGain);
+      tone("triangle", 587, t + 0.18, 0.12, 0.08, sfxGain);
     } else if (name === "go") tone("sine", 520, t, 0.08, 0.06, sfxGain);
     else if (name === "win") setMode("win");
     else if (name === "lose") setMode("lose");
