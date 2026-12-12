@@ -41,7 +41,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.97.0",
+  version: "2.99.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -226,7 +226,7 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On the TV's web browser, open Game Night's halls.html. It opens a room with a code and a QR code.",
+          "On the TV's web browser, open Wild Halls on the TV. It opens a room with a code and a QR code.",
           "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts and plays too. Pick Cozy, Standard, or Wild, and a Quick or Full run, then press Start.",
           "Toss charms to catch creatures. Each wild creature brings a short game on your phone: stop the meter, tap the beat, or lock onto the target. Berries and gilded charms help.",
           "Vote on the route: wild patches, rest groves, the trader, or a mystery. Then face each hall's keeper. Watch the keeper's next move on the TV.",
