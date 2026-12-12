@@ -144,6 +144,8 @@
     ctx.setText(ctx.els["tv-code-big"], ctx.code);
     var url = ctx.joinUrl(ctx.code);
     ctx.setText(ctx.els["tv-link"], "Scan to join");
+    var games = $("tv-games");
+    if (games) games.style.display = "none";
     ctx.drawQr(url);
     var n = ctx.playerRows(room.players).length;
     ctx.setText(ctx.els["tv-count"], n ? n + (n === 1 ? " player in" : " players in") : "Waiting for players");

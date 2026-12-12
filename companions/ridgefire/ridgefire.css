@@ -58,9 +58,9 @@ body.rf-playing main.room { display: none; }
 .rf-lives i { display: inline-block; width: 4.2vmin; height: 3.4vmin; margin-right: 1vmin; border-radius: 2.2vmin 2.2vmin 0.6vmin 0.6vmin; background: #f4ead2; }
 .rf-lives i.is-lost { background: rgba(244,234,210,0.18); }
 
-.rf-rotate { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #070d22; display: flex; align-items: center; justify-content: center; z-index: 40; text-align: center; }
-.rf-rotate-card { width: min(78vw, 280px); }
-.rf-rotate svg { display: block; width: 100%; height: auto; }
+.rf-rotate { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #070d22; display: flex; align-items: center; justify-content: center; z-index: 40; text-align: center; overflow: visible; padding: 24px 16px 32px; box-sizing: border-box; }
+.rf-rotate-card { width: min(72vw, 260px); max-height: 100%; }
+.rf-rotate svg { display: block; width: 100%; height: auto; overflow: visible; }
 .rf-rotate p { margin: 0.8rem 0 0; color: #fff6e8; font-size: 1.35rem; font-weight: 800; letter-spacing: 0.02em; }
 @media (orientation: landscape) { .rf-rotate { display: none !important; } }
 

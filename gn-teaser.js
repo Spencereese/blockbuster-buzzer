@@ -617,7 +617,7 @@
     trivia: { href: "companions/trivia/index.html", accent: "#ffc93c", ink: "#2a1646", base: "#14062e" },
     wheel: { href: "companions/wheel/index.html", accent: "#f5c518", ink: "#2a1646", base: "#1a0626" },
     close: { href: "companions/close/index.html", accent: "#ff9f1c", ink: "#2a1608", base: "#062b35" },
-    blockbuster: { href: "companions/buzzer/index.html?host=1&tv=1", accent: "#f5c518", ink: "#0a1224", base: "#040922" },
+    blockbuster: { href: "companions/blockbuster/index.html", accent: "#f5c518", ink: "#0a1224", base: "#040922" },
     take5tv: { href: "companions/take5tv/index.html", accent: "#ffd84a", ink: "#7a0a1c", base: "#5a0c18" },
     words: { href: "companions/words/index.html", accent: "#ffd54a", ink: "#1a2c70", base: "#0f1e4a" },
     halls: { href: "companions/halls/index.html", accent: "#e8b84a", ink: "#1b2412", base: "#0a1c11" },

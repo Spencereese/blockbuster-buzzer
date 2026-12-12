@@ -45,6 +45,7 @@ import {
   limitToLast,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { handOff, autoHost, takeHost, markOnline } from "../hostsync.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const UNDO_CAP = 20;
@@ -506,7 +507,7 @@ function lifeSync() {
   window.GnLife.sync(room, {
     side: "phone", code: activeCode, uid, game: room.game || gameId, stage: "play",
     inGame: Object.keys(room.players || {}).length > 0, over: false,
-    isHost: role === "host", name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: () => Date.now() + serverOffset, node: "timer",
+    isHost: role === "host", hostQuit: false, onLeave: () => leaveSeat(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: () => Date.now() + serverOffset, node: "timer",
     write: (patch) => update(ref(db, "rooms/" + activeCode), patch)
   });
 }
@@ -538,6 +539,7 @@ function watchRoom(code) {
     applyRoomGame(room.game || gameId);
     render();
     lifeSync();
+    considerHost();
   }, () => {
     setError("Lost the room connection. Check your connection.");
   });
@@ -550,6 +552,68 @@ function stopFairClock() {
   }
   clearTimeout(fairFlashTimer);
   document.body.classList.remove("is-fair-flash");
+}
+
+function touchSeat(code, name) {
+  const row = (room && room.players && room.players[uid]) || {};
+  const patch = { name: row.name || name || "Host", on: true, offAt: null };
+  if (typeof row.score !== "number") patch.score = 0;
+  if (typeof row.joined !== "number") patch.joined = serverTimestamp();
+  update(ref(db, "rooms/" + code + "/players/" + uid), patch).catch(() => {});
+  markOnline(code, uid);
+}
+
+/* A seated host whose phone has dropped. A host with no player row is the
+   older buzzer seat and is still in charge. */
+function hostLeft(data) {
+  const G = window.GnHost;
+  if (!data || !data.hostId || !G) return !data || !data.hostId;
+  const row = data.players && data.players[data.hostId];
+  if (!row) return false;
+  return G.isGone(row, Date.now());
+}
+
+let hostClaim = false;
+function becomeHost() {
+  if (role === "host") return;
+  role = "host";
+  if (gateEl) gateEl.hidden = true;
+  if (playerEl) playerEl.hidden = true;
+  if (hostEl) hostEl.hidden = false;
+  try {
+    localStorage.setItem(hostCodeKey, activeCode);
+    localStorage.removeItem(playerKey);
+  } catch (e) {}
+  setBarLabel("Lobby");
+  paintClose();
+  render();
+}
+
+async function considerHost() {
+  if (!room || !uid || !activeCode || hostClaim || !window.GnHost) return;
+  if (room.hostId === uid) { becomeHost(); return; }
+  if (role !== "player") return;
+  const row = room.players && room.hostId && room.players[room.hostId];
+  const empty = !room.hostId;
+  const gone = !!(row && window.GnHost.isGone(row, Date.now()));
+  if (!empty && !gone) return;
+  hostClaim = true;
+  try {
+    if (empty) await autoHost(activeCode, uid, room, Date.now());
+    else await takeHost(activeCode, uid, room);
+  } catch (e) {}
+  hostClaim = false;
+}
+
+async function leaveSeat() {
+  const code = activeCode;
+  const data = room;
+  const was = role;
+  try {
+    if (was === "host" && data && data.hostId === uid) await handOff(code, uid, data, Date.now());
+    if (code && uid) await remove(ref(db, "rooms/" + code + "/players/" + uid));
+  } catch (e) {}
+  try { localStorage.removeItem(was === "host" ? hostCodeKey : playerKey); } catch (e2) {}
 }
 
 function dropRoom(message) {
@@ -590,6 +654,7 @@ function enterHost(code) {
   setError("");
   watchRoom(code);
   mountQuick(code);
+  touchSeat(code, displayName() || "Host");
 }
 
 /* Blockbuster basics: the same room can switch to the app-run game or
@@ -701,6 +766,7 @@ async function joinRoom(code, name) {
   });
   myName = name;
   role = "player";
+  markOnline(code, uid);
   if (document.querySelector(".game-bar-title") && document.querySelector(".game-bar-title").textContent === "Game Night") barTitle("Buzzer Room");
   activeCode = code;
   localStorage.setItem(playerKey, JSON.stringify({ code: code, name: name }));
@@ -1234,7 +1300,7 @@ function renderPlayer() {
     const waiting = !(room && room.started);
     setText(buzzBtn, waiting ? "Wait" : "Locked");
     setText(placeEl, waiting ? "In the lobby" : "Buzzers locked");
-    setText(gapEl, waiting ? "Wait for the host to start." : "Wait for the host to start the next round.");
+    setText(gapEl, hostLeft(room) ? "The host left. Someone here will start." : (waiting ? "Wait for the host to start." : "Wait for the host to start the next round."));
   } else {
     setText(buzzBtn, "Buzz");
     setText(placeEl, "Ready");
@@ -1417,7 +1483,10 @@ function bindUi() {
     showGate();
     createRoom();
   });
-  setInterval(renderAge, 20000);
+  setInterval(function () { renderAge(); considerHost(); }, 20000);
+  window.addEventListener("pagehide", function () {
+    if (role === "host" && activeCode && room && room.hostId === uid) handOff(activeCode, uid, room, Date.now());
+  });
 }
 
 function bindClose() {

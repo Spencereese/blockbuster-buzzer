@@ -26,7 +26,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-home", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-gear", "wj-gear", "wj-opt-jews", "wj-opt-prompts", "wj-opt-turn",
     "wj-cfg", "tv-game", "wj-round", "wj-stage", "wj-timer", "wj-timer-bar", "wj-board", "tv-over",
     "wj-winner", "wj-final", "tv-again", "tv-again-note", "wj-confetti", "tv-next"
@@ -94,7 +94,7 @@
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], !NOINPUT);
   }
-  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+  function message(text) { setText(els["tv-msg-text"], text); show(els["tv-home"], false); screen("tv-msg"); }
 
   /* Inline SVG QR, not canvas (blank canvas QR on Fire TV WebView 66). */
   function drawQr(text) {
@@ -138,7 +138,23 @@
     }
     return o;
   }
-  function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
+  function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : ""; }
+  function faceSvg(pid) {
+    var id = String(pid || "p");
+    var n = 0, i;
+    for (i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) >>> 0;
+    var ring = ["#f2c14e", "#8ea6ff", "#ff8a7a", "#7ddea0", "#e599f7", "#ffd166"][n % 6];
+    var hairs = [
+      '<path d="M16 30c0-14 32-16 32 2v6H16z" fill="#2a2118"/>',
+      '<path d="M14 32c2-16 36-14 36 4-2 4-6 2-8 0-6 6-14 6-20 0-2 2-6 4-8-4z" fill="#1c140c"/>',
+      '<path d="M18 30c2-12 26-14 28 2" fill="none" stroke="#2a2118" stroke-width="7" stroke-linecap="round"/>',
+      '<path d="M14 28h36v8c-8 4-28 4-36 0z" fill="#3a2a18"/>'
+    ];
+    return '<svg class="gn-face" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="36" r="24" fill="#fff6e8"/><circle cx="32" cy="36" r="24" fill="none" stroke="' + ring + '" stroke-width="5"/>' +
+      hairs[n % 4] +
+      '<circle cx="24" cy="36" r="3" fill="#1a1408"/><circle cx="40" cy="36" r="3" fill="#1a1408"/>' +
+      '<path d="M25 46c4 4 10 4 14 0" fill="none" stroke="#1a1408" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  }
   function avOf(pid) {
     var row = room && room.players && room.players[pid];
     var av = row && typeof row.av === "number" ? row.av : 0;
@@ -322,6 +338,7 @@
     var text = "";
     var n = list.length;
     if (!n) text = "Scan the code to join";
+    else if (g.short && n < E.MIN_PLAYERS) text = "A player left. Need 4 to play.";
     else if (n < E.MIN_PLAYERS) text = n + " / " + E.MIN_PLAYERS;
     else if (pending) text = "";
     btn.disabled = n < E.MIN_PLAYERS || n > E.MAX_PLAYERS || !!pending;
@@ -342,7 +359,7 @@
   function renderGame() {
     var round = S.ph === "talk" ? (S.pi + 1) + " / " + S.pr.length : S.ph === "vote" ? "Vote" : S.ph === "reveal" ? "Reveal" : "";
     setText(els["wj-round"], round);
-    var key = S.ph + "|" + S.id + "|" + (S.res ? 1 : 0) + "|" + S.gid;
+    var key = S.ph + "|" + S.id + "|" + (S.res ? 1 : 0) + "|" + S.gid + "|" + E.seated(S, joinOrder()).join(",");
     if (els["wj-stage"].__k !== key) {
       els["wj-stage"].__k = key;
       var html = "";
@@ -394,7 +411,9 @@
     var who = E.speaker(S, joinOrder());
     var t = E.turnOrder(S, joinOrder()), strip = "", i;
     for (i = 0; i < t.length; i++) {
-      strip += '<li class="' + (i === S.ti ? "is-now" : i < S.ti ? "is-done" : "") + '" style="background:' + avOf(t[i]) + '">' + esc(nameOf(t[i]).charAt(0).toUpperCase()) + "</li>";
+      var nm = nameOf(t[i]);
+      if (!nm) continue;
+      strip += '<li class="' + (i === S.ti ? "is-now" : i < S.ti ? "is-done" : "") + '">' + faceSvg(t[i]) + "<b>" + esc(nm) + "</b></li>";
     }
     setHtml(box, '<div class="wj-who"><i style="background:' + avOf(who) + '"></i><b>' + esc(nameOf(who)) + '</b></div><ol class="wj-turns">' + strip + "</ol>");
   }
@@ -407,7 +426,9 @@
   function voteHtml() {
     var list = E.seated(S, joinOrder()), html = "", i;
     for (i = 0; i < list.length; i++) {
-      html += '<li class="wj-pcard is-voter" data-p="' + esc(list[i]) + '"><span class="wj-av-lg" style="background:' + avOf(list[i]) + '">' + esc(nameOf(list[i]).charAt(0).toUpperCase()) + '</span><span class="wj-pname">' + esc(nameOf(list[i])) + '</span><span class="wj-seen"></span></li>';
+      var voter = nameOf(list[i]);
+      if (!voter) continue;
+      html += '<li class="wj-pcard is-voter" data-p="' + esc(list[i]) + '"><span class="wj-av-lg">' + faceSvg(list[i]) + '</span><span class="wj-pname">' + esc(voter) + '</span><span class="wj-seen"></span></li>';
     }
     return '<div class="wj-vote"><div class="wj-vote-title" id="wj-vote-n">' + voteCountText() + '</div><ul class="wj-cards">' + html + "</ul></div>";
   }
@@ -416,9 +437,11 @@
     var box = els["wj-board"];
     if (!box) return;
     if (S.ph === "reveal" || stageNow() === "over") { setHtml(box, ""); return; }
-    var list = S.o, html = "", i;
+    var list = E.seated(S, joinOrder()), html = "", i, nm;
     for (i = 0; i < list.length; i++) {
-      html += '<li>' + dot(list[i]) + esc(nameOf(list[i])) + "<b>" + ((S.sc || {})[list[i]] || 0) + "</b></li>";
+      nm = nameOf(list[i]);
+      if (!nm) continue;
+      html += '<li>' + faceSvg(list[i]) + esc(nm) + "<b>" + ((S.sc || {})[list[i]] || 0) + "</b></li>";
     }
     setHtml(box, html);
   }
@@ -663,7 +686,7 @@
   var deadTimer = 0;
   function deadRoom(text) {
     clearTimeout(deadTimer);
-    if (!VIA) { message(text + " Press Back for the menu."); return; }
+    if (!VIA) { message(text); show(els["tv-home"], true); return; }
     message(text + " Opening a new room\u2026");
     var from = code;
     deadTimer = setTimeout(function () {
@@ -733,6 +756,7 @@
     event.preventDefault();
   });
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-home"]) els["tv-home"].addEventListener("click", goHubMenu);
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
   els["tv-gear"].addEventListener("click", function () {

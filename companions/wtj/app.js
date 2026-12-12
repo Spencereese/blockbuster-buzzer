@@ -62,7 +62,7 @@ function wn() { return (room && room.wtj) || {}; }
 function gn() { return wn().g || {}; }
 function cfg() { return E.cleanCfg(wn().cfg); }
 function isHost() { return !!(room && room.hostId === uid); }
-function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : "Someone"; }
+function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : ""; }
 function icoOf(pid) {
   const r = room && room.players && room.players[pid];
   return r && validIcon(r.icon) ? esc(r.icon) + " " : "";
@@ -443,7 +443,7 @@ function renderLobby() {
     </div>
     ${can ? `<button type="button" class="btn btn-gold wj-start" id="start" ${ok ? "" : "disabled"}>Start</button>
       <div class="wj-row"><button type="button" class="btn btn-ghost" id="gear" aria-label="Settings">Settings</button></div>
-      ${ok ? "" : `<p class="wj-needline">Need ${E.MIN_PLAYERS} players</p>`}`
+      ${gn().short && n < E.MIN_PLAYERS ? `<p class="wj-needline">A player left. Need 4 to play.</p>` : ok ? "" : `<p class="wj-needline">Need ${E.MIN_PLAYERS} players</p>`}`
     : `<div class="wj-pulse" aria-hidden="true"><i></i><i></i><i></i></div>`}`;
 }
 

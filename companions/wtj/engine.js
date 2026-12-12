@@ -250,6 +250,15 @@
       out.s = JSON.stringify(S);
       out.a = (typeof g.a === "number" ? g.a : 0) + 1;
       out.start = null;
+      out.short = null;
+      return { changed: true, g: out };
+    }
+    if (stage === "play" && order.length > 0 && order.length < MIN_PLAYERS) {
+      out = copyG(g);
+      out.stage = "lobby";
+      out.short = 1;
+      out.s = "";
+      out.a = (typeof g.a === "number" ? g.a : 0) + 1;
       return { changed: true, g: out };
     }
     if (stage !== "play" || !prev) return { changed: false, g: g };
