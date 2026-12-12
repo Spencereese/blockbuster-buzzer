@@ -39,7 +39,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.92.0",
+  version: "2.94.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1003,9 +1003,9 @@ window.HUB = {
         summary: [
           "Needs a TV. Open Epstein Dungeons on the TV first. It shows a room code and a QR code. Phones join that code; they cannot start a room.",
           "Start stays off until a phone is in the room. A 3-2-1 countdown plays, then the monsters move.",
-          "Move with the stick. Attack swings a sword. Ability pops a star that hurts nearby monsters and helps a downed friend.",
-          "Clear the rooms of cartoon monsters. They poof into smoke. The last room is a goofy dungeon lord in a top hat.",
-          "Hearts show how you're doing. Stand next to a downed friend to bring them back. If everyone is down, the run ends.",
+          "Pick a hero: Knight, Mage, Rogue, or Cleric. You can switch heroes between runs. Move with the stick. Attack and Ability match that hero.",
+          "Clear the rooms of cartoon monsters. They poof into smoke. Crates and chests pop into hearts, boots, and stars. The last room is a big floating cartoon head named Epstein.",
+          "Hearts show how you're doing. In a group, a fallen friend becomes a ghost. Stand in the ring to bring them back. Alone, losing your hearts ends the run.",
           "A room expires 12 hours after it was opened."
         ]
       }
