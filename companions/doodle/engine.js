@@ -36,6 +36,64 @@
   function chainFor(i, r, n) { return mod(i - r, n); }
   function indexOf(list, v) { for (var i = 0; i < list.length; i++) if (list[i] === v) return i; return -1; }
 
+  /* Players from the starting lineup who are still in `order`.
+     No order (older callers) means everyone is still here. */
+  function present(S, order) {
+    var out = [], i;
+    if (!S || !S.o) return out;
+    for (i = 0; i < S.o.length; i++) {
+      if (!order || indexOf(order, S.o[i]) !== -1) out.push(S.o[i]);
+    }
+    return out;
+  }
+  /* A starting player missing from the live order has left. */
+  function leftSlot(S, order, pid) {
+    return !!(S && order && indexOf(S.o, pid) !== -1 && indexOf(order, pid) === -1);
+  }
+  function filled(e) { return !!(e && (e.w || e.d)); }
+  /* The card to work from: walk back over empty slots whose author left.
+     A seated player's blank stops the walk (they timed out). */
+  function priorEntry(S, book, order, chain, step) {
+    var k, author, e;
+    if (!S || step <= 0) return null;
+    for (k = step - 1; k >= 0; k--) {
+      e = entryAt(book, S.gid, chain, k);
+      if (filled(e)) return { k: k, e: e };
+      author = S.o[mod(chain + k, S.n)];
+      if (!leftSlot(S, order, author)) return null;
+    }
+    return null;
+  }
+  /* Empty leaver slots are omitted. A real card, or a seated blank, stays. */
+  function showStep(S, book, order, chain, k) {
+    var e = entryAt(book, S.gid, chain, k);
+    if (filled(e)) return true;
+    return !leftSlot(S, order, S.o[mod(chain + k, S.n)]);
+  }
+  function visibleSteps(S, book, order, chain) {
+    var out = [], k;
+    for (k = 0; k < S.n; k++) if (showStep(S, book, order, chain, k)) out.push(k);
+    return out;
+  }
+  function allDone(S, book, order) {
+    var here = present(S, order), done = doneList(S, book), i;
+    if (!here.length) return false;
+    for (i = 0; i < here.length; i++) if (indexOf(done, here[i]) === -1) return false;
+    return true;
+  }
+  function allVoted(S, votes, order) {
+    var here = present(S, order), voted = votedList(S, votes), i;
+    if (!here.length) return false;
+    for (i = 0; i < here.length; i++) if (indexOf(voted, here[i]) === -1) return false;
+    return true;
+  }
+  /* What a card actually holds. A skipped slot can store either kind. */
+  function entryKind(e, k) {
+    if (e && e.w && !e.d) return "word";
+    if (e && e.d && !e.w) return "draw";
+    return kindOf(k);
+  }
+
   /* ---------- stroke codec ----------
      Strokes are on a 400 x 300 grid. A drawing string is strokes joined by
      ";". A stroke is "<color><width>:<points>"; points are x,y pairs in
@@ -222,14 +280,42 @@
   }
   function copyG(g) { var out = {}, k; for (k in g) if (g.hasOwnProperty(k)) out[k] = g[k]; return out; }
 
-  function startReveal(S, now) {
-    S.ph = "reveal"; S.c = 0; S.k = 0; S.at = now; S.nx = now + ms(S, "step"); S.dl = 0; S.id += 1;
-    ev(S, "reveal");
+  /* Land on the next card that should be shown. Empty leaver slots are skipped
+     so a chain never pauses on a blank. Returns true when the game is over. */
+  function settleReveal(S, book, order, now, fromK) {
+    var guard = 0, steps, i, at;
+    S.ph = "reveal";
+    while (guard < 40) {
+      guard += 1;
+      steps = visibleSteps(S, book, order, S.c);
+      at = -1;
+      for (i = 0; i < steps.length; i++) if (steps[i] >= fromK) { at = steps[i]; break; }
+      if (at !== -1) {
+        S.k = at;
+        S.at = now;
+        S.nx = now + ms(S, "step");
+        S.dl = 0;
+        return false;
+      }
+      if (S.c + 1 >= S.n) {
+        S.ph = "over"; S.at = now; S.id += 1; ev(S, "over");
+        return true;
+      }
+      S.c += 1; fromK = 0; S.id += 1; ev(S, "chain");
+    }
+    return false;
   }
-  function nextAfterChain(S, now) {
-    if (S.c + 1 < S.n) { S.c += 1; S.ph = "reveal"; S.k = 0; S.at = now; S.nx = now + ms(S, "step"); S.id += 1; ev(S, "chain"); return false; }
-    S.ph = "over"; S.at = now; S.id += 1; ev(S, "over");
-    return true;
+  function openVoteOrNext(S, book, order, now) {
+    if (visibleSteps(S, book, order, S.c).length) {
+      S.ph = "vote"; S.at = now; S.dl = now + ms(S, "vote"); S.id += 1; ev(S, "vote");
+      return false;
+    }
+    if (S.c + 1 >= S.n) {
+      S.ph = "over"; S.at = now; S.id += 1; ev(S, "over");
+      return true;
+    }
+    S.c += 1; S.id += 1; ev(S, "chain");
+    return settleReveal(S, book, order, now, 0);
   }
 
   /* One due step on rooms/{code}/doodle/g. opts: order, book, votes, life,
@@ -262,7 +348,7 @@
     do {
       var step = false;
       if (S.ph === "play") {
-        var all = doneList(S, book).length >= S.o.length;
+        var all = allDone(S, book, opts.order);
         if (all && !S.early) { S.early = 1; if (S.dl > now + 900) S.dl = now + 900; step = true; }
         if (now >= S.dl + (S.early ? 0 : 700)) {
           S.early = 0;
@@ -270,22 +356,36 @@
             S.r += 1; S.id += 1; S.at = now;
             S.dl = now + ms(S, kindOf(S.r));
             ev(S, "turn");
-          } else startReveal(S, now);
+          } else {
+            S.ph = "reveal"; S.c = 0; S.id += 1; ev(S, "reveal");
+            over = settleReveal(S, book, opts.order, now, 0);
+          }
           step = true;
         }
       } else if (S.ph === "reveal") {
         if (adv || now >= S.nx) {
           adv = false;
-          if (S.k + 1 < S.n) { S.k += 1; S.at = now; S.nx = now + ms(S, "step"); S.id += 1; ev(S, "step"); }
-          else { S.ph = "vote"; S.at = now; S.dl = now + ms(S, "vote"); S.id += 1; ev(S, "vote"); }
+          var nxt = -1, vis = visibleSteps(S, book, opts.order, S.c), vi;
+          for (vi = 0; vi < vis.length; vi++) if (vis[vi] > S.k) { nxt = vis[vi]; break; }
+          if (nxt !== -1) { S.k = nxt; S.at = now; S.nx = now + ms(S, "step"); S.id += 1; ev(S, "step"); }
+          else over = openVoteOrNext(S, book, opts.order, now);
           step = true;
         }
       } else if (S.ph === "vote") {
-        var voted = votedList(S, votes).length >= S.o.length;
+        if (!visibleSteps(S, book, opts.order, S.c).length) {
+          adv = false; over = openVoteOrNext(S, book, opts.order, now); step = true;
+        } else {
+        var voted = allVoted(S, votes, opts.order);
         if (voted && !S.early) { S.early = 1; if (S.dl > now + 1500) S.dl = now + 1500; step = true; }
         if (adv || now >= S.dl) { adv = false; S.early = 0; S.ph = "finale"; S.at = now; S.nx = now + ms(S, "vote") * 0.6; S.id += 1; ev(S, "finale"); step = true; }
+        }
       } else if (S.ph === "finale") {
-        if (adv || now >= S.nx) { adv = false; over = nextAfterChain(S, now); step = true; }
+        if (adv || now >= S.nx) {
+          adv = false;
+          if (S.c + 1 >= S.n) { S.ph = "over"; S.at = now; S.id += 1; ev(S, "over"); over = true; }
+          else { S.c += 1; S.id += 1; ev(S, "chain"); over = settleReveal(S, book, opts.order, now, 0); }
+          step = true;
+        }
       }
       if (step) changed = true;
       guard += 1;
@@ -303,6 +403,8 @@
     kindOf: kindOf, chainFor: chainFor, indexOf: indexOf, mod: mod,
     encode: encode, decode: decode, svg: svg, drawOn: drawOn, rdp: rdp,
     cleanWord: cleanWord, entryAt: entryAt, newGame: newGame, tick: tick,
-    doneList: doneList, votedList: votedList, tally: tally, favorites: favorites
+    doneList: doneList, votedList: votedList, tally: tally, favorites: favorites,
+    present: present, leftSlot: leftSlot, priorEntry: priorEntry, showStep: showStep,
+    visibleSteps: visibleSteps, allDone: allDone, allVoted: allVoted, entryKind: entryKind
   };
 })(typeof window !== "undefined" ? window : this);
