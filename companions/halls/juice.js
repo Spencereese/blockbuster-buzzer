@@ -196,10 +196,12 @@
     if (reduced) count = Math.min(count, 20);
     var each = Math.max(1, Math.round(count / (secs * 10))), left = count;
     var w = window.innerWidth;
+    /* confetti starts under the TV header so it never covers the header buttons */
+    var hd = document.querySelector(".tv-head"), y0 = hd && hd.getBoundingClientRect ? hd.getBoundingClientRect().bottom - 10 : -20;
     var iv = setInterval(function () {
       for (var i = 0; i < each && left > 0; i++, left--) {
         var k = Math.random() < 0.25 ? "leaf" : "conf";
-        add({ x: Math.random() * w, y: -20, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 120, g: 40, life: 3 + Math.random(), r: 9, s: k === "conf" ? SPR["conf" + (left % 5)] : SPR.leaf, m: k, sway: 40, vr: (Math.random() - 0.5) * 8 });
+        add({ x: Math.random() * w, y: y0, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 120, g: 40, life: 3 + Math.random(), r: 9, s: k === "conf" ? SPR["conf" + (left % 5)] : SPR.leaf, m: k, sway: 40, vr: (Math.random() - 0.5) * 8 });
       }
       ensure();
       if (left <= 0) clearInterval(iv);

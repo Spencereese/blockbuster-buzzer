@@ -152,6 +152,8 @@
     var m = modeOf(cfg);
     if (m) return m.name + " · ~" + m.mins + "m";
     var c = normCfg(cfg);
+    /* First Trail ignores difficulty and length, so the label says First Trail whenever Start will run it. */
+    if (c.m === "first") return "First Trail · ~6m";
     var parts = [];
     if (c.m === "daily") parts.push("Daily");
     if (c.d === "cozy") parts.push("Cozy");

@@ -138,8 +138,16 @@ function readJson(key, fallback) {
 }
 /* Haptics where the phone supports them (Android Chrome; iPhones ignore it).
    The sound toggle turns buzzing off too. */
+/* Chrome blocks navigator.vibrate until the player has touched the page; only buzz after a real gesture. */
+let gestured = false;
+["pointerdown", "touchstart", "keydown"].forEach((k) => window.addEventListener(k, () => { gestured = true; }, { capture: true, passive: true }));
+function canBuzz() {
+  if (!navigator.vibrate) return false;
+  const ua = navigator.userActivation;
+  return ua ? !!ua.hasBeenActive : gestured;
+}
 function buzz(pattern) {
-  if (!soundOn) return;
+  if (!soundOn || !canBuzz()) return;
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
 }
 /* First-time coach tips, one per kind per phone. */
@@ -181,8 +189,15 @@ function saveLine(sum) {
 }
 function readSave() {
   const v = readJson(SAVE_KEY, null);
-  if (v && v.v === 1 && v.s && v.stage && v.stage !== "lobby" && v.stage !== "victory" && v.stage !== "defeat") return v;
+  if (v && v.v === 1 && v.s && v.stage && v.stage !== "lobby" && v.stage !== "victory" && v.stage !== "defeat" && saveWorthy(v)) return v;
   return null;
+}
+/* Playtester: Continue only for a real run in progress (a hall cleared or a few catches), never First Trail or stale saves. */
+function saveWorthy(v) {
+  const sum = v && v.sum;
+  if (!sum || sum.m === "first") return false;
+  if (typeof v.at === "number" && v.at > 0 && Date.now() - v.at > 30 * 86400000) return false;
+  return (sum.win || 0) >= 1 || (sum.caught || 0) >= 3;
 }
 function writeSave(blob) {
   if (!blob) return false;
@@ -538,8 +553,8 @@ function intentText(it, b) {
     case "charge": return "CHARGING · blast next!";
     case "blast": return `HUGE BLAST all · ${it.n} · GUARD!`;
     case "thorns": return `THORNS all · ${it.n} · strikers pricked`;
-    case "hex": return `HEX ${tgt} · ${it.n} + ${(E.STATUS_NAME || {})[{ ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t]] || "curse"}`;
-    case "mend": return `MEND +${it.n}`;
+    case "hex": return `HEX ${tgt} · ${it.n} + ${(E.STATUS_NAME || {})[(E.STATUS_BY_TYPE || {})[it.t || (b && b.typ)]] || "curse"}`;
+    case "mend": return `REGEN +${it.n} HP`;
     case "drain": return `DRAIN spirit · ${it.n} all`;
     case "ward": return `WARD UP · strike with 2+ types`;
     case "stampede": return `STAMPEDE! ${it.need}+ GUARD or ${it.n} all`;
@@ -569,6 +584,19 @@ function extraBars(b) {
   }
   return h;
 }
+/* v8: Stagger pips and the shared Team Burst gauge, one compact row. */
+function v8Row(b) {
+  if (!b || !b.gm) return "";
+  let gp = "";
+  for (let i = 0; i < b.gm; i++) gp += `<i class="gp${i < (b.gd || 0) && !b.sw ? " on" : ""}"></i>`;
+  const tb = Math.max(0, Math.min(100, Math.round(S.tb || 0)));
+  return `<p class="v8-row"><span class="v8-guard${b.sw ? " is-broken" : ""}">${ico("shield")}${b.sw ? "STAGGERED +50% DMG" : gp}</span>` +
+    `<span class="v8-tb${tb >= 100 ? " is-ready" : ""}"><b>TEAM BURST</b><span class="v8-tb-bar"><span style="width:${tb}%"></span></span>${tb >= 100 ? "READY" : tb + "%"}</span></p>`;
+}
+function comboBadge(typ, kind) {
+  const n = E.comboPreview ? E.comboPreview(S, uid, typ, kind) : "";
+  return n ? `<span class="combo-badge" title="${esc(n)}">COMBO</span>` : "";
+}
 function keeperCard() {
   const b = S.boss;
   if (!b) return "";
@@ -582,9 +610,10 @@ function keeperCard() {
     `<div class="boss-top">${W.keeperArt ? `<span class="wh-art boss-art">${W.keeperArt(b.n, b.typ, { still: true })}</span>` : ""}` +
     `<span class="boss-id"><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)} <span class="pips">${pips}</span>` +
     hpBar(b.hp, b.mx, true) + `<span class="hp-label">${fxChips(b.fx)}</span></span></div>` +
-    (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.need || it.mir ? " is-big" : ""}${it.need ? " is-team" : ""}${it.k === "crown" ? " is-crown" : ""}">${esc(intentFull(it, b))}</p>` +
+    (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.need || it.mir ? " is-big" : ""}${it.need ? " is-team" : ""}${it.k === "crown" ? " is-crown" : ""}"><b class="intent-next">NEXT: ${esc(E.intentName ? E.intentName(it, b) : "")}</b> · ${esc(intentFull(it, b))}${it.p2 ? " · PHASE 2" : ""}</p>` +
+      (E.bigIntent && E.bigIntent(it) && !it.need ? `<p class="warn-line" id="boss-warn">⚠ Big hit coming · Guard, Swap or Heal</p>` : "") +
       (it.need ? `<p class="team-count">${ico(it.k === "howl" || it.act === "cheer" ? "star" : it.act === "guard" || it.k === "pincer" ? "shield" : "sword")}<b id="teamcount">0</b> / ${it.need}</p>` + (it.tut ? `<p class="tut">Practice: ${ico("shield")}${ico("shield")} 2 Guard!</p>` : "") : "") : "") +
-    extraBars(b) + `<p class="spirit">${ico("star")}${[0, 1, 2, 3, 4, 5].map((j) => `<i class="sp${j < (S.spirit || 0) ? " on" : ""}"></i>`).join("")}</p></div>`;
+    extraBars(b) + v8Row(b) + `<p class="spirit">${ico("star")}${[0, 1, 2, 3, 4, 5].map((j) => `<i class="sp${j < (S.spirit || 0) ? " on" : ""}"></i>`).join("")}</p></div>`;
 }
 
 /* v5g: types are open; the room learns matchups by hitting. S.mu["ember>bramble"] = 1 / 0 / -1. */
@@ -609,16 +638,17 @@ function cfgSummary(d, l, m) {
   return esc(dn) + " · " + ln + " · " + mn;
 }
 function cfgPanel(isHost, d, l, m, dm) {
-  return `<div class="wh-cfg"><p class="section-label">Difficulty</p><div class="seg">` +
-    ["cozy", "standard", "wild"].map((k) => `<button type="button" class="seg-btn${d === k ? " is-on" : ""}" data-do="cfgd:${k}"${isHost ? "" : " disabled"}>${esc(W.DIFFS[k].name)}</button>`).join("") +
+  const ft = m === "first";
+  return `<div class="wh-cfg${ft ? " is-first" : ""}"><p class="section-label">Difficulty${ft ? " · set by First Trail" : ""}</p><div class="seg">` +
+    ["cozy", "standard", "wild"].map((k) => `<button type="button" class="seg-btn${d === k && !ft ? " is-on" : ""}" data-do="cfgd:${k}"${isHost ? "" : " disabled"}>${esc(W.DIFFS[k].name)}</button>`).join("") +
     `</div><p class="section-label">Length</p><div class="seg">` +
-    `<button type="button" class="seg-btn${l === 4 ? " is-on" : ""}" data-do="cfgl:4"${isHost ? "" : " disabled"}>Quick ~12m</button>` +
-    `<button type="button" class="seg-btn${l === 6 ? " is-on" : ""}" data-do="cfgl:6"${isHost ? "" : " disabled"}>Full ~22m</button></div>` +
+    `<button type="button" class="seg-btn${l === 4 && !ft ? " is-on" : ""}" data-do="cfgl:4"${isHost ? "" : " disabled"}>Quick ~12m</button>` +
+    `<button type="button" class="seg-btn${l === 6 && !ft ? " is-on" : ""}" data-do="cfgl:6"${isHost ? "" : " disabled"}>Full ~22m</button></div>` +
     `<p class="section-label">Trail</p><div class="seg">` +
     `<button type="button" class="seg-btn${m === "free" ? " is-on" : ""}" data-do="cfgm:free"${isHost ? "" : " disabled"}>Fresh</button>` +
     `<button type="button" class="seg-btn${m === "daily" ? " is-on" : ""}" data-do="cfgm:daily"${isHost ? "" : " disabled"}>Daily</button>` +
     `<button type="button" class="seg-btn${m === "first" ? " is-on" : ""}" data-do="cfgm:first"${isHost ? "" : " disabled"}>First ~6m</button></div>` +
-    (m === "first" ? `<p class="fine">Short first game</p>` : m === "daily" && dm ? `<p class="fine">Today: ${esc(dm.name)}</p>` : "") + `</div>`;
+    (m === "first" ? `<p class="fine">First Trail: 1 hall, about 6 minutes. Pick a difficulty or length to play a full run instead.</p>` : m === "daily" && dm ? `<p class="fine">Today: ${esc(dm.name)}</p>` : "") + `</div>`;
 }
 function menuBeep(kind) {
   try { if (window.HallsAudio && HallsAudio.sfx) HallsAudio.sfx(kind === "ok" ? "ok" : "menu"); } catch (e) {}
@@ -654,6 +684,7 @@ function applyMode(id) {
   let hit = m;
   if (!hit) for (let i = 0; i < modes.length; i++) if (modes[i].id === id) hit = modes[i];
   if (!hit || role !== "host") return;
+  lastModeApplied = code;
   if (T && T.writeMode) T.writeMode(id);
   const cfg = Object.assign({ d: "standard", l: 6 }, halls().cfg || {}, hit.cfg);
   set(ref(db, roomPath("halls/cfg")), { d: cfg.d, l: cfg.l, m: cfg.m }).catch((e) => setError(friendlyError(e)));
@@ -719,7 +750,7 @@ function lobbyView() {
     html += `<nav class="wh-title-menu" id="title-menu">`;
     const Tlab = window.HallsTitle && HallsTitle.modeLabel ? HallsTitle.modeLabel({ d, l, m }) : "";
     html += `<button type="button" class="wh-title-item btn-hero${on("start")}" data-do="start" id="start">Start</button>`;
-    html += `<p class="wh-mode-now" id="mode-now">${esc(Tlab)}</p>`;
+    html += `<p class="wh-mode-now" id="mode-now">Start: ${esc(Tlab)}</p>`;
     html += `<button type="button" class="wh-title-item${on("modes")}" data-do="modes" id="modes">Modes</button>`;
     if (save) {
       html += `<button type="button" class="wh-title-item${on("continue")}" data-do="continue" id="continue">Continue</button>`;
@@ -781,7 +812,9 @@ function catchView() {
   const ek = (S.sight && S.sight.k) || (w.g === "shy" || w.g === "net" ? w.g : "");
   const enc = ek ? (W.ENCOUNTERS || {})[ek] : null;
   const how = enc && !(sent["toss:" + S.a] || myInput()) ? howCard(ek) : "";
-  let html = how ? "" : hint("catch", "Hit the sweet spot, then throw.");
+  const CATCH_HINT = { meter: "Stop it in the gold, then throw.", rhythm: "Tap on the beat to throw.", aim: "Tap to lock each line on the creature.", net: "Hold to fill the net.", shy: "Stay still, then throw on NOW!" };
+  const cg = (w && w.g) || "meter";
+  let html = how ? "" : hint("catch-" + cg, CATCH_HINT[cg] || CATCH_HINT.meter);
   const vic = S.cr && S.cr.why === "victory";
   const nk = vic && S.cr.nk ? W.hallInfo(S.cr.nk) : null;
   if (enc) html += `<p class="sight-banner is-${esc(ek)}">${esc(enc.name)}</p>` + (how || "");
@@ -939,12 +972,13 @@ function introView() {
   const hall = W.hallInfo(b.n);
   return `<div class="boss-card is-${esc(b.typ)} intro">${W.keeperArt ? `<span class="wh-art boss-art big">${W.keeperArt(b.n, b.typ, {})}</span>` : ""}` +
     `<p class="kicker">${esc(hall.name)}${hall.final ? " · final" : ""}</p><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)}` +
-    `${b.say ? `<p class="say">“${esc(b.say)}”</p>` : ""}<p class="trick">${esc(HALL_TAG[b.n] || "")}</p></div>` + fold("chart", "Type chart", chartHtml()) + hint("intro", "This is the hall boss. Ready up when you're set.") + huddleHtml();
+    `${b.say ? `<p class="say">“${esc(b.say)}”</p>` : ""}<p class="trick">${esc(HALL_TAG[b.n] || "")}</p>${E.phaseHint && E.phaseHint(b) ? `<p class="trick ph-hint">PHASE 2 · ${esc(E.phaseHint(b))}</p>` : ""}</div>` + fold("chart", "Type chart", chartHtml()) + hint("intro", "This is the hall boss. Ready up when you're set.") + huddleHtml();
 }
 function huddleHtml() {
   const mine = myInput();
   const ready = mine && mine.k === "vote" && mine.v === "ready";
-  return `<div class="huddle"><p class="kicker">${ico("team")}Huddle</p><p class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</p>` +
+  const solo = (S.order || []).filter((pid) => S.P[pid]).length <= 1;
+  return `<div class="huddle"><p class="kicker">${ico("team")}${solo ? "Get ready" : "Huddle"}</p><p class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</p>` +
     `<button type="button" class="btn ${ready ? "btn-ghost" : "btn-gold btn-hero"} huddle-go" data-do="vote:ready"${ready ? " disabled" : ""}>${ready ? ico("check") + "Ready" : "Ready!"}</button>` +
     `<p class="fine" id="ready"></p></div>`;
 }
@@ -998,13 +1032,19 @@ function battleView() {
       const tStrike = it0 && it0.need && it0.act === "strike" ? " is-team" : "";
       const tGuard = it0 && it0.need && it0.act === "guard" && (it0.k !== "pincer" || it0.u === uid || it0.u2 === uid) ? " is-team" : "";
       const tCheer = it0 && it0.need && it0.act === "cheer" ? " is-team" : "";
-      html += `<button type="button" class="btn btn-gold btn-hero act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Unknown</small>" : ""}</button>`;
+      if ((S.tb || 0) >= 100) {
+        const ins = halls().in || {};
+        const tapped = (S.order || []).filter((pid) => ins[pid] && ins[pid].a === S.a && ins[pid].k === "act" && ins[pid].v === "burst").length;
+        const need = Math.max(1, Math.ceil(((S.order || []).filter((pid) => S.P[pid] && E.living && E.living(S.P[pid].team).length > 0)).length / 2));
+        html += `<button type="button" class="btn btn-hero act act-burst" data-do="act:burst" id="burst-btn">${ico("team", "act-ico")}<b>TEAM BURST</b><small>${need > 1 ? `${tapped}/${need} ready · tap together` : "Unleash it!"}</small></button>`;
+      }
+      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${comboBadge(info.typ, "strike")}${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Unknown</small>" : ""}</button>`;
       const moves = (W.knownMoves ? W.knownMoves(c) : (info.move ? [{ name: info.move.name, kind: info.move.kind, lv: 1 }] : []));
       moves.forEach((m, mi) => {
         const on = c.cd > 0 || hushed;
-        html += `<button type="button" class="btn btn-gold act act-sig" data-do="act:sig:${mi}"${on ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(m.name)}</b>${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Silenced</small>" : `<small>Lv ${m.lv}</small>`}</button>`;
+        html += `<button type="button" class="btn btn-gold act act-sig" data-do="act:sig:${mi}"${on ? " disabled" : ""}>${ico("bolt", "act-ico")}<b>${esc(m.name)}</b>${on ? "" : comboBadge(info.typ, m.kind)}${c.cd > 0 ? `<small>${ico("clock")}${c.cd}</small>` : hushed ? "<small>Silenced</small>" : `<small>Lv ${m.lv}</small>`}</button>`;
       });
-      if (c.bl) html += `<button type="button" class="btn btn-bloom act act-sig" data-do="act:bloom"${c.bu || hushed ? " disabled" : ""}>${ico("flower", "act-ico")}<b>${esc(bm.name)}</b>${c.bu ? "<small>Used</small>" : ""}</button>`;
+      if (c.bl) html += `<button type="button" class="btn btn-bloom act act-sig" data-do="act:bloom"${c.bu || hushed ? " disabled" : ""}>${ico("flower", "act-ico")}<b>${esc(bm.name)}</b>${c.bu || hushed ? "" : comboBadge(info.typ, bm.kind)}${c.bu ? "<small>Used</small>" : ""}</button>`;
       html += `<div class="act-row">`;
       const isG = W.role && W.role(c.id).id === "guardian";
       html += `<button type="button" class="btn btn-ghost act${tGuard}" data-do="act:guard">${ico("shield", "act-ico")}<b>Guard</b>${isG ? "<small>Guardian</small>" : ""}</button>`;
@@ -1060,6 +1100,7 @@ function actName(inp, c) {
     return (m && m.name) || (info ? info.move.name : "Move");
   }
   if (inp.v === "swap") return "Swap";
+  if (inp.v === "burst") return "TEAM BURST";
   if (inp.v === "bloom") return (c ? bloomFor(c.id).name : "Bloom");
   if (inp.v === "item") return (inp.x === "seed" ? "Revive" : "Tonic");
   if (inp.v === "wisp") return "Guard";
@@ -1144,7 +1185,8 @@ function campView() {
   const p = me();
   const g = campInfo();
   const mine = myInput();
-  let html = coach("camp", "Top score wins a Gold lure") +
+  const soloCamp = (S.order || []).filter((pid) => S.P[pid]).length <= 1;
+  let html = coach("camp", soloCamp ? "Score 80+ for a Gold lure, 50+ for a Berry" : "Top score wins a Gold lure") +
     `<div class="event-card camp-card">${W.nodeIcon ? W.nodeIcon("camp") : ""}<h2>${esc(g.name)}</h2><p>${esc(g.text)}</p></div>`;
   if (!p) return html + `<p class="h-line">${ico("clock")}Next one!</p>`;
   const done = sent["camp:" + S.a] != null || (mine && typeof mine.q === "number");
@@ -1421,7 +1463,7 @@ function rhythmGame(box) {
 function aimGame(box) {
   const w = miniCtx || myWild() || {};
   box.innerHTML = `<p class="h-line" id="aim-line">Aimed toss: tap to lock the line across, then tap again to lock it up and down.</p>` +
-    `<div class="aim" id="aim"><span class="aim-target" id="aim-t">${W.art ? W.art(w.id, { still: true, shimmer: !!w.sh }) : ""}</span>` +
+    `<div class="aim" id="aim" role="button" tabindex="0" aria-label="Aim pad. Tap to lock the line across, then tap again to lock it up and down."><span class="aim-target" id="aim-t">${W.art ? W.art(w.id, { still: true, shimmer: !!w.sh }) : ""}</span>` +
     `<span class="aim-x" id="aim-x"></span><span class="aim-y" id="aim-y"></span><span class="aim-hit" id="aim-hit" hidden></span></div>`;
   const field = $("aim");
   const tEl = $("aim-t"), xEl = $("aim-x"), yEl = $("aim-y");
@@ -1443,6 +1485,7 @@ function aimGame(box) {
   };
   yEl.style.display = "none";
   tick();
+  field.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") tap(ev); });
   function tap(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (done) return;
@@ -1793,7 +1836,7 @@ function sendRx(e) {
   rxAt = Date.now();
   set(ref(db, roomPath("halls/rx/" + uid)), { e, at: serverTimestamp() }).catch(() => {});
   beep(880, 40);
-  if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) {} }
+  if (canBuzz()) { try { navigator.vibrate(15); } catch (er) {} }
 }
 function ctxPlayers() {
   return { players: playerRows().map((r) => ({ uid: r.pid, name: r.name, joined: r.joined, on: r.on })) };
@@ -1986,12 +2029,17 @@ function maybeTakeOver() {
 
 /* ---------- actions ---------- */
 async function writeInput(payload) {
-  if (!S) return;
+  if (!S) return false;
+  const a0 = S.a;
   try {
-    await set(ref(db, roomPath("halls/in/" + uid)), Object.assign({ a: S.a }, payload));
+    await set(ref(db, roomPath("halls/in/" + uid)), Object.assign({ a: a0 }, payload));
     setError("");
+    return true;
   } catch (e) {
+    /* A fast double tap can land after the turn already moved on; that isn't an error for the player. */
+    if (!S || S.a !== a0 || myInput()) return false;
     setError(friendlyError(e));
+    return false;
   }
 }
 function onView(event) {
@@ -2054,8 +2102,11 @@ function onView(event) {
   if (what === "rx") { sendRx(parts[1]); return; }
   if (what === "cfgd" || what === "cfgl" || what === "cfgm") {
     if (role !== "host") return;
+    lastModeApplied = code; /* a hand pick wins over the remembered mode */
     const cfg = Object.assign({ d: "standard", l: 6 }, halls().cfg || {});
     if (what === "cfgd") cfg.d = parts[1]; else if (what === "cfgl") cfg.l = parts[1] === "4" ? 4 : 6; else cfg.m = parts[1] === "daily" ? "daily" : parts[1] === "first" ? "first" : "free";
+    /* One source of truth: picking a difficulty or length leaves First Trail, so Start runs what the label says. */
+    if ((what === "cfgd" || what === "cfgl") && cfg.m === "first") cfg.m = "free";
     set(ref(db, roomPath("halls/cfg")), cfg).catch((e) => setError(friendlyError(e)));
     const picked = window.HallsTitle && HallsTitle.modeOf && HallsTitle.modeOf(cfg);
     if (picked && HallsTitle.writeMode) HallsTitle.writeMode(picked.id);
@@ -2141,7 +2192,11 @@ function onView(event) {
       }
     }
     if (parts[1] === "wisp" || parts[1] === "cheer" || parts[1] === "item") sent["spirit:" + S.a] = 1;
-    writeInput(payload);
+    /* Ignore duplicate taps for the same turn. */
+    const ak = "act:" + S.a;
+    if (sent[ak] || myInput()) return;
+    sent[ak] = 1;
+    writeInput(payload).then((ok) => { if (!ok && S && sent[ak] && !myInput()) delete sent[ak]; });
     beep(520, 60);
   }
 }

@@ -313,11 +313,11 @@
     else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone throw!");
     else if (st === "result" && S.sres && S.sres.ok) flash("sr" + S.a, "Caught together!", "shimmer");
     else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Rare catch!", "shimmer");
-    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "teamcombo")) flash("tc" + S.a, "TEAM COMBO!", "bloom");
+    else if (st === "clash" && S.clash && !S.clash.rise && hasLine(S.clash.lines, "teamcombo")) flash("tc" + S.a, "TEAM COMBO!", "bloom");
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "revive")) flash("rv" + S.a, "Revived!", "bloom");
     else if (st === "intro" && S.boss) flash("in" + S.a, hallInfo(S.boss.n).final ? "Final boss!" : "Boss!", "boss");
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "bloom")) flash("bl" + S.a, "Level up!", "bloom");
-    else if (st === "clash" && S.clash && hasLine(S.clash.lines, "phase")) flash("ph" + S.a, "Phase 2!", "boss");
+    else if (st === "clash" && S.clash && !S.clash.tb && (S.clash.p2 || hasLine(S.clash.lines, "phase"))) flash("ph" + S.a, "PHASE 2!", "boss");
     else if (st === "hallwin") flash("hw" + S.a, "Hall cleared!");
     else if (st === "victory") flash("v" + S.a, "Victory!");
     else if (st === "defeat") flash("d" + S.a, "The run ends", "boss");
@@ -392,7 +392,7 @@
       case "blast": return "HUGE BLAST: " + n + " to everyone. Guard together!";
       case "thorns": return "Thorns: " + n + " to all. Strikers get pricked.";
       case "hex":
-        var st = { ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t];
+        var st = (E.STATUS_BY_TYPE || {})[it.t || (S.boss && S.boss.typ)] || "burn";
         return "Hex " + tgt + ": " + n + " damage and " + esc((E.STATUS_NAME || {})[st] || "a curse");
       case "mend": return "Mend itself for " + n;
       case "drain": return "Drain spirit: " + n + " to all";
@@ -787,7 +787,7 @@
     g = g || { name: "Camp Game", text: "" };
     return '<div class="tv-center tv-camp"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon("camp") : "") + "</span>" +
       '<p class="tv-kicker">Camp Game · everyone plays at once</p><h1 class="tv-title">' + esc(g.name) + "</h1>" +
-      '<p class="tv-lede">' + esc(g.text) + " Top score wins a Gold lure. Everyone who plays gets XP. The camp cart is open on your phones.</p></div>" + readyLine("vote");
+      '<p class="tv-lede">' + esc(g.text) + (presentIds().length > 1 ? " Top score wins a Gold lure. Everyone who plays gets XP." : " Score 80+ for a Gold lure, 50+ for a Berry. You get XP either way.") + " The camp cart is open on your phones.</p></div>" + readyLine("vote");
   }
   function viewCampRes() {
     var r = S.cres || { rows: [] };
@@ -857,9 +857,9 @@
       case "blast": s = "<b>HUGE BLAST</b> " + ico("team") + n + " " + need("guard").replace("×" + esc(it.need), "!"); break;
       case "thorns": s = "<b>THORNS</b> " + ico("team") + n + " · " + ico("sword") + "strikers hurt"; break;
       case "hex":
-        var st = { ember: "burn", brine: "soak", bramble: "snare", glimmer: "daze", gloam: "hush" }[it.t];
+        var st = (E.STATUS_BY_TYPE || {})[it.t || (S.boss && S.boss.typ)] || "burn";
         s = "<b>HEX</b> " + ico("target") + who(it.u) + " " + n + " + " + esc((E.STATUS_NAME || {})[st] || "curse"); break;
-      case "mend": s = ico("heart") + "<b>MEND</b> +" + n; break;
+      case "mend": s = ico("heart") + "<b>REGEN</b> +" + n + " HP"; break;
       case "drain": s = "<b>DRAIN</b> " + ico("star") + n; break;
       case "ward": s = ico("shield") + "<b>WARD UP</b> · 2+ types"; break;
       case "stampede": s = "<b>STAMPEDE!</b> " + need("guard") + " or " + ico("team") + n; break;
@@ -872,6 +872,7 @@
       case "grab": s = "<b>GRAB!</b> " + ico("target") + who(it.u) + " " + ico("shield") + " escape"; break;
     }
     if (it.hi) s += " · tide";
+    if (it.p2) s += ' · <b class="ar-p2">PHASE 2</b>';
     if (it.nt) s += " · " + (it.mir ? "turns " + typBadge(it.nt) + " <b>Swap!</b>" : "turns " + typBadge(it.nt));
     return s;
   }
@@ -990,7 +991,7 @@
     var phases = (hall.ph || []).length + 1, pips = "";
     for (var i = 0; i < phases; i++) pips += '<span class="tv-pip' + (i <= b.ph ? " on" : "") + '"></span>';
     var it = b.intent;
-    var big = it && (it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.mir);
+    var big = it && (it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.mir || (E.bigIntent && E.bigIntent(it)));
     var dm = "";
     if (mode === "clash" && S.clash && S.clash.hits) {
       var lead = cueLead();
@@ -1002,12 +1003,51 @@
     var hit = mode === "clash" && S.clash && S.clash.dmg > 0;
     var top = '<div class="ar-top"><div class="ar-kname"><span class="ar-hall">' + esc(hall.name) + '</span><b class="tv-keeper-name">' + esc(b.name) + "</b>" + typBadge(b.typ) + fxChips(b.fx) + "</div>" +
       '<div class="ar-hpwrap">' + hpBar(b, mode) + '<span class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + '</span></div><div class="ar-meta"><span class="tv-pips">' + pips + "</span>" +
-      (mode !== "intro" ? '<span class="tv-turn">' + ico("clock") + "T" + esc((b.tn || 0) + 1) + "</span>" : "") + "</div></div>";
+      guardPips(b) + (mode !== "intro" ? '<span class="tv-turn">' + ico("clock") + "T" + esc((b.tn || 0) + 1) + "</span>" : "") + "</div></div>";
     var keeper = '<div class="tv-keeper ar-keeper' + (hit ? " is-hit" : "") + (b.fin ? " is-fin" : "") + ' tv-clash-top"><div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") +
       (it && it.k === "charge" && mode === "battle" ? '<span class="tv-charge"></span>' : "") + "</div><span class=\"ar-shadow\"></span>" + (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") + "</div>";
     var mb = mechBars(b);
-    var hud = '<div class="ar-hud">' + spiritMeter() + (mode === "battle" ? teamBox() : "") + chartLine() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
+    var hud = '<div class="ar-hud">' + spiritMeter() + burstMeter() + (mode === "battle" ? teamBox() : "") + chartLine() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
     return { top: top, keeper: keeper, team: teamStage(mode), hud: hud, it: it, big: big, hall: hall };
+  }
+  /* ---------- v8 HUD: Stagger pips, Team Burst gauge, Phase hint, combo / burst / evolve beats ---------- */
+  function guardPips(b) {
+    if (!b || !b.gm) return "";
+    var h = "";
+    for (var i = 0; i < b.gm; i++) h += '<i class="tv-gp' + (i < (b.gd || 0) && !b.sw ? " on" : "") + '"></i>';
+    return '<span class="tv-guard' + (b.sw ? " is-broken" : "") + '" title="Guard">' + ico("shield") + h + (b.sw ? "<b>STAGGERED</b>" : "") + "</span>";
+  }
+  function burstMeter() {
+    var v = Math.max(0, Math.min(100, Math.round((S && S.tb) || 0)));
+    var ready = v >= 100;
+    return '<div class="tv-burst' + (ready ? " is-ready" : "") + '"><span class="tv-burst-k">TEAM BURST</span><span class="tv-burst-bar"><span style="width:' + v + '%"></span></span><b>' + (ready ? "READY!" : v + "%") + "</b></div>";
+  }
+  function phaseTag(b) {
+    var t = E.phaseHint ? E.phaseHint(b) : "";
+    return t ? '<span class="tv-phint">' + ico("bolt") + "PHASE 2 · " + esc(t) + "</span>" : "";
+  }
+  function comboTags(c) {
+    var out = "";
+    (c.ec || []).slice(0, 2).forEach(function (e) { out += '<span class="ar-tag is-combo">' + typeDot(e.t) + esc(e.n) + "</span>"; });
+    if (c.stg) out += '<span class="ar-tag is-stagger">' + ico("shield") + "STAGGERED!</span>";
+    if (c.p2) out += '<span class="ar-tag is-p2">PHASE 2</span>';
+    return out;
+  }
+  function burstSeq(c) {
+    if (!c || !c.tb || !c.tb.ids || !c.tb.ids.length) return "";
+    var mons = c.tb.ids.slice(0, 6).map(function (id, i) {
+      var u = c.tb.u[i];
+      return '<span class="tv-tb-mon" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + "s;border-color:" + colorOf(u) + '">' + art(id, { still: true }) + "</span>";
+    }).join("");
+    return '<div class="tv-tbseq"><p class="tv-tb-t">TEAM BURST!</p><div class="tv-tb-mons">' + mons + '</div><p class="tv-tb-d">' + esc(c.tb.d) + " DMG</p></div>";
+  }
+  function evoFanfare(l) {
+    if (!l || !l.id || !l.from) return "";
+    var to = creature(l.id) || { name: l.id }, fr = creature(l.from) || { name: l.from };
+    var dh = Math.max(0, (l.mx || 0) - (l.mx0 || 0)), da = Math.max(0, (l.pw || 0) - (l.pw0 || 0));
+    var who = l.u && S.P && S.P[l.u] ? S.P[l.u].n : String(l.u || "");
+    return '<div class="tv-evo"><p class="tv-evo-k">EVOLVE!</p><div class="tv-evo-row"><span class="tv-evo-a">' + art(l.from, { still: true }) + '</span><span class="tv-evo-arrow">▶</span><span class="tv-evo-b">' + art(l.id, { bloom: true }) + "</span></div>" +
+      '<p class="tv-evo-n">' + esc(fr.name) + " → <b>" + esc(to.name) + "</b></p>" + '<p class="tv-evo-s"><span>+' + esc(dh) + " HP</span><span>+" + esc(da) + " ATK</span>" + (who ? '<span class="tv-evo-who">' + esc(who) + "</span>" : "") + "</p></div>";
   }
   function arenaWrap(mode, a, mid) {
     return '<div class="tv-arena is-' + mode + " is-" + esc(S.boss.typ) + (S.boss.fin ? " is-fin" : "") + '"><span class="ar-bg"><span class="ar-arch"></span><span class="ar-floor"></span></span>' +
@@ -1017,13 +1057,14 @@
     var b = S.boss, a = arena("intro");
     var strong = [];
     (W.TYPE_ORDER || []).forEach(function (t) { if (known(t, b.typ) === 1) strong.push(typBadge(t)); });
-    var mid = '<div class="ar-reveal"><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p></div>" + sayBubble(b.name, b.say, true) +
-      '<div class="tv-huddle">' + ico("team") + '<span class="tv-huddle-k">Huddle</span>' + (strong.length ? '<span class="ar-strong">' + ico("sword") + strong.join("") + "</span>" : "") + "</div>";
+    var mid = '<div class="ar-reveal"><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p>" + phaseTag(b) + "</div>" + sayBubble(b.name, b.say, true) +
+      '<div class="tv-huddle">' + ico("team") + '<span class="tv-huddle-k">' + (presentIds().length > 1 ? "Huddle" : "Get ready") + "</span>" + (strong.length ? '<span class="ar-strong">' + ico("sword") + strong.join("") + "</span>" : "") + "</div>";
     return arenaWrap("intro", a, mid);
   }
   function viewBattle() {
     var a = arena("battle"), it = a.it;
-    var mid = it ? '<div class="tv-intent' + (a.big ? " is-big" : "") + (it.need ? " is-team" : "") + '">' + ico("bolt", "ar-next") + '<span class="tv-intent-t">' + intentShort(it) + "</span></div>" : "";
+    var mid = it ? '<div class="tv-intent' + (a.big ? " is-big" : "") + (it.need ? " is-team" : "") + '"><span class="tv-intent-k tv-next-k">NEXT:</span><span class="tv-intent-t"><b class="tv-intent-name">' + (it.k === "crown" || it.k === "grab" ? "" : esc(E.intentName ? E.intentName(it, S.boss) : "") + "</b> ") + intentShort(it).replace(it.k === "crown" || it.k === "grab" ? /^$/ : /^<b>[^<]*<\/b>\s*/, "") + "</span></div>" : "";
+    if (S.tb >= 100) mid += '<p class="tv-tb-ready">TEAM BURST READY! Tap it on your phones</p>';
     if (it && it.tut) mid += '<p class="tv-tut">' + ico("shield") + ico("shield") + " Practice: 2 Guard!</p>";
     return arenaWrap("battle", a, mid);
   }
@@ -1034,15 +1075,22 @@
   function viewClash() {
     var c = S.clash || { lines: [] }, a = arena("clash");
     var call = c.top && c.top.u && S.P[c.top.u] ? '<p class="tv-callout" style="color:' + colorOf(c.top.u) + '">' + esc(nameOf(c.top.u)) + " hits for " + esc(c.top.d) + "!</p>" : "";
-    var tags = "";
+    var tags = "", tg = [];
     if (c.team && c.team.ok) tags += '<span class="ar-tag is-team">' + ico("team") + (TEAM_OK[c.team.k] || "TEAM MOVE!") + "</span>";
     var strongH = null, weakH = null;
     (c.hits || []).forEach(function (h) { if (h.d && h.eff > 0 && (!strongH || h.nw)) strongH = h; if (h.d && h.eff < 0 && !weakH) weakH = h; });
     if (strongH) tags += '<span class="ar-tag is-strong">' + (strongH.t ? typeDot(strongH.t) : ico("bolt")) + "CRIT!</span>";
     if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "▼ RESIST</span>";
     if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
+    tags = comboTags(c) + tags;
     if (!c.dmg && !c.taken) tags += '<span class="ar-tag">' + ico("shield") + "Held!</span>";
-    var mid = call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + sayBubble(S.boss.name, c.say, true) + banterBox(c.bt);
+    /* one row only: combos, CRIT/RESIST and STAGGERED! win; the rest still get their own TV callout */
+    tg = tags.split('<span class="ar-tag').filter(function (x) { return !!x; }).map(function (x) { return '<span class="ar-tag' + x; });
+    if (tg.length > 3) {
+      var rank = function (x) { return /is-combo/.test(x) ? 0 : /is-strong|is-dull/.test(x) ? 1 : /is-stagger/.test(x) ? 2 : /is-team/.test(x) ? 3 : 4; };
+      tags = tg.map(function (x, i) { return { x: x, r: rank(x) * 10 + i }; }).sort(function (p, q) { return p.r - q.r; }).slice(0, 3).map(function (o) { return o.x; }).join("");
+    }
+    var mid = call + (tags ? '<div class="ar-tags">' + tags + "</div>" : "") + sayBubble(S.boss.name, c.say, true) + banterBox(c.bt) + burstSeq(c) + evoFanfare(c.rise);
     return arenaWrap("clash", a, mid);
   }
   function viewHallwin() {
@@ -1053,7 +1101,7 @@
       sayBubble(hw.name || "The boss", hw.say, true) +
       '<p class="tv-lede tv-win-chips"><span class="tv-wchip"><span class="tv-coin"></span>+' + esc(hw.coins || 0) + ' each</span><span class="tv-wchip">' + ico("heart") + "team healed</span></p>" +
       (hw.nx ? '<p class="tv-lede tv-next">Next: ' + (hw.fx === "feat" ? "<b>the featured!</b>" : typBadge(hw.fx) + " " + ico("sword") + "<b>" + esc(hallInfo(hw.nx).keeper) + "</b>") + (hw.camp ? " · <b>Camp</b>" : "") + "</p>" : "") +
-      (hlh || "") + "</div>";
+      (hlh || "") + "</div>" + evoFanfare(hw.rise);
   }
   /* End-of-hall replay: best toss, biggest hit, clutch save. */
   function highlights(hl) {
@@ -1081,7 +1129,8 @@
     var ft = !!rc.first;
     var html = '<div class="tv-center tv-over-v4' + (won ? " tv-win" : "") + '"><p class="tv-kicker">' + (ft ? "First Trail" : won ? "The Wild Crown" : "Defeat") + "</p>" +
       '<h1 class="tv-title">' + (ft ? (won ? "You're ready!" : "Nice try!") : won ? "Victory!" : "Defeat") + "</h1>" +
-      '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '</span><span class="tv-wchip">' + ico("clock") + mins + 'm</span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + "</span>" + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + "</span>" : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + "</span></p></div>" +
+      (typeof rc.score === "number" ? '<p class="tv-score">Score <b>' + esc(rc.score) + "</b></p>" : "") +
+      '<p class="tv-lede tv-recap-chips"><span class="tv-wchip">' + (W.nodeIcon ? '<span class="tv-wico">' + W.nodeIcon("hall") + "</span>" : "") + esc(rc.halls) + '<i class="tv-wlab">' + (rc.halls === 1 ? "Hall" : "Halls") + '</i></span><span class="tv-wchip">' + ico("clock") + mins + '<i class="tv-wlab">min</i></span><span class="tv-wchip">' + ico("star") + esc(rc.combos || 0) + '<i class="tv-wlab">Team Combos</i></span>' + (rc.ecs ? '<span class="tv-wchip">' + ico("bolt") + esc(rc.ecs) + '<i class="tv-wlab">Combos</i></span>' : "") + (rc.tbs ? '<span class="tv-wchip">' + ico("team") + esc(rc.tbs) + '<i class="tv-wlab">Team Bursts</i></span>' : "") + (rc.duos ? '<span class="tv-wchip">' + ico("team") + esc(rc.duos) + '<i class="tv-wlab">Duos</i></span>' : "") + '<span class="tv-wchip"><span class="tv-lantern"></span>' + esc(rc.caught) + '<i class="tv-wlab">Caught</i></span></p></div>' +
       (rc.say ? sayBubble(S.boss ? S.boss.name : "The boss", rc.say, true) : "");
     var an = albumNew(), acount = albumCount();
     html += '<p class="tv-album-new"><b>Log</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
@@ -1130,12 +1179,13 @@
   function metaLine() {
     if (!S) return "";
     var diff = (W.DIFFS[S.cfg.d] || {}).name || "";
-    var total = S.cfg.l || 6;
+    var total = E.hallsTotal ? E.hallsTotal(S) : S.cfg.l || 6;
     var st = S.stage;
     var mod = S.mod && W.mod && W.mod(S.mod) ? " · " + W.mod(S.mod).name : "";
     if (st === "camp" || (st === "node" && S.node && S.node.k === "camp")) return "Camp Game" + mod;
     if (st === "open" || st === "catch" || st === "result") return (S.sight ? "Sighting" : S.cr && S.cr.why === "patch" ? "Wild swarm" : S.cr && S.cr.why === "victory" ? "Freed from the hall" : "Catching") + (S.cr && S.cr.n + S.cr.left > 1 ? " · " + (S.cr.n + 1) + "/" + (S.cr.n + S.cr.left) : "") + mod;
-    if (st === "victory" || st === "defeat") return "Run over · " + diff;
+    if (st === "victory") return (S.cfg.m === "first" ? "First Trail cleared" : "Victory") + " · " + diff;
+    if (st === "defeat") return "Run over · " + diff;
     var hallNo = Math.min(total, (S.win || 0) + 1);
     return "Hall " + hallNo + "/" + total + mod;
   }
@@ -1204,6 +1254,7 @@
     if (parts[0] === "d") cfg.d = parts[1];
     if (parts[0] === "l") cfg.l = parseInt(parts[1], 10) === 4 ? 4 : 6;
     if (parts[0] === "m") { cfg.m = parts[1] === "daily" ? "daily" : parts[1] === "first" ? "first" : "free"; firstTouched = firstKey; }
+    if ((parts[0] === "d" || parts[0] === "l") && cfg.m === "first") cfg.m = "free";
     roomRef.child("halls/cfg").set(cfg).catch(function () {});
     tone([700], 50);
   }
@@ -1225,13 +1276,20 @@
     if (!players.length || (!noRuns && !newbies.length)) return;
     var key = code + "|" + (noRuns ? "new-room" : "") + "|" + newbies.join(",");
     firstKey = key;
+    /* Playtester: a trail picked by hand on the host phone sticks. Only a brand-new phone joining after that pick brings First Trail back. */
+    var cj = JSON.stringify(cfgNow());
+    if (autoCfgJ && cj !== autoCfgJ && cfgNow().m !== "first") { handBy = "," + newbies.join(",") + ","; autoCfgJ = ""; }
+    if (handBy && newbies.every(function (n) { return handBy.indexOf("," + n + ",") !== -1; })) return;
     if (firstTouched === key || firstTouched === "done:" + key) return;
     firstTouched = "done:" + key;
     var cfg = cfgNow();
-    if (cfg.m === "first" || !roomRef) return;
+    if (cfg.m === "first" || !roomRef) { autoCfgJ = JSON.stringify(cfg); return; }
     cfg.m = "first";
+    autoCfgJ = JSON.stringify(cfg);
+    handBy = "";
     roomRef.child("halls/cfg").set(cfg).catch(function () {});
   }
+  var autoCfgJ = "", handBy = "";
   /* After a First Trail, the next run defaults back to a fresh trail. */
   function afterFirst() {
     if (!S || !S.cfg || S.cfg.m !== "first" || (S.stage !== "victory" && S.stage !== "defeat")) return;
@@ -1315,7 +1373,7 @@
     if (!J || !c || S.stage !== "clash") return;
     var art = jq(".tv-keeper-art");
     var pt = J.center(art);
-    var best = "", kos = 0, blooms = 0, combo = 0;
+    var best = "", kos = 0, blooms = 0, combo = 0, slammed = 0;
     (c.hits || []).forEach(function (h) {
       if (!h.d) return;
       var k = h.eff > 0 ? "weak" : h.crit ? "crit" : "hit";
@@ -1327,14 +1385,14 @@
       jClass(art, best === "hit" ? "hj-hit" : "hj-hit-crit");
       J.burst(best === "weak" ? "sparkw" : "spark", pt.x, pt.y, best === "hit" ? 14 : 26, { speed: best === "hit" ? 500 : 800, life: 0.6 });
       var dull = (c.hits || []).some(function (h) { return h.d && h.eff < 0; });
-      if (best === "weak") J.slam("CRIT!", "strong");
-      else if (dull) { J.burst("dust", pt.x, pt.y, 12, { speed: 160, g: -40, life: 0.9 }); jClass(art, "hj-dull"); }
+      if (best === "weak") { J.slam("CRIT!", "strong"); slammed = 1; }
+      else if (dull) { slammed = 1; J.slam("RESIST", "resist"); J.burst("dust", pt.x, pt.y, 12, { speed: 160, g: -40, life: 0.9 }); jClass(art, "hj-dull"); }
     } else if (c.taken || kos) J.kick(kos ? "ko" : "hit");
     if (combo) J.ring(pt.x, pt.y, "#ffd166");
-    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok)) J.slam("LEVEL UP!", "bloom"); }
+    if (blooms) { J.burst("petal", pt.x, pt.y, 30, { speed: 420, g: 160, life: 1.4 }); J.ring(pt.x, pt.y, "#ff9ed2"); if (!(c.team && c.team.ok) && !c.rise) J.slam("LEVEL UP!", "bloom"); }
     var rises = 0, swaps = 0;
     (c.lines || []).forEach(function (l) { if (l.t === "rise") rises++; else if (l.t === "swap") swaps++; });
-    if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); J.slam("EVOLVE!", "rise"); }
+    if (rises) { J.burst("spark", pt.x, pt.y, 28, { speed: 640, life: 0.9 }); J.ring(pt.x, pt.y, "#ffd166"); if (!c.rise) J.slam("EVOLVE!", "rise"); }
     else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); J.slam("SWAP!", "swap"); }
     if (c.dmg > 0) {
       playSfx("hit", "h" + S.a);
@@ -1353,6 +1411,47 @@
       if (tk === "stampede") J.burst("leaf", 0, window.innerHeight * 0.7, 18, { speed: 900, g: 200, up: false, life: 0.8 });
       tone([523, 659, 784, 1047], 110, "triangle", 0.07);
     } else if (c.team && c.team.k === "crown" && !c.team.ok && S.boss && S.boss.intent && S.boss.intent.step === 3) J.kick("quake");
+    v8Fx(J, c, pt, art, slammed || hasLine(c.lines, "teamcombo") ? 1700 : 0);
+  }
+  /* v8 beats, staggered so the banners never stack: Team Burst / Combo, then Stagger, then Phase 2, then Burst Ready. */
+  function v8Fx(J, c, pt, art, t0) {
+    /* one beat at a time: CRIT/RESIST or a team move plays first, then each v8 callout gets its own slot */
+    var t = Math.max(c.team && c.team.ok ? 1700 : 0, t0 || 0);
+    function later(ms, fn) { if (J.reduced || !ms) fn(); else setTimeout(fn, ms); }
+    if (c.tb) {
+      later(t, function () {
+        J.kick("big"); J.banner("TEAM BURST!", c.tb.u.length + " together · " + c.tb.d + " DMG", "#7ae0ff", "");
+        J.ring(pt.x, pt.y, "#7ae0ff"); J.burst("spark", pt.x, pt.y, 44, { speed: 950, life: 0.9 });
+        playSfx("burst", "tb" + S.a);
+        for (var i = 1; i <= 3; i++) (function (k) { later(k * 220, function () { J.kick("crit"); J.burst("sparkw", pt.x + (k - 2) * 40, pt.y, 16, { speed: 700, life: 0.6 }); }); })(i);
+      });
+      t += 1700;
+    } else if (c.ec && c.ec.length) {
+      later(t, function () {
+        J.banner(c.ec[0].n, "COMBO · +30% DMG", "#ffd166", "");
+        J.ring(pt.x, pt.y, "#ffd166"); J.burst("spark", pt.x, pt.y, 30, { speed: 800, life: 0.8 }); J.kick("crit");
+        playSfx("combo", "ec" + S.a);
+      });
+      t += 1700;
+    }
+    if (c.stg) {
+      later(t, function () {
+        J.kick("big"); J.slam("STAGGERED!", "stagger"); jClass(art, "hj-hit-crit");
+        J.burst("sparkw", pt.x, pt.y, 36, { speed: 1000, g: 300, life: 1 }); J.ring(pt.x, pt.y, "#bfe6ff");
+        playSfx("stagger", "sg" + S.a);
+      });
+      t += 1800;
+    }
+    if (c.p2) {
+      later(t, function () {
+        J.kick("big"); J.pulse("#ff8a7a"); jClass(jq(".tv-keeper"), "hj-p2");
+        J.burst("ember", pt.x, pt.y, 30, { up: true, spread: 2.4, speed: 600, g: 100, life: 1.2 });
+        playSfx("phase", "p2" + S.a);
+      });
+      t += 900;
+    }
+    if (c.tbr) later(t, function () { J.slam("TEAM BURST READY!", "burst"); playSfx("burstready", "tbr" + S.a); });
+    if (c.rise) later(Math.max(300, t), function () { playSfx("fanfare", "fan" + S.a); J.rain(60, 1.5); });
   }
   function catchFx() {
     var J = window.HJ;
@@ -1396,6 +1495,8 @@
       var fk = code + ":" + (S.t0 || 0) + ":" + S.boss.n;
       if (!finSeen[fk]) { finSeen[fk] = 1; J.at("f" + key, at, serverNow, function () { J.kick("big"); J.burst("ember", window.innerWidth / 2, window.innerHeight * 0.9, 40, { up: true, spread: 2.4, speed: 700, g: 120, life: 1.6 }); tone([196, 247, 294, 392], 160, "sawtooth", 0.05); }); }
     } else if (stage === "battle" && S.boss && S.boss.intent && S.boss.intent.need) J.at("b" + key, at, serverNow, function () { J.pulse("#ffd166"); });
+    else if (stage === "battle" && S.tb >= 100) J.at("tb" + key, at, serverNow, function () { J.pulse("#7ae0ff"); playSfx("burstready", "tbb" + S.a); });
+    if (stage === "hallwin" && S.hw && S.hw.rise) J.at("he" + key, at, serverNow, function () { playSfx("fanfare", "hfan" + S.a); });
   }
 
   function render() {
