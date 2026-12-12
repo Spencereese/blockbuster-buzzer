@@ -39,7 +39,9 @@
   var LOCK_GRACE = 700;
   var BOARD = { guess: 8000, range: 8000, hilo: 6000, show: 8000, skip: 0 };
   var HILO_LINKS = 4;
-  var PTS = { win: 500, exact: 500, second: 200, allOver: 200, teller: 100, rBest: 600, rHit: 250, rPin: 1000, hilo: 100, show: 1500, perfect: 1000, showOver: 500, pred: 300 };
+  /* Showcase is a finale, not the whole match: a perfect one (800) is less
+     than one exact guess (1,000). A huge range scores 0, not a free hit. */
+  var PTS = { win: 500, exact: 500, second: 200, allOver: 200, teller: 100, rBest: 600, rHit: 200, rPin: 800, hilo: 100, show: 600, perfect: 200, showOver: 200, pred: 150 };
   var NAMES = { guess: "Closest Without Going Over", range: "Range Bet", hilo: "Higher or Lower", show: "The Showcase" };
 
   function P() { return root.CloseEnoughPacks; }
@@ -255,23 +257,43 @@
     return { rows: out, allOver: allOver };
   }
 
-  /* Range bets. rows: [{ p, lo, hi }]. The tightest range that holds the
-     answer wins; any other range that holds it scores a little; a
-     pinpoint (lo = hi = answer) scores the most. */
-  function scoreRange(a, rows) {
+  /* Widest range that can still score. A span of 1 to 99,999 is over
+     this for every real answer, so it pays nothing. */
+  function rangeCap(a, year) {
+    a = a > 0 ? a : 0;
+    if (year) return 100;
+    if (a < 20) return Math.max(8, a * 3);
+    return Math.max(20, nice(a) * 2);
+  }
+  /* 1 at a pinpoint width, 0 at the cap. Squared so a sloppy range
+     falls off fast instead of collecting a flat bonus. */
+  function rangeFactor(a, width, year) {
+    var cap = rangeCap(a, year);
+    if (!(width >= 0) || width >= cap) return 0;
+    var t = 1 - width / cap;
+    return t * t;
+  }
+  /* Range bets. rows: [{ p, lo, hi }]. Only a tight range that holds the
+     answer scores. The tightest of those wins; a pinpoint scores the most.
+     year: true for "what year" questions (a shorter cap). */
+  function scoreRange(a, rows, year) {
     var out = [], i, r, w = Infinity;
     for (i = 0; i < rows.length; i++) {
       var lo = Math.min(rows[i].lo, rows[i].hi), hi = Math.max(rows[i].lo, rows[i].hi);
-      r = { p: rows[i].p, lo: lo, hi: hi, hit: lo <= a && a <= hi, pts: 0, width: hi - lo };
+      r = { p: rows[i].p, lo: lo, hi: hi, hit: lo <= a && a <= hi, pts: 0, width: hi - lo, wide: false };
       out.push(r);
       if (r.hit && r.width < w) w = r.width;
     }
     for (i = 0; i < out.length; i++) {
       r = out[i];
       if (!r.hit) continue;
-      if (r.width === 0) { r.pin = true; r.best = true; r.pts = PTS.rPin; }
-      else if (r.width === w) { r.best = true; r.pts = PTS.rBest; }
-      else r.pts = PTS.rHit;
+      var pay = rangeFactor(a, r.width, year);
+      if (pay <= 0) { r.wide = true; continue; }
+      if (r.width === 0) { r.pin = true; r.best = true; r.pts = PTS.rPin; continue; }
+      var pts = Math.round((r.width === w ? PTS.rBest : PTS.rHit) * pay);
+      if (pts < 50) continue;
+      if (r.width === w) r.best = true;
+      r.pts = pts;
     }
     return { rows: out };
   }
@@ -561,7 +583,7 @@
         if (S.rt === "guess") rows.push({ p: list[i], v: x.v });
         else rows.push({ p: list[i], lo: x.lo, hi: x.hi });
       }
-      res = S.rt === "guess" ? scoreGuess(S.q.a, rows) : scoreRange(S.q.a, rows);
+      res = S.rt === "guess" ? scoreGuess(S.q.a, rows) : scoreRange(S.q.a, rows, !!(S.q && S.q.y));
       res.kind = S.rt;
       res.missed = [];
       for (i = 0; i < list.length; i++) if (!inputOf(S, ins, list[i])) res.missed.push(list[i]);

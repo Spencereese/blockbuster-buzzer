@@ -277,6 +277,7 @@ function ico(name) {
 }
 function clockEnd() {
   if (!S) return 0;
+  if ((S.ph === "guess" || S.ph === "tell") && myInput()) return 0;
   if ((S.ph === "guess" || S.ph === "tell") && S.dl) return S.dl;
   if ((S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && S.nx) return S.nx;
   return 0;
@@ -328,9 +329,7 @@ function lockedHtml(label, value) {
     <div class="ce-dots" aria-hidden="true">${dots}</div></div>`;
 }
 function hostNextHtml() {
-  if (!isHost() || !S) return "";
-  if (S.ph !== "intro" && S.ph !== "reveal" && S.ph !== "board") return "";
-  return `<button type="button" class="btn btn-gold ce-next" id="ce-next" aria-label="Next">Next</button>`;
+  return "";
 }
 async function hostNext() {
   if (previewing || !isHost() || !code || !room || busy) return;
@@ -349,10 +348,10 @@ async function hostNext() {
 }
 
 const ROUND_LINE = {
-  guess: "Closest without going over.",
-  range: "Tightest range that holds it.",
-  hilo: "Higher or lower. Streaks pay more.",
-  show: "Closest total, without going over."
+  guess: "Type a number. Closest without going over wins.",
+  range: "Set a low, then a high. Only a tight range scores.",
+  hilo: "Higher or lower than the TV's number. A streak pays more.",
+  show: "Guess three numbers. Closest total without going over wins."
 };
 function renderPlay() {
   resetDrafts();
@@ -369,8 +368,8 @@ function renderPlay() {
     if (mine) return lockedHtml("Your secret number", nf(mine.tell));
     return `<p class="ce-big">Your turn to answer</p><p class="ce-q is-tell" id="ce-prompt">${esc(PROMPTS[promptAt])}</p>
       <button type="button" class="btn btn-ghost" id="shuffle" style="width:100%;min-height:40px;margin-bottom:8px">Another question</button>
-      <div class="ce-display${draft ? "" : " is-empty"}" id="ce-display"><small>True number</small>${draft ? shown(draft) : "0"}</div>
-      ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${draft === "" || sending ? "disabled" : ""}>Lock it in</button>`;
+      <div class="ce-display is-empty" id="ce-display"><small>True number</small><b id="ce-live">0</b></div>
+      ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock it in</button>`;
   }
   if (S.ph === "guess") {
     const qline = q.fam ? `${esc(nameOf(q.teller))}: \u201c${esc(q.text)}\u201d` : esc(q.text || "");
@@ -378,15 +377,15 @@ function renderPlay() {
     if (r === "guess") {
       if (mine) return lockedHtml(q.u || "", nf(mine.v));
       return `<p class="ce-q">${qline}</p>${tipHtml()}${cardHtml()}
-        <div class="ce-display${draft ? "" : " is-empty"}" id="ce-display"><small>${esc(q.u || "Your guess")}</small>${draft ? shown(draft) : "0"}</div>
-        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${draft === "" || sending ? "disabled" : ""}>Lock in</button>`;
+        <div class="ce-display is-empty" id="ce-display"><small>${esc(q.u || "Your guess")}</small><b id="ce-live">0</b></div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock in</button>`;
     }
     if (r === "range") {
       if (mine) return lockedHtml("Your range", nf(mine.lo) + " \u2013 " + nf(mine.hi));
-      const ready = slots[0] !== "" && slots[1] !== "";
       return `<p class="ce-q">${qline}</p>${tipHtml()}${cardHtml()}
-        <div class="ce-slots">${["Low", "High"].map((lbl, i) => `<button type="button" class="ce-slot${slot === i ? " is-on" : ""}${slots[i] === "" ? " is-empty" : ""}" data-slot="${i}"><small>${lbl}</small>${slots[i] === "" ? "\u2013" : shown(slots[i])}</button>`).join("")}</div>
-        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${!ready || sending ? "disabled" : ""}>Lock range</button>`;
+        <div class="ce-slots"><button type="button" class="ce-slot is-on is-empty" data-slot="0"><small>Low</small><b id="ce-s0">\u2013</b></button><button type="button" class="ce-slot is-empty" data-slot="1"><small>High</small><b id="ce-s1">\u2013</b></button></div>
+        <p class="ce-warn" id="ce-warn"></p>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock range</button>`;
     }
     if (r === "hilo") {
       if (mine) return lockedHtml("", mine.hl === "hi" ? "Higher" : "Lower");
@@ -397,11 +396,10 @@ function renderPlay() {
     }
     if (r === "final") {
       if (mine) return lockedHtml("Your Showcase total", E.fmt(mine.vals[0] + mine.vals[1] + mine.vals[2]));
-      const ready = slots.every((v) => v !== "");
       const part = q.parts[slot];
-      return `<p class="ce-big">The Showcase \u00b7 part ${slot + 1} of 3</p><p class="ce-q">${esc(part.q)}</p>
-        <div class="ce-slots">${[0, 1, 2].map((i) => `<button type="button" class="ce-slot${slot === i ? " is-on" : ""}${slots[i] === "" ? " is-empty" : ""}" data-slot="${i}"><small>Part ${i + 1}</small>${slots[i] === "" ? "\u2013" : shown(slots[i])}</button>`).join("")}</div>
-        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${!ready || sending ? "disabled" : ""}>${ready ? "Lock total " + E.fmt(slots.reduce((a, v) => a + Number(v), 0)) : "Fill all 3"}</button>`;
+      return `<p class="ce-big" id="ce-part-label">The Showcase \u00b7 part ${slot + 1} of 3</p><p class="ce-q" id="ce-part-q">${esc(part.q)}</p>
+        <div class="ce-slots">${[0, 1, 2].map((i) => `<button type="button" class="ce-slot${i === 0 ? " is-on" : ""} is-empty" data-slot="${i}"><small>Part ${i + 1}</small><b id="ce-s${i}">\u2013</b></button>`).join("")}</div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Fill all 3</button>`;
     }
     if (r === "pred") {
       if (mine) return lockedHtml("You're backing", nameOf(mine.pick));
@@ -562,6 +560,7 @@ function render() {
     lastHtml = html;
     bindView();
   }
+  paintLive();
   const hud = hudHtml(stage);
   if (els.hud.__h !== hud) { els.hud.innerHTML = hud; els.hud.__h = hud; }
   const sh = sheetHtml();
@@ -569,17 +568,71 @@ function render() {
   show(els.sheet, !!sh);
 }
 
+function rangeNote() {
+  if (slots[0] !== "" && slots[1] !== "" && Number(slots[0]) > Number(slots[1])) return "High has to be at least the low.";
+  if (slots[0] !== "" && slots[1] === "" && slot === 0) return "Tap High next.";
+  return "";
+}
+/* Digits update the number in place. Rebuilding the keypad on each tap
+   (or each timer tick) drops the next press. */
+function paintLive() {
+  const r = S ? role() : "";
+  const live = $("ce-live");
+  if (live) {
+    const empty = draft === "";
+    live.textContent = empty ? "0" : shown(draft);
+    const box = $("ce-display");
+    if (box) box.classList.toggle("is-empty", empty);
+    const lock = $("lock");
+    if (lock && !$("ce-s0")) lock.disabled = empty || sending;
+  }
+  const s0 = $("ce-s0");
+  if (!s0) return;
+  const n = r === "final" ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const el = $("ce-s" + i);
+    const btn = el && el.parentElement;
+    if (!el || !btn) continue;
+    const empty = slots[i] === "";
+    el.textContent = empty ? "\u2013" : shown(slots[i]);
+    btn.classList.toggle("is-empty", empty);
+    btn.classList.toggle("is-on", slot === i);
+  }
+  if (r === "range") {
+    const warn = $("ce-warn");
+    const note = rangeNote();
+    if (warn && warn.textContent !== note) warn.textContent = note;
+    const bad = slots[0] !== "" && slots[1] !== "" && Number(slots[0]) > Number(slots[1]);
+    const ready = slots[0] !== "" && slots[1] !== "" && !bad;
+    const lock = $("lock");
+    if (lock) lock.disabled = !ready || sending;
+  }
+  if (r === "final" && S && S.q && S.q.parts) {
+    const label = $("ce-part-label");
+    const qq = $("ce-part-q");
+    if (label) label.textContent = "The Showcase \u00b7 part " + (slot + 1) + " of 3";
+    if (qq && S.q.parts[slot]) qq.textContent = S.q.parts[slot].q;
+    const ready = slots.every((v) => v !== "");
+    const lock = $("lock");
+    if (lock) {
+      lock.disabled = !ready || sending;
+      const total = slots.reduce((sum, v) => sum + Number(v || 0), 0);
+      lock.textContent = ready ? "Lock total " + E.fmt(total) : "Fill all 3";
+    }
+  }
+}
 function typeKey(k) {
   const r = role();
   const multi = r === "range" || r === "final";
   let cur = multi ? slots[slot] : draft;
   if (k === "del") cur = cur.slice(0, -1);
-  else if (cur.length < 12) cur = (cur === "0" ? "" : cur) + k;
-  if (cur.length > 12) cur = cur.slice(0, 12);
+  else if (cur.length < 9) cur = (cur === "0" ? "" : cur) + k;
+  if (cur.length > 9) cur = cur.slice(0, 9);
   if (/^0+$/.test(cur) && cur.length > 1) cur = "0";
   if (multi) slots[slot] = cur; else draft = cur;
   buzz(8);
-  render();
+  if ($("ce-live") || $("ce-s0")) paintLive();
+  else render();
 }
 
 function bindView() {
@@ -597,11 +650,15 @@ function bindView() {
     const r = role();
     if (r === "tell") lockIn({ tell: Number(draft), pi: promptAt });
     else if (r === "guess") lockIn({ v: Number(draft) });
-    else if (r === "range") lockIn({ lo: Number(slots[0]), hi: Number(slots[1]) });
+    else if (r === "range") {
+      if (slots[0] !== "" && slots[1] === "") { slot = 1; paintLive(); return; }
+      if (!(slots[0] !== "" && slots[1] !== "" && Number(slots[0]) <= Number(slots[1]))) { paintLive(); return; }
+      lockIn({ lo: Number(slots[0]), hi: Number(slots[1]) });
+    }
     else if (r === "final") lockIn({ p1: Number(slots[0]), p2: Number(slots[1]), p3: Number(slots[2]) });
   });
   els.view.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => typeKey(b.getAttribute("data-k"))));
-  els.view.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => { slot = Number(b.getAttribute("data-slot")); render(); }));
+  els.view.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => { slot = Number(b.getAttribute("data-slot")); paintLive(); }));
   els.view.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => lockIn({ pick: b.getAttribute("data-pick") })));
 }
 function bindSheet() {
@@ -666,15 +723,19 @@ async function quickHost() {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !previewing) { pump(); render(); } });
 setInterval(() => {
   if (!previewing) pump();
-  const t = $("hud-timer");
   const end = clockEnd();
-  if (t && end) {
-    const left = Math.max(0, Math.ceil((end - serverNow()) / 1000));
-    const b = t.querySelector("b");
-    if (b && b.textContent !== String(left)) {
-      b.textContent = String(left);
-      t.classList.toggle("is-low", (S && (S.ph === "guess" || S.ph === "tell") && left <= 5));
-    }
+  const t = $("hud-timer");
+  if (!end) {
+    if (t) t.remove();
+    if (els.hud && els.hud.__h && els.hud.__h.indexOf("hud-timer") !== -1) els.hud.__h = "";
+    return;
+  }
+  if (!t) return;
+  const left = Math.max(0, Math.ceil((end - serverNow()) / 1000));
+  const b = t.querySelector("b");
+  if (b && b.textContent !== String(left)) {
+    b.textContent = String(left);
+    t.classList.toggle("is-low", !!(S && (S.ph === "guess" || S.ph === "tell") && left <= 5 && !myInput()));
   }
 }, 500);
 function bootPreview(which) {
@@ -687,7 +748,9 @@ function bootPreview(which) {
   const now = Date.now();
   S = {
     v: 1, gid: "prev", o: ["me", "b"], n: 8, r: 2, rt: "guess",
-    ph: which === "reveal" ? "reveal" : "guess", id: 3, pk: "animals", tw: false, sp: 1,
+    ph: which === "reveal" ? "reveal" : "guess",
+    rt: which === "range" ? "range" : "guess",
+    id: 3, pk: "animals", tw: false, sp: 1,
     sc: { me: 500, b: 200 },
     q: { t: "guess", text: "About how many teeth does a garden snail have?", a: 14000, u: "teeth" },
     tips: {}, su: {}, at: now, dl: now + 28000, nx: now + 9000, link: 0, e: { id: 0, k: "" },

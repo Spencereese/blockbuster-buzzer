@@ -43,6 +43,9 @@
 .ce-key.is-fn { font-size: 18px; color: var(--ink-dim, #b9cfd4); }
 .ce-lock { width: 100%; min-height: 64px; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
 .ce-lock:disabled { opacity: 1; background: #1c3d52; color: #d5e6ea; box-shadow: none; }
+.ce-warn { min-height: 0; margin: 0 0 4px; text-align: center; font-size: 14px; font-weight: 800; color: #ffb3c4; }
+.ce-warn:empty { display: none; }
+body[data-companion="close"] .gn-ach-toast { top: calc(var(--safe-top, 0px) + 58px); }
 .ce-locked { margin: 16px 0 8px; padding: 18px 12px; border-radius: 16px; text-align: center; background: rgba(46, 196, 182, 0.14); border: 2px solid #2ec4b6; }
 .ce-locked b { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 40px; color: var(--title, #ffe3b0); }
 .ce-locked span { font-size: 13px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #2ec4b6; }

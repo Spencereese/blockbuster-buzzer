@@ -28,7 +28,7 @@
   var els = {};
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-gear", "ce-gear", "ce-opt-pack", "ce-opt-rounds", "ce-opt-tw",
-    "ce-cfg", "tv-game", "ce-round", "ce-type", "ce-stage", "ce-timer", "ce-timer-bar", "ce-board", "tv-over",
+    "ce-cfg", "tv-game", "ce-round", "ce-clock", "ce-type", "ce-stage", "ce-timer", "ce-timer-bar", "ce-board", "tv-over",
     "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next"
   ].forEach(function (id) { els[id] = $(id); });
 
@@ -382,14 +382,22 @@
     var step = function () {
       var box = els["ce-timer"], bar = els["ce-timer-bar"];
       var end = box && bar && S && stageNow() === "play" ? timerEnd() : 0;
+      var clock = els["ce-clock"];
       if (!end) {
         timerOn = false;
         if (box) { delClass(box, "is-on"); delClass(box, "is-low"); }
+        if (clock) { clock.textContent = ""; delClass(clock, "is-low"); }
         return;
       }
       addClass(box, "is-on");
       var now = serverNow();
       var left = Math.max(0, end - now);
+      if (clock) {
+        var secs = String(Math.ceil(left / 1000));
+        if (clock.textContent !== secs) clock.textContent = secs;
+        if (left <= 5000 && (S.ph === "guess" || S.ph === "tell")) addClass(clock, "is-low");
+        else delClass(clock, "is-low");
+      }
       var startAt = S.at || now;
       var span = Math.max(1, end - startAt);
       var frac = Math.max(0, Math.min(1, left / span));
@@ -474,7 +482,9 @@
         lines.push(ex ? "DEAD ON! " + names.join(" & ") + " +" + E.fmt(E.PTS.win + E.PTS.exact) : names.join(" & ") + " " + (names.length > 1 ? "win" : "wins") + " +" + E.PTS.win);
       }
     } else if (res.kind === "range") {
-      if (!win.length) lines.push("Nobody caught it!");
+      var wide = false;
+      for (i = 0; i < (res.rows || []).length; i++) if (res.rows[i].wide) wide = true;
+      if (!win.length) lines.push(wide ? "Too wide to score." : "Nobody caught it!");
       else {
         var nm = []; for (i = 0; i < win.length; i++) nm.push(esc(nameOf(win[i].p)));
         lines.push((win[0].pin ? "PINPOINT! " : "Tightest range: ") + nm.join(" & ") + " +" + E.fmt(win[0].pts));
@@ -565,36 +575,41 @@
     }
     var sc = scaleFor(vals);
     var html = '<p class="ce-rq">' + questionLine() + "</p>";
-    var lineTop = "";
     if (showParts) {
       var parts = "";
       for (i = 0; i < S.q.parts.length; i++) parts += '<li><i>' + (i + 1) + "</i><span>" + esc(S.q.parts[i].q) + '</span><b id="ce-pa' + i + '">' + esc(E.withUnit(S.q.parts[i].a, S.q.parts[i].u)) + "</b></li>";
       html = '<ol class="ce-parts is-sm">' + parts + "</ol>";
-      lineTop = "top:55%";
     }
-    var loV = vals[0], hiV = vals[0], vi;
-    for (vi = 1; vi < vals.length; vi++) { if (vals[vi] < loV) loV = vals[vi]; if (vals[vi] > hiV) hiV = vals[vi]; }
-    html += '<div class="ce-line" id="ce-line"' + (lineTop ? ' style="' + lineTop + '"' : "") + ">" + rulerSvg();
-    html += '<span class="ce-end is-lo">' + (showParts ? E.fmt(loV) : nf(loV)) + '</span><span class="ce-end is-hi">' + (showParts ? E.fmt(hiV) : nf(hiV)) + "</span>";
+    if (res.kind === "range") {
+      for (i = 0; i < rows.length; i++) items.push({ i: i, pos: 0, r: rows[i], label: "" });
+    } else {
+      for (i = 0; i < rows.length; i++) items.push({ i: i, pos: sc(showParts ? rows[i].tot : rows[i].v), r: rows[i], label: showParts ? E.fmt(rows[i].tot) : nf(rows[i].v) });
+      levels(items);
+    }
+    if (showParts) {
+      html += '<div class="ce-show-row">';
+      for (i = 0; i < items.length; i++) {
+        var sr = items[i].r;
+        html += '<span class="' + (sr.over && !sr.win ? "is-over" : "") + (isWinRow(sr) ? " is-win" : "") + '">' + esc(nameOf(sr.p)) + "<b>" + items[i].label + "</b></span>";
+      }
+      html += "</div>";
+    }
+    html += '<div class="ce-line" id="ce-line">' + rulerSvg();
     if (res.kind === "range") {
       for (i = 0; i < rows.length; i++) {
         r = rows[i];
         var a = sc(r.lo), b = sc(r.hi);
         var rl = nf(r.lo) + "\u2013" + nf(r.hi);
+        var edge = b > 0.78 ? " is-edge-r" : a < 0.22 ? " is-edge-l" : "";
         html += '<div class="ce-range" id="ce-rg' + i + '" style="left:' + pct(a) + ";width:0;top:" + (-(2.8 + i * 2.6)).toFixed(1) + "rem;background:" + avOf(r.p) + '" data-l="' + pct(a) + '" data-w="' + pct(Math.max(0.006, b - a)) + '">' +
-          '<span class="ce-rtag ' + (a + b > 1 ? "is-l" : "is-r") + '">' + esc(nameOf(r.p)) + " <b>" + (r.lo === r.hi ? nf(r.lo) : rl) + "</b></span></div>";
-        items.push({ i: i, pos: (a + b) / 2, r: r, label: rl });
+          '<span class="ce-rtag' + edge + '">' + esc(nameOf(r.p)) + " <b>" + (r.lo === r.hi ? nf(r.lo) : rl) + "</b></span></div>";
       }
     } else {
-      for (i = 0; i < rows.length; i++) items.push({ i: i, pos: sc(showParts ? rows[i].tot : rows[i].v), r: rows[i], label: showParts ? E.fmt(rows[i].tot) : nf(rows[i].v) });
-    }
-    if (res.kind !== "range") {
-      levels(items);
       for (i = 0; i < items.length; i++) {
         var it = items[i];
-        html += '<div class="ce-mark lv' + it.lv + '" id="ce-mk' + i + '" style="left:' + (it.pos < 0.5 ? "0%" : "100%") + '" data-to="' + pct(it.pos) + '">' +
+        html += '<div class="ce-mark lv' + it.lv + (showParts ? " is-dot" : "") + '" id="ce-mk' + i + '" style="left:' + (it.pos < 0.5 ? "0%" : "100%") + '" data-to="' + pct(it.pos) + '">' +
           '<span class="ce-stem"></span>' + pinSvg(avOf(it.r.p)) +
-          '<span class="ce-tag">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span></div>";
+          (showParts ? "" : '<span class="ce-tag">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span>") + "</div>";
       }
     }
     var aPos = sc(res.a);
@@ -602,6 +617,7 @@
     html += "</div>";
     html += breakHtml(res);
     html += '<p class="ce-say" id="ce-say">' + sayHtml(res) + "</p>";
+    if (showParts) addClass(box, "is-show"); else delClass(box, "is-show");
     box.innerHTML = html;
 
     /* Land guesses one at a time, then the answer, then the points.
@@ -1016,6 +1032,37 @@
     previewing = true;
     code = "PLAY";
     var now = Date.now();
+    var mode = param("preview");
+    if (mode === "show") {
+      var showRes = E.scoreShow(
+        [4, 14000, 206],
+        [{ p: "a", vals: [4, 12000, 200] }, { p: "b", vals: [8, 20000, 300] }],
+        []
+      );
+      showRes.kind = "show";
+      showRes.a = 14210;
+      var showState = {
+        v: 1, o: ["a", "b", "c"], n: 8, r: 8, rt: "show", ph: "reveal", id: 9, fin: ["a", "b"],
+        pk: "mix", tw: true, sp: 1, sc: { a: 1800, b: 900, c: 400 },
+        q: { t: "show", a: 14210, parts: [
+          { q: "How many compartments does a cow's stomach have?", a: 4, u: "compartments" },
+          { q: "About how many teeth does a garden snail have?", a: 14000, u: "teeth" },
+          { q: "How many bones are in the adult human body?", a: 206, u: "bones" }
+        ] },
+        res: showRes, at: now - 20000, nx: now + 8000, dl: 0, link: 0, e: { id: 0, k: "" }, tips: {}, sb: []
+      };
+      room = {
+        hostId: "a",
+        players: {
+          a: { name: "Sam", av: 0, joined: 1 },
+          b: { name: "Jo", av: 3, joined: 2 },
+          c: { name: "Alex", av: 5, joined: 3 }
+        },
+        close: { g: { stage: "play", a: 4, s: JSON.stringify(showState) }, cfg: { pack: "mix", rounds: 8, tw: true } }
+      };
+      render(true);
+      return;
+    }
     var res = E.scoreGuess(14000, [
       { p: "a", v: 12000 },
       { p: "b", v: 9000 },
