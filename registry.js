@@ -291,7 +291,7 @@ window.HUB = {
       id: "take5tv",
       title: "Take 5",
       blurb: "Play on the TV, no cards needed.",
-      players: [2, 8],
+      players: [2, 10],
       mins: 20,
       href: "companions/take5tv/index.html",
       mark: "66",
@@ -331,7 +331,7 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On the TV, open Game Night's tv.html and pick Take 5 in the lobby. Everyone scans the QR code. 2 to 10 players; the first phone in hosts and still plays.",
+          "On the TV, open Game Night's tv.html and pick Take 5 in the lobby. Everyone scans the QR code. 2–10 players; the first phone in hosts and still plays.",
           "The host picks the target (66 bulls by default) and the turn timer. Each phone gets a secret hand of 10 cards; the TV starts 4 rows with one card each.",
           "Every turn, everyone picks a card and locks it in. When all are in (or time runs out and the game picks a random card for you), the TV reveals them and places them lowest first.",
           "A card goes on the row whose last card is the highest one still below it. The 6th card in a row takes the 5 before it: you collect their bulls and your card starts the row.",

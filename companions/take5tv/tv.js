@@ -68,22 +68,33 @@
   /* ---------- lobby / picker ---------- */
 
   function countPlayers(room) {
-    var n = 0;
-    for (var id in (room.players || {})) if (room.players.hasOwnProperty(id)) n++;
+    var n = 0, id, row;
+    for (id in (room.players || {})) {
+      if (!room.players.hasOwnProperty(id)) continue;
+      row = room.players[id];
+      if (window.GnHost && window.GnHost.isGone(row, Date.now())) continue;
+      n++;
+    }
     return n;
   }
 
+  function hostHere(room) {
+    var row = room.hostId && room.players && room.players[room.hostId];
+    if (!row) return false;
+    if (window.GnHost && window.GnHost.isGone(row, Date.now())) return false;
+    return true;
+  }
+
   function canStart(room) {
-    var hostIn = !!(room.hostId && room.players && room.players[room.hostId]);
-    return hostIn && countPlayers(room) >= 2;
+    return hostHere(room) && countPlayers(room) >= 2;
   }
 
   function paintStart(ctx, btn, note) {
     var room = ctx.room;
     var s = t5(room);
     var n = countPlayers(room);
-    var hostIn = !!(room.hostId && room.players && room.players[room.hostId]);
-    var pending = ctx.startAsked && s.start && s.start >= ctx.startAsked - 5000 && ctx.serverNow() - s.start < 10000;
+    var hostIn = hostHere(room);
+    var pending = hostIn && ctx.startAsked && s.start && s.start >= ctx.startAsked - 5000 && ctx.serverNow() - s.start < 10000;
     var text = "";
     if (!n) text = "Waiting for players to join";
     else if (!hostIn) text = "Waiting for a host";
@@ -110,7 +121,7 @@
     var url = ctx.joinUrl(ctx.code);
     ctx.setText(ctx.els["tv-link"], url.replace(/^https?:\/\//, ""));
     ctx.drawQr(url);
-    var rows = ctx.playerRows(room.players).sort(function (a, b) { return a.joined - b.joined; });
+    var rows = ctx.playerRows(room.players).filter(function (row) { return !row.off; }).sort(function (a, b) { return a.joined - b.joined; });
     ctx.setText(ctx.els["tv-count"], rows.length ? rows.length + (rows.length === 1 ? " player in" : " players in") : "Waiting for players");
     var chips = ctx.els["tv-chips"];
     if (chips) {
@@ -248,10 +259,11 @@
     ctx.setText($("t5-target"), "First to " + target + " ends it. Lowest wins.");
   }
 
-  function laneItems(s) {
+  function laneItems(ctx, s) {
     var shown = s.shown || {};
+    var players = (ctx.room && ctx.room.players) || {};
     var items = [];
-    for (var pid in shown) if (shown.hasOwnProperty(pid) && typeof shown[pid] === "number") items.push({ p: pid, c: shown[pid] });
+    for (var pid in shown) if (shown.hasOwnProperty(pid) && typeof shown[pid] === "number" && players[pid]) items.push({ p: pid, c: shown[pid] });
     items.sort(function (a, b) { return a.c - b.c; });
     return items;
   }
@@ -260,7 +272,7 @@
      the flip doesn't replay. */
   function paintLane(ctx, s, st) {
     var lane = $("t5-lane");
-    var items = laneItems(s);
+    var items = laneItems(ctx, s);
     var auto = s.auto || {};
     var html = items.map(function (it, i) {
       return '<li class="t5-lane-card" style="-webkit-animation-delay:' + (i * 0.12) + "s;animation-delay:" + (i * 0.12) + 's">' +
@@ -286,8 +298,9 @@
     var locked = s.locked || {};
     return seatRows(ctx).map(function (row) {
       var on = locked[row.pid] === true;
-      return '<li class="t5-lock' + (on ? " is-on" : "") + '">' + ctx.avatarHtml(row, "tv-av-chip") + ctx.esc(row.name) +
-        '<span class="t5-lock-mark">' + (on ? "Locked" : "Picking") + "</span></li>";
+      var mark = row.off ? "Left" : (on ? "Locked" : "Picking");
+      return '<li class="t5-lock' + (on ? " is-on" : "") + (row.off ? " is-left" : "") + '">' + ctx.avatarHtml(row, "tv-av-chip") + ctx.esc(row.name) +
+        '<span class="t5-lock-mark">' + mark + "</span></li>";
     }).join("");
   }
 
@@ -307,15 +320,16 @@
     if (stage === "pick") {
       var waiting = 0;
       var seats = seatRows(ctx);
-      for (var i = 0; i < seats.length; i++) if (!(s.locked || {})[seats[i].pid]) waiting++;
+      for (var i = 0; i < seats.length; i++) if (!seats[i].off && !(s.locked || {})[seats[i].pid]) waiting++;
       line = waiting ? "Pick a card on your phone and lock it in." : "Everyone's locked in…";
       lane.className = "t5-lane is-locks";
       paintHtml(lane, lockedHtml(ctx, s));
       paintHtml(rowsEl, rowsHtml(rows, null));
     } else if (stage === "row") {
       var shown = s.shown || {};
-      line = nameOf(ctx, s.chooser) + "'s " + (shown[s.chooser] || "") + " is lower than every row. " + nameOf(ctx, s.chooser) + " picks a row to take.";
-      lane.className = "t5-lane";
+      var card = shown[s.chooser];
+      line = nameOf(ctx, s.chooser) + (card ? " played " + card + ", lower than every row." : " is picking a row.") + " " + nameOf(ctx, s.chooser) + " picks a row to take.";
+      lane.className = "t5-lane is-choose";
       paintLane(ctx, s, null);
       paintHtml(rowsEl, rowsHtml(rows, { choosing: true }));
     } else if (stage === "place") {

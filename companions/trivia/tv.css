@@ -445,6 +445,8 @@ body.tv {
   flex: 0 0 auto;
 }
 .tv-av-chip { width: 2.6rem; height: 2.6rem; line-height: 2.6rem; margin: -0.3rem 0.7rem -0.3rem -0.6rem; }
+.tv-av.is-long { font-size: 0.85rem; letter-spacing: -0.04em; }
+.tv-av-big.is-long { font-size: 1.7rem; letter-spacing: -0.04em; }
 .tv-av-big { display: block; width: 6rem; height: 6rem; line-height: 6rem; font-size: 3rem; margin: 0 auto 0.6rem; box-shadow: 0 0 1.6rem rgba(255, 255, 255, 0.25); }
 @-webkit-keyframes tv-pop { 0% { -webkit-transform: scale(0.4); opacity: 0; } 70% { -webkit-transform: scale(1.08); opacity: 1; } 100% { -webkit-transform: scale(1); } }
 @keyframes tv-pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }

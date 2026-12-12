@@ -53,6 +53,14 @@
 .t5-lane-card.is-used { opacity: 0.28; }
 .t5-lane-card.is-live .t5c { box-shadow: 0 0 0 0.25rem #ffc83d; }
 .t5-lane-card.is-live .t5-lane-name { color: #ffd7c2; }
+.t5-lane.is-choose { height: auto; min-height: 12rem; overflow: visible; }
+.t5-lane.is-choose .t5-lane-card.is-live { width: 8.4rem; opacity: 1; }
+.t5-lane.is-choose .t5-lane-card.is-live .t5c { width: 8.2rem; height: 10.6rem; opacity: 1; background: #fffdf8; }
+.t5-lane.is-choose .t5-lane-card.is-live .t5c-heads { height: 2.2rem; }
+.t5-lane.is-choose .t5-lane-card.is-live .t5c-num { font-size: 3.6rem; line-height: 4.4rem; }
+.t5-lane.is-choose .t5-lane-card.is-live .t5-lane-name { font-size: 1.35rem; color: #fff; }
+.t5-lock.is-left { opacity: 0.45; }
+.t5-lock.is-left .t5-lock-mark { color: #ff8a7a; }
 .t5-lane.is-locks { white-space: normal; }
 .t5-lock {
   display: inline-block; vertical-align: top; margin: 0 0.6rem 0.5rem 0; padding: 0.35rem 0.9rem 0.35rem 0.9rem;
@@ -77,7 +85,9 @@
 .t5-row-b { width: 5.4rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; text-align: right; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2.2rem; color: #ffd7c2; }
 .t5-row-b .t5-bull { width: 1.3rem; height: 1.3rem; margin-left: 0.25rem; vertical-align: -0.1rem; }
 .t5-row.is-full { border-color: rgba(226, 59, 59, 0.45); }
-.t5-row.is-choosing { border-color: #ffc83d; }
+.t5-row.is-choosing { border-color: #ffc83d; background: rgba(40, 32, 18, 0.95); }
+.t5-row.is-choosing .t5c:not(.is-slot) { width: 5.6rem; height: 7.2rem; opacity: 1; }
+.t5-row.is-choosing .t5c-num { font-size: 2.8rem; line-height: 3.4rem; }
 @-webkit-keyframes t5-shake { 0%, 100% { -webkit-transform: none; } 25% { -webkit-transform: translateX(-0.4rem); } 75% { -webkit-transform: translateX(0.4rem); } }
 @keyframes t5-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-0.4rem); } 75% { transform: translateX(0.4rem); } }
 .t5-row.is-taking { border-color: #e23b3b; box-shadow: 0 0 1.6rem rgba(226, 59, 59, 0.6); -webkit-animation: t5-shake 0.35s ease-in-out 2; animation: t5-shake 0.35s ease-in-out 2; }

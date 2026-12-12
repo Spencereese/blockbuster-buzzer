@@ -16,6 +16,18 @@
 .bb-teams button.is-on[data-team="blue"] { background: #3d7eff; color: #fff; border-color: #3d7eff; }
 .bb-list { list-style: none; margin: 0 0 16px; padding: 0; }
 .bb-list li { padding: 6px 0; font-weight: 700; }
+.bb-host {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f5c518;
+  color: #0a1224;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
 .bb-packs { margin: 12px 0 16px; }
 .bb-pack {
   display: flex; align-items: center; justify-content: space-between;
