@@ -22,7 +22,7 @@ const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls", "close"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
-  "play", "room-code", "code-label", "hint", "view", "host-open", "host-sheet", "host-done",
+  "play", "room-code", "code-label", "hint", "view", "row-leave", "host-open", "host-sheet", "host-done",
   "h-newpz", "h-newpz-ask", "h-newpz-yes", "h-newpz-no",
   "h-drop", "h-drop-ask", "h-drop-ask-text", "h-drop-yes", "h-drop-no",
   "h-reset", "h-reset-ask", "h-reset-yes", "h-reset-no"].forEach((id) => { els[id] = $(id); });
@@ -765,10 +765,24 @@ function renderPlay() {
   const mine = (S.rb || {})[uid] || 0;
   const spinMoment = isSpinMoment();
   if (spinMoment) {
-    return `<div class="wl-turn">${turnHtml()}</div>`;
+    return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
   }
   return `<p class="wl-round">Round ${S.r} of ${S.n} \u00b7 You: <b>${E.money(mine)}</b></p>
     ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${takeoverHtml()}`;
+}
+
+/* Spin moment hides the scores and the top-right row, and it has no letter
+   keys. The player chips and Leave sit under the wheel. Everywhere else,
+   Leave is the top-right pill (same row as Host, not inside the Host sheet
+   and not under the letter keys). Both ask "Leave?" first, same as the
+   back arrow. */
+function playFootHtml() {
+  const turn = E.current(S);
+  const chips = '<ul class="wl-foot-who" aria-label="Players">' + S.o.map((pid) =>
+    `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
+    `<i style="background:${avOf(pid)}"></i><span>${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
+    `<b>${E.money((S.rb || {})[pid] || 0)}</b></li>`).join("") + "</ul>";
+  return `<div class="wl-play-foot">${chips}<button type="button" class="wl-leave" id="wl-leave">Leave</button></div>`;
 }
 
 function renderLobby() {
@@ -817,6 +831,13 @@ function openHost(on) {
   show(els["host-sheet"], hostOpen);
   if (els["host-open"]) els["host-open"].setAttribute("aria-expanded", String(hostOpen));
   document.body.classList.toggle("wl-sheet-open", hostOpen);
+}
+function askLeave() {
+  if (window.GnLife && window.GnLife.back && window.GnLife.back()) return;
+}
+function paintRowLeave() {
+  const on = !!S && wn().stage === "play" && !isSpinMoment();
+  show(els["row-leave"], on);
 }
 function paintHostTools() {
   const on = isHost() && !!S && wn().stage === "play" && !isSpinMoment();
@@ -893,6 +914,7 @@ function render() {
     }
   }
   paintHostTools();
+  paintRowLeave();
   sizePhoneBoard();
   const spinMoment = isSpinMoment();
   document.body.classList.toggle("wl-spin-moment", spinMoment);
@@ -1100,6 +1122,7 @@ function bindView() {
   on("cancel", () => { mode = ""; note = ""; render(); });
   on("solve-go", () => doMove("solve", solveDraft));
   on("take-over", () => takeOver());
+  on("wl-leave", () => askLeave());
   els.view.querySelectorAll("[data-letter]").forEach((btn) => btn.addEventListener("click", () => doMove("letter", btn.getAttribute("data-letter"))));
   els.view.querySelectorAll("[data-vowel]").forEach((btn) => btn.addEventListener("click", () => doMove("vowel", btn.getAttribute("data-vowel"))));
   const input = $("solve-text");
@@ -1125,6 +1148,7 @@ els["join-av"].addEventListener("click", (event) => {
     els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
   });
 });
+els["row-leave"].addEventListener("click", () => askLeave());
 els["host-open"].addEventListener("click", () => { openHost(!hostOpen); });
 els["host-done"].addEventListener("click", () => { openHost(false); });
 els["host-sheet"].addEventListener("click", (event) => { if (event.target === els["host-sheet"]) openHost(false); });
