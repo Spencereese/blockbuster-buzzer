@@ -21,6 +21,19 @@
 </head>
 <body class="companion" data-companion="take5tv">
 <script src="../../registry.js"></script>
+<script>
+/* Player-facing help. The registry line names a file; say it in plain words. */
+(function () {
+  var list = (window.HUB && window.HUB.companions) || [];
+  var i, rules;
+  for (i = 0; i < list.length; i++) {
+    if (list[i].id !== "take5tv" || !list[i].rules || !list[i].rules.summary) continue;
+    rules = list[i].rules;
+    rules.summary = rules.summary.slice();
+    rules.summary[0] = "On the TV, open Game Night and pick Take 5. Everyone scans the code. 2 to 10 players. The first phone in hosts and still plays.";
+  }
+})();
+</script>
 <script src="../../theme.js"></script>
 <header class="game-bar">
   <div class="game-bar-start">
@@ -76,6 +89,7 @@
 <script src="../../gn-life.js"></script>
 <script src="../../stats.js"></script>
 <script src="../../gn-achieve.js"></script>
+<script src="../trivia/categories.js"></script>
 <script src="rules.js"></script>
 <script type="module" src="app.js"></script>
 </body>

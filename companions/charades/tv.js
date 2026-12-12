@@ -137,10 +137,22 @@
   }
   function teamsNow() { var l = players(), o = {}; for (var i = 0; i < l.length; i++) if (l[i].team) o[l[i].pid] = l[i].team; return o; }
   function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
+  function avIndex(pid) {
+    var row = room && room.players && room.players[pid];
+    var av = row && typeof row.av === "number" ? row.av : 0;
+    if (av < 0 || av >= E.AVATARS.length) av = 0;
+    var n = av, id = String(pid || ""), i;
+    for (i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 997;
+    return Math.abs(n) % 8;
+  }
   function avOf(pid) {
     var row = room && room.players && room.players[pid];
     var av = row && typeof row.av === "number" ? row.av : 0;
     return E.AVATARS[av] || E.AVATARS[0];
+  }
+  function faceHtml(av, pid) {
+    var svg = window.GN_FACE ? window.GN_FACE(pid ? avIndex(pid) : (av % 8)) : "";
+    return '<span class="ch-face" style="background:' + (E.AVATARS[av] || E.AVATARS[0]) + '">' + svg + "</span>";
   }
   function sideColor(s) {
     if (s === "gold" || s === "blue") return E.TEAM_COLORS[s];
@@ -240,7 +252,8 @@
 
   function actorBlock(a, s, cls) {
     var tag = S.mode === "teams" ? '<span class="ch-tag" style="background:' + sideColor(s) + '">' + esc(TEAM_NAMES[s]) + "</span>" : "";
-    return '<div class="ch-who ' + (cls || "") + '"><span class="ch-av" style="background:' + avOf(a) + '"></span>' +
+    return '<div class="ch-who ' + (cls || "") + '"><span class="ch-av" style="background:' + avOf(a) + '">' +
+      (window.GN_FACE ? window.GN_FACE(avIndex(a)) : "") + "</span>" +
       '<span class="ch-who-name">' + esc(nameOf(a)) + "</span>" + tag + "</div>";
   }
 
@@ -316,12 +329,12 @@
       var cols = { gold: "", blue: "" };
       for (i = 0; i < list.length; i++) {
         t = tm[list[i].pid];
-        cols[t] += '<li><i style="background:' + E.AVATARS[list[i].av] + '"></i>' + esc(list[i].name) + "</li>";
+        cols[t] += "<li>" + faceHtml(list[i].av, list[i].pid) + esc(list[i].name) + "</li>";
       }
       html = '<div class="ch-lteam ch-lteam-gold"><p>Gold</p><ul>' + cols.gold + '</ul></div><div class="ch-lteam ch-lteam-blue"><p>Blue</p><ul>' + cols.blue + "</ul></div>";
     } else {
       html = '<ul class="ch-lffa">';
-      for (i = 0; i < list.length; i++) html += '<li><i style="background:' + E.AVATARS[list[i].av] + '"></i>' + esc(list[i].name) + "</li>";
+      for (i = 0; i < list.length; i++) html += "<li>" + faceHtml(list[i].av, list[i].pid) + esc(list[i].name) + "</li>";
       html += "</ul>";
     }
     setHtml(els["ch-lobby-teams"], html);

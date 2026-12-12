@@ -292,6 +292,11 @@
 
   /* ---------- cards ---------- */
 
+  function chainCountLabel() {
+    var active = E.activeChains(S, liveOrder());
+    var pos = E.indexOf(active, S.c);
+    return "Chain " + (pos < 0 ? 1 : pos + 1) + " of " + active.length;
+  }
   function whoTag(pid, cls) {
     return '<span class="dr-who ' + (cls || "") + '"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</span>";
   }
@@ -316,7 +321,7 @@
 
   function chainHtml(c, upto, votesOn) {
     var steps = E.visibleSteps(S, book(), liveOrder(), c);
-    var html = '<div class="dr-chain-head">' + whoTag(S.o[c], "dr-owner") + '<span class="dr-chain-n">' + (c + 1) + " / " + S.n + "</span></div>";
+    var html = '<div class="dr-chain-head">' + whoTag(S.o[c], "dr-owner") + '<span class="dr-chain-n">' + chainCountLabel() + "</span></div>";
     var n = Math.max(1, steps.length);
     var rows = n > 6 ? 2 : 1, per = Math.ceil(n / rows), size = rows === 2 ? "dr-w" + per : "dr-n" + n;
     html += '<div class="dr-strip' + (rows === 2 ? " dr-rows" : "") + '" id="dr-strip">';
@@ -360,7 +365,7 @@
       setText(els["dr-round"], "Step " + (S.r + 1) + " of " + S.n);
       setHtml(els["dr-kind"], (kind === "word" ? wordIcon() : pencilIcon()) );
     } else {
-      setText(els["dr-round"], "Chain " + (S.c + 1) + " of " + S.n);
+      setText(els["dr-round"], chainCountLabel());
       setHtml(els["dr-kind"], S.ph === "vote" || S.ph === "finale" ? starIcon() : "");
     }
     var key = S.ph + "|" + S.r + "|" + S.c + "|" + S.k + "|" + S.gid;

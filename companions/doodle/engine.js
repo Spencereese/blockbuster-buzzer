@@ -50,6 +50,35 @@
   function leftSlot(S, order, pid) {
     return !!(S && order && indexOf(S.o, pid) !== -1 && indexOf(order, pid) === -1);
   }
+  /* A chain is active while the player who started it is still in the room.
+     An empty order (older callers) keeps every chain. */
+  function ownerHere(S, order, c) {
+    if (!S || c < 0 || c >= S.n) return false;
+    if (!order || !order.length) return true;
+    return indexOf(order, S.o[c]) !== -1;
+  }
+  function activeChains(S, order) {
+    var out = [], c;
+    if (!S || !S.n) return out;
+    for (c = 0; c < S.n; c++) if (ownerHere(S, order, c)) out.push(c);
+    if (!out.length) for (c = 0; c < S.n; c++) out.push(c);
+    return out;
+  }
+  /* write on step 0. Later steps follow the previous real card.
+     A leaver's blank is not a fresh phrase. */
+  function taskFor(S, book, order, pid) {
+    var i, c, prior;
+    if (!S || S.ph !== "play") return "";
+    i = indexOf(S.o, pid);
+    if (i < 0) return "";
+    if (order && order.length && indexOf(order, pid) === -1) return "wait";
+    if (S.r <= 0) return "write";
+    c = chainFor(i, S.r, S.n);
+    prior = priorEntry(S, book, order, c, S.r);
+    if (!prior || !prior.e || (!prior.e.w && !prior.e.d)) return "wait";
+    if (prior.e.d) return "caption";
+    return "draw";
+  }
   function filled(e) { return !!(e && (e.w || e.d)); }
   /* The card to work from: walk back over empty slots whose author left.
      A seated player's blank stops the walk (they timed out). */
@@ -76,9 +105,13 @@
     return out;
   }
   function allDone(S, book, order) {
-    var here = present(S, order), done = doneList(S, book), i;
+    var here = present(S, order), done = doneList(S, book), i, task;
     if (!here.length) return false;
-    for (i = 0; i < here.length; i++) if (indexOf(done, here[i]) === -1) return false;
+    for (i = 0; i < here.length; i++) {
+      task = taskFor(S, book, order, here[i]);
+      if (task === "wait") continue;
+      if (indexOf(done, here[i]) === -1) return false;
+    }
     return true;
   }
   function allVoted(S, votes, order) {
@@ -283,10 +316,20 @@
   /* Land on the next card that should be shown. Empty leaver slots are skipped
      so a chain never pauses on a blank. Returns true when the game is over. */
   function settleReveal(S, book, order, now, fromK) {
-    var guard = 0, steps, i, at;
+    var guard = 0, steps, i, at, nxt;
     S.ph = "reveal";
     while (guard < 40) {
       guard += 1;
+      if (!ownerHere(S, order, S.c)) {
+        nxt = -1;
+        for (i = S.c + 1; i < S.n; i++) if (ownerHere(S, order, i)) { nxt = i; break; }
+        if (nxt === -1) {
+          S.ph = "over"; S.at = now; S.id += 1; ev(S, "over");
+          return true;
+        }
+        S.c = nxt; fromK = 0; S.id += 1; ev(S, "chain");
+        continue;
+      }
       steps = visibleSteps(S, book, order, S.c);
       at = -1;
       for (i = 0; i < steps.length; i++) if (steps[i] >= fromK) { at = steps[i]; break; }
@@ -405,6 +448,7 @@
     cleanWord: cleanWord, entryAt: entryAt, newGame: newGame, tick: tick,
     doneList: doneList, votedList: votedList, tally: tally, favorites: favorites,
     present: present, leftSlot: leftSlot, priorEntry: priorEntry, showStep: showStep,
-    visibleSteps: visibleSteps, allDone: allDone, allVoted: allVoted, entryKind: entryKind
+    visibleSteps: visibleSteps, allDone: allDone, allVoted: allVoted, entryKind: entryKind,
+    ownerHere: ownerHere, activeChains: activeChains, taskFor: taskFor
   };
 })(typeof window !== "undefined" ? window : this);

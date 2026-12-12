@@ -2974,7 +2974,7 @@ async function sendReaction(id) {
 }
 
 function reactionsHtml() {
-  return REACTIONS.map((r) => '<button type="button" class="t-react" data-react="' + esc(r.id) + '" aria-label="' + esc(r.label) + '">' + r.emoji + "</button>").join("");
+  return REACTIONS.map((r) => '<button type="button" class="t-react" data-react="' + esc(r.id) + '" aria-label="' + esc(r.label) + '">' + (window.TRIVIA_REACTION_SVG ? window.TRIVIA_REACTION_SVG(r.id) : "") + "</button>").join("");
 }
 
 function avatarPickerHtml() {
@@ -3277,7 +3277,7 @@ function paintScrew(prefix, t, show) {
   if (!on) return;
   const html = screwOpen
     ? '<p class="t-screw-q">Who do you screw?</p><div class="t-screw-list">' + targets.map((row) => '<button type="button" class="btn btn-danger" data-screw="' + esc(row.pid) + '">' + esc(row.name) + "</button>").join("") + "</div>"
-    : '<button type="button" class="btn t-screw-btn" data-screw-open="1">💥 Screw someone</button><p class="t-screw-hint">You\'re last, so you get the Screw. Pick a player: they get ' + Math.round(SCREW_MS / 1000) + " seconds to answer.</p>";
+    : '<button type="button" class="btn t-screw-btn" data-screw-open="1">Screw someone</button><p class="t-screw-hint">You\'re last, so you get the Screw. Pick a player: they get ' + Math.round(SCREW_MS / 1000) + " seconds to answer.</p>";
   if (box.__html !== html) {
     box.innerHTML = html;
     box.__html = html;
@@ -3405,8 +3405,8 @@ function paintPad(prefix, t, stage) {
   const typeGo = els[prefix + "-type"].querySelector("button");
   if (typeGo) typeGo.disabled = false;
   const by = screwedBy(t);
-  const ghostNote = !t.gf ? "" : (t.ghost || {})[uid] ? "👻 You're a ghost: half points." : "Ghost final: double points. Miss and you're a ghost.";
-  setText(note, by ? "💥 " + by + " screwed you! Answer fast." : t.final ? "Final question" : t.x2 ? "Double points!" : ghostNote);
+  const ghostNote = !t.gf ? "" : (t.ghost || {})[uid] ? "You're a ghost: half points." : "Ghost final: double points. Miss and you're a ghost.";
+  setText(note, by ? by + " screwed you. Answer fast." : t.final ? "Final question" : t.x2 ? "Double points!" : ghostNote);
   if (t.choices) {
     const list = els[prefix + "-choices"];
     const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
@@ -3793,7 +3793,7 @@ function scoresHtml(rows, withControls) {
         '<span class="pts">' + row.score + "</span>" +
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="' + fixStep + '" aria-label="Give ' + fixStep + ' to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
-    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + row.ico + esc(row.name) + ((trivia().ghost || {})[row.pid] ? " 👻" : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
+    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + row.ico + esc(row.name) + ((trivia().ghost || {})[row.pid] ? ' <svg class="t-ghost" viewBox="0 0 24 24" aria-label="ghost"><path d="M6 11c0-4 2.8-7 6-7s6 3 6 7v8l-2-1.5L14 19l-2-1.5L10 19l-2-1.5L6 19z" fill="currentColor"/></svg>' : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
   }).join("");
 }
 
@@ -4111,7 +4111,7 @@ function renderHost() {
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "round") {
-    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : roundName);
+    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "Ghost final" : roundName);
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "intro") {
@@ -4274,9 +4274,9 @@ function paintHostResults(t, stage) {
 /* Streak, Screw, ghost and survivor notes under a result. */
 function extrasLine(r) {
   let out = "";
-  if (r.s >= 2) out += " · 🔥 " + r.s + " in a row";
-  if (typeof r.k === "number" && r.k) out += " · 💥 " + (r.k > 0 ? "+" + r.k : "−" + Math.abs(r.k));
-  if (r.g) out += " · 👻";
+  if (r.s >= 2) out += " · " + r.s + " in a row";
+  if (typeof r.k === "number" && r.k) out += " · Screw " + (r.k > 0 ? "+" + r.k : "−" + Math.abs(r.k));
+  if (r.g) out += " · Ghost";
   if (r.b) out += " · survived +" + r.b;
   return esc(out);
 }
@@ -4436,8 +4436,8 @@ async function pickCategory(cat) {
 
 function extrasText(r) {
   let out = "";
-  if (r.s >= 2) out += " · 🔥 " + r.s + " in a row";
-  if (typeof r.k === "number" && r.k) out += r.k > 0 ? " · 💥 +" + r.k + " from your Screw" : " · 💥 −" + Math.abs(r.k) + ": your Screw backfired";
+  if (r.s >= 2) out += " · " + r.s + " in a row";
+  if (typeof r.k === "number" && r.k) out += r.k > 0 ? " · +" + r.k + " from your Screw" : " · −" + Math.abs(r.k) + ": your Screw backfired";
   if (r.b) out += " · Survived! +" + r.b;
   return out;
 }
@@ -4466,10 +4466,10 @@ function renderPlayerPhone(t, stage) {
       place = "You got it!";
       gap = (r.pts >= 0 ? "+" : "") + r.pts + (t.final ? " from your bet" : " points") + extra;
     } else if (r && typeof r.p !== "undefined") {
-      place = r.g ? "👻 You're a ghost" : "Not this time";
+      place = r.g ? "You're a ghost" : "Not this time";
       gap = (t.final && r.w ? "−" + r.w + " from your bet" : r.g ? "Half points from here on." : "") + extra;
     } else {
-      place = r && r.g ? "👻 You're a ghost" : "No answer";
+      place = r && r.g ? "You're a ghost" : "No answer";
       gap = (r && r.g ? "Half points from here on." : "") + extra;
     }
   } else if (t.paused) {
@@ -4555,7 +4555,7 @@ function renderPlayer() {
     place = "Get ready";
     gap = "";
   } else if (stage === "round") {
-    place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : "Round " + (t.rnd || 1);
+    place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "Ghost final" : "Round " + (t.rnd || 1);
     gap = t.rkind === "bluff" ? "Write a fake answer, then spot the truth." : t.rkind === "ghost" ? "Double points. Miss once and you're a ghost (half points). Survive for +" + SURVIVE_PTS + "." : (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
   } else if (stage === "over") {
     place = "Game over";

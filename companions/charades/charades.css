@@ -2,6 +2,19 @@
    and Skip; everyone else sees the clock and who's acting. State is shown
    with color and shapes, not status sentences. */
 .ch { padding-bottom: 24px; }
+body[data-companion="charades"] { min-height: 100dvh; display: flex; flex-direction: column; }
+body[data-companion="charades"] main.ch { flex: 1 1 auto; display: flex; flex-direction: column; }
+body[data-companion="charades"] #play,
+body[data-companion="charades"] #view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ch-screen { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - 150px); }
+.ch-screen.ch-watch, .ch-screen.ch-ready, .ch-screen.ch-count { align-items: center; text-align: center; justify-content: flex-start; gap: 12px; }
+.ch-face { display: inline-flex; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16); }
+.ch-face .gn-face { display: block; width: 100%; height: 100%; }
+.ch-face.ch-actor-av { width: 112px; height: 112px; margin: 8px 0; }
+.ch-stage { margin-top: auto; padding: 18px 16px 8px; text-align: center; color: #fff6ea; }
+.ch-stage svg { width: min(100%, 280px); height: 64px; display: block; margin: 0 auto 8px; }
+.ch-stage p { margin: 0; font-size: 18px; font-weight: 800; }
+.ch-watch .ch-hint { margin-top: auto; width: 100%; padding: 28px 16px; border-radius: 22px; background: #4a1640; box-sizing: border-box; }
 .ch-avs { display: flex; flex-wrap: wrap; gap: 10px; }
 .ch-avs button { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; }
 .ch-avs button.is-on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent, #ff5fa2); }
@@ -18,7 +31,8 @@
 .ch-big { margin: 10px 0 4px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim, #d8b8cc); }
 .ch-room { margin: 0 0 12px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 64px; letter-spacing: 0.12em; line-height: 1; color: var(--title, #ffd6ea); }
 .ch-people { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ch-people li { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; border-radius: 14px; background: var(--surface, #4a1640); font-weight: 700; }
+.ch-people li { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 10px 12px; border-radius: 16px; background: var(--surface, #4a1640); font-weight: 800; font-size: 18px; }
+.ch-screen .ch-people { flex: 1; }
 .ch-people li > i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .ch-pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-host { width: 16px; height: 12px; flex: none; background: #ffd54a; clip-path: polygon(0 100%, 0 30%, 25% 60%, 50% 0, 75% 60%, 100% 30%, 100% 100%); }
@@ -51,7 +65,8 @@
 /* Acting */
 .ch-act { display: flex; flex-direction: column; gap: 12px; }
 .ch-clock { position: relative; width: 92px; height: 92px; margin: 0 auto; }
-.ch-clock-lg { width: 200px; height: 200px; }
+.ch-clock-lg { width: min(260px, 68vw); height: min(260px, 68vw); }
+.ch-watch .ch-hint { min-height: 22vh; display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .ch-ring { display: block; width: 100%; height: 100%; }
 .ch-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 9; }
 .ch-ring-fg { fill: none; stroke: #4ad6a0; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
