@@ -390,6 +390,33 @@ var D = {
       '<g filter="url(#sh)">' + rfScout(700, 690, 2.0, "#ff6a3d", "#b83a18") + rfScout(560, 700, 1.9, "#36c5f0", "#1678a0") + '</g>' +
       rfMuzzle(830, 556, 1.6, 0) + rfBullets(860, 556, 60, 0, 4, "#fff3b0"),
       '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="100" y="560" font-size="150" fill="#fff">RIDGE</text><text x="100" y="730" font-size="170" fill="#ff9f43">FIRE</text></g>');
+  },
+  dialin: function () {
+    function polar(x, y, r, deg) {
+      var a = deg * Math.PI / 180;
+      return [(x + Math.cos(a) * r).toFixed(1), (y - Math.sin(a) * r).toFixed(1)];
+    }
+    function arc(x, y, r, d0, d1) {
+      var a = polar(x, y, r, d0), b = polar(x, y, r, d1);
+      return "M" + a[0] + " " + a[1] + "A" + r + " " + r + " 0 0 1 " + b[0] + " " + b[1];
+    }
+    function wedge(x, y, d0, d1, ro, ri, fill) {
+      var a = polar(x, y, ro, d0), b = polar(x, y, ro, d1), c = polar(x, y, ri, d1), d = polar(x, y, ri, d0);
+      return '<path d="M' + a[0] + " " + a[1] + "A" + ro + " " + ro + " 0 0 1 " + b[0] + " " + b[1] + "L" + c[0] + " " + c[1] + "A" + ri + " " + ri + " 0 0 0 " + d[0] + " " + d[1] + 'Z" fill="' + fill + '"/>';
+    }
+    var cx = 1180, cy = 860, tip = polar(cx, cy, 280, 122);
+    return finish('<radialGradient id="bg" cx="74%" cy="40%" r="80%"><stop offset="0" stop-color="#5b4bdb"/><stop offset="0.5" stop-color="#2a2148"/><stop offset="1" stop-color="#12161f"/></radialGradient>' +
+      '<linearGradient id="track" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3ecfb8"/><stop offset="0.55" stop-color="#f0b429"/><stop offset="1" stop-color="#ff7a59"/></linearGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 480, 24, "rgba(255,255,255,0.05)") +
+      '<circle cx="1180" cy="520" r="380" fill="#f0b429" opacity="0.22" filter="url(#glow)"/>' +
+      '<path d="' + arc(cx, cy, 430, 180, 0) + '" fill="none" stroke="#243044" stroke-width="170"/>' +
+      '<path d="' + arc(cx, cy, 430, 180, 0) + '" fill="none" stroke="url(#track)" stroke-width="132"/>' +
+      wedge(cx, cy, 158, 64, 500, 360, "#7aa2ff") + wedge(cx, cy, 142, 90, 500, 360, "#3ecfb8") + wedge(cx, cy, 128, 106, 500, 360, "#ffe08a") +
+      '<path d="M' + cx + " " + cy + "L" + tip[0] + " " + tip[1] + '" stroke="#1a1408" stroke-width="30" stroke-linecap="round"/>' +
+      '<path d="M' + cx + " " + cy + "L" + tip[0] + " " + tip[1] + '" stroke="#f6f1e6" stroke-width="16" stroke-linecap="round"/>' +
+      '<circle cx="' + tip[0] + '" cy="' + tip[1] + '" r="26" fill="#f6f1e6" stroke="#1a1408" stroke-width="6"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="32" fill="#f0b429" stroke="#1a1408" stroke-width="6"/>',
+      '<g filter="url(#sh)" font-family="Impact, Arial Black, sans-serif"><text x="90" y="640" font-size="150" fill="#fff">DIAL</text><text x="90" y="800" font-size="170" fill="#f0b429">IN</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";

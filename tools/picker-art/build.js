@@ -5,7 +5,7 @@ const fs = require("fs");
 const pw = require(process.env.PW || "playwright");
 const ROOT = path.resolve(__dirname, "../..");
 const OUT = path.join(ROOT, "picker-art");
-const IDS = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire"];
+const IDS = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "dialin"];
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await pw.chromium.launch();

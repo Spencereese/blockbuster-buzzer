@@ -51,6 +51,24 @@
     return out + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.2).toFixed(2) + '" fill="#1a1030" stroke="#f5c518" stroke-width="1.5"/>';
   }
 
+  /* Semicircular spectrum: cool to hot, with a gold needle and a bullseye wedge. */
+  function dialArt(cx, cy, r) {
+    var sw = (r * 0.34).toFixed(1);
+    var mid = (r * 0.78).toFixed(1);
+    function pt(deg, rad) {
+      var a = deg * Math.PI / 180;
+      return [(cx + rad * Math.cos(a)).toFixed(1), (cy - rad * Math.sin(a)).toFixed(1)];
+    }
+    var L = pt(180, mid), R = pt(0, mid), tip = pt(118, r * 0.62);
+    var w0 = pt(128, r * 0.96), w1 = pt(100, r * 0.96), w2 = pt(100, r * 0.6), w3 = pt(128, r * 0.6);
+    return '<path d="M' + L[0] + " " + L[1] + "A" + mid + " " + mid + " 0 0 1 " + R[0] + " " + R[1] + '" fill="none" stroke="#3ecfb8" stroke-width="' + sw + '"/>' +
+      '<path d="M' + pt(90, mid)[0] + " " + pt(90, mid)[1] + "A" + mid + " " + mid + " 0 0 1 " + R[0] + " " + R[1] + '" fill="none" stroke="#ff7a59" stroke-width="' + sw + '"/>' +
+      '<path d="M' + w0[0] + " " + w0[1] + "A" + (r * 0.96).toFixed(1) + " " + (r * 0.96).toFixed(1) + " 0 0 1 " + w1[0] + " " + w1[1] + "L" + w2[0] + " " + w2[1] + "A" + (r * 0.6).toFixed(1) + " " + (r * 0.6).toFixed(1) + " 0 0 0 " + w3[0] + " " + w3[1] + 'Z" fill="#ffe08a"/>' +
+      '<path d="M' + cx + " " + cy + "L" + tip[0] + " " + tip[1] + '" stroke="#1a1408" stroke-width="' + (r * 0.12).toFixed(1) + '" stroke-linecap="round"/>' +
+      '<path d="M' + cx + " " + cy + "L" + tip[0] + " " + tip[1] + '" stroke="#f0b429" stroke-width="' + (r * 0.07).toFixed(1) + '" stroke-linecap="round"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.12).toFixed(1) + '" fill="#f0b429" stroke="#1a1408" stroke-width="1.4"/>';
+  }
+
   /* A game-show price dial: number line arc with a needle. */
   function dial(cx, cy, r) {
     var out = '<path d="M' + (cx - r) + " " + cy + "A" + r + " " + r + " 0 0 1 " + (cx + r) + " " + cy + '" fill="none" stroke="#2ec4b6" stroke-width="' + (r * 0.28).toFixed(1) + '"/>';
@@ -90,6 +108,10 @@
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#1a1030"/>' + wheel(24, 25, 17) +
         '<path d="M20 4h8l-4 7z" fill="#fff" stroke="#1a1030" stroke-width="1"/>'),
       motif: svg("0 0 100 100", wheel(50, 50, 46))
+    },
+    dialin: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#12161f"/>' + dialArt(24, 34, 18)),
+      motif: svg("0 0 100 100", dialArt(50, 78, 46))
     }
   };
 })();

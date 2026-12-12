@@ -1,0 +1,81 @@
+/* Dial In, TV. Old Chromium: no grid, gap, clamp, min, or aspect-ratio.
+   Root font is 20px at 1920 wide so couch distance stays readable. */
+html { font-size: 1.0417vw; background: #12161f; color-scheme: dark; }
+@media (min-aspect-ratio: 16/9) { html { font-size: 1.8519vh; } }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body.tv {
+  margin: 0; min-height: 100vh; overflow: hidden;
+  background: #12161f;
+  background-image: radial-gradient(ellipse at 70% 0%, #3a2a68 0%, #12161f 55%, #0b0e14 100%);
+  color: #f6f1e6;
+  font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", "SamsungOne", Roboto, Arial, sans-serif;
+}
+.tv-safe { position: absolute; top: 4vh; left: 4vw; right: 4vw; bottom: 3vh; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.tv-head { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; min-height: 3rem; padding-bottom: 0.6rem; border-bottom: 2px solid rgba(240, 180, 41, 0.5); }
+.tv-brand, .tv-kicker, .tv-room, .di-round, .di-who { margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.tv-brand { color: #ffe08a; font-size: 1.3rem; -webkit-flex: 1; flex: 1; }
+.tv-brand span { color: #f0b429; margin-left: 0.6rem; }
+.tv-room { color: #f0b429; font-size: 1.3rem; margin: 0 1rem; }
+.tv-tools { display: -webkit-flex; display: flex; }
+.tv-tools .tv-btn { margin-left: 0.7rem; }
+.is-noinput .tv-tools, .is-noinput #tv-start, .is-noinput #tv-again, .is-noinput #tv-gear, .is-noinput #tv-next { display: none !important; }
+.via-firetv #tv-full { display: none !important; }
+.tv-btn { min-height: 3.2rem; padding: 0 1.5rem; border-radius: 999px; border: 2px solid rgba(240, 180, 41, 0.7); background: #1c2230; color: #ffe08a; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.25rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.tv-btn:disabled { opacity: 0.45; }
+.tv-small { min-height: 2.4rem; font-size: 0.95rem; padding: 0 1rem; }
+.tv-gold { background: #f0b429; color: #1a1408; border-color: #f0b429; }
+.tv-focus:focus { outline: 0.25rem solid #ffe08a; outline-offset: 0.25rem; }
+.tv-panel { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; padding-top: 1rem; position: relative; }
+#tv-msg, .tv-over:not([hidden]) { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; }
+.tv-lede { margin: 0; font-size: 2.2rem; max-width: 60rem; line-height: 1.3; color: #f6f1e6; }
+
+.tv-lobby:not([hidden]) { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.tv-lobby-copy { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 2rem; }
+.di-logo { margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 5.4rem; line-height: 0.95; text-transform: uppercase; color: #ffe08a; }
+.di-logo em { font-style: normal; color: #3ecfb8; }
+.di-sub { margin: 0.4rem 0 1rem; font-size: 1.6rem; color: #f6f1e6; }
+.tv-kicker { color: #f0b429; font-size: 1.15rem; }
+.tv-code { margin: 0 0 0.4rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 7rem; letter-spacing: 0.12em; line-height: 0.95; color: #ffe08a; }
+.tv-chips { list-style: none; margin: 0.4rem 0 0; padding: 0; max-height: 7rem; overflow: hidden; }
+.tv-chip { display: inline-block; margin: 0 0.6rem 0.6rem 0; padding: 0.35rem 1rem; border-radius: 999px; border: 2px solid rgba(62, 207, 184, 0.7); background: #1c2230; font-size: 1.45rem; font-weight: 700; color: #f6f1e6; }
+.tv-chip i { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.45rem; border-radius: 50%; }
+.di-cfg { margin: 0.4rem 0 0; font-size: 1.35rem; color: #f6f1e6; }
+.di-gear { margin-top: 0.7rem; }
+.di-opt { margin: 0 0.6rem 0.5rem 0; }
+.tv-start-row { margin-top: 1rem; }
+.tv-start { min-width: 14rem; min-height: 4.2rem; font-size: 1.8rem; }
+.di-gear-btn { margin-left: 0.8rem; }
+.tv-qr-box { -webkit-flex: 0 0 auto; flex: 0 0 auto; text-align: center; }
+.tv-qr { width: 22rem; height: 22rem; border-radius: 1rem; border: 0.45rem solid #fff; background: #fff; overflow: hidden; }
+.tv-qr svg { display: block; width: 100%; height: 100%; }
+.tv-qr-cap { margin: 0.6rem 0 0; font-size: 1.25rem; color: #f6f1e6; }
+
+.di-game:not([hidden]) { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.di-top { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center; }
+.di-round { font-size: 1.35rem; color: #3ecfb8; }
+.di-who { font-size: 1.35rem; color: #ffe08a; }
+.di-clue { margin: 0.2rem 0 0.2rem; min-height: 3.2rem; text-align: center; font-size: 2.8rem; font-weight: 800; color: #ffe08a; line-height: 1.1; }
+.di-poles { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
+.di-poles p { margin: 0; max-width: 34%; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2.4rem; line-height: 1; text-transform: uppercase; color: #f6f1e6; }
+.di-poles p:last-child { text-align: right; }
+.di-stage { position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+#di-slot { height: 100%; }
+#di-slot svg { display: block; width: 100%; height: 100%; }
+.di-shade { position: absolute; top: 0; bottom: 0; width: 51%; background: #0b0e14; -webkit-transition: -webkit-transform 0.95s cubic-bezier(0.2, 0.8, 0.2, 1); transition: transform 0.95s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.di-shade-l { left: 0; }
+.di-shade-r { right: 0; }
+.di-stage.is-open .di-shade-l { -webkit-transform: translateX(-105%); transform: translateX(-105%); }
+.di-stage.is-open .di-shade-r { -webkit-transform: translateX(105%); transform: translateX(105%); }
+.di-stage.is-shut .di-shade { display: none; }
+.di-scores { list-style: none; margin: 0.2rem 0 0; padding: 0; text-align: center; }
+.di-scores li { display: inline-block; margin: 0 0.45rem; padding: 0.25rem 0.9rem; border-radius: 999px; font-weight: 800; font-size: 1.35rem; color: #1a1408; }
+.di-scores .is-bull { background: #ffe08a; }
+.di-scores .is-inner { background: #3ecfb8; }
+.di-scores .is-outer { background: #7aa2ff; }
+.di-scores .is-miss { background: #ffb4a8; color: #2a100c; }
+.di-next { position: absolute; right: 0; bottom: 0; }
+.di-winner { margin: 0 0 1rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 5rem; text-transform: uppercase; color: #ffe08a; }
+.di-final { list-style: none; margin: 0 0 1.4rem; padding: 0; min-width: 28rem; }
+.di-final li { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 2rem; font-weight: 800; padding: 0.35rem 0; border-bottom: 2px solid rgba(246, 241, 230, 0.2); }
+.di-final .is-win { color: #ffe08a; }

@@ -11,7 +11,7 @@ require(path.join(root, "gn-glyphs.js"));
 require(path.join(root, "gn-teaser.js"));
 var T = window.GnTeaser;
 var hub = fs.readFileSync(path.join(root, "hub.js"), "utf8");
-var START = ["trivia", "wheel", "close", "charades", "doodle", "wtj", "blockbuster", "take5tv", "words", "halls", "dungeons"];
+var START = ["trivia", "wheel", "close", "charades", "dialin", "doodle", "wtj", "blockbuster", "take5tv", "words", "halls", "dungeons"];
 START.forEach(function (id) {
   var g = window.HUB.companions.filter(function (c) { return c.id === id; })[0];
   ok(g && g.menu !== false, id + " is a menu game");

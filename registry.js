@@ -10,7 +10,7 @@
    5. Give it a theme object (CSS colors, no semicolons). The menu
       card and the game page both read it. Optional motif is
       "film", "stage", or "bull". Optional icon is "clapper",
-      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", "wheel", or "gauge" (otherwise the card shows mark text).
+      "note", "bull", "buzz", "die", "pick", "grid", "pyramid", "bird", "tv", "hall", "wheel", "gauge", or "dial" (otherwise the card shows mark text).
       To add an icon, draw it in hub.js.
       Optional players: [min, max] and mins (typical minutes) feed the
       TV picker preview (tv-picker.html).
@@ -472,6 +472,59 @@ window.HUB = {
           "Fake-tip card: once per game, send another player a bad hint. It looks just like the real insider tips the game hands out.",
           "The Showcase: the top two guess three numbers. Closest total without going over wins 1,500 (plus 1,000 if within 10%). Everyone else backs a finalist for 300.",
           "Your Family pack: one player answers a question about themselves, everyone else guesses, and they score 100 for each guess that goes over."
+        ]
+      }
+    },
+    {
+      id: "dialin",
+      title: "Dial In",
+      blurb: "Spectrum clues. Slide the dial.",
+      players: [2, 10],
+      mins: 15,
+      href: "companions/dialin/index.html",
+      mark: "Dial",
+      icon: "dial",
+      ready: true,
+      category: "game",
+      theme: {
+        bg: "#12161f",
+        bgGlow: "#3a2a68",
+        bgDeep: "#0b0e14",
+        surface: "#1c2230",
+        surface2: "#161b27",
+        ink: "#f6f1e6",
+        inkDim: "#c8c2b4",
+        accent: "#f0b429",
+        accentHi: "#ffe08a",
+        accentInk: "#1a1408",
+        line: "rgba(240, 180, 41, 0.6)",
+        danger: "#e85d4c",
+        dangerHi: "#ffb4a8",
+        bar: "rgba(11, 14, 20, 0.94)",
+        barInk: "#f0b429",
+        glow: "rgba(240, 180, 41, 0.35)",
+        markFrom: "#5b4bdb",
+        markTo: "#1a1440",
+        markInk: "#ffe08a",
+        title: "#ffe08a",
+        focus: "#ffe08a",
+        hot: "#ff7a59",
+        overBg: "#4a2030",
+        overInk: "#f6f1e6",
+        bannerBg: "rgba(18, 22, 31, 0.92)",
+        themeColor: "#12161f",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #5b4bdb 0%, #2a2148 52%, #12161f 100%)"
+      },
+      rules: {
+        summary: [
+          "Two opposite poles show on the dial, like Cold and Hot.",
+          "One player is the Clue Giver. Only their phone shows the hidden target wedge: bullseye 4, inner ring 3, outer ring 2.",
+          "They say a short clue, or type it and tap Clue Ready.",
+          "Everyone else slides the needle to where they think the target sits, then locks it in.",
+          "The TV opens the curtain: the zones, every marker, and who hit the bullseye.",
+          "On one phone, pass it around: peek, hide the screen, hand it over, slide, then reveal.",
+          "The Clue Giver rotates. Most points after the rounds wins."
         ]
       }
     },
@@ -1056,7 +1109,7 @@ window.HUB = {
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
    and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "buzzer", "spontuneous", "lobby", "dungeons"];
+window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "dialin", "doodle", "wtj", "ridgefire", "buzzer", "spontuneous", "lobby", "dungeons"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";
