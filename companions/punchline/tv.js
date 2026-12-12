@@ -16,7 +16,7 @@
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var GAME = "punchline";
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, close: 1, lobby: 1, doodle: 1, wtj: 1, charades: 1, punchline: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, close: 1, lobby: 1, doodle: 1, wtj: 1, charades: 1, punchline: 1, dialin: 1 };
   var E = window.PunchlineEngine;
 
   function $(id) { return document.getElementById(id); }
