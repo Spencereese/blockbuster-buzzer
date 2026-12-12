@@ -1642,3 +1642,107 @@ body.tv {
   #tv-modes-panel { top: 8%; max-height: 84%; width: 60%; }
   #tv-modes-panel .tv-mode-list { max-height: 62vh; }
 }
+
+/* ---------- v8 Co-op Combat & Boss Showdown ---------- */
+.tv-head { position: relative; z-index: 70; }
+.tv-guard { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; margin: 0 0.8rem 0 0; padding: 0.15rem 0.6rem; border-radius: 999px; background: rgba(10, 8, 4, 0.7); border: 2px solid rgba(191, 230, 255, 0.55); }
+.tv-guard .ic { width: 1.3rem; height: 1.3rem; color: #bfe6ff; margin-right: 0.3rem; }
+.tv-gp { display: inline-block; width: 0.9rem; height: 1.1rem; margin: 0 0.12rem; border-radius: 0.25rem; background: rgba(191, 230, 255, 0.18); -webkit-transform: skewX(-12deg); transform: skewX(-12deg); }
+.tv-gp.on { background: #bfe6ff; box-shadow: 0 0 0.4rem rgba(191, 230, 255, 0.8); }
+.tv-guard.is-broken { border-color: #ff8a7a; background: rgba(90, 24, 32, 0.9); }
+.tv-guard.is-broken b { margin-left: 0.4rem; font-size: 1rem; font-weight: 900; letter-spacing: 0.06em; color: #ffb0a4; }
+.ar-hud .tv-burst { padding: 0 1rem; border: 2px solid rgba(122, 224, 255, 0.5); }
+.tv-burst-k { margin-right: 0.6rem; font-size: 1.05rem; font-weight: 900; letter-spacing: 0.08em; color: #7ae0ff; }
+.tv-burst-bar { position: relative; display: inline-block; width: 9rem; height: 0.9rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.tv-burst-bar > span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #7ae0ff; -webkit-transition: width 0.5s; transition: width 0.5s; }
+.tv-burst b { margin-left: 0.6rem; font-size: 1.25rem; font-weight: 900; color: #dff7ff; min-width: 3.4rem; }
+.tv-burst.is-ready { border-color: #7ae0ff; background: rgba(12, 52, 70, 0.92); -webkit-animation: tvBurstGlow 0.9s ease-in-out infinite; animation: tvBurstGlow 0.9s ease-in-out infinite; }
+.tv-burst.is-ready .tv-burst-bar > span { background: #ffffff; }
+@-webkit-keyframes tvBurstGlow { 50% { box-shadow: 0 0 1.4rem 0.3rem rgba(122, 224, 255, 0.8); } }
+@keyframes tvBurstGlow { 50% { box-shadow: 0 0 1.4rem 0.3rem rgba(122, 224, 255, 0.8); } }
+.tv-arena .tv-tb-ready { position: absolute; left: 2rem; top: 5.6rem; margin: 0; padding: 0.3rem 1rem; border-radius: 999px; background: rgba(12, 52, 70, 0.92); border: 2px solid #7ae0ff; color: #dff7ff; font-size: 1.4rem; font-weight: 900; letter-spacing: 0.04em; }
+.tv-intent-name { color: #ffe18a; margin-right: 0.3rem; }
+.tv-arena .tv-intent .tv-intent-k { margin-right: 0.8rem; font-size: 1.3rem; color: #ffd166; }
+.tv-arena .tv-intent-t { font-size: 1.7rem; }
+.ar-p2, .ar-tag.is-p2 { color: #ffb0a4; }
+.tv-phint { display: inline-block; margin-top: 0.5rem; padding: 0.25rem 0.9rem; border-radius: 999px; background: rgba(90, 24, 32, 0.85); border: 2px solid #ff8a7a; font-size: 1.25rem; font-weight: 800; color: #ffd8d0; }
+.tv-phint .ic { width: 1.2rem; height: 1.2rem; margin-right: 0.3rem; color: #ffb0a4; }
+.ar-tag.is-combo { border-color: #ffd166; color: #fff2c4; background: rgba(90, 60, 10, 0.92); font-size: 1.9rem; }
+.ar-tag.is-stagger { border-color: #bfe6ff; color: #e6f6ff; background: rgba(20, 50, 80, 0.92); font-size: 1.9rem; }
+.ar-tag.is-p2 { border-color: #ff8a7a; background: rgba(90, 24, 32, 0.92); font-size: 1.9rem; }
+.ar-tag.is-strong, .ar-tag.is-dull { font-size: 2.6rem; padding: 0.25rem 1.3rem; border-width: 4px; }
+.ar-tag.is-strong { color: #eaffef; text-shadow: 0 0.15rem 0 #000; }
+.ar-tag .ic { width: 1.6rem; height: 1.6rem; margin-right: 0.3rem; vertical-align: -0.2rem; }
+.hj-slam.is-strong { color: #8ae0a0; font-size: 14vh; }
+.hj-slam.is-resist { color: #d8cec4; font-size: 12vh; }
+.hj-slam.is-stagger { color: #bfe6ff; }
+.hj-slam.is-burst { color: #7ae0ff; font-size: 9vh; }
+.tv-keeper.hj-p2 .tv-keeper-art { -webkit-filter: drop-shadow(0 0 1.4rem rgba(255, 110, 90, 0.95)); filter: drop-shadow(0 0 1.4rem rgba(255, 110, 90, 0.95)); }
+.tv-tbseq { position: absolute; left: 50%; top: 24%; width: 44rem; margin-left: -22rem; padding: 0.8rem 1rem 1rem; border-radius: 1.6rem; background: rgba(8, 26, 36, 0.9); border: 4px solid #7ae0ff; text-align: center; z-index: 6; -webkit-animation: tvTbIn 3.2s ease-out both; animation: tvTbIn 3.2s ease-out both; }
+.tv-tb-t { margin: 0; font-size: 3.6rem; font-weight: 900; color: #7ae0ff; letter-spacing: 0.04em; line-height: 1.05; }
+.tv-tb-mons { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin: 0.4rem 0; }
+.tv-tb-mon { display: block; width: 6rem; height: 6rem; margin: 0 0.3rem; border-radius: 50%; border: 3px solid #7ae0ff; background: radial-gradient(circle, rgba(122, 224, 255, 0.45), rgba(0, 0, 0, 0.2) 70%); -webkit-animation: arPop 0.4s ease-out both; animation: arPop 0.4s ease-out both; }
+.tv-tb-mon .tv-svg { display: block; width: 100%; height: 100%; }
+.tv-tb-d { margin: 0; font-size: 2.4rem; font-weight: 900; color: #fff; }
+@-webkit-keyframes tvTbIn { 0% { opacity: 0; -webkit-transform: scale(0.7); } 10% { opacity: 1; -webkit-transform: scale(1.05); } 16% { -webkit-transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tvTbIn { 0% { opacity: 0; transform: scale(0.7); } 10% { opacity: 1; transform: scale(1.05); } 16% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+.tv-evo { position: absolute; left: 50%; top: 18%; width: 40rem; margin-left: -20rem; padding: 0.8rem 1rem 1rem; border-radius: 1.6rem; background: rgba(40, 30, 6, 0.94); border: 4px solid #ffd166; text-align: center; z-index: 7; -webkit-animation: tvEvoIn 4.2s ease-out both; animation: tvEvoIn 4.2s ease-out both; }
+.tv-evo-k { margin: 0; font-size: 3.2rem; font-weight: 900; color: #ffd166; letter-spacing: 0.06em; line-height: 1; }
+.tv-evo-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; margin: 0.4rem 0; }
+.tv-evo-a, .tv-evo-b { display: block; width: 8rem; height: 8rem; }
+.tv-evo-a .tv-svg, .tv-evo-b .tv-svg { display: block; width: 100%; height: 100%; }
+.tv-evo-a { opacity: 0.55; -webkit-filter: brightness(2.2) saturate(0); filter: brightness(2.2) saturate(0); }
+.tv-evo-b { -webkit-animation: tvEvoReveal 1.2s 0.5s ease-out both; animation: tvEvoReveal 1.2s 0.5s ease-out both; }
+.tv-evo-arrow { margin: 0 1.2rem; font-size: 2.4rem; color: #ffd166; }
+.tv-evo-n { margin: 0; font-size: 1.8rem; font-weight: 800; color: #fff3d0; }
+.tv-evo-n b { color: #ffe18a; }
+.tv-evo-s { margin: 0.3rem 0 0; }
+.tv-evo-s span { display: inline-block; margin: 0 0.4rem; padding: 0.2rem 0.9rem; border-radius: 999px; background: rgba(10, 8, 4, 0.7); font-size: 1.6rem; font-weight: 900; color: #8ae0a0; }
+.tv-evo-s .tv-evo-who { color: #fff3d0; }
+@-webkit-keyframes tvEvoIn { 0% { opacity: 0; -webkit-transform: scale(0.6); } 8% { opacity: 1; -webkit-transform: scale(1.06); } 14% { -webkit-transform: scale(1); } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tvEvoIn { 0% { opacity: 0; transform: scale(0.6); } 8% { opacity: 1; transform: scale(1.06); } 14% { transform: scale(1); } 88% { opacity: 1; } 100% { opacity: 0; } }
+@-webkit-keyframes tvEvoReveal { 0% { -webkit-filter: brightness(4) saturate(0); -webkit-transform: scale(0.6); } 60% { -webkit-filter: brightness(2); -webkit-transform: scale(1.15); } 100% { -webkit-filter: none; -webkit-transform: scale(1); } }
+@keyframes tvEvoReveal { 0% { filter: brightness(4) saturate(0); transform: scale(0.6); } 60% { filter: brightness(2); transform: scale(1.15); } 100% { filter: none; transform: scale(1); } }
+.tv-score { margin: 0.2rem 0 0; font-size: 2rem; font-weight: 800; color: #fff3d0; }
+.tv-score b { font-size: 2.8rem; color: #ffe18a; }
+.tv-wlab { margin-left: 0.4rem; font-style: normal; font-size: 0.75em; font-weight: 700; color: #c4bba6; }
+/* Playtester: bigger couch-readable catch cards and Throw prompt (40px+ at 720p) */
+.tv-swarm-title { font-size: 3.2rem; }
+.tv-swc { width: 15.5rem; }
+.tv-swc-p { font-size: 1.8rem; }
+.tv-swc-art { width: 10rem; height: 10rem; }
+.tv-swc-n { font-size: 1.6rem; }
+.tv-swarm.is-many .tv-swc { width: 12.5rem; }
+.tv-swarm.is-many .tv-swc-p { font-size: 1.5rem; }
+.tv-swarm.is-crowd .tv-swc-art { width: 6.5rem; height: 6.5rem; }
+@media (prefers-reduced-motion: reduce) { .tv-tbseq, .tv-evo, .tv-evo-b, .tv-burst.is-ready { -webkit-animation: none !important; animation: none !important; } }
+html.is-lite .tv-burst.is-ready { -webkit-animation: none; animation: none; }
+
+.tv-arena .tv-intent .tv-next-k { width: auto; height: auto; margin-right: 0.6rem; color: #ffe18a; }
+.tv-evo { z-index: 40; background: rgb(40, 30, 6); }
+/* the evolve card waits for the CRIT / Level Up slam to clear */
+.tv-evo { -webkit-animation-delay: 1.7s; animation-delay: 1.7s; }
+.tv-evo-b { -webkit-animation-delay: 2.2s; animation-delay: 2.2s; }
+.tv-arena .ar-tags { white-space: nowrap; }
+.tv-arena .ar-tags .ar-tag { white-space: nowrap; }
+/* v8: the TEAM BURST meter shares the bottom HUD row, so the row tightens up and the type chart never runs past the safe area. */
+.ar-hud > * { margin-right: 0.6rem !important; padding-left: 0.8rem; padding-right: 0.8rem; }
+.ar-hud .tv-burst { padding-left: 0.9rem; padding-right: 0.9rem; }
+.tv-burst-bar { width: 7rem; }
+.ar-hud .tv-chart { padding: 0 0.6rem; }
+.ar-hud .tv-chart .tv-mu { margin-left: 0.25rem; padding-right: 0.35rem; }
+.ar-hud .tv-chart .tv-mu-vs { margin-right: 0.3rem; }
+.ar-hud .tv-spirit { padding-left: 0.7rem; padding-right: 0.7rem; }
+.ar-hud .tv-spirit .tv-sp { margin-right: 0.15rem; }
+.ar-hud .tv-teambox { padding-left: 0.8rem; padding-right: 0.8rem; }
+.tv-burst-bar { width: 6rem; }
+.ar-hud .tv-chart > .ic { margin-right: 0.2rem; }
+.ar-hud .tv-chart .tv-tdot.is-def { margin-right: 0.3rem; }
+.ar-hud .tv-chart .tv-mu { margin-left: 0.18rem; padding-right: 0.25rem; }
+/* Route map: the current step's pulse (scale 1.12) stays inside the 5% safe area. */
+.tv-route, .tv-map .tv-route { padding-left: 0.6rem; padding-right: 0.6rem; }
+/* Crowded bottom row (team-move box + TEAM BURST meter): the type chart drops its ▲/▼ marks and keeps the coloured type dots. */
+.ar-hud .tv-teambox ~ .tv-chart .tv-mu i { display: none; }
+.ar-hud .tv-teambox ~ .tv-chart .tv-mu { padding-right: 0.1rem; }
+.ar-hud .tv-teambox ~ .tv-chart > .ic, .ar-hud .tv-teambox ~ .tv-chart .tv-mu-vs { display: none; }
+.ar-hud .tv-teambox ~ .tv-chart .tv-tdot.is-def { width: 1.8rem; height: 1.8rem; line-height: 1.8rem; }
