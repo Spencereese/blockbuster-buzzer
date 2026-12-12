@@ -465,13 +465,11 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "The TV asks a weird number question. Everyone types a hidden guess on their phone before the timer runs out.",
-          "Closest without going over wins 500. Dead on adds a 500 bonus. With 3 or more players, the runner-up gets 200. If everyone goes over, the lowest guess gets 200.",
-          "Range Bet: set a low and a high. The tightest range that holds the answer wins 600, other ranges that hold it get 250, and a pinpoint (low = high = answer) gets 1,000.",
-          "Higher or Lower: four quick calls against the TV's number. Right picks score 100, 200, 300, 400 as your streak grows. A miss resets it.",
-          "Fake-tip card: once per game, send another player a bad hint. It looks just like the real insider tips the game hands out.",
-          "The Showcase: the top two guess three numbers. Closest total without going over wins 1,500 (plus 1,000 if within 10%). Everyone else backs a finalist for 300.",
-          "Your Family pack: one player answers a question about themselves, everyone else guesses, and they score 100 for each guess that goes over."
+          "The TV asks a number question. Lock a guess on your phone before the time runs out.",
+          "Closest without going over wins. An exact guess pays extra.",
+          "Range Bet: set a low and a high. Only a tight range that holds the answer scores.",
+          "Higher or Lower is four quick calls. A streak pays more.",
+          "One fake tip per game. The last round is a short finale for the top two."
         ]
       }
     },

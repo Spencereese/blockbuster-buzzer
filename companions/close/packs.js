@@ -241,6 +241,114 @@
     { id: "bo42", q: "About how many quarts of blood does an adult have?", a: 5, u: "quarts", n: "~5 quarts. American Red Cross / NIH." }
   ];
 
+  /* Movies & pop culture. Counts are the finished, original runs
+     (not a reboot or a spin-off unless the question says so). */
+  var movies = [
+    { id: "mv01", q: "How many dwarfs does Snow White meet?", a: 7, u: "dwarfs", n: "Disney's Snow White and the Seven Dwarfs (1937), from the Grimm tale." },
+    { id: "mv02", q: "How many houses are there at Hogwarts?", a: 4, u: "houses", n: "Gryffindor, Hufflepuff, Ravenclaw, Slytherin. J.K. Rowling." },
+    { id: "mv03", q: "How many Pokemon were in the original Red and Blue Pokedex?", a: 151, u: "Pokemon", n: "Generation I National Pokedex, 1996. The Pokemon Company." },
+    { id: "mv04", q: "How many ghosts chase Pac-Man?", a: 4, u: "ghosts", n: "Blinky, Pinky, Inky, and Clyde. Namco, 1980." },
+    { id: "mv05", q: "How many Infinity Stones are there in the Marvel movies?", a: 6, u: "stones", n: "Space, Mind, Reality, Power, Time, Soul. Marvel Studios." },
+    { id: "mv06", q: "How many films are in the Star Wars Skywalker saga?", a: 9, u: "films", n: "Episodes I through IX. Lucasfilm." },
+    { id: "mv07", q: "How many novels are in the main Harry Potter series?", a: 7, u: "books", n: "Philosopher's Stone through Deathly Hallows. Bloomsbury." },
+    { id: "mv08", q: "How many movies are in the main Harry Potter series, not counting Fantastic Beasts?", a: 8, u: "movies", n: "Warner Bros. films, 2001-2011. Deathly Hallows is two parts." },
+    { id: "mv09", q: "How many seasons did the original run of Friends have?", a: 10, u: "seasons", n: "NBC, 1994-2004." },
+    { id: "mv10", q: "How many seasons did the US version of The Office run?", a: 9, u: "seasons", n: "NBC, 2005-2013." },
+    { id: "mv11", q: "How many seasons of Game of Thrones aired?", a: 8, u: "seasons", n: "HBO, 2011-2019." },
+    { id: "mv12", q: "How many Oscars did the movie Titanic win?", a: 11, u: "Oscars", n: "70th Academy Awards, 1998. Tied for the most wins." },
+    { id: "mv13", q: "How many Oscars did The Lord of the Rings: The Return of the King win?", a: 11, u: "Oscars", n: "76th Academy Awards, 2004. 11 for 11." },
+    { id: "mv14", q: "In what year did Mickey Mouse debut in Steamboat Willie?", a: 1928, u: "", n: "November 18, 1928. Disney." },
+    { id: "mv15", q: "In what year was the film The Wizard of Oz released?", a: 1939, u: "", n: "MGM, premiered August 1939." },
+    { id: "mv16", q: "In what year did the first Star Wars film premiere?", a: 1977, u: "", n: "May 25, 1977. Lucasfilm." },
+    { id: "mv17", q: "In what year did The Simpsons premiere as a series?", a: 1989, u: "", n: "December 17, 1989. Fox. (The shorts started earlier on The Tracey Ullman Show.)" },
+    { id: "mv18", q: "How many members are in the Fellowship of the Ring?", a: 9, u: "members", n: "Gandalf, Aragorn, Boromir, Legolas, Gimli, Frodo, Sam, Merry, Pippin. Tolkien." },
+    { id: "mv19", q: "In what year was the NES game Super Mario Bros. released?", a: 1985, u: "", n: "September 13, 1985 in Japan. Nintendo." },
+    { id: "mv20", q: "How many dalmatians are in the title of the famous Disney dog movie?", a: 101, u: "dalmatians", n: "One Hundred and One Dalmatians, 1961. Disney." },
+    { id: "mv21", q: "How many films are in the Back to the Future trilogy?", a: 3, u: "films", n: "1985, 1989, 1990. Universal." },
+    { id: "mv22", q: "In the first Back to the Future, what year does Marty travel to?", a: 1955, u: "", n: "He leaves 1985 for November 5, 1955." }
+  ];
+
+  /* Sports and records. Records are tied to a named game or year so a
+     later record book doesn't change the answer. */
+  var sports = [
+    { id: "sr01", q: "How many players does one soccer team have on the field?", a: 11, u: "players", n: "IFAB Laws of the Game." },
+    { id: "sr02", q: "How many players from one basketball team are on the court at once?", a: 5, u: "players", n: "NBA / FIBA." },
+    { id: "sr03", q: "How many holes are on a standard round of golf?", a: 18, u: "holes", n: "Standard course. R&A / USGA." },
+    { id: "sr04", q: "How many pins stand at the start of a bowling frame?", a: 10, u: "pins", n: "Ten-pin bowling. USBC." },
+    { id: "sr05", q: "What is a perfect score in ten-pin bowling?", a: 300, u: "points", n: "12 strikes. USBC." },
+    { id: "sr06", q: "How many strikes does a perfect ten-pin game take?", a: 12, u: "strikes", n: "Strikes in all 10 frames, plus two fill balls. USBC." },
+    { id: "sr07", q: "How high is an NBA basketball hoop, in feet?", a: 10, u: "feet", n: "10 feet to the rim. NBA rulebook." },
+    { id: "sr08", q: "How many feet apart are the bases on a baseball diamond?", a: 90, u: "feet", n: "MLB Official Baseball Rules." },
+    { id: "sr09", q: "How many yards long is an American football field, not counting the end zones?", a: 100, u: "yards", n: "NFL rulebook. Each end zone is 10 more yards." },
+    { id: "sr10", q: "How many minutes long is one NBA quarter?", a: 12, u: "minutes", n: "NBA rulebook. FIBA quarters are 10." },
+    { id: "sr11", q: "How many minutes long is one NFL quarter?", a: 15, u: "minutes", n: "NFL rulebook." },
+    { id: "sr12", q: "How many minutes long is one half of a standard soccer match?", a: 45, u: "minutes", n: "IFAB Laws of the Game, before stoppage time." },
+    { id: "sr13", q: "How many players from one volleyball team are on the court?", a: 6, u: "players", n: "Indoor volleyball. FIVB." },
+    { id: "sr14", q: "How many players does a rugby union team have on the field?", a: 15, u: "players", n: "World Rugby. Rugby league uses 13." },
+    { id: "sr15", q: "How many events are in the Olympic decathlon?", a: 10, u: "events", n: "World Athletics." },
+    { id: "sr16", q: "In what year did Roger Bannister first run a mile in under four minutes?", a: 1954, u: "", n: "May 6, 1954, Oxford. Iffley Road track." },
+    { id: "sr17", q: "How many NBA titles did Michael Jordan win with the Chicago Bulls?", a: 6, u: "titles", n: "1991, 1992, 1993, 1996, 1997, 1998. NBA." },
+    { id: "sr18", q: "How many Olympic gold medals did Michael Phelps win?", a: 23, u: "golds", n: "23 gold, 28 medals total, 2004-2016. IOC." },
+    { id: "sr19", q: "How many points did Wilt Chamberlain score in his record NBA game on March 2, 1962?", a: 100, u: "points", n: "Philadelphia Warriors vs New York Knicks. NBA." },
+    { id: "sr20", q: "How many double stitches are on a regulation baseball?", a: 108, u: "stitches", n: "108 double stitches (216 individual stitches). MLB." },
+    { id: "sr21", q: "A marathon is 26 miles plus how many yards?", a: 385, u: "yards", n: "26 miles 385 yards, set for the 1908 London Olympics. World Athletics." },
+    { id: "sr22", q: "What is the highest score you can throw with three darts?", a: 180, u: "points", n: "Three triple-20s. Darts rules / PDC." }
+  ];
+
+  /* Everyday numbers. Exact counts, not brand averages that drift. */
+  var everyday = [
+    { id: "ev01", q: "How many squares are on a chessboard?", a: 64, u: "squares", n: "8 by 8. FIDE." },
+    { id: "ev02", q: "How many pieces does each player start with in chess?", a: 16, u: "pieces", n: "FIDE Laws of Chess." },
+    { id: "ev03", q: "How many cards are in a standard deck, not counting jokers?", a: 52, u: "cards", n: "4 suits of 13." },
+    { id: "ev04", q: "How many keys does a standard piano have?", a: 88, u: "keys", n: "52 white and 36 black. Modern acoustic standard." },
+    { id: "ev05", q: "How many spaces are on a standard Monopoly board?", a: 40, u: "spaces", n: "Hasbro Monopoly board." },
+    { id: "ev06", q: "How many tiles are in a standard English Scrabble set?", a: 100, u: "tiles", n: "98 letter tiles plus 2 blanks. Hasbro / Mattel Scrabble." },
+    { id: "ev07", q: "How many colored stickers are on a 3 by 3 Rubik's Cube?", a: 54, u: "stickers", n: "6 faces times 9. Rubik's." },
+    { id: "ev08", q: "How many seconds are in one day?", a: 86400, u: "seconds", n: "24 times 60 times 60." },
+    { id: "ev09", q: "How many inches are in a mile?", a: 63360, u: "inches", n: "5,280 feet times 12." },
+    { id: "ev10", q: "How many feet are in a mile?", a: 5280, u: "feet", n: "International mile." },
+    { id: "ev11", q: "How many teaspoons are in a US gallon?", a: 768, u: "teaspoons", n: "3 per tablespoon, 16 tablespoons per cup, 16 cups per gallon." },
+    { id: "ev12", q: "How many times do a clock's hour and minute hands overlap in 12 hours?", a: 11, u: "times", n: "They overlap every 12/11 hours, 11 times from 12 to 12." },
+    { id: "ev13", q: "How many pips are on a full double-six domino set?", a: 168, u: "pips", n: "28 tiles. Each number 0-6 appears on 8 halves: 8 times 21." },
+    { id: "ev14", q: "How many reeds are on the edge of a US quarter?", a: 119, u: "reeds", n: "United States Mint coin specifications." },
+    { id: "ev15", q: "How many reeds are on the edge of a US dime?", a: 118, u: "reeds", n: "United States Mint coin specifications." },
+    { id: "ev16", q: "How many reeds are on the edge of a US half-dollar?", a: 150, u: "reeds", n: "United States Mint coin specifications." },
+    { id: "ev17", q: "How many sides does a stop sign have?", a: 8, u: "sides", n: "Standard octagon. MUTCD." },
+    { id: "ev18", q: "How many stripes are on the US flag?", a: 13, u: "stripes", n: "13 original colonies. US Flag Code." },
+    { id: "ev19", q: "How many hexagons are on a classic black-and-white soccer ball?", a: 20, u: "hexagons", n: "Truncated icosahedron: 20 hexagons and 12 pentagons. Telstar pattern." },
+    { id: "ev20", q: "How many pentagons are on a classic black-and-white soccer ball?", a: 12, u: "pentagons", n: "Truncated icosahedron: 12 pentagons and 20 hexagons." },
+    { id: "ev21", q: "How many pips are on a pair of standard six-sided dice?", a: 42, u: "pips", n: "Each die totals 21. Two dice total 42." },
+    { id: "ev22", q: "How many seconds are in a 365-day year?", a: 31536000, u: "seconds", n: "365 times 86,400. Ignores leap seconds." },
+    { id: "ev23", q: "How many minutes are in a week?", a: 10080, u: "minutes", n: "7 times 24 times 60." },
+    { id: "ev24", q: "About how many miles is Earth from the Sun, on average?", a: 93000000, u: "miles", n: "About 93 million miles (1 AU). NASA." }
+  ];
+
+  /* Odd history with one settled number. Disputed counts are left out. */
+  var weird = [
+    { id: "wh01", q: "In what year was the Great Fire of London?", a: 1666, u: "", n: "September 2-6, 1666. Museum of London." },
+    { id: "wh02", q: "How many deaths were officially recorded in the Great Fire of London?", a: 6, u: "deaths", n: "Six recorded deaths. The Monument, London. The true toll was likely higher." },
+    { id: "wh03", q: "In what year did Australia's army fight the Emu War?", a: 1932, u: "", n: "Western Australia, November 1932. National Museum of Australia / contemporary reports." },
+    { id: "wh04", q: "In what year was the last execution by guillotine in France?", a: 1977, u: "", n: "Hamida Djandoubi, September 10, 1977. Marseille." },
+    { id: "wh05", q: "How many years old was Jeanne Calment when she died in 1997?", a: 122, u: "years", n: "122 years 164 days. Guinness World Records, oldest verified person." },
+    { id: "wh06", q: "In what year did the Salem witch trials begin?", a: 1692, u: "", n: "Salem, Massachusetts, 1692." },
+    { id: "wh07", q: "How many people were hanged in the Salem witch trials?", a: 19, u: "people", n: "19 hanged. Giles Corey was pressed to death and is not in this count. University of Virginia Salem archive." },
+    { id: "wh08", q: "In what year did construction of the Leaning Tower of Pisa begin?", a: 1173, u: "", n: "August 9, 1173. Opera della Primaziale Pisana." },
+    { id: "wh09", q: "In what year did Krakatoa erupt in its famous blast?", a: 1883, u: "", n: "August 1883. USGS / historical records." },
+    { id: "wh10", q: "In what year was the 'year without a summer'?", a: 1816, u: "", n: "After Mount Tambora erupted in 1815." },
+    { id: "wh11", q: "In what year did the dancing plague break out in Strasbourg?", a: 1518, u: "", n: "July 1518. Contemporary Strasbourg civic records." },
+    { id: "wh12", q: "In what year did tulip mania peak and crash in the Netherlands?", a: 1637, u: "", n: "Prices collapsed in February 1637." },
+    { id: "wh13", q: "How many dollars did the United States pay Russia for Alaska in 1867?", a: 7200000, u: "dollars", n: "Treaty of Cession, $7.2 million. US National Archives." },
+    { id: "wh14", q: "In what year did Charles Lindbergh fly solo across the Atlantic?", a: 1927, u: "", n: "May 20-21, 1927. New York to Paris." },
+    { id: "wh15", q: "How many days were in a week on the French Republican calendar?", a: 10, u: "days", n: "The decade (decadi). Used 1793-1805." },
+    { id: "wh16", q: "How many official time zones does China use?", a: 1, u: "time zone", n: "All of China officially uses Beijing Time (UTC+8)." },
+    { id: "wh17", q: "In what year did New Zealand become the first country where women could vote?", a: 1893, u: "", n: "Electoral Act, September 19, 1893. NZ Ministry for Culture and Heritage." },
+    { id: "wh18", q: "In what year was the Rosetta Stone found?", a: 1799, u: "", n: "July 1799, Rashid (Rosetta), Egypt. British Museum." },
+    { id: "wh19", q: "In what year did William Shakespeare die?", a: 1616, u: "", n: "April 23, 1616. Holy Trinity Church, Stratford-upon-Avon." },
+    { id: "wh20", q: "How many minutes long was Strom Thurmond's Senate speech in 1957?", a: 1458, u: "minutes", n: "24 hours 18 minutes, August 28-29, 1957. US Senate." },
+    { id: "wh21", q: "In what year B.C. was the city of Rome traditionally founded?", a: 753, u: "B.C.", n: "Traditional date from Varro, April 21, 753 B.C." },
+    { id: "wh22", q: "In what year A.D. was the Colosseum in Rome completed?", a: 80, u: "", n: "Inaugurated under Titus in A.D. 80." }
+  ];
+
   /* Your Family: the player on deck answers one about themselves. */
   var family = [
     "How many countries have I visited?",
@@ -293,8 +401,12 @@
     food: { id: "food", name: "Food", qs: food },
     history: { id: "history", name: "History", qs: history },
     body: { id: "body", name: "Human Body", qs: body },
+    movies: { id: "movies", name: "Movies", qs: movies },
+    sports: { id: "sports", name: "Sports", qs: sports },
+    everyday: { id: "everyday", name: "Everyday", qs: everyday },
+    weird: { id: "weird", name: "Weird History", qs: weird },
     family: { id: "family", name: "Your Family", prompts: family }
   };
-  var ORDER = ["mix", "animals", "space", "food", "history", "body", "family"];
-  root.CloseEnoughPacks = { packs: packs, order: ORDER, names: { mix: "Mix", animals: "Animals", space: "Space", food: "Food", history: "History", body: "Human Body", family: "Your Family" } };
+  var ORDER = ["mix", "animals", "space", "food", "history", "body", "movies", "sports", "everyday", "weird", "family"];
+  root.CloseEnoughPacks = { packs: packs, order: ORDER, names: { mix: "Mix", animals: "Animals", space: "Space", food: "Food", history: "History", body: "Human Body", movies: "Movies", sports: "Sports", everyday: "Everyday", weird: "Weird History", family: "Your Family" } };
 })(typeof window !== "undefined" ? window : this);

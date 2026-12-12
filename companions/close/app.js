@@ -44,6 +44,7 @@ let slots = ["", "", ""];
 let slot = 0;
 let promptAt = -1;
 let sending = false;
+let previewing = false;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function show(el, on) { if (el) el.hidden = !on; }
@@ -172,7 +173,7 @@ function watchRoom() {
 let busy = false;
 function recent() { try { const l = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
 async function tick() {
-  if (!code || !room || busy) return false;
+  if (previewing || !code || !room || busy) return false;
   if (window.GnLife && window.GnLife.paused()) return false;
   if (room.life && room.life.closed) return false;
   const c = cn();
@@ -194,25 +195,9 @@ async function tick() {
   }
 }
 function pump() {
-  if (!room) return;
-  const g = gn();
-  const st = g.stage || "lobby";
-  if ((st === "lobby" || st === "over") && typeof g.start === "number" && g.start > serverNow() - 60000) { tick(); return; }
-  if (st !== "play" || !S) return;
-  const now = serverNow();
-  if ((S.ph === "intro" || S.ph === "reveal") && now >= S.nx) { tick(); return; }
-  if ((S.ph === "guess" || S.ph === "tell") && (now >= S.dl || allIn())) { tick(); return; }
-  if (S.ph === "guess" && hasNewSab()) tick();
-}
-function allIn() {
-  const list = E.eligible(S, joinOrder());
-  const ins = cn().in || {};
-  if (S.early) return false;
-  return list.length > 0 && list.every((p) => E.locked(S, ins, p));
-}
-function hasNewSab() {
-  const sab = cn().sab || {};
-  return Object.keys(sab).some((k) => sab[k] && sab[k].q === S.id && !(S.su && S.su[k]));
+  if (previewing || !room) return;
+  const opts = { order: joinOrder(), ins: cn().in || {}, sabs: cn().sab || {}, cfg: cn().cfg, life: room.life || {} };
+  if (E.stepDue(gn(), serverNow(), opts)) tick();
 }
 
 function rememberUsed() {
@@ -223,17 +208,19 @@ function rememberUsed() {
 /* ---------- actions ---------- */
 
 async function startGame() {
+  if (previewing) return;
   try { await set(ref(db, path() + "/close/g/start"), serverTimestamp()); } catch (e) { setError("Couldn't start. Try again."); return; }
   tick();
 }
 async function setCfg(patch) {
+  if (previewing) return;
   const c = cfg();
   const next = Object.assign({ pack: c.pack, rounds: c.rounds, tw: c.tw }, patch);
   if (EMULATOR && param("fast") === "1") next.fast = true;
   try { await set(ref(db, path() + "/close/cfg"), next); } catch (e) { setError("Only the host or the TV can change settings."); }
 }
 async function lockIn(entry) {
-  if (!S || sending) return;
+  if (previewing || !S || sending) return;
   sending = true;
   render();
   buzz([20, 30, 50]);
@@ -247,7 +234,7 @@ async function lockIn(entry) {
   render();
 }
 async function sendSab(to, dir) {
-  if (!S) return;
+  if (previewing || !S) return;
   sheet = "";
   try {
     await set(ref(db, path() + "/close/sab/" + uid), { q: S.id, to, dir });
@@ -257,7 +244,7 @@ async function sendSab(to, dir) {
   render();
 }
 async function resetLobby() {
-  if (!isHost()) return;
+  if (previewing || !isHost()) return;
   await update(ref(db, path() + "/close"), { "g/stage": "lobby", "g/s": null, "g/start": null, in: null, sab: null }).catch(() => {});
 }
 
@@ -280,18 +267,35 @@ function needCount() {
   return [list.filter((p) => E.locked(S, ins, p)).length, list.length];
 }
 
+function ico(name) {
+  if (name === "clock") return '<svg class="ce-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  if (name === "card") return '<svg class="ce-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="11" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="3" width="11" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  if (name === "gear") return '<svg class="ce-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>';
+  if (name === "del") return '<svg class="ce-ico ce-ico-del" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M8 5h12v14H8l-5-7 5-7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 9l6 6M17 9l-6 6"/></svg>';
+  const d = name === "up" ? "M6 14l6-7 6 7" : "M6 10l6 7 6-7";
+  return `<svg class="ce-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+}
+function clockEnd() {
+  if (!S) return 0;
+  if ((S.ph === "guess" || S.ph === "tell") && myInput()) return 0;
+  if ((S.ph === "guess" || S.ph === "tell") && S.dl) return S.dl;
+  if ((S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && S.nx) return S.nx;
+  return 0;
+}
 function hudHtml(stage) {
   const chips = [];
   if (stage === "lobby") {
     chips.push(`<span class="ce-chip">Room <b class="ce-code">${esc(code)}</b></span>`);
   } else if (stage === "play" && S) {
     chips.push(`<span class="ce-chip">${S.rt === "show" ? "Final" : "R" + S.r + "/" + S.n}</span>`);
-    if ((S.ph === "guess" || S.ph === "tell") && S.dl) {
-      const left = Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
-      chips.push(`<span class="ce-chip${left <= 5 ? " is-low" : ""}" id="hud-timer">\u23f1 <b>${left}</b></span>`);
+    const end = clockEnd();
+    if (end) {
+      const left = Math.max(0, Math.ceil((end - serverNow()) / 1000));
+      const low = (S.ph === "guess" || S.ph === "tell") && left <= 5;
+      chips.push(`<span class="ce-chip${low ? " is-low" : ""}" id="hud-timer">${ico("clock")}<b>${left}</b></span>`);
     }
     chips.push(`<span class="ce-chip is-me"><i style="background:${avOf(uid)}"></i><b>${E.fmt(myScore())}</b></span>`);
-    if (S.tw && !(S.su && S.su[uid]) && S.rt !== "show") chips.push('<span class="ce-chip" title="Fake-tip card">\ud83c\udccf 1</span>');
+    if (S.tw && !(S.su && S.su[uid]) && S.rt !== "show") chips.push(`<span class="ce-chip">${ico("card")}<b>1</b></span>`);
   } else if (stage === "over") {
     chips.push(`<span class="ce-chip">Final <b>${E.fmt(myScore())}</b></span>`);
   }
@@ -301,7 +305,7 @@ function hudHtml(stage) {
 function padHtml() {
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "del"];
   return '<div class="ce-pad">' + keys.map((k) =>
-    `<button type="button" class="ce-key${k === "del" || k === "000" ? " is-fn" : ""}" data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? "\u232b" : k}</button>`).join("") + "</div>";
+    `<button type="button" class="ce-key${k === "del" || k === "000" ? " is-fn" : ""}" data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? ico("del") : k}</button>`).join("") + "</div>";
 }
 /* Years print without commas. */
 const yr = () => !!(S && S.q && (S.q.y || (S.ph === "tell" && E.isYear(PROMPTS[promptAt]))));
@@ -315,7 +319,7 @@ function cardHtml() {
   if (!S.tw || (S.su && S.su[uid]) || (S.rt !== "guess" && S.rt !== "range")) return "";
   const others = E.eligible(S, joinOrder()).filter((p) => p !== uid);
   if (!others.length) return "";
-  return '<button type="button" class="ce-card-btn" id="open-card">\ud83c\udccf Play your fake-tip card</button>';
+  return `<button type="button" class="ce-card-btn" id="open-card">${ico("card")} Fake tip</button>`;
 }
 function lockedHtml(label, value) {
   const order = S ? E.eligible(S, joinOrder()) : [];
@@ -325,12 +329,10 @@ function lockedHtml(label, value) {
     <div class="ce-dots" aria-hidden="true">${dots}</div></div>`;
 }
 function hostNextHtml() {
-  if (!isHost() || !S) return "";
-  if (S.ph !== "intro" && S.ph !== "reveal" && S.ph !== "board") return "";
-  return `<button type="button" class="btn btn-gold ce-next" id="ce-next" aria-label="Next">Next</button>`;
+  return "";
 }
 async function hostNext() {
-  if (!isHost() || !code || !room || busy) return;
+  if (previewing || !isHost() || !code || !room || busy) return;
   const opts = { order: joinOrder(), ins: cn().in || {}, sabs: cn().sab || {}, cfg: cn().cfg, life: room.life || {}, avoid: recent(), rng: Math.random, adv: true };
   const now = serverNow();
   busy = true;
@@ -345,6 +347,12 @@ async function hostNext() {
   render();
 }
 
+const ROUND_LINE = {
+  guess: "Type a number. Closest without going over wins.",
+  range: "Set a low, then a high. Only a tight range scores.",
+  hilo: "Higher or lower than the TV's number. A streak pays more.",
+  show: "Guess three numbers. Closest total without going over wins."
+};
 function renderPlay() {
   resetDrafts();
   const r = role();
@@ -352,46 +360,46 @@ function renderPlay() {
   const q = S.q || {};
   if (S.ph === "intro") {
     const name = S.pk === "family" && S.rt === "guess" ? "Your Family" : E.NAMES[S.rt];
-    return `<div class="ce-intro"><b>${esc(name)}</b>${hostNextHtml()}</div>`;
+    const line = S.pk === "family" && (S.rt === "guess" || S.rt === "range") ? "Someone answers about themselves." : (ROUND_LINE[S.rt] || "");
+    return `<div class="ce-intro"><b>${esc(name)}</b><span>${esc(line)}</span>${hostNextHtml()}</div>`;
   }
   if (S.ph === "tell") {
     if (r !== "tell") return `<div class="ce-wait ce-pulse"><i class="ce-dot ce-dot-lg" style="background:${avOf(q.teller)}"></i></div>`;
     if (mine) return lockedHtml("Your secret number", nf(mine.tell));
     return `<p class="ce-big">Your turn to answer</p><p class="ce-q is-tell" id="ce-prompt">${esc(PROMPTS[promptAt])}</p>
       <button type="button" class="btn btn-ghost" id="shuffle" style="width:100%;min-height:40px;margin-bottom:8px">Another question</button>
-      <div class="ce-display${draft ? "" : " is-empty"}" id="ce-display"><small>True number</small>${draft ? shown(draft) : "0"}</div>
-      ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${draft === "" || sending ? "disabled" : ""}>Lock it in</button>`;
+      <div class="ce-display is-empty" id="ce-display"><small>True number</small><b id="ce-live">0</b></div>
+      ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock it in</button>`;
   }
   if (S.ph === "guess") {
     const qline = q.fam ? `${esc(nameOf(q.teller))}: \u201c${esc(q.text)}\u201d` : esc(q.text || "");
     if (r === "teller") return `<div class="ce-display"><b>${nf(q.a)}</b></div>`;
     if (r === "guess") {
       if (mine) return lockedHtml(q.u || "", nf(mine.v));
-      return `<p class="ce-q">${qline}</p>${tipHtml()}
-        <div class="ce-display${draft ? "" : " is-empty"}" id="ce-display"><small>${esc(q.u || "Your guess")}</small>${draft ? shown(draft) : "0"}</div>
-        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${draft === "" || sending ? "disabled" : ""}>Lock in</button>${cardHtml()}`;
+      return `<p class="ce-q">${qline}</p>${tipHtml()}${cardHtml()}
+        <div class="ce-display is-empty" id="ce-display"><small>${esc(q.u || "Your guess")}</small><b id="ce-live">0</b></div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock in</button>`;
     }
     if (r === "range") {
       if (mine) return lockedHtml("Your range", nf(mine.lo) + " \u2013 " + nf(mine.hi));
-      const ready = slots[0] !== "" && slots[1] !== "";
-      return `<p class="ce-q">${qline}</p>${tipHtml()}
-        <div class="ce-slots">${["Low", "High"].map((lbl, i) => `<button type="button" class="ce-slot${slot === i ? " is-on" : ""}${slots[i] === "" ? " is-empty" : ""}" data-slot="${i}"><small>${lbl}</small>${slots[i] === "" ? "\u2013" : shown(slots[i])}</button>`).join("")}</div>
-        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${!ready || sending ? "disabled" : ""}>Lock range</button>${cardHtml()}`;
+      return `<p class="ce-q">${qline}</p>${tipHtml()}${cardHtml()}
+        <div class="ce-slots"><button type="button" class="ce-slot is-on is-empty" data-slot="0"><small>Low</small><b id="ce-s0">\u2013</b></button><button type="button" class="ce-slot is-empty" data-slot="1"><small>High</small><b id="ce-s1">\u2013</b></button></div>
+        <p class="ce-warn" id="ce-warn"></p>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock range</button>`;
     }
     if (r === "hilo") {
-      if (mine) return lockedHtml("", mine.hl === "hi" ? "Higher \u25b2" : "Lower \u25bc");
+      if (mine) return lockedHtml("", mine.hl === "hi" ? "Higher" : "Lower");
       const streak = (S.st || {})[uid] || 0;
       return `<p class="ce-q">${esc(q.text)}</p><p class="ce-dec">Higher or lower than<b>${E.fmt(q.dec)}</b></p>
-        <div class="ce-hl"><button type="button" class="btn btn-gold" id="hl-hi">Higher \u25b2</button><button type="button" class="btn btn-ghost" id="hl-lo">Lower \u25bc</button></div>
+        <div class="ce-hl"><button type="button" class="btn btn-gold" id="hl-hi">Higher ${ico("up")}</button><button type="button" class="btn btn-ghost" id="hl-lo">Lower ${ico("down")}</button></div>
         ${streak ? `<p class="ce-wait"><small>Streak x${streak}. Next right pick is worth ${E.PTS.hilo * (streak + 1)}</small></p>` : ""}`;
     }
     if (r === "final") {
       if (mine) return lockedHtml("Your Showcase total", E.fmt(mine.vals[0] + mine.vals[1] + mine.vals[2]));
-      const ready = slots.every((v) => v !== "");
       const part = q.parts[slot];
-      return `<p class="ce-big">The Showcase \u00b7 part ${slot + 1} of 3</p><p class="ce-q">${esc(part.q)}</p>
-        <div class="ce-slots">${[0, 1, 2].map((i) => `<button type="button" class="ce-slot${slot === i ? " is-on" : ""}${slots[i] === "" ? " is-empty" : ""}" data-slot="${i}"><small>Part ${i + 1}</small>${slots[i] === "" ? "\u2013" : shown(slots[i])}</button>`).join("")}</div>
-        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" ${!ready || sending ? "disabled" : ""}>${ready ? "Lock total " + E.fmt(slots.reduce((a, v) => a + Number(v), 0)) : "Fill all 3"}</button>`;
+      return `<p class="ce-big" id="ce-part-label">The Showcase \u00b7 part ${slot + 1} of 3</p><p class="ce-q" id="ce-part-q">${esc(part.q)}</p>
+        <div class="ce-slots">${[0, 1, 2].map((i) => `<button type="button" class="ce-slot${i === 0 ? " is-on" : ""} is-empty" data-slot="${i}"><small>Part ${i + 1}</small><b id="ce-s${i}">\u2013</b></button>`).join("")}</div>
+        ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Fill all 3</button>`;
     }
     if (r === "pred") {
       if (mine) return lockedHtml("You're backing", nameOf(mine.pick));
@@ -399,8 +407,24 @@ function renderPlay() {
         <div class="ce-hl">${(S.fin || []).map((p) => `<button type="button" class="btn btn-gold" data-pick="${esc(p)}"><span class="ce-dot" style="background:${avOf(p)}"></span> ${esc(nameOf(p))}</button>`).join("")}</div>`;
     }
   }
-  if (S.ph === "reveal" || S.ph === "board") return revealHtml() + hostNextHtml();
+  if (S.ph === "reveal") return revealHtml() + hostNextHtml();
+  if (S.ph === "board") return rankHtml() + hostNextHtml();
   return "";
+}
+function rankHtml() {
+  const win = E.winners(S);
+  const order = E.ranked(S);
+  return `<p class="ce-big">Scores</p><ol class="ce-final">${order.map((p, i) => `<li class="${win.indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. ${esc(nameOf(p))}</span><b>${E.fmt((S.sc || {})[p] || 0)}</b></li>`).join("")}</ol>`;
+}
+function miniScale(res) {
+  const row = (res.rows || []).find((x) => x.p === uid);
+  if (!row || res.kind !== "guess" || typeof row.v !== "number") return "";
+  const same = row.v === res.a;
+  const lo = Math.min(row.v, res.a);
+  const hi = Math.max(row.v, res.a);
+  const span = same ? 1 : hi - lo;
+  const at = (n) => (same ? 50 : 10 + 80 * ((n - lo) / span)).toFixed(1);
+  return `<div class="ce-mini" aria-hidden="true"><i class="ce-mini-ans" style="left:${at(res.a)}%"></i><i class="ce-mini-me${row.over ? " is-over" : ""}" style="left:${at(row.v)}%;background:${avOf(uid)}"></i></div>`;
 }
 
 function revealHtml() {
@@ -422,7 +446,7 @@ function revealHtml() {
   else line = "No answer this time.";
   const fooled = (res.sb || []).find((x) => x.to === uid);
   const answer = res.kind === "show" ? "Total " + E.fmt(res.total) : "Answer " + E.withUnit(res.a, unit, yr());
-  return `<div class="ce-res${pts > 0 ? " is-win" : ""}"><span class="ce-pts">${pts > 0 ? "+" + E.fmt(pts) : "0"}</span><p>${esc(line)}</p><p>${esc(answer)}</p></div>
+  return `<div class="ce-res${pts > 0 ? " is-win" : ""}"><span class="ce-pts">${pts > 0 ? "+" + E.fmt(pts) : "0"}</span><p>${esc(line)}</p><p>${esc(answer)}</p></div>${miniScale(res)}
     ${fooled ? `<p class="ce-wait"><small>That tip was fake! ${esc(nameOf(fooled.by))} got you.</small></p>` : ""}`;
 }
 
@@ -436,7 +460,7 @@ function renderLobby() {
     <ul class="ce-people">${people || "<li>Nobody yet</li>"}</ul>
     <p class="ce-cfgline">${line}</p>
     ${can ? `<button type="button" class="btn btn-gold ce-start" id="start" ${order.length < 2 ? "disabled" : ""}>Start</button>
-      <div class="ce-row"><button type="button" class="btn btn-ghost" id="gear">\u2699 Settings</button></div>
+      <div class="ce-row"><button type="button" class="btn btn-ghost" id="gear">${ico("gear")} Settings</button></div>
       ${order.length < 2 ? '<p class="ce-wait"><small>Need 2 or more players</small></p>' : ""}`
     : `<div class="ce-pulse ce-wait" aria-hidden="true"><i></i><i></i><i></i></div>`}`;
 }
@@ -446,7 +470,7 @@ function renderOver() {
   const order = E.ranked(S);
   return `<p class="ce-win">${esc(win.length > 1 ? win.map(nameOf).join(" & ") + " tie!" : nameOf(win[0]) + " wins!")}</p>
     <ol class="ce-final">${order.map((p, i) => `<li class="${win.indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. ${esc(nameOf(p))}</span><b>${E.fmt((S.sc || {})[p] || 0)}</b></li>`).join("")}</ol>
-    ${isHost() ? '<button type="button" class="btn btn-gold ce-start" id="again">Play again</button><div class="ce-row"><button type="button" class="btn btn-ghost" id="lobby">Lobby</button><button type="button" class="btn btn-ghost" id="gear">\u2699 Settings</button></div>' : '<p class="ce-wait"><small>The host can start another game</small></p>'}`;
+    ${isHost() ? `<button type="button" class="btn btn-gold ce-start" id="again">Play again</button><div class="ce-row"><button type="button" class="btn btn-ghost" id="lobby">Lobby</button><button type="button" class="btn btn-ghost" id="gear">${ico("gear")} Settings</button></div>` : '<p class="ce-wait"><small>The host can start another game</small></p>'}`;
 }
 
 function sheetHtml() {
@@ -454,18 +478,18 @@ function sheetHtml() {
     const c = cfg();
     const packBtns = PK.order.map((p) => `<button type="button" data-cfg-pack="${p}" class="${c.pack === p ? "is-on" : ""}">${esc(PK.names[p])}</button>`).join("");
     const rBtns = ROUND_OPTS.map((n) => `<button type="button" data-cfg-rounds="${n}" class="${c.rounds === n ? "is-on" : ""}">${n}</button>`).join("");
-    return `<div class="ce-sheet-in"><h2>Settings</h2><p>Defaults are good. Change only what you want.</p>
+    return `<div class="ce-sheet-in"><h2>Settings</h2>
       <p class="ce-label">Pack</p><div class="ce-opts">${packBtns}</div>
       <p class="ce-label">Rounds</p><div class="ce-opts">${rBtns}</div>
       <p class="ce-label">Twists</p><div class="ce-opts"><button type="button" data-cfg-tw="1" class="${c.tw ? "is-on" : ""}">On</button><button type="button" data-cfg-tw="0" class="${!c.tw ? "is-on" : ""}">Off</button></div>
-      <p>Twists add Range Bets, Higher or Lower, fake-tip cards and the Showcase finale.</p>
+      <p>Twists add range bets, higher or lower, one fake tip, and a finale.</p>
       <button type="button" class="btn btn-gold" id="sheet-close" style="width:100%">Done</button></div>`;
   }
   if (sheet === "card" && S) {
     const others = E.eligible(S, joinOrder()).filter((p) => p !== uid);
-    return `<div class="ce-sheet-in"><h2>\ud83c\udccf Fake-tip card</h2><p>Send someone a bad hint. It looks just like a real insider tip. One per game.</p>
+    return `<div class="ce-sheet-in"><h2>${ico("card")} Fake tip</h2><p>Send one player a bad hint. It looks like a real tip. Once per game.</p>
       ${others.map((p) => `<p class="ce-label"><span class="ce-dot" style="background:${avOf(p)}"></span> ${esc(nameOf(p))}</p>
-        <div class="ce-opts"><button type="button" data-sab="${esc(p)}" data-dir="hi">Push them high \u25b2</button><button type="button" data-sab="${esc(p)}" data-dir="lo">Push them low \u25bc</button></div>`).join("")}
+        <div class="ce-opts"><button type="button" data-sab="${esc(p)}" data-dir="hi">Push high ${ico("up")}</button><button type="button" data-sab="${esc(p)}" data-dir="lo">Push low ${ico("down")}</button></div>`).join("")}
       <button type="button" class="btn btn-ghost" id="sheet-close" style="width:100%">Keep it for later</button></div>`;
   }
   return "";
@@ -528,12 +552,15 @@ function render() {
   }
   if (stage === "over") rememberUsed();
   noteAch();
-  const html = stage === "lobby" ? renderLobby() : stage === "over" ? renderOver() : renderPlay();
+  document.body.classList.toggle("is-playing", stage === "play");
+  let html = stage === "lobby" ? renderLobby() : stage === "over" ? renderOver() : renderPlay();
+  if (stage === "play") html = `<div class="ce-play">${html}</div>`;
   if (html !== lastHtml) {
     els.view.innerHTML = html;
     lastHtml = html;
     bindView();
   }
+  paintLive();
   const hud = hudHtml(stage);
   if (els.hud.__h !== hud) { els.hud.innerHTML = hud; els.hud.__h = hud; }
   const sh = sheetHtml();
@@ -541,17 +568,71 @@ function render() {
   show(els.sheet, !!sh);
 }
 
+function rangeNote() {
+  if (slots[0] !== "" && slots[1] !== "" && Number(slots[0]) > Number(slots[1])) return "High has to be at least the low.";
+  if (slots[0] !== "" && slots[1] === "" && slot === 0) return "Tap High next.";
+  return "";
+}
+/* Digits update the number in place. Rebuilding the keypad on each tap
+   (or each timer tick) drops the next press. */
+function paintLive() {
+  const r = S ? role() : "";
+  const live = $("ce-live");
+  if (live) {
+    const empty = draft === "";
+    live.textContent = empty ? "0" : shown(draft);
+    const box = $("ce-display");
+    if (box) box.classList.toggle("is-empty", empty);
+    const lock = $("lock");
+    if (lock && !$("ce-s0")) lock.disabled = empty || sending;
+  }
+  const s0 = $("ce-s0");
+  if (!s0) return;
+  const n = r === "final" ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const el = $("ce-s" + i);
+    const btn = el && el.parentElement;
+    if (!el || !btn) continue;
+    const empty = slots[i] === "";
+    el.textContent = empty ? "\u2013" : shown(slots[i]);
+    btn.classList.toggle("is-empty", empty);
+    btn.classList.toggle("is-on", slot === i);
+  }
+  if (r === "range") {
+    const warn = $("ce-warn");
+    const note = rangeNote();
+    if (warn && warn.textContent !== note) warn.textContent = note;
+    const bad = slots[0] !== "" && slots[1] !== "" && Number(slots[0]) > Number(slots[1]);
+    const ready = slots[0] !== "" && slots[1] !== "" && !bad;
+    const lock = $("lock");
+    if (lock) lock.disabled = !ready || sending;
+  }
+  if (r === "final" && S && S.q && S.q.parts) {
+    const label = $("ce-part-label");
+    const qq = $("ce-part-q");
+    if (label) label.textContent = "The Showcase \u00b7 part " + (slot + 1) + " of 3";
+    if (qq && S.q.parts[slot]) qq.textContent = S.q.parts[slot].q;
+    const ready = slots.every((v) => v !== "");
+    const lock = $("lock");
+    if (lock) {
+      lock.disabled = !ready || sending;
+      const total = slots.reduce((sum, v) => sum + Number(v || 0), 0);
+      lock.textContent = ready ? "Lock total " + E.fmt(total) : "Fill all 3";
+    }
+  }
+}
 function typeKey(k) {
   const r = role();
   const multi = r === "range" || r === "final";
   let cur = multi ? slots[slot] : draft;
   if (k === "del") cur = cur.slice(0, -1);
-  else if (cur.length < 12) cur = (cur === "0" ? "" : cur) + k;
-  if (cur.length > 12) cur = cur.slice(0, 12);
+  else if (cur.length < 9) cur = (cur === "0" ? "" : cur) + k;
+  if (cur.length > 9) cur = cur.slice(0, 9);
   if (/^0+$/.test(cur) && cur.length > 1) cur = "0";
   if (multi) slots[slot] = cur; else draft = cur;
   buzz(8);
-  render();
+  if ($("ce-live") || $("ce-s0")) paintLive();
+  else render();
 }
 
 function bindView() {
@@ -569,11 +650,15 @@ function bindView() {
     const r = role();
     if (r === "tell") lockIn({ tell: Number(draft), pi: promptAt });
     else if (r === "guess") lockIn({ v: Number(draft) });
-    else if (r === "range") lockIn({ lo: Number(slots[0]), hi: Number(slots[1]) });
+    else if (r === "range") {
+      if (slots[0] !== "" && slots[1] === "") { slot = 1; paintLive(); return; }
+      if (!(slots[0] !== "" && slots[1] !== "" && Number(slots[0]) <= Number(slots[1]))) { paintLive(); return; }
+      lockIn({ lo: Number(slots[0]), hi: Number(slots[1]) });
+    }
     else if (r === "final") lockIn({ p1: Number(slots[0]), p2: Number(slots[1]), p3: Number(slots[2]) });
   });
   els.view.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => typeKey(b.getAttribute("data-k"))));
-  els.view.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => { slot = Number(b.getAttribute("data-slot")); render(); }));
+  els.view.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => { slot = Number(b.getAttribute("data-slot")); paintLive(); }));
   els.view.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => lockIn({ pick: b.getAttribute("data-pick") })));
 }
 function bindSheet() {
@@ -635,16 +720,53 @@ async function quickHost() {
   return false;
 }
 
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pump(); render(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !previewing) { pump(); render(); } });
 setInterval(() => {
-  pump();
+  if (!previewing) pump();
+  const end = clockEnd();
   const t = $("hud-timer");
-  if (t && S && S.dl) {
-    const left = Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
-    const b = t.querySelector("b");
-    if (b && b.textContent !== String(left)) { b.textContent = String(left); t.classList.toggle("is-low", left <= 5); els.hud.__h = ""; }
+  if (!end) {
+    if (t) t.remove();
+    if (els.hud && els.hud.__h && els.hud.__h.indexOf("hud-timer") !== -1) els.hud.__h = "";
+    return;
+  }
+  if (!t) return;
+  const left = Math.max(0, Math.ceil((end - serverNow()) / 1000));
+  const b = t.querySelector("b");
+  if (b && b.textContent !== String(left)) {
+    b.textContent = String(left);
+    t.classList.toggle("is-low", !!(S && (S.ph === "guess" || S.ph === "tell") && left <= 5 && !myInput()));
   }
 }, 500);
+function bootPreview(which) {
+  previewing = true;
+  document.documentElement.style.setProperty("--safe-area-top", "47px");
+  document.documentElement.style.setProperty("--safe-area-bottom", "34px");
+  uid = "me";
+  code = "PLAY";
+  myName = "Sam";
+  const now = Date.now();
+  S = {
+    v: 1, gid: "prev", o: ["me", "b"], n: 8, r: 2, rt: "guess",
+    ph: which === "reveal" ? "reveal" : "guess",
+    rt: which === "range" ? "range" : "guess",
+    id: 3, pk: "animals", tw: false, sp: 1,
+    sc: { me: 500, b: 200 },
+    q: { t: "guess", text: "About how many teeth does a garden snail have?", a: 14000, u: "teeth" },
+    tips: {}, su: {}, at: now, dl: now + 28000, nx: now + 9000, link: 0, e: { id: 0, k: "" },
+    res: which === "reveal" ? { kind: "guess", a: 14000, allOver: false, missed: [], sb: [], rows: [{ p: "me", v: 12000, over: false, pts: 500, win: true, exact: false }] } : null
+  };
+  room = {
+    hostId: "me",
+    players: { me: { name: "Sam", av: 0, joined: 1 }, b: { name: "Jo", av: 3, joined: 2 } },
+    close: { g: { stage: "play", a: 1, s: JSON.stringify(S) }, cfg: { pack: "animals", rounds: 8, tw: false }, in: {} }
+  };
+  sRaw = room.close.g.s;
+  show(els.connect, false);
+  show(els.gate, false);
+  show(els.play, true);
+  render();
+}
 
 function boot() {
   show(els.connect, true);
@@ -668,4 +790,5 @@ function boot() {
     showGate(normalizeCode(param("room")));
   });
 }
-boot();
+if (param("preview")) bootPreview(param("preview"));
+else boot();
