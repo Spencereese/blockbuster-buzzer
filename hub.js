@@ -26,6 +26,7 @@
     hall: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20V11l8-7 8 7v9h-5.2v-6.2H9.2V20H4zm7.2-1.6h1.6V14h3.4v4.4H18V11.3L12 6.1l-6 5.2V20h1.8V14h3.4v4.4z"/></svg>',
     wheel: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2.2a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6z"/><path fill="currentColor" d="M11 4.5h2v15h-2zM4.5 11h15v2h-15zM6.3 7.7l1.4-1.4 10 10-1.4 1.4zM16.3 6.3l1.4 1.4-10 10-1.4-1.4z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>',
     gauge: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4a10 10 0 0 0-10 10c0 1.4.3 2.7.8 3.9l1.9-.8A8 8 0 1 1 20 14c0 1.1-.2 2.1-.6 3.1l1.9.8A10 10 0 0 0 12 4z"/><path fill="currentColor" d="M11 14.5 16.6 8.4l1 1-5.2 6.4a1.6 1.6 0 1 1-1.4-1.3z"/></svg>',
+    dial: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M3.5 17.5a8.5 8.5 0 0 1 17 0"/><path fill="currentColor" d="M12.2 17.2 17.4 7.6l1.6 1.1-4.6 9.2a1.7 1.7 0 1 1-2.2-.7z"/><circle cx="12" cy="17.4" r="1.7" fill="currentColor"/></svg>',
     pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2 13.8 8.2 20 9.4l-4.6 3.6 1.6 6.2L12 16.2 6.9 19.2l1.7-6.2L4 9.4l6.2-1.2z"/></svg>'
   };
 
@@ -39,6 +40,7 @@
     { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], href: "companions/trivia/index.html", blurb: "Pursuit, buzzer race and more." },
     { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], href: "companions/wheel/index.html", blurb: "Spin, solve, and dodge Misfortune." },
     { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/close/index.html", blurb: "Weird numbers. Don't go over." },
+    { id: "dialin", players: [2, 10], occasion: ["party", "family", "couples"], href: "companions/dialin/index.html", blurb: "Spectrum clues. Slide the dial." },
     { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act it out. No talking." },
     { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write, draw, guess. See how it goes wrong." },
     { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot them." },

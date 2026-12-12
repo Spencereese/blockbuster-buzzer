@@ -1,0 +1,497 @@
+/* Dial In on the TV. ES5 (Chromium 65 / Fire TV WebView 66).
+   Opens a room at rooms/{code} with this screen as tvId. Players join
+   from their phones. The target stays in dialin/g/hid until the reveal.
+   This page writes dialin/g/tvSeen to the step id once that step is drawn. */
+(function () {
+  "use strict";
+
+  var CONFIG = {
+    apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
+    authDomain: "game-night-hub-sr.firebaseapp.com",
+    databaseURL: "https://game-night-hub-sr-default-rtdb.firebaseio.com",
+    projectId: "game-night-hub-sr",
+    appId: "1:364430667607:web:3ca3a4ee880d5a86519812",
+    messagingSenderId: "364430667607"
+  };
+  var TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  var GAME = "dialin";
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, wheel: 1, close: 1, charades: 1, doodle: 1, wtj: 1, ridgefire: 1, lobby: 1 };
+  var E = window.DialInEngine;
+  var PK = window.DialInPacks;
+  var NAMES = { classics: "Party Classics", pop: "Pop Culture", food: "Food and Drink", chaos: "Hot Takes", life: "Everyday Life", mix: "Mix" };
+  var ROOM_KEY = "gn-dialin-tv-room";
+
+  function $(id) { return document.getElementById(id); }
+  var els = {};
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big",
+    "tv-chips", "tv-qr", "tv-start", "tv-gear", "di-gear", "di-opt-pack", "di-opt-rounds", "di-opt-mode",
+    "di-cfg", "tv-game", "di-round", "di-who", "di-clue", "di-left", "di-right", "di-stage", "di-slot",
+    "di-scores", "tv-next", "tv-over", "di-winner", "di-final", "tv-again"
+  ].forEach(function (id) { els[id] = $(id); });
+
+  var db = null, offset = 0, code = "", roomRef = null, room = null, S = null, sRaw = "", uid = "";
+  var creating = false, qrFor = "", seenMark = "", opened = "";
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+  function show(el, on) { if (!el) return; if (on) el.removeAttribute("hidden"); else el.setAttribute("hidden", ""); }
+  function param(name) {
+    var m = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
+  }
+  function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+  function serverNow() { return Date.now() + offset; }
+  function useEmulator() {
+    var host = location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    try {
+      if (param("emu") === "1") sessionStorage.setItem("gn-emu", "1");
+      return sessionStorage.getItem("gn-emu") === "1";
+    } catch (e) { return param("emu") === "1"; }
+  }
+  var EMU = useEmulator();
+  var VIA = (function () {
+    var v = String(param("via") || "").toLowerCase();
+    return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
+  })();
+  var NOINPUT = VIA === "cast" || VIA === "airplay";
+  var BRIDGE = window.GNBridge || null;
+  if (VIA) document.body.className += " via-" + VIA + (NOINPUT ? " is-noinput" : "");
+  function viaQuery() { return VIA ? "&via=" + VIA : ""; }
+  function emuQuery() { return EMU ? "&emu=1" : ""; }
+  function baseDir() { return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, ""); }
+  function joinUrl(roomCode) { return baseDir() + "index.html?room=" + roomCode + emuQuery(); }
+
+  var SCREENS = ["tv-msg", "tv-lobby", "tv-game", "tv-over"];
+  function screen(id) {
+    for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
+    show(els["tv-change"], !NOINPUT);
+  }
+  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+
+  function drawQr(text) {
+    var box = els["tv-qr"];
+    if (!box || typeof window.qrcode !== "function" || qrFor === text) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var count = qr.getModuleCount(), quiet = 4, total = count + quiet * 2, d = "", r, c;
+    for (r = 0; r < count; r++) for (c = 0; c < count; c++) if (qr.isDark(r, c)) d += "M" + (c + quiet) + " " + (r + quiet) + "h1v1h-1z";
+    box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total + '" width="100%" height="100%" shape-rendering="crispEdges" focusable="false" aria-hidden="true"><rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + d + '" fill="#000000"/></svg>';
+    qrFor = text;
+  }
+
+  function node() { return (room && room.dialin) || {}; }
+  function gNode() { return node().g || {}; }
+  function cfg() { return E.cleanCfg(node().cfg); }
+  function players() { return (room && room.players) || {}; }
+  function order() {
+    var p = players(), ids = [], k;
+    for (k in p) if (p.hasOwnProperty(k) && p[k] && p[k].name) ids.push(k);
+    ids.sort(function (a, b) { return (p[a].joined || 0) - (p[b].joined || 0) || (a < b ? -1 : 1); });
+    return ids;
+  }
+  function teams() {
+    var p = players(), out = {}, k;
+    for (k in p) if (p.hasOwnProperty(k) && p[k] && (p[k].team === "gold" || p[k].team === "blue")) out[k] = p[k].team;
+    return out;
+  }
+  function nameOf(pid) {
+    if (pid === "gold") return "Gold";
+    if (pid === "blue") return "Blue";
+    var row = players()[pid];
+    return row && row.name ? row.name : "Player";
+  }
+  function colorOf(pid) {
+    if (pid === "gold") return "#f0b429";
+    if (pid === "blue") return "#3f7fe0";
+    var row = players()[pid];
+    var i = row && typeof row.av === "number" ? row.av : 0;
+    return E.AVATARS[i] || E.AVATARS[0];
+  }
+  function parseState() {
+    var raw = gNode().s;
+    if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
+    if (raw === sRaw && S) return;
+    try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+  }
+
+  function stageNow() { return gNode().stage || "lobby"; }
+
+  function renderLobby() {
+    screen("tv-lobby");
+    setText(els["tv-code-big"], code);
+    setText(els["tv-room"], code);
+    drawQr(joinUrl(code));
+    var ids = order(), p = players(), chips = "", i;
+    for (i = 0; i < ids.length; i++) chips += '<li class="tv-chip"><i style="background:' + colorOf(ids[i]) + '"></i>' + esc(p[ids[i]].name) + "</li>";
+    els["tv-chips"].innerHTML = chips;
+    var c = cfg();
+    setText(els["di-cfg"], (NAMES[c.pack] || "Mix") + "  ·  " + c.rounds + " rounds  ·  " + (c.mode === "teams" ? "Teams" : "Everyone guesses"));
+    setText(els["di-opt-pack"], NAMES[c.pack] || "Mix");
+    setText(els["di-opt-rounds"], c.rounds + " rounds");
+    setText(els["di-opt-mode"], c.mode === "teams" ? "Teams" : "Everyone");
+    var ready = ids.length >= 2;
+    if (c.mode === "teams") {
+      var gold = false, blue = false;
+      for (i = 0; i < ids.length; i++) { if ((teams()[ids[i]] || "gold") === "blue") blue = true; else gold = true; }
+      ready = ready && gold && blue;
+    }
+    els["tv-start"].disabled = !ready;
+  }
+
+  function renderPlay() {
+    screen("tv-game");
+    setText(els["tv-room"], code);
+    if (!S) return;
+    setText(els["di-round"], "Round " + Math.min(S.r, S.n) + " / " + S.n);
+    setText(els["di-who"], nameOf(S.giver));
+    setText(els["di-clue"], S.ph === "peek" ? "" : (S.clue || ""));
+    setText(els["di-left"], S.spec ? S.spec.L : "");
+    setText(els["di-right"], S.spec ? S.spec.R : "");
+    var reveal = S.ph === "reveal";
+    var marks = [], k;
+    if (reveal && S.locks) {
+      for (k in S.locks) if (S.locks.hasOwnProperty(k) && typeof S.locks[k] === "number") marks.push({ pos: S.locks[k], color: colorOf(k) });
+    }
+    els["di-slot"].innerHTML = E.dialSvg({
+      w: 900, h: 460,
+      needle: reveal ? S.target : null,
+      showZones: reveal,
+      target: reveal ? S.target : null,
+      markers: marks
+    });
+    var rows = "", res = S.res || [], i;
+    if (reveal) {
+      for (i = 0; i < res.length; i++) {
+        rows += '<li class="is-' + esc(res[i].band) + '">' + esc(nameOf(res[i].p)) + "  " + res[i].pts + "</li>";
+      }
+    }
+    els["di-scores"].innerHTML = rows;
+    show(els["tv-next"], reveal && !NOINPUT);
+    var stageEl = els["di-stage"];
+    if (!reveal) {
+      stageEl.className = "di-stage is-shut";
+    } else if (opened === S.id) {
+      stageEl.className = "di-stage is-open";
+    } else {
+      stageEl.className = "di-stage";
+      var openId = S.id;
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          if (S && S.id === openId && S.ph === "reveal") {
+            stageEl.className = "di-stage is-open";
+            opened = openId;
+          }
+        });
+      });
+    }
+    markSeen();
+  }
+
+  function renderOver() {
+    screen("tv-over");
+    var rows = S && S.mode === "teams" ? E.rankedTeams(S, teams()) : E.ranked(S || { o: order(), sc: {} });
+    var top = rows.length ? rows[0].pts : 0;
+    var win = [], i, html = "";
+    for (i = 0; i < rows.length; i++) if (rows[i].pts === top && top > 0) win.push(rows[i].p);
+    setText(els["di-winner"], win.length > 1 ? "Tie" : win.length === 1 ? nameOf(win[0]) : "Done");
+    for (i = 0; i < rows.length; i++) {
+      html += '<li class="' + (win.indexOf(rows[i].p) !== -1 ? "is-win" : "") + '"><span>' + esc(nameOf(rows[i].p)) + "</span><b>" + rows[i].pts + "</b></li>";
+    }
+    els["di-final"].innerHTML = html;
+  }
+
+  function render() {
+    var st = stageNow();
+    if (st === "play" && S) renderPlay();
+    else if (st === "over" && S) renderOver();
+    else renderLobby();
+    tellShell(false);
+  }
+
+  function markSeen() {
+    if (!S || !S.id || !roomRef) return;
+    var key = S.id + ":" + S.ph;
+    if ((gNode().tvSeen || "") === key || seenMark === key) return;
+    seenMark = key;
+    roomRef.child("dialin/g/tvSeen").set(key).catch(function () {});
+  }
+
+  function tickGame(move) {
+    if (!roomRef || !room || !E) return;
+    if (window.GnLife && window.GnLife.frozen()) return;
+    var g = gNode();
+    var st = g.stage || "lobby";
+    var opts = { order: order(), cfg: node().cfg, teams: teams(), life: room.life || {}, host: room.hostId || "", move: move || null, rng: Math.random };
+    if (!move) {
+      if (!((st === "lobby" || st === "over") && typeof g.start === "number")) return;
+    }
+    roomRef.child("dialin/g").transaction(function (nodeG) {
+      if (!nodeG) return nodeG;
+      var res = E.tick(nodeG, serverNow(), opts);
+      return res.changed ? res.g : undefined;
+    });
+  }
+
+  function askStart() {
+    if (!roomRef) return;
+    roomRef.child("dialin/g/start").set(firebase.database.ServerValue.TIMESTAMP).catch(function () {});
+  }
+  function setCfg(patch) {
+    if (!roomRef) return;
+    var c = cfg(), next = { pack: c.pack, rounds: c.rounds, mode: c.mode }, k;
+    for (k in patch) if (patch.hasOwnProperty(k)) next[k] = patch[k];
+    roomRef.child("dialin/cfg").set(next).catch(function () {});
+  }
+
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  function randomCode() { var out = "", i; for (i = 0; i < 4; i++) out += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length)); return out; }
+  function savedRoom() { try { return normalizeCode(localStorage.getItem(ROOM_KEY)); } catch (e) { return ""; } }
+  function saveRoom(value) { try { localStorage.setItem(ROOM_KEY, value); } catch (e) {} }
+  function expired(data) { return typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS; }
+
+  function createRoom(tries) {
+    if (creating && !tries) return;
+    creating = true;
+    tries = tries || 0;
+    if (tries > 8) { creating = false; message("Couldn't open a room. Check the TV's internet."); return; }
+    message("Opening a room");
+    var next = randomCode();
+    db.ref("rooms/" + next).transaction(function (current) {
+      if (current !== null) return undefined;
+      return {
+        createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: GAME,
+        dialin: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 6, mode: "ffa" } }
+      };
+    }, function (error, committed) {
+      if (error || !committed) { createRoom(tries + 1); return; }
+      creating = false;
+      saveRoom(next);
+      var prev = window.GnLife ? window.GnLife.tvTakePrev() : "";
+      if (prev && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: GAME }).catch(function () {});
+      if (window.GnLife) window.GnLife.tvTrack(next);
+      watch(next);
+    }, false);
+  }
+  function openRoom() {
+    var last = VIA ? savedRoom() : "";
+    if (last.length !== 4) { createRoom(0); return; }
+    db.ref("rooms/" + last).once("value", function (snap) {
+      var data = snap.val();
+      if (data && data.tvId === uid && data.game === GAME && !expired(data) && !(data.life && data.life.closed)) watch(last);
+      else createRoom(0);
+    }, function () { createRoom(0); });
+  }
+  function goHubMenu() {
+    var q = [];
+    if (code) q.push("room=" + code);
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
+  }
+  function toRootTv(roomCode) { location.replace("../../tv.html?room=" + roomCode + emuQuery() + viaQuery()); }
+
+  function lifeCtx() {
+    var st = stageNow();
+    return {
+      side: "tv", code: code, uid: uid, game: GAME, stage: st,
+      inGame: st === "play", over: st === "over", isHost: false, now: serverNow,
+      node: "dialin",
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  var leaving = false;
+  function leaveRoom(why) {
+    if (leaving) return;
+    leaving = true;
+    var from = code, ref = roomRef, done = false;
+    var go = function () { if (done) return; done = true; if (from && window.GnLife) window.GnLife.tvLeft(from); leaveNow(); };
+    if (ref && room && !(room.life && room.life.closed)) {
+      ref.child("life").update({ closed: serverNow(), why: why || (stageNow() === "over" ? "done" : "menu"), pause: null }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
+  }
+  function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+  function leaveNow() {
+    if (roomRef) roomRef.off();
+    roomRef = null; room = null; S = null; sRaw = ""; code = ""; qrFor = "";
+    goHubMenu();
+  }
+
+  function watch(next) {
+    if (roomRef) roomRef.off();
+    code = next; room = null; S = null; sRaw = ""; seenMark = ""; opened = "";
+    try { history.replaceState(null, "", location.pathname + "?room=" + code + emuQuery() + viaQuery()); } catch (e) {}
+    roomRef = db.ref("rooms/" + code);
+    roomRef.on("value", function (snap) {
+      if (!snap.exists()) { room = null; message("No room " + code + "."); return; }
+      var data = snap.val() || {};
+      if (expired(data)) { message("Room " + code + " has expired."); return; }
+      if (data.game === "lobby") { goHubMenu(); return; }
+      if (data.game !== GAME) {
+        if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
+        message("Room " + code + " is a different game.");
+        return;
+      }
+      if (followGo(data)) return;
+      room = data;
+      if (data.life && data.life.closed) {
+        if (NOINPUT) { if (window.GnLife) window.GnLife.tvLeft(code); message("That game ended."); return; }
+        leaveRoom("");
+        return;
+      }
+      parseState();
+      var g = gNode();
+      if ((g.stage === "lobby" || g.stage === "over") && typeof g.start === "number") tickGame(null);
+      render();
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
+    }, function () { message("Lost the connection. Check the TV's internet."); });
+  }
+
+  var bridgeSent = "";
+  function tellShell(force) {
+    if (!BRIDGE || !code || !room) return;
+    var stage = stageNow();
+    var key = code + "|" + GAME + "|" + stage;
+    if (!force && key === bridgeSent) return;
+    bridgeSent = key;
+    BRIDGE.send("tv-room", { code: code, url: joinUrl(code), game: GAME, stage: stage, via: VIA || "browser" });
+  }
+  if (BRIDGE) BRIDGE.on("hello", function () { tellShell(true); });
+
+  var going = "";
+  function followGo(data) {
+    var next = data && data.go;
+    if (!next || !uid || data.tvId !== uid || next === code || going === next) return false;
+    if (!/^[A-Z]{4}$/.test(next)) return false;
+    going = next;
+    var from = code;
+    db.ref("rooms/" + next).once("value", function (snap) {
+      var target = snap.val();
+      going = "";
+      if (from !== code) return;
+      var ok = target && target.tvId === uid && !expired(target) && !(target.life && target.life.closed) && (target.game === GAME || ROOT_GAMES[target.game]);
+      if (roomRef) roomRef.child("go").remove().catch(function () {});
+      if (!ok) return;
+      if (target.game !== GAME) { toRootTv(next); return; }
+      saveRoom(next);
+      watch(next);
+    }, function () { going = ""; });
+    return false;
+  }
+
+  function focusables() {
+    var list = document.querySelectorAll(".tv-focus"), out = [], i;
+    for (i = 0; i < list.length; i++) if ((list[i].offsetWidth || list[i].offsetHeight) && !list[i].disabled && !list[i].hidden) out.push(list[i]);
+    return out;
+  }
+  document.addEventListener("keydown", function (event) {
+    var kc = event.keyCode, key = event.key || "";
+    var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack" || kc === 8;
+    if (isBack && !event.defaultPrevented) {
+      var lifeOpen = document.getElementById("gn-life") && !document.getElementById("gn-life").hidden;
+      if (!lifeOpen && stageNow() !== "play") { event.preventDefault(); leave(); }
+      return;
+    }
+    if (key === "Enter" || kc === 13) return;
+    var back = key === "ArrowUp" || key === "ArrowLeft" || kc === 37 || kc === 38;
+    var fwd = key === "ArrowDown" || key === "ArrowRight" || kc === 39 || kc === 40;
+    if (!back && !fwd) return;
+    var list = focusables();
+    if (!list.length) return;
+    var at = list.indexOf(document.activeElement);
+    var next = at === -1 ? 0 : (at + (fwd ? 1 : -1) + list.length) % list.length;
+    list[next].focus();
+    event.preventDefault();
+  });
+
+  if (els["tv-change"]) els["tv-change"].addEventListener("click", leave);
+  if (els["tv-start"]) els["tv-start"].addEventListener("click", askStart);
+  if (els["tv-again"]) els["tv-again"].addEventListener("click", askStart);
+  if (els["tv-next"]) els["tv-next"].addEventListener("click", function () {
+    tickGame({ k: "next", by: (room && room.hostId) || "" });
+  });
+  if (els["tv-gear"]) els["tv-gear"].addEventListener("click", function () {
+    var open = els["di-gear"].hasAttribute("hidden");
+    show(els["di-gear"], open);
+    els["tv-gear"].setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  if (els["di-opt-pack"]) els["di-opt-pack"].addEventListener("click", function () {
+    var packs = ["mix"].concat(PK.ORDER), c = cfg(), at = packs.indexOf(c.pack);
+    setCfg({ pack: packs[(at + 1) % packs.length] });
+  });
+  if (els["di-opt-rounds"]) els["di-opt-rounds"].addEventListener("click", function () {
+    var c = cfg(), at = E.ROUNDS.indexOf(c.rounds);
+    setCfg({ rounds: E.ROUNDS[(at + 1) % E.ROUNDS.length] });
+  });
+  if (els["di-opt-mode"]) els["di-opt-mode"].addEventListener("click", function () {
+    setCfg({ mode: cfg().mode === "teams" ? "ffa" : "teams" });
+  });
+  if (els["tv-full"]) els["tv-full"].addEventListener("click", function () {
+    var root = document.documentElement, doc = document;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) doc.exitFullscreen();
+      else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      return;
+    }
+    try { if (root.requestFullscreen) root.requestFullscreen(); else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen(); } catch (e) {}
+  });
+
+  function paintDemo() {
+    var spec = { L: "Underrated", R: "Overrated" };
+    var target = 34;
+    S = { ph: "reveal", r: 2, n: 6, giver: "sam", spec: spec, clue: "Cult classic", target: target, locks: { sam: 36, alex: 70 }, res: [{ p: "sam", band: "bull", pts: 4 }, { p: "alex", band: "miss", pts: 0 }] };
+    room = { players: { sam: { name: "Sam", av: 5 }, alex: { name: "Alex", av: 0 } } };
+    screen("tv-game");
+    setText(els["di-round"], "Round 2 / 6");
+    setText(els["di-who"], "Sam");
+    setText(els["di-clue"], "Cult classic");
+    setText(els["di-left"], spec.L);
+    setText(els["di-right"], spec.R);
+    els["di-slot"].innerHTML = E.dialSvg({
+      w: 900, h: 460, needle: target, showZones: true, target: target,
+      markers: [{ pos: 36, color: "#4dabf7" }, { pos: 70, color: "#f783ac" }]
+    });
+    els["di-scores"].innerHTML = '<li class="is-bull">Sam  4</li><li class="is-miss">Alex  0</li>';
+    show(els["tv-next"], true);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { els["di-stage"].className = "di-stage is-open"; });
+    });
+  }
+
+  function boot() {
+    if (param("demo") === "reveal") { paintDemo(); return; }
+    if (!window.firebase || !E || !PK) { message("Couldn't load. Check the TV's internet, then reload."); return; }
+    var app = firebase.initializeApp(CONFIG);
+    var auth = firebase.auth(app);
+    db = firebase.database(app);
+    if (EMU) {
+      auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true });
+      db.useEmulator("127.0.0.1", 9000);
+    }
+    db.ref(".info/serverTimeOffset").on("value", function (snap) { var v = snap.val(); offset = typeof v === "number" ? v : 0; });
+    if (window.GnSound) { window.GnSound.music(true); window.GnSound.paint(); }
+    var first = normalizeCode(param("room") || param("code"));
+    message(first.length === 4 ? "Connecting" : "Opening a room");
+    var started = false;
+    auth.onAuthStateChanged(function (user) {
+      if (!user || started) return;
+      started = true;
+      uid = user.uid;
+      if (window.GnLife) window.GnLife.tvSweep(db, uid, first);
+      if (first.length === 4) watch(first);
+      else openRoom();
+    });
+    auth.signInAnonymously().catch(function () { if (!started) message("Couldn't connect. Check the TV's internet, then reload."); });
+  }
+  boot();
+})();
