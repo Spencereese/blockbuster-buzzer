@@ -24,7 +24,7 @@
   function $(id) { return document.getElementById(id); }
 
   var els = {};
-  ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
+  ["tv-room", "tv-full", "tv-change", "tv-change-room", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
     "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
@@ -156,7 +156,8 @@
   var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
-    show(els["tv-change"], id !== "tv-entry");
+    var changing = els["tv-change-room"] && !els["tv-change-room"].hidden;
+    show(els["tv-change"], id !== "tv-entry" && !(id === "tv-msg" && changing));
     if (id === "tv-entry") {
       setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
     }
@@ -164,6 +165,7 @@
 
   function message(text) {
     setText(els["tv-msg-text"], text);
+    show(els["tv-change-room"], false);
     screen("tv-msg");
   }
 
@@ -252,16 +254,64 @@
     }).join("");
   }
 
-  function avatarColor(row) {
-    if (row.av >= 0) return AVATARS[row.av];
+  function rawAvatarColor(row) {
+    if (row.av >= 0 && row.av < AVATARS.length) return AVATARS[row.av];
     var h = 0;
-    for (var i = 0; i < row.pid.length; i++) h = (h * 31 + row.pid.charCodeAt(i)) % 9973;
+    var id = row.pid || row.name || "?";
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
     return AVATARS[h % AVATARS.length];
   }
 
+  /* Same first letter (Tim, Tina, Tom) gets a longer mark, and a color
+     already used by someone earlier in the room moves along the palette. */
+  function avatarMark(row) {
+    var rows = room && room.players ? playerRows(room.players) : [row];
+    function parts(name) {
+      return String(name || "?").replace(/^\s+|\s+$/g, "").split(/\s+/).filter(function (w) { return w; });
+    }
+    function count(fn) {
+      var mine = fn(parts(row.name));
+      var n = 0;
+      for (var i = 0; i < rows.length; i++) if (fn(parts(rows[i].name)).toLowerCase() === mine.toLowerCase()) n++;
+      return n;
+    }
+    var first = parts(row.name)[0] || "?";
+    if (count(function (p) { return (p[0] || "?").charAt(0); }) <= 1) return first.charAt(0).toUpperCase();
+    var last = parts(row.name);
+    if (last.length > 1 && count(function (p) {
+      return (p[0] || "?").charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : "");
+    }) <= 1) return (first.charAt(0) + last[last.length - 1].charAt(0)).toUpperCase();
+    var len;
+    for (len = 2; len <= Math.min(3, first.length); len++) {
+      if (count(function (p) { return (p[0] || "").slice(0, len); }) <= 1) {
+        var s = first.slice(0, len);
+        return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+      }
+    }
+    return first.slice(0, 3).charAt(0).toUpperCase() + first.slice(1, 3).toLowerCase();
+  }
+
+  function avatarColor(row) {
+    var rows = room && room.players ? playerRows(room.players) : [row];
+    var assigned = {};
+    var i, j, color;
+    for (i = 0; i < rows.length; i++) {
+      var used = {};
+      for (j = 0; j < i; j++) used[assigned[rows[j].pid]] = true;
+      color = rawAvatarColor(rows[i]);
+      if (used[color]) {
+        for (j = 0; j < AVATARS.length; j++) if (!used[AVATARS[j]]) { color = AVATARS[j]; break; }
+      }
+      assigned[rows[i].pid] = color;
+      if (rows[i].pid === row.pid) return color;
+    }
+    return rawAvatarColor(row);
+  }
+
   function avatarHtml(row, cls) {
-    var letter = (row.name || "?").charAt(0).toUpperCase();
-    return '<span class="tv-av' + (cls ? " " + cls : "") + '" style="background:' + avatarColor(row) + '">' + esc(letter) + "</span>";
+    var mark = avatarMark(row);
+    var long = mark.length > 1 ? " is-long" : "";
+    return '<span class="tv-av' + long + (cls ? " " + cls : "") + '" style="background:' + avatarColor(row) + '">' + esc(mark) + "</span>";
   }
 
   var CROWN = '<svg class="tv-crown" viewBox="0 0 24 24" aria-label="Leader"><path d="M2 8.5l5.2 4L12 5l4.8 7.5L22 8.5 19.6 19H4.4z" fill="#ffc83d" stroke="#8a5a00" stroke-width="1"/></svg>';
@@ -1553,9 +1603,13 @@
   function deadRoom(text) {
     clearTimeout(deadTimer);
     if (!VIA) {
-      message(text + " Press Change room to open a new one.");
+      show(els["tv-change-room"], true);
+      setText(els["tv-msg-text"], text + " Press Change room to pick a game.");
+      screen("tv-msg");
+      setTimeout(function () { try { els["tv-change-room"].focus(); } catch (e) {} }, 0);
       return;
     }
+    show(els["tv-change-room"], false);
     message(text + " Opening a new room…");
     var from = code;
     deadTimer = setTimeout(function () {
@@ -1670,6 +1724,14 @@
   });
 
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-change-room"]) els["tv-change-room"].addEventListener("click", function () {
+    clearTimeout(deadTimer);
+    if (roomRef) { try { roomRef.off(); } catch (e) {} }
+    roomRef = null;
+    room = null;
+    code = "";
+    showMenu();
+  });
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
   function setGame(next) {
     if (!roomRef || !room) return;

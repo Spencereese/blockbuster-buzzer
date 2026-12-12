@@ -71,5 +71,17 @@
 .t5-board { list-style: none; margin: 8px 0; padding: 0; }
 .t5-board li { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 700; }
 .t5-board li.is-me { color: var(--accent); }
+.t5-host {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #9a0c22;
+  color: #fff8ee;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
 .t5-remote { display: flex; gap: 8px; margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); }
 .t5-remote .btn { flex: 1; }

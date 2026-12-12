@@ -6,9 +6,9 @@
    The host mirrors who has locked in (never the card) into the room, then
    reveals every card at once. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost } from "../hostsync.js";
+import { joinHost, handOff, autoHost, markOnline, markLeaving } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp
+  ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const R = window.TAKE5_RULES;
@@ -60,6 +60,10 @@ let picks = {};
 let picksUnwatch = null;
 let picksN = -1;
 let engineBusy = false;
+let leaving = false;
+let sawOtherHost = false;
+let handoffBusy = false;
+let holdRemain = null;
 let engineAgain = false;
 let lastStart = 0;
 let armedKey = "";
@@ -84,7 +88,7 @@ function path() { return "rooms/" + code; }
 function seatIds() {
   const seats = t5().seats || {};
   const players = (room && room.players) || {};
-  return Object.keys(seats).filter((id) => seats[id] === true)
+  return Object.keys(seats).filter((id) => seats[id] === true && players[id])
     .sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0) || (a < b ? -1 : 1));
 }
 function isSeated() { return seatIds().indexOf(uid) !== -1; }
@@ -169,6 +173,22 @@ function miniRows(rows, pickable) {
   }).join("") + "</ol>";
 }
 
+/* Two phones never share a color: a taken one moves to the next free one. */
+function freeAv(players, want) {
+  const n = AVATARS.length;
+  if (!n) return want;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => {
+    const row = players[pid];
+    if (pid !== uid && row && typeof row.av === "number") used[row.av] = true;
+  });
+  for (let i = 0; i < n; i += 1) {
+    const c = (want + i) % n;
+    if (!used[c]) return c;
+  }
+  return want;
+}
+
 /* ---------- join ---------- */
 
 function paintAvatars() {
@@ -205,14 +225,16 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref,
+    av: typeof (previous && previous.av) === "number" ? previous.av : freeAv(data.players, avPref),
+    on: true,
     ...iconField()
   });
-  /* First phone in hosts; a join never replaces a host who is still here
-     (compare-and-set), and this phone shows what the database says. */
+  /* First phone in hosts. Re-read so a host who is already seated stays host. */
   let note = "";
-  const hostId = await joinHost(value, uid, data);
-  if (wantHost && hostId !== uid && data.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
+  const fresh = (await get(ref(db, "rooms/" + value))).val() || data;
+  let hostId = await joinHost(value, uid, fresh);
+  if (!hostId) hostId = await joinHost(value, uid, Object.assign({}, fresh, { hostId: "" }));
+  if (wantHost && hostId !== uid && fresh.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
   code = value;
   myName = name;
   room = Object.assign({}, data, { hostId });
@@ -223,7 +245,60 @@ async function joinRoom(value, name, wantHost) {
   show(els.gate, false);
   show(els.play, true);
   watchRoom();
+  markOnline(value, uid);
   return true;
+}
+
+/* Leaving drops this seat and, if we were hosting, hands the seat to the
+   next player before the row disappears. */
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  try { localStorage.removeItem(PLAYER_KEY); } catch (e) {}
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
+  const now = serverNow();
+  const players = room0.players || {};
+  const alive = Object.keys(players).filter((pid) => pid !== uid && !(window.GnHost && window.GnHost.isGone(players[pid], now)));
+  const stage = (room0[GAME] && room0[GAME].stage) || "lobby";
+  const tv = !!room0.tvId;
+  const closed = !!(room0.life && room0.life.closed);
+  try {
+    if (!tv && !alive.length) {
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "rooms/" + was));
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (wasHost) {
+      if (stage === "over" && !tv && !closed) {
+        await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
+      }
+      await handOff(was, uid, room0, now);
+    }
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+    await markLeaving(was);
+  } catch (e) {}
+}
+
+function hostWatch() {
+  if (!room || !code || !uid || leaving) return;
+  if (room.hostId && room.hostId !== uid) sawOtherHost = true;
+  if (isHost() && sawOtherHost) {
+    sawOtherHost = false;
+    const stage = t5().stage || "lobby";
+    if (stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
+  }
+  if (handoffBusy || !window.GnHost || !window.GnHost.hostAbsent(room)) return;
+  if ((room.life && room.life.closed) || t5().stage === "over") return;
+  handoffBusy = true;
+  autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
 }
 
 /* Room lifecycle (gn-life.js): Pause / Quit, Game over, follow the TV. */
@@ -232,7 +307,7 @@ function lifeSync() {
   const st = t5().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: GAME, stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: GAME,
+    isHost: isHost(), hostQuit: true, onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: GAME,
     write: (patch) => update(ref(db, path()), patch)
   });
 }
@@ -240,6 +315,7 @@ function lifeSync() {
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
+    if (leaving) return;
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
     if (room.game && room.game !== GAME) { goGame(room.game, code, myName); return; }
@@ -248,6 +324,7 @@ function watchRoom() {
     if (isHost()) { watchAllHands(); watchPicks(); pumpEngine(); }
     render();
     lifeSync();
+    hostWatch();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -305,9 +382,15 @@ function arm(key, at, fn) {
   armedKey = key;
   armedTimer = setTimeout(() => {
     armedTimer = 0; armedKey = "";
+    /* Back confirmation is open: don't play a card or take a row behind it. */
+    if (leaveSheetOpen()) { arm(key.split("@")[0], serverNow() + 600, fn); return; }
     if (window.GnLife && window.GnLife.frozen()) return;
     fn();
   }, Math.max(60, at - serverNow()) + 60);
+}
+function leaveSheetOpen() {
+  const el = document.getElementById("gn-life");
+  return !!(el && !el.hidden && el.getAttribute("data-view") === "sheet");
 }
 function once(key) { if (done[key]) return false; done[key] = true; return true; }
 
@@ -500,6 +583,11 @@ async function pumpEngine() {
       const s = t5();
       const stage = s.stage || "lobby";
       const n = s.n || 0;
+      await sweepSeats();
+      if (s.chooser && stage === "row" && !(room.players || {})[s.chooser]) {
+        await placeFromRow(n, null);
+        continue;
+      }
       if ((stage === "lobby" || stage === "over") && s.start && s.start > lastStart) {
         lastStart = s.start;
         /* Ignore a stale start left over from an earlier game. */
@@ -527,6 +615,17 @@ async function pumpEngine() {
 }
 
 function seatCandidates() { return Math.min(MAX_SEATS, Object.keys((room && room.players) || {}).length); }
+
+/* A seat whose player has left should not stay "Picking". */
+async function sweepSeats() {
+  if (!isHost() || !room) return;
+  const seats = t5().seats || {};
+  const players = room.players || {};
+  const patch = {};
+  Object.keys(seats).forEach((id) => { if (seats[id] && !players[id]) patch[id] = null; });
+  if (!Object.keys(patch).length) return;
+  await update(ref(db, path() + "/" + GAME + "/seats"), patch);
+}
 
 /* ---------- player actions ---------- */
 
@@ -563,9 +662,31 @@ async function askStart() {
 
 function clockText() {
   const t = t5().timer;
-  if (!t || !t.endsAt) return "";
-  const left = Math.max(0, Math.ceil((t.endsAt - serverNow()) / 1000));
-  return left + "s";
+  if (!t) return "";
+  const leftMs = holdRemain != null ? holdRemain : (t.endsAt ? Math.max(0, t.endsAt - serverNow()) : 0);
+  if (!t.endsAt && holdRemain == null) return "";
+  return Math.max(0, Math.ceil(leftMs / 1000)) + "s";
+}
+/* While Leave? is up, keep the shared clock parked on the time that was left
+   so it doesn't run out behind the dialog. endsAt stays a running timer. */
+async function parkClock() {
+  if (!isHost()) return;
+  const t = t5().timer;
+  if (!t || t.status !== "run" || typeof t.endsAt !== "number") return;
+  if (leaveSheetOpen()) {
+    if (holdRemain == null) holdRemain = Math.max(0, t.endsAt - serverNow());
+    const endsAt = serverNow() + Math.max(holdRemain, 800);
+    if (Math.abs(t.endsAt - endsAt) > 350) {
+      try { await update(ref(db, path() + "/" + GAME + "/timer"), { status: "run", endsAt, len: t.len || 1000 }); } catch (e) {}
+    }
+    return;
+  }
+  if (holdRemain == null) return;
+  const remain = holdRemain;
+  holdRemain = null;
+  try {
+    await update(ref(db, path() + "/" + GAME + "/timer"), { status: "run", endsAt: serverNow() + remain, len: t.len || 1000 });
+  } catch (e) {}
 }
 
 function handHtml(hand, canPick, picked) {
@@ -584,7 +705,7 @@ function icoOf(pid) {
 function renderLobby() {
   const players = room.players || {};
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
-  const list = ids.map((id) => icoOf(id) + esc(nameOf(id)) + (id === room.hostId ? " (host)" : "")).join(", ") || "Waiting";
+  const list = ids.map((id) => icoOf(id) + esc(nameOf(id)) + (id === room.hostId ? ' <span class="t5-host">Host</span>' : "")).join(", ") || "Waiting";
   const host = isHost();
   const chips = (key, values, now, unit) => values.map((v) =>
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`
@@ -774,10 +895,18 @@ function bindView() {
 
 function startTick() {
   if (tick) return;
+  let frozen = "";
   tick = setInterval(() => {
     const el = $("clock");
+    parkClock();
+    if (leaveSheetOpen()) {
+      if (!frozen) frozen = (el && el.textContent) || clockText();
+      if (el) el.textContent = frozen;
+      return;
+    }
+    frozen = "";
     if (el) el.textContent = clockText();
-  }, 500);
+  }, 400);
 }
 
 els["join-av"].addEventListener("click", (event) => {

@@ -101,7 +101,7 @@
 
   function renderSetup() {
     root.innerHTML =
-      '<p class="game-sub">Lowest score wins.</p>' +
+      '<p class="game-sub">Lowest score wins. 2–10 players.</p>' +
       '<label class="limit-field"><span>Game ends at</span><input id="limit" type="number" inputmode="numeric" min="1" max="999" value="' + state.limit + '"></label>' +
       '<h2 class="section-label">Players</h2>' +
       '<div id="roster">' + state.players.map(function (p, i) {
@@ -203,7 +203,7 @@
       }
       if (state.players.length < 2 || state.players.length > 10) {
         var err = document.getElementById("setup-error");
-        if (err) err.textContent = "Use 2 to 10 players.";
+        if (err) err.textContent = "Use 2–10 players.";
         return;
       }
       state.started = true;

@@ -2,7 +2,7 @@
    Winner draws 4, keeps 2, gives 2. Loser draws 2, keeps 1, gives 1.
    The host phone holds the deck. Titles live in secret/{code}/bb/hands. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost } from "../hostsync.js";
+import { joinHost, handOff, autoHost, markOnline, markLeaving } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -47,6 +47,9 @@ let offset = 0;
 let expireTimer = 0;
 let lastReact = 0;
 let engineBusy = false;
+let leaving = false;
+let sawOtherHost = false;
+let handoffBusy = false;
 const TEST = (function () {
   try {
     const host = location.hostname;
@@ -107,6 +110,21 @@ function ticketsNeeded() {
   return (PACK.ticketsNeeded && PACK.ticketsNeeded(playMode())) || 1;
 }
 function path() { return "rooms/" + code; }
+/* Two phones never share a color: a taken one moves to the next free one. */
+function freeAv(players, want) {
+  const n = AVATARS.length;
+  if (!n) return want;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => {
+    const row = players[pid];
+    if (pid !== uid && row && typeof row.av === "number") used[row.av] = true;
+  });
+  for (let i = 0; i < n; i += 1) {
+    const c = (want + i) % n;
+    if (!used[c]) return c;
+  }
+  return want;
+}
 function showCodeInUrl(next) {
   try {
     const url = new URL(location.href);
@@ -166,17 +184,20 @@ async function joinRoom(value, name, wantHost) {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref,
+    av: typeof (previous && previous.av) === "number" ? previous.av : freeAv(data.players, avPref),
+    on: true,
     ...iconField()
   });
   if (previous && (previous.team === "gold" || previous.team === "blue")) {
     await update(mineRef, { team: previous.team });
   }
-  /* First phone in hosts; a join never replaces a host who is still here
-     (compare-and-set), and this phone shows what the database says. */
+  /* First phone in hosts. Re-read so a host who sat down while we were
+     writing our seat is still the host (a join never replaces them). */
   let note = "";
-  const hostId = await joinHost(value, uid, data);
-  if (wantHost && hostId !== uid && data.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
+  const fresh = (await get(ref(db, "rooms/" + value))).val() || data;
+  let hostId = await joinHost(value, uid, fresh);
+  if (!hostId) hostId = await joinHost(value, uid, Object.assign({}, fresh, { hostId: "" }));
+  if (wantHost && hostId !== uid && fresh.hostId !== uid) note = "Someone is already hosting. You're in as a player.";
   code = value;
   myName = name;
   room = Object.assign({}, data, { hostId });
@@ -188,7 +209,60 @@ async function joinRoom(value, name, wantHost) {
   show(els.play, true);
   if (els["room-code"]) els["room-code"].textContent = value;
   watchRoom();
+  markOnline(value, uid);
   return true;
+}
+
+/* Leaving drops this seat. The host's seat passes to the next player still
+   here before the row is removed, so the lobby count and Start stay in step. */
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  try { localStorage.removeItem(PLAYER_KEY); } catch (e) {}
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
+  const now = serverNow();
+  const players = room0.players || {};
+  const alive = Object.keys(players).filter((pid) => pid !== uid && !(window.GnHost && window.GnHost.isGone(players[pid], now)));
+  const stage = (room0.blockbuster && room0.blockbuster.stage) || "lobby";
+  const tv = !!room0.tvId;
+  const closed = !!(room0.life && room0.life.closed);
+  try {
+    if (!tv && !alive.length) {
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "rooms/" + was));
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (wasHost) {
+      if (stage === "over" && !tv && !closed) {
+        await update(ref(db, "rooms/" + was), { "life/closed": serverNow(), "life/why": "done", "life/pause": null });
+      }
+      await handOff(was, uid, room0, now);
+    }
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+    await markLeaving(was);
+  } catch (e) {}
+}
+
+function hostWatch() {
+  if (!room || !code || !uid || leaving) return;
+  if (room.hostId && room.hostId !== uid) sawOtherHost = true;
+  if (isHost() && sawOtherHost) {
+    sawOtherHost = false;
+    const stage = bb().stage || "lobby";
+    if (stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
+  }
+  if (handoffBusy || !window.GnHost || !window.GnHost.hostAbsent(room)) return;
+  if ((room.life && room.life.closed) || bb().stage === "over") return;
+  handoffBusy = true;
+  autoHost(code, uid, room, serverNow()).catch(() => false).then(() => { handoffBusy = false; });
 }
 
 /* Room lifecycle (gn-life.js). The host's own pause freezes the clock. */
@@ -198,7 +272,7 @@ function lifeSync() {
   const st = bb().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: "blockbuster", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "blockbuster",
+    isHost: isHost(), hostQuit: true, onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "blockbuster",
     write: (patch) => update(ref(db, path()), patch),
     hostPause: () => {
       const s = bb();
@@ -215,6 +289,7 @@ function lifeSync() {
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
+    if (leaving) return;
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
     if (room.game && room.game !== "blockbuster") {
@@ -231,6 +306,7 @@ function watchRoom() {
     if (isHost()) pumpEngine();
     render();
     lifeSync();
+    hostWatch();
   }, () => setError("Lost the connection. Check your internet."));
 }
 
@@ -458,7 +534,7 @@ async function expireH2H() {
   const turn = bb().turn;
   if (!turn) return; /* nobody buzzed; host skips */
   const winner = otherTeam(turn);
-  await finishH2H(winner);
+  await finishH2H(winner, "timeout");
 }
 
 async function resolveChallenge(ok) {
@@ -467,10 +543,10 @@ async function resolveChallenge(ok) {
   /* If no turn yet, ignore. If the answer is valid, the team that provided it wins.
      That team is the one who just buzzed, i.e. not currently on the clock. */
   const winner = ok ? (bb().turn ? otherTeam(bb().turn) : challengedTeam) : teamOfPid(bb().challenge.by) || otherTeam(challengedTeam);
-  await finishH2H(winner);
+  await finishH2H(winner, ok ? "valid" : "challenge");
 }
 
-async function finishH2H(winner) {
+async function finishH2H(winner, why) {
   clearExpire();
   const loser = otherTeam(winner);
   const face = bb().face || {};
@@ -481,9 +557,13 @@ async function finishH2H(winner) {
   const publicMovies = (list) => list.map((m) => ({ id: m.id, title: m.title, genre: m.genre }));
   await set(ref(db, "secret/" + code + "/bb/hands/" + winUid), { role: "winner", team: winner, movies: publicMovies(winDraw) });
   await set(ref(db, "secret/" + code + "/bb/hands/" + loseUid), { role: "loser", team: loser, movies: publicMovies(loseDraw) });
+  /* cat is free text and the deal screen no longer shows the category, so the
+     win line lives there. A new field would be rejected by the room rules. */
+  const whyLine = why === "timeout" ? "Time ran out." : why === "valid" ? "Valid title." : why === "challenge" ? "The title was thrown out." : "";
   await update(ref(db, path() + "/blockbuster"), {
     stage: "deal",
     winner,
+    cat: whyLine || bb().cat || "",
     open: false,
     timer: null,
     challenge: null,
@@ -917,8 +997,9 @@ function playerName(pid) {
 }
 
 function renderLobby() {
-  const gold = teamPlayers("gold").map((pid) => icoOf(pid) + esc(playerName(pid))).join(", ") || "Waiting";
-  const blue = teamPlayers("blue").map((pid) => icoOf(pid) + esc(playerName(pid))).join(", ") || "Waiting";
+  const who = (pid) => icoOf(pid) + esc(playerName(pid)) + (pid === room.hostId ? ' <span class="bb-host">Host</span>' : "");
+  const gold = teamPlayers("gold").map(who).join(", ") || "Waiting";
+  const blue = teamPlayers("blue").map(who).join(", ") || "Waiting";
   const team = myTeam();
   const packs = PACK.packs || [];
   const on = packsOn();
@@ -958,7 +1039,12 @@ function renderH2h() {
     <p class="bb-status">${esc(bb().cat || "")}</p>
     <p>${esc(playerName(face.gold))} (Gold) vs ${esc(playerName(face.blue))} (Blue)</p>
     ${isFace() ? `<button type="button" class="bb-buzz" id="bb-buzz" ${myTurn ? "" : "disabled"}>Buzz</button>
-      <p class="fine">${bb().turn ? (teamOfPid(uid) === bb().turn ? "Name a movie, then buzz." : "Wait for your 15 seconds.") : "Name a movie, then buzz."}</p>`
+      <p class="fine">${(() => {
+        const turn = bb().turn;
+        if (!turn) return "Name a movie, then buzz. That starts the other team's 15 seconds.";
+        if (teamOfPid(uid) === turn) return "Your 15 seconds. Name a movie, then buzz.";
+        return "You buzzed. They have 15 seconds. If they buzz back, you get another 15.";
+      })()}</p>`
       : `<p class="bb-status">Watch and mime. Don't talk.</p>`}
     ${bb().challenge ? `<p class="bb-status">Challenge is in. The host will decide.</p>` : canChal ? `<button type="button" class="btn btn-ghost" id="bb-challenge">Challenge</button>` : ""}`;
 }
