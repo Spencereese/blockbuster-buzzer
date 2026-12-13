@@ -273,18 +273,23 @@
     flashKey = key;
     if (first) return;
     if (window.HJ && JUICE_COVERS[(key.match(/^[a-z]+/) || [""])[0]]) return;
-    if (window.HJ && window.HJ.cue) { window.HJ.cue(function () { showFlash(text, kind); }, 2300); return; }
+    /* v8.2: a flash that waited in the callout queue past its own beat (S.a moved on) is dropped, not shown late. */
+    var fa = S ? S.a : -1;
+    if (kind === "top") { showFlash(text, kind); return; }
+    if (window.HJ && window.HJ.cue) { window.HJ.cue(function () { if (S && S.a !== fa) return; showFlash(text, kind); }, kind === "top" ? 1300 : 2300); return; }
     showFlash(text, kind);
   }
   function showFlash(text, kind) {
     var el = els["tv-flash"];
+    /* v8.2: the catch intro is a short strip above the cards, and never shows late once throwing has started. */
+    if (kind === "top" && (!S || S.stage !== "catch" || Object.keys(inputsNow()).length)) return;
     el.className = "tv-flash" + (kind ? " is-" + kind : "");
     el.innerHTML = "<span>" + esc(text) + "</span>";
     show(el, false);
     void el.offsetWidth;
     show(el, true);
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () { show(el, false); }, 2300);
+    flashTimer = setTimeout(function () { show(el, false); }, kind === "top" ? 1300 : 2300);
   }
   function anyCaught() {
     if (S.sres) return !!S.sres.ok;
@@ -302,6 +307,8 @@
   function maybeFlash() {
     if (!S) return;
     var st = S.stage;
+    var fl = els["tv-flash"];
+    if (fl && !fl.hidden && fl.className.indexOf("is-top") !== -1 && (st !== "catch" || Object.keys(inputsNow()).length)) { clearTimeout(flashTimer); show(fl, false); }
     if (S.ev && S.ev.at && serverNow() - S.ev.at < 6000 && flashKey !== "ev" + S.ev.at && flashKey) { flash("ev" + S.ev.at, S.ev.t === "goal" ? "Room goal done! +3c each" : S.ev.txt, S.ev.t === "goal" ? "bloom" : "gift"); return; }
     if (st === "catch" && S.cr && S.cr.why === "victory" && S.sight && S.sight.id === S.feat) { flash("ft" + S.a, "This week's featured!", "shimmer"); return; }
     if (st === "catch" && S.cr && S.cr.why === "victory" && !S.sight) { flash("fr" + S.a, "Freed from the hall!"); return; }
@@ -315,7 +322,7 @@
     if (st === "clash" && S.clash && S.clash.duo) { flash("du" + S.a, "DUO: " + S.clash.duo + "!", "bloom"); return; }
     if (st === "clash" && S.clash && S.clash.raid && !hasLine(S.clash.lines, "teamcombo")) { flash("ra" + S.a, "TEAM RALLY!", "bloom"); return; }
     if (st === "catch" && S.sight) flash("si" + S.a, ((creature(S.sight.id) || {}).rarity >= 3 ? "Legendary sighted!" : "Rare sighting!"), "shimmer");
-    else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone throw!");
+    else if (st === "catch" && S.wm && Object.keys(S.wm).length > 1) flash("sw" + S.a, "Swarm! Everyone throw!", "top");
     else if (st === "result" && S.sres && S.sres.ok) flash("sr" + S.a, "Caught together!", "shimmer");
     else if (st === "result" && anyShimmer()) flash("sh" + S.a, "Rare catch!", "shimmer");
     else if (st === "clash" && S.clash && !S.clash.rise && hasLine(S.clash.lines, "teamcombo")) flash("tc" + S.a, "TEAM COMBO!", "bloom");
@@ -925,9 +932,9 @@
     presentIds().forEach(function (pid) {
       var v = ins[pid];
       if (!v || v.k !== "act") return;
-      var c = it.k === "crown" ? (it.act === "cheer" ? (v.v === "cheer" || v.v === "spirit") : it.act === "guard" ? (v.v === "guard" || v.v === "wisp") : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || (v.v === "spirit" && v.q >= 35))) :
+      var c = it.k === "crown" ? (it.act === "cheer" ? (v.v === "cheer" || v.v === "spirit" || v.v === "scheer") : it.act === "guard" ? (v.v === "guard" || v.v === "wisp") : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || v.v === "sbreak" || (v.v === "spirit" && v.q >= 35))) :
         it.k === "stampede" && v.v === "wisp" ? true :
-        it.k === "howl" ? (v.v === "cheer" || v.v === "spirit") : it.k === "pincer" ? (v.v === "guard" && (pid === it.u || pid === it.u2)) : it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
+        it.k === "howl" ? (v.v === "cheer" || v.v === "spirit" || v.v === "scheer") : it.k === "pincer" ? (v.v === "guard" && (pid === it.u || pid === it.u2)) : it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
       if (c) got.push(pid);
     });
     var met = got.length >= it.need;
@@ -960,6 +967,11 @@
       (c.lines || []).forEach(function (l) { if (l.t === "ko" && l.u) koU[l.u] = 1; if (l.t === "bloom" && l.u) blU[l.u] = 1; });
     }
     var allHit = c && c.taken > 0 && /^(sweep|blast|thorns|stampede|howl|drain|ward|crown)$/.test(c.k || "");
+    var plan = mode === "battle" && E.comboPlan ? E.comboPlan(S, ins) : null, spU = {}, sbU = {};
+    if (c) {
+      (c.sp || []).forEach(function (x) { if (x.u) spU[x.u] = x; });
+      (c.hits || []).forEach(function (h) { if (h.u && h.sb) sbU[h.u] = 1; });
+    }
     var ids = presentIds();
     return '<div class="ar-team n' + ids.length + '">' + ids.map(function (pid, i) {
       var p = S.P[pid], team = p.team || [], lc = null;
@@ -970,7 +982,9 @@
       var v = ins[pid];
       var inn = mode === "battle" ? !!(v && v.k === "act") : mode === "intro" ? !!(v && v.k === "vote" && v.v === "ready") : false;
       var onLead = !!(lc && typeof p.lead === "number" && team[p.lead] === lc);
-      var cls = "ar-mon" + (ghost ? " is-spirit" : "") + (inn ? " is-in" : "") + (onLead ? " is-lead" : "") + (it && mode === "battle" && (it.u === pid || it.u2 === pid) ? " is-target" : "");
+      var cls = "ar-mon" + (ghost ? " is-spirit" : "") + (inn ? " is-in" : "") + (onLead ? " is-lead" : "") + (it && mode === "battle" && (it.u === pid || it.u2 === pid) ? " is-target" : "") + (spU[pid] ? " is-assist" : "") + (sbU[pid] ? " is-boosted" : "");
+      var badge = plan && inn ? intentBadge(plan.picks[pid], v, comboWith(plan, pid)) : "";
+      var spTag = spU[pid] ? '<span class="ar-sp-tag">' + ico("ghost") + (spU[pid].k === "break" ? (spU[pid].g ? "BREAK -1 GUARD" : "SPIRIT BREAK") : "SPIRIT BOOST") + "</span>" : sbU[pid] ? '<span class="ar-sp-tag is-boost">+20%</span>' : "";
       var dl = "", anim = "";
       if (hitAt[pid] != null) { cls += " is-lunge"; dl = hitAt[pid] * 0.18 + lead; }
       else if (koU[pid] || allHit) { cls += " is-recoil"; dl = lead + 0.35; }
@@ -978,8 +992,30 @@
       var bob = ' style="-webkit-animation-delay:-' + (i * 0.37) + "s;animation-delay:-" + (i * 0.37) + 's"';
       return '<div class="' + cls + '"' + anim + '><span class="ar-mon-art"' + bob + ">" + (lc && W.art ? W.art(lc.id, { bloom: !!lc.bl, shimmer: !!lc.sh }) : "") + "</span>" +
         (ghost ? ico("ghost", "ar-ghost") : "") + (koU[pid] ? '<span class="ar-ko">' + ico("zz") + "</span>" : "") + (blU[pid] ? '<span class="ar-bloom">' + ico("flower") + "</span>" : "") +
-        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + fxStrip(lc) + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span>" + (lc && lc.sh ? "✦" : "") + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + "</div>";
+        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + fxStrip(lc) + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span>" + (lc && lc.sh ? "✦" : "") + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + badge + spTag + "</div>";
     }).join("") + "</div>";
+  }
+  /* ---------- v8.2: live move intent badges + COMBO READY / LOCKED chip ---------- */
+  var INTENT_WORD = { strike: "STRIKE", guard: "GUARD", cheer: "CHEER", heal: "HEAL", swap: "SWAP", burst: "TEAM BURST", spirit: "SPIRIT" };
+  var INTENT_ICO = { strike: "sword", guard: "shield", cheer: "star", heal: "heart", swap: "team", burst: "team", spirit: "ghost" };
+  function comboWith(plan, pid) {
+    for (var i = 0; i < plan.combos.length; i++) if (plan.combos[i].a === pid || plan.combos[i].b === pid) return plan.combos[i];
+    return null;
+  }
+  function intentBadge(pk, v, cmb) {
+    if (!pk || !pk.k) return "";
+    var k = pk.k, word = INTENT_WORD[k] || "", t = k === "strike" && pk.t ? typeInfo(pk.t) : null;
+    if (k === "spirit") word = v && v.v === "sbreak" ? "SPIRIT BREAK" : v && (v.v === "scheer" || v.v === "cheer") ? "SPIRIT CHEER" : v && v.v === "wisp" ? "SPIRIT GUARD" : "SPIRIT";
+    var icon = t && W.typeIcon ? '<span class="ar-intent-ico">' + W.typeIcon(pk.t) + "</span>" : ico(INTENT_ICO[k] || "check");
+    return '<span class="ar-intent is-' + k + (cmb ? " is-combo" : "") + '"' + (t ? ' style="background:' + esc(t.color) + ";color:" + esc(t.ink) + '"' : "") + ">" + icon + "<b>" + esc(word) + "</b></span>";
+  }
+  function comboChip(plan) {
+    var c = plan && plan.combos[0];
+    if (!c) return "";
+    function tn(ty) { return typeDot(ty, "is-mini") + "<i>" + esc(String(typeInfo(ty).name).toUpperCase()) + "</i>"; }
+    var who = c.lk ? "" : ' <span class="tv-combo-who">' + (c.a && !(plan.picks[c.a] && plan.picks[c.a].k === "strike") ? dot(c.a) + esc(nameOf(c.a)) : c.b ? dot(c.b) + esc(nameOf(c.b)) : "") + " · Strike!</span>";
+    return '<div class="tv-combo-live' + (c.lk ? " is-locked" : "") + '"><span class="tv-combo-k">' + (c.lk ? "LOCKED:" : "COMBO READY:") + "</span>" +
+      (c.ta ? tn(c.ta) + '<span class="tv-combo-plus">+</span>' : "") + (c.tb ? tn(c.tb) : "") + '<span class="tv-combo-arrow">→</span><b class="tv-combo-n">' + esc(c.n) + '</b><span class="tv-combo-pct">+' + esc(plan.bonus) + "%</span>" + who + "</div>";
   }
   function hpBar(b, mode) {
     var pct = b.mx ? Math.max(0, Math.min(100, Math.round((b.hp / b.mx) * 100))) : 0;
@@ -1070,8 +1106,10 @@
   function viewBattle() {
     var a = arena("battle"), it = a.it;
     var mid = it ? '<div class="tv-intent' + (a.big ? " is-big" : "") + (it.need ? " is-team" : "") + '"><span class="tv-intent-k tv-next-k">NEXT:</span><span class="tv-intent-t"><b class="tv-intent-name">' + (it.k === "crown" || it.k === "grab" ? "" : esc(E.intentName ? E.intentName(it, S.boss) : "") + "</b> ") + intentShort(it).replace(it.k === "crown" || it.k === "grab" ? /^$/ : /^<b>[^<]*<\/b>\s*/, "") + "</span></div>" : "";
-    if (S.tb >= 100) mid += '<p class="tv-tb-ready">TEAM BURST READY! Tap it on your phones</p>';
-    if (it && it.tut) mid += '<p class="tv-tut">' + ico("shield") + ico("shield") + " Practice: 2 Guard!</p>";
+    var notes = E.comboPlan ? comboChip(E.comboPlan(S, inputsNow())) : "";
+    if (S.tb >= 100) notes += '<p class="tv-tb-ready">TEAM BURST READY! Tap it on your phones</p>';
+    if (it && it.tut) notes += '<p class="tv-tut">' + ico("shield") + ico("shield") + " Practice: 2 Guard!</p>";
+    if (notes) mid += '<div class="ar-notes">' + notes + "</div>";
     return arenaWrap("battle", a, mid);
   }
   function banterBox(bt) {
@@ -1088,12 +1126,14 @@
     if (strongH) tags += '<span class="ar-tag is-strong">' + (strongH.t ? typeDot(strongH.t) : ico("bolt")) + "CRIT!</span>";
     if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "▼ RESIST</span>";
     if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
+    var spx = (c.sp || [])[0];
+    if (spx) tags = '<span class="ar-tag is-spirit">' + ico("ghost") + (spx.k === "break" ? (spx.g ? "SPIRIT BREAK -1 GUARD!" : "SPIRIT BREAK!") : "SPIRIT BOOST!") + "</span>" + tags;
     tags = comboTags(c) + tags;
     if (!c.dmg && !c.taken) tags += '<span class="ar-tag">' + ico("shield") + "Held!</span>";
     /* one row only: combos, CRIT/RESIST and STAGGERED! win; the rest still get their own TV callout */
     tg = tags.split('<span class="ar-tag').filter(function (x) { return !!x; }).map(function (x) { return '<span class="ar-tag' + x; });
     if (tg.length > 3) {
-      var rank = function (x) { return /is-combo/.test(x) ? 0 : /is-strong|is-dull/.test(x) ? 1 : /is-stagger/.test(x) ? 2 : /is-team/.test(x) ? 3 : 4; };
+      var rank = function (x) { return /is-combo/.test(x) ? 0 : /is-strong|is-dull|is-spirit/.test(x) ? 1 : /is-stagger/.test(x) ? 2 : /is-team/.test(x) ? 3 : 4; };
       tags = tg.map(function (x, i) { return { x: x, r: rank(x) * 10 + i }; }).sort(function (p, q) { return p.r - q.r; }).slice(0, 3).map(function (o) { return o.x; }).join("");
     }
     /* Playtester: at most two floating callouts at once. A TEAM BURST card owns the middle, so the hit line and chatter step aside. */
@@ -1126,6 +1166,12 @@
     if (!cards.length) return "";
     return '<div class="tv-hls"><div class="tv-hl-row">' + cards.join("") + "</div></div>";
   }
+  /* v8.2: co-op awards first (combos, guard breaks, spirit assists), at most 6 so the 720p end screen still fits. */
+  var AWARD_RANK = ["Heavy Hitter", "Combo Starter", "Guard Breaker", "Spirit MVP", "Dream Duo", "Stalwart", "Heart of the Team", "Bodyguard", "Mender", "Brightest Spirit", "Catch Ace", "Wingmate"];
+  function topAwards(list) {
+    var rk = function (a) { var i = AWARD_RANK.indexOf(a.title); return i === -1 ? 99 : i; };
+    return list.map(function (a, i) { return { a: a, r: rk(a) * 100 + i }; }).sort(function (x, y) { return x.r - y.r; }).slice(0, 6).map(function (o) { return o.a; });
+  }
   function starOf(p) {
     var best = null;
     (p.team || []).forEach(function (c) { if (!best || c.lv > best.lv || (c.lv === best.lv && c.mx > best.mx)) best = c; });
@@ -1144,10 +1190,11 @@
     var an = albumNew(), acount = albumCount();
     html += '<p class="tv-album-new"><b>Log</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
       (an.length ? " · <b>+" + esc(an.length) + " new</b>" : "") + (won && S.crown ? " · " + ico("crown") + "<b>Crown!</b>" : "") + "</p>";
-    if (rc.awards && rc.awards.length) {
-      html += '<div class="tv-awards' + (rc.awards.length > 4 ? " is-many" : "") + '">' + rc.awards.map(function (a) {
+    var awl = topAwards(rc.awards || []);
+    if (awl.length) {
+      html += '<div class="tv-awards' + (awl.length > 4 ? " is-many" : "") + '">' + awl.map(function (a) {
         var ac = a.u && S.P[a.u] ? starOf(S.P[a.u]) : null;
-        return '<div class="tv-award" style="border-color:' + colorOf(a.u) + '">' + (ac ? '<span class="tv-award-art">' + art(ac.id, { still: true, bloom: !!ac.bl, shimmer: !!ac.sh }) + "</span>" : "") + '<span class="tv-award-tx"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n" style="color:' + colorOf(a.u) + '">' + esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u)) + "</p></span></div>";
+        return '<div class="tv-award" style="border-color:' + colorOf(a.u) + '">' + (ac ? '<span class="tv-award-art">' + art(ac.id, { still: true, bloom: !!ac.bl, shimmer: !!ac.sh }) + "</span>" : "") + '<span class="tv-award-tx"><p class="tv-award-t">' + esc(a.title) + '</p><p class="tv-award-n' + (a.u2 ? " is-duo" : "") + '" style="color:' + colorOf(a.u) + '">' + (a.u2 ? esc(nameOf(a.u)) + " &amp;<br>" + esc(nameOf(a.u2)) : esc(nameOf(a.u))) + "</p></span></div>";
       }).join("") + "</div>";
     }
     var troph = 0;
@@ -1445,6 +1492,17 @@
         playSfx("combo", "ec" + S.a);
       });
       t += 1700;
+    }
+    var sps = c.sp || [];
+    if (sps.length) {
+      var brk = null;
+      sps.forEach(function (x) { if (x.k === "break" && (!brk || x.g)) brk = x; });
+      later(t, function () {
+        J.slam(brk ? (brk.g ? "SPIRIT BREAK -1 GUARD!" : "SPIRIT BREAK!") : "SPIRIT BOOST!", "spirit");
+        J.ring(pt.x, pt.y, "#b8c8ff"); J.burst("mote", pt.x, pt.y, 18, { speed: 380, g: -60, life: 1 });
+        playSfx("status", "sp" + S.a);
+      });
+      t += 1600;
     }
     if (c.stg) {
       later(t, function () {

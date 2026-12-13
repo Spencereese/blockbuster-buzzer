@@ -539,8 +539,8 @@ function optText(o) {
 function teamWord(it) { return it.k === "howl" || (it.k === "crown" && it.act === "cheer") ? "Cheers" : it.k === "pincer" ? "Targets guarding" : it.act === "guard" ? "Guards" : "Strikers"; }
 function teamCounts(it, pid, v) {
   if (!v || v.k !== "act") return false;
-  if (it.k === "howl") return v.v === "cheer" || v.v === "spirit";
-  if (it.k === "crown") return it.act === "cheer" ? v.v === "cheer" || v.v === "spirit" : it.act === "guard" ? v.v === "guard" || v.v === "wisp" : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || (v.v === "spirit" && v.q >= 35));
+  if (it.k === "howl") return v.v === "cheer" || v.v === "spirit" || v.v === "scheer";
+  if (it.k === "crown") return it.act === "cheer" ? v.v === "cheer" || v.v === "spirit" || v.v === "scheer" : it.act === "guard" ? v.v === "guard" || v.v === "wisp" : (v.v === "strike" || v.v === "sig" || v.v === "bloom" || v.v === "sbreak" || (v.v === "spirit" && v.q >= 35));
   if (it.k === "stampede" && v.v === "wisp") return true;
   if (it.k === "pincer") return v.v === "guard" && (pid === it.u || pid === it.u2);
   return it.act === "guard" ? v.v === "guard" : (v.v === "strike" || v.v === "sig" || v.v === "bloom");
@@ -599,6 +599,29 @@ function v8Row(b) {
 function comboBadge(typ, kind) {
   const n = E.comboPreview ? E.comboPreview(S, uid, typ, kind) : "";
   return n ? `<span class="combo-badge" title="${esc(n)}">COMBO</span>` : "";
+}
+/* v8.2: the team plan as everyone picks (who's striking with what, which combos are lit). */
+function livePlan() { return S && E.comboPlan ? E.comboPlan(S, halls().in || {}) : null; }
+function comboWord(n) { return String(n || "").replace(/!$/, ""); }
+function liveCombo(plan) {
+  const n = plan && plan.ready[uid];
+  if (!n) return null;
+  const c = plan.combos.find((x) => !x.lk && x.n === n && (x.a === uid || x.b === uid));
+  const mate = c ? (c.a === uid ? c.b : c.a) : "";
+  return { n, mate: mate && mate !== uid ? mate : "", bonus: plan.bonus || 30 };
+}
+function spiritTarget(plan) {
+  let best = "", bestPw = -1, bestStrike = false;
+  (S.order || []).forEach((pid) => {
+    const p = S.P[pid];
+    if (pid === uid || !p || !(E.living && E.living(p.team).length)) return;
+    const pk = plan && plan.picks[pid];
+    const strike = !!(pk && pk.k === "strike");
+    const lc = p.team[pk && typeof pk.s === "number" ? pk.s : p.lead] || p.team[0];
+    const pw = (lc && lc.pw) || 0;
+    if (!best || (strike && !bestStrike) || (strike === bestStrike && pw > bestPw)) { best = pid; bestPw = pw; bestStrike = strike; }
+  });
+  return best;
 }
 /* Playtester: only name the defences this player can actually use right now. */
 function bigHitTip() {
@@ -1002,7 +1025,7 @@ function battleView() {
   if (sel < 0 || !p.team[sel] || p.team[sel].cap || (p.team[sel].hp <= 0 && !(p.bag.seed > 0))) sel = live.length ? (E.bestSlot ? E.bestSlot(p.team, S.boss && S.boss.typ) : live[0]) : (typeof p.lead === "number" ? p.lead : 0);
   const chart = fold("chart", "Type chart", chartHtml());
   if (mine) {
-    const c = mine.v === "spirit" || mine.v === "wisp" || mine.v === "cheer" && !live.length ? null : p.team[parseInt(mine.s, 10)];
+    const c = mine.v === "spirit" || mine.v === "wisp" || mine.v === "scheer" || mine.v === "sbreak" || mine.v === "cheer" && !live.length ? null : p.team[parseInt(mine.s, 10)];
     html += chart + `<p class="h-line locked">${ico("check")}Locked in: ${esc(actName(mine, c))}</p><p class="fine" id="ready"></p>` + fold("team", "Your team", teamHtml(p));
     return html;
   }
@@ -1011,10 +1034,9 @@ function battleView() {
     const want = spiritWant(sit);
     html += chart + `<div class="spirit-card">${ico("ghost")}<b>You're out — you can still help</b>` +
       (want ? `<span class="spirit-want">${esc(want.txt)}</span>` : "") + `</div>` +
-      hint("spirit", "Guard or Cheer to help the team.") +
+      hint("spirit", "Spirit Cheer, Spirit Break or Guard to help the team.") +
       `<div class="spirit-opts"><p class="kicker">${ico("bolt")}Sparks</p><div class="mini spirit-mini${want && want.k === "spirit" ? " is-team" : ""}" id="spirit"></div>` +
-      `<div class="spirit-row act-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp">${ico("shield", "act-ico")}<b>Guard</b></button>` +
-      `<button type="button" class="btn btn-ghost act${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Cheer</b></button></div></div>` +
+      spiritMoves(want) + `</div>` +
       `<p class="hearts">${"♥".repeat(p.hrt || 0)}${"♡".repeat(Math.max(0, 2 - (p.hrt || 0)))} → wake up</p><p class="fine" id="ready"></p>` +
       (p.bag.seed > 0 ? `<p class="spirit-alt"><button type="button" class="chip" data-do="act:item:seed">Revive ×${p.bag.seed}</button></p>` : "");
     html += fold("team", "Your team", teamHtml(p, { pick: true, sel }));
@@ -1049,7 +1071,9 @@ function battleView() {
         const need = Math.max(1, Math.ceil(((S.order || []).filter((pid) => S.P[pid] && E.living && E.living(S.P[pid].team).length > 0)).length / 2));
         html += `<button type="button" class="btn btn-hero act act-burst" data-do="act:burst" id="burst-btn">${ico("team", "act-ico")}<b>TEAM BURST</b><small>${need > 1 ? `${tapped}/${need} ready · tap together` : "Unleash it!"}</small></button>`;
       }
-      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${comboBadge(info.typ, "strike")}${kn === 1 ? "<small>CRIT ▲</small>" : kn === -1 ? "<small>RESIST ▼</small>" : kn === null ? "<small>Type ?</small>" : "<small>Normal</small>"}</button>`;
+      const lc = liveCombo(livePlan());
+      if (lc) html += `<p class="tip combo-tip" id="combo-tip">${ico("bolt")}${lc.mate ? `<b>${esc(nameOf(lc.mate))}</b> is set · ` : ""}Strike for <b>${esc(comboWord(lc.n))}</b> +${lc.bonus}%</p>`;
+      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}${lc ? " is-combo" : ""}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${lc ? `<span class="combo-badge is-live" title="${esc(lc.n)}">COMBO +${lc.bonus}% · ${esc(comboWord(lc.n))}</span>` : comboBadge(info.typ, "strike")}${kn === 1 ? "<small>CRIT ▲</small>" : kn === -1 ? "<small>RESIST ▼</small>" : kn === null ? "<small>Type ?</small>" : "<small>Normal</small>"}</button>`;
       const moves = (W.knownMoves ? W.knownMoves(c) : (info.move ? [{ name: info.move.name, kind: info.move.kind, lv: 1 }] : []));
       moves.forEach((m, mi) => {
         const on = c.cd > 0 || hushed;
@@ -1093,6 +1117,17 @@ function duoHint(p, c) {
   }
   return "";
 }
+/* v8.2: two tactical Spirit moves each round, plus the Spirit Guard (wisp). */
+function spiritMoves(want) {
+  const b = S.boss || {};
+  const pips = b.gm > 0 && (b.gd || 0) > 0 && !b.sw;
+  const to = spiritTarget(livePlan());
+  const hotBreak = !want && pips;
+  return `<div class="spirit-row act-row spirit-moves">` +
+    `<button type="button" class="btn btn-gold act scheer-btn${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Spirit Cheer</b><small>${to ? "→ " + esc(nameOf(to)) + " · " : ""}Strike +20% · BURST +15%</small></button>` +
+    `<button type="button" class="btn btn-gold act sbreak-btn${hotBreak ? " is-team" : ""}" data-do="act:sbreak">${ico("bolt", "act-ico")}<b>Spirit Break</b><small>${pips ? "-1 GUARD pip" : "Chip hit · BURST +10%"}</small></button></div>` +
+    `<div class="spirit-row act-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp">${ico("shield", "act-ico")}<b>Guard</b><small>Shield the team</small></button></div>`;
+}
 /* v5d: what a Spirit should do this turn, from the keeper's telegraph. */
 function spiritWant(it) {
   if (!it) return null;
@@ -1107,7 +1142,7 @@ function actName(inp, c) {
   const nm = c && c.nk ? c.nk : info ? info.name : "";
   if (inp.v === "sig") {
     const moves = W.knownMoves && c ? W.knownMoves(c) : [];
-    const m = moves[inp.m] || moves[moves.length - 1];
+    const m = moves[typeof inp.m === "number" ? inp.m : inp.q] || moves[moves.length - 1];
     return (m && m.name) || (info ? info.move.name : "Move");
   }
   if (inp.v === "swap") return "Swap";
@@ -1115,6 +1150,8 @@ function actName(inp, c) {
   if (inp.v === "bloom") return (c ? bloomFor(c.id).name : "Bloom");
   if (inp.v === "item") return (inp.x === "seed" ? "Revive" : "Tonic");
   if (inp.v === "wisp") return "Guard";
+  if (inp.v === "scheer") return "Spirit Cheer";
+  if (inp.v === "sbreak") return "Spirit Break";
   if (inp.v === "spirit") return "Sparks " + (typeof inp.q === "number" ? inp.q : 0) + "%";
   return inp.v.charAt(0).toUpperCase() + inp.v.slice(1);
 }
@@ -1567,7 +1604,7 @@ function computeKey(stage) {
     const p = me();
     return base + "|" + mineKey + "|" + manage + "|" + (p ? JSON.stringify(p.team.map((c) => [c.id, c.nk || "", c.hp, c.lv])) : "") + "|" + JSON.stringify(readPartner()) + "|" + (stage === "map" ? "" : sRaw.length);
   }
-  if (stage === "battle") { const p = me(); const dead = p && E.living && !E.living(p.team).length; return base + "|" + (dead ? "spirit" : sel) + "|" + mineKey + "|" + (S.mu ? Object.keys(S.mu).length : 0) + (S.boss ? S.boss.typ : ""); }
+  if (stage === "battle") { const p = me(); const dead = p && E.living && !E.living(p.team).length; const lp = dead || mine ? null : livePlan(); return base + "|" + (dead ? "spirit" : sel) + "|" + mineKey + "|" + (S.mu ? Object.keys(S.mu).length : 0) + (S.boss ? S.boss.typ : "") + "|" + (lp ? lp.ready[uid] || "" : ""); }
   if (stage === "camp") return base + "|" + (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number") ? "played" : "") + "|" + (me() ? me().c : "");
   if (stage === "event" || stage === "intro") return base + "|" + mineKey;
   if (stage === "result") return base + "|" + (revealPending() ? "pre" : "post") + "|" + sRaw.length;
@@ -2206,7 +2243,8 @@ function onView(event) {
     if (swapOpen) {
       const p = me();
       if (!p) return;
-      const payload = { k: "act", v: "swap", s: String(Math.max(0, i)), t: i };
+      /* Rules only allow a, k, v, s, q, x: the swap target rides in s. */
+      const payload = { k: "act", v: "swap", s: String(Math.max(0, i)) };
       writeInput(payload);
       beep(520, 60);
       swapOpen = false;
@@ -2222,12 +2260,14 @@ function onView(event) {
     if (!p) return;
     let s = sel;
     const payload = { k: "act", v: parts[1], s: String(Math.max(0, s)) };
-    if (parts[1] === "sig" && parts[2] != null) payload.m = parseInt(parts[2], 10) || 0;
+    /* v8.2: rules only allow a, k, v, s, q, x on an input. The move index rides in q, the swap target in s. */
+    if (parts[1] === "sig" && parts[2] != null) payload.q = Math.max(0, Math.min(3, parseInt(parts[2], 10) || 0));
     if (parts[1] === "swap") {
       const dest = parts[2] != null ? parseInt(parts[2], 10) : (p.team || []).findIndex((t, i) => t && t.hp > 0 && i !== s);
-      payload.t = dest;
       payload.s = String(Math.max(0, dest));
     }
+    /* A knocked-out player's Cheer is the v8.2 Spirit Cheer. */
+    if (parts[1] === "cheer" && E.living && !E.living(p.team).length) payload.v = "scheer";
     if (parts[1] === "item") {
       payload.x = parts[2];
       if (parts[2] === "seed" && !(p.team[s] && p.team[s].hp <= 0)) {
@@ -2235,7 +2275,7 @@ function onView(event) {
         if (d >= 0) payload.s = String(d);
       }
     }
-    if (parts[1] === "wisp" || parts[1] === "cheer" || parts[1] === "item") sent["spirit:" + S.a] = 1;
+    if (parts[1] === "wisp" || parts[1] === "cheer" || parts[1] === "sbreak" || parts[1] === "item") sent["spirit:" + S.a] = 1;
     /* Ignore duplicate taps for the same turn. */
     const ak = "act:" + S.a;
     if (sent[ak] || myInput()) return;
