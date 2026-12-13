@@ -17,7 +17,7 @@ const COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-submit", "lobby", "lobby-code", "lobby-people",
-  "lobby-start", "cast", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
+  "lobby-start", "lobby-ready", "cast", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
   "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-slot", "pad-who", "pad-lag", "pad-lives", "rotate", "qh-slot",
   "pad-home", "bar-home", "home-ask", "home-stay", "home-go"
 ].forEach((id) => { els[id] = $(id); });
@@ -184,32 +184,56 @@ function render() {
   if (over) { paintOver(); return; }
   paintQuick();
   const list = players();
-  const html = list.map((p, i) => `<li class="${p.off ? "is-off" : ""}"><i style="background:${i < 4 ? COLORS[i] : "#556"}"></i>${esc(p.name)}${p.pid === uid ? " (you)" : ""}</li>`).join("");
-  const key = code + "|" + html + "|" + isHost() + "|" + st;
+  const castKey = list.map((p) => p.pid + ":" + p.icon + ":" + p.name + ":" + (p.off ? 0 : 1)).join(",");
+  const key = code + "|" + castKey + "|" + (isHost() ? 1 : 0) + "|" + st;
   if (key === lastView) return;
   lastView = key;
   els["lobby-code"].textContent = code;
-  els["lobby-people"].innerHTML = html;
   paintCast(list);
-  show(els["lobby-start"], isHost() && list.length >= 1);
+  const me = list.filter((p) => p.pid === uid)[0];
+  const picked = me && castById(me.icon);
+  const host = isHost() && list.length >= 1;
+  els.lobby.classList.toggle("is-host", host);
+  show(els["lobby-start"], host);
   els["lobby-start"].textContent = "Start";
+  if (els["lobby-ready"]) {
+    const showReady = !(host && picked);
+    els["lobby-ready"].hidden = !showReady;
+    if (!picked) els["lobby-ready"].textContent = "Pick a soldier";
+    else els["lobby-ready"].textContent = "Ready";
+    els["lobby-ready"].classList.toggle("is-set", !!(picked && !host));
+  }
 }
 
-function helmSvg(helm, color) {
-  const crest = helm === 1 ? `<path d="M22 8 L32 0 L42 8" fill="${color}"/>` : helm === 3 ? `<rect x="26" y="0" width="12" height="12" rx="2" fill="${color}"/>` : "";
-  const brim = helm === 2 ? 8 : 4;
-  return `<svg viewBox="0 0 64 76" aria-hidden="true"><rect x="18" y="28" width="28" height="26" rx="6" fill="${color}"/><circle cx="32" cy="22" r="10" fill="#f1c9a0"/>${crest}<path d="M${16 - brim} 24 H${48 + brim} V28 H${16 - brim} Z" fill="${color}"/><rect x="34" y="20" width="8" height="3" fill="#1b2238"/></svg>`;
+function shadeHex(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (shift) => Math.max(0, Math.min(255, ((n >> shift) & 255) + amt));
+  return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
+}
+/* Standing scout, same shapes as the TV sprite, drawn as vectors so a big card stays sharp. */
+function soldierSvg(helm, color) {
+  const dark = shadeHex(color, -60);
+  let top = "";
+  if (helm === 1) top = `<path d="M68 58 L80 22 L92 58 Z" fill="${dark}"/><rect x="56" y="66" width="48" height="9" rx="2" fill="${dark}"/>`;
+  else if (helm === 2) top = `<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="${dark}"/><rect x="42" y="68" width="76" height="9" rx="3" fill="${dark}"/>`;
+  else if (helm === 3) top = `<rect x="68" y="24" width="24" height="40" rx="4" fill="${dark}"/><rect x="56" y="66" width="48" height="9" rx="2" fill="${dark}"/>`;
+  else top = `<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="${dark}"/><rect x="56" y="68" width="48" height="8" rx="2" fill="${dark}"/>`;
+  return `<svg viewBox="0 0 160 200" aria-hidden="true"><ellipse cx="76" cy="192" rx="42" ry="6" fill="rgba(0,0,0,0.45)"/><path d="M60 124 L50 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/><path d="M92 124 L102 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/><rect x="36" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/><rect x="86" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/><rect x="50" y="88" width="48" height="44" rx="12" fill="${color}"/><rect x="50" y="118" width="48" height="9" fill="${dark}"/><rect x="50" y="96" width="12" height="24" rx="3" fill="${dark}"/><circle cx="80" cy="74" r="20" fill="#f1c9a0"/>${top}<rect x="86" y="64" width="18" height="7" rx="1" fill="#1b2238"/><path d="M76 108 L108 112" stroke="#f1c9a0" stroke-width="9" stroke-linecap="round"/><path d="M98 112 L148 112" stroke="#3a3f52" stroke-width="9" stroke-linecap="round"/><path d="M112 103 L144 103" stroke="#707890" stroke-width="4" stroke-linecap="round"/></svg>`;
 }
 function paintCast(list) {
   const box = els.cast;
   if (!box) return;
   const taken = {};
-  list.forEach((p) => { if (castById(p.icon)) taken[p.icon] = p.pid; });
+  list.forEach((p) => { if (castById(p.icon)) taken[p.icon] = p; });
   const mine = (list.filter((p) => p.pid === uid)[0] || {}).icon || "";
   const html = CAST.map((c) => {
+    const owner = taken[c.id];
     const mineOn = mine === c.id;
-    const blocked = taken[c.id] && taken[c.id] !== uid;
-    return `<button type="button" data-who="${c.id}" class="${mineOn ? "is-mine" : ""}" ${blocked ? "disabled" : ""}>${helmSvg(c.helm, c.color)}<span>${c.name}</span></button>`;
+    const blocked = owner && owner.pid !== uid;
+    const who = mineOn ? "You" : blocked ? owner.name : "Open";
+    const cls = (mineOn ? "is-mine" : "") + (blocked ? " is-taken" : "");
+    const label = blocked ? c.name + ", taken by " + owner.name : mineOn ? c.name + ", your soldier" : c.name + ", open";
+    return `<button type="button" data-who="${c.id}" class="${cls}" style="--soldier:${c.color}" aria-pressed="${mineOn ? "true" : "false"}" aria-label="${esc(label)}" ${blocked ? "disabled" : ""}><span class="rf-fig">${soldierSvg(c.helm, c.color)}</span><span class="rf-card-name">${esc(c.name)}</span><span class="rf-card-who">${esc(who)}</span></button>`;
   }).join("");
   if (box.__h !== html) { box.innerHTML = html; box.__h = html; }
 }
