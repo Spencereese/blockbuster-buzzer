@@ -218,15 +218,9 @@
       drawWallRelic(ctx, 760, 26);
     }
     if (theme === "crypt") {
-      ctx.fillStyle = "#8a5a32";
-      ctx.fillRect(86, 70, 10, 36);
-      ctx.fillStyle = "#e7c27a";
-      ctx.beginPath();
-      ctx.moveTo(78, 78);
-      ctx.lineTo(104, 78);
-      ctx.lineTo(91, 64);
-      ctx.closePath();
-      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillRect(120, 58, 28, 8);
+      ctx.fillRect(W - 148, 58, 28, 8);
     }
     flick = 0.75 + Math.sin(time * 9) * 0.2;
     torch(ctx, 78, 86, flick);
@@ -326,7 +320,7 @@
     var swing = p.atkT > 0 ? (0.16 - p.atkT) * 8 : 0;
     ctx.save();
     ctx.translate(p.x, p.y + (p._yoff || 0) + bob);
-    if (p.powerT > 0) {
+    if (p.powerT > 0 || p.relic > 0) {
       ctx.strokeStyle = "rgba(255, 214, 80, 0.9)";
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -831,7 +825,7 @@
     if (puff) brow += 7;
     if (cackle) brow += 4;
     if (phase === 2) brow += 3;
-    if (phase === 3) brow += 6;
+    if (phase === 3) brow += 8 + Math.sin(time * 9) * 4;
     if (f.stun > 0) brow -= 4;
     if (phase === 2) {
       c0 = "rgba(255, 186, 70, 0.55)";
@@ -958,10 +952,6 @@
       ctx.arc(-16, 2, 6, time * 8, time * 8 + 4);
       ctx.arc(16, 2, 6, -time * 8, -time * 8 + 4);
       ctx.stroke();
-      for (i = 0; i < 3; i++) {
-        a = time * 5 + i * 2.1;
-        star(ctx, Math.cos(a) * 34, -28 + Math.sin(a) * 8, 5, "#ffe56a");
-      }
     } else if (cackle || dying) {
       ctx.strokeStyle = "#1a120c";
       ctx.lineWidth = 3;
@@ -988,10 +978,17 @@
       ctx.beginPath();
       ctx.arc(24, 8 + drip, 3, 0, 6.3);
       ctx.fill();
-      if (phase === 3) {
-        ctx.beginPath();
-        ctx.arc(-26, 12 + drip * 0.7, 2.5, 0, 6.3);
-        ctx.fill();
+      if (phase === 3 && f.stun <= 0) {
+        var puffI, puffY;
+        for (puffI = 0; puffI < 3; puffI++) {
+          puffY = (time * 32 + puffI * 12) % 34;
+          ctx.globalAlpha = 0.85 * (1 - puffY / 34);
+          ctx.fillStyle = "#f7fbff";
+          ctx.beginPath();
+          ctx.arc(-22 + puffI * 18, -6 - puffY, 5 + puffI, 0, 6.3);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
       }
     }
     if (puff) {
@@ -1028,6 +1025,13 @@
       ctx.fill();
     }
     ctx.restore();
+    if (f.stun > 0 && !dying) {
+      var si, sa;
+      for (si = 0; si < 4; si++) {
+        sa = time * 4.2 + si * 1.57;
+        star(ctx, f.x + Math.cos(sa) * 92, f.y - 8 + Math.sin(sa) * 34, 9, "#ffe56a");
+      }
+    }
   }
 
   function drawShot(ctx, s, time) {
@@ -1329,12 +1333,15 @@
     ctx.restore();
   }
 
-  function drawHearts(ctx, x, y, hp, maxHp) {
-    var i, parts = 5, got = maxHp ? hp / maxHp : 0, fill, half;
+  function drawHearts(ctx, x, y, hp, maxHp, parts) {
+    var i, got = maxHp ? hp / maxHp : 0, fill, half, gap, sc;
+    if (!parts || parts < 1) parts = 5;
+    gap = parts > 5 ? 13 : 16;
+    sc = parts > 5 ? 5 : 6;
     for (i = 0; i < parts; i++) {
       fill = got >= (i + 1) / parts;
       half = !fill && got > i / parts;
-      heart(ctx, x + i * 16, y, 6, fill || half ? "#ff5a6a" : "#3a2a38", !(fill || half));
+      heart(ctx, x + i * gap, y, sc, fill || half ? "#ff5a6a" : "#3a2a38", !(fill || half));
     }
   }
 
@@ -1365,8 +1372,8 @@
   function drawHud(ctx, state) {
     var i, p, label, boss = null, ratio, bar, hudH;
     for (i = 0; i < state.foes.length; i++) if (state.foes[i].kind === "boss" && state.foes[i].hp > 0) boss = state.foes[i];
-    hudH = boss ? 78 : 46;
-    ctx.fillStyle = "rgba(12, 6, 20, 0.55)";
+    hudH = boss ? 96 : 46;
+    ctx.fillStyle = boss ? "#120814" : "rgba(12, 6, 20, 0.72)";
     ctx.fillRect(0, 0, W, hudH);
     for (i = 0; i < state.players.length && i < 6; i++) {
       p = state.players[i];
@@ -1380,29 +1387,127 @@
       ctx.textAlign = "left";
       ctx.fillStyle = "#fff6ea";
       ctx.fillText(label, 28 + i * 150, 20);
-      drawHearts(ctx, 22 + i * 150, 30, p.down ? 0 : p.hp, p.maxHp);
+      drawHearts(ctx, 22 + i * 150, 32, p.down ? 0 : p.hp, p.maxHp, p.pips || 5);
     }
     if (boss) {
       ratio = boss.maxHp ? boss.hp / boss.maxHp : 0;
       if (ratio < 0) ratio = 0;
       if (ratio > 1) ratio = 1;
+      ctx.fillStyle = "#241028";
+      rr(ctx, 492, 10, 436, 46, 14);
+      ctx.fill();
       ctx.fillStyle = "#1a1020";
-      rr(ctx, 500, 12, 430, 34, 12);
+      rr(ctx, 504, 16, 412, 26, 10);
       ctx.fill();
       bar = boss.phase === 3 ? "#ffe14a" : boss.phase === 2 ? "#ff7a2a" : "#c084fc";
       ctx.fillStyle = bar;
-      rr(ctx, 506, 18, Math.max(16, 418 * ratio), 22, 8);
+      rr(ctx, 508, 20, Math.max(14, 404 * ratio), 18, 8);
       ctx.fill();
-      ctx.font = "800 22px Arial, sans-serif";
+      ctx.font = "800 18px Arial, sans-serif";
       ctx.textAlign = "left";
       ctx.fillStyle = "#ffe7a8";
-      ctx.fillText("EPSTEIN", 506, 68);
+      ctx.fillText("EPSTEIN", 508, 78);
     }
     for (i = 0; i < 4; i++) {
       ctx.beginPath();
       ctx.arc(W / 2 - 30 + i * 22, H - 78, 6, 0, 6.3);
       ctx.fillStyle = i < state.level ? "#ffe7a8" : i === state.level ? "#f0c14a" : "#3a2a44";
       ctx.fill();
+    }
+  }
+
+  function drawExitCue(ctx, time) {
+    var bob = Math.sin(time * 6) * 5;
+    ctx.save();
+    ctx.translate(480, 78 + bob);
+    ctx.fillStyle = "#ffe56a";
+    ctx.strokeStyle = "#6a4010";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(16, 4);
+    ctx.lineTo(6, 4);
+    ctx.lineTo(6, 16);
+    ctx.lineTo(-6, 16);
+    ctx.lineTo(-6, 4);
+    ctx.lineTo(-16, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBoon(ctx, b, time) {
+    var bob = Math.sin(time * 4 + b.x * 0.01) * 6;
+    var glow = 0.45 + Math.sin(time * 5) * 0.2;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.fillStyle = "rgba(255, 220, 90, " + glow + ")";
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 46, 18, 0, 0, 6.3);
+    ctx.fill();
+    ctx.fillStyle = "#4a341c";
+    rr(ctx, -26, -28, 52, 40, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#f0c14a";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = "#f0c14a";
+    ctx.fillRect(-26, -8, 52, 5);
+    ctx.save();
+    ctx.translate(0, -58 + bob);
+    ctx.scale(1.35, 1.35);
+    if (b.kind === "boots") {
+      ctx.fillStyle = "#5ee08a";
+      rr(ctx, -16, 0, 14, 18, 4);
+      rr(ctx, 2, -6, 14, 20, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#14520f";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (b.kind === "power") {
+      star(ctx, 0, 4, 16, "#ffe56a");
+    } else {
+      heart(ctx, -2, -2, 12, "#ff5a6a", false);
+      ctx.fillStyle = "#fff6ea";
+      ctx.fillRect(-2, 2, 5, 14);
+      ctx.fillRect(-7, 6, 14, 5);
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawBadges(ctx, players) {
+    var i, p, y;
+    ctx.font = "800 13px Arial, sans-serif";
+    ctx.textAlign = "left";
+    ctx.lineWidth = 3;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      y = p.y + 62;
+      ctx.save();
+      ctx.translate(p.x - 30, y);
+      ctx.strokeStyle = "#f4f1ea";
+      ctx.fillStyle = "#f4f1ea";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(2, 12);
+      ctx.lineTo(2, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-2, -4);
+      ctx.lineTo(6, 2);
+      ctx.lineTo(-2, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = "#140c18";
+      ctx.fillStyle = "#fff6ea";
+      ctx.strokeText(String(p.kills || 0), p.x - 12, y + 4);
+      ctx.fillText(String(p.kills || 0), p.x - 12, y + 4);
+      heart(ctx, p.x + 10, y - 12, 5, "#ff5a6a", false);
+      ctx.strokeText(String(p.saves || 0), p.x + 20, y + 4);
+      ctx.fillText(String(p.saves || 0), p.x + 20, y + 4);
     }
   }
 
@@ -1535,7 +1640,13 @@
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, W, H);
     }
-    if (state.phase === "clear") drawDoor(ctx, state.phaseT > 0.35);
+    if (state.phase === "clear") {
+      drawDoor(ctx, state.phaseT > 0.35);
+      if (state.phaseT > 0.2) drawExitCue(ctx, state.time);
+      if (state.boons) {
+        for (i = 0; i < state.boons.length; i++) drawBoon(ctx, state.boons[i], state.time);
+      }
+    }
     if (state.hazards) {
       for (i = 0; i < state.hazards.length; i++) drawHazard(ctx, state.hazards[i], state.time);
     }
@@ -1630,6 +1741,7 @@
       if (back !== "smoke" && back !== "star" && back !== "trail" && back !== "shock") drawFx(ctx, state.fx[i]);
     }
     drawNames(ctx, state.players);
+    if (state.phase === "victory") drawBadges(ctx, state.players);
     if (state.phase === "bossintro") {
       boss = findBoss(state);
       var g = ctx.createRadialGradient(700, 250, 30, 700, 250, 360);

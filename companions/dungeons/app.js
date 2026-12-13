@@ -313,7 +313,7 @@
     hearts = "";
     var hp = mine ? mine.hp : 120;
     var mx = mine && mine.mx ? mine.mx : 120;
-    var parts = 5;
+    var parts = mine && mine.ht ? mine.ht : 5;
     var ratio = mx ? hp / mx : 1;
     if (mine && mine.dn) ratio = 0;
     for (n = 0; n < parts; n++) {
