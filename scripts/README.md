@@ -14,13 +14,13 @@ node scripts/preflight.js --self-test
 
 ## What it checks
 
-- `tools/menu-kit-test.js`, `tools/check-packs.js`, and `tools/close-fmt-test.js` (their exit codes).
+- `tools/menu-kit-test.js`, `tools/check-packs.js`, `tools/close-fmt-test.js`, and `tools/check-syntax.js` (their exit codes).
 - Every runtime file under the site root and `companions/` is listed in `sw.js` `ASSETS`, and every `ASSETS` entry exists. A missing precache entry breaks offline use. A precache entry that 404s makes the service worker install fail.
 - `HUB.version` is `major.minor.patch` and `CACHE` is `blockbuster-hub-vN`. Compared with `origin/main`, one of them must not change without the other.
 - Registry companions have unique ids and the fields the hub reads (`title`, `blurb`, `href`, `mark`, `theme`). `href` points at a real file. `theme.scheme` is `dark` or `light`, `theme.themeColor` is hex, and solid text pairs (`ink` on `bg` / `surface`, `title` on `bg`, `accentInk` on `accent`, overlay text) are at least 4.5:1 when both colors are hex. `companions/<id>/index.html` sets `data-companion` to that id.
 - Local `<script src>`, `<link href>`, image paths, and CSS `url()` targets exist. Root-absolute paths (`/file`) fail because the site is served under `/blockbuster-buzzer/`.
 - Ids that join rooms (`HUB.GAMES`, the TV game lists, quick-host `INIT`, `ROOT_GAMES`, and companion pages with a join form) agree. Each `HUB.GAMES` id has an `index.html`.
-- `node --check` on JS, and `JSON.parse` on JSON (including `database.rules.json`; the file is only read).
+- `node --check` on JS, and `JSON.parse` on JSON (including `database.rules.json`; the file is only read). `tools/check-syntax.js` also parses every `.js` / `.mjs` file as a module when it has `import` or `export`, because `node --check file.js` misses those early errors.
 
 ## Left out on purpose
 

@@ -75,7 +75,7 @@ The new service worker deletes older caches, calls `skipWaiting` and `clients.cl
 
 ## Preflight
 
-Before a merge, run `node scripts/preflight.js` (or `npm run preflight`). It runs `node tools/menu-kit-test.js`, `node tools/check-packs.js`, and `node tools/close-fmt-test.js`, then checks `sw.js` `ASSETS`, `HUB.version` together with `CACHE`, registry fields and contrast, HTML paths, join routing, and JavaScript syntax.
+Before a merge, run `node scripts/preflight.js` (or `npm run preflight`). It runs `node tools/menu-kit-test.js`, `node tools/check-packs.js`, `node tools/close-fmt-test.js`, and `node tools/check-syntax.js`, then checks `sw.js` `ASSETS`, `HUB.version` together with `CACHE`, registry fields and contrast, HTML paths, join routing, and JavaScript syntax.
 
 `node scripts/preflight.js --smoke` also loads the home page, the TV picker, and the menu games in headless Chrome at phone size (390×844) and TV size (1280×720). Chrome is only needed for `--smoke`. See `scripts/README.md`.
 

@@ -45,7 +45,7 @@ import {
   limitToLast,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
-import { handOff, autoHost, takeHost, markOnline } from "../hostsync.js";
+import { handOff, autoHost as autoHostSync, takeHost, markOnline } from "../hostsync.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const UNDO_CAP = 20;
@@ -599,7 +599,7 @@ async function considerHost() {
   if (!empty && !gone) return;
   hostClaim = true;
   try {
-    if (empty) await autoHost(activeCode, uid, room, Date.now());
+    if (empty) await autoHostSync(activeCode, uid, room, Date.now());
     else await takeHost(activeCode, uid, room);
   } catch (e) {}
   hostClaim = false;
