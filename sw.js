@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v130";
+var CACHE = "blockbuster-hub-v132";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -239,7 +239,27 @@ var ASSETS = [
   "./assets/host/wheel-intro.mp3",
   "./assets/host/close-intro.mp3",
   "./assets/host/times-up.mp3",
-  "./assets/host/final-round.mp3"
+  "./assets/host/final-round.mp3",
+  "./assets/host/goofy-barker/close-intro.mp3",
+  "./assets/host/goofy-barker/final-round.mp3",
+  "./assets/host/goofy-barker/times-up.mp3",
+  "./assets/host/goofy-barker/trivia-intro.mp3",
+  "./assets/host/goofy-barker/wheel-intro.mp3",
+  "./assets/host/posh-ham/close-intro.mp3",
+  "./assets/host/posh-ham/final-round.mp3",
+  "./assets/host/posh-ham/times-up.mp3",
+  "./assets/host/posh-ham/trivia-intro.mp3",
+  "./assets/host/posh-ham/wheel-intro.mp3",
+  "./assets/host/radio-demon/close-intro.mp3",
+  "./assets/host/radio-demon/final-round.mp3",
+  "./assets/host/radio-demon/times-up.mp3",
+  "./assets/host/radio-demon/trivia-intro.mp3",
+  "./assets/host/radio-demon/wheel-intro.mp3",
+  "./assets/host/squeaky-gremlin/close-intro.mp3",
+  "./assets/host/squeaky-gremlin/final-round.mp3",
+  "./assets/host/squeaky-gremlin/times-up.mp3",
+  "./assets/host/squeaky-gremlin/trivia-intro.mp3",
+  "./assets/host/squeaky-gremlin/wheel-intro.mp3"
 ];
 
 self.addEventListener("install", function (event) {
