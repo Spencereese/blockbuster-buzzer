@@ -28,16 +28,19 @@
 
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
   var MAXV = 999999999999;
-  var T = { intro: 7000, tell: 60000, guess: 45000, range: 55000, hilo: 25000, show: 75000 };
-  var REV = { guess: 12000, range: 12000, hilo: 10000, show: 15000, skip: 6000 };
-  /* After the last lock, hold the guesses a beat so the flip into the
-     reveal doesn't cut the round off. A last-second lock still closes
-     on the original deadline. */
-  var EARLY_BEAT = 2800;
+  /* Intro is a short round card. Reveal plus the scores beat stay
+     inside about 6–7s (8s for the Showcase). Answering clocks are the
+     only countdowns; these holds are not. */
+  var T = { intro: 3200, tell: 60000, guess: 45000, range: 55000, hilo: 25000, show: 75000 };
+  var REV = { guess: 4200, range: 4200, hilo: 3600, show: 6000, skip: 2200 };
+  /* After the last lock, a short beat so the flip into the reveal
+     doesn't cut the round off. A last-second lock still closes on the
+     original deadline. Long enough to register, not a second countdown. */
+  var EARLY_BEAT = 800;
   /* After the clock hits zero, wait so a lock that left the phone at
      the buzzer can land before the answer is scored. */
   var LOCK_GRACE = 700;
-  var BOARD = { guess: 8000, range: 8000, hilo: 6000, show: 8000, skip: 0 };
+  var BOARD = { guess: 2000, range: 2000, hilo: 1600, show: 1800, skip: 0 };
   var HILO_LINKS = 4;
   /* Showcase is a finale, not the whole match: a perfect one (800) is less
      than one exact guess (1,000). A huge range scores 0, not a free hit. */
