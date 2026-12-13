@@ -123,7 +123,7 @@
     Object.keys(list).forEach(function (pid) {
       var row = list[pid] || {};
       if (!row.name) return;
-      out.push({ pid: pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0, off: row.on === false });
+      out.push({ pid: pid, name: cleanName(row.name), joined: typeof row.joined === "number" ? row.joined : 0, off: row.on === false, icon: typeof row.icon === "string" ? row.icon : "" });
     });
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.pid < b.pid ? -1 : 1); });
     return out;
@@ -161,7 +161,7 @@
     for (i = 0; i < list.length && seats.length < 4; i++) {
       if (seats.indexOf(list[i].pid) === -1) {
         seats.push(list[i].pid);
-        if (S && stage === "play") E.addPlayer(S, list[i].pid);
+        if (S && stage === "play") { E.addPlayer(S, list[i].pid); assignLooks(); }
       }
     }
     /* a phone that closed its tab keeps its seat but steps out of play */
@@ -181,7 +181,30 @@
   function startGame() {
     S = E.create(Math.floor(Math.random() * 1e9));
     for (var i = 0; i < seats.length; i++) E.addPlayer(S, seats[i]);
+    assignLooks();
     acc = 0;
+  }
+  function castById(id) {
+    var list = E.CAST || [], i;
+    for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function assignLooks() {
+    if (!S) return;
+    var used = {}, list = (room && room.players) || {}, i, k, p, icon, found;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      icon = list[p.uid] && list[p.uid].icon;
+      found = castById(icon);
+      if (found && !used[found.id]) { p.who = found.id; used[found.id] = 1; }
+      p.name = list[p.uid] && list[p.uid].name ? cleanName(list[p.uid].name) : "";
+    }
+    for (i = 0; i < S.players.length; i++) {
+      if (S.players[i].who) continue;
+      for (k = 0; k < (E.CAST || []).length; k++) {
+        if (!used[E.CAST[k].id]) { S.players[i].who = E.CAST[k].id; used[E.CAST[k].id] = 1; break; }
+      }
+    }
   }
   function setStage(next) {
     if (!roomRef) return;
@@ -400,8 +423,10 @@
     var list = players(), chips = "";
     for (var i = 0; i < list.length; i++) {
       var slot = seats.indexOf(list[i].pid);
-      var col = slot >= 0 ? E.COLORS[slot] : "#556";
-      chips += '<li class="tv-chip' + (list[i].off ? " is-off" : "") + '"><i style="background:' + col + '"></i>' + esc(list[i].name) + "</li>";
+      var who = castById(list[i].icon);
+      var col = who ? who.color : (slot >= 0 ? E.COLORS[slot] : "#556");
+      var tag = who ? who.name : "Pick";
+      chips += '<li class="tv-chip' + (list[i].off ? " is-off" : "") + '"><i style="background:' + col + '"></i>' + esc(list[i].name) + " · " + esc(tag) + "</li>";
     }
     setHtml(els["tv-chips"], chips);
     els["tv-start"].disabled = list.length < 1;
