@@ -8,13 +8,23 @@
    ES5 on purpose: TV pages run on older Chromium. Drop-in:
      <script src="gn-voice.js"></script>
      GNHost.intro("trivia", { onDone: startRound });
-   The stylesheet injects itself. Clips live in assets/host/.
+   The stylesheet injects itself. Clips live in assets/host/<voiceId>/,
+   and fall back to assets/host/ if that file is missing.
    Voice on/off is localStorage gn_host_voice ("1" / "0", default on).
+   Which voice is localStorage gn_host_voice_id (default goofy-barker).
    Quiet mode in bb-hub-settings mutes the clip and keeps the captions.
    If the browser blocks autoplay, captions and the sprite still run,
    and one tap on "Unmute host" starts the audio. Nothing waits forever. */
 (function (root) {
   var KEY = "gn_host_voice";
+  var VOICE_KEY = "gn_host_voice_id";
+  var DEFAULT_VOICE = "goofy-barker";
+  var VOICES = [
+    { id: "goofy-barker", label: "Game-Show Ham" },
+    { id: "radio-demon", label: "Radio Demon" },
+    { id: "squeaky-gremlin", label: "Squeaky Sidekick" },
+    { id: "posh-ham", label: "Theatrical Ham" }
+  ];
   var POSE_LINES = {
     idle: "This is my resting face. You're welcome.",
     smirk: "I already know how this round ends.",
@@ -28,25 +38,25 @@
       kind: "intro",
       file: "trivia-intro.mp3",
       kicker: "TV Trivia",
-      dur: 12.36,
+      dur: 11.18,
       cues: [
         { t: 0.05, pose: "smirk", text: "TV Trivia." },
-        { t: 1.17, pose: "explain", text: "A question, a clock, and a room full of people who will remember this." },
-        { t: 5.73, pose: "hype", text: "Buzz in when you know it." },
-        { t: 6.79, pose: "explain", text: "Take a wild swing when you don't." },
-        { t: 8.54, pose: "roast", text: "Freeze, and I am telling everyone you peaked in seventh grade." }
+        { t: 1.14, pose: "explain", text: "A question, a clock, and a room full of people who will remember this." },
+        { t: 4.91, pose: "hype", text: "Buzz in when you know it." },
+        { t: 6.15, pose: "explain", text: "Take a wild swing when you don't." },
+        { t: 8.29, pose: "roast", text: "Freeze, and I am telling everyone you peaked in seventh grade." }
       ]
     },
     wheel: {
       kind: "intro",
       file: "wheel-intro.mp3",
       kicker: "Wheel of Misfortune",
-      dur: 10.25,
+      dur: 10.63,
       cues: [
         { t: 0.05, pose: "hype", text: "Wheel of Misfortune." },
-        { t: 1.16, pose: "explain", text: "Spin the wheel, call a letter, solve the puzzle." },
-        { t: 4.00, pose: "roast", text: "Land on Misfortune and I get to mess up your money with a smile." },
-        { t: 7.08, pose: "explain", text: "Vowels cost cash." },
+        { t: 1.31, pose: "explain", text: "Spin the wheel, call a letter, solve the puzzle." },
+        { t: 4.04, pose: "roast", text: "Land on Misfortune and I get to mess up your money with a smile." },
+        { t: 7.16, pose: "explain", text: "Vowels cost cash." },
         { t: 8.50, pose: "smirk", text: "Regret is complimentary." }
       ]
     },
@@ -54,21 +64,21 @@
       kind: "intro",
       file: "close-intro.mp3",
       kicker: "Close Enough",
-      dur: 11.62,
+      dur: 11.26,
       cues: [
         { t: 0.05, pose: "smirk", text: "Close Enough." },
         { t: 0.95, pose: "explain", text: "I ask for a ridiculous number." },
-        { t: 2.61, pose: "explain", text: "You guess." },
-        { t: 3.43, pose: "explain", text: "Closest without going over wins the round." },
-        { t: 6.09, pose: "roast", text: "Go over, and you are wrong, even if your heart was in the right place." },
-        { t: 10.09, pose: "hype", text: "Lock it in before I yawn." }
+        { t: 2.98, pose: "explain", text: "You guess." },
+        { t: 3.88, pose: "explain", text: "Closest without going over wins the round." },
+        { t: 6.35, pose: "roast", text: "Go over, and you are wrong, even if your heart was in the right place." },
+        { t: 9.78, pose: "hype", text: "Lock it in before I yawn." }
       ]
     },
     "times-up": {
       kind: "sting",
       file: "times-up.mp3",
       kicker: "Time's up",
-      dur: 1.92,
+      dur: 2.06,
       cues: [
         { t: 0.05, pose: "roast", text: "That's time, superstar." }
       ]
@@ -77,11 +87,44 @@
       kind: "sting",
       file: "final-round.mp3",
       kicker: "Final round",
-      dur: 2.38,
+      dur: 2.06,
       cues: [
         { t: 0.05, pose: "hype", text: "Final round." },
-        { t: 1.14, pose: "smirk", text: "No pressure." }
+        { t: 0.90, pose: "smirk", text: "No pressure." }
       ]
+    }
+  };
+
+  /* Per-voice caption clocks, measured from each performance.
+     A faster or slower file scales these in fitToAudio. */
+  var VOICE_CLOCK = {
+    "goofy-barker": {
+      trivia: { dur: 11.18, t: [0.05, 1.14, 4.91, 6.15, 8.29] },
+      wheel: { dur: 10.63, t: [0.05, 1.31, 4.04, 7.16, 8.50] },
+      close: { dur: 11.26, t: [0.05, 0.95, 2.98, 3.88, 6.35, 9.78] },
+      "times-up": { dur: 2.06, t: [0.05] },
+      "final-round": { dur: 2.06, t: [0.05, 0.90] }
+    },
+    "squeaky-gremlin": {
+      trivia: { dur: 12.14, t: [0.05, 1.00, 5.46, 6.50, 8.61] },
+      wheel: { dur: 11.02, t: [0.05, 1.16, 4.30, 7.74, 8.97] },
+      close: { dur: 11.74, t: [0.05, 0.82, 2.85, 3.51, 6.05, 10.12] },
+      "times-up": { dur: 2.06, t: [0.05] },
+      "final-round": { dur: 2.06, t: [0.05, 0.85] }
+    },
+    "posh-ham": {
+      trivia: { dur: 11.16, t: [0.05, 0.97, 4.96, 5.93, 8.12] },
+      wheel: { dur: 10.37, t: [0.05, 1.16, 3.97, 7.19, 8.41] },
+      close: { dur: 10.75, t: [0.05, 0.81, 2.66, 3.35, 5.79, 9.25] },
+      "times-up": { dur: 1.94, t: [0.05] },
+      "final-round": { dur: 2.06, t: [0.05, 1.02] }
+    },
+    "radio-demon": {
+      trivia: { dur: 10.37, t: [0.05, 0.92, 4.52, 5.49, 7.37] },
+      wheel: { dur: 9.22, t: [0.05, 1.01, 3.61, 6.38, 7.58] },
+      close: { dur: 10.06, t: [0.05, 0.79, 2.48, 3.21, 5.36, 8.66] },
+      "times-up": { dur: 1.94, t: [0.05] },
+      "final-round": { dur: 1.90, t: [0.05, 0.88] }
     }
   };
 
@@ -149,6 +192,74 @@
     } catch (e) {
       return true;
     }
+  }
+
+  function voiceById(id) {
+    var i;
+    for (i = 0; i < VOICES.length; i++) {
+      if (VOICES[i].id === id) return VOICES[i];
+    }
+    return null;
+  }
+
+  function getVoice() {
+    var id = "";
+    try {
+      if (root.localStorage) id = root.localStorage.getItem(VOICE_KEY) || "";
+    } catch (e) {}
+    if (!voiceById(id)) return DEFAULT_VOICE;
+    return id;
+  }
+
+  function setVoice(id) {
+    if (!voiceById(id)) return getVoice();
+    try {
+      if (root.localStorage) root.localStorage.setItem(VOICE_KEY, id);
+    } catch (e) {}
+    return id;
+  }
+
+  function canonId(id) {
+    if (SHOWS[id]) return id;
+    if (ALIAS[id] && SHOWS[ALIAS[id]]) return ALIAS[id];
+    return "";
+  }
+
+  function timedShow(showId, show) {
+    var voice = getVoice();
+    var pack = VOICE_CLOCK[voice] && VOICE_CLOCK[voice][showId];
+    var cues = [];
+    var base = [];
+    var i, t, dur;
+    dur = show.dur;
+    if (pack && typeof pack.dur === "number") dur = pack.dur;
+    for (i = 0; i < show.cues.length; i++) {
+      t = show.cues[i].t;
+      if (pack && pack.t && typeof pack.t[i] === "number") t = pack.t[i];
+      cues.push({ t: t, pose: show.cues[i].pose, text: show.cues[i].text });
+      base.push(t);
+    }
+    return { dur: dur, cues: cues, base: base };
+  }
+
+  function applyClock(showId) {
+    var pack, i;
+    if (!session || !showId) return;
+    pack = VOICE_CLOCK[DEFAULT_VOICE] && VOICE_CLOCK[DEFAULT_VOICE][showId];
+    if (!pack) return;
+    session.planDur = pack.dur;
+    session.dur = pack.dur;
+    session.cueBase = [];
+    for (i = 0; i < session.cues.length; i++) {
+      if (pack.t && typeof pack.t[i] === "number") {
+        session.cues[i].t = pack.t[i];
+        session.cueBase.push(pack.t[i]);
+      } else {
+        session.cueBase.push(session.cues[i].t);
+      }
+    }
+    session.cueIndex = -1;
+    session.fitDur = 0;
   }
 
   function setEnabled(on) {
@@ -423,9 +534,8 @@
       if (session && session.kind === "sting") userSkip();
     });
     document.addEventListener("keydown", onKey);
-    audio.addEventListener("error", function () {
-      if (session) session.synthetic = true;
-    });
+    audio.addEventListener("error", onAudioError);
+    audio.addEventListener("loadedmetadata", fitToAudio);
     built = true;
   }
 
@@ -590,6 +700,7 @@
 
   function playUrl(url, at) {
     var token = ++playToken;
+    if (session) session.fitDur = 0;
     var start = function () {
       var p;
       if (token !== playToken || !session || session.done) return;
@@ -632,7 +743,51 @@
     if (ctx && ctx.resume) {
       try { ctx.resume(); } catch (e) {}
     }
-    playUrl(scriptBase() + "assets/host/" + show.file, at || 0);
+    playUrl(clipUrl(show.file, getVoice()), at || 0);
+  }
+
+  function clipUrl(file, voiceId) {
+    return scriptBase() + "assets/host/" + voiceId + "/" + file;
+  }
+
+  function fallbackUrl(file) {
+    return scriptBase() + "assets/host/" + file;
+  }
+
+  function onAudioError() {
+    var cur, fb;
+    if (!session || session.done || !audio) return;
+    if (audio.error && audio.error.code === 1) return;
+    if (!session.triedFallback && session.file) {
+      session.triedFallback = true;
+      fb = fallbackUrl(session.file);
+      cur = audio.getAttribute("data-src") || "";
+      if (cur && cur !== fb) {
+        applyClock(session.showId);
+        playUrl(fb, session.elapsed || 0);
+        return;
+      }
+    }
+    session.synthetic = true;
+  }
+
+  function fitToAudio() {
+    var dur, ratio, i;
+    if (!session || session.kind === "pose" || !audio) return;
+    dur = audio.duration;
+    if (!(dur > 0.3) || dur === Infinity) return;
+    if (session.fitDur === dur) return;
+    if (!(session.planDur > 0.3)) session.planDur = session.dur;
+    ratio = dur / session.planDur;
+    if (session.cueBase && Math.abs(ratio - 1) >= 0.02) {
+      for (i = 0; i < session.cues.length; i++) {
+        session.cues[i].t = Math.round(session.cueBase[i] * ratio * 100) / 100;
+      }
+      session.cueIndex = -1;
+      syncCues();
+    }
+    session.dur = dur;
+    session.fitDur = dur;
   }
 
   function resumeAudio() {
@@ -714,8 +869,8 @@
     startLoop();
   }
 
-  function begin(show, opts, kind) {
-    var at, showSkip;
+  function begin(showId, show, opts, kind) {
+    var at, showSkip, timed, i, base;
     if (!root.document || !document.body) {
       if (opts && typeof opts.onDone === "function") opts.onDone();
       return;
@@ -729,13 +884,18 @@
     at = opts && typeof opts.at === "number" && opts.at > 0 ? opts.at : 0;
     showSkip = !(opts && opts.showSkip === false);
     if (kind !== "intro") showSkip = !!(opts && opts.showSkip === true);
+    timed = timedShow(showId, show);
+    base = [];
+    for (i = 0; i < timed.base.length; i++) base.push(timed.base[i]);
     session = {
       kind: kind,
       talking: true,
       done: false,
       hold: !!(opts && opts.hold),
-      dur: show.dur,
-      cues: show.cues,
+      dur: timed.dur,
+      planDur: timed.dur,
+      cues: timed.cues,
+      cueBase: base,
       cueIndex: -1,
       kicker: show.kicker,
       onDone: opts && opts.onDone,
@@ -743,7 +903,11 @@
       elapsed: at,
       t0: nowMs() - at * 1000,
       synthetic: !shouldAudible(),
-      file: show.file
+      file: show.file,
+      showId: showId,
+      voiceId: getVoice(),
+      triedFallback: false,
+      fitDur: 0
     };
     kickerEl.textContent = show.kicker || "Monty";
     skipBtn.hidden = !showSkip;
@@ -758,23 +922,25 @@
   }
 
   function intro(gameId, opts) {
-    var show = resolve(gameId);
+    var id = canonId(gameId);
+    var show = id ? SHOWS[id] : null;
     opts = opts || {};
     if (!show || show.kind !== "intro") {
       if (typeof opts.onDone === "function") opts.onDone();
       return;
     }
-    begin(show, opts, "intro");
+    begin(id, show, opts, "intro");
   }
 
   function sting(clipId, opts) {
-    var show = resolve(clipId);
+    var id = canonId(clipId);
+    var show = id ? SHOWS[id] : null;
     opts = opts || {};
     if (!show || show.kind !== "sting") {
       if (typeof opts.onDone === "function") opts.onDone();
       return;
     }
-    begin(show, opts, "sting");
+    begin(id, show, opts, "sting");
   }
 
   function pose(name) {
@@ -820,6 +986,9 @@
     isEnabled: isEnabled,
     setEnabled: setEnabled,
     catalog: catalog,
-    poseLine: poseLine
+    poseLine: poseLine,
+    voices: VOICES,
+    getVoice: getVoice,
+    setVoice: setVoice
   };
 })(typeof window !== "undefined" ? window : this);

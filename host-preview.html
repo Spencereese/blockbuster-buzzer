@@ -167,6 +167,9 @@
     .lamp, .table { display: none; }
     .couch { height: 120px; }
     .chip { min-height: 44px; padding: 0 12px; }
+    .gnv-figure { width: 168px; }
+    .gnv-plate { min-height: 88px; padding: 8px 14px 10px; }
+    .gnv-line { font-size: 18px; }
   }
   @media (min-width: 1000px) and (max-height: 760px) {
     body.aud { --gnv-top: 138px; }
@@ -211,6 +214,13 @@
     <button type="button" class="chip" data-pose="roast">Roast</button>
     <button type="button" class="chip chip-voice" id="voice-toggle" aria-pressed="true">Host voice on</button>
   </div>
+  <div class="dock-group" role="group" aria-label="Voice">
+    <span class="dock-label">Voice</span>
+    <button type="button" class="chip" data-voice="goofy-barker" aria-pressed="true">Game-Show Ham</button>
+    <button type="button" class="chip" data-voice="radio-demon" aria-pressed="false">Radio Demon</button>
+    <button type="button" class="chip" data-voice="squeaky-gremlin" aria-pressed="false">Squeaky Sidekick</button>
+    <button type="button" class="chip" data-voice="posh-ham" aria-pressed="false">Theatrical Ham</button>
+  </div>
 </div>
 <div class="room" aria-hidden="true">
   <svg class="lamp" viewBox="0 0 120 280">
@@ -250,6 +260,7 @@
   var statusEl = document.getElementById("status");
   var voiceBtn = document.getElementById("voice-toggle");
   var dock = document.getElementById("dock");
+  var lastAudible = { kind: "sting", id: "times-up" };
 
   function status(text) { statusEl.textContent = text; }
 
@@ -258,6 +269,7 @@
     var i;
     for (i = 0; i < nodes.length; i++) {
       if (nodes[i].id === "voice-toggle") continue;
+      if (nodes[i].getAttribute("data-voice")) continue;
       nodes[i].classList.remove("is-on");
     }
     if (btn) btn.classList.add("is-on");
@@ -278,9 +290,27 @@
     voiceBtn.textContent = on ? "Host voice on" : "Host voice off";
   }
 
+  function paintVoices() {
+    var id = window.GNHost.getVoice();
+    var nodes = document.querySelectorAll("[data-voice]");
+    var i, on;
+    for (i = 0; i < nodes.length; i++) {
+      on = nodes[i].getAttribute("data-voice") === id;
+      if (on) nodes[i].classList.add("is-on");
+      else nodes[i].classList.remove("is-on");
+      nodes[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  function fitStage() {
+    var bottom = dock.getBoundingClientRect().bottom;
+    document.body.style.setProperty("--gnv-top", Math.ceil(bottom + 28) + "px");
+  }
+
   function runIntro(id, btn, at, hold) {
     var mine = ++ticket;
     var skipped = false;
+    lastAudible = { kind: "intro", id: id };
     mark(btn);
     status("On the air. Skip whenever you want.");
     window.GNHost.intro(id, {
@@ -296,6 +326,7 @@
 
   function runSting(id, btn) {
     var mine = ++ticket;
+    lastAudible = { kind: "sting", id: id };
     mark(btn);
     status("Sting. It leaves on its own.");
     window.GNHost.sting(id, {
@@ -319,11 +350,25 @@
     status(window.GNHost.isEnabled() ? "Host voice on." : "Host voice off. He still mouths the words.");
   }
 
+  function pickVoice(id, btn) {
+    var label = btn.textContent || id;
+    window.GNHost.setVoice(id);
+    paintVoices();
+    if (lastAudible.kind === "intro") {
+      runIntro(lastAudible.id, chipFor("data-intro", lastAudible.id), 0, false);
+      status(label + ". Same intro, new voice.");
+    } else {
+      runSting(lastAudible.id, chipFor("data-sting", lastAudible.id));
+      status(label + ". Same sting, new voice.");
+    }
+  }
+
   dock.addEventListener("click", function (e) {
     var btn = e.target;
     while (btn && btn !== dock && btn.tagName !== "BUTTON") btn = btn.parentNode;
     if (!btn || btn === dock) return;
     if (btn.id === "voice-toggle") { toggleVoice(); return; }
+    if (btn.getAttribute("data-voice")) { pickVoice(btn.getAttribute("data-voice"), btn); return; }
     if (btn.getAttribute("data-intro")) runIntro(btn.getAttribute("data-intro"), btn, 0, false);
     else if (btn.getAttribute("data-sting")) runSting(btn.getAttribute("data-sting"), btn);
     else if (btn.getAttribute("data-pose")) runPose(btn.getAttribute("data-pose"), btn);
@@ -343,6 +388,9 @@
   }
 
   paintVoice();
+  paintVoices();
+  fitStage();
+  window.addEventListener("resize", fitStage);
   var q = query();
   var at = parseFloat(q.at);
   if (!(at > 0)) at = 0;
