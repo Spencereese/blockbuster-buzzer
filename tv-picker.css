@@ -2,7 +2,7 @@
    gap or clamp (older Tizen). Only transform and opacity animate. */
 @font-face { font-family: "Outfit"; font-weight: 500; src: url(fonts/outfit-500.woff2) format("woff2"); }
 @font-face { font-family: "Outfit"; font-weight: 800; src: url(fonts/outfit-800.woff2) format("woff2"); }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; overscroll-behavior: none; }
 body { color: #f4f1f8; font: 500 1.25vw/1.35 "Outfit", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 p, h1 { margin: 0; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; }
@@ -49,7 +49,14 @@ button:focus { outline: none; }
 .pk-fav.is-on:focus { color: #c2185b; }
 
 /* Rows of art cards */
+/* The rows slide by transform (and unscroll() pins scroll offsets at 0 so a
+   focused card cannot scroll the box). A native overflow pan would be reset,
+   so drag is handled in tv-picker.js. touch-action is not inherited: it has
+   to be on the card that is actually touched, or the browser eats the swipe. */
 .pk-rows { position: absolute; left: 0; right: 0; top: 29.4vw; bottom: 0; overflow: hidden; }
+.pk-rows, .pk-rows * { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.pk-rows.is-drag, .pk-rows.is-drag .pk-card { cursor: grabbing; }
+.pk-rows.is-drag .pk-rows-in, .pk-rows.is-drag .pk-track { -webkit-transition: none; transition: none; }
 .pk-rows-in { -webkit-transition: -webkit-transform .3s ease; transition: transform .3s ease; }
 .pk-row { height: 14.2vw; -webkit-transition: opacity .25s ease; transition: opacity .25s ease; }
 .pk-row.is-above { opacity: 0; }
@@ -59,7 +66,7 @@ button:focus { outline: none; }
 .pk-card { position: relative; display: inline-block; vertical-align: top; width: 17vw; height: 9.56vw; margin: .5vw 1.4vw 0 0; border-radius: .7vw; overflow: hidden;
   background: #221e2c; box-shadow: 0 .4vw 1vw rgba(0,0,0,.35);
   -webkit-transition: -webkit-transform .18s ease, box-shadow .18s ease, opacity .25s ease; transition: transform .18s ease, box-shadow .18s ease, opacity .25s ease; }
-.pk-card img { display: block; width: 100%; height: 100%; }
+.pk-card img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; user-select: none; }
 .pk-card:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: .7vw; box-shadow: inset 0 0 0 .22vw rgba(255,255,255,0); -webkit-transition: box-shadow .18s ease; transition: box-shadow .18s ease; }
 .pk-card:focus { -webkit-transform: scale(1.08); transform: scale(1.08); box-shadow: 0 1.2vw 2.6vw rgba(0,0,0,.6); z-index: 2; }
 .pk-card:focus:after { box-shadow: inset 0 0 0 .22vw #fff; }
