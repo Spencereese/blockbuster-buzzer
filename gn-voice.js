@@ -179,8 +179,17 @@
     return 1;
   }
 
+  /* TV Sound (gn-sound.js) is the room mute. Host on + Sound off keeps
+     the sprite and captions and does not play the clip. */
+  function tvMuted() {
+    try {
+      if (root.GnSound && typeof root.GnSound.muted === "function" && root.GnSound.muted()) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function shouldAudible() {
-    return isEnabled() && !isQuiet() && volume() > 0;
+    return isEnabled() && !isQuiet() && !tvMuted() && volume() > 0;
   }
 
   function isEnabled() {
@@ -270,8 +279,10 @@
     if (!on || !shouldAudible()) {
       stopAudio();
       session.synthetic = true;
+      session.silentHold = true;
       if (unmuteBtn) unmuteBtn.hidden = true;
     } else {
+      session.silentHold = false;
       session.synthetic = false;
       resumeAudio();
     }
@@ -533,7 +544,7 @@
     spot.addEventListener("click", function () {
       if (session && session.kind === "sting") userSkip();
     });
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     audio.addEventListener("error", onAudioError);
     audio.addEventListener("loadedmetadata", fitToAudio);
     built = true;
@@ -548,6 +559,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (inDock(e.target)) return;
     if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
     userSkip();
   }
 
@@ -601,10 +613,23 @@
   }
 
   function step(ts) {
-    var target, level;
+    var target, level, audibleNow;
     if (session && !session.done) {
       session.elapsed = (ts - session.t0) / 1000;
       if (session.cues && session.cues.length && session.kind !== "pose") syncCues();
+      if (session.kind !== "pose") {
+        audibleNow = shouldAudible();
+        if (!audibleNow && !session.silentHold) {
+          session.silentHold = true;
+          session.synthetic = true;
+          stopAudio();
+          if (unmuteBtn) unmuteBtn.hidden = true;
+        } else if (audibleNow && session.silentHold) {
+          session.silentHold = false;
+          session.synthetic = false;
+          if (session.file) resumeAudio();
+        }
+      }
       if (!session.hold && session.elapsed >= session.dur + 0.28) finish("end", false);
     }
     if (!rootEl || rootEl.hidden) return;
@@ -695,7 +720,7 @@
     if (err && err.name === "AbortError") return;
     session.blocked = true;
     session.synthetic = true;
-    if (unmuteBtn && session.kind !== "pose" && isEnabled() && !isQuiet()) unmuteBtn.hidden = false;
+    if (unmuteBtn && session.kind !== "pose" && isEnabled() && !isQuiet() && !tvMuted()) unmuteBtn.hidden = false;
   }
 
   function playUrl(url, at) {
@@ -903,6 +928,7 @@
       elapsed: at,
       t0: nowMs() - at * 1000,
       synthetic: !shouldAudible(),
+      silentHold: !shouldAudible(),
       file: show.file,
       showId: showId,
       voiceId: getVoice(),
@@ -978,11 +1004,109 @@
     finish(session.kind === "pose" ? "end" : "skip", false);
   }
 
+  /* One intro per visit from the lobby, and one sting per beat.
+     The first report after a reload already in a round is remembered
+     and not played, so a mid-game refresh stays quiet. */
+  var gate = { booted: false, sawLobby: false, finalKey: "", times: {} };
+
+  function cue(info) {
+    var opened;
+    info = info || {};
+    try {
+      if (!gate.booted) {
+        gate.booted = true;
+        if (info.lobby) {
+          gate.sawLobby = true;
+          return;
+        }
+        gate.sawLobby = false;
+        if (info.final) gate.finalKey = String(info.final);
+        if (info.timeUp) gate.times[String(info.timeUp)] = 1;
+        return;
+      }
+      if (info.lobby) {
+        gate.sawLobby = true;
+        gate.finalKey = "";
+        gate.times = {};
+        return;
+      }
+      opened = false;
+      if (info.round1 && gate.sawLobby) {
+        gate.sawLobby = false;
+        opened = true;
+        (root.GNHost && root.GNHost.intro ? root.GNHost.intro : intro)(info.game, { onDone: info.onDone });
+      }
+      if (!opened && info.final && String(info.final) !== gate.finalKey) {
+        gate.finalKey = String(info.final);
+        opened = true;
+        (root.GNHost && root.GNHost.sting ? root.GNHost.sting : sting)("final-round", { onDone: info.onDone });
+      }
+      if (!opened && info.timeUp && !gate.times[String(info.timeUp)]) {
+        gate.times[String(info.timeUp)] = 1;
+        (root.GNHost && root.GNHost.sting ? root.GNHost.sting : sting)("times-up", { onDone: info.onDone });
+      }
+    } catch (err) {
+      if (info && typeof info.onDone === "function") {
+        try { info.onDone(); } catch (e2) {}
+      }
+    }
+  }
+
+  function paintToggle(btn) {
+    var on = isEnabled();
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "Host on" : "Host off";
+    btn.setAttribute("aria-label", on ? "Turn host off" : "Turn host on");
+  }
+
+  function mountToggle() {
+    var mute = document.getElementById("tv-mute");
+    var btn, cls;
+    if (!mute || !mute.parentNode) return;
+    btn = document.getElementById("tv-host");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "tv-host";
+      cls = String(mute.className || "tv-btn tv-small tv-focus");
+      cls = cls.replace(/\btv-mute\b/g, "tv-host");
+      if (cls.indexOf("tv-host") === -1) cls += " tv-host";
+      if (cls.indexOf("tv-btn") === -1) cls += " tv-btn";
+      if (cls.indexOf("tv-small") === -1) cls += " tv-small";
+      if (cls.indexOf("tv-focus") === -1) cls += " tv-focus";
+      btn.className = cls.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+      if (mute.nextSibling) mute.parentNode.insertBefore(btn, mute.nextSibling);
+      else mute.parentNode.appendChild(btn);
+    }
+    if (btn.getAttribute("data-gn-host") !== "1") {
+      btn.setAttribute("data-gn-host", "1");
+      btn.addEventListener("click", function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        setEnabled(!isEnabled());
+        paintToggle(btn);
+      });
+    }
+    paintToggle(btn);
+  }
+
+  function bootHostChrome() {
+    if (!root.document || !document.getElementById) return;
+    if (!document.getElementById("tv-mute")) return;
+    mountToggle();
+  }
+
+  if (root.document && document.addEventListener) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootHostChrome);
+    else bootHostChrome();
+  }
+
   root.GNHost = {
     intro: intro,
     sting: sting,
     pose: pose,
     dismiss: dismiss,
+    cue: cue,
     isEnabled: isEnabled,
     setEnabled: setEnabled,
     catalog: catalog,

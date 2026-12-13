@@ -351,6 +351,33 @@
     else { renderLobby(); screen("tv-lobby"); }
     confetti(stage === "over" && !!S);
     tellShell(false);
+    noteMonty();
+  }
+
+  /* Monty on the TV only. Lobby to Round 1 plays the intro once.
+     A reload that opens mid-round does not. Final round and a turn
+     clock hitting zero each sting once. */
+  function noteMonty() {
+    var stage, round1, finalId, timeUp;
+    if (!room || !window.GNHost || !window.GNHost.cue) return;
+    stage = wheelNode().stage || "lobby";
+    round1 = false;
+    finalId = "";
+    timeUp = "";
+    if (stage === "play" && S) {
+      round1 = S.r === 1;
+      if (S.n > 1 && S.r === S.n) finalId = "finale:" + S.n;
+      if ((S.ph === "turn" || S.ph === "letter") && typeof S.td === "number" && E.turnLeft(S, serverNow()) <= 0) {
+        timeUp = "td:" + S.td;
+      }
+    }
+    window.GNHost.cue({
+      game: "wheel",
+      lobby: stage === "lobby",
+      round1: round1,
+      final: finalId,
+      timeUp: timeUp
+    });
   }
 
   function legend() {
@@ -843,6 +870,8 @@
     var key = event.key || "";
     var kc = event.keyCode;
     if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    var monty = document.querySelector(".gnv.is-live");
+    if (monty && !monty.hidden) return;
     event.preventDefault();
     leave();
   });
@@ -886,7 +915,7 @@
       paintMute();
     });
   }
-  setInterval(function () { if (room) tickWheel(); }, 1000);
+  setInterval(function () { if (room) { tickWheel(); noteMonty(); } }, 250);
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
@@ -971,7 +1000,66 @@
     return true;
   }
 
+  function montyPreviewMode() {
+    var host = location.hostname;
+    var mode;
+    if (host !== "localhost" && host !== "127.0.0.1") return "";
+    mode = param("preview");
+    if (mode === "host" || mode === "mid") return mode;
+    return "";
+  }
+  function montyRoom(stage, state) {
+    room = {
+      hostId: "p1",
+      game: "wheel",
+      players: {
+        p1: { name: "Sam", av: 0, joined: 1 },
+        p2: { name: "Alex", av: 1, joined: 2 }
+      },
+      wheel: { stage: stage }
+    };
+    if (state) room.wheel.s = JSON.stringify(state);
+    code = "PLAY";
+  }
+  var montyBeat = 0;
+  var montyState = null;
+  function bootMonty(mode) {
+    if (!E) { message("Couldn't load."); return; }
+    montyState = E.newGame(["p1", "p2"], [0, 1, 2], serverNow(), 30);
+    window.__montyPreview = {
+      lobby: function () {
+        montyRoom("lobby");
+        render();
+      },
+      round1: function () {
+        montyState.r = 1;
+        montyState.ph = "turn";
+        montyState.td = serverNow() + 30000;
+        montyRoom("play", montyState);
+        render();
+      },
+      finalRound: function () {
+        montyState.r = montyState.n;
+        montyState.ph = "turn";
+        montyState.td = serverNow() + 30000;
+        montyRoom("play", montyState);
+        render();
+      },
+      timesUp: function () {
+        if (!montyBeat) montyBeat = serverNow() - 800;
+        montyState.r = montyState.n;
+        montyState.ph = "turn";
+        montyState.td = montyBeat;
+        montyRoom("play", montyState);
+        render();
+      }
+    };
+    if (mode === "mid") window.__montyPreview.round1();
+    else window.__montyPreview.lobby();
+  }
+
   function boot() {
+    if (montyPreviewMode()) { bootMonty(montyPreviewMode()); return; }
     if (previewMiss()) return;
     if (!window.firebase || !E) { message("Couldn't load. Check the TV's internet, then reload."); return; }
     var app = firebase.initializeApp(CONFIG);

@@ -208,6 +208,7 @@
   function render(force) {
     if (!room) return;
     parseState();
+    noteMonty();
     sounds();
     var stage = gNode().stage || "lobby";
     var g = gNode();
@@ -985,6 +986,8 @@
     var kc = event.keyCode;
     var key = event.key || "";
     var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack" || kc === 8;
+    var monty = document.querySelector(".gnv.is-live");
+    if (isBack && monty && !monty.hidden) return;
     if (isBack && !event.defaultPrevented) {
       var lifeOpen = document.getElementById("gn-life") && !document.getElementById("gn-life").hidden;
       if (!lifeOpen && !(stageNow() === "play")) { event.preventDefault(); leave(); }
@@ -1029,7 +1032,10 @@
     try { if (root.requestFullscreen) root.requestFullscreen(); else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen(); } catch (e) {}
   });
   window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
-  setInterval(function () { if (room && !previewing) { tickClose(); sounds(); if (S && stageNow() === "play") renderTimer(); } }, 500);
+  setInterval(function () {
+    if (room && !previewing) { tickClose(); sounds(); if (S && stageNow() === "play") renderTimer(); }
+    if (room) noteMonty();
+  }, 250);
   setInterval(function () { if (room) render(false); }, 2000);
 
   function watchNet() {
@@ -1112,7 +1118,105 @@
     };
     render(true);
   }
+  /* Monty on the TV only. Lobby to Round 1 plays the intro once.
+     A reload that opens mid-round does not. The Showcase and a guess
+     clock hitting zero each sting once. */
+  function noteMonty() {
+    var stage, round1, finalId, timeUp;
+    if (!room || !window.GNHost || !window.GNHost.cue) return;
+    stage = gNode().stage || "lobby";
+    round1 = false;
+    finalId = "";
+    timeUp = "";
+    if (stage === "play" && S) {
+      round1 = S.r === 1;
+      if (S.rt === "show") finalId = "finale:" + (S.n || S.r || 1);
+      if ((S.ph === "guess" || S.ph === "tell") && typeof S.dl === "number" && S.dl > 0 && serverNow() >= S.dl) {
+        timeUp = "dl:" + (S.id || 0) + ":" + S.dl;
+      }
+    }
+    window.GNHost.cue({
+      game: "close",
+      lobby: stage === "lobby",
+      round1: round1,
+      final: finalId,
+      timeUp: timeUp
+    });
+  }
+
+  function montyPreviewMode() {
+    var host = location.hostname;
+    var mode;
+    if (host !== "localhost" && host !== "127.0.0.1") return "";
+    mode = param("preview");
+    if (mode === "host" || mode === "mid") return mode;
+    return "";
+  }
+  function montyPlayers() {
+    return {
+      a: { name: "Sam", av: 0, joined: 1 },
+      b: { name: "Jo", av: 3, joined: 2 }
+    };
+  }
+  var montyBeat = 0;
+  var montyState = null;
+  function writeClose(stage, mutate) {
+    var next;
+    if (!montyState) montyState = E.newGame(["a", "b"], { pack: "mix", rounds: 8, tw: true }, serverNow());
+    next = JSON.parse(JSON.stringify(montyState));
+    if (mutate) mutate(next);
+    montyState = next;
+    room = {
+      hostId: "a",
+      players: montyPlayers(),
+      close: { g: { stage: stage, a: Date.now(), s: stage === "lobby" ? "" : JSON.stringify(next) }, cfg: { pack: "mix", rounds: 8, tw: true } }
+    };
+    code = "PLAY";
+    render(true);
+  }
+  function bootMonty(mode) {
+    previewing = true;
+    if (!E || !PK) { message("Couldn't load."); return; }
+    window.__montyPreview = {
+      lobby: function () { writeClose("lobby"); },
+      round1: function () {
+        writeClose("play", function (s) {
+          s.r = 1;
+          s.rt = "guess";
+          s.ph = "intro";
+          s.dl = 0;
+        });
+      },
+      finalRound: function () {
+        writeClose("play", function (s) {
+          s.r = s.n;
+          s.rt = "show";
+          s.ph = "intro";
+          s.fin = ["a", "b"];
+          s.dl = 0;
+          s.q = null;
+        });
+      },
+      timesUp: function () {
+        if (!montyBeat) montyBeat = serverNow() - 800;
+        writeClose("play", function (s) {
+          s.r = 2;
+          s.rt = "guess";
+          s.ph = "guess";
+          s.id = 3;
+          s.dl = montyBeat;
+          s.at = montyBeat - 20000;
+          s.q = { t: "guess", text: "How many moons does Mars have?", a: 2, u: "moons" };
+        });
+      }
+    };
+    if (mode === "mid") window.__montyPreview.round1();
+    else window.__montyPreview.lobby();
+  }
+
   function boot() {
+    var mode = montyPreviewMode();
+    if (mode) { bootMonty(mode); return; }
     if (param("preview") && E && PK) { bootPreview(); return; }
     if (!window.firebase || !E || !PK) { message("Couldn't load. Check the TV's internet, then reload."); return; }
     var app = firebase.initializeApp(CONFIG);
