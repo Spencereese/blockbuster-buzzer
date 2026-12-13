@@ -1,5 +1,3 @@
-<cursor_untrusted_data_1337 source="CallDynamicTool">
-
 /* Release cache.
    On every deploy that should reach installed phones:
    1. Change CACHE to a new name (blockbuster-hub-v10 -> v11). Do not reuse a name.
@@ -8,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v137";
+var CACHE = "blockbuster-hub-v138";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -411,6 +409,3 @@ function cacheFirst(request) {
     });
   });
 }
-
-
-</cursor_untrusted_data_1337>
