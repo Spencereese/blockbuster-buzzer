@@ -196,7 +196,7 @@
 
   /* Flat on the ground, gun forward. Origin is the feet, facing right. */
   function drawProne(c, p) {
-    var col = E.COLORS[p.slot];
+    var col = look(p).color;
     var dark = shade(col, -60);
     c.fillStyle = "#1a1d2b";
     c.fillRect(-22, -6, 11, 5);
@@ -228,9 +228,37 @@
     c.beginPath(); c.moveTo(20, -11); c.lineTo(34, -11); c.stroke();
   }
 
+  function look(p) {
+    var list = E.CAST || [], i;
+    for (i = 0; i < list.length; i++) if (list[i].id === p.who) return list[i];
+    return { id: "", name: "", color: E.COLORS[p.slot] || "#ff6a3d", helm: p.slot || 0 };
+  }
+
+  function drawHelm(c, helm, col, dark) {
+    c.fillStyle = dark;
+    if (helm === 1) {
+      c.beginPath(); c.moveTo(-8, -46); c.lineTo(0, -64); c.lineTo(8, -46); c.closePath(); c.fill();
+      c.fillRect(-13, -48, 26, 5);
+    } else if (helm === 2) {
+      c.beginPath(); c.arc(0, -46, 11, Math.PI, Math.PI * 2); c.fill();
+      c.fillRect(-16, -47, 32, 4);
+    } else if (helm === 3) {
+      c.fillRect(-7, -62, 14, 16);
+      c.fillRect(-12, -48, 24, 5);
+    } else {
+      c.beginPath(); c.arc(0, -48, 10, Math.PI, Math.PI * 2); c.fill();
+      c.fillRect(-12, -49, 24, 3);
+    }
+    c.fillStyle = "#1b2238";
+    c.fillRect(2, -48, helm === 2 ? 10 : 8, 3);
+    c.fillStyle = col;
+  }
+
   /* A ridge scout. Drawn facing right in a 30 x 54 box; flipped by face. */
   function drawPlayer(c, p, t) {
-    var col = E.COLORS[p.slot];
+    if (p.out) return;
+    var who = look(p);
+    var col = who.color;
     var dark = shade(col, -60);
     c.save();
     c.translate(p.x + E.PW / 2, p.y + E.PH);
@@ -271,14 +299,8 @@
     c.fillRect(-11, -24 + crouch * 0.6, 22, 4);
     /* head */
     c.fillStyle = "#f1c9a0";
-    c.beginPath(); c.arc(1, -46 + crouch, 9, 0, Math.PI * 2); c.fill();
-    /* helmet */
-    c.fillStyle = dark;
-    c.beginPath(); c.arc(0, -48 + crouch, 10, Math.PI, Math.PI * 2); c.fill();
-    c.fillRect(-12, -49 + crouch, 24, 3);
-    /* visor */
-    c.fillStyle = "#1b2238";
-    c.fillRect(2, -48 + crouch, 8, 3);
+    c.beginPath(); c.arc(1, -46, 9, 0, Math.PI * 2); c.fill();
+    drawHelm(c, who.helm, col, dark);
 
     /* arm + gun along aim */
     var a = E.AIM[p.aim];
@@ -303,19 +325,37 @@
       c.strokeStyle = "rgba(200,250,255,0.7)"; c.lineWidth = 1.5;
       c.beginPath(); c.arc(sx2, sy2, 28, 0, Math.PI * 2); c.stroke();
     }
-    /* slot marker above the head */
-    if (!p.down) {
+    if (p.bub) {
+      var bx = p.x + E.PW / 2, by = p.y + E.PH / 2;
+      c.fillStyle = "rgba(170, 220, 255, 0.28)";
+      c.beginPath(); c.arc(bx, by, 28, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "rgba(220, 245, 255, 0.85)";
+      c.lineWidth = 3;
+      c.beginPath(); c.arc(bx, by, 28, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = "rgba(255,255,255,0.45)";
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(bx - 8, by - 8, 8, 0.2, 2.2); c.stroke();
+    }
+    /* color and name so you can tell who you are */
+    if (!p.down && !p.bub) {
       c.fillStyle = col;
       c.beginPath();
       c.moveTo(p.x + E.PW / 2 - 6, p.y - 16); c.lineTo(p.x + E.PW / 2 + 6, p.y - 16); c.lineTo(p.x + E.PW / 2, p.y - 8);
       c.closePath(); c.fill();
-    } else {
-      /* revive ring */
-      var cx = p.x + E.PW / 2 - 45, cy = p.y + E.PH - 16;
-      c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 4;
-      c.beginPath(); c.arc(cx, cy, 24, 0, Math.PI * 2); c.stroke();
-      c.strokeStyle = col; c.lineWidth = 5;
-      c.beginPath(); c.arc(cx, cy, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, p.revive / 1.6)); c.stroke();
+      if (p.name) {
+        c.font = "bold 11px sans-serif";
+        c.textAlign = "center";
+        c.fillStyle = "#fff6e8";
+        c.fillText(String(p.name).slice(0, 10), p.x + E.PW / 2, p.y - 20);
+      }
+    } else if (p.down) {
+      /* countdown ring: bright while a friend can still save the life */
+      var cx = p.x + E.PW / 2, cy = p.y + E.PH - 16;
+      var total = 7, tdown = p.downT || 0, left = Math.max(0, 1 - tdown / total);
+      c.strokeStyle = "rgba(255,255,255,0.28)"; c.lineWidth = 4;
+      c.beginPath(); c.arc(cx, cy, 22, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = tdown < 5 ? col : "#8a93a8"; c.lineWidth = 5;
+      c.beginPath(); c.arc(cx, cy, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
     }
   }
 
@@ -715,6 +755,13 @@
       c.strokeRect(x + 8, y + 26, 36, 52);
       c.fillStyle = "#e2b13a";
       c.beginPath(); c.arc(x + 36, y + 52, 4, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#ffe7a8";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x + 18, y - 8);
+      c.lineTo(x + 26, y - 18);
+      c.lineTo(x + 34, y - 8);
+      c.stroke();
     }
   }
 

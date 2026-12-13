@@ -7,6 +7,20 @@
 .rf-people i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.45rem; }
 .rf-people li.is-off { opacity: 0.45; }
 .rf-start { min-width: 12rem; margin-top: 0.6rem; }
+.rf-pick-label { margin: 0.4rem 0 0.35rem; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim, #b9c3e0); font-weight: 700; }
+.rf-cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; margin: 0 0 0.6rem; }
+.rf-cast button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 5.4rem; margin: 0; padding: 0.35rem 0.2rem 0.45rem;
+  border-radius: 0.8rem; border: 2px solid rgba(255,255,255,0.25);
+  background: #101c40; color: #fff6e8; font-weight: 800; font-size: 0.85rem;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.rf-cast button span { display: block; line-height: 1.1; }
+.rf-cast button.is-mine { border-color: #ffd9a3; }
+.rf-cast button:disabled { opacity: 0.35; }
+.rf-cast svg { width: 2.4rem; height: 2.8rem; display: block; margin: 0 auto 0.15rem; }
+.rf-who { margin-left: 1.5vmin; color: #fff6e8; font-weight: 800; font-size: 3.4vmin; }
 
 /* Shown the moment the page opens, before the room is ready. */
 .rf-ready { display: flex; align-items: center; justify-content: center; min-height: 52vh; margin: 0; }

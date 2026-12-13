@@ -17,8 +17,8 @@ const COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-submit", "lobby", "lobby-code", "lobby-people",
-  "lobby-start", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
-  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-slot", "pad-lag", "pad-lives", "rotate", "qh-slot",
+  "lobby-start", "cast", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
+  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-slot", "pad-who", "pad-lag", "pad-lives", "rotate", "qh-slot",
   "pad-home", "bar-home", "home-ask", "home-stay", "home-go"
 ].forEach((id) => { els[id] = $(id); });
 
@@ -43,10 +43,25 @@ function isHost() { return !!(room && room.hostId === uid); }
 function gNode() { return (room && room.ridgefire && room.ridgefire.g) || {}; }
 function stageNow() { return gNode().stage || "lobby"; }
 
+const CAST = [
+  { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0 },
+  { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1 },
+  { id: "nova", name: "Nova", color: "#9be15d", helm: 2 },
+  { id: "pike", name: "Pike", color: "#ffd23f", helm: 3 }
+];
+function castById(id) {
+  for (let i = 0; i < CAST.length; i++) if (CAST[i].id === id) return CAST[i];
+  return null;
+}
 function players() {
   const list = (room && room.players) || {};
   return Object.keys(list).filter((pid) => list[pid] && list[pid].name)
-    .map((pid) => ({ pid, name: cleanName(list[pid].name), joined: typeof list[pid].joined === "number" ? list[pid].joined : 0, off: list[pid].on === false }))
+    .map((pid) => ({
+      pid, name: cleanName(list[pid].name),
+      joined: typeof list[pid].joined === "number" ? list[pid].joined : 0,
+      off: list[pid].on === false,
+      icon: typeof list[pid].icon === "string" ? list[pid].icon : ""
+    }))
     .sort((a, b) => (a.joined - b.joined) || a.pid.localeCompare(b.pid));
 }
 function mySlot() {
@@ -156,8 +171,11 @@ function render() {
   show(els.lobby, !playing && !over);
   if (!playing) show(els["home-ask"], false);
   if (playing) {
+    const me = players().filter((p) => p.pid === uid)[0];
+    const mine = me && castById(me.icon);
     const slot = mySlot();
-    els["pad-slot"].style.background = slot >= 0 ? COLORS[slot] : "#556";
+    els["pad-slot"].style.background = mine ? mine.color : (slot >= 0 ? COLORS[slot] : "#556");
+    if (els["pad-who"]) els["pad-who"].textContent = mine ? mine.name : "";
     paintLag();
     paintLives();
     paintRotate();
@@ -172,8 +190,41 @@ function render() {
   lastView = key;
   els["lobby-code"].textContent = code;
   els["lobby-people"].innerHTML = html;
+  paintCast(list);
   show(els["lobby-start"], isHost() && list.length >= 1);
   els["lobby-start"].textContent = "Start";
+}
+
+function helmSvg(helm, color) {
+  const crest = helm === 1 ? `<path d="M22 8 L32 0 L42 8" fill="${color}"/>` : helm === 3 ? `<rect x="26" y="0" width="12" height="12" rx="2" fill="${color}"/>` : "";
+  const brim = helm === 2 ? 8 : 4;
+  return `<svg viewBox="0 0 64 76" aria-hidden="true"><rect x="18" y="28" width="28" height="26" rx="6" fill="${color}"/><circle cx="32" cy="22" r="10" fill="#f1c9a0"/>${crest}<path d="M${16 - brim} 24 H${48 + brim} V28 H${16 - brim} Z" fill="${color}"/><rect x="34" y="20" width="8" height="3" fill="#1b2238"/></svg>`;
+}
+function paintCast(list) {
+  const box = els.cast;
+  if (!box) return;
+  const taken = {};
+  list.forEach((p) => { if (castById(p.icon)) taken[p.icon] = p.pid; });
+  const mine = (list.filter((p) => p.pid === uid)[0] || {}).icon || "";
+  const html = CAST.map((c) => {
+    const mineOn = mine === c.id;
+    const blocked = taken[c.id] && taken[c.id] !== uid;
+    return `<button type="button" data-who="${c.id}" class="${mineOn ? "is-mine" : ""}" ${blocked ? "disabled" : ""}>${helmSvg(c.helm, c.color)}<span>${c.name}</span></button>`;
+  }).join("");
+  if (box.__h !== html) { box.innerHTML = html; box.__h = html; }
+}
+async function chooseWho(id) {
+  if (!code || !uid || !castById(id)) return;
+  const list = players();
+  if (list.some((p) => p.pid !== uid && p.icon === id)) return;
+  try { await update(ref(db, "rooms/" + code + "/players/" + uid), { icon: id }); } catch (e) {}
+}
+if (els.cast) {
+  els.cast.addEventListener("click", (ev) => {
+    const btn = ev.target.closest && ev.target.closest("button[data-who]");
+    if (!btn || btn.disabled) return;
+    chooseWho(btn.getAttribute("data-who"));
+  });
 }
 
 function paintOver() {

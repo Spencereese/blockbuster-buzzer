@@ -25,6 +25,16 @@
   var REVIVE_RANGE = 64;
   var REVIVE_TIME = 1.6;
   var COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
+  var CAST = [
+    { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0 },
+    { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1 },
+    { id: "nova", name: "Nova", color: "#9be15d", helm: 2 },
+    { id: "pike", name: "Pike", color: "#ffd23f", helm: 3 }
+  ];
+  var SAVE_WINDOW = 5;
+  var DOWN_TOTAL = 7;
+  var BUBBLE_SPEED = 130;
+  var OFF_SCREEN = 3;
   var BLOCK = 32;
 
   /* ---------- zones ---------- */
@@ -91,7 +101,7 @@
       [15880, 160, 140],
       [16920, 290, 180],
       [17280, 200, 200],
-      [17640, 120, 140],
+      [17640, 160, 180],
       [18400, 330, 200],
       [18840, 240, 180],
       [18520, 320, 180],
@@ -104,8 +114,28 @@
       [24240, 200, 160],
       [25400, 330, 200],
       [25840, 240, 180],
-      [27800, 290, 190],
-      [28040, 215, 170]
+      [27800, 320, 190],
+      [28040, 210, 170],
+      /* steps under climbs a full jump cannot clear in one go */
+      [900, 340, 160],
+      [4240, 310, 160],
+      [5620, 350, 180],
+      [8640, 350, 180],
+      [9080, 340, 140], [9120, 230, 120],
+      [10840, 310, 160],
+      [12440, 350, 180],
+      [12880, 340, 140], [12920, 230, 120],
+      [14080, 310, 150],
+      [15440, 350, 180],
+      [15840, 340, 140], [15880, 240, 120],
+      [17280, 310, 200],
+      [17520, 200, 160],
+      [20840, 310, 160],
+      [22440, 350, 180],
+      [22840, 340, 140], [22880, 240, 120],
+      [25840, 350, 180],
+      [2848, 250, 150],
+      [24240, 310, 160]
     ],
     spawns: [
       [780, "grunt", 440], [1180, "runner", 440],
@@ -185,11 +215,11 @@
     blocks: [
       [300, 408, "brick"], [332, 408, "brick"], [900, 408, "prize", "spread"]
     ],
-    pipes: [
-      { x: 40, y: 376, dir: "up", to: "main", tx: 1680, ty: 280 },
-      { x: 1260, y: 376, dir: "up", to: "main", tx: 1760, ty: 280 }
+    pipes: [],
+    doors: [
+      { x: 48, y: 360, to: "main", tx: 1580, ty: 280 },
+      { x: 1290, y: 360, to: "main", tx: 1840, ty: 280 }
     ],
-    doors: [],
     props: []
   };
 
@@ -209,11 +239,10 @@
     blocks: [
       [116, 408, "brick"], [640, 408, "metal"], [1240, 178, "prize", "laser"]
     ],
-    pipes: [
-      { x: 40, y: 376, dir: "up", to: "main", tx: 10300, ty: 240 }
-    ],
+    pipes: [],
     doors: [
-      { x: 1560, y: 360, to: "main", tx: 10300, ty: 240 }
+      { x: 48, y: 360, to: "main", tx: 10240, ty: 240 },
+      { x: 1560, y: 360, to: "main", tx: 10360, ty: 240 }
     ],
     props: []
   };
@@ -234,11 +263,11 @@
     blocks: [
       [200, 408, "brick"], [232, 408, "prize", "shield"], [1100, 368, "brick"]
     ],
-    pipes: [
-      { x: 40, y: 376, dir: "up", to: "main", tx: 17740, ty: 40 },
-      { x: 1640, y: 376, dir: "up", to: "main", tx: 17740, ty: 40 }
+    pipes: [],
+    doors: [
+      { x: 48, y: 360, to: "main", tx: 17600, ty: 80 },
+      { x: 1688, y: 360, to: "main", tx: 17700, ty: 80 }
     ],
-    doors: [],
     props: []
   };
 
@@ -393,7 +422,8 @@
       down: false, gone: false, revive: 0, inv: 2.0,
       weapon: "rifle", cool: 0, run: 0, flash: 0,
       lastJd: 0, score: 0, active: true, shield: 0, pipeT: 0,
-      safeX: 120 + slot * 50
+      safeX: 120 + slot * 50, who: "", name: "",
+      downT: 0, lifeSpent: false, bub: false, out: false, offT: 0
     };
   }
 
@@ -471,6 +501,12 @@
         if (b.gone) continue;
         if (nx + PW > b.x + 2 && nx < b.x + b.w - 2 && prevBottom <= b.y + 2 && ny + PH >= b.y) return b.y;
       }
+      if (S.pipes) {
+        for (i = 0; i < S.pipes.length; i++) {
+          var box = pipeBox(S.pipes[i]);
+          if (nx + PW > box.x + 4 && nx < box.x + box.w - 4 && prevBottom <= box.y + 2 && ny + PH >= box.y) return box.y;
+        }
+      }
     }
     return null;
   }
@@ -498,13 +534,24 @@
   }
 
   function resolveX(S, p, prevX) {
-    var i, b;
+    var i, b, box;
     for (i = 0; i < S.blocks.length; i++) {
       b = S.blocks[i];
       if (b.gone) continue;
       if (overlap(p.x + 2, p.y + 4, PW - 4, PH - 6, b.x, b.y, b.w, b.h)) {
         if (prevX + PW <= b.x + 2) p.x = b.x - PW;
         else if (prevX >= b.x + b.w - 2) p.x = b.x + b.w;
+        p.vx = 0;
+      }
+    }
+    if (!S.pipes) return;
+    for (i = 0; i < S.pipes.length; i++) {
+      box = pipeBox(S.pipes[i]);
+      /* Standing on the lip is not a side hit. */
+      if (p.y + PH <= box.y + 2) continue;
+      if (overlap(p.x + 2, p.y + 6, PW - 4, PH - 10, box.x, box.y, box.w, box.h)) {
+        if (prevX + PW <= box.x + 2) p.x = box.x - PW;
+        else if (prevX >= box.x + box.w - 2) p.x = box.x + box.w;
         p.vx = 0;
       }
     }
@@ -534,7 +581,8 @@
     for (i = 0; i < S.pipes.length; i++) {
       pp = S.pipes[i];
       box = pipeBox(pp);
-      if (!overlap(p.x + 4, p.y + 8, PW - 8, PH - 8, box.x, box.y, box.w, box.h)) continue;
+      var onMouth = pp.dir === "down" && p.onGround && Math.abs(p.y + PH - box.y) < 4 && p.x + PW > box.x + 4 && p.x < box.x + box.w - 4;
+      if (!onMouth && !overlap(p.x + 4, p.y + 8, PW - 8, PH - 8, box.x, box.y, box.w, box.h)) continue;
       if (pp.dir === "down" && p.onGround && inp.y > 0) {
         p.pipeT += dt;
         p.vx = 0;
@@ -602,7 +650,7 @@
   }
 
   function hitPlayer(S, p) {
-    if (p.inv > 0 || p.down || p.gone) return;
+    if (p.inv > 0 || p.down || p.gone || p.bub || p.out) return;
     if (S.testTough) return;
     if (p.shield > 0) {
       p.shield -= 1;
@@ -613,6 +661,8 @@
     }
     p.down = true;
     p.revive = 0;
+    p.downT = 0;
+    p.lifeSpent = false;
     p.vy = -300;
     p.vx = -p.face * 80;
     ev(S, "down", p.x, p.y, p.slot);
@@ -627,6 +677,15 @@
     if (kind === "life") {
       if (S.lives < MAX_LIVES) S.lives++;
       ev(S, "life", p.x, p.y);
+      var ri;
+      for (ri = 0; ri < S.players.length; ri++) {
+        if (S.players[ri].out) {
+          S.players[ri].out = false;
+          S.players[ri].active = true;
+          beginBubble(S, S.players[ri]);
+          break;
+        }
+      }
       return;
     }
     if (kind === "shield") {
@@ -635,6 +694,58 @@
       return;
     }
     p.weapon = kind;
+  }
+
+  function leadPlayer(S) {
+    var best = null, i, p;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      if (!p.active || p.down || p.out || p.bub) continue;
+      if (!best || p.x > best.x) best = p;
+    }
+    return best;
+  }
+
+  function countUp(S) {
+    var n = 0, i, p;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      if (p.active && !p.down && !p.out && !p.bub) n++;
+    }
+    return n;
+  }
+
+  function beginBubble(S, p) {
+    p.bub = true;
+    p.down = false;
+    p.out = false;
+    p.vx = 0;
+    p.vy = 0;
+    p.inv = 99;
+    p.x = (p.x < S.cam + VIEW_W * 0.5) ? S.cam - 40 : S.cam + VIEW_W + 40;
+    p.y = 160;
+  }
+
+  function stepBubble(S, p, dt) {
+    var leader = leadPlayer(S) || p;
+    var dest = nearestSafeX(S, Math.max(8, leader.x - 48));
+    var gt = groundTopAt(dest + PW / 2, S);
+    var destY = (gt == null ? 440 : gt) - PH - 36;
+    var dx = dest - p.x, dy = destY - p.y;
+    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    var step = BUBBLE_SPEED * dt;
+    p.inv = 99;
+    if (dist <= step + 10) {
+      placeSafe(S, p, dest);
+      p.bub = false;
+      p.down = false;
+      p.downT = 0;
+      p.inv = 1;
+      ev(S, "revive", p.x, p.y, p.slot);
+      return;
+    }
+    p.x += dx / dist * step;
+    p.y += dy / dist * step;
   }
 
   function makeBoss(S) {
@@ -664,9 +775,15 @@
       if (!p.active) continue;
       anyActive++;
       var inp = inputs[p.uid] || { x: 0, y: 0, j: 0, jd: 0 };
-      if (p.inv > 0) p.inv -= dt;
+      if (p.inv > 0 && p.inv < 90) p.inv -= dt;
       if (p.flash > 0) p.flash -= dt;
       if (p.cool > 0) p.cool -= dt;
+
+      if (p.bub) {
+        stepBubble(S, p, dt);
+        continue;
+      }
+      if (p.out) continue;
 
       if (p.down) {
         p.vy += GRAVITY * dt;
@@ -680,16 +797,32 @@
           placeSafe(S, p, p.safeX != null ? p.safeX : p.x);
           p.down = true;
         }
-        var helper = false;
-        for (j = 0; j < S.players.length; j++) {
-          var q = S.players[j];
-          if (q === p || q.down || !q.active) continue;
-          if (Math.abs(q.x - p.x) < REVIVE_RANGE && Math.abs(q.y - p.y) < REVIVE_RANGE + 20) helper = true;
-        }
-        if (helper) p.revive += dt; else p.revive = Math.max(0, p.revive - dt * 0.5);
-        if (p.revive >= REVIVE_TIME) {
-          p.down = false; p.revive = 0; p.inv = 2.5;
-          ev(S, "revive", p.x, p.y, p.slot);
+        /* Shared pool. A touch inside the window spends nothing. Solo uses the team wipe. */
+        if (countUp(S) > 0) {
+          var touched = false;
+          for (j = 0; j < S.players.length; j++) {
+            var q = S.players[j];
+            if (q === p || q.down || q.out || q.bub || !q.active) continue;
+            if (overlap(p.x, p.y, PW, PH, q.x, q.y, PW, PH)) touched = true;
+          }
+          if (touched && p.downT < SAVE_WINDOW) {
+            p.down = false; p.downT = 0; p.lifeSpent = false; p.revive = 0; p.inv = 2;
+            ev(S, "revive", p.x, p.y, p.slot);
+            standing++;
+            continue;
+          }
+          p.downT = (p.downT || 0) + dt;
+          if (p.downT >= SAVE_WINDOW && !p.lifeSpent) {
+            p.lifeSpent = true;
+            if (S.lives > 0) S.lives--;
+            if (S.lives <= 0) {
+              S.lives = 0;
+              p.out = true;
+              p.down = false;
+              continue;
+            }
+          }
+          if (p.downT >= DOWN_TOTAL && !p.out) beginBubble(S, p);
         }
         continue;
       }
@@ -731,7 +864,7 @@
       var prevTop = p.y;
       var prevX = p.x;
       p.x += p.vx * dt;
-      var leftWall = S.cam + 6, rightWall = (S.bossLock && S.bossX != null) ? S.bossX + VIEW_W - PW - 6 : S.levelEnd - PW;
+      var leftWall = 6, rightWall = (S.bossLock && S.bossX != null) ? S.bossX + VIEW_W - PW - 6 : S.levelEnd - PW;
       if (S.bossLock && S.boss && !S.boss.dead) rightWall = Math.min(rightWall, S.boss.x - PW + 4);
       var unclamped = p.x;
       p.x = clamp(p.x, leftWall, rightWall);
@@ -753,6 +886,12 @@
           var bb = S.blocks[j];
           if (!bb.gone && p.x + PW > bb.x + 2 && p.x < bb.x + bb.w - 2 && Math.abs(p.y + PH - bb.y) < 2) onPlat = true;
         }
+        if (S.pipes) {
+          for (j = 0; !onPlat && j < S.pipes.length; j++) {
+            var pbox = pipeBox(S.pipes[j]);
+            if (p.x + PW > pbox.x + 4 && p.x < pbox.x + pbox.w - 4 && Math.abs(p.y + PH - pbox.y) < 2) onPlat = true;
+          }
+        }
         if (!onPlat && (g == null || Math.abs(p.y + PH - g) > 2)) p.onGround = false;
       }
       if (p.onGround && standIsSafe(S, p.x)) p.safeX = p.x;
@@ -770,13 +909,23 @@
         continue;
       }
 
-      if (inp.f && p.cool <= 0) {
+      if (inp.f && p.cool <= 0 && !p.bub) {
         fire(S, p);
         p.cool = FIRE_GAP[p.weapon] || 0.17;
       }
+      /* Left behind the leader: a slow bubble after a few seconds off screen. */
+      var leadNow = leadPlayer(S);
+      if (leadNow && leadNow !== p && countUp(S) > 1) {
+        var off = (p.x + PW < S.cam - 8) || (p.x > S.cam + VIEW_W + 8);
+        if (off) p.offT = (p.offT || 0) + dt;
+        else p.offT = 0;
+        if (p.offT >= OFF_SCREEN) beginBubble(S, p);
+      } else p.offT = 0;
     }
 
-    if (anyActive && standing === 0) {
+    var bubbling = false;
+    for (i = 0; i < S.players.length; i++) if (S.players[i].bub) bubbling = true;
+    if (anyActive && standing === 0 && !bubbling) {
       S.wipeT += dt;
       if (S.wipeT > 1.6) {
         S.wipeT = 0;
@@ -799,7 +948,8 @@
           var minX = 1e9;
           for (i = 0; i < S.players.length; i++) {
             p = S.players[i];
-            if (!p.active) continue;
+            if (!p.active || p.out) continue;
+            p.bub = false;
             var prefer = (!fromSecret && p.safeX != null && standIsSafe(S, p.safeX)) ? p.safeX : anchor;
             var sxn = nearestSafeX(S, prefer);
             var nudge = 0, k;
@@ -831,14 +981,20 @@
       }
     } else S.wipeT = 0;
 
-    /* camera */
+    /* camera follows the leader, and scrolls back when everyone goes back */
     if (!S.bossLock) {
-      var lead = -1e9;
-      for (i = 0; i < S.players.length; i++) { p = S.players[i]; if (p.active && !p.down && p.x > lead) lead = p.x; }
-      if (lead < -1e8) for (i = 0; i < S.players.length; i++) { p = S.players[i]; if (p.active && p.x > lead) lead = p.x; }
-      if (lead > -1e8) {
-        var want = lead - VIEW_W * 0.38;
-        if (want > S.cam) S.cam += Math.min(want - S.cam, 420 * dt);
+      var leadP = leadPlayer(S);
+      if (!leadP) {
+        for (i = 0; i < S.players.length; i++) {
+          p = S.players[i];
+          if (p.active && !p.out && (!leadP || p.x > leadP.x)) leadP = p;
+        }
+      }
+      if (leadP) {
+        var want = leadP.x - VIEW_W * 0.42;
+        var maxStep = 640 * dt;
+        if (want > S.cam) S.cam = Math.min(want, S.cam + maxStep);
+        else S.cam = Math.max(want, S.cam - maxStep);
       }
       S.cam = clamp(S.cam, 0, S.camMax);
       if (S.zone === "main" && S.bossX != null && S.cam >= S.bossX - 1) {
@@ -870,7 +1026,15 @@
         var spd = e.kind === "runner" ? 170 : 70;
         if (tgt) e.face = tgt.x < e.x ? -1 : 1;
         var nx = e.x + e.face * spd * dt;
-        if (groundTopAt(nx + e.w / 2, S) != null) e.x = nx;
+        var pipeBlock = false, pi, pbox2;
+        if (S.pipes) {
+          for (pi = 0; pi < S.pipes.length; pi++) {
+            pbox2 = pipeBox(S.pipes[pi]);
+            if (overlap(nx, e.y, e.w, e.h, pbox2.x, pbox2.y, pbox2.w, pbox2.h)) pipeBlock = true;
+          }
+        }
+        if (!pipeBlock && groundTopAt(nx + e.w / 2, S) != null) e.x = nx;
+        else if (pipeBlock) e.face *= -1;
         var gy = groundTopAt(e.x + e.w / 2, S);
         if (gy != null) e.y = gy - e.h;
         e.cool -= dt;
@@ -1096,7 +1260,7 @@
     if (bo.beam > 0 && bo.beam < 1.0) {
       for (i = 0; i < S.players.length; i++) {
         var p = S.players[i];
-        if (!p.active || p.down) continue;
+        if (!p.active || p.down || p.bub || p.out) continue;
         var ph2 = p.crouch ? CROUCH_H : PH;
         var top2 = p.y + PH - ph2;
         if (p.x < bo.x + 40 && top2 < bo.beamY + 6 && p.y + PH > bo.beamY - 6) hitPlayer(S, p);
@@ -1104,7 +1268,7 @@
     }
     for (i = 0; i < S.players.length; i++) {
       var q = S.players[i];
-      if (!q.active) continue;
+      if (!q.active || q.bub || q.out) continue;
       if (overlap(q.x, q.y, PW, PH, bo.x + 20, bo.y + 80, bo.w - 20, bo.h - 80)) hitPlayer(S, q);
     }
   }
@@ -1115,6 +1279,6 @@
     START_LIVES: START_LIVES, MAX_LIVES: MAX_LIVES,
     create: create, step: step, addPlayer: addPlayer, removePlayer: removePlayer,
     enterZone: enterZone, groundTopAt: groundTopAt, aimFrom: aimFrom, AIM: AIM,
-    ZONES: ZONES
+    ZONES: ZONES, CAST: CAST
   };
 })(window);
