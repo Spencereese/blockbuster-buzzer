@@ -3,9 +3,12 @@
    (gn-teaser.js), then rows of art cards (Recent, Favorites, All games).
    Remote: arrows move, OK on a game opens its console menu (Play, Favorite,
    How to play, Back; Back closes it), OK on a pill presses it, Back clears
-   the filters (then leaves), F or Yellow toggles the favorite. Recent games and favorites live in localStorage
-   ("gn-tvpick"). Navigation is by zone and column (not on-screen position)
-   because the rows slide with transforms. */
+   the filters (then leaves), F or Yellow toggles the favorite. A finger or
+   mouse drag slides the same rows (touch events and pointer events: some
+   car touchscreens send one, some the other). A drag past 10px is not a
+   click. Recent games and favorites live in localStorage ("gn-tvpick").
+   Navigation is by zone and column (not on-screen position) because the
+   rows slide with transforms. */
 (function () {
   var HUB = window.HUB || { companions: [], GAMES: [] };
 
@@ -121,7 +124,9 @@
   var cols = {};          /* remembered column per row key */
   var current = games.length ? games[0].id : "";
   var STEP = 18.4;        /* card width + margin, in vw */
+  var ROW = 14.2;         /* one row's height, in vw */
   var VISIBLE = 4;        /* cards that fit after the left margin */
+  var DRAG_PX = 10;       /* past this, a press is a drag and must not click */
 
   function allOrder() {
     var yes = [], no = [];
@@ -183,7 +188,7 @@
   /* Slide rows and tracks so the focused card is on screen, then focus it. */
   function place() {
     var r = Math.max(0, zone - 2), list = els.rowsIn.childNodes, i;
-    els.rowsIn.style.webkitTransform = els.rowsIn.style.transform = "translateY(" + (-r * 14.2) + "vw)";
+    els.rowsIn.style.webkitTransform = els.rowsIn.style.transform = "translateY(" + (-r * ROW) + "vw)";
     for (i = 0; i < list.length; i++) {
       var ids = rows[i].ids, c = i === zone - 2 ? col : (cols[rows[i].key] || 0);
       var t = list[i].lastChild, off = rowOffset(ids.length, Math.min(c, ids.length - 1));
@@ -394,7 +399,18 @@
     if (sec && sec.getAttribute && sec.getAttribute("data-row") !== null) return [2 + parseInt(sec.getAttribute("data-row"), 10), parseInt(el.getAttribute("data-col"), 10)];
     return null;
   }
+  /* Set when a drag already moved the row, so the click that follows the
+     finger-up cannot open the card the finger happened to land on. */
+  var swallowClick = false;
+  var swallowAt = 0;
+  var swallowGen = 0;
   document.addEventListener("click", function (ev) {
+    if (swallowClick) {
+      swallowClick = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
     tryFullscreen();
     var el = ev.target;
     if (mode === "menu") {
@@ -412,6 +428,261 @@
   });
   document.addEventListener("scroll", unscroll, true);
 
+  /* ---------- touch and pointer drag ---------- */
+  /* The tracks are moved with translate, and unscroll() forces every scroll
+     offset back to 0, so overflow scrolling cannot be the carousel. A finger
+     (touchstart/move/end) or a mouse/pen (pointerdown/move/up) writes the
+     same translate. Both can fire for one real touch; each event carries an
+     absolute point, so applying both does not double the slide. */
+  var drag = null;
+  function viewW() { return window.innerWidth || document.documentElement.clientWidth || 1; }
+  function vwToPx(vw) { return vw / 100 * viewW(); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function trackEl(i) {
+    var list = els.rowsIn.childNodes;
+    return list[i] ? list[i].lastChild : null;
+  }
+  function setX(el, px) {
+    if (!el) return;
+    el.style.webkitTransform = el.style.transform = "translateX(" + px + "px)";
+  }
+  function setY(px) {
+    els.rowsIn.style.webkitTransform = els.rowsIn.style.transform = "translateY(" + px + "px)";
+  }
+  function dragClass(on) {
+    if (!els.rows) return;
+    var c = String(els.rows.className || "").replace(/\s*is-drag/g, "");
+    els.rows.className = on ? c + " is-drag" : c;
+  }
+  function rowIndexAt(y) {
+    var list = els.rowsIn.childNodes, i, rect, best = 0, bestD = 1e9, mid, d;
+    if (!list.length) return 0;
+    for (i = 0; i < list.length && i < rows.length; i++) {
+      rect = list[i].getBoundingClientRect();
+      if (y >= rect.top && y <= rect.bottom) return i;
+      mid = (rect.top + rect.bottom) / 2;
+      d = y > mid ? y - mid : mid - y;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+  function armSwallow() {
+    swallowClick = true;
+    swallowAt = Date.now();
+    var gen = ++swallowGen;
+    window.setTimeout(function () { if (gen === swallowGen) swallowClick = false; }, 1500);
+  }
+  function releaseSwallow() {
+    if (swallowClick && Date.now() - swallowAt > 80) swallowClick = false;
+  }
+  /* Current translate, in px, so a drag starts where the row is on screen
+     (including mid-animation) instead of jumping to the resting slot. */
+  function readShift(el, axis) {
+    var t, m, p, n;
+    if (!el || !window.getComputedStyle) return 0;
+    t = window.getComputedStyle(el);
+    t = (t.transform && t.transform !== "none") ? t.transform : (t.webkitTransform || "");
+    if (!t || t === "none") return 0;
+    m = /matrix3d\(([^)]+)\)/.exec(t);
+    if (m) {
+      p = m[1].split(",");
+      n = parseFloat(axis === "y" ? p[13] : p[12]);
+      return n || 0;
+    }
+    m = /matrix\(([^)]+)\)/.exec(t);
+    if (!m) return 0;
+    p = m[1].split(",");
+    n = parseFloat(axis === "y" ? p[5] : p[4]);
+    return n || 0;
+  }
+  function startDrag(x, y, pointerId, touchId) {
+    var ri, onThis, rowCol, n, basePx, basePy;
+    if (drag || mode !== "browse" || going || !rows.length) return;
+    ri = rowIndexAt(y);
+    if (!rows[ri] || !rows[ri].ids.length) return;
+    onThis = zone >= 2 && zone - 2 === ri;
+    rowCol = onThis ? col : (cols[rows[ri].key] || 0);
+    n = rows[ri].ids.length;
+    rowCol = clamp(rowCol, 0, n - 1);
+    basePx = readShift(trackEl(ri), "x");
+    basePy = readShift(els.rowsIn, "y");
+    drag = {
+      pointerId: pointerId,
+      touchId: touchId,
+      x0: x,
+      y0: y,
+      lastX: x,
+      lastY: y,
+      moved: false,
+      axis: "",
+      row: ri,
+      rowCol: rowCol,
+      zone0: zone,
+      col0: col,
+      row0: Math.max(0, zone - 2),
+      basePx: basePx,
+      basePy: basePy,
+      xPx: basePx,
+      yPx: basePy
+    };
+  }
+  function applyDrag(x, y) {
+    var dx, dy, n, minPx, xPx, yPx, maxY;
+    if (!drag) return;
+    drag.lastX = x;
+    drag.lastY = y;
+    dx = x - drag.x0;
+    dy = y - drag.y0;
+    if (!drag.moved) {
+      if (dx * dx + dy * dy <= DRAG_PX * DRAG_PX) return;
+      drag.moved = true;
+      drag.axis = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy) ? "x" : "y";
+      dragClass(true);
+      if (els.rows) void els.rows.offsetWidth;
+    }
+    if (drag.axis === "x") {
+      n = rows[drag.row].ids.length;
+      minPx = -rowOffset(n, Math.max(0, n - 1)) * vwToPx(STEP);
+      xPx = drag.basePx + dx;
+      if (xPx > 0) xPx = 0;
+      if (xPx < minPx) xPx = minPx;
+      drag.xPx = xPx;
+      setX(trackEl(drag.row), xPx);
+    } else {
+      maxY = -(rows.length - 1) * vwToPx(ROW);
+      yPx = drag.basePy + dy;
+      if (yPx > 0) yPx = 0;
+      if (yPx < maxY) yPx = maxY;
+      drag.yPx = yPx;
+      setY(yPx);
+    }
+  }
+  function endDrag(x, y, ev, swallow) {
+    var d, stepPx, rowPx, delta, n, deltaR, nr;
+    if (!drag) return;
+    if (typeof x === "number" && typeof y === "number") applyDrag(x, y);
+    d = drag;
+    drag = null;
+    if (d.moved && ev && ev.preventDefault) { try { ev.preventDefault(); } catch (e1) {} }
+    if (!d.moved) { dragClass(false); return; }
+    if (swallow !== false) armSwallow();
+    stepPx = vwToPx(STEP);
+    rowPx = vwToPx(ROW);
+    if (d.axis === "x") {
+      n = rows[d.row].ids.length;
+      delta = stepPx ? Math.round(-(d.xPx - d.basePx) / stepPx) : 0;
+      zone = d.row + 2;
+      col = clamp(d.rowCol + delta, 0, n - 1);
+    } else if (d.axis === "y") {
+      deltaR = rowPx ? Math.round(-(d.yPx - d.basePy) / rowPx) : 0;
+      nr = clamp(d.row0 + deltaR, 0, rows.length - 1);
+      if ((d.zone0 < 2 && nr === d.row0) || nr + 2 === d.zone0) {
+        zone = d.zone0;
+        col = d.col0;
+      } else {
+        zone = nr + 2;
+        col = cols[rows[nr].key] || 0;
+      }
+    }
+    dragClass(false);
+    if (els.rows) void els.rows.offsetWidth;
+    place();
+    if (zone !== d.zone0 || col !== d.col0) tick();
+  }
+  function inRows(node) {
+    while (node && node !== document) {
+      if (node === els.rows) return true;
+      node = node.parentNode;
+    }
+    return false;
+  }
+  /* After a real touch, ignore the compatibility mouse events browsers
+     synthesize on finger-up. A mouse-only drag (no touch events) is not blocked. */
+  var touchUntil = 0;
+  function noteTouch() { touchUntil = Date.now() + 600; }
+  function onPointerDown(ev) {
+    if (ev.button && ev.button !== 0) return;
+    if (!drag && ev.pointerType !== "touch" && Date.now() < touchUntil) return;
+    releaseSwallow();
+    if (drag && drag.pointerId != null && ev.pointerId !== drag.pointerId) endDrag(drag.lastX, drag.lastY, null, false);
+    if (drag) {
+      if (drag.pointerId == null) drag.pointerId = ev.pointerId;
+      return;
+    }
+    if (!inRows(ev.target)) return;
+    startDrag(ev.clientX, ev.clientY, ev.pointerId, null);
+  }
+  function onPointerMove(ev) {
+    if (!drag) return;
+    if (drag.pointerId == null) drag.pointerId = ev.pointerId;
+    if (ev.pointerId !== drag.pointerId) return;
+    applyDrag(ev.clientX, ev.clientY);
+    if (drag && drag.moved && ev.preventDefault) ev.preventDefault();
+  }
+  function onPointerUp(ev) {
+    if (!drag || drag.pointerId == null || ev.pointerId !== drag.pointerId) return;
+    endDrag(ev.clientX, ev.clientY, ev);
+  }
+  function touchPoint(list, id) {
+    var i;
+    if (!list) return null;
+    for (i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+    return null;
+  }
+  function onTouchStart(ev) {
+    var t;
+    noteTouch();
+    releaseSwallow();
+    if (!ev.touches || !ev.touches.length) return;
+    t = ev.touches[0];
+    if (!inRows(ev.target)) {
+      if (drag) endDrag(drag.lastX, drag.lastY, null, false);
+      return;
+    }
+    if (drag) {
+      if (drag.touchId == null) drag.touchId = t.identifier;
+      return;
+    }
+    startDrag(t.clientX, t.clientY, null, t.identifier);
+  }
+  function onTouchMove(ev) {
+    var t;
+    if (!drag) return;
+    if (drag.touchId == null) {
+      t = ev.touches && ev.touches.length ? ev.touches[0] : null;
+      if (!t) return;
+      drag.touchId = t.identifier;
+    } else t = touchPoint(ev.touches, drag.touchId);
+    if (!t) return;
+    noteTouch();
+    applyDrag(t.clientX, t.clientY);
+    if (drag && drag.moved && ev.cancelable) ev.preventDefault();
+  }
+  function onTouchEnd(ev) {
+    var t, still;
+    if (!drag || drag.touchId == null) return;
+    still = touchPoint(ev.touches, drag.touchId);
+    if (still) return;
+    noteTouch();
+    t = touchPoint(ev.changedTouches, drag.touchId);
+    endDrag(t ? t.clientX : drag.lastX, t ? t.clientY : drag.lastY, ev);
+  }
+  function bindDrag() {
+    if (!els.rows) return;
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", onPointerUp);
+    document.addEventListener("touchstart", onTouchStart);
+    try { document.addEventListener("touchmove", onTouchMove, { passive: false }); }
+    catch (e2) { document.addEventListener("touchmove", onTouchMove); }
+    document.addEventListener("touchend", onTouchEnd);
+    document.addEventListener("touchcancel", onTouchEnd);
+    els.rows.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
+    window.addEventListener("blur", function () {
+      if (drag) endDrag(drag.lastX, drag.lastY, null, false);
+    });
+  }
 
   /* ---------- the game menu (OK on a game) ---------- */
   var MENU = ["play", "fav", "how", "back"];
@@ -519,6 +790,7 @@
     render();
     /* Same ambient music as the old menu; keys and clicks unlock audio. */
     if (window.GnSound) window.GnSound.music(true);
+    bindDrag();
   }
   boot();
 })();
