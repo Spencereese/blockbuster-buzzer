@@ -89,6 +89,47 @@ VOICE_FILES.forEach(function (file) {
   ok(sha("assets/host/" + file) === sha("assets/host/goofy-barker/" + file), "root " + file + " matches goofy-barker");
 });
 
+/* ElevenLabs Monty is 44.1 kHz and longer than the 24 kHz ham packs. */
+var MONTY = { id: "monty-radio", label: "Monty — Radio Showman" };
+var MONTY_DUR = {
+  "trivia-intro.mp3": [12, 15],
+  "wheel-intro.mp3": [12, 15],
+  "close-intro.mp3": [11, 15],
+  "times-up.mp3": [1.5, 2.6],
+  "final-round.mp3": [1.5, 2.6]
+};
+VOICE_FILES.forEach(function (file) {
+  var rel = "assets/host/monty-radio/" + file;
+  var intro = file.indexOf("intro") !== -1;
+  ok(exists(rel), rel + " exists");
+  if (!exists(rel)) return;
+  var buf = fs.readFileSync(path.join(root, rel));
+  var minB = intro ? 100000 : 8000;
+  var maxB = intro ? 300000 : 80000;
+  ok(buf.length >= minB && buf.length <= maxB, rel + " is " + buf.length + " bytes");
+  var id3 = buf.slice(0, 3).toString("ascii") === "ID3";
+  var sync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+  ok(id3 || sync, rel + " has an MP3 header");
+  var spec = child.spawnSync("ffprobe", [
+    "-v", "error", "-select_streams", "a:0",
+    "-show_entries", "stream=sample_rate,channels",
+    "-of", "csv=p=0", rel
+  ], { cwd: root, encoding: "utf8" });
+  ok(spec.status === 0 && spec.stdout.indexOf("44100") !== -1 && /(?:^|,)1(?:\n|$)/.test(spec.stdout), rel + " is 44.1 kHz mono (" + spec.stdout.trim() + ")");
+  var probe = child.spawnSync("ffprobe", [
+    "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", rel
+  ], { cwd: root, encoding: "utf8" });
+  var dur = parseFloat(probe.stdout);
+  var bounds = MONTY_DUR[file];
+  ok(probe.status === 0 && dur >= bounds[0] && dur <= bounds[1], rel + " duration " + (dur ? dur.toFixed(2) : "?") + "s");
+  var decoded = child.spawnSync("ffmpeg", ["-v", "error", "-i", rel, "-f", "null", "-"], { cwd: root, encoding: "utf8" });
+  ok(decoded.status === 0 && !decoded.stderr, rel + " decodes cleanly");
+  var vol = child.spawnSync("ffmpeg", ["-i", rel, "-af", "volumedetect", "-f", "null", "-"], { cwd: root, encoding: "utf8" });
+  var mean = /mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/.exec(vol.stderr || "");
+  var db = mean ? parseFloat(mean[1]) : -99;
+  ok(db > -35 && db < -3, rel + " mean volume " + db + " dB");
+});
+
 var hostSrc = read("gn-host.js");
 ok(hostSrc.indexOf("root.GnHost") !== -1 && hostSrc.indexOf("isGone") !== -1, "gn-host.js still exports room-host GnHost");
 ok(hostSrc.indexOf("GNHost") === -1, "gn-host.js is not the voice host");
@@ -125,14 +166,17 @@ ok(store.gn_host_voice === "0" && global.GNHost.isEnabled() === false, "setEnabl
 global.GNHost.setEnabled(true);
 ok(store.gn_host_voice === "1" && global.GNHost.isEnabled() === true, "setEnabled(true) persists gn_host_voice=1");
 
-ok(global.GNHost.voices && global.GNHost.voices.length === 4, "GNHost.voices lists four voices");
+ok(global.GNHost.voices && global.GNHost.voices.length === 5, "GNHost.voices lists five voices");
 var voiceLabels = {};
 (global.GNHost.voices || []).forEach(function (v) { voiceLabels[v.id] = v.label; });
-VOICES.forEach(function (voice) {
+VOICES.concat([MONTY]).forEach(function (voice) {
   ok(voiceLabels[voice.id] === voice.label, "voice " + voice.id + " is labeled " + voice.label);
 });
 ok(typeof global.GNHost.getVoice === "function" && typeof global.GNHost.setVoice === "function", "GNHost.getVoice and setVoice exist");
-ok(global.GNHost.getVoice() === "goofy-barker", "voice defaults to goofy-barker");
+ok(global.GNHost.getVoice() === "monty-radio", "voice defaults to monty-radio");
+store.gn_host_voice_id = "goofy-barker";
+delete store.gn_host_voice_migrated;
+ok(global.GNHost.getVoice() === "monty-radio" && store.gn_host_voice_id === "monty-radio", "stored goofy-barker default moves to monty-radio");
 global.GNHost.setVoice("squeaky-gremlin");
 ok(store.gn_host_voice_id === "squeaky-gremlin" && global.GNHost.getVoice() === "squeaky-gremlin", "setVoice persists gn_host_voice_id");
 global.GNHost.setVoice("not-a-voice");
@@ -140,7 +184,9 @@ ok(global.GNHost.getVoice() === "squeaky-gremlin", "unknown voice id is ignored"
 global.GNHost.setVoice("radio-demon");
 ok(global.GNHost.getVoice() === "radio-demon", "setVoice(radio-demon) switches the active voice");
 global.GNHost.setVoice("goofy-barker");
-ok(store.gn_host_voice_id === "goofy-barker" && global.GNHost.getVoice() === "goofy-barker", "setVoice returns to goofy-barker");
+ok(store.gn_host_voice_id === "goofy-barker" && global.GNHost.getVoice() === "goofy-barker", "explicit Game-Show Ham still sticks");
+global.GNHost.setVoice("monty-radio");
+ok(store.gn_host_voice_id === "monty-radio" && global.GNHost.getVoice() === "monty-radio", "setVoice returns to monty-radio");
 
 var cat = global.GNHost.catalog();
 var byId = {};
@@ -196,9 +242,10 @@ ok(page.indexOf("gn-voice.js") !== -1 && page.indexOf("gn-voice.css") !== -1, "a
 ok(page.indexOf("voice-toggle") !== -1 && page.indexOf("Skip") !== -1, "audition page has the voice toggle and Skip");
 ok(page.indexOf("data-intro") !== -1 && page.indexOf("data-sting") !== -1 && page.indexOf("data-pose") !== -1, "audition controls are wired");
 ok(page.indexOf("data-voice") !== -1 && page.indexOf(">Voice<") !== -1, "audition page has a Voice row");
-VOICES.forEach(function (voice) {
+VOICES.concat([MONTY]).forEach(function (voice) {
   ok(page.indexOf('data-voice="' + voice.id + '"') !== -1 && page.indexOf(voice.label) !== -1, "audition page offers " + voice.label);
 });
+ok(page.indexOf('data-voice="monty-radio" aria-pressed="true"') !== -1, "audition page starts on Monty — Radio Showman");
 ok(contrast("#fff8ef", "#241833") >= 4.5, "unselected chip contrast");
 ok(contrast("#1a1030", "#f5c518") >= 4.5, "selected chip contrast");
 

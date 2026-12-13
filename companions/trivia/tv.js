@@ -10,6 +10,28 @@
 (function () {
   "use strict";
 
+  /* Monty lives on the TV only. The page is /tv.html, so the file-relative
+     path from this script is still ../../gn-voice.js. */
+  function loadGnVoice() {
+    var nodes, i, clean, src, s;
+    if (window.GNHost || document.getElementById("gn-voice-js")) return;
+    src = "../../gn-voice.js";
+    nodes = document.getElementsByTagName("script");
+    for (i = nodes.length - 1; i >= 0; i--) {
+      clean = String(nodes[i].src || "").split("?")[0];
+      if (/\/companions\/trivia\/tv\.js$/.test(clean)) {
+        src = clean.replace(/\/companions\/trivia\/tv\.js$/, "/../../gn-voice.js");
+        break;
+      }
+    }
+    s = document.createElement("script");
+    s.id = "gn-voice-js";
+    s.async = false;
+    s.src = src;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  loadGnVoice();
+
   /* Keep in sync with firebaseConfig in auth.js. */
   var CONFIG = {
     apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
@@ -602,6 +624,7 @@
   }
 
   function paintClock() {
+    if (room && room.game === "trivia") noteMonty();
     if (window.BlockbusterTV && window.BlockbusterTV.tick) window.BlockbusterTV.tick();
     if (window.Take5TV && window.Take5TV.tick) window.Take5TV.tick();
     var trivia = room && room.trivia;
@@ -914,6 +937,7 @@
   }
   function render() {
     if (!room) return;
+    noteMonty();
     couchNames(room.game === "trivia" || room.game === "take5tv");
     if (window.BlockbusterTV && window.BlockbusterTV.paintShell) {
       window.BlockbusterTV.paintShell({ room: room, els: els, setText: setText, show: show });
@@ -1708,6 +1732,8 @@
     var key = event.key || "";
     var kc = event.keyCode;
     if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    var monty = document.querySelector(".gnv.is-live");
+    if (monty && !monty.hidden) return;
     event.preventDefault();
     leave();
   });
@@ -1907,7 +1933,95 @@
     }
   }
 
+  /* Monty: once when this TV sees lobby become Round 1. A reload that
+     opens already in the round does not replay. Final-round and time's-up
+     each fire once per beat. Player phones never load this. */
+  var montyHold = null;
+  var montySent = false;
+  function noteMonty() {
+    var trivia, stage, n, rnd, finale, timeUp, timer, left, info;
+    if (!room || room.game !== "trivia") {
+      if (montyHold && window.GNHost && window.GNHost.dismiss) {
+        var live = document.querySelector(".gnv.is-live");
+        if (live && !live.hidden) window.GNHost.dismiss();
+      }
+      montyHold = null;
+      return;
+    }
+    trivia = room.trivia || {};
+    stage = trivia.stage || "lobby";
+    n = typeof trivia.n === "number" ? trivia.n : 0;
+    rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
+    finale = stage === "wager" || trivia.rkind === "ghost" || trivia.gf || trivia.final || trivia.x2;
+    timeUp = "";
+    timer = trivia.timer;
+    if (!finale && timer && (stage === "question" || stage === "fwrite" || stage === "fvote") && (timer.status === "run" || timer.status === "pause")) {
+      left = timer.status === "run" ? timer.endsAt - serverNow() : timer.remainMs;
+      if (typeof left === "number" && left <= 0) timeUp = "q:" + n + ":" + (timer.endsAt || 0) + ":" + (timer.remainMs || 0);
+    }
+    info = {
+      game: "trivia",
+      lobby: stage === "lobby",
+      round1: stage !== "lobby" && stage !== "over" && !finale && n === 0 && rnd <= 1,
+      final: finale ? "finale:" + (trivia.attempt || 0) : "",
+      timeUp: timeUp
+    };
+    montyHold = info;
+    if (!(window.GNHost && window.GNHost.cue)) return;
+    window.GNHost.cue(info);
+    montySent = true;
+  }
+  function watchMonty() {
+    if (!(window.GNHost && window.GNHost.cue)) { setTimeout(watchMonty, 30); return; }
+    if (!montySent && montyHold) window.GNHost.cue(montyHold);
+    montySent = true;
+  }
+  watchMonty();
+
+  function montyPreviewMode() {
+    var host = location.hostname;
+    var mode;
+    if (host !== "localhost" && host !== "127.0.0.1") return "";
+    mode = param("preview");
+    if (mode === "host" || mode === "mid") return mode;
+    return "";
+  }
+  function montyPlayers() {
+    return { a: { name: "Sam", av: 0, joined: 1, score: 0 } };
+  }
+  var montyBeat = 0;
+  function bootMonty(mode) {
+    code = "PLAY";
+    room = { game: "trivia", hostId: "a", players: montyPlayers(), trivia: { stage: "lobby", mode: "answer", attempt: 1, pack: "Quiz" } };
+    window.__montyPreview = {
+      lobby: function () {
+        room.trivia = { stage: "lobby", mode: "answer", attempt: (room.trivia && room.trivia.attempt) || 1, pack: "Quiz" };
+        render();
+      },
+      round1: function () {
+        room.trivia = { stage: "round", mode: "answer", attempt: 2, rnd: 1, n: 0, rtitle: "Opening round", pack: "Quiz", total: 10, rkind: "mix" };
+        render();
+      },
+      finalRound: function () {
+        room.trivia = { stage: "wager", mode: "answer", attempt: 2, rnd: 5, n: 9, rtitle: "Final question", pack: "Quiz" };
+        render();
+      },
+      timesUp: function () {
+        if (!montyBeat) montyBeat = serverNow() - 800;
+        room.trivia = {
+          stage: "question", mode: "answer", attempt: 2, rnd: 2, n: 3, q: "What is two plus two?",
+          pack: "Quiz", total: 10, open: false,
+          timer: { status: "run", endsAt: montyBeat, remainMs: 0, len: 20000 }
+        };
+        render();
+      }
+    };
+    if (mode === "mid") window.__montyPreview.round1();
+    else render();
+  }
+
   function boot() {
+    if (montyPreviewMode()) { bootMonty(montyPreviewMode()); return; }
     if (window.GnSound) { window.GnSound.lofi("companions/trivia/lofi.mp3"); window.GnSound.music(true); }
 
     if (!window.firebase) {
