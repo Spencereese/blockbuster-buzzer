@@ -11,15 +11,20 @@
    The stylesheet injects itself. Clips live in assets/host/<voiceId>/,
    and fall back to assets/host/ if that file is missing.
    Voice on/off is localStorage gn_host_voice ("1" / "0", default on).
-   Which voice is localStorage gn_host_voice_id (default goofy-barker).
+   Which voice is localStorage gn_host_voice_id (default monty-radio).
+   A saved goofy-barker is the old default and moves to monty-radio once.
+   Picking Game-Show Ham after that still sticks.
    Quiet mode in bb-hub-settings mutes the clip and keeps the captions.
    If the browser blocks autoplay, captions and the sprite still run,
    and one tap on "Unmute host" starts the audio. Nothing waits forever. */
 (function (root) {
   var KEY = "gn_host_voice";
   var VOICE_KEY = "gn_host_voice_id";
-  var DEFAULT_VOICE = "goofy-barker";
+  var MIGRATED_KEY = "gn_host_voice_migrated";
+  var DEFAULT_VOICE = "monty-radio";
+  var LEGACY_VOICE = "goofy-barker";
   var VOICES = [
+    { id: "monty-radio", label: "Monty — Radio Showman" },
     { id: "goofy-barker", label: "Game-Show Ham" },
     { id: "radio-demon", label: "Radio Demon" },
     { id: "squeaky-gremlin", label: "Squeaky Sidekick" },
@@ -98,6 +103,13 @@
   /* Per-voice caption clocks, measured from each performance.
      A faster or slower file scales these in fitToAudio. */
   var VOICE_CLOCK = {
+    "monty-radio": {
+      trivia: { dur: 14.03, t: [0.06, 1.43, 6.16, 7.72, 10.40] },
+      wheel: { dur: 13.40, t: [0.06, 1.65, 5.09, 9.03, 10.71] },
+      close: { dur: 12.75, t: [0.06, 1.08, 3.37, 4.39, 7.19, 11.07] },
+      "times-up": { dur: 1.96, t: [0.05] },
+      "final-round": { dur: 2.04, t: [0.05, 0.89] }
+    },
     "goofy-barker": {
       trivia: { dur: 11.18, t: [0.05, 1.14, 4.91, 6.15, 8.29] },
       wheel: { dur: 10.63, t: [0.05, 1.31, 4.04, 7.16, 8.50] },
@@ -211,17 +223,42 @@
     return null;
   }
 
+  function migrated() {
+    try {
+      return !!(root.localStorage && root.localStorage.getItem(MIGRATED_KEY) === "1");
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markMigrated() {
+    try {
+      if (root.localStorage) root.localStorage.setItem(MIGRATED_KEY, "1");
+    } catch (e) {}
+  }
+
   function getVoice() {
     var id = "";
     try {
       if (root.localStorage) id = root.localStorage.getItem(VOICE_KEY) || "";
     } catch (e) {}
+    if (!id) return DEFAULT_VOICE;
+    /* goofy-barker was the unspoken default. Move that save to the
+       ElevenLabs voice once. An explicit pick after that still sticks. */
+    if (id === LEGACY_VOICE && !migrated()) {
+      markMigrated();
+      try {
+        if (root.localStorage) root.localStorage.setItem(VOICE_KEY, DEFAULT_VOICE);
+      } catch (e2) {}
+      return DEFAULT_VOICE;
+    }
     if (!voiceById(id)) return DEFAULT_VOICE;
     return id;
   }
 
   function setVoice(id) {
     if (!voiceById(id)) return getVoice();
+    if (id === LEGACY_VOICE) markMigrated();
     try {
       if (root.localStorage) root.localStorage.setItem(VOICE_KEY, id);
     } catch (e) {}

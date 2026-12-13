@@ -129,6 +129,7 @@ async function main() {
     var nextId = 0;
     var pending = new Map();
     var bucket = { errors: [], missing: [] };
+    var heard = {};
     ws.addEventListener("message", function (ev) {
       var msg = JSON.parse(ev.data);
       if (msg.id && pending.has(msg.id)) {
@@ -156,6 +157,9 @@ async function main() {
         if (response.status >= 400 && url.indexOf(origin) === 0 && !/\/favicon\.ico(?:$|\?)/.test(url)) {
           bucket.missing.push(response.status + " " + url.slice(origin.length));
         }
+        if (response.status === 200 && url.indexOf("/assets/host/monty-radio/") !== -1) {
+          heard[url.split("/").pop().split("?")[0]] = true;
+        }
       }
     });
     function send(method, params, sessionId) {
@@ -181,7 +185,7 @@ async function main() {
       width: 1280, height: 720, deviceScaleFactor: 1, mobile: false
     }, sessionId);
     await send("Page.addScriptToEvaluateOnNewDocument", {
-      source: "try{localStorage.setItem('gn_host_voice_id','radio-demon');localStorage.setItem('gn_host_voice','1');localStorage.setItem('gn-tv-mute','0');localStorage.removeItem('bb-hub-settings');}catch(e){}"
+      source: "try{localStorage.setItem('gn_host_voice_id','goofy-barker');localStorage.removeItem('gn_host_voice_migrated');localStorage.setItem('gn_host_voice','1');localStorage.setItem('gn-tv-mute','0');localStorage.removeItem('bb-hub-settings');}catch(e){}"
     }, sessionId);
 
     function evaluate(expression) {
@@ -245,7 +249,7 @@ async function main() {
       var game = GAMES[g];
       await go(game.path);
       var ready = await evaluate("(function(){var host=document.getElementById('tv-host'),full=document.getElementById('tv-full'),mute=document.getElementById('tv-mute');var hs=getComputedStyle(host),fs=getComputedStyle(full);function lin(c){c=c/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)}function parse(rgb){var m=String(rgb||'').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);return m?[+m[1],+m[2],+m[3]]:null}function lum(rgb){var p=parse(rgb);if(!p)return 0;return 0.2126*lin(p[0])+0.7152*lin(p[1])+0.0722*lin(p[2])}function contrast(a,b){var hi=Math.max(lum(a),lum(b)),lo=Math.min(lum(a),lum(b));return (hi+0.05)/(lo+0.05)}return {voice:GNHost.getVoice(),enabled:GNHost.isEnabled(),pressed:host.getAttribute('aria-pressed'),text:host.textContent,beside:mute&&mute.nextElementSibling===host,font:hs.fontFamily===fs.fontFamily,size:hs.fontSize===fs.fontSize,radius:hs.borderRadius===fs.borderRadius,transform:hs.textTransform===fs.textTransform,bg:hs.backgroundColor,fg:hs.color,fullBg:fs.backgroundColor,fullFg:fs.color,ratio:contrast(hs.color,hs.backgroundColor)};})()");
-      ok(ready && ready.voice === "radio-demon", game.label + " uses saved voice radio-demon (" + (ready && ready.voice) + ")");
+      ok(ready && ready.voice === "monty-radio", game.label + " upgrades a stored goofy-barker default to monty-radio (" + (ready && ready.voice) + ")");
       ok(ready && ready.enabled === true && ready.pressed === "true" && /host on/i.test(ready.text || ""), game.label + " Host pill starts on");
       ok(ready && ready.beside, game.label + " Host pill sits beside Sound");
       ok(ready && ready.font && ready.size && ready.radius && ready.transform && ready.bg === ready.fullBg && ready.fg === ready.fullFg, game.label + " Host pill matches the Sound pill style");
@@ -257,13 +261,15 @@ async function main() {
       await evaluate("document.getElementById('tv-host').click()");
       var on = await evaluate("(function(){return GNHost.isEnabled() && localStorage.getItem('gn_host_voice')==='1';})()");
       ok(on === true, game.label + " Host toggle turns Monty back on");
+      var stick = await evaluate("(function(){GNHost.setVoice('radio-demon');var demon=GNHost.getVoice()==='radio-demon';GNHost.setVoice('goofy-barker');var ham=GNHost.getVoice()==='goofy-barker'&&localStorage.getItem('gn_host_voice_id')==='goofy-barker';GNHost.setVoice('monty-radio');var back=GNHost.getVoice()==='monty-radio';return !!(demon&&ham&&back);})()");
+      ok(stick === true, game.label + " voice switcher keeps an explicit pick, then returns to Monty");
 
       await arm();
       await evaluate("window.__montyPreview.lobby(); window.__montyPreview.round1();");
       var intro = await waitFor("(function(){var el=document.querySelector('.gnv.is-live');var line=document.querySelector('.gnv-line');var audio=document.querySelector('.gnv-audio');if(!el||el.hidden||el.getAttribute('data-mode')!=='intro')return null;if(!document.querySelector('.gnv-svg'))return null;if(!line||!line.textContent)return null;return {line:line.textContent,src:(audio&&(audio.getAttribute('data-src')||audio.src))||'',skip:!!document.querySelector('.gnv-skip:not([hidden])'),intro:window.__montyLog.intro};})()", 4000, game.id + " intro");
       ok(intro.intro === 1, game.label + " plays the intro once when Round 1 starts");
       ok(intro.skip === true, game.label + " intro has a Skip button");
-      ok(intro.src.indexOf("radio-demon/" + game.file) !== -1, game.label + " intro clip is " + game.file + " in the saved voice");
+      ok(intro.src.indexOf("monty-radio/" + game.file) !== -1, game.label + " intro clip is " + game.file + " in the ElevenLabs voice");
       await sleep(280);
       var shot = await snap(game.shot);
       ok(fs.statSync(shot).size > 8000, game.label + " intro screenshot saved");
@@ -319,6 +325,9 @@ async function main() {
       ok(midErr.length === 0, game.label + " mid-game load has no console or page errors" + (midErr.length ? " (" + midErr.slice(0, 3).join(" | ") + ")" : ""));
     }
 
+    ["trivia-intro.mp3", "wheel-intro.mp3", "close-intro.mp3", "final-round.mp3", "times-up.mp3"].forEach(function (file) {
+      ok(heard[file] === true, "assets/host/monty-radio/" + file + " loaded with HTTP 200");
+    });
     try { ws.close(); } catch (e) {}
   } finally {
     stopChrome();
