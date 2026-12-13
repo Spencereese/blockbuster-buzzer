@@ -306,6 +306,10 @@
       noiseBurst(t, 0.12, 0.18, 280, "lowpass", sfxGain);
       tone("square", 520, t + 0.04, 0.06, 0.06, sfxGain);
     } else if (name === "pickup") tone("triangle", 1046, t, 0.1, 0.1, sfxGain);
+    else if (name === "boon") {
+      tone("sine", 784, t, 0.08, 0.1, sfxGain);
+      tone("sine", 1046, t + 0.07, 0.12, 0.1, sfxGain);
+    }
     else if (name === "combo") {
       tone("square", 880, t, 0.06, 0.07, sfxGain);
       tone("square", 1174, t + 0.06, 0.08, 0.07, sfxGain);

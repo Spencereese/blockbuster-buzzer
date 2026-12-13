@@ -229,7 +229,7 @@
     if (!ev) return false;
     for (n = 0; n < ev.length; n++) {
       name = ev[n];
-      if (name === "heal" || name === "revive" || name === "hurt" || name === "down" || name === "clear" || name === "go" || name === "boss" || name === "win" || name === "lose") return true;
+      if (name === "heal" || name === "revive" || name === "hurt" || name === "down" || name === "clear" || name === "go" || name === "boss" || name === "win" || name === "lose" || name === "boon") return true;
     }
     return false;
   }
@@ -283,6 +283,7 @@
           cls: p.cls || 0,
           fl: p.flash > 0 ? 1 : 0,
           rv: p.down ? p.revive || 0 : 0,
+          ht: p.pips || 5,
           ac: p.atkCd > 0 ? p.atkCd / (p.atkMax || 0.4) : 0,
           bc: p.abCd > 0 ? p.abCd / (p.abMax || 4) : 0
         });
@@ -383,7 +384,13 @@
           cls: p.cls || 0,
           color: p.color,
           revive: p.revive || 0,
-          score: Math.round(p.score || 0)
+          score: Math.round(p.score || 0),
+          pips: p.pips || 5,
+          swift: p.swift || 0,
+          relic: p.relic || 0,
+          kills: p.kills || 0,
+          saves: p.saves || 0,
+          maxHp: p.maxHp
         });
       }
       for (n = 0; n < sim.foes.length; n++) {
@@ -416,7 +423,9 @@
         revives: sim.stats ? sim.stats.revives : 0,
         phases: sim.stats ? sim.stats.phases : {},
         floors: sim.stats ? sim.stats.floors : {},
-        mvp: typeof sim.mvp === "number" ? sim.mvp : -1
+        mvp: typeof sim.mvp === "number" ? sim.mvp : -1,
+        boons: sim.boons ? sim.boons.length : 0,
+        stun: bossStun
       };
     };
   }

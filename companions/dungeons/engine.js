@@ -35,6 +35,7 @@
       drops: [],
       hazards: [],
       zones: [],
+      boons: [],
       fx: [],
       stats: { opens: 0, picks: 0, revives: 0, phases: {} }
     };
@@ -59,6 +60,13 @@
       face: 0,
       hp: s.hp,
       maxHp: s.hp,
+      pips: 5,
+      heart: Math.round(s.hp / 5),
+      kills: 0,
+      saves: 0,
+      swift: 0,
+      relic: 0,
+      boonLv: -1,
       down: false,
       revive: 0,
       haste: 0,
@@ -256,6 +264,7 @@
     state.drops = [];
     state.hazards = [];
     state.zones = [];
+    state.boons = [];
     var themes = ["crypt", "sewer", "lava", "hall"];
     state.theme = themes[state.level] || "crypt";
     if (!state.stats.floors) state.stats.floors = {};
@@ -499,6 +508,7 @@
 
   function dmgOf(p, base) {
     var n = base;
+    if (p && p.relic > 0) n = Math.round(n * (1 + p.relic * 0.28));
     if (p && p.powerT > 0) n = Math.round(n * 1.7);
     return n;
   }
@@ -557,6 +567,7 @@
     noteCombo(state, f.x, f.y, ev);
     if (f.hp > 0) return;
     f.hp = 0;
+    if (attacker) attacker.kills = (attacker.kills || 0) + 1;
     if (f.kind === "boss") {
       f.dying = 1.35;
       f.spin = 0;
@@ -820,10 +831,10 @@
         if (p.cls === 0) dashHit(state, p, ev);
       } else if (mag > 0.16) {
         p.face = Math.atan2(y, x);
-        spd = p.speed * (p.speedT > 0 ? 1.48 : 1);
+        spd = p.speed * (1 + (p.swift || 0) * 0.22) * (p.speedT > 0 ? 1.48 : 1);
         p.x += x * spd * dt;
         p.y += y * spd * dt;
-        if (p.speedT > 0 && p.trail <= 0) {
+        if ((p.speedT > 0 || p.swift > 0) && p.trail <= 0) {
           p.trail = 0.06;
           state.fx.push({ k: "trail", x: p.x, y: p.y, t: 0, life: 0.28, c: p.color });
         }
@@ -938,6 +949,7 @@
         f.summoned = 1;
         summonImps(state, f);
       }
+      if (phase === 3) f.modeT = 1.5;
     }
     f.spin -= dt;
     if (f.spin < 0) f.spin = 0;
@@ -997,9 +1009,9 @@
       if (f.modeT > 1.55 && f.modeT < 1.7 && f.puff <= 0) {
         fan(state, f, aim, 5, 1.35, 155, ev);
       }
-      if (f.modeT > 3.2) {
+      if (f.modeT > 1.7) {
         f.modeT = 0;
-        f.slamT = 1.35;
+        f.slamT = 1.2;
         f.slamR = 124;
         f.slamBig = 1;
         f.sq = 1.24;
@@ -1287,8 +1299,75 @@
       } else a.revive -= dt * 0.35;
       if (a.revive < 0) a.revive = 0;
       if (a.revive > 1) a.revive = 1;
-      if (a.revive >= 1) reviveNow(state, a, ev);
+      if (a.revive >= 1) {
+        var saver = null;
+        var saverD = 1e9;
+        var sd;
+        for (j = 0; j < state.players.length; j++) {
+          b = state.players[j];
+          if (b === a || b.down) continue;
+          dx = b.x - a.x;
+          dy = b.y - a.y;
+          sd = Math.sqrt(dx * dx + dy * dy);
+          if (sd < 78 && sd < saverD) {
+            saverD = sd;
+            saver = b;
+          }
+        }
+        if (saver) saver.saves = (saver.saves || 0) + 1;
+        reviveNow(state, a, ev);
+      }
     }
+  }
+
+  function spawnBoons(state) {
+    var kinds = ["boots", "power", "heart"];
+    var xs = [190, 480, 770];
+    var i;
+    state.boons = [];
+    for (i = 0; i < 3; i++) {
+      state.boons.push({ kind: kinds[i], x: xs[i], y: 430 });
+    }
+  }
+
+  function claimBoons(state, ev) {
+    var i, j, b, p, dx, dy;
+    if (!state.boons) return;
+    for (i = 0; i < state.boons.length; i++) {
+      b = state.boons[i];
+      for (j = 0; j < state.players.length; j++) {
+        p = state.players[j];
+        if (p.down || p.boonLv === state.level) continue;
+        dx = p.x - b.x;
+        dy = p.y - b.y;
+        if (dx * dx + dy * dy > 42 * 42) continue;
+        p.boonLv = state.level;
+        if (b.kind === "boots") p.swift = (p.swift || 0) + 1;
+        else if (b.kind === "power") p.relic = (p.relic || 0) + 1;
+        else {
+          if (!p.heart) p.heart = Math.round(p.maxHp / (p.pips || 5));
+          p.pips = (p.pips || 5) + 1;
+          p.maxHp += p.heart;
+          p.hp += p.heart;
+          if (p.hp > p.maxHp) p.hp = p.maxHp;
+          floatNum(state, p.x, p.y - 46, p.heart, 0, 1);
+          ev.push("heal");
+        }
+        state.fx.push({ k: "heartpop", x: b.x, y: b.y - 28, t: 0, life: 0.7 });
+        burst(state, b.x, b.y - 10, 8, 110, 0.5, "star");
+        ev.push("boon");
+      }
+    }
+  }
+
+  function doorTouched(state) {
+    var i, p;
+    for (i = 0; i < state.players.length; i++) {
+      p = state.players[i];
+      if (p.down) continue;
+      if (p.y < 188 && p.x > 414 && p.x < 546) return 1;
+    }
+    return 0;
   }
 
   function advance(state, ev) {
@@ -1405,9 +1484,10 @@
     }
     if (state.phase === "clear") {
       movePlayers(state, dt, controls, false, ev);
+      claimBoons(state, ev);
       separate(state.players, 42);
       for (i = 0; i < state.players.length; i++) clampBody(state.players[i], 18);
-      if (state.phaseT >= 1.45) advance(state, ev);
+      if (state.phaseT > 0.55 && doorTouched(state)) advance(state, ev);
       return ev;
     }
 
@@ -1434,6 +1514,7 @@
         state.phase = "clear";
         state.phaseT = 0;
         checkpoint(state, ev);
+        spawnBoons(state);
         burst(state, 480, 270, 14, 140, 0.7, "star");
         ev.push("clear");
       }
@@ -1497,6 +1578,13 @@
       c = { x: 0, y: 0, atk: 0, ab: 0 };
       out[p.id] = c;
       if (p.down) continue;
+      if (state.phase === "clear") {
+        if (p.boonLv !== state.level && state.boons && state.boons.length) {
+          var pedestal = state.boons[i % state.boons.length];
+          steer(c, p.x, p.y, pedestal.x, pedestal.y, 16);
+        } else steer(c, p.x, p.y, 480, 150, 8);
+        continue;
+      }
       if (boss && boss.slamT > 0.02) {
         d = dist(p.x, p.y, boss.x, boss.y);
         if (d < boss.slamR + 30) {
