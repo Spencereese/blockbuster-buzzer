@@ -964,3 +964,19 @@ body.is-halls-over .wh-view { padding: 0 0.6rem; }
 .wh-rules .btn { width: 100%; }
 .wh-rule-art .tv-lan-mini { width: 1.8rem; height: 2.3rem; margin: 0; }
 .wh-rule-art .huddle-ico { margin: 0; gap: 0.12rem; }
+
+/* ---------- v8.2: live co-op combo preview + Spirit moves ---------- */
+.acts .combo-tip { flex: 1 1 100%; margin: 0; padding: 0.35rem 0.6rem; border-radius: 0.6rem; background: rgba(255, 138, 58, 0.16); border: 2px solid #ff9a4a; color: #ffe0c0; font-size: 0.86rem; }
+.acts .combo-tip b { color: #fff; }
+.acts .combo-tip .ic { color: #ffb070; }
+.acts .btn.act.is-combo { position: relative; box-shadow: 0 0 0 3px #ff9a4a, 0 0 1.2rem rgba(255, 154, 74, 0.85); animation: whComboGlow 1s ease-in-out infinite; }
+.combo-badge.is-live { position: static; display: block; max-width: 100%; margin-top: 0.3rem; padding: 0.15rem 0.6rem; box-sizing: border-box; background: #ff7a2a; color: #fff; font-size: 0.78rem; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0.6rem rgba(255, 122, 42, 0.8); }
+@keyframes whComboGlow { 50% { box-shadow: 0 0 0 3px #ffd166, 0 0 2rem rgba(255, 154, 74, 1); } }
+.spirit-row + .spirit-row { margin-top: 0.45rem; }
+.spirit-moves .btn.act { min-height: 4.4rem; padding: 0.45rem 0.35rem; }
+.spirit-moves .btn.act b { font-size: 1rem; letter-spacing: 0.03em; white-space: nowrap; }
+.spirit-moves .btn.act small { font-size: 0.68rem; line-height: 1.25; text-align: center; }
+.spirit-moves .btn.act.is-team { box-shadow: 0 0 0 3px #a8b8ff, 0 0 1rem rgba(168, 184, 255, 0.8); }
+.spirit-row .wisp-btn { min-height: 2.8rem; flex-direction: row; gap: 0.4rem; }
+.spirit-row .wisp-btn small { margin: 0 0 0 0.3rem; }
+@media (prefers-reduced-motion: reduce) { .acts .btn.act.is-combo { animation: none; } }

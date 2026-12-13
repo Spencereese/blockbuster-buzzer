@@ -1326,7 +1326,7 @@
   function setupLive(b) { return b && b.sl && b.sl.t && b.sl.tn >= (b.tn || 0) - 1 ? b.sl : null; }
   function comboOf(b, typ, uid, kind) {
     var sl = setupLive(b), solo = (b.np || 1) <= 1;
-    if (sl && (sl.u !== uid || solo)) { var nm = ECOMBO[sl.t + ">" + typ]; if (nm) return { n: nm, k: "elem", f: sl.t }; }
+    if (sl && (sl.u !== uid || solo)) { var nm = ECOMBO[sl.t + ">" + typ]; if (nm) return { n: nm, k: "elem", f: sl.t, su: sl.u }; }
     var fx = b.fx || {};
     for (var st in STATUS_TYPE) if (STATUS_TYPE.hasOwnProperty(st) && fx[st] > 0 && (HEAVY[kind] || STATUS_TYPE[st] === typ)) return { n: "STATUS COMBO!", k: "status", f: st };
     return null;
@@ -1337,6 +1337,107 @@
     if (!b || !typ) return "";
     var c = comboOf(b, typ, uid, kind || "strike");
     return c ? c.n : "";
+  }
+  /* ---------- v8.2: the team plan forming live (TV move badges, COMBO READY / LOCKED, phone COMBO +30%) ---------- */
+  var STATUS_SET = { burn: "ember", blight: "bramble" };
+  function leadSlot(p, btyp) {
+    if (!p || !p.team) return -1;
+    if (typeof p.lead === "number" && p.team[p.lead] && p.team[p.lead].hp > 0 && !p.team[p.lead].cap) return p.lead;
+    return living(p.team).length ? bestSlot(p.team, btyp) : -1;
+  }
+  function slotTyp(p, s) { var c = p && p.team && p.team[s], info = c ? creature(c.id) : null; return info ? info.typ : ""; }
+  function moveIndex(inp) { return inp && typeof inp.m === "number" ? inp.m : inp && inp.v === "sig" && typeof inp.q === "number" ? inp.q : 0; }
+  /* What a player's pick means for the room: k = strike | guard | cheer | heal | swap | burst | spirit, t = element. */
+  function intentOf(S, p, inp) {
+    var b = S.boss, li = leadSlot(p, b && b.typ);
+    if (li < 0) return { k: inp ? "spirit" : "", sp: 1, v: inp ? inp.v : "" };
+    if (!inp) return { k: "", t: slotTyp(p, li), s: li };
+    var v = inp.v, s = parseInt(inp.s, 10);
+    if (!(p.team[s] && p.team[s].hp > 0 && !p.team[s].cap)) s = li;
+    var typ = slotTyp(p, s), c = p.team[s];
+    if (v === "guard" || v === "wisp") return { k: "guard", t: typ, s: s };
+    if (v === "cheer") return { k: "cheer", t: typ, s: s };
+    if (v === "item") return { k: "heal", t: typ, s: s };
+    if (v === "swap") return { k: "swap", t: typ, s: s };
+    if (v === "burst") return { k: "burst", t: typ, s: s };
+    var kind = "strike";
+    if (v === "sig" && W.knownMoves) {
+      var mv = W.knownMoves(c)[moveIndex(inp)];
+      kind = (mv && mv.kind) || "strike";
+      if (kind === "mend") return { k: "heal", t: typ, s: s };
+      if (kind === "rally") return { k: "cheer", t: typ, s: s };
+      if (kind === "shield") return { k: "guard", t: typ, s: s };
+    }
+    if (v === "bloom" && ["ember", "gloam"].indexOf(typ) === -1) return { k: typ === "glimmer" ? "cheer" : "guard", t: typ, s: s };
+    return { k: "strike", t: typ, s: s, kind: kind };
+  }
+  function comboPlan(S, inputs) {
+    var out = { picks: {}, combos: [], ready: {}, bonus: Math.round(((V8().combo) || 0.3) * 100) };
+    var b = S && S.boss;
+    if (!b || !S.P) return out;
+    var cand = [];
+    (S.order || []).forEach(function (u) {
+      var p = S.P[u];
+      if (!p) return;
+      var inp = inputs && inputs[u];
+      if (!(inp && inp.a === S.a && inp.k === "act")) inp = null;
+      var it = intentOf(S, p, inp);
+      out.picks[u] = it;
+      if (!it.sp && it.t && (it.k === "strike" || it.k === "")) cand.push({ u: u, t: it.t, lk: it.k === "strike", kind: it.kind || "strike" });
+    });
+    function has(n, u) { for (var i = 0; i < out.combos.length; i++) if (out.combos[i].n === n && (out.combos[i].b === u || out.combos[i].a === u)) return true; return false; }
+    for (var i = 0; i < cand.length; i++) {
+      for (var j = i + 1; j < cand.length; j++) {
+        var A = cand[i], B = cand[j];
+        if (!A.lk && !B.lk) continue;
+        var set = A, fin = B, n = ECOMBO[A.t + ">" + B.t];
+        if (!n) { n = ECOMBO[B.t + ">" + A.t]; set = B; fin = A; }
+        if (!n) continue;
+        var lk = A.lk && B.lk;
+        out.combos.push({ n: n, a: set.u, b: fin.u, ta: set.t, tb: fin.t, lk: lk ? 1 : 0 });
+        if (!lk) { var un = A.lk ? B : A; if (!out.ready[un.u]) out.ready[un.u] = n; }
+      }
+    }
+    /* A teammate's Burn / Poison move sets up a STATUS COMBO for matching-element strikes. */
+    cand.forEach(function (X) {
+      var st = X.lk && STATUS_SET[X.kind];
+      if (!st) return;
+      cand.forEach(function (Y) {
+        if (Y.u === X.u || Y.t !== st || has("STATUS COMBO!", Y.u)) return;
+        out.combos.push({ n: "STATUS COMBO!", a: X.u, b: Y.u, ta: X.t, tb: Y.t, lk: Y.lk ? 1 : 0 });
+        if (!Y.lk && !out.ready[Y.u]) out.ready[Y.u] = "STATUS COMBO!";
+      });
+    });
+    /* Last turn's setup or the boss's status still counts. */
+    var sl = setupLive(b);
+    cand.forEach(function (X) {
+      var pv = comboPreview(S, X.u, X.t, X.kind);
+      if (!pv || has(pv, X.u)) return;
+      out.combos.push({ n: pv, a: pv === "STATUS COMBO!" ? "" : (sl && sl.u) || "", b: X.u, ta: pv === "STATUS COMBO!" ? "" : (sl && sl.t) || "", tb: X.t, lk: X.lk ? 1 : 0 });
+      if (!X.lk && !out.ready[X.u]) out.ready[X.u] = pv;
+    });
+    out.combos.sort(function (x, y) { return y.lk - x.lk; });
+    return out;
+  }
+  /* Resolve order: a planned in-turn pair always lands (setup first, finisher right after). */
+  function comboOrder(acts, b, attacking) {
+    var atk = acts.filter(function (a) { return attacking(a) && a.info; });
+    if (atk.length < 2) return acts;
+    var first = [], sl = setupLive(b), solo = (b.np || 1) <= 1;
+    if (sl) for (var k = 0; k < atk.length; k++) if ((atk[k].uid !== sl.u || solo) && ECOMBO[sl.t + ">" + atk[k].info.typ]) { first.push(atk[k]); break; }
+    var stk = null;
+    atk.forEach(function (a) { if (!stk && first.indexOf(a) === -1 && a.act === "sig" && a.mv && STATUS_SET[a.mv.kind]) stk = a; });
+    if (stk) first.push(stk);
+    var pair = null;
+    for (var i = 0; i < atk.length && !pair; i++) {
+      for (var j = 0; j < atk.length && !pair; j++) {
+        if (i === j || atk[i].uid === atk[j].uid || first.indexOf(atk[i]) !== -1 || first.indexOf(atk[j]) !== -1) continue;
+        if (ECOMBO[atk[i].info.typ + ">" + atk[j].info.typ]) pair = [atk[i], atk[j]];
+      }
+    }
+    if (pair) first = first.concat(pair);
+    if (!first.length) return acts;
+    return first.concat(acts.filter(function (a) { return first.indexOf(a) === -1; }));
   }
   var HEX_NAME = { burn: "Burn", soak: "Soak", blight: "Poison", daze: "Daze", lull: "Sleep" };
   function intentName(it, b) {
@@ -1431,11 +1532,16 @@
         if (sq >= 0 && ctx.force && typeof ctx.force.spirit === "number") sq = ctx.force.spirit;
         /* v5d: or float a wisp shield over the team. */
         if (inp && inp.v === "wisp") { acts.push({ uid: uid, p: p, act: "wisp", c: null, trainer: 1, q: -1 }); return; }
+        /* v8.2: Spirit Cheer (boost a teammate's next Strike + charge TEAM BURST) and Spirit Break (crack a Guard pip). */
+        if (inp && inp.v === "scheer") { acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1, q: -1, sc: 1, tq: typeof inp.q === "number" ? inp.q : -1 }); return; }
+        if (inp && inp.v === "sbreak") { acts.push({ uid: uid, p: p, act: "sbreak", c: null, trainer: 1, q: -1 }); return; }
         acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1, q: sq });
         return;
       }
       if (act === "spirit") act = "strike";
       if (act === "wisp") act = "guard";
+      if (act === "scheer") act = "cheer";
+      if (act === "sbreak") act = "strike";
       var c = p.team[s];
       p.lead = s;
       if (c.fx && c.fx.lull > 0 && act !== "item") {
@@ -1448,7 +1554,7 @@
       }
       var info = creature(c.id);
       var moves = W.knownMoves ? W.knownMoves(c) : (info && info.move ? [{ lv: 1, name: info.move.name, kind: info.move.kind }] : []);
-      var mi = inp && typeof inp.m === "number" ? inp.m : 0;
+      var mi = moveIndex(inp);
       if (mi < 0 || mi >= moves.length) mi = 0;
       if (act === "sig" && (c.cd > 0 || (c.fx && c.fx.hush > 0))) act = "strike";
       if (act === "bloom" && (!c.bl || c.bu || (c.fx && c.fx.hush > 0))) act = "strike";
@@ -1462,13 +1568,33 @@
     if (!tbFire) tbVoters.forEach(function (a) { a.act = "strike"; });
     var V = V8(), tbGain = 0, stgNow = false, stgMul = b.sw > 0 ? V.stg : 1, stDone = false, ecs = [];
     function gainTb(k) { tbGain += (V.gain && V.gain[k]) || 0; }
-    function crack(n) { if (b.sw > 0 || stgNow || !(b.gm > 0)) return; b.gd = Math.max(0, (b.gd || 0) - n); if (b.gd <= 0) stgNow = true; }
+    function crack(n, who) {
+      if (b.sw > 0 || stgNow || !(b.gm > 0)) return 0;
+      var was = b.gd || 0;
+      b.gd = Math.max(0, was - n);
+      if (who && S.P[who] && was > b.gd) { var st0 = S.P[who].st; st0.gbk = (st0.gbk || 0) + (was - b.gd); if (b.gd <= 0) st0.stg = (st0.stg || 0) + 1; }
+      if (b.gd <= 0) stgNow = true;
+      return was - b.gd;
+    }
     if (b.sl && !setupLive(b)) b.sl = null;
     function attacking(a) {
       return a.c && (a.act === "strike" || a.act === "burst" || (a.act === "sig" && ["mend", "rally", "shield"].indexOf(a.info.move.kind) === -1) ||
         (a.act === "bloom" && ["ember", "gloam"].indexOf(a.info.typ) !== -1));
     }
     function guarding(a) { return a.act === "guard" || (a.act === "sig" && a.info.move.kind === "shield"); }
+    acts = comboOrder(acts, b, attacking);
+    /* v8.2 Spirit Cheer: picks a living teammate (strikers first) whose next Strike gets +20%. */
+    var spOut = [];
+    acts.forEach(function (a) {
+      if (!a.sc) return;
+      var mates = acts.filter(function (m) { return m.c && m.c.hp > 0 && m.uid !== a.uid; });
+      var ids0 = (S.order || []).filter(function (u) { return S.P[u]; });
+      var to = a.tq >= 0 && ids0[a.tq] ? mates.filter(function (m) { return m.uid === ids0[a.tq]; })[0] : null;
+      if (!to) mates.forEach(function (m) { if (!to || (attacking(m) && !attacking(to)) || (attacking(m) === attacking(to) && (m.c.pw || 0) > (to.c.pw || 0))) to = m; });
+      a.to = to ? to.uid : "";
+      if (to) to.p.sb = 1;
+      tbGain += (V.gain && V.gain.scheer) || 15;
+    });
 
     var guards = 0, wisps = 0, spirits = 0;
     acts.forEach(function (a) {
@@ -1508,7 +1634,7 @@
           var cs = b.intent.step;
           if (cs === 1 && (a.act === "cheer" || (a.act === "sig" && a.info && a.info.move.kind === "rally"))) team.got++;
           if (cs === 2 && ((a.c && guarding(a)) || a.act === "wisp")) team.got++;
-          if (cs === 3 && (attacking(a) || (a.trainer && a.q >= 35))) team.got++;
+          if (cs === 3 && (attacking(a) || (a.trainer && a.q >= 35) || a.act === "sbreak")) team.got++;
         }
         if (team.k === "shell" && attacking(a)) team.got++;
         if (team.k === "howl" && (a.act === "cheer" || (a.act === "sig" && a.info && a.info.move.kind === "rally"))) team.got++;
@@ -1549,6 +1675,30 @@
         return;
       }
       if (a.trainer) {
+        if (a.act === "sbreak") {
+          p.st.sbk = (p.st.sbk || 0) + 1; p.st.sas = (p.st.sas || 0) + 1;
+          p.hrt = (p.hrt || 0) + 1;
+          var gotPip = b.gm > 0 && (b.gd || 0) > 0 && !(b.sw > 0) && !stgNow ? crack(1, a.uid) : 0;
+          if (gotPip) {
+            spOut.push({ u: a.uid, k: "break", g: 1 });
+            lines.push({ t: "spiritbreak", u: a.uid, txt: "SPIRIT BREAK -1 GUARD! " + p.n + "'s spirit cracks " + b.name + "'s guard." + (stgNow ? "" : " " + (b.gd || 0) + " left.") });
+          } else {
+            var dpb = downPw(p);
+            var chipB = Math.max(1, Math.round(dpb * 0.6 * (wardMul < 1 ? 0.5 : 1)));
+            total += chipB;
+            p.st.spk = (p.st.spk || 0) + chipB;
+            hits.push({ u: a.uid, d: chipB, spk: 1 });
+            tbGain += (V.gain && V.gain.sbreak) || 10;
+            spOut.push({ u: a.uid, k: "break", d: chipB });
+            lines.push({ t: "spiritbreak", u: a.uid, txt: "SPIRIT BREAK! " + p.n + "'s spirit hits " + b.name + " for " + chipB + ". TEAM BURST +10%." });
+          }
+          return;
+        }
+        if (a.sc) {
+          p.st.sas = (p.st.sas || 0) + 1;
+          spOut.push({ u: a.uid, k: "cheer", to: a.to || "" });
+          lines.push({ t: "spiritboost", u: a.uid, txt: "SPIRIT BOOST! " + p.n + (a.to ? " cheers on " + S.P[a.to].n + ": next Strike +20%." : " cheers on the team.") + " TEAM BURST +15%." });
+        }
         if (a.act === "wisp" || a.q >= 35) gainTb("spirit");
         if (a.act === "wisp") p.st.wisp = (p.st.wisp || 0) + 1;
         else p.st.cheer++;
@@ -1634,6 +1784,8 @@
       else if (kind === "sunflare") mult = 2.8;
       else if (kind === "eclipse") mult = 2;
       if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazed and misses." }); return; }
+      var sBoost = p.sb ? 1.2 : 1;
+      if (p.sb) { delete p.sb; a.sb = 1; }
       var tm = W.typeMod(info.typ, b.typ);
       var combo = strikeTypes[info.typ] >= 2 ? 1.2 : 1;
       var crit = r() < 0.04 + (c.sp || 1) * 0.025 + (a.role === "swift" ? 0.05 : 0);
@@ -1646,13 +1798,13 @@
       var blightHit = c.fx && c.fx.blight > 0 ? 0.8 : 1;
       var cmb = comboOf(b, info.typ, a.uid, kind);
       if (cmb && cmb.k === "status" && stDone) cmb = null;
-      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * blightHit * (a.role === "bruiser" ? 1.15 : 1) * (cmb ? 1 + V.combo : 1) * stgMul));
+      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * blightHit * (a.role === "bruiser" ? 1.15 : 1) * (cmb ? 1 + V.combo : 1) * stgMul * sBoost));
       total += dmg;
       a.dmg = dmg;
       p.st.dmg += dmg;
       c.dealt = (c.dealt || 0) + dmg;
       var isNew = learnMatch(S, info.typ, b.typ, eff);
-      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: eff, t: info.typ, nw: isNew ? 1 : 0, ec: cmb ? 1 : 0 });
+      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: eff, t: info.typ, nw: isNew ? 1 : 0, ec: cmb ? 1 : 0, sb: a.sb ? 1 : 0 });
       if (isNew && eff !== 0) {
         if (eff > 0 && !learnFirst) learnFirst = a;
         lines.push({ t: "learn", u: a.uid, txt: eff > 0 ? "CRIT! " + W.TYPES[info.typ].name + " cuts deep into " + W.TYPES[b.typ].name + "." : "RESIST! " + W.TYPES[b.typ].name + " shrugs off " + W.TYPES[info.typ].name + "." });
@@ -1661,12 +1813,14 @@
         (tm > 1 ? ", super strong" : tm < 1 ? ", resisted" : "") + (crit ? ", critical!" : "") + ".";
       if (combo > 1 && !comboShown[info.typ]) { comboShown[info.typ] = 1; lines.push({ t: "combo", txt: W.TYPES[info.typ].name + " combo! Same-type strikes hit harder." }); }
       lines.push({ t: "hit", u: a.uid, txt: txt });
-      if (crit || eff > 0) { gainTb("crit"); crack(1); } else gainTb("hit");
+      if (crit || eff > 0) { gainTb("crit"); crack(1, a.uid); } else gainTb("hit");
       if (cmb) {
         if (cmb.k === "elem") b.sl = null; else { stDone = true; b.sl = { t: info.typ, u: a.uid, tn: b.tn }; }
-        ecs.push({ n: cmb.n, u: a.uid, t: info.typ, f: cmb.f });
+        ecs.push({ n: cmb.n, u: a.uid, t: info.typ, f: cmb.f, su: cmb.su || "" });
         S.ecs = (S.ecs || 0) + 1;
-        gainTb("combo"); crack(1);
+        p.st.ecs = (p.st.ecs || 0) + 1;
+        if (cmb.su && cmb.su !== a.uid && S.P[cmb.su]) S.P[cmb.su].st.ecs = (S.P[cmb.su].st.ecs || 0) + 1;
+        gainTb("combo"); crack(1, a.uid);
         lines.push({ t: "ecombo", u: a.uid, txt: cmb.n + " " + p.n + "'s " + label(c) + " follows up for +" + Math.round(V.combo * 100) + "% damage." });
       } else b.sl = { t: info.typ, u: a.uid, tn: b.tn };
       if (kind === "drain" || kind === "eclipse") {
@@ -1752,7 +1906,7 @@
       S.tb = 0; S.tbs = (S.tbs || 0) + 1;
       tbOut = { u: bu, ids: bids, d: bsum };
       lines.push({ t: "burst", txt: "TEAM BURST! " + bu.length + (bu.length === 1 ? " creature unleashes" : " creatures unleash") + " it for " + bsum + "!" });
-      crack(2);
+      crack(2, bu[0]);
     } else if (tbVoters.length) lines.push({ t: "burst", txt: "TEAM BURST needs " + tbNeed + " ready. Tap it together!" });
     /* Rescue meter: every point the team deals this turn counts toward freeing the grabbed creature. */
     if (b.cap) {
@@ -2016,7 +2170,7 @@
     S.clash = { lines: lines.slice(0, 14), bt: bt, dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,
       say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid,
       top: top, sk: sayK, team: team, lrn: learnFirst ? learnFirst.uid : "",
-      ec: ecs.slice(0, 4), tb: tbOut, tbr: tbReady ? 1 : 0, stg: stgNow ? 1 : 0, p2: p2Now ? 1 : 0, rise: lines.filter(function (l) { return l.t === "rise"; })[0] || null };
+      ec: ecs.slice(0, 4), sp: spOut.slice(0, 6), tb: tbOut, tbr: tbReady ? 1 : 0, stg: stgNow ? 1 : 0, p2: p2Now ? 1 : 0, rise: lines.filter(function (l) { return l.t === "rise"; })[0] || null };
     S.stage = "clash";
     S.endsAt = ctx.now + fdur(S, ctx, "clash") + Math.min(3000, Math.max(0, lines.length - 4) * 350) * (ctx.fast ? 0 : 1);
     return S;
@@ -2110,6 +2264,10 @@
     best("as", "Wingmate", "# sighting assists");
     best("cov", "Bodyguard", "# times covering a teammate");
     best("spk", "Brightest Spirit", "# spark damage as a Spirit");
+    /* v8.2 co-op awards */
+    best("ecs", "Combo Starter", "# Elemental Combos");
+    best("gbk", "Guard Breaker", "# Guard pips broken");
+    best("sas", "Spirit MVP", "# Spirit assists");
     var bestPair = "", bestN = 0;
     Object.keys(S.bonds || {}).forEach(function (k) { if (S.bonds[k] > bestN) { bestN = S.bonds[k]; bestPair = k; } });
     if (bestPair) {
@@ -2327,6 +2485,8 @@
     publicState: publicState,
     meterPhase: meterPhase,
     comboPreview: comboPreview,
+    comboPlan: comboPlan,
+    intentOf: intentOf,
     intentName: intentName,
     bigIntent: bigIntent,
     phaseHint: phaseHint,

@@ -1782,3 +1782,49 @@ body.hj-center-on .tv-view .tv-tbseq, body.hj-center-on .tv-view .tv-camp .tv-le
 .tv-swarm.n1 .tv-lane-t, .tv-swarm.n2 .tv-lane-t, .tv-swarm.n3 .tv-lane-t { font-size: 1.35rem; top: 0.3rem; }
 .tv-swarm.n1 .tv-lane-q, .tv-swarm.n2 .tv-lane-q, .tv-swarm.n3 .tv-lane-q { font-size: 1.5rem; line-height: 2.2rem; }
 .tv-lane-t { white-space: nowrap; }
+
+/* ---------- v8.2: live move intent badges, COMBO READY / LOCKED chip, Spirit assists, catch intro strip ---------- */
+.ar-intent, .ar-sp-tag { position: absolute; left: 50%; top: -2.3rem; z-index: 3; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 0.2rem 0.75rem 0.2rem 0.45rem; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.75); background: #2a3040; color: #fff; font-size: 1rem; font-weight: 900; letter-spacing: 0.06em; white-space: nowrap; -webkit-transform: translateX(-50%); transform: translateX(-50%); box-shadow: 0 0.3rem 0.8rem rgba(0, 0, 0, 0.5); }
+.ar-intent .ic, .ar-intent-ico, .ar-sp-tag .ic { display: inline-block; width: 1.25rem; height: 1.25rem; margin: 0 0.3rem 0 0; }
+.ar-intent-ico svg, .ar-intent-ico .wh-typ { display: block; width: 100%; height: 100%; }
+.ar-intent.is-guard { background: #24507e; }
+.ar-intent.is-cheer { background: #7a4e12; color: #ffe8b0; }
+.ar-intent.is-heal { background: #1e6a40; }
+.ar-intent.is-swap { background: #4e3e84; }
+.ar-intent.is-burst { background: #3ab8e0; color: #06222e; }
+.ar-intent.is-spirit { background: #34346e; border-color: #b8c8ff; color: #e8ecff; }
+.ar-intent.is-combo { border-color: #ffd166; box-shadow: 0 0 0 2px #ff9a4a, 0 0 1rem rgba(255, 154, 74, 0.9); }
+.ar-team.n5 .ar-intent, .ar-team.n6 .ar-intent, .ar-team.n5 .ar-sp-tag, .ar-team.n6 .ar-sp-tag { font-size: 0.8rem; letter-spacing: 0.02em; padding: 0.15rem 0.5rem 0.15rem 0.3rem; }
+.ar-sp-tag { background: #34346e; border-color: #b8c8ff; color: #e8ecff; -webkit-animation: arPop 0.35s 0.3s ease-out both; animation: arPop 0.35s 0.3s ease-out both; }
+.ar-sp-tag.is-boost { background: #1e5a30; border-color: #9af0b0; color: #dfffe8; }
+.ar-mon.is-assist .ar-mon-art { opacity: 0.9; -webkit-filter: grayscale(0.2) drop-shadow(0 0 1rem #b8c8ff); filter: grayscale(0.2) drop-shadow(0 0 1rem #b8c8ff); }
+.ar-mon.is-assist::after { content: ""; position: absolute; left: 6%; right: 6%; top: 0.4rem; height: 8.6rem; border-radius: 50%; pointer-events: none; box-shadow: 0 0 2rem 0.6rem rgba(168, 184, 255, 0.6); -webkit-animation: arAura 1.1s ease-in-out infinite; animation: arAura 1.1s ease-in-out infinite; }
+.ar-team.n5 .ar-mon.is-assist::after, .ar-team.n6 .ar-mon.is-assist::after { height: 6.6rem; }
+.ar-mon.is-boosted .ar-mon-art { -webkit-filter: drop-shadow(0 0 0.8rem #9af0b0); filter: drop-shadow(0 0 0.8rem #9af0b0); }
+@-webkit-keyframes arAura { 50% { opacity: 0.45; } }
+@keyframes arAura { 50% { opacity: 0.45; } }
+.ar-tag.is-spirit { border-color: #b8c8ff; color: #e8ecff; background: rgba(40, 40, 100, 0.9); }
+.ar-tag.is-spirit .ic { width: 1.4rem; height: 1.4rem; margin-right: 0.35rem; }
+.hj-slam.is-spirit { color: #c8d4ff; font-size: 8.5vh; text-shadow: 0 0 2vh rgba(168, 184, 255, 0.8), 0 0.6vh 0 rgba(0, 0, 0, 0.55); }
+.tv-arena .ar-notes { position: absolute; left: 2rem; right: 31rem; top: 5.6rem; z-index: 2; }
+.tv-arena .ar-notes > * { position: static; display: table; margin: 0 0 0.45rem; }
+.tv-combo-live { display: -webkit-flex !important; display: flex !important; -webkit-align-items: center; align-items: center; max-width: 100%; box-sizing: border-box; padding: 0.3rem 1rem; border-radius: 999px; border: 2px solid #ff9a4a; background: rgba(70, 30, 8, 0.94); color: #ffe0c0; font-size: 1.25rem; font-weight: 800; white-space: nowrap; overflow: hidden; box-shadow: 0 0 1.2rem rgba(255, 154, 74, 0.55); }
+.tv-combo-live.is-locked { border-color: #ffd166; background: rgba(110, 30, 6, 0.96); color: #fff; -webkit-animation: tvGlow 1.2s ease-in-out infinite; animation: tvGlow 1.2s ease-in-out infinite; }
+.tv-combo-k { margin-right: 0.5rem; color: #ffb070; font-weight: 900; letter-spacing: 0.08em; }
+.tv-combo-live.is-locked .tv-combo-k { color: #ffd166; }
+.tv-combo-live i { font-style: normal; margin-right: 0.15rem; }
+.tv-combo-plus, .tv-combo-arrow { margin: 0 0.4rem; color: #ffd166; }
+.tv-combo-n { color: #fff; }
+.tv-combo-pct { margin-left: 0.45rem; color: #9af0b0; font-weight: 900; }
+.tv-combo-who { margin-left: 0.6rem; font-size: 1.05rem; color: #ffe0c0; }
+.tv-flash.is-top { top: 25.5%; -webkit-animation-duration: 1.3s; animation-duration: 1.3s; }
+.tv-flash.is-top span { padding: 0.2rem 1.4rem; font-size: 1.9rem; line-height: 1.2; }
+html.is-lite .tv-combo-live.is-locked, html.is-lite .ar-mon.is-assist::after { -webkit-animation: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { .tv-combo-live.is-locked, .ar-mon.is-assist::after, .ar-sp-tag { -webkit-animation: none !important; animation: none !important; } }
+.tv-over-v4 .tv-recap-chips { max-width: none; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+.tv-over-v4 .tv-recap-chips .tv-wchip { margin: 0.2rem 0.3rem; padding: 0.3rem 0.8rem; }
+.tv-award-n.is-duo { font-size: 1.1rem; line-height: 1.15; white-space: normal; }
+/* v8.2: three throwers fit one row inside the 720p safe area (they used to wrap and clip) */
+.tv-swarm.n3 .tv-swc { width: 15.2rem; margin: 0.4rem; padding: 0.7rem 0.6rem 0.8rem; }
+.tv-swarm.n3 .tv-swc-art { width: 9.5rem; height: 9.5rem; }
+.tv-swarm.n3 .tv-swc-p, .tv-swarm.n3 .tv-swc-n { font-size: 1.7rem; }
