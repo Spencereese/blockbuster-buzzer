@@ -107,6 +107,15 @@
       ".gnl-toast button.gnl-x{background:transparent;border:0;color:inherit;opacity:.7;font-size:22px;line-height:1;padding:4px 6px;cursor:pointer}" +
       ".gnl-toast.is-top{bottom:auto;top:76px;top:calc(76px + env(safe-area-inset-top, 0px))}" +
       ".gnl-toast.is-top.is-gone{-webkit-transform:translateY(-20px);transform:translateY(-20px)}" +
+      /* Sign-in nudge sits in normal flow under the game bar, so it cannot cover a bottom reaction row or a fixed end-screen button. */
+      ".gnl-toast.is-auth{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:1;width:100%;max-width:460px;margin:8px auto 10px;box-sizing:border-box;padding:6px 6px 6px 12px}" +
+      ".gnl-toast.is-auth[data-pad]{width:auto;margin-left:12px;margin-right:12px}" +
+      ".gnl-toast.is-auth[data-notch]{margin-top:8px;margin-top:calc(8px + env(safe-area-inset-top, 0px))}" +
+      ".gnl-toast.is-auth.is-gone{-webkit-transform:translateY(-12px);transform:translateY(-12px)}" +
+      ".gnl-toast.is-auth .gnl-tx{min-width:0;overflow-wrap:anywhere}" +
+      ".gnl-toast.is-auth a{min-width:44px;min-height:44px;box-sizing:border-box;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;padding:0 14px;-webkit-flex-shrink:0;flex-shrink:0}" +
+      ".gnl-toast.is-auth button.gnl-x{opacity:1;color:#f7f0e6;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;font-size:28px;line-height:1;-webkit-flex-shrink:0;flex-shrink:0;border-radius:12px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}" +
+      ".gnl-toast.is-auth a:focus,.gnl-toast.is-auth button.gnl-x:focus{outline:2px solid #ffd0b0;outline-offset:-3px}" +
       ".gnl-toast.is-tv{top:auto;left:auto;right:3rem;bottom:3rem;max-width:40rem;font-size:1.4rem;padding:1.2rem 1.6rem;border-radius:1.2rem}" +
       ".gnl-toast.is-tv b{font-size:1.6rem}" +
       ".gnl-ask{margin:0 0 18px;font-size:22px;line-height:1.1;font-weight:800;letter-spacing:.02em}" +
@@ -356,15 +365,38 @@
     write(patch);
   }
 
-  /* ---------- sign-in nudge: rare, small, never blocks ---------- */
+  /* ---------- sign-in nudge: rare, small, never blocks ----------
+     The banner lives in normal document flow at the top of the phone
+     page (under the game bar, below the notch when there is no bar).
+     A fixed bottom toast covered reaction rows and end-screen buttons. */
 
   var NUDGE_KEY = "gn-nudge-signin";
+  var NUDGE_SESSION = "gn-nudge-session";
   var nudged = false;
   function nudgeState() {
     try { return JSON.parse(load(NUDGE_KEY) || "{}") || {}; } catch (e) { return {}; }
   }
+  function placeNudge(el) {
+    var main = document.querySelector("main");
+    if (main) {
+      if (main.firstChild) main.insertBefore(el, main.firstChild);
+      else main.appendChild(el);
+      return;
+    }
+    el.setAttribute("data-pad", "1");
+    var bar = document.querySelector(".game-bar");
+    var body = document.body || document.documentElement;
+    if (bar && bar.parentNode) {
+      bar.parentNode.insertBefore(el, bar.nextSibling);
+      return;
+    }
+    el.setAttribute("data-notch", "1");
+    if (body.firstChild) body.insertBefore(el, body.firstChild);
+    else body.appendChild(el);
+  }
   function maybeNudge() {
     if (nudged || isTv() || !ctx.over || !ctx.anon) return;
+    if (sload(NUDGE_SESSION) === "1") return;
     var st = nudgeState();
     var t = Date.now();
     if (st.no && t - st.no < 60 * 864e5) return;
@@ -381,21 +413,39 @@
     st.shown = Date.now();
     store(NUDGE_KEY, JSON.stringify(st));
     var el = document.createElement("div");
-    el.className = "gnl-toast is-gone";
+    el.className = "gnl-toast is-auth is-gone";
     el.id = "gn-nudge";
     el.setAttribute("role", "status");
     var profile = (ctx && ctx.profile) || homeUrl().replace(/index\.html.*$/, "profile.html");
     el.innerHTML = '<span class="gnl-tx"><b>Save your name and scores</b>Sign in so they follow you to any phone.</span>' +
-      '<a href="' + esc(profile) + '" data-n="go">Sign in</a><button type="button" class="gnl-x" data-n="no" aria-label="Not now">\u00d7</button>';
-    document.body.appendChild(el);
-    setTimeout(function () { el.className = "gnl-toast"; }, 30);
-    var gone = function () { el.className = "gnl-toast is-gone"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); };
+      '<a class="gnl-in" href="' + esc(profile) + '" data-n="go">Sign in</a><button type="button" class="gnl-x" data-n="no" aria-label="Dismiss">\u00d7</button>';
+    placeNudge(el);
+    var dismissed = false;
+    var hideTimer = 0;
+    var gone = function () {
+      dismissed = true;
+      clearTimeout(hideTimer);
+      if (el.className.indexOf("is-gone") === -1) el.className += " is-gone";
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+    };
+    setTimeout(function () { if (!dismissed) el.className = "gnl-toast is-auth"; }, 30);
     el.addEventListener("click", function (ev) {
-      var n = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-n");
-      if (n === "no") { var s = nudgeState(); s.no = Date.now(); store(NUDGE_KEY, JSON.stringify(s)); gone(); }
+      var t = ev.target;
+      var n = "";
+      while (t && t !== el) {
+        if (t.getAttribute && t.getAttribute("data-n")) { n = t.getAttribute("data-n"); break; }
+        t = t.parentNode;
+      }
+      if (n === "no") {
+        sstore(NUDGE_SESSION, "1");
+        var s = nudgeState();
+        s.no = Date.now();
+        store(NUDGE_KEY, JSON.stringify(s));
+        gone();
+      }
       if (n === "go") allowLeave = true;
     });
-    setTimeout(gone, 14000);
+    hideTimer = setTimeout(gone, 14000);
   }
 
   /* ---------- one-time tips ---------- */
