@@ -129,6 +129,31 @@ body.tv {
 .ce-show-row span.is-win { background: #ff9f1c; color: #0e2233; border-color: #ffe3b0; }
 .ce-show-row span.is-win b { color: #0e2233; }
 .ce-show-row span.is-over { background: #3a1c2a; border-color: #ef476f; }
+/* Showcase sheet: real answer and each finalist's guess, closest first. */
+.ce-reveal.is-show { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.ce-showbox { position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; margin: 0 0.4rem; }
+.ce-showbox .ce-sr { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 0 0 0.28rem; padding: 0.32rem 0.55rem; border-radius: 0.55rem; background: rgba(18, 50, 71, 0.78); }
+.ce-showbox .ce-sh { background: transparent; padding-bottom: 0.15rem; }
+.ce-showbox .ce-sr.is-tot { background: #123247; margin-top: 0.12rem; }
+.ce-showbox .ce-sq { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding-right: 0.7rem; font-size: 1.28rem; font-weight: 700; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ce-showbox .ce-sq i { font-style: normal; color: #ff9f1c; margin-right: 0.4rem; }
+.ce-showbox .ce-sh .ce-sq { font-size: 1.15rem; letter-spacing: 0.16em; text-transform: uppercase; color: #2ec4b6; }
+.ce-showbox .ce-sn { -webkit-flex: 0 0 9rem; flex: 0 0 9rem; margin-left: 0.35rem; text-align: right; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.7rem; color: #ffe3b0; line-height: 1.05; }
+.ce-showbox .ce-sh .ce-sn { font-family: "Avenir Next", Arial, sans-serif; font-size: 1.25rem; color: #f6f1e7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-showbox .ce-sh .ce-sn i { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.35rem; border-radius: 50%; vertical-align: 0.05rem; }
+.ce-showbox .ce-sh .ce-sn.is-win { color: #ff9f1c; }
+.ce-showbox .ce-sn em { font-style: normal; }
+.ce-showbox .ce-sn small { display: block; font-family: "Avenir Next", Arial, sans-serif; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; color: #cfe3e6; white-space: nowrap; }
+.ce-showbox .ce-sn.is-hit { color: #7eeadf; }
+.ce-showbox .ce-sr.is-tot .ce-sn.is-win { background: #ff9f1c; color: #0e2233; border-radius: 0.4rem; padding: 0.15rem 0.35rem; }
+.ce-showbox .ce-sr.is-tot .ce-sn.is-win small { color: #0e2233; }
+.ce-showbox .ce-sn.is-over { color: #ffb3c4; }
+.ce-showbox .ce-realnum, .ce-showbox .ce-playnum { opacity: 0; -webkit-transition: opacity 0.25s; transition: opacity 0.25s; }
+.ce-showbox .ce-realnum.is-in, .ce-showbox.is-players .ce-playnum { opacity: 1; }
+.ce-reveal.is-snap .ce-showbox .ce-realnum,
+.ce-reveal.is-snap .ce-showbox .ce-playnum,
+.ce-reveal.is-snap .ce-showbox .ce-say { opacity: 1; }
+.ce-showbox .ce-say { position: relative; left: auto; right: auto; bottom: auto; margin: 0.35rem 0 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; font-size: 1.7rem; }
 .ce-reveal.is-show .ce-mark.is-dot .ce-stem,
 .ce-reveal.is-show .ce-mark.is-dot .ce-tag { display: none; }
 .ce-reveal.is-show .ce-parts.is-sm li b { max-width: none; white-space: nowrap; }

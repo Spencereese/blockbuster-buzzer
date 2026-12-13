@@ -181,7 +181,10 @@
       var first = heardId === -1;
       heardId = e.id;
       if (!first) {
-        if (e.k === "round" || e.k === "start") snd.play("ding", 2);
+        if (e.k === "round" || e.k === "start") {
+          snd.play("ding", 2);
+          if (snd.nextBed) snd.nextBed();
+        }
         else if (e.k === "open" || e.k === "tell") snd.play("timer");
         else if (e.k === "all") snd.play("correct");
         else if (e.k === "over") snd.play("fanfare");
@@ -368,9 +371,10 @@
      when the TV sleeps or the server offset arrives late. */
   var timerOn = false;
   function timerEnd() {
-    if (!S) return 0;
+    if (!S || S.early) return 0;
+    /* The bar is the answer clock only. A hold between questions used
+       to run the same bar and restart it for scores, then the round card. */
     if ((S.ph === "guess" || S.ph === "tell") && S.dl) return S.dl;
-    if ((S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && S.nx) return S.nx;
     return 0;
   }
   function requestFrame(fn) {
@@ -586,34 +590,21 @@
       return;
     }
     if (res.kind === "hilo") { revealHilo(box, res, since); return; }
+    if (res.kind === "show") { revealShow(box, res, since); return; }
     var items = [], i, r, vals = [res.a];
     var rows = res.rows || [];
-    var showParts = res.kind === "show";
     for (i = 0; i < rows.length; i++) {
       r = rows[i];
       if (res.kind === "range") { vals.push(r.lo); vals.push(r.hi); }
-      else vals.push(showParts ? r.tot : r.v);
+      else vals.push(r.v);
     }
     var sc = scaleFor(vals);
     var html = '<p class="ce-rq">' + questionLine() + "</p>";
-    if (showParts) {
-      var parts = "";
-      for (i = 0; i < S.q.parts.length; i++) parts += '<li><i>' + (i + 1) + "</i><span>" + esc(S.q.parts[i].q) + '</span><b id="ce-pa' + i + '">' + esc(E.withUnit(S.q.parts[i].a, S.q.parts[i].u)) + "</b></li>";
-      html = '<ol class="ce-parts is-sm">' + parts + "</ol>";
-    }
     if (res.kind === "range") {
       for (i = 0; i < rows.length; i++) items.push({ i: i, pos: 0, r: rows[i], label: "" });
     } else {
-      for (i = 0; i < rows.length; i++) items.push({ i: i, pos: sc(showParts ? rows[i].tot : rows[i].v), r: rows[i], label: showParts ? E.fmt(rows[i].tot) : nf(rows[i].v) });
+      for (i = 0; i < rows.length; i++) items.push({ i: i, pos: sc(rows[i].v), r: rows[i], label: nf(rows[i].v) });
       levels(items);
-    }
-    if (showParts) {
-      html += '<div class="ce-show-row">';
-      for (i = 0; i < items.length; i++) {
-        var sr = items[i].r;
-        html += '<span class="' + (sr.over && !sr.win ? "is-over" : "") + (isWinRow(sr) ? " is-win" : "") + '">' + esc(nameOf(sr.p)) + "<b>" + items[i].label + "</b></span>";
-      }
-      html += "</div>";
     }
     html += '<div class="ce-line" id="ce-line">' + rulerSvg();
     if (res.kind === "range") {
@@ -628,37 +619,33 @@
     } else {
       for (i = 0; i < items.length; i++) {
         var it = items[i];
-        html += '<div class="ce-mark lv' + it.lv + (showParts ? " is-dot" : "") + '" id="ce-mk' + i + '" style="left:' + (it.pos < 0.5 ? "0%" : "100%") + '" data-to="' + pct(it.pos) + '">' +
+        html += '<div class="ce-mark lv' + it.lv + '" id="ce-mk' + i + '" style="left:' + (it.pos < 0.5 ? "0%" : "100%") + '" data-to="' + pct(it.pos) + '">' +
           '<span class="ce-stem"></span>' + pinSvg(avOf(it.r.p)) +
-          (showParts ? "" : '<span class="ce-tag" style="margin-left:' + (it.nudge || 0) + 'rem">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span>") + "</div>";
+          '<span class="ce-tag" style="margin-left:' + (it.nudge || 0) + 'rem">' + esc(nameOf(it.r.p)) + "<b>" + it.label + "</b></span></div>";
       }
     }
     var aPos = sc(res.a);
-    html += '<div class="ce-ans" id="ce-ans" style="left:' + pct(aPos) + '"><span class="ce-bar"></span><span class="ce-val"><small>' + (showParts ? "Real total" : "Real answer") + "</small><b id=\"ce-anum\"></b></span></div>";
+    html += '<div class="ce-ans" id="ce-ans" style="left:' + pct(aPos) + '"><span class="ce-bar"></span><span class="ce-val"><small>Real answer</small><b id="ce-anum"></b></span></div>';
     html += "</div>";
     html += breakHtml(res);
     html += '<p class="ce-say" id="ce-say">' + sayHtml(res) + "</p>";
-    if (showParts) addClass(box, "is-show"); else delClass(box, "is-show");
+    delClass(box, "is-show");
     box.innerHTML = html;
 
-    /* Land guesses one at a time, then the answer, then the points.
-       The whole beat stays inside the reveal hold so the auto-advance
-       does not cut the winner off. */
-    var t0 = showParts ? 2800 : 700;
-    var step = 480;
+    /* Land guesses, then the answer, then the points. Ten players still
+       finish inside the reveal hold so auto-advance does not cut the winner. */
+    var t0 = 220;
+    var step = 200;
     var nRows = res.kind === "range" ? rows.length : items.length;
-    var tAns = t0 + nRows * step + 700;
-    var countMs = 2000;
-    var tWin = tAns + countMs + 400;
+    var tAns = t0 + nRows * step + 220;
+    var countMs = 560;
+    var tWin = tAns + countMs + 160;
     var sp = S.sp || 1;
     var skip = since > tWin * sp + 400;
     if (skip) addClass(box, "is-snap");
     var at = function (ms) { return skip ? 0 : ms * sp - since; };
-    var unit = showParts ? "" : (S.q && S.q.u);
-    var plain = !showParts && !!(S.q && S.q.y);
-    if (showParts) {
-      for (i = 0; i < 3; i++) (function (k) { later(function () { addClass($("ce-pa" + k), "is-in"); if (!skip && snd) snd.play("ding"); }, at(600 + k * 900)); })(i);
-    }
+    var unit = S.q && S.q.u;
+    var plain = !!(S.q && S.q.y);
     for (i = 0; i < nRows; i++) (function (k) {
       later(function () {
         if (res.kind === "range") {
@@ -748,6 +735,85 @@
     frame();
   }
 
+  /* Showcase: real answer for each part, then every finalist's guess,
+     closest without going over first. The sheet stays up for the
+     slightly longer reveal hold so a couch can read it. */
+  function showOff(tot, real) {
+    if (tot === real) return "Dead on";
+    if (tot > real) return E.fmt(tot - real) + " over";
+    return E.fmt(real - tot) + " under";
+  }
+  function revealShow(box, res, since) {
+    var parts = (S.q && S.q.parts) || [];
+    var raw = res.rows || [];
+    var people = [], seen = {}, i, j, src, fin, found;
+    for (i = 0; i < raw.length; i++) {
+      src = raw[i];
+      people.push({
+        p: src.p, vals: src.vals || [], tot: src.tot, over: !!src.over, pts: src.pts || 0,
+        win: isWinRow(src), missing: 0, i: i
+      });
+      seen[src.p] = 1;
+    }
+    fin = S.fin || [];
+    for (i = 0; i < fin.length; i++) {
+      if (seen[fin[i]]) continue;
+      people.push({ p: fin[i], vals: [], tot: null, over: false, pts: 0, win: false, missing: 1, i: 100 + i });
+    }
+    people.sort(function (a, b) {
+      if (a.missing !== b.missing) return a.missing ? 1 : -1;
+      if (a.over !== b.over) return a.over ? 1 : -1;
+      if (a.tot !== b.tot) return a.over ? a.tot - b.tot : b.tot - a.tot;
+      return a.i - b.i;
+    });
+    var real = typeof res.total === "number" ? res.total : res.a;
+    var html = '<div class="ce-showbox" id="ce-showbox"><div class="ce-sr ce-sh"><span class="ce-sq">The Showcase</span><span class="ce-sn">Real</span>';
+    for (i = 0; i < people.length; i++) {
+      html += '<span class="ce-sn' + (people[i].win ? " is-win" : "") + '"><i style="background:' + avOf(people[i].p) + '"></i>' + esc(nameOf(people[i].p)) + "</span>";
+    }
+    html += "</div>";
+    for (i = 0; i < parts.length; i++) {
+      html += '<div class="ce-sr"><span class="ce-sq"><i>' + (i + 1) + "</i>" + esc(parts[i].q) + "</span>";
+      html += '<b class="ce-sn ce-realnum" id="ce-pa' + i + '">' + esc(E.fmt(parts[i].a)) + "</b>";
+      for (j = 0; j < people.length; j++) {
+        var g = people[j].missing ? null : people[j].vals[i];
+        var hit = g != null && g === parts[i].a;
+        html += '<b class="ce-sn ce-playnum' + (hit ? " is-hit" : "") + '">' + (g == null ? "\u2014" : esc(E.fmt(g))) + "</b>";
+      }
+      html += "</div>";
+    }
+    html += '<div class="ce-sr is-tot"><span class="ce-sq">Total</span><b class="ce-sn ce-realnum" id="ce-anum">' + esc(E.fmt(real)) + "</b>";
+    for (j = 0; j < people.length; j++) {
+      var p = people[j];
+      var note = p.missing ? "No answer" : showOff(p.tot, real);
+      if (!p.missing) note += " \u00b7 " + (p.pts ? "+" + E.fmt(p.pts) : "0");
+      html += '<b class="ce-sn ce-playnum' + (p.win ? " is-win" : "") + (p.over ? " is-over" : "") + '"><em>' + (p.missing ? "\u2014" : esc(E.fmt(p.tot))) + "</em><small>" + esc(note) + "</small></b>";
+    }
+    html += '</div><p class="ce-say" id="ce-say">' + sayHtml(res) + "</p></div>";
+    addClass(box, "is-show");
+    box.innerHTML = html;
+    var snd = window.GnSound;
+    var skip = since > 1700;
+    if (skip) addClass(box, "is-snap");
+    var at = function (ms) { return skip ? 0 : ms - since; };
+    for (i = 0; i < parts.length; i++) (function (k) {
+      later(function () { addClass($("ce-pa" + k), "is-in"); if (!skip && snd) snd.play("ding"); }, at(160 + k * 280));
+    })(i);
+    later(function () {
+      addClass($("ce-anum"), "is-in");
+      if (!skip && snd) snd.play("buzz");
+    }, at(160 + parts.length * 280));
+    later(function () {
+      addClass($("ce-showbox"), "is-players");
+      if (!skip && snd) snd.play("tick");
+    }, at(160 + parts.length * 280 + 420));
+    later(function () {
+      addClass($("ce-showbox"), "is-done");
+      addClass($("ce-say"), "is-in");
+      if (!skip && snd) snd.play(anyWin(res) ? (/PERFECT/.test(sayHtml(res)) ? "fanfare" : "correct") : "miss");
+    }, at(160 + parts.length * 280 + 780));
+  }
+
   function revealHilo(box, res, since) {
     var right = res.right === "hi";
     var picks = "";
@@ -762,9 +828,9 @@
     var snd = window.GnSound;
     later(function () {
       addClass($("ce-hl"), "is-in");
-      countUp($("ce-anum"), res.a, S.q.u, !!(S.q && S.q.y), since > 1400 ? 0 : 2200);
-      if (since < 1400 && snd) snd.play("buzz");
-    }, since > 1400 ? 0 : 900 - since);
+      countUp($("ce-anum"), res.a, S.q.u, !!(S.q && S.q.y), since > 900 ? 0 : 700);
+      if (since < 900 && snd) snd.play("buzz");
+    }, since > 900 ? 0 : 360 - since);
   }
 
   function renderOver() {
@@ -1060,6 +1126,64 @@
     code = "PLAY";
     var now = Date.now();
     var mode = param("preview");
+    if (mode === "sim") {
+      var order = ["a", "b"];
+      var ins = {};
+      var gaps = [];
+      var mark = 0;
+      var g = { stage: "lobby", start: Date.now() };
+      var simPlayers = {
+        a: { name: "Sam", av: 0, joined: 1 },
+        b: { name: "Jo", av: 3, joined: 2 }
+      };
+      var simCfg = { pack: "animals", rounds: 4, tw: false };
+      function simPublish(next) {
+        var closeNode = { g: next, cfg: simCfg };
+        closeNode["in"] = ins;
+        g = next;
+        room = { hostId: "a", players: simPlayers, close: closeNode };
+        code = "PLAY";
+        render(true);
+      }
+      function simOpts() {
+        return { order: order, ins: ins, sabs: {}, cfg: simCfg, rng: function () { return 0.17; } };
+      }
+      function simStep() {
+        var now = Date.now();
+        var cur = null;
+        var prev = "";
+        var res, nxt, timer, nxtBtn;
+        try { cur = g.s ? JSON.parse(g.s) : null; } catch (e) { cur = null; }
+        prev = cur ? cur.ph : "";
+        if (cur && cur.ph === "guess" && cur.q && cur.id && (!ins.a || ins.a.q !== cur.id)) {
+          ins.a = { q: cur.id, v: Math.max(0, (cur.q.a || 1) - 2) };
+          ins.b = { q: cur.id, v: (cur.q.a || 1) + 4 };
+        }
+        res = E.tick(g, now, simOpts());
+        if (!res.changed) return;
+        try { nxt = JSON.parse(res.g.s); } catch (e2) { nxt = null; }
+        if (nxt && nxt.ph === "reveal" && prev !== "reveal") mark = now;
+        if (nxt && prev === "intro" && nxt.ph === "guess" && mark) {
+          gaps.push(now - mark);
+          mark = 0;
+        }
+        simPublish(res.g);
+        timer = document.getElementById("ce-timer");
+        nxtBtn = document.getElementById("tv-next");
+        window.__closeSim = {
+          gaps: gaps.slice(),
+          ph: nxt ? nxt.ph : "",
+          round: nxt ? nxt.r : 0,
+          timerOn: !!(timer && (" " + timer.className + " ").indexOf(" is-on ") !== -1),
+          nextOn: !!(nxtBtn && !nxtBtn.hasAttribute("hidden"))
+        };
+      }
+      var first = E.tick(g, Date.now(), simOpts());
+      if (first.changed) simPublish(first.g);
+      window.__closeSim = { gaps: [], ph: "intro", round: 1, timerOn: false, nextOn: true };
+      setInterval(simStep, 80);
+      return;
+    }
     if (mode === "show") {
       var showRes = E.scoreShow(
         [4, 14000, 206],

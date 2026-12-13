@@ -10,6 +10,12 @@
   var musicOn = false;
   var musicTimer = 0;
   var musicBar = 0;
+  var musicSection = 0;
+  var musicShape = 0;
+  var bedGain = null;
+  var hostSpeaking = false;
+  /* Music stays audible under the host. 0.62 is a gentle duck, not a mute. */
+  var HOST_DUCK = 0.62;
   /* Optional lofi file (set with GnSound.lofi(src)): loops under the sounds and ducks for them. */
   var lofiSrc = "";
   var lofiEl = null;
@@ -43,7 +49,7 @@
       duckTimer = setInterval(function () {
         step += 1;
         if (!lofiEl) { clearInterval(duckTimer); return; }
-        lofiEl.volume = Math.min(LOFI_VOL, LOFI_VOL * (0.2 + step * 0.1));
+        lofiEl.volume = Math.min(LOFI_VOL * (hostSpeaking ? HOST_DUCK : 1), LOFI_VOL * (0.2 + step * 0.1));
         if (step >= 8) clearInterval(duckTimer);
       }, 120);
     }, 1300);
@@ -117,7 +123,7 @@
     }
   }
 
-  function tone(c, type, freq, at, dur, vol, slide) {
+  function tone(c, type, freq, at, dur, vol, slide, dest) {
     var osc, amp, start, len, gain;
     if (!c) return;
     osc = c.createOscillator();
@@ -132,7 +138,7 @@
     amp.gain.exponentialRampToValueAtTime(gain, start + 0.012);
     amp.gain.exponentialRampToValueAtTime(0.0001, start + len);
     osc.connect(amp);
-    amp.connect(c.destination);
+    amp.connect(dest || c.destination);
     if (osc.start) { osc.start(start); osc.stop(start + len + 0.02); }
     else { osc.noteOn(start); osc.noteOff(start + len + 0.02); }
   }
@@ -206,27 +212,82 @@
     else if (e.k === "solve") play("solve");
   }
 
+  /* Four 8-bar phrases in the same soft major/minor bed. Each phrase
+     swaps the chord order and the melody shape, and a new round can
+     jump to the next phrase so it does not loop one 2-bar arp. */
+  var CHORDS = [
+    [[196, 246.94, 293.66], [164.81, 196, 246.94], [130.81, 164.81, 196], [146.83, 185, 220], [196, 246.94, 293.66], [174.61, 220, 261.63], [164.81, 196, 246.94], [146.83, 185, 220]],
+    [[220, 261.63, 329.63], [174.61, 220, 261.63], [130.81, 164.81, 196], [196, 246.94, 293.66], [164.81, 196, 246.94], [146.83, 185, 220], [174.61, 220, 261.63], [196, 246.94, 293.66]],
+    [[130.81, 164.81, 196], [196, 246.94, 293.66], [220, 261.63, 329.63], [174.61, 220, 261.63], [146.83, 185, 220], [164.81, 196, 246.94], [130.81, 164.81, 196], [196, 246.94, 293.66]],
+    [[146.83, 185, 220], [196, 246.94, 293.66], [174.61, 220, 261.63], [164.81, 196, 246.94], [220, 261.63, 329.63], [130.81, 164.81, 196], [146.83, 185, 220], [196, 246.94, 293.66]]
+  ];
+  var SHAPES = [[0, 2, 1, 2], [0, 1, 2, 1], [1, 2, 0, 2], [0, 2, 1, 0], [2, 0, 1, 2]];
+  var STEPS = [[0, 0.5, 1, 1.5], [0, 0.75, 1.5], [0.25, 0.75, 1.25, 1.75], [0, 1, 1.5]];
+  function lofiCap() { return LOFI_VOL * (hostSpeaking ? HOST_DUCK : 1); }
+  function ensureBed(c) {
+    if (!bedGain || bedGain.context !== c) {
+      bedGain = c.createGain();
+      bedGain.gain.value = hostSpeaking ? HOST_DUCK : 1;
+      bedGain.connect(c.destination);
+    }
+    return bedGain;
+  }
+  function hostDuck(on) {
+    var c, now, target;
+    hostSpeaking = !!on;
+    if (lofiEl && !lofiEl.paused) {
+      try { lofiEl.volume = lofiCap(); } catch (e) {}
+    }
+    if (!bedGain || !bedGain.gain) return;
+    c = bedGain.context;
+    now = c.currentTime || 0;
+    target = hostSpeaking ? HOST_DUCK : 1;
+    try {
+      bedGain.gain.cancelScheduledValues(now);
+      bedGain.gain.setValueAtTime(bedGain.gain.value || target, now);
+      bedGain.gain.linearRampToValueAtTime(target, now + 0.28);
+    } catch (e2) {
+      try { bedGain.gain.value = target; } catch (e3) {}
+    }
+  }
+  function nextBed() {
+    musicSection = (musicSection + 1) % CHORDS.length;
+    musicShape = (musicShape + 1) % SHAPES.length;
+    musicBar = 0;
+  }
   /* A quiet synthesized bed (original, not a copied theme). */
   function startMusic() {
     musicOn = true;
     if (muted || !unlocked) return;
     if (lofiSrc && !lofiBad && lofiPlay()) return;
     if (musicTimer) return;
-    musicBar = 0;
     function bar() {
-      var c, t, notes, j;
+      var c, bus, chord, shape, steps, j, freq, barAt;
       if (!musicOn || muted) { musicTimer = 0; return; }
       c = context();
       if (!c || c.state === "suspended") { musicTimer = setTimeout(bar, 800); return; }
-      notes = musicBar % 2 === 0 ? [196, 247, 294, 247] : [175, 220, 262, 220];
-      t = 0;
-      for (j = 0; j < notes.length; j++) {
-        tone(c, "triangle", notes[j], t, 0.42, 0.035);
-        tone(c, "sine", notes[j] * 2, t + 0.02, 0.28, 0.012);
-        t += 0.45;
+      bus = ensureBed(c);
+      barAt = musicBar;
+      chord = CHORDS[musicSection % CHORDS.length][barAt % 8];
+      shape = SHAPES[(musicShape + Math.floor(barAt / 2)) % SHAPES.length];
+      steps = STEPS[(musicShape + barAt) % STEPS.length];
+      if (barAt % 2 === 0) tone(c, "sine", chord[0] / 2, 0, 1.55, 0.048, 0, bus);
+      else {
+        tone(c, "sine", chord[0] / 2, 0, 0.72, 0.044, 0, bus);
+        tone(c, "sine", chord[2] / 2, 1, 0.72, 0.04, 0, bus);
+      }
+      for (j = 0; j < steps.length; j++) {
+        freq = chord[shape[j % shape.length] % 3];
+        tone(c, "triangle", freq, steps[j], 0.46, 0.08, 0, bus);
+        if (j === 0 && freq < 340) tone(c, "sine", freq * 2, steps[j] + 0.03, 0.26, 0.028, 0, bus);
       }
       musicBar += 1;
-      musicTimer = setTimeout(bar, 1800);
+      if (musicBar >= 8) {
+        musicBar = 0;
+        musicSection = (musicSection + 1) % CHORDS.length;
+        musicShape = (musicShape + 1) % SHAPES.length;
+      }
+      musicTimer = setTimeout(bar, 2000);
     }
     bar();
   }
@@ -259,6 +320,7 @@
   var api = {
     unlock: unlock, play: play, event: eventSound,
     music: setMusic, lofi: function (src) { lofiSrc = src || ""; }, muted: isMuted, setMuted: setMuted, toggle: toggle,
+    hostDuck: hostDuck, nextBed: nextBed,
     ready: function () { return unlocked; }, paint: paintButtons
   };
   root.GnSound = api;

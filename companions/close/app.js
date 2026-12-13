@@ -276,10 +276,10 @@ function ico(name) {
   return `<svg class="ce-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
 }
 function clockEnd() {
-  if (!S) return 0;
-  if ((S.ph === "guess" || S.ph === "tell") && myInput()) return 0;
-  if ((S.ph === "guess" || S.ph === "tell") && S.dl) return S.dl;
-  if ((S.ph === "intro" || S.ph === "reveal" || S.ph === "board") && S.nx) return S.nx;
+  if (!S || S.early) return 0;
+  /* Only the live answer clock. Reveal, scores, and the round card
+     are holds, not a second countdown that restarts on each one. */
+  if ((S.ph === "guess" || S.ph === "tell") && !myInput() && S.dl) return S.dl;
   return 0;
 }
 function hudHtml(stage) {
@@ -329,7 +329,8 @@ function lockedHtml(label, value) {
     <div class="ce-dots" aria-hidden="true">${dots}</div></div>`;
 }
 function hostNextHtml() {
-  return "";
+  if (!isHost()) return "";
+  return '<button type="button" class="btn btn-gold ce-next" id="ce-next">Next</button>';
 }
 async function hostNext() {
   if (previewing || !isHost() || !code || !room || busy) return;
@@ -427,6 +428,26 @@ function miniScale(res) {
   return `<div class="ce-mini" aria-hidden="true"><i class="ce-mini-ans" style="left:${at(res.a)}%"></i><i class="ce-mini-me${row.over ? " is-over" : ""}" style="left:${at(row.v)}%;background:${avOf(uid)}"></i></div>`;
 }
 
+function showGuessHtml() {
+  const res = S && S.res;
+  if (!res || res.kind !== "show" || !S.q || !S.q.parts) return "";
+  const rows = (res.rows || []).slice().sort((a, b) => {
+    if (!!a.over !== !!b.over) return a.over ? 1 : -1;
+    if (a.tot !== b.tot) return a.over ? a.tot - b.tot : b.tot - a.tot;
+    return 0;
+  });
+  const real = typeof res.total === "number" ? res.total : res.a;
+  const lines = S.q.parts.map((part, i) => {
+    const guesses = rows.map((r) => `${esc(nameOf(r.p))} ${E.fmt((r.vals || [])[i])}`).join(" · ");
+    return `<p><b>${i + 1}.</b> ${esc(part.q)}<span>Real ${esc(E.withUnit(part.a, part.u))}</span><small>${guesses}</small></p>`;
+  });
+  const tots = rows.map((r) => {
+    const off = r.tot === real ? "dead on" : r.over ? `${E.fmt(r.tot - real)} over` : `${E.fmt(real - r.tot)} under`;
+    return `${esc(nameOf(r.p))} ${E.fmt(r.tot)} (${off}${r.pts ? ", +" + E.fmt(r.pts) : ""})`;
+  }).join(" · ");
+  lines.push(`<p class="is-tot"><span>Total ${esc(E.fmt(real))}</span><small>${tots}</small></p>`);
+  return `<div class="ce-smini">${lines.join("")}</div>`;
+}
 function revealHtml() {
   const res = S.res || {};
   if (res.kind === "skip") return `<p class="ce-wait">${esc(nameOf(res.p))} ran out of time.<small>Next round coming up</small></p>`;
@@ -447,6 +468,7 @@ function revealHtml() {
   const fooled = (res.sb || []).find((x) => x.to === uid);
   const answer = res.kind === "show" ? "Total " + E.fmt(res.total) : "Answer " + E.withUnit(res.a, unit, yr());
   return `<div class="ce-res${pts > 0 ? " is-win" : ""}"><span class="ce-pts">${pts > 0 ? "+" + E.fmt(pts) : "0"}</span><p>${esc(line)}</p><p>${esc(answer)}</p></div>${miniScale(res)}
+    ${showGuessHtml()}
     ${fooled ? `<p class="ce-wait"><small>That tip was fake! ${esc(nameOf(fooled.by))} got you.</small></p>` : ""}`;
 }
 

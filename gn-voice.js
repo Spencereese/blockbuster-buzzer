@@ -191,6 +191,21 @@
     return 1;
   }
 
+  /* Host sits on top of the bed without covering it. User volume still scales this. */
+  var HOST_MIX = 0.65;
+  function applyVoiceLevel() {
+    var v = volume();
+    if (gainNode) {
+      if (audio) audio.volume = v;
+      gainNode.gain.value = v * HOST_MIX;
+    } else if (audio) audio.volume = v * HOST_MIX;
+  }
+  function setHostDuck(on) {
+    var snd = root.GnSound;
+    if (!snd || typeof snd.hostDuck !== "function") return;
+    try { snd.hostDuck(!!on); } catch (e) {}
+  }
+
   /* TV Sound (gn-sound.js) is the room mute. Host on + Sound off keeps
      the sprite and captions and does not play the clip. */
   function tvMuted() {
@@ -732,7 +747,7 @@
       analyser.smoothingTimeConstant = 0.45;
       bins = new root.Uint8Array(analyser.fftSize);
       gainNode = ctx.createGain();
-      gainNode.gain.value = volume();
+      gainNode.gain.value = volume() * HOST_MIX;
       ctx.createMediaElementSource(audio).connect(analyser);
       analyser.connect(gainNode);
       gainNode.connect(ctx.destination);
@@ -757,6 +772,7 @@
     if (err && err.name === "AbortError") return;
     session.blocked = true;
     session.synthetic = true;
+    setHostDuck(false);
     if (unmuteBtn && session.kind !== "pose" && isEnabled() && !isQuiet() && !tvMuted()) unmuteBtn.hidden = false;
   }
 
@@ -796,12 +812,13 @@
       session.synthetic = true;
       if (unmuteBtn) unmuteBtn.hidden = true;
       stopAudio();
+      setHostDuck(false);
       return;
     }
     session.synthetic = false;
     wire();
-    if (gainNode) gainNode.gain.value = volume();
-    audio.volume = volume();
+    applyVoiceLevel();
+    setHostDuck(true);
     if (ctx && ctx.resume) {
       try { ctx.resume(); } catch (e) {}
     }
@@ -885,6 +902,7 @@
     sess.done = true;
     session = null;
     stopAudio();
+    setHostDuck(false);
     if (unmuteBtn) unmuteBtn.hidden = true;
     if (rootEl) rootEl.classList.remove("is-talking");
     if (kind === "skip" && typeof sess.onSkip === "function") {
