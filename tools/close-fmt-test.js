@@ -43,8 +43,14 @@ ok(E.fmt(999999, true) === "999999" && E.fmt(1000000, true) === "1000000", "plai
 ok(String(Math.round(1.2e21)).indexOf("e") !== -1, "baseline: raw String() uses scientific notation (the old bug)");
 
 console.log("timers");
-ok(E.T.guess === 45000 && E.T.range === 55000 && E.T.hilo === 25000 && E.T.intro === 7000 && E.T.show === 75000, "guess/reveal pacing lengthened", E.T);
-ok(E.REV.guess === 12000 && E.BOARD.guess === 8000, "reveal + scoreboard holds", { REV: E.REV, BOARD: E.BOARD });
+ok(E.T.guess === 45000 && E.T.range === 55000 && E.T.hilo === 25000 && E.T.show === 75000, "answer windows unchanged", E.T);
+ok(E.T.intro === 3200, "round card is a short hold", E.T.intro);
+ok(E.REV.guess === 4200 && E.BOARD.guess === 2000, "reveal then a short scoreboard", { REV: E.REV, BOARD: E.BOARD });
+ok(E.REV.guess + E.BOARD.guess >= 5000 && E.REV.guess + E.BOARD.guess <= 8000, "guess reveal + scores is 5-8s");
+ok(E.REV.range + E.BOARD.range >= 5000 && E.REV.range + E.BOARD.range <= 8000, "range reveal + scores is 5-8s");
+ok(E.REV.show + E.BOARD.show >= 5000 && E.REV.show + E.BOARD.show <= 8000, "showcase reveal + scores stays snappy");
+ok(E.REV.show + E.BOARD.show > E.REV.guess + E.BOARD.guess, "showcase holds a little longer so both answers can be read");
+ok(E.REV.hilo + E.BOARD.hilo >= 5000 && E.REV.hilo + E.BOARD.hilo <= 8000, "last higher/lower reveal + scores is 5-8s");
 
 console.log("score still works");
 let r = E.scoreGuess(100, [{ p: "a", v: 90 }, { p: "b", v: 101 }, { p: "c", v: 50 }]);
@@ -69,15 +75,16 @@ ok(S().dl - S().at === E.T.guess, "guess window is 45s at normal speed", S().dl 
 now = S().at + 1000;
 g = E.tick(g, now, { order, ins: { a: { q: S().id, v: S().q.a }, b: { q: S().id, v: S().q.a + 10 } }, cfg: { pack: "animals", rounds: 3, tw: false }, rng: () => 0.1 }).g;
 ok(S().ph === "guess" && S().early, "all locked starts early close");
+ok(S().dl - now === 800, "all-locked beat is under a second", S().dl - now);
 now = S().dl; tick({ ins: { a: { q: S().id, v: S().q.a }, b: { q: S().id, v: S().q.a + 10 } } });
 ok(S().ph === "reveal" && S().res && S().res.kind === "guess", "deadline -> reveal");
-ok(S().nx - S().at === E.REV.guess, "reveal hold 12s", S().nx - S().at);
+ok(S().nx - S().at === E.REV.guess, "reveal hold matches REV", S().nx - S().at);
 const mid = S().at + 100;
 now = mid; tick();
 ok(S().ph === "reveal", "does not auto-advance mid-reveal");
 now = mid; tick({ adv: true });
 ok(S().ph === "board", "host Next during reveal goes to scoreboard");
-ok(S().nx - S().at === E.BOARD.guess, "scoreboard hold 8s", S().nx - S().at);
+ok(S().nx - S().at === E.BOARD.guess, "scoreboard hold matches BOARD", S().nx - S().at);
 now = S().at + 100; tick({ adv: true });
 ok(S().ph === "intro" && S().r === 2, "host Next on scoreboard starts the next intro");
 
