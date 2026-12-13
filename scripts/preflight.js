@@ -56,7 +56,8 @@ const CONTRAST_PAIRS = [
 const RELEASE_SCRIPTS = [
   "tools/menu-kit-test.js",
   "tools/check-packs.js",
-  "tools/close-fmt-test.js"
+  "tools/close-fmt-test.js",
+  "tools/check-syntax.js"
 ];
 const SMOKE_PAGES = [
   "index.html",

@@ -717,7 +717,7 @@ function renderLobby() {
     `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`
   ).join("");
   return `<div class="t5-screen">
-    <ul class="t5-roster">${roster || "<li>Waiting</li>"}</ul>`
+    <ul class="t5-roster">${roster || "<li>Waiting</li>"}</ul>
     ${ids.length > MAX_SEATS ? `<p class="fine t-left">Up to ${MAX_SEATS} play. The first ${MAX_SEATS} in get seats.</p>` : ""}
     <h2 class="section-label">Play to</h2>
     <div class="t5-chips">${chips("target", TARGETS, target(), "")}</div>
