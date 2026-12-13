@@ -1746,3 +1746,39 @@ html.is-lite .tv-burst.is-ready { -webkit-animation: none; animation: none; }
 .ar-hud .tv-teambox ~ .tv-chart .tv-mu { padding-right: 0.1rem; }
 .ar-hud .tv-teambox ~ .tv-chart > .ic, .ar-hud .tv-teambox ~ .tv-chart .tv-mu-vs { display: none; }
 .ar-hud .tv-teambox ~ .tv-chart .tv-tdot.is-def { width: 1.8rem; height: 1.8rem; line-height: 1.8rem; }
+
+/* ---------- v8.1 Playtester polish (1280x720 TV) ---------- */
+/* End screen: content starts at the top of the view (never centred past the top edge), the headline has room for its caps, and the view scrolls to whatever has focus. */
+.tv-view.is-over { -webkit-justify-content: flex-start; justify-content: flex-start; overflow-x: hidden; overflow-y: auto; padding-top: 0.4rem; }
+.tv-view.is-over .tv-over-v4 .tv-title { font-size: 3.2rem; line-height: 1.15; margin-top: 0; padding-top: 0.15em; overflow: visible; }
+.tv-view.is-over .tv-score { margin-top: 0; }
+.tv-view.is-over .tv-star { width: 8.5rem; }
+.tv-view.is-over .tv-star .tv-svg { width: 4.4rem; height: 4.4rem; }
+.tv-view.is-over .tv-star-p { margin: 0.1rem 0 0; }
+.tv-view.is-over .tv-say.is-mini { margin-top: 0.3rem; }
+.tv-view.is-over .tv-recap-goals { margin: 0.2rem 0; }
+.tv-view.is-over .tv-start { margin-top: 0.3rem; }
+/* Options open: the recap trims to headline + chips so the panel sits on screen. */
+.tv-over-wrap.is-opts .tv-awards, .tv-over-wrap.is-opts .tv-stars, .tv-over-wrap.is-opts .tv-fame,
+.tv-over-wrap.is-opts .tv-recap-goals, .tv-over-wrap.is-opts .tv-album-new, .tv-over-wrap.is-opts .tv-say { display: none; }
+.tv-over-wrap.is-opts .tv-cfg { padding: 0.8rem 1.2rem 0.4rem; border-radius: 1.2rem; border: 2px solid rgba(232, 184, 74, 0.55); background: rgba(20, 24, 16, 0.92); }
+.tv-opts-btn:focus, .tv-opts-btn[aria-expanded="true"] { color: #ffe18a; }
+/* One centre callout at a time: while a banner / slam / flash shows, the stage text under it steps back. */
+.tv-view .tv-title, .tv-view .tv-kicker, .tv-view .tv-callout, .tv-view .ar-tags, .tv-view .tv-say, .tv-view .tv-banter, .tv-view .tv-tbseq, .tv-view .tv-map-lede, .tv-view .tv-lede {
+  -webkit-transition: opacity 0.18s ease-out; transition: opacity 0.18s ease-out; }
+body.hj-center-on .tv-view .tv-title, body.hj-center-on .tv-view .tv-kicker, body.hj-center-on .tv-view .tv-callout,
+body.hj-center-on .tv-view .ar-tags, body.hj-center-on .tv-view .tv-say, body.hj-center-on .tv-view .tv-banter,
+body.hj-center-on .tv-view .tv-tbseq, body.hj-center-on .tv-view .tv-camp .tv-lede, body.hj-center-on .tv-meta { opacity: 0.08 !important; }
+/* Team Burst card sits under the tag row, not on top of it. */
+.tv-arena .tv-tbseq { top: 9rem; }
+/* Catching: cards grow to use the stage when there are only a few throwers. */
+.tv-swarm.n1 .tv-swc, .tv-swarm.n2 .tv-swc { width: 23rem; padding: 1rem 1rem 1.1rem; }
+.tv-swarm.n1 .tv-swc-art, .tv-swarm.n2 .tv-swc-art { width: 12.5rem; height: 12.5rem; }
+.tv-swarm.n3 .tv-swc { width: 18.5rem; }
+.tv-swarm.n3 .tv-swc-art { width: 11rem; height: 11rem; }
+.tv-swarm.n1 .tv-swc-p, .tv-swarm.n2 .tv-swc-p, .tv-swarm.n3 .tv-swc-p { font-size: 2rem; }
+.tv-swarm.n1 .tv-swc-n, .tv-swarm.n2 .tv-swc-n, .tv-swarm.n3 .tv-swc-n { font-size: 1.8rem; }
+.tv-swarm.n1 .tv-lane, .tv-swarm.n2 .tv-lane, .tv-swarm.n3 .tv-lane { height: 2.4rem; }
+.tv-swarm.n1 .tv-lane-t, .tv-swarm.n2 .tv-lane-t, .tv-swarm.n3 .tv-lane-t { font-size: 1.35rem; top: 0.3rem; }
+.tv-swarm.n1 .tv-lane-q, .tv-swarm.n2 .tv-lane-q, .tv-swarm.n3 .tv-lane-q { font-size: 1.5rem; line-height: 2.2rem; }
+.tv-lane-t { white-space: nowrap; }

@@ -91,6 +91,9 @@ let offsetKnown = false;
 let offsetResolve = null;
 const offsetReady = new Promise((resolve) => { offsetResolve = resolve; });
 let viewKey = "";
+let lastViewStage = "";
+let lastViewA = -1;
+let holdTimer = 0;
 let cleanup = null;
 let busy = false;
 let lastHb = 0;
@@ -597,6 +600,14 @@ function comboBadge(typ, kind) {
   const n = E.comboPreview ? E.comboPreview(S, uid, typ, kind) : "";
   return n ? `<span class="combo-badge" title="${esc(n)}">COMBO</span>` : "";
 }
+/* Playtester: only name the defences this player can actually use right now. */
+function bigHitTip() {
+  const p = me();
+  const opts = ["Guard"];
+  if (p && (p.team || []).filter((t) => t && t.hp > 0 && !t.cap).length > 1) opts.push("Swap");
+  if (p && p.bag && p.bag.tonic > 0) opts.push("Heal");
+  return opts.length === 1 ? opts[0] : opts.slice(0, -1).join(", ") + " or " + opts[opts.length - 1];
+}
 function keeperCard() {
   const b = S.boss;
   if (!b) return "";
@@ -611,7 +622,7 @@ function keeperCard() {
     `<span class="boss-id"><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)} <span class="pips">${pips}</span>` +
     hpBar(b.hp, b.mx, true) + `<span class="hp-label">${fxChips(b.fx)}</span></span></div>` +
     (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.need || it.mir ? " is-big" : ""}${it.need ? " is-team" : ""}${it.k === "crown" ? " is-crown" : ""}"><b class="intent-next">NEXT: ${esc(E.intentName ? E.intentName(it, b) : "")}</b> · ${esc(intentFull(it, b))}${it.p2 ? " · PHASE 2" : ""}</p>` +
-      (E.bigIntent && E.bigIntent(it) && !it.need ? `<p class="warn-line" id="boss-warn">⚠ Big hit coming · Guard, Swap or Heal</p>` : "") +
+      (E.bigIntent && E.bigIntent(it) && !it.need ? `<p class="warn-line" id="boss-warn">⚠ Big hit coming · ${esc(bigHitTip())}</p>` : "") +
       (it.need ? `<p class="team-count">${ico(it.k === "howl" || it.act === "cheer" ? "star" : it.act === "guard" || it.k === "pincer" ? "shield" : "sword")}<b id="teamcount">0</b> / ${it.need}</p>` + (it.tut ? `<p class="tut">Practice: ${ico("shield")}${ico("shield")} 2 Guard!</p>` : "") : "") : "") +
     extraBars(b) + v8Row(b) + `<p class="spirit">${ico("star")}${[0, 1, 2, 3, 4, 5].map((j) => `<i class="sp${j < (S.spirit || 0) ? " on" : ""}"></i>`).join("")}</p></div>`;
 }
@@ -808,7 +819,7 @@ function wildHero(w, opts) {
 function catchView() {
   const w = myWild();
   const p = me();
-  if (!w) return `<p class="h-line">${ico("clock")}Next round!</p>` + teamHtml(p);
+  if (!w) return lateJoin("You're in next round. Cheer the team on the TV!") + teamHtml(p);
   const ek = (S.sight && S.sight.k) || (w.g === "shy" || w.g === "net" ? w.g : "");
   const enc = ek ? (W.ENCOUNTERS || {})[ek] : null;
   const how = enc && !(sent["toss:" + S.a] || myInput()) ? howCard(ek) : "";
@@ -1038,7 +1049,7 @@ function battleView() {
         const need = Math.max(1, Math.ceil(((S.order || []).filter((pid) => S.P[pid] && E.living && E.living(S.P[pid].team).length > 0)).length / 2));
         html += `<button type="button" class="btn btn-hero act act-burst" data-do="act:burst" id="burst-btn">${ico("team", "act-ico")}<b>TEAM BURST</b><small>${need > 1 ? `${tapped}/${need} ready · tap together` : "Unleash it!"}</small></button>`;
       }
-      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${comboBadge(info.typ, "strike")}${kn === 1 ? "<small>Strong ▲</small>" : kn === -1 ? "<small>Weak ▼</small>" : kn === null ? "<small>Unknown</small>" : ""}</button>`;
+      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${comboBadge(info.typ, "strike")}${kn === 1 ? "<small>CRIT ▲</small>" : kn === -1 ? "<small>RESIST ▼</small>" : kn === null ? "<small>Type ?</small>" : "<small>Normal</small>"}</button>`;
       const moves = (W.knownMoves ? W.knownMoves(c) : (info.move ? [{ name: info.move.name, kind: info.move.kind, lv: 1 }] : []));
       moves.forEach((m, mi) => {
         const on = c.cd > 0 || hushed;
@@ -1160,15 +1171,20 @@ function overView() {
   const rc = S.recap || { awards: [] };
   const p = me();
   const first = !!rc.first;
+  const chip = (icon, n, lab) => `<span class="chip-st">${icon}<b>${esc(n)}</b><i class="chip-lab">${esc(lab)}</i></span>`;
+  const hallIco = W.nodeIcon ? `<span class="chip-node">${W.nodeIcon("hall")}</span>` : "";
+  /* one headline only: the kicker never repeats it */
   let html = first ? `<p class="winner-kicker">First Trail</p><p class="winner-name">${won ? "You're ready!" : "Nice try!"}</p>` :
-    `<p class="winner-kicker">${won ? "The Wild Crown" : "Defeat"}</p><p class="winner-name">${won ? "Victory!" : "Defeat"}</p>` +
-    `<p class="win-chips"><span class="chip-st">${W.nodeIcon ? `<span class="chip-node">${W.nodeIcon("hall")}</span>` : ""}${rc.halls}</span><span class="chip-st">${ico("clock")}${rc.turns}</span><span class="chip-st">${ico("star")}${rc.combos || 0}</span><span class="chip-st">${ico("team")}${rc.caught}</span></p>`;
+    (won ? `<p class="winner-kicker">The Wild Crown</p>` : "") + `<p class="winner-name">${won ? "Victory!" : "Defeat"}</p>`;
+  html += `<p class="win-chips is-recap">` + chip(hallIco, rc.halls || 0, rc.halls === 1 ? "Hall" : "Halls") + chip(ico("clock"), runMins(rc), "min") +
+    chip(ico("star"), rc.combos || 0, "Team Combos") + chip(ico("team"), rc.caught || 0, "Caught") + `</p>`;
   if (rc.say) html += `<p class="say">${esc(S.boss ? S.boss.name : "The boss")}: “${esc(rc.say)}”</p>`;
   if (rc.awards.length) html += `<div class="awards">` + rc.awards.map((a) => `<div class="award${a.u === uid || a.u2 === uid ? " is-me" : ""}"><b>${esc(a.title)}</b><span>${esc(a.u2 ? nameOf(a.u) + " & " + nameOf(a.u2) : nameOf(a.u))}</span></div>`).join("") + `</div>`;
   html += goalsHtml(rc.goals);
   const trophies = Object.keys(S.ach || {}).reduce((n, k) => n + (S.ach[k] || 0), 0);
   if (trophies) html += `<p class="fine">${ico("crown")}${trophies}</p>`;
-  if (p) html += `<p class="win-chips is-me"><span class="chip-st">${ico("sword")}${p.st.dmg}</span><span class="chip-st">${ico("shield")}${p.st.guard}</span><span class="chip-st">${ico("star")}${p.st.cheer}</span><span class="chip-st">${ico("team")}${p.st.cat}</span></p>`;
+  if (p) html += `<p class="win-k">${ico("crown")}Your run</p><p class="win-chips is-me">` + chip(ico("sword"), p.st.dmg, "Damage") + chip(ico("shield"), p.st.guard, p.st.guard === 1 ? "Guard" : "Guards") +
+    chip(ico("star"), p.st.cheer, p.st.cheer === 1 ? "Cheer" : "Cheers") + chip(ico("team"), p.st.cat, "Caught") + `</p>`;
   if (role === "host") html += first ? `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="full" id="again">Start the full trail</button>` : `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="again" id="again">Play again</button>`;
   const extra = [];
   extra.push(recordHtml() + bigToggle());
@@ -1188,7 +1204,7 @@ function campView() {
   const soloCamp = (S.order || []).filter((pid) => S.P[pid]).length <= 1;
   let html = coach("camp", soloCamp ? "Score 80+ for a Gold lure, 50+ for a Berry" : "Top score wins a Gold lure") +
     `<div class="event-card camp-card">${W.nodeIcon ? W.nodeIcon("camp") : ""}<h2>${esc(g.name)}</h2><p>${esc(g.text)}</p></div>`;
-  if (!p) return html + `<p class="h-line">${ico("clock")}Next one!</p>`;
+  if (!p) return html + lateJoin("You're in the next Camp Game. Cheer them on!");
   const done = sent["camp:" + S.a] != null || (mine && typeof mine.q === "number");
   if (done) {
     const q = mine && typeof mine.q === "number" ? mine.q : sent["camp:" + S.a];
@@ -1402,6 +1418,7 @@ async function sendSpirit(quality) {
   const q = Math.max(0, Math.min(100, Math.round(f != null ? f : quality)));
   await writeInput({ k: "act", v: "spirit", s: "0", q });
 }
+function easyRun() { return !!(S && S.cfg && (S.cfg.m === "first" || S.cfg.d === "cozy")); }
 function rhythmGame(box) {
   box.innerHTML = `<p class="h-line">Rhythm toss: after two count-in beats, tap the drum on each of the next four beats.</p>` +
     `<div class="drum-wrap"><button type="button" class="drum" id="drum" aria-label="Drum"><span class="drum-ring" id="ring"></span><span class="drum-label" id="drum-label">Start</span></button></div>` +
@@ -1410,7 +1427,7 @@ function rhythmGame(box) {
   const ring = $("ring");
   const label = $("drum-label");
   const beatEls = Array.prototype.slice.call($("beats").children);
-  const GAP = fast() ? 320 : 640; /* emulator test speed only */
+  const GAP = fast() ? 320 : easyRun() ? 820 : 640; /* emulator test speed only; First Trail / Cozy get a slower beat */
   let t0 = 0;
   let timers = [];
   let hits = [null, null, null, null];
@@ -1450,7 +1467,7 @@ function rhythmGame(box) {
       const err = Math.abs(now - at);
       if (hits[i] == null && err < bestErr) { best = i; bestErr = err; }
     }
-    if (best < 0 || bestErr > 320) return;
+    if (best < 0 || bestErr > GAP / 2) return;
     hits[best] = grade(bestErr);
     beatEls[best].className = hits[best] >= 80 ? "is-great" : hits[best] >= 40 ? "is-ok" : "is-miss";
     if (hits.every((h) => h != null)) setTimeout(finish, 120);
@@ -1463,9 +1480,11 @@ function rhythmGame(box) {
 function aimGame(box) {
   const w = miniCtx || myWild() || {};
   box.innerHTML = `<p class="h-line" id="aim-line">Aimed toss: tap to lock the line across, then tap again to lock it up and down.</p>` +
-    `<div class="aim" id="aim" role="button" tabindex="0" aria-label="Aim pad. Tap to lock the line across, then tap again to lock it up and down."><span class="aim-target" id="aim-t">${W.art ? W.art(w.id, { still: true, shimmer: !!w.sh }) : ""}</span>` +
-    `<span class="aim-x" id="aim-x"></span><span class="aim-y" id="aim-y"></span><span class="aim-hit" id="aim-hit" hidden></span></div>`;
+    `<div class="aim" id="aim" role="button" tabindex="0" aria-label="Aim and lock toss"><span class="aim-target" id="aim-t">${W.art ? W.art(w.id, { still: true, shimmer: !!w.sh }) : ""}</span>` +
+    `<span class="aim-x" id="aim-x"></span><span class="aim-y" id="aim-y"></span><span class="aim-hit" id="aim-hit" hidden></span></div>` +
+    `<button type="button" class="btn btn-gold aim-lock" id="aim-lock" aria-label="Aim and lock toss">Lock</button>`;
   const field = $("aim");
+  const lockBtn = $("aim-lock");
   const tEl = $("aim-t"), xEl = $("aim-x"), yEl = $("aim-y");
   const start = performance.now();
   let lockX = null, lockY = null, raf = 0, done = false;
@@ -1512,11 +1531,15 @@ function aimGame(box) {
     const hit = $("aim-hit");
     hit.style.left = lockX + "%"; hit.style.top = lockY + "%"; hit.hidden = false;
     setText($("aim-line"), q >= 80 ? "Perfect!" : q >= 50 ? "Close!" : "Miss...");
+    if (lockBtn) lockBtn.disabled = true;
     beep(q >= 70 ? 990 : 420, 140);
     buzz(q >= 70 ? [30, 30, 60] : 40);
     miniSend(q);
   }
   field.addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", tap);
+  if (lockBtn) lockBtn.addEventListener("click", (ev) => { tap(ev); if (!done) setText(lockBtn, "Lock up-down"); });
+  /* keep the whole pad and its Lock button above the fold on a 390x844 phone */
+  setTimeout(() => { try { const r = lockBtn ? lockBtn.getBoundingClientRect() : null; if (r && r.bottom > window.innerHeight) field.scrollIntoView({ block: "start" }); } catch (e) {} }, 60);
   return () => cancelAnimationFrame(raf);
 }
 
@@ -1589,8 +1612,17 @@ function render() {
     else if (stage === "hallwin") html = hallwinView();
     else if (stage === "victory" || stage === "defeat") html = overView();
     if (RX_STAGES.indexOf(stage) !== -1 && me()) html += rxBar();
+    /* Playtester: in a fight the view never shrinks under your thumb, so a fast second tap can't land on Leave room. */
+    /* Held only for the same turn, then eased off once the double-tap window has passed. */
+    const holdH = stage === "battle" && lastViewStage === "battle" && S && lastViewA === S.a;
+    clearTimeout(holdTimer);
+    els.view.style.minHeight = holdH ? Math.max(els.view.offsetHeight, parseFloat(els.view.style.minHeight) || 0) + "px" : "";
+    if (holdH) holdTimer = setTimeout(() => { els.view.style.minHeight = ""; }, 1500);
+    lastViewStage = stage;
+    lastViewA = S ? S.a : -1;
     els.view.innerHTML = html;
     document.body.classList.toggle("is-halls-lobby", stage === "lobby");
+    document.body.classList.toggle("is-halls-over", stage === "victory" || stage === "defeat");
     if (stage === "lobby") maybeApplyLastMode();
     if (stage === "catch" && myWild() && !sent["toss:" + S.a] && !myInput()) {
       cleanup = startMini();
@@ -1676,6 +1708,13 @@ function hapticsFor(stage) {
   else if (stage === "hallwin") cueFire(k, [60, 40, 60, 40, 200], "#e8b84a");
   else if (stage === "victory") cueFire(k, [80, 50, 80, 50, 80, 50, 300], "#e8b84a");
 }
+/* Same hall count as the TV header (tv.js metaLine): "Hall 1/4". */
+function hallTag() {
+  const total = E.hallsTotal ? E.hallsTotal(S) : (S.cfg && S.cfg.l) || 6;
+  return "Hall " + Math.min(total, (S.win || 0) + 1) + "/" + total;
+}
+/* Same run length as the TV end screen: minutes from the recap clock, never turns. */
+function runMins(rc) { return Math.max(1, Math.round(((rc && rc.ms) || 0) / 60000)); }
 function metaText(stage) {
   if (!S || stage === "lobby") return "Lobby";
   const h = nextHall();
@@ -1685,11 +1724,11 @@ function metaText(stage) {
     const rounds = S.cr && S.cr.n + S.cr.left > 1 ? " · round " + Math.min(S.cr.n + 1, S.cr.n + S.cr.left) + " of " + (S.cr.n + S.cr.left) : "";
     return (why === "patch" ? "Wild swarm" : why === "event" ? "Something rare" : why === "sight" ? "Rare sighting" : why === "victory" ? "Freed from the hall" : "Gather your team") + rounds;
   }
-  if (stage === "map") return "The trail · stop " + (S.map.f + 1) + " of " + S.map.fl.length;
+  if (stage === "map") return hallTag() + " · The trail";
   if (stage === "shop") return "Trader";
   if (stage === "camp") return "Camp Game";
   if (stage === "event" || stage === "node") return "On the trail";
-  if (S.boss && (stage === "intro" || stage === "battle" || stage === "clash")) return W.hallInfo(S.boss.n).name + " · turn " + ((S.boss.tn || 0) + (stage === "clash" ? 0 : 1));
+  if (S.boss && (stage === "intro" || stage === "battle" || stage === "clash")) return hallTag() + " · " + W.hallInfo(S.boss.n).name + " · turn " + ((S.boss.tn || 0) + (stage === "clash" ? 0 : 1));
   if (stage === "hallwin") return "Hall cleared";
   void h;
   return "";
@@ -1831,6 +1870,10 @@ const RX_STAGES = ["intro", "clash", "result", "hallwin", "victory", "defeat", "
 function rxBar() {
   return `<div class="rx-bar" role="group" aria-label="React on the TV">` + RX.map((r) => `<button type="button" class="rx-btn is-${r[0]}" data-do="rx:${r[0]}" aria-label="React ${esc(r[1])}">${esc(r[1])}</button>`).join("") + `</div>`;
 }
+/* Late joiners and anyone waiting get live reactions instead of a dead screen. */
+function lateJoin(text) {
+  return `<div class="late-card" id="late-join"><p class="h-line">${ico("clock")}${esc(text)}</p>` + rxBar() + `</div>`;
+}
 function sendRx(e) {
   if (Date.now() - rxAt < 1300) return;
   rxAt = Date.now();
@@ -1882,7 +1925,8 @@ function paintDex() {
     return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}${c.from ? " is-form" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
       `<span>${lv ? esc(c.name) : "???"}</span>${mark}</div>`;
   });
-  els.dex.innerHTML = `<p class="section-label">Creature Log · ${caught} caught · ${seen} seen · ${glints} rare · ${risen} evolved of ${(W.CREATURES || []).length}</p><div class="dex-grid">${cells.join("")}</div>`;
+  els.dex.innerHTML = `<div class="dex-head"><p class="section-label">Creature Log</p><b class="dex-of">${caught} / ${(W.CREATURES || []).length}</b></div>` +
+    `<p class="dex-chips"><span>${caught} caught</span><span>${seen} seen</span><span>${glints} rare</span><span>${risen} evolved</span></p><div class="dex-grid">${cells.join("")}</div>`;
 }
 
 /* ---------- host loop ---------- */
@@ -2423,7 +2467,50 @@ function bind() {
     viewKey = ""; render();
   });
   if (els["save-run"]) els["save-run"].addEventListener("click", () => { manualSave(); });
-  els.leave.addEventListener("click", () => { leaveRoom(); });
+  /* Wild Halls' own ? card: three picture steps. Runs before the hub's shared rules dialog (capture phase). */
+function openRules() {
+  let dlg = $("wh-rules");
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.id = "wh-rules";
+    dlg.className = "wh-rules";
+    dlg.setAttribute("aria-labelledby", "wh-rules-h");
+    document.body.appendChild(dlg);
+  }
+  const step = (n, art, title, text) => `<li class="wh-rule"><span class="wh-rule-n">${n}</span><span class="wh-rule-art">${art}</span><span class="wh-rule-tx"><b>${title}</b><small>${text}</small></span></li>`;
+  dlg.innerHTML = `<form method="dialog"><h2 id="wh-rules-h">How to play</h2><ol class="wh-rule-list">` +
+    step(1, `<span class="tv-lan-mini big"></span>`, "Catch", "Play the quick throw game on your phone to catch creatures.") +
+    step(2, `<span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span>`, "Fight halls together", "Vote a path, then team up on each boss. Watch NEXT on the TV. Hit its weakness for a CRIT.") +
+    step(3, ico("crown"), "Win and Evolve", "Level Up and Evolve your team. Beat the last boss to win.") +
+    `</ol><p class="fine wh-rule-join">Join: scan the TV's QR code or type its room code.</p><button class="btn btn-gold" value="close">Got it</button></form>`;
+  if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target && ev.target.closest ? ev.target.closest("#open-rules") : null;
+  if (!b) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  openRules();
+}, true);
+/* Leave room takes two taps: the first arms it, a second tap 0.4-5 s later leaves. A fast double-tap never leaves. */
+let leaveArmed = 0, leaveTimer = 0;
+function disarmLeave() {
+  leaveArmed = 0; clearTimeout(leaveTimer);
+  els.leave.classList.remove("is-armed");
+  setText(els.leave, "Leave room");
+  els.leave.setAttribute("aria-label", "Leave room");
+}
+els.leave.addEventListener("click", () => {
+  const now = Date.now();
+  if (leaveArmed && now - leaveArmed < 400) return;
+  if (leaveArmed) { disarmLeave(); leaveRoom(); return; }
+  leaveArmed = now;
+  els.leave.classList.add("is-armed");
+  setText(els.leave, "Tap again to leave");
+  els.leave.setAttribute("aria-label", "Confirm: tap again to leave the room");
+  clearTimeout(leaveTimer);
+  leaveTimer = setTimeout(disarmLeave, 5000);
+});
   els["dex-toggle"].addEventListener("click", () => {
     dexOpen = !dexOpen;
     els.dex.hidden = !dexOpen;

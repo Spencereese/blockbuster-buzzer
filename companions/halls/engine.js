@@ -63,7 +63,13 @@
   function dur(ctx, k) { return (ctx && ctx.fast ? FAST : DUR)[k] || 3000; }
   /* First Trail: a little extra reading time on the screens that teach. */
   var FIRST_EXTRA = { result: 1500, results: 1500, camp: 4000, campres: 2000, intro: 5000, clash: 1500 };
-  function fdur(S, ctx, k) { return dur(ctx, k) + (S && S.cfg && S.cfg.m === "first" && !(ctx && ctx.fast) ? FIRST_EXTRA[k] || 0 : 0); }
+  /* Playtester: First Trail and Cozy give first-timers longer catch and Camp Game windows. */
+  var EASY_EXTRA = { toss: 6000, sight: 6000, camp: 6000 };
+  function fdur(S, ctx, k) {
+    if (ctx && ctx.fast) return dur(ctx, k);
+    var cfg = (S && S.cfg) || {};
+    return dur(ctx, k) + (cfg.m === "first" ? FIRST_EXTRA[k] || 0 : 0) + (cfg.m === "first" || cfg.d === "cozy" ? EASY_EXTRA[k] || 0 : 0);
+  }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function mulberry(seed) {
     var t = seed >>> 0;
@@ -534,7 +540,7 @@
         S.wm[uid] = w;
       });
     }
-    S.endsAt = ctx.now + dur(ctx, sight ? "sight" : "toss");
+    S.endsAt = ctx.now + fdur(S, ctx, sight ? "sight" : "toss");
     return S;
   }
   /* v5c encounters: a group net or a pair on some wild patches, a skittish
