@@ -159,6 +159,35 @@
     db.ref("rooms/" + code + "/dungeons/in/" + uid).set({ x: x, y: y, a: atkCount, b: abCount });
   }
 
+  function markOnline() {
+    var base;
+    if (!db || !code || !uid) return;
+    base = db.ref("rooms/" + code + "/players/" + uid);
+    base.child("on").onDisconnect().set(false);
+    base.child("offAt").onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+    base.update({ on: true, offAt: null, beat: firebase.database.ServerValue.TIMESTAMP });
+  }
+
+  function lifeSync() {
+    var st;
+    if (!window.GnLife || !room || !code) return;
+    st = (room.dungeons && room.dungeons.stage) || "lobby";
+    window.GnLife.sync(room, {
+      side: "phone",
+      code: code,
+      uid: uid,
+      game: GAME,
+      stage: st,
+      inGame: st === "play",
+      over: st === "over",
+      isHost: false,
+      name: myName,
+      anon: !auth.currentUser || !!auth.currentUser.isAnonymous,
+      now: serverNow,
+      write: function (patch) { return db.ref("rooms/" + code).update(patch); }
+    });
+  }
+
   function watch() {
     if (roomRef) roomRef.off();
     roomRef = db.ref("rooms/" + code);
@@ -173,6 +202,7 @@
         return;
       }
       renderPlay();
+      lifeSync();
     });
   }
 
@@ -229,12 +259,13 @@
       code = value;
       myName = name;
       ref = db.ref("rooms/" + value + "/players/" + uid);
-      ref.set({
+        ref.set({
         name: name,
         score: 0,
         joined: firebase.database.ServerValue.TIMESTAMP,
         av: av,
-        on: true
+        on: true,
+        beat: firebase.database.ServerValue.TIMESTAMP
       }, function (err) {
         if (err) {
           setError("Couldn't join. " + (err.message || ""));
@@ -242,7 +273,7 @@
         }
         try { localStorage.setItem("gn-display-name", name); } catch (e) {}
         try { history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : "")); } catch (e2) {}
-        ref.onDisconnect().update({ on: false });
+        markOnline();
         setError("");
         show(els.gate, false);
         show(els.play, true);
@@ -402,6 +433,10 @@
       setError("Couldn't connect. Check your internet, then reload.");
     });
     window.requestAnimationFrame(loopPortrait);
+    window.setInterval(function () {
+      if (!db || !code || !uid) return;
+      db.ref("rooms/" + code + "/players/" + uid + "/beat").set(firebase.database.ServerValue.TIMESTAMP);
+    }, 4000);
   }
   boot();
 })();

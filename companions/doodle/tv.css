@@ -98,6 +98,7 @@ body.tv {
 .dr-play { position: absolute; top: 0; left: 0; right: 0; bottom: 0; text-align: center; }
 .dr-task { padding-top: 1rem; }
 .dr-task .dr-big { width: 13rem; height: 13rem; -webkit-animation: dr-bob 3s ease-in-out infinite; animation: dr-bob 3s ease-in-out infinite; }
+.dr-taskline { margin: 0.8rem 0 0; font-size: 2.2rem; font-weight: 800; color: #fff6e8; letter-spacing: 0.02em; }
 @-webkit-keyframes dr-bob { 0%, 100% { -webkit-transform: translateY(0) rotate(-3deg); } 50% { -webkit-transform: translateY(-4%) rotate(3deg); } }
 @keyframes dr-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4%) rotate(3deg); } }
 .dr-ring { list-style: none; margin: 1.6rem 0 0; padding: 0; }

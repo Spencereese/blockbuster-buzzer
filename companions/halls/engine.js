@@ -50,7 +50,7 @@
   /* The database only knows the v3 stage names; the host mirrors new ones. */
   var MIRROR = { camp: "node" };
   function mirrorStage(st) { return MIRROR[st] || st; }
-  var ACTS = ["strike", "sig", "bloom", "guard", "cheer", "item", "spirit", "wisp", "swap"];
+  var ACTS = ["strike", "sig", "bloom", "guard", "cheer", "item", "spirit", "wisp", "swap", "burst"];
   var GAMES = ["meter", "rhythm", "aim"];
 
   /* Everyone's toss meter runs from the round start plus a per-player phase,
@@ -63,7 +63,13 @@
   function dur(ctx, k) { return (ctx && ctx.fast ? FAST : DUR)[k] || 3000; }
   /* First Trail: a little extra reading time on the screens that teach. */
   var FIRST_EXTRA = { result: 1500, results: 1500, camp: 4000, campres: 2000, intro: 5000, clash: 1500 };
-  function fdur(S, ctx, k) { return dur(ctx, k) + (S && S.cfg && S.cfg.m === "first" && !(ctx && ctx.fast) ? FIRST_EXTRA[k] || 0 : 0); }
+  /* Playtester: First Trail and Cozy give first-timers longer catch and Camp Game windows. */
+  var EASY_EXTRA = { toss: 6000, sight: 6000, camp: 6000 };
+  function fdur(S, ctx, k) {
+    if (ctx && ctx.fast) return dur(ctx, k);
+    var cfg = (S && S.cfg) || {};
+    return dur(ctx, k) + (cfg.m === "first" ? FIRST_EXTRA[k] || 0 : 0) + (cfg.m === "first" || cfg.d === "cozy" ? EASY_EXTRA[k] || 0 : 0);
+  }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function mulberry(seed) {
     var t = seed >>> 0;
@@ -122,10 +128,12 @@
     if (!nxt || !creature(nxt) || c.lv < (W.RISE_LV || 5)) return false;
     var was = label(c);
     var oldId = c.id;
+    var mx0 = c.mx || 0, pw0 = c.pw || 0;
     c.id = nxt;
     recalc(c);
     /* recalc already adds the new max; don't also refill, or long Wild runs swing too easy. */
-    if (lines) lines.push({ t: "rise", u: owner, id: c.id, from: oldId, txt: owner + "'s " + was + " evolved into " + label(c) + "!" });
+    /* v8: the line carries the stat jump so the TV can run the Evolve fanfare. */
+    if (lines) lines.push({ t: "rise", u: owner, id: c.id, from: oldId, mx0: mx0, pw0: pw0, mx: c.mx, pw: c.pw, txt: owner + "'s " + was + " evolved into " + label(c) + "!" });
     return true;
   }
   function gainXp(c, amount, owner, lines, S) {
@@ -532,7 +540,7 @@
         S.wm[uid] = w;
       });
     }
-    S.endsAt = ctx.now + dur(ctx, sight ? "sight" : "toss");
+    S.endsAt = ctx.now + fdur(S, ctx, sight ? "sight" : "toss");
     return S;
   }
   /* v5c encounters: a group net or a pair on some wild patches, a skittish
@@ -1161,6 +1169,7 @@
       hp = Math.round(hp * wv[0]);
       pw = Math.round(pw * wv[1]);
     }
+    if (np > 1 && n > 1) pw = Math.round(pw * (V8().pwg || 1));
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
@@ -1169,7 +1178,13 @@
     var OH = W.OPEN_HP || { 1: 0.8, 2: 0.9, 3: 0.94, 4: 0.94, 5: 0.97, 6: 1 };
     hp = Math.round(hp * (typeof OH === "number" ? OH : OH[Math.min(6, Math.max(1, np))] || 1));
     if (S.cfg.m === "first") { pw = Math.min(pw, np === 1 ? 3 : 4); hp = Math.round(hp * (np === 1 ? 1.75 : 1.6)); }
+    /* v8: combos, stagger and Team Burst add team damage, so group keepers get a little more HP (tuned with sim8). */
+    hp = Math.round(hp * (V8().hp || 1) * (np > 1 ? V8().hpg || 1 : 1));
     S.boss = { n: n, id: hall.id, name: hall.keeper, typ: hall.typ, hp: hp, mx: hp, pw: pw, ph: 0, fx: {}, chg: 0, tn: 0, tide: 0, np: np };
+    /* v8: Guard pips (Stagger Break), combo setup, Phase 2 flag, Team Burst gauge. */
+    var gpips = S.cfg.m === "first" || n <= 2 ? 3 : 4;
+    S.boss.gd = gpips; S.boss.gm = gpips; S.boss.sl = null; S.boss.p2 = 0; S.boss.sw = 0;
+    S.tb = 0;
     S.boss.say = say(S, "intro");
     if (!S.mu) S.mu = {};
     S.spirit = Math.min(6, S.spStart || 0);
@@ -1257,6 +1272,8 @@
       var res = W.TYPE_ORDER.filter(function (t) { return t !== b.typ && W.typeMod(b.lt, t) < 1; });
       if (res.length) { it.nt = pick(r, res); it.mir = 1; }
     }
+    /* v8 Phase 2: the keeper hits a bit harder once it's below half. */
+    if (b.p2 && it.n && k !== "mend") { it.n = Math.max(1, Math.round(it.n * (V8().p2 || 1))); it.p2 = 1; }
     b.intent = it;
   }
   /* Steal: the keeper reaches for a player with 2+ creatures still up. */
@@ -1299,6 +1316,170 @@
   }
   var STATUS_BY_TYPE = { ember: "burn", brine: "soak", bramble: "blight", glimmer: "daze", gloam: "lull" };
   var STATUS_NAME = { burn: "burned", soak: "soaked", snare: "stunned", daze: "dazed", hush: "silenced", lull: "asleep", blight: "poisoned" };
+  /* ---------- v8 co-op combat: Elemental Combos, Team Burst, Stagger Break, Phase 2 ---------- */
+  var V8D = { hpg: 1.2, pwg: 1.2, combo: 0.3, burst: 2.2, cap: 40, stg: 1.5, p2: 1.1, hp: 1, gain: { crit: 20, combo: 25, status: 15, spirit: 15, hit: 10 } };
+  function V8() { return W.V8 || V8D; }
+  /* setup type > finisher type */
+  var ECOMBO = { "brine>glimmer": "CONDUCT!", "bramble>ember": "WILDFIRE!", "gloam>glimmer": "ECLIPSE!", "glimmer>gloam": "ECLIPSE!", "ember>brine": "STEAM BURST!" };
+  var STATUS_TYPE = { burn: "ember", blight: "bramble", lull: "gloam" };
+  var HEAVY = { blast: 1, pierce: 1, drain: 1, sunflare: 1, eclipse: 1 };
+  function setupLive(b) { return b && b.sl && b.sl.t && b.sl.tn >= (b.tn || 0) - 1 ? b.sl : null; }
+  function comboOf(b, typ, uid, kind) {
+    var sl = setupLive(b), solo = (b.np || 1) <= 1;
+    if (sl && (sl.u !== uid || solo)) { var nm = ECOMBO[sl.t + ">" + typ]; if (nm) return { n: nm, k: "elem", f: sl.t, su: sl.u }; }
+    var fx = b.fx || {};
+    for (var st in STATUS_TYPE) if (STATUS_TYPE.hasOwnProperty(st) && fx[st] > 0 && (HEAVY[kind] || STATUS_TYPE[st] === typ)) return { n: "STATUS COMBO!", k: "status", f: st };
+    return null;
+  }
+  /* What a move would trigger right now (the phone's COMBO badge). */
+  function comboPreview(S, uid, typ, kind) {
+    var b = S && S.boss;
+    if (!b || !typ) return "";
+    var c = comboOf(b, typ, uid, kind || "strike");
+    return c ? c.n : "";
+  }
+  /* ---------- v8.2: the team plan forming live (TV move badges, COMBO READY / LOCKED, phone COMBO +30%) ---------- */
+  var STATUS_SET = { burn: "ember", blight: "bramble" };
+  function leadSlot(p, btyp) {
+    if (!p || !p.team) return -1;
+    if (typeof p.lead === "number" && p.team[p.lead] && p.team[p.lead].hp > 0 && !p.team[p.lead].cap) return p.lead;
+    return living(p.team).length ? bestSlot(p.team, btyp) : -1;
+  }
+  function slotTyp(p, s) { var c = p && p.team && p.team[s], info = c ? creature(c.id) : null; return info ? info.typ : ""; }
+  function moveIndex(inp) { return inp && typeof inp.m === "number" ? inp.m : inp && inp.v === "sig" && typeof inp.q === "number" ? inp.q : 0; }
+  /* What a player's pick means for the room: k = strike | guard | cheer | heal | swap | burst | spirit, t = element. */
+  function intentOf(S, p, inp) {
+    var b = S.boss, li = leadSlot(p, b && b.typ);
+    if (li < 0) return { k: inp ? "spirit" : "", sp: 1, v: inp ? inp.v : "" };
+    if (!inp) return { k: "", t: slotTyp(p, li), s: li };
+    var v = inp.v, s = parseInt(inp.s, 10);
+    if (!(p.team[s] && p.team[s].hp > 0 && !p.team[s].cap)) s = li;
+    var typ = slotTyp(p, s), c = p.team[s];
+    if (v === "guard" || v === "wisp") return { k: "guard", t: typ, s: s };
+    if (v === "cheer") return { k: "cheer", t: typ, s: s };
+    if (v === "item") return { k: "heal", t: typ, s: s };
+    if (v === "swap") return { k: "swap", t: typ, s: s };
+    if (v === "burst") return { k: "burst", t: typ, s: s };
+    var kind = "strike";
+    if (v === "sig" && W.knownMoves) {
+      var mv = W.knownMoves(c)[moveIndex(inp)];
+      kind = (mv && mv.kind) || "strike";
+      if (kind === "mend") return { k: "heal", t: typ, s: s };
+      if (kind === "rally") return { k: "cheer", t: typ, s: s };
+      if (kind === "shield") return { k: "guard", t: typ, s: s };
+    }
+    if (v === "bloom" && ["ember", "gloam"].indexOf(typ) === -1) return { k: typ === "glimmer" ? "cheer" : "guard", t: typ, s: s };
+    return { k: "strike", t: typ, s: s, kind: kind };
+  }
+  function comboPlan(S, inputs) {
+    var out = { picks: {}, combos: [], ready: {}, bonus: Math.round(((V8().combo) || 0.3) * 100) };
+    var b = S && S.boss;
+    if (!b || !S.P) return out;
+    var cand = [];
+    (S.order || []).forEach(function (u) {
+      var p = S.P[u];
+      if (!p) return;
+      var inp = inputs && inputs[u];
+      if (!(inp && inp.a === S.a && inp.k === "act")) inp = null;
+      var it = intentOf(S, p, inp);
+      out.picks[u] = it;
+      if (!it.sp && it.t && (it.k === "strike" || it.k === "")) cand.push({ u: u, t: it.t, lk: it.k === "strike", kind: it.kind || "strike" });
+    });
+    function has(n, u) { for (var i = 0; i < out.combos.length; i++) if (out.combos[i].n === n && (out.combos[i].b === u || out.combos[i].a === u)) return true; return false; }
+    for (var i = 0; i < cand.length; i++) {
+      for (var j = i + 1; j < cand.length; j++) {
+        var A = cand[i], B = cand[j];
+        if (!A.lk && !B.lk) continue;
+        var set = A, fin = B, n = ECOMBO[A.t + ">" + B.t];
+        if (!n) { n = ECOMBO[B.t + ">" + A.t]; set = B; fin = A; }
+        if (!n) continue;
+        var lk = A.lk && B.lk;
+        out.combos.push({ n: n, a: set.u, b: fin.u, ta: set.t, tb: fin.t, lk: lk ? 1 : 0 });
+        if (!lk) { var un = A.lk ? B : A; if (!out.ready[un.u]) out.ready[un.u] = n; }
+      }
+    }
+    /* A teammate's Burn / Poison move sets up a STATUS COMBO for matching-element strikes. */
+    cand.forEach(function (X) {
+      var st = X.lk && STATUS_SET[X.kind];
+      if (!st) return;
+      cand.forEach(function (Y) {
+        if (Y.u === X.u || Y.t !== st || has("STATUS COMBO!", Y.u)) return;
+        out.combos.push({ n: "STATUS COMBO!", a: X.u, b: Y.u, ta: X.t, tb: Y.t, lk: Y.lk ? 1 : 0 });
+        if (!Y.lk && !out.ready[Y.u]) out.ready[Y.u] = "STATUS COMBO!";
+      });
+    });
+    /* Last turn's setup or the boss's status still counts. */
+    var sl = setupLive(b);
+    cand.forEach(function (X) {
+      var pv = comboPreview(S, X.u, X.t, X.kind);
+      if (!pv || has(pv, X.u)) return;
+      out.combos.push({ n: pv, a: pv === "STATUS COMBO!" ? "" : (sl && sl.u) || "", b: X.u, ta: pv === "STATUS COMBO!" ? "" : (sl && sl.t) || "", tb: X.t, lk: X.lk ? 1 : 0 });
+      if (!X.lk && !out.ready[X.u]) out.ready[X.u] = pv;
+    });
+    out.combos.sort(function (x, y) { return y.lk - x.lk; });
+    return out;
+  }
+  /* Resolve order: a planned in-turn pair always lands (setup first, finisher right after). */
+  function comboOrder(acts, b, attacking) {
+    var atk = acts.filter(function (a) { return attacking(a) && a.info; });
+    if (atk.length < 2) return acts;
+    var first = [], sl = setupLive(b), solo = (b.np || 1) <= 1;
+    if (sl) for (var k = 0; k < atk.length; k++) if ((atk[k].uid !== sl.u || solo) && ECOMBO[sl.t + ">" + atk[k].info.typ]) { first.push(atk[k]); break; }
+    var stk = null;
+    atk.forEach(function (a) { if (!stk && first.indexOf(a) === -1 && a.act === "sig" && a.mv && STATUS_SET[a.mv.kind]) stk = a; });
+    if (stk) first.push(stk);
+    var pair = null;
+    for (var i = 0; i < atk.length && !pair; i++) {
+      for (var j = 0; j < atk.length && !pair; j++) {
+        if (i === j || atk[i].uid === atk[j].uid || first.indexOf(atk[i]) !== -1 || first.indexOf(atk[j]) !== -1) continue;
+        if (ECOMBO[atk[i].info.typ + ">" + atk[j].info.typ]) pair = [atk[i], atk[j]];
+      }
+    }
+    if (pair) first = first.concat(pair);
+    if (!first.length) return acts;
+    return first.concat(acts.filter(function (a) { return first.indexOf(a) === -1; }));
+  }
+  var HEX_NAME = { burn: "Burn", soak: "Soak", blight: "Poison", daze: "Daze", lull: "Sleep" };
+  function intentName(it, b) {
+    if (!it) return "";
+    var tn = b && W.TYPES && W.TYPES[b.typ] ? W.TYPES[b.typ].name : "";
+    switch (it.k) {
+      case "swipe": return "Heavy " + tn + " Hit";
+      case "sweep": return "AoE Slam";
+      case "charge": return "Charging Up";
+      case "blast": return "Huge Blast";
+      case "thorns": return "Thorn Wall";
+      case "hex": return (HEX_NAME[STATUS_BY_TYPE[it.t || (b && b.typ)]] || "Status") + " Hex";
+      case "mend": return "Regen";
+      case "drain": return "Spirit Drain";
+      case "ward": return "Ward Up";
+      case "stampede": return "Stampede";
+      case "shell": return "Shell Up";
+      case "howl": return "Howl";
+      case "pincer": return "Pincer";
+      case "crown": return "Crown Finale";
+      case "grab": return "Grab";
+    }
+    return "Attack";
+  }
+  function bigIntent(it) {
+    if (!it) return false;
+    return it.k === "blast" || it.k === "charge" || it.k === "stampede" || it.k === "pincer" || it.k === "grab" || (it.k === "crown" && it.step === 2) || !!(it.p2 && (it.k === "swipe" || it.k === "sweep"));
+  }
+  var PH_TAG = { heal: "Regen +HP", tide: "High tide", split: "Twin splits off", pw: "Power up", shift: "Shape shift", typ: "Type shift", fin: "Crown Finale" };
+  /* Plain words for what the keeper's next phase does, so a heal is never a surprise. */
+  function phaseHint(b) {
+    if (!b) return "";
+    var hall = W.hallInfo(b.n), ph = hall && hall.ph && hall.ph[b.ph];
+    if (!ph) return "";
+    var tags = [];
+    ["heal", "tide", "split", "pw", "shift", "typ", "fin"].forEach(function (k) { if (ph[k]) tags.push(PH_TAG[k]); });
+    return Math.round(ph.at * 100) + "% HP: " + (tags.join(" · ") || "Power up");
+  }
+  function hallsTotal(S) {
+    if (S && S.map && S.map.fl) { var n = 0; S.map.fl.forEach(function (f) { if (f.h) n++; }); if (n) return n; }
+    return (S && S.cfg && S.cfg.l) || 6;
+  }
 
   function resolveTurn(S, ctx) {
     var b = S.boss;
@@ -1351,11 +1532,16 @@
         if (sq >= 0 && ctx.force && typeof ctx.force.spirit === "number") sq = ctx.force.spirit;
         /* v5d: or float a wisp shield over the team. */
         if (inp && inp.v === "wisp") { acts.push({ uid: uid, p: p, act: "wisp", c: null, trainer: 1, q: -1 }); return; }
+        /* v8.2: Spirit Cheer (boost a teammate's next Strike + charge TEAM BURST) and Spirit Break (crack a Guard pip). */
+        if (inp && inp.v === "scheer") { acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1, q: -1, sc: 1, tq: typeof inp.q === "number" ? inp.q : -1 }); return; }
+        if (inp && inp.v === "sbreak") { acts.push({ uid: uid, p: p, act: "sbreak", c: null, trainer: 1, q: -1 }); return; }
         acts.push({ uid: uid, p: p, act: "cheer", c: null, trainer: 1, q: sq });
         return;
       }
       if (act === "spirit") act = "strike";
       if (act === "wisp") act = "guard";
+      if (act === "scheer") act = "cheer";
+      if (act === "sbreak") act = "strike";
       var c = p.team[s];
       p.lead = s;
       if (c.fx && c.fx.lull > 0 && act !== "item") {
@@ -1368,17 +1554,47 @@
       }
       var info = creature(c.id);
       var moves = W.knownMoves ? W.knownMoves(c) : (info && info.move ? [{ lv: 1, name: info.move.name, kind: info.move.kind }] : []);
-      var mi = inp && typeof inp.m === "number" ? inp.m : 0;
+      var mi = moveIndex(inp);
       if (mi < 0 || mi >= moves.length) mi = 0;
       if (act === "sig" && (c.cd > 0 || (c.fx && c.fx.hush > 0))) act = "strike";
       if (act === "bloom" && (!c.bl || c.bu || (c.fx && c.fx.hush > 0))) act = "strike";
+      if (act === "burst" && !((S.tb || 0) >= 100)) act = "strike";
       acts.push({ uid: uid, p: p, act: act, c: c, s: s, info: info, item: item, role: W.role ? W.role(c.id).id : "", mv: moves[mi] || null, mi: mi });
     });
+    /* v8 Team Burst: fires when at least half the living players tap it (solo: just you). */
+    var tbVoters = acts.filter(function (a) { return a.act === "burst"; });
+    var tbNeed = Math.max(1, Math.ceil(livingPlayers(S, ctx) / 2));
+    var tbFire = tbVoters.length > 0 && tbVoters.length >= tbNeed;
+    if (!tbFire) tbVoters.forEach(function (a) { a.act = "strike"; });
+    var V = V8(), tbGain = 0, stgNow = false, stgMul = b.sw > 0 ? V.stg : 1, stDone = false, ecs = [];
+    function gainTb(k) { tbGain += (V.gain && V.gain[k]) || 0; }
+    function crack(n, who) {
+      if (b.sw > 0 || stgNow || !(b.gm > 0)) return 0;
+      var was = b.gd || 0;
+      b.gd = Math.max(0, was - n);
+      if (who && S.P[who] && was > b.gd) { var st0 = S.P[who].st; st0.gbk = (st0.gbk || 0) + (was - b.gd); if (b.gd <= 0) st0.stg = (st0.stg || 0) + 1; }
+      if (b.gd <= 0) stgNow = true;
+      return was - b.gd;
+    }
+    if (b.sl && !setupLive(b)) b.sl = null;
     function attacking(a) {
-      return a.c && (a.act === "strike" || (a.act === "sig" && ["mend", "rally", "shield"].indexOf(a.info.move.kind) === -1) ||
+      return a.c && (a.act === "strike" || a.act === "burst" || (a.act === "sig" && ["mend", "rally", "shield"].indexOf(a.info.move.kind) === -1) ||
         (a.act === "bloom" && ["ember", "gloam"].indexOf(a.info.typ) !== -1));
     }
     function guarding(a) { return a.act === "guard" || (a.act === "sig" && a.info.move.kind === "shield"); }
+    acts = comboOrder(acts, b, attacking);
+    /* v8.2 Spirit Cheer: picks a living teammate (strikers first) whose next Strike gets +20%. */
+    var spOut = [];
+    acts.forEach(function (a) {
+      if (!a.sc) return;
+      var mates = acts.filter(function (m) { return m.c && m.c.hp > 0 && m.uid !== a.uid; });
+      var ids0 = (S.order || []).filter(function (u) { return S.P[u]; });
+      var to = a.tq >= 0 && ids0[a.tq] ? mates.filter(function (m) { return m.uid === ids0[a.tq]; })[0] : null;
+      if (!to) mates.forEach(function (m) { if (!to || (attacking(m) && !attacking(to)) || (attacking(m) === attacking(to) && (m.c.pw || 0) > (to.c.pw || 0))) to = m; });
+      a.to = to ? to.uid : "";
+      if (to) to.p.sb = 1;
+      tbGain += (V.gain && V.gain.scheer) || 15;
+    });
 
     var guards = 0, wisps = 0, spirits = 0;
     acts.forEach(function (a) {
@@ -1418,7 +1634,7 @@
           var cs = b.intent.step;
           if (cs === 1 && (a.act === "cheer" || (a.act === "sig" && a.info && a.info.move.kind === "rally"))) team.got++;
           if (cs === 2 && ((a.c && guarding(a)) || a.act === "wisp")) team.got++;
-          if (cs === 3 && (attacking(a) || (a.trainer && a.q >= 35))) team.got++;
+          if (cs === 3 && (attacking(a) || (a.trainer && a.q >= 35) || a.act === "sbreak")) team.got++;
         }
         if (team.k === "shell" && attacking(a)) team.got++;
         if (team.k === "howl" && (a.act === "cheer" || (a.act === "sig" && a.info && a.info.move.kind === "rally"))) team.got++;
@@ -1459,6 +1675,31 @@
         return;
       }
       if (a.trainer) {
+        if (a.act === "sbreak") {
+          p.st.sbk = (p.st.sbk || 0) + 1; p.st.sas = (p.st.sas || 0) + 1;
+          p.hrt = (p.hrt || 0) + 1;
+          var gotPip = b.gm > 0 && (b.gd || 0) > 0 && !(b.sw > 0) && !stgNow ? crack(1, a.uid) : 0;
+          if (gotPip) {
+            spOut.push({ u: a.uid, k: "break", g: 1 });
+            lines.push({ t: "spiritbreak", u: a.uid, txt: "SPIRIT BREAK -1 GUARD! " + p.n + "'s spirit cracks " + b.name + "'s guard." + (stgNow ? "" : " " + (b.gd || 0) + " left.") });
+          } else {
+            var dpb = downPw(p);
+            var chipB = Math.max(1, Math.round(dpb * 0.6 * (wardMul < 1 ? 0.5 : 1)));
+            total += chipB;
+            p.st.spk = (p.st.spk || 0) + chipB;
+            hits.push({ u: a.uid, d: chipB, spk: 1 });
+            tbGain += (V.gain && V.gain.sbreak) || 10;
+            spOut.push({ u: a.uid, k: "break", d: chipB });
+            lines.push({ t: "spiritbreak", u: a.uid, txt: "SPIRIT BREAK! " + p.n + "'s spirit hits " + b.name + " for " + chipB + ". TEAM BURST +10%." });
+          }
+          return;
+        }
+        if (a.sc) {
+          p.st.sas = (p.st.sas || 0) + 1;
+          spOut.push({ u: a.uid, k: "cheer", to: a.to || "" });
+          lines.push({ t: "spiritboost", u: a.uid, txt: "SPIRIT BOOST! " + p.n + (a.to ? " cheers on " + S.P[a.to].n + ": next Strike +20%." : " cheers on the team.") + " TEAM BURST +15%." });
+        }
+        if (a.act === "wisp" || a.q >= 35) gainTb("spirit");
         if (a.act === "wisp") p.st.wisp = (p.st.wisp || 0) + 1;
         else p.st.cheer++;
         p.hrt = (p.hrt || 0) + 1;
@@ -1487,6 +1728,7 @@
         return;
       }
       var c = a.c, info = a.info;
+      if (a.act === "burst") return;
       if (a.act === "guard") { p.st.guard++; lines.push({ t: "guard", u: a.uid, txt: p.n + "'s " + label(c) + " guards." }); return; }
       if (a.act === "cheer") { p.st.cheer++; lines.push({ t: "cheer", u: a.uid, txt: p.n + "'s " + label(c) + " cheers the team on." }); return; }
       if (a.act === "item") {
@@ -1542,6 +1784,8 @@
       else if (kind === "sunflare") mult = 2.8;
       else if (kind === "eclipse") mult = 2;
       if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazed and misses." }); return; }
+      var sBoost = p.sb ? 1.2 : 1;
+      if (p.sb) { delete p.sb; a.sb = 1; }
       var tm = W.typeMod(info.typ, b.typ);
       var combo = strikeTypes[info.typ] >= 2 ? 1.2 : 1;
       var crit = r() < 0.04 + (c.sp || 1) * 0.025 + (a.role === "swift" ? 0.05 : 0);
@@ -1552,13 +1796,15 @@
       var knewIt = eff > 0 && S.mu && S.mu[info.typ + ">" + b.typ] === 1;
       if (knewIt) wm *= (W.KNOWN_MUL || 1.25);
       var blightHit = c.fx && c.fx.blight > 0 ? 0.8 : 1;
-      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * blightHit * (a.role === "bruiser" ? 1.15 : 1)));
+      var cmb = comboOf(b, info.typ, a.uid, kind);
+      if (cmb && cmb.k === "status" && stDone) cmb = null;
+      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * blightHit * (a.role === "bruiser" ? 1.15 : 1) * (cmb ? 1 + V.combo : 1) * stgMul * sBoost));
       total += dmg;
       a.dmg = dmg;
       p.st.dmg += dmg;
       c.dealt = (c.dealt || 0) + dmg;
       var isNew = learnMatch(S, info.typ, b.typ, eff);
-      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: eff, t: info.typ, nw: isNew ? 1 : 0 });
+      hits.push({ u: a.uid, d: dmg, crit: crit ? 1 : 0, eff: eff, t: info.typ, nw: isNew ? 1 : 0, ec: cmb ? 1 : 0, sb: a.sb ? 1 : 0 });
       if (isNew && eff !== 0) {
         if (eff > 0 && !learnFirst) learnFirst = a;
         lines.push({ t: "learn", u: a.uid, txt: eff > 0 ? "CRIT! " + W.TYPES[info.typ].name + " cuts deep into " + W.TYPES[b.typ].name + "." : "RESIST! " + W.TYPES[b.typ].name + " shrugs off " + W.TYPES[info.typ].name + "." });
@@ -1567,6 +1813,16 @@
         (tm > 1 ? ", super strong" : tm < 1 ? ", resisted" : "") + (crit ? ", critical!" : "") + ".";
       if (combo > 1 && !comboShown[info.typ]) { comboShown[info.typ] = 1; lines.push({ t: "combo", txt: W.TYPES[info.typ].name + " combo! Same-type strikes hit harder." }); }
       lines.push({ t: "hit", u: a.uid, txt: txt });
+      if (crit || eff > 0) { gainTb("crit"); crack(1, a.uid); } else gainTb("hit");
+      if (cmb) {
+        if (cmb.k === "elem") b.sl = null; else { stDone = true; b.sl = { t: info.typ, u: a.uid, tn: b.tn }; }
+        ecs.push({ n: cmb.n, u: a.uid, t: info.typ, f: cmb.f, su: cmb.su || "" });
+        S.ecs = (S.ecs || 0) + 1;
+        p.st.ecs = (p.st.ecs || 0) + 1;
+        if (cmb.su && cmb.su !== a.uid && S.P[cmb.su]) S.P[cmb.su].st.ecs = (S.P[cmb.su].st.ecs || 0) + 1;
+        gainTb("combo"); crack(1, a.uid);
+        lines.push({ t: "ecombo", u: a.uid, txt: cmb.n + " " + p.n + "'s " + label(c) + " follows up for +" + Math.round(V.combo * 100) + "% damage." });
+      } else b.sl = { t: info.typ, u: a.uid, tn: b.tn };
       if (kind === "drain" || kind === "eclipse") {
         heal(c, kind === "eclipse" ? 0.3 : 0.25, 0);
         if (kind === "eclipse") pres.forEach(function (uid) { S.P[uid].team.forEach(function (t) { if (t.hp > 0) heal(t, 0.15, 0); }); });
@@ -1577,6 +1833,7 @@
       if (kind === "blight") { b.fx.blight = 2; lines.push({ t: "status", txt: b.name + " is poisoned." }); }
       if (kind === "lull" && r() < 0.6) { b.fx.lull = 2; b.fx.stun = 1; lines.push({ t: "status", txt: b.name + " is asleep." }); }
       if (kind === "snare" && r() < 0.6) { b.fx.stun = 1; lines.push({ t: "status", txt: b.name + " is stunned!" }); }
+      if (kind === "burn" || kind === "soak" || kind === "daze" || kind === "blight" || ((kind === "lull" || kind === "snare") && b.fx.stun)) gainTb("status");
       if (thorns && kind !== "pierce" && c.hp > 0) {
         var prick = Math.max(1, Math.round(b.pw * 0.4));
         c.hp = Math.max(0, c.hp - prick);
@@ -1633,6 +1890,24 @@
       lines.push({ t: "teamcombo", txt: "TEAM COMBO! Everyone hits at once for +" + bonus + " damage!" });
       hits.push({ u: "", d: bonus, tc: 1 });
     }
+    /* v8 Team Burst: everyone who tapped it unleashes together. Ignores RESIST, ward and shell. */
+    var tbOut = null;
+    if (tbFire) {
+      var bsum = 0, bu = [], bids = [];
+      tbVoters.forEach(function (a) {
+        if (!a.c || a.c.hp <= 0 || !a.info) return;
+        var tmb = Math.max(1, W.typeMod(a.info.typ, b.typ));
+        var bd = Math.max(2, Math.round(a.c.pw * V.burst * tmb * spiritMul * stgMul));
+        bsum += bd; a.dmg = bd; a.p.st.dmg += bd; a.c.dealt = (a.c.dealt || 0) + bd;
+        bu.push(a.uid); bids.push(a.c.id);
+        hits.push({ u: a.uid, d: bd, tb: 1, t: a.info.typ });
+      });
+      total += bsum;
+      S.tb = 0; S.tbs = (S.tbs || 0) + 1;
+      tbOut = { u: bu, ids: bids, d: bsum };
+      lines.push({ t: "burst", txt: "TEAM BURST! " + bu.length + (bu.length === 1 ? " creature unleashes" : " creatures unleash") + " it for " + bsum + "!" });
+      crack(2, bu[0]);
+    } else if (tbVoters.length) lines.push({ t: "burst", txt: "TEAM BURST needs " + tbNeed + " ready. Tap it together!" });
     /* Rescue meter: every point the team deals this turn counts toward freeing the grabbed creature. */
     if (b.cap) {
       b.cap.got += total;
@@ -1667,12 +1942,16 @@
     if (b.fin && b.fin <= 3) crownHold = true;
     if (crownHold && b.hp - total < 1) { total = Math.max(0, b.hp - 1); if (b.fin && !(b.intent && b.intent.step === 3)) lines.push({ t: "status", txt: "The crown holds! Only everyone together can break it." }); }
     b.hp = Math.max(0, b.hp - total);
+    /* v8 Phase 2: the first drop to half HP is a big shared beat. */
+    var p2Now = false;
+    if (!b.p2 && b.hp > 0 && b.hp <= b.mx * 0.5) { b.p2 = 1; p2Now = true; lines.push({ t: "phase2", txt: "PHASE 2! " + b.name + " powers up. Its attacks hit harder." }); }
 
     if (b.hp > 0 && b.ph < phases.length && b.hp / b.mx <= phases[b.ph].at) {
       var ph = phases[b.ph];
       b.ph++;
-      lines.push({ t: "phase", txt: ph.text });
-      if (ph.heal) b.hp = Math.min(b.mx, b.hp + Math.round(b.mx * ph.heal));
+      var phHeal = ph.heal ? Math.max(0, Math.min(b.mx - b.hp, Math.round(b.mx * ph.heal))) : 0;
+      lines.push({ t: "phase", txt: ph.text + (phHeal ? " REGEN +" + phHeal + " HP." : "") });
+      if (phHeal) b.hp += phHeal;
       if (ph.pw) b.pw += ph.pw;
       if (ph.typ) b.typ = ph.typ;
       if (ph.tide) b.tide = 1;
@@ -1708,10 +1987,14 @@
       if (c.hp <= 0) { a.p.st.ko++; if (!koFirst) koFirst = { w: a.p.n, c: label(c), id: c.id, u: a.uid }; lines.push({ t: "ko", u: a.uid, txt: a.p.n + "'s " + label(c) + " is KO'd!" + (why || "") }); }
       return amt;
     }
+    var stgCancel = stgNow && !bossDown && !(team && team.k === "crown") && !(it && it.k === "grab");
+    if (stgNow) lines.push({ t: "stagger", txt: "STAGGERED! " + b.name + "'s guard breaks." + (stgCancel ? " Its " + intentName(it, b) + " is canceled." : "") + " +" + Math.round((V.stg - 1) * 100) + "% DMG next turn!" });
     if (!bossDown) {
       if (b.fx.stun > 0 && !(team && team.k === "crown")) {
         lines.push({ t: "status", txt: b.name + " is stuck and loses its turn." });
         b.fx.stun = 0;
+        if (it.k === "blast") b.chg = 0;
+      } else if (stgCancel) {
         if (it.k === "blast") b.chg = 0;
       } else if (it.k === "charge") {
         b.chg = 1;
@@ -1856,6 +2139,12 @@
     if (crownHold && b.hp < 1 && !(b.fin > 3)) b.hp = 1;
     ["burn", "soak", "daze", "lull", "blight"].forEach(function (k) { if (b.fx[k] > 0) b.fx[k]--; });
 
+    /* v8: the stagger window lasts one turn, then the guard comes back. Team Burst charges. */
+    if (b.sw > 0) { b.sw = 0; b.gd = b.gm; if (b.hp > 0) lines.push({ t: "status", txt: b.name + " recovers its guard." }); }
+    if (stgNow) b.sw = 1;
+    var tbWas = S.tb || 0, tbReady = false;
+    if (!tbFire) { S.tb = Math.min(100, tbWas + Math.min(V.cap, Math.round(tbGain))); tbReady = tbWas < 100 && S.tb >= 100; }
+    if (tbReady && b.hp > 0) lines.push({ t: "burstready", txt: "TEAM BURST READY! Everyone tap TEAM BURST." });
     acts.forEach(function (a) { if (a.c && a.act !== "snared" && a.act !== "lulled") gainXp(a.c, 1, a.p.n, lines, S); });
     b.tn++;
     S.turns = (S.turns || 0) + 1;
@@ -1880,7 +2169,8 @@
     if (bt && W.banter) { var bb = W.banter(bt.id, bt.k, r()); bt.pe = bb.pe; bt.txt = bb.txt; } else bt = null;
     S.clash = { lines: lines.slice(0, 14), bt: bt, dmg: total, taken: taken, hits: hits.slice(0, 16), n: b.tn, k: it.k,
       say: sayK ? say(S, sayK, koWho, koName) : "", duo: duoHit ? duoHit.d.name : "", raid: raid,
-      top: top, sk: sayK, team: team, lrn: learnFirst ? learnFirst.uid : "" };
+      top: top, sk: sayK, team: team, lrn: learnFirst ? learnFirst.uid : "",
+      ec: ecs.slice(0, 4), sp: spOut.slice(0, 6), tb: tbOut, tbr: tbReady ? 1 : 0, stg: stgNow ? 1 : 0, p2: p2Now ? 1 : 0, rise: lines.filter(function (l) { return l.t === "rise"; })[0] || null };
     S.stage = "clash";
     S.endsAt = ctx.now + fdur(S, ctx, "clash") + Math.min(3000, Math.max(0, lines.length - 4) * 350) * (ctx.fast ? 0 : 1);
     return S;
@@ -1922,7 +2212,7 @@
     for (var f0 = S.map.f + 1; f0 < S.map.fl.length; f0++) if (S.map.fl[f0].h) { nh0 = W.hallInfo(S.map.fl[f0].h); break; }
     var hl = S.hl || {};
     S.hl = {};
-    S.hw = { hl: hl, n: b.n, name: hall.keeper, hall: hall.name, coins: coins, lines: lines.map(function (l) { return l.txt; }).slice(0, 10), blooms: lines.filter(function (l) { return l.t === "bloom"; }).length,
+    S.hw = { rise: lines.filter(function (l) { return l.t === "rise"; })[0] || null, hl: hl, n: b.n, name: hall.keeper, hall: hall.name, coins: coins, lines: lines.map(function (l) { return l.txt; }).slice(0, 10), blooms: lines.filter(function (l) { return l.t === "bloom"; }).length,
       say: say(S, "lose"), nx: nh0 ? nh0.n : 0, fx: nh0 ? (S.win === midHall(S) && S.feat ? "feat" : counterType(nh0.typ)) : "", camp: campDue(S) ? 1 : 0 };
     note(S, "Cleared " + hall.name + ".");
     S.stage = "hallwin";
@@ -1939,6 +2229,10 @@
     S.recap = recap(S);
     if (how === "defeat" && S.boss) S.recap.say = say(S, "win");
     if (S.cfg.m === "first") S.recap.first = 1;
+    /* v8: a real end score, plus combo / burst counts for the recap chips. */
+    S.recap.ecs = S.ecs || 0;
+    S.recap.tbs = S.tbs || 0;
+    S.recap.score = (S.win || 0) * 100 + (how === "victory" ? 100 : 0) + (S.recap.caught || 0) * 15 + (S.combos || 0) * 5 + (S.ecs || 0) * 5 + (S.tbs || 0) * 20;
     if (how === "victory" && S.cfg.m !== "first") {
       S.fame = (S.fame || []).concat([{
         at: ctx.now, day: S.day || "", d: S.cfg.d, l: S.cfg.l, mod: S.mod || "", turns: S.turns || 0,
@@ -1970,6 +2264,10 @@
     best("as", "Wingmate", "# sighting assists");
     best("cov", "Bodyguard", "# times covering a teammate");
     best("spk", "Brightest Spirit", "# spark damage as a Spirit");
+    /* v8.2 co-op awards */
+    best("ecs", "Combo Starter", "# Elemental Combos");
+    best("gbk", "Guard Breaker", "# Guard pips broken");
+    best("sas", "Spirit MVP", "# Spirit assists");
     var bestPair = "", bestN = 0;
     Object.keys(S.bonds || {}).forEach(function (k) { if (S.bonds[k] > bestN) { bestN = S.bonds[k]; bestPair = k; } });
     if (bestPair) {
@@ -2047,6 +2345,12 @@
       if (timeUp || huddleReady(S, ctx)) next = beginTurn(S, ctx);
     } else if (st === "battle") {
       if (timeUp || inputsReady(S, ctx, "act")) next = resolveTurn(S, ctx);
+      else if ((S.tb || 0) >= 100 && S.tbq !== S.a && presentIds(S, ctx).some(function (u) { var i = ctx.inputs && ctx.inputs[u]; return i && i.a === S.a && i.k === "act" && i.v === "burst"; })) {
+        /* v8: once someone taps TEAM BURST, the rest get a short timer to join. */
+        S.tbq = S.a;
+        S.endsAt = Math.min(S.endsAt || now + 6000, now + (ctx.fast ? 1500 : 6000));
+        changed = true;
+      }
     } else if (st === "clash") {
       if (timeUp) next = afterClash(S, ctx);
     } else if (st === "hallwin") {
@@ -2179,6 +2483,16 @@
     FAST: FAST,
     mulberry: mulberry,
     publicState: publicState,
-    meterPhase: meterPhase
+    meterPhase: meterPhase,
+    comboPreview: comboPreview,
+    comboPlan: comboPlan,
+    intentOf: intentOf,
+    intentName: intentName,
+    bigIntent: bigIntent,
+    phaseHint: phaseHint,
+    hallsTotal: hallsTotal,
+    STATUS_BY_TYPE: STATUS_BY_TYPE,
+    ECOMBO: ECOMBO,
+    V8D: V8D
   };
 })(this);

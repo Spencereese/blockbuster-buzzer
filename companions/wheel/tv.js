@@ -250,8 +250,79 @@
     var e = S.e || {};
     if (e.id && e.id !== heardId) {
       heardId = e.id;
+      /* Letter hit and miss use WheelTone (ehh-ehh / ding), not the shared buzz. */
+      if (e.k === "miss" || e.k === "vmiss" || e.k === "hit" || e.k === "vowel") return;
       sound.event(e);
     }
+  }
+
+  var cueSeen = -1;
+  var missTimer = 0;
+  function dismissMiss() {
+    clearTimeout(missTimer);
+    missTimer = 0;
+    var box = $("wl-miss");
+    if (!box) return;
+    box.className = "wl-miss";
+    box.setAttribute("hidden", "");
+  }
+  function paintMiss(letter) {
+    var box = $("wl-miss");
+    var call, title, sub;
+    if (!box || !E.missCallout) return;
+    call = E.missCallout(letter);
+    title = $("wl-miss-title");
+    sub = $("wl-miss-sub");
+    if (title) title.textContent = call.title;
+    if (sub) sub.textContent = call.sub;
+    box.removeAttribute("hidden");
+    box.className = "wl-miss";
+    void box.offsetWidth;
+    box.className = "wl-miss is-on";
+    clearTimeout(missTimer);
+    missTimer = setTimeout(dismissMiss, E.MISS_HOLD || 2000);
+  }
+  function cueFresh(ev) {
+    var age;
+    if (!ev || typeof ev.at !== "number") return false;
+    age = serverNow() - ev.at;
+    return age >= -1000 && age < 2200;
+  }
+  function playLetterCue(ev) {
+    var tone = window.WheelTone;
+    var sound;
+    if (tone && tone.event && tone.event(ev)) return;
+    sound = window.WheelSound;
+    /* Don't open an AudioContext here. A tap already unlocked the shared player, or sound stays off. */
+    if (!sound || !sound.play || !sound.ready || !sound.ready()) return;
+    if (sound.muted && sound.muted()) return;
+    try {
+      if (ev.k === "miss" || ev.k === "vmiss") sound.play("miss");
+      else sound.play("ding", ev.n || 1);
+    } catch (err) {}
+  }
+  function noteLetterCue() {
+    var ev, k, first, letter;
+    if (!S || !S.e || typeof S.e.id !== "number") return;
+    if ((wheelNode().stage || "lobby") !== "play") { dismissMiss(); return; }
+    ev = S.e;
+    if (ev.id === cueSeen) return;
+    first = cueSeen < 0;
+    cueSeen = ev.id;
+    k = ev.k;
+    letter = k === "miss" || k === "vmiss" || k === "hit" || k === "vowel";
+    if (first && !(letter && cueFresh(ev))) return;
+    if (k === "miss" || k === "vmiss") {
+      paintMiss(ev.l);
+      playLetterCue(ev);
+      return;
+    }
+    if (k === "hit" || k === "vowel") {
+      dismissMiss();
+      playLetterCue(ev);
+      return;
+    }
+    if (k === "solve" || k === "over") dismissMiss();
   }
 
   function paintMute() {
@@ -270,6 +341,7 @@
     if (!room) return;
     parseState();
     tickWheel();
+    noteLetterCue();
     playSounds();
     var w = wheelNode();
     var stage = w.stage || "lobby";
@@ -279,6 +351,33 @@
     else { renderLobby(); screen("tv-lobby"); }
     confetti(stage === "over" && !!S);
     tellShell(false);
+    noteMonty();
+  }
+
+  /* Monty on the TV only. Lobby to Round 1 plays the intro once.
+     A reload that opens mid-round does not. Final round and a turn
+     clock hitting zero each sting once. */
+  function noteMonty() {
+    var stage, round1, finalId, timeUp;
+    if (!room || !window.GNHost || !window.GNHost.cue) return;
+    stage = wheelNode().stage || "lobby";
+    round1 = false;
+    finalId = "";
+    timeUp = "";
+    if (stage === "play" && S) {
+      round1 = S.r === 1;
+      if (S.n > 1 && S.r === S.n) finalId = "finale:" + S.n;
+      if ((S.ph === "turn" || S.ph === "letter") && typeof S.td === "number" && E.turnLeft(S, serverNow()) <= 0) {
+        timeUp = "td:" + S.td;
+      }
+    }
+    window.GNHost.cue({
+      game: "wheel",
+      lobby: stage === "lobby",
+      round1: round1,
+      final: finalId,
+      timeUp: timeUp
+    });
   }
 
   function legend() {
@@ -383,9 +482,9 @@
     var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     for (var i = 0; i < abc.length; i++) {
       var ch = abc.charAt(i);
-      if (rev.indexOf(ch) === -1) html += ch;
-      else if (pz.indexOf(ch) !== -1) html += "<b>" + ch + "</b>";
-      else html += "<s>" + ch + "</s>";
+      if (rev.indexOf(ch) === -1) html += "<span>" + ch + "</span>";
+      else if (pz.indexOf(ch) !== -1) html += '<b class="is-hit">' + ch + "</b>";
+      else html += '<s class="is-miss">' + ch + "</s>";
     }
     setHtml(els["wl-used"], html);
   }
@@ -771,6 +870,8 @@
     var key = event.key || "";
     var kc = event.keyCode;
     if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    var monty = document.querySelector(".gnv.is-live");
+    if (monty && !monty.hidden) return;
     event.preventDefault();
     leave();
   });
@@ -810,10 +911,11 @@
     els["tv-mute"].addEventListener("click", function () {
       if (window.WheelSound) window.WheelSound.toggle();
       if (window.WheelSound) window.WheelSound.unlock();
+      if (window.WheelTone) window.WheelTone.unlock();
       paintMute();
     });
   }
-  setInterval(function () { if (room) tickWheel(); }, 1000);
+  setInterval(function () { if (room) { tickWheel(); noteMonty(); } }, 250);
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
@@ -850,7 +952,115 @@
     });
   }
 
+  /* Localhost only: paint a real missed-letter result without opening a room. */
+  function previewMiss() {
+    var host, order, s, spun, answer, ch, cons, i, missed;
+    host = location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    if (param("preview") !== "miss") return false;
+    if (!E) return false;
+    order = ["p1", "p2"];
+    s = E.newGame(order, [0, 0, 0], 1);
+    spun = E.act(s, "p1", "spin", { w: 0, ms: 2200 }, 20);
+    if (!spun.ok) return false;
+    s = E.land(spun.state, 3000);
+    missed = E.act(s, "p1", "letter", "T", 4000);
+    if (!missed.ok || missed.state.e.k !== "hit") return false;
+    s = missed.state;
+    spun = E.act(s, "p1", "spin", { w: 1, ms: 2200 }, 5000);
+    if (!spun.ok) return false;
+    s = E.land(spun.state, 8000);
+    answer = E.puzzleOf(s).answer;
+    ch = "Q";
+    if (answer.indexOf(ch) !== -1) {
+      cons = E.CONSONANTS;
+      for (i = 0; i < cons.length; i++) {
+        if (answer.indexOf(cons.charAt(i)) === -1) { ch = cons.charAt(i); break; }
+      }
+    }
+    missed = E.act(s, "p1", "letter", ch, 9000);
+    if (!missed.ok || missed.state.e.k !== "miss") return false;
+    s = missed.state;
+    s.e.at = serverNow();
+    room = {
+      hostId: "p2",
+      game: "wheel",
+      players: {
+        p1: { name: "Sam", av: 0, joined: 1 },
+        p2: { name: "Alex", av: 1, joined: 2 }
+      },
+      wheel: { stage: "play" }
+    };
+    S = s;
+    code = "PLAY";
+    screen("tv-game");
+    renderGame();
+    noteLetterCue();
+    setText(els["tv-room"], "Room PLAY");
+    return true;
+  }
+
+  function montyPreviewMode() {
+    var host = location.hostname;
+    var mode;
+    if (host !== "localhost" && host !== "127.0.0.1") return "";
+    mode = param("preview");
+    if (mode === "host" || mode === "mid") return mode;
+    return "";
+  }
+  function montyRoom(stage, state) {
+    room = {
+      hostId: "p1",
+      game: "wheel",
+      players: {
+        p1: { name: "Sam", av: 0, joined: 1 },
+        p2: { name: "Alex", av: 1, joined: 2 }
+      },
+      wheel: { stage: stage }
+    };
+    if (state) room.wheel.s = JSON.stringify(state);
+    code = "PLAY";
+  }
+  var montyBeat = 0;
+  var montyState = null;
+  function bootMonty(mode) {
+    if (!E) { message("Couldn't load."); return; }
+    montyState = E.newGame(["p1", "p2"], [0, 1, 2], serverNow(), 30);
+    window.__montyPreview = {
+      lobby: function () {
+        montyRoom("lobby");
+        render();
+      },
+      round1: function () {
+        montyState.r = 1;
+        montyState.ph = "turn";
+        montyState.td = serverNow() + 30000;
+        montyRoom("play", montyState);
+        render();
+      },
+      finalRound: function () {
+        montyState.r = montyState.n;
+        montyState.ph = "turn";
+        montyState.td = serverNow() + 30000;
+        montyRoom("play", montyState);
+        render();
+      },
+      timesUp: function () {
+        if (!montyBeat) montyBeat = serverNow() - 800;
+        montyState.r = montyState.n;
+        montyState.ph = "turn";
+        montyState.td = montyBeat;
+        montyRoom("play", montyState);
+        render();
+      }
+    };
+    if (mode === "mid") window.__montyPreview.round1();
+    else window.__montyPreview.lobby();
+  }
+
   function boot() {
+    if (montyPreviewMode()) { bootMonty(montyPreviewMode()); return; }
+    if (previewMiss()) return;
     if (!window.firebase || !E) { message("Couldn't load. Check the TV's internet, then reload."); return; }
     var app = firebase.initializeApp(CONFIG);
     var auth = firebase.auth(app);

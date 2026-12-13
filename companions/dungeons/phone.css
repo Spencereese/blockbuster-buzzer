@@ -1,4 +1,25 @@
 /* Phone controller. The player's color is --me, set from the TV roster. */
+.dg-needs {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--accent, #f0c14a);
+  background: rgba(240, 193, 74, 0.14);
+  text-align: center;
+}
+.dg-needs b {
+  display: block;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--title, #ffe7a8);
+}
+.dg-needs span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink, #fff6ea);
+  font-size: 15px;
+  line-height: 1.35;
+}
 .dg-credit-phone {
   margin: 0 0 12px;
   text-align: center;

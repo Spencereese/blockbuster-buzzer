@@ -44,9 +44,13 @@ body.tv {
 .ch-lteam-blue { border-top-color: #3f7fe0; }
 .ch-lteam p { margin: 0 0 0.3rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .ch-lteam ul, .ch-lffa { list-style: none; margin: 0; padding: 0; }
-.ch-lteam li, .ch-lffa li { font-size: 1.5rem; font-weight: 700; padding: 0.15rem 0; }
-.ch-lffa li { display: inline-block; margin: 0 0.7rem 0.6rem 0; padding: 0.4rem 1.1rem; border-radius: 999px; background: #4a1640; }
-.ch-lteam i, .ch-lffa i, .ch-score-name i, .ch-score-list i, .ch-mem i, .ch-final i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.5rem; border-radius: 50%; vertical-align: 0.05rem; }
+.ch-lteam li, .ch-lffa li { font-size: 2.6rem; font-weight: 800; padding: 0.45rem 0; color: #fff6ea; }
+.ch-lffa li { display: inline-block; margin: 0 0.8rem 0.8rem 0; padding: 0.45rem 1.2rem 0.45rem 0.5rem; border-radius: 999px; background: #4a1640; }
+.ch-lteam i, .ch-score-name i, .ch-score-list i, .ch-mem i, .ch-final i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.5rem; border-radius: 50%; vertical-align: 0.05rem; }
+.ch-face { display: inline-block; width: 3.4rem; height: 3.4rem; margin-right: 0.75rem; border-radius: 50%; overflow: hidden; vertical-align: middle; box-shadow: 0 0 0 0.18rem rgba(255, 255, 255, 0.35); }
+.ch-face .gn-face { display: block; width: 100%; height: 100%; }
+.ch-av { position: relative; overflow: hidden; }
+.ch-av .gn-face { display: block; width: 100%; height: 100%; }
 .ch-cfg { margin: 0.8rem 0 0; font-size: 1.4rem; color: #f0c6dc; }
 .ch-cfg b { color: #ffd6ea; }
 .ch-gear { margin-top: 0.8rem; }
@@ -84,6 +88,8 @@ body.tv {
 .ch-ring-fg { fill: none; stroke: #4ad6a0; stroke-width: 7; stroke-linecap: round; }
 .ch-ring.is-low .ch-ring-fg { stroke: #ff5a6e; }
 .ch-ring b { position: absolute; left: 0; right: 0; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 10rem; line-height: 1; color: #fff3f9; }
+.ch-you { margin: 0.4rem 0 0.8rem; font-size: 2.4rem; font-weight: 800; color: #ffe6f2; letter-spacing: 0.04em; }
+.ch-count-num { margin: 0.6rem 0 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 10rem; line-height: 0.9; color: #fff6ea; }
 .ch-ring.is-low b { color: #ff8a98; }
 
 /* Scores */

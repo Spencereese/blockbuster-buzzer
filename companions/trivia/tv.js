@@ -10,6 +10,28 @@
 (function () {
   "use strict";
 
+  /* Monty lives on the TV only. The page is /tv.html, so the file-relative
+     path from this script is still ../../gn-voice.js. */
+  function loadGnVoice() {
+    var nodes, i, clean, src, s;
+    if (window.GNHost || document.getElementById("gn-voice-js")) return;
+    src = "../../gn-voice.js";
+    nodes = document.getElementsByTagName("script");
+    for (i = nodes.length - 1; i >= 0; i--) {
+      clean = String(nodes[i].src || "").split("?")[0];
+      if (/\/companions\/trivia\/tv\.js$/.test(clean)) {
+        src = clean.replace(/\/companions\/trivia\/tv\.js$/, "/../../gn-voice.js");
+        break;
+      }
+    }
+    s = document.createElement("script");
+    s.id = "gn-voice-js";
+    s.async = false;
+    s.src = src;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  loadGnVoice();
+
   /* Keep in sync with firebaseConfig in auth.js. */
   var CONFIG = {
     apiKey: "AIzaSyA7pkTqVFu1QOGf8DPSHQKsWDIPeUm38kY",
@@ -24,7 +46,7 @@
   function $(id) { return document.getElementById(id); }
 
   var els = {};
-  ["tv-room", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
+  ["tv-room", "tv-full", "tv-change", "tv-change-room", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text",
     "tv-brand-game", "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-pack", "tv-qr",
     "tv-game", "tv-meta", "tv-clock", "tv-question", "tv-answer", "tv-buzz-kicker",
     "tv-buzz-name", "tv-buzz-rest", "tv-scores", "tv-join-small", "tv-over", "tv-winner", "tv-final",
@@ -156,7 +178,8 @@
   var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
-    show(els["tv-change"], id !== "tv-entry");
+    var changing = els["tv-change-room"] && !els["tv-change-room"].hidden;
+    show(els["tv-change"], id !== "tv-entry" && !(id === "tv-msg" && changing));
     if (id === "tv-entry") {
       setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
     }
@@ -164,6 +187,7 @@
 
   function message(text) {
     setText(els["tv-msg-text"], text);
+    show(els["tv-change-room"], false);
     screen("tv-msg");
   }
 
@@ -252,19 +276,85 @@
     }).join("");
   }
 
-  function avatarColor(row) {
-    if (row.av >= 0) return AVATARS[row.av];
+  function rawAvatarColor(row) {
+    if (row.av >= 0 && row.av < AVATARS.length) return AVATARS[row.av];
     var h = 0;
-    for (var i = 0; i < row.pid.length; i++) h = (h * 31 + row.pid.charCodeAt(i)) % 9973;
+    var id = row.pid || row.name || "?";
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
     return AVATARS[h % AVATARS.length];
   }
 
+  /* Same first letter (Tim, Tina, Tom) gets a longer mark, and a color
+     already used by someone earlier in the room moves along the palette. */
+  function avatarMark(row) {
+    var rows = room && room.players ? playerRows(room.players) : [row];
+    function parts(name) {
+      return String(name || "?").replace(/^\s+|\s+$/g, "").split(/\s+/).filter(function (w) { return w; });
+    }
+    function count(fn) {
+      var mine = fn(parts(row.name));
+      var n = 0;
+      for (var i = 0; i < rows.length; i++) if (fn(parts(rows[i].name)).toLowerCase() === mine.toLowerCase()) n++;
+      return n;
+    }
+    var first = parts(row.name)[0] || "?";
+    if (count(function (p) { return (p[0] || "?").charAt(0); }) <= 1) return first.charAt(0).toUpperCase();
+    var last = parts(row.name);
+    if (last.length > 1 && count(function (p) {
+      return (p[0] || "?").charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : "");
+    }) <= 1) return (first.charAt(0) + last[last.length - 1].charAt(0)).toUpperCase();
+    var len;
+    for (len = 2; len <= Math.min(3, first.length); len++) {
+      if (count(function (p) { return (p[0] || "").slice(0, len); }) <= 1) {
+        var s = first.slice(0, len);
+        return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+      }
+    }
+    return first.slice(0, 3).charAt(0).toUpperCase() + first.slice(1, 3).toLowerCase();
+  }
+
+  function avatarColor(row) {
+    var rows = room && room.players ? playerRows(room.players) : [row];
+    var assigned = {};
+    var i, j, color;
+    for (i = 0; i < rows.length; i++) {
+      var used = {};
+      for (j = 0; j < i; j++) used[assigned[rows[j].pid]] = true;
+      color = rawAvatarColor(rows[i]);
+      if (used[color]) {
+        for (j = 0; j < AVATARS.length; j++) if (!used[AVATARS[j]]) { color = AVATARS[j]; break; }
+      }
+      assigned[rows[i].pid] = color;
+      if (rows[i].pid === row.pid) return color;
+    }
+    return rawAvatarColor(row);
+  }
+
+  /* Letter chips ("Tes") collide when names share a prefix. Trivia and
+     Take 5 draw a face instead, and the full name sits beside it. */
+  function drawnFaces() {
+    return !!(room && (room.game === "trivia" || room.game === "take5tv") && window.GN_FACE);
+  }
+  function faceIndex(row) {
+    var n = typeof row.av === "number" && row.av >= 0 ? row.av : 0;
+    var id = String(row.pid || row.name || "");
+    var i;
+    for (i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 997;
+    return Math.abs(n) % 8;
+  }
   function avatarHtml(row, cls) {
-    var letter = (row.name || "?").charAt(0).toUpperCase();
-    return '<span class="tv-av' + (cls ? " " + cls : "") + '" style="background:' + avatarColor(row) + '">' + esc(letter) + "</span>";
+    var extra = cls ? " " + cls : "";
+    var color = avatarColor(row);
+    if (drawnFaces()) {
+      return '<span class="tv-av tv-av-face' + extra + '" style="background:' + color + '">' + window.GN_FACE(faceIndex(row)) + "</span>";
+    }
+    var mark = avatarMark(row);
+    var long = mark.length > 1 ? " is-long" : "";
+    return '<span class="tv-av' + long + extra + '" style="background:' + color + '">' + esc(mark) + "</span>";
   }
 
   var CROWN = '<svg class="tv-crown" viewBox="0 0 24 24" aria-label="Leader"><path d="M2 8.5l5.2 4L12 5l4.8 7.5L22 8.5 19.6 19H4.4z" fill="#ffc83d" stroke="#8a5a00" stroke-width="1"/></svg>';
+  var GHOST = '<svg class="tv-ghost-ico" viewBox="0 0 24 24" aria-label="ghost"><path d="M6 11c0-4 2.8-7 6-7s6 3 6 7v8l-2-1.5L14 19l-2-1.5L10 19l-2-1.5L6 19z" fill="#f7f2ea" stroke="#1a1224" stroke-width="1.4"/><circle cx="10" cy="11" r="1.1" fill="#1a1224"/><circle cx="14" cy="11" r="1.1" fill="#1a1224"/></svg>';
 
   var countFrom = {};
   /* Count a bumped score up from its old total in ten quick steps. Only the
@@ -299,7 +389,7 @@
       var trivia = (room && room.trivia) || {};
       var face = trivia.mix ? wedgeRingHtml(row, trivia) : avatarHtml(row);
       return '<li class="tv-score' + (lead ? " is-lead" : "") + (trivia.mix ? " has-ring" : "") + (row.off ? " is-off" : "") + '" data-pid="' + esc(row.pid) + '"><span class="tv-rank">' + (i + 1) + "</span>" +
-        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? ' <span class="tv-ghost" aria-label="ghost">\ud83d\udc7b</span>' : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '"' + (up && typeof countFrom[row.pid] === "number" ? ' data-from="' + countFrom[row.pid] + '" data-to="' + row.score + '"' : "") + ">" + row.score + "</span></li>";
+        face + '<span class="tv-who">' + esc(row.name) + (lead ? CROWN : "") + ((trivia.ghost || {})[row.pid] ? " " + GHOST : "") + '</span><span class="tv-pts' + (up ? " is-up" : "") + '"' + (up && typeof countFrom[row.pid] === "number" ? ' data-from="' + countFrom[row.pid] + '" data-to="' + row.score + '"' : "") + ">" + row.score + "</span></li>";
     }).join("");
   }
 
@@ -481,7 +571,8 @@
     var el = document.createElement("div");
     el.className = "tv-react";
     el.style.left = (3 + reactLane * 9 + Math.random() * 3).toFixed(1) + "%";
-    el.innerHTML = '<span class="tv-react-emoji">' + info.emoji + '</span><span class="tv-react-name">' + esc(cleanName(who && who.name)) + "</span>";
+    var icon = window.TRIVIA_REACTION_SVG ? window.TRIVIA_REACTION_SVG(info.id) : "";
+    el.innerHTML = '<span class="tv-react-emoji">' + icon + '</span><span class="tv-react-name">' + esc(cleanName(who && who.name)) + "</span>";
     layer.appendChild(el);
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3600);
   }
@@ -533,6 +624,7 @@
   }
 
   function paintClock() {
+    if (room && room.game === "trivia") noteMonty();
     if (window.BlockbusterTV && window.BlockbusterTV.tick) window.BlockbusterTV.tick();
     if (window.Take5TV && window.Take5TV.tick) window.Take5TV.tick();
     var trivia = room && room.trivia;
@@ -649,7 +741,7 @@
       var tags = "";
       if (r.s >= 2) tags += '<span class="tv-lock-tag is-streak">\ud83d\udd25' + r.s + "</span>";
       if (typeof r.k === "number" && r.k) tags += '<span class="tv-lock-tag">\ud83d\udca5' + signed(r.k) + "</span>";
-      if (r.g) tags += '<span class="tv-lock-tag">\ud83d\udc7b</span>';
+      if (r.g) tags += '<span class="tv-lock-tag">' + GHOST + "</span>";
       if (r.b) tags += '<span class="tv-lock-tag">survived</span>';
       return '<li class="tv-lock is-locked' + (r.ok ? " is-right" : " is-miss") + '">' + avatarHtml(row, "tv-av-lock") +
         '<span class="tv-lock-name">' + esc(row.name) + '</span><span class="tv-lock-pts">' + (r.ok || total ? signed(total) : "0") + "</span>" + tags + "</li>";
@@ -839,8 +931,14 @@
     return n;
   }
 
+  function couchNames(on) {
+    var cls = document.body.className.replace(/\s*is-couch\b/g, "");
+    document.body.className = on ? (cls + " is-couch") : cls;
+  }
   function render() {
     if (!room) return;
+    noteMonty();
+    couchNames(room.game === "trivia" || room.game === "take5tv");
     if (window.BlockbusterTV && window.BlockbusterTV.paintShell) {
       window.BlockbusterTV.paintShell({ room: room, els: els, setText: setText, show: show });
     }
@@ -1029,7 +1127,7 @@
       screen("tv-round");
       var rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
       var rcat = trivia.rkind === "mini" ? catInfo(trivia.rcat) : null;
-      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : trivia.rkind === "bluff" ? "Twist" : trivia.rkind === "ghost" ? "\ud83d\udc7b Finale" : "Round " + rnd);
+      setText(els["tv-round-num"], trivia.rkind === "mini" ? "Mini-round " + rnd : trivia.rkind === "mix" ? "Category mix" : trivia.rkind === "bluff" ? "Twist" : trivia.rkind === "ghost" ? "Ghost finale" : "Round " + rnd);
       var rtitle = trivia.rtitle || trivia.pack || "Trivia";
       setText(els["tv-round-title"], rtitle);
       /* Long titles (three picked categories, custom packs) drop a size so
@@ -1088,7 +1186,7 @@
     var phone = trivia.ask === "phone";
     setText(els["tv-meta"], trivia.final ? "Final question  \u00b7  Wagers are in" : (trivia.pack && !phone ? trivia.pack + "  ·  " : "") +
       (stage === "intro" ? total + " questions" : "Question " + (n + 1) + (total ? " of " + total : "")) + diffTag(trivia) +
-      (trivia.gf ? "  \u00b7  \ud83d\udc7b Ghost final" : trivia.x2 ? "  \u00b7  Double points" : ""));
+      (trivia.gf ? "  \u00b7  Ghost final" : trivia.x2 ? "  \u00b7  Double points" : ""));
     if (trivia.mix) trackWedges(trivia, players); else lastWedges = null;
     flipHtml(board, scoresHtml(players, 8));
     rememberScores(players);
@@ -1553,9 +1651,13 @@
   function deadRoom(text) {
     clearTimeout(deadTimer);
     if (!VIA) {
-      message(text + " Press Change room to open a new one.");
+      show(els["tv-change-room"], true);
+      setText(els["tv-msg-text"], text + " Press Change room to pick a game.");
+      screen("tv-msg");
+      setTimeout(function () { try { els["tv-change-room"].focus(); } catch (e) {} }, 0);
       return;
     }
+    show(els["tv-change-room"], false);
     message(text + " Opening a new room…");
     var from = code;
     deadTimer = setTimeout(function () {
@@ -1630,6 +1732,8 @@
     var key = event.key || "";
     var kc = event.keyCode;
     if (event.defaultPrevented || !(kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack")) return;
+    var monty = document.querySelector(".gnv.is-live");
+    if (monty && !monty.hidden) return;
     event.preventDefault();
     leave();
   });
@@ -1670,6 +1774,14 @@
   });
 
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-change-room"]) els["tv-change-room"].addEventListener("click", function () {
+    clearTimeout(deadTimer);
+    if (roomRef) { try { roomRef.off(); } catch (e) {} }
+    roomRef = null;
+    room = null;
+    code = "";
+    showMenu();
+  });
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
   function setGame(next) {
     if (!roomRef || !room) return;
@@ -1821,7 +1933,95 @@
     }
   }
 
+  /* Monty: once when this TV sees lobby become Round 1. A reload that
+     opens already in the round does not replay. Final-round and time's-up
+     each fire once per beat. Player phones never load this. */
+  var montyHold = null;
+  var montySent = false;
+  function noteMonty() {
+    var trivia, stage, n, rnd, finale, timeUp, timer, left, info;
+    if (!room || room.game !== "trivia") {
+      if (montyHold && window.GNHost && window.GNHost.dismiss) {
+        var live = document.querySelector(".gnv.is-live");
+        if (live && !live.hidden) window.GNHost.dismiss();
+      }
+      montyHold = null;
+      return;
+    }
+    trivia = room.trivia || {};
+    stage = trivia.stage || "lobby";
+    n = typeof trivia.n === "number" ? trivia.n : 0;
+    rnd = typeof trivia.rnd === "number" ? trivia.rnd : 1;
+    finale = stage === "wager" || trivia.rkind === "ghost" || trivia.gf || trivia.final || trivia.x2;
+    timeUp = "";
+    timer = trivia.timer;
+    if (!finale && timer && (stage === "question" || stage === "fwrite" || stage === "fvote") && (timer.status === "run" || timer.status === "pause")) {
+      left = timer.status === "run" ? timer.endsAt - serverNow() : timer.remainMs;
+      if (typeof left === "number" && left <= 0) timeUp = "q:" + n + ":" + (timer.endsAt || 0) + ":" + (timer.remainMs || 0);
+    }
+    info = {
+      game: "trivia",
+      lobby: stage === "lobby",
+      round1: stage !== "lobby" && stage !== "over" && !finale && n === 0 && rnd <= 1,
+      final: finale ? "finale:" + (trivia.attempt || 0) : "",
+      timeUp: timeUp
+    };
+    montyHold = info;
+    if (!(window.GNHost && window.GNHost.cue)) return;
+    window.GNHost.cue(info);
+    montySent = true;
+  }
+  function watchMonty() {
+    if (!(window.GNHost && window.GNHost.cue)) { setTimeout(watchMonty, 30); return; }
+    if (!montySent && montyHold) window.GNHost.cue(montyHold);
+    montySent = true;
+  }
+  watchMonty();
+
+  function montyPreviewMode() {
+    var host = location.hostname;
+    var mode;
+    if (host !== "localhost" && host !== "127.0.0.1") return "";
+    mode = param("preview");
+    if (mode === "host" || mode === "mid") return mode;
+    return "";
+  }
+  function montyPlayers() {
+    return { a: { name: "Sam", av: 0, joined: 1, score: 0 } };
+  }
+  var montyBeat = 0;
+  function bootMonty(mode) {
+    code = "PLAY";
+    room = { game: "trivia", hostId: "a", players: montyPlayers(), trivia: { stage: "lobby", mode: "answer", attempt: 1, pack: "Quiz" } };
+    window.__montyPreview = {
+      lobby: function () {
+        room.trivia = { stage: "lobby", mode: "answer", attempt: (room.trivia && room.trivia.attempt) || 1, pack: "Quiz" };
+        render();
+      },
+      round1: function () {
+        room.trivia = { stage: "round", mode: "answer", attempt: 2, rnd: 1, n: 0, rtitle: "Opening round", pack: "Quiz", total: 10, rkind: "mix" };
+        render();
+      },
+      finalRound: function () {
+        room.trivia = { stage: "wager", mode: "answer", attempt: 2, rnd: 5, n: 9, rtitle: "Final question", pack: "Quiz" };
+        render();
+      },
+      timesUp: function () {
+        if (!montyBeat) montyBeat = serverNow() - 800;
+        room.trivia = {
+          stage: "question", mode: "answer", attempt: 2, rnd: 2, n: 3, q: "What is two plus two?",
+          pack: "Quiz", total: 10, open: false,
+          timer: { status: "run", endsAt: montyBeat, remainMs: 0, len: 20000 }
+        };
+        render();
+      }
+    };
+    if (mode === "mid") window.__montyPreview.round1();
+    else render();
+  }
+
   function boot() {
+    if (montyPreviewMode()) { bootMonty(montyPreviewMode()); return; }
     if (window.GnSound) { window.GnSound.lofi("companions/trivia/lofi.mp3"); window.GnSound.music(true); }
 
     if (!window.firebase) {

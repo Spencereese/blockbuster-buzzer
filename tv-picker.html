@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="tv-picker.css">
 </head>
 <!-- The TV game menu and its room (tv-lobby.js: one code + QR, the phones join it,
-     the picked game runs in that same room). tv.html with no room redirects here. ES5, no CSS grid/clamp, remote-only navigation (arrows, OK, Back).
+     the picked game runs in that same room). tv.html with no room redirects here. ES5, no CSS grid/clamp. Remote: arrows, OK, Back. A touchscreen can also drag the rows.
      Reads the game list from registry.js; art lives in picker-art/ (made by
      tools/picker-art). OK on a game opens its menu (teaser, Play, Favorite, How to play, Back); Play starts it through the same TV start path
      as the old menu did (tv.html?pick=<game>, or the game's own TV page). Keeps
@@ -60,6 +60,7 @@
 <script src="gn-glyphs.js"></script>
 <script src="gn-teaser.js"></script>
 <script src="registry.js"></script>
+<script src="gn-life.js"></script>
 <script src="tv-lobby.js"></script>
 <script src="tv-picker.js"></script>
 </body>

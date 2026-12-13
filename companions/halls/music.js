@@ -252,7 +252,13 @@
     swap: function () { blip([440, 554, 440], 80, "triangle", 0.2); },
     ko: function () { blip([196, 147, 98], 180, "sawtooth", 0.24); noiseBurst(200, 0.16, 180); },
     menu: function () { blip([392, 523], 50, "triangle", 0.16); },
-    ok: function () { blip([523, 784, 1047], 70, "triangle", 0.22); }
+    ok: function () { blip([523, 784, 1047], 70, "triangle", 0.22); },
+    combo: function () { blip([659, 880, 1175, 1568], 70, "triangle", 0.26); blip([1319], 160, "sine", 0.12); },
+    burstready: function () { blip([523, 659, 784, 1047, 1319], 60, "square", 0.14); },
+    burst: function () { noiseBurst(260, 0.2, 300); blip([262, 330, 392, 523, 659, 784, 1047], 90, "sawtooth", 0.2); },
+    stagger: function () { noiseBurst(180, 0.22, 2400); blip([988, 740, 523], 90, "square", 0.18); },
+    phase: function () { blip([147, 139, 131, 98], 200, "sawtooth", 0.24); noiseBurst(300, 0.14, 160); },
+    fanfare: function () { blip([392, 494, 587, 784, 988, 1175, 1568], 110, "triangle", 0.26); }
   };
 
   function sfx(name, key) {

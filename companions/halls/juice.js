@@ -196,10 +196,12 @@
     if (reduced) count = Math.min(count, 20);
     var each = Math.max(1, Math.round(count / (secs * 10))), left = count;
     var w = window.innerWidth;
+    /* confetti starts under the TV header so it never covers the header buttons */
+    var hd = document.querySelector(".tv-head"), y0 = hd && hd.getBoundingClientRect ? hd.getBoundingClientRect().bottom - 10 : -20;
     var iv = setInterval(function () {
       for (var i = 0; i < each && left > 0; i++, left--) {
         var k = Math.random() < 0.25 ? "leaf" : "conf";
-        add({ x: Math.random() * w, y: -20, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 120, g: 40, life: 3 + Math.random(), r: 9, s: k === "conf" ? SPR["conf" + (left % 5)] : SPR.leaf, m: k, sway: 40, vr: (Math.random() - 0.5) * 8 });
+        add({ x: Math.random() * w, y: y0, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 120, g: 40, life: 3 + Math.random(), r: 9, s: k === "conf" ? SPR["conf" + (left % 5)] : SPR.leaf, m: k, sway: 40, vr: (Math.random() - 0.5) * 8 });
       }
       ensure();
       if (left <= 0) clearInterval(iv);
@@ -231,8 +233,40 @@
     r.style.left = x + "px"; r.style.top = y + "px"; r.style.borderColor = color || "#ffd166";
     restart(r, "is-go");
   };
+  /* v8.1: one centre-screen callout at a time (banners, slams, the TV flash). Others wait their turn;
+     at most 2 wait, extras are dropped. While one shows, body gets .hj-center-on so the stage text steps back. */
+  var cueQ = [], cueBusy = 0, cueTimer = 0, cueOff = 0;
+  function cueBody(on) {
+    var b = document.body;
+    if (!b) return;
+    var has = (" " + b.className + " ").indexOf(" hj-center-on ") !== -1;
+    if (on && !has) b.className += " hj-center-on";
+    else if (!on && has) b.className = (" " + b.className + " ").replace(" hj-center-on ", " ").replace(/^\s+|\s+$/g, "");
+  }
+  function cueNext() {
+    cueTimer = 0;
+    var t = now();
+    if (t < cueBusy) { cueTimer = setTimeout(cueNext, cueBusy - t); return; }
+    var c = cueQ.shift();
+    if (!c) { cueBody(false); return; }
+    cueBusy = t + c.ms + 120;
+    cueBody(true);
+    try { c.fn(); } catch (e) {}
+    clearTimeout(cueOff);
+    cueTimer = setTimeout(cueNext, c.ms + 120);
+  }
+  J.cue = function (fn, ms) {
+    if (cueQ.length >= 2) return false;
+    cueQ.push({ fn: fn, ms: ms || 1600 });
+    if (!cueTimer) cueNext();
+    return true;
+  };
+  J.cueState = function () { return { busy: Math.max(0, cueBusy - now()), waiting: cueQ.length }; };
   J.banner = function (title, sub, color, kind) {
     if (!layer) return;
+    J.cue(function () { bannerNow(title, sub, color, kind); }, 1600);
+  };
+  function bannerNow(title, sub, color, kind) {
     if (!banner) { banner = el("div", "hj-banner"); banner.innerHTML = '<p class="hj-banner-sub"></p><p class="hj-banner-t"></p><div class="hj-sig"></div>'; }
     banner.children[0].textContent = sub || "";
     banner.children[1].textContent = title || "";
@@ -245,14 +279,17 @@
     sig.innerHTML = bits;
     sig.className = "hj-sig is-" + k;
     restart(banner, "is-go");
-  };
+  }
   J.slam = function (text, kind) {
     if (!layer) return;
+    J.cue(function () { slamNow(text, kind); }, kind === "clear" || kind === "win" ? 2200 : 1900);
+  };
+  function slamNow(text, kind) {
     if (!slamEl) slamEl = el("div", "hj-slam");
     slamEl.textContent = text;
     slamEl.className = "hj-slam is-" + (kind || "title");
     restart(slamEl, "is-go");
-  };
+  }
   J.letterbox = function (on) {
     if (!layer) return;
     if (!lbox) { lbox = el("div", "hj-lbox"); lbox.innerHTML = "<span></span><span></span>"; }

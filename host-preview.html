@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monty · Host audition · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120c18">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="favicon-32.png">
+<link id="gn-voice-css" rel="stylesheet" href="gn-voice.css">
+<style>
+  html, body { height: 100%; }
+  body.aud {
+    --gnv-top: 152px;
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    color: #f7f2ea;
+    background:
+      radial-gradient(ellipse at 8% 72%, rgba(255, 168, 84, 0.34), transparent 26%),
+      radial-gradient(ellipse at 78% 0%, #6a3d86 0%, transparent 42%),
+      radial-gradient(ellipse at 50% 100%, #2a1a38 0%, #120c18 55%);
+    font-family: Inter, "Liberation Sans", "Helvetica Neue", "Segoe UI", sans-serif;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+  }
+  .bulbs {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    -webkit-align-items: center;
+    align-items: center;
+    height: 22px;
+    padding: 0 18px;
+    background: linear-gradient(#cbbfae, #cbbfae) center / 100% 2px no-repeat;
+  }
+  .bulbs i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: block;
+    box-shadow: 0 0 8px currentColor;
+    animation: bulb 1.05s steps(1, end) infinite;
+  }
+  .bulbs i:nth-child(4n+1) { background: #f5c518; color: #f5c518; }
+  .bulbs i:nth-child(4n+2) { background: #e8508f; color: #e8508f; animation-delay: -0.52s; }
+  .bulbs i:nth-child(4n+3) { background: #6ec8ff; color: #6ec8ff; }
+  .bulbs i:nth-child(4n+4) { background: #7ddea0; color: #7ddea0; animation-delay: -0.52s; }
+  @keyframes bulb { 50% { opacity: 0.28; } }
+  .top {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: flex-end;
+    align-items: flex-end;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    padding: 6px 22px 2px;
+  }
+  .eyebrow {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #ffe9a8;
+  }
+  h1 {
+    margin: 0;
+    font-family: Inter, "Liberation Sans", sans-serif;
+    font-weight: 800;
+    font-size: 28px;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: #fff8ef;
+  }
+  h1 span {
+    margin-left: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffb087;
+  }
+  .hint, .status { margin: 0; font-size: 14px; color: #f7f2ea; }
+  .hint { color: #ffe9a8; font-weight: 700; }
+  .status { max-width: 420px; text-align: right; line-height: 1.3; }
+  .dock {
+    position: relative;
+    z-index: 40;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    -webkit-align-items: flex-start;
+    align-items: flex-start;
+    padding: 6px 22px 0;
+  }
+  .dock-group {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    -webkit-align-items: center;
+    align-items: center;
+    margin-right: 16px;
+  }
+  .dock-label {
+    margin: 0 8px 8px 0;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #ffe9a8;
+  }
+  .chip {
+    margin: 0 8px 8px 0;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 2px solid rgba(245, 197, 24, 0.55);
+    background: #241833;
+    color: #fff8ef;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+  }
+  .chip.is-on {
+    background: #f5c518;
+    color: #1a1030;
+    border-color: #f5c518;
+  }
+  .chip-voice[aria-pressed="false"] {
+    background: #3a1820;
+    color: #fff8ef;
+    border-color: #ffb0a4;
+  }
+  .chip:focus {
+    outline: 3px solid #fff6ea;
+    outline-offset: 2px;
+  }
+  .room {
+    position: relative;
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .lamp, .table, .couch {
+    position: absolute;
+    pointer-events: none;
+  }
+  .lamp { left: 3vw; bottom: 18vh; width: 120px; }
+  .table { right: 4vw; bottom: 16vh; width: 150px; }
+  .couch { left: 0; right: 0; bottom: 0; width: 100%; height: 168px; }
+  @media (max-width: 700px) {
+    body.aud { --gnv-top: 214px; }
+    .top { -webkit-flex-wrap: wrap; flex-wrap: wrap; padding: 4px 14px 0; }
+    .hint { display: none; }
+    .status { width: 100%; max-width: none; text-align: left; margin-top: 2px; font-size: 13px; }
+    h1 { font-size: 24px; }
+    .dock { padding: 4px 12px 0; }
+    .dock-group { width: 100%; margin-right: 0; }
+    .lamp, .table { display: none; }
+    .couch { height: 120px; }
+    .chip { min-height: 44px; padding: 0 12px; }
+    .gnv-figure { width: 168px; }
+    .gnv-plate { min-height: 88px; padding: 8px 14px 10px; }
+    .gnv-line { font-size: 18px; }
+  }
+  @media (min-width: 1000px) and (max-height: 760px) {
+    body.aud { --gnv-top: 138px; }
+    h1 { font-size: 24px; }
+    .couch { height: 132px; }
+    .chip { min-height: 36px; font-size: 13px; }
+    .bulbs { height: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bulbs i { animation: none; }
+  }
+</style>
+</head>
+<body class="aud">
+<div class="bulbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<header class="top">
+  <div class="brand">
+    <p class="eyebrow">Game Night</p>
+    <h1>Monty <span>voice host</span></h1>
+  </div>
+  <p class="hint">Enter, Space, or Escape to Skip</p>
+  <p class="status" id="status" role="status">Pick an intro. He will not be offended. Much.</p>
+</header>
+<div class="dock" id="dock">
+  <div class="dock-group">
+    <span class="dock-label">Intros</span>
+    <button type="button" class="chip" data-intro="trivia">TV Trivia</button>
+    <button type="button" class="chip" data-intro="wheel">Wheel</button>
+    <button type="button" class="chip" data-intro="close">Close Enough</button>
+  </div>
+  <div class="dock-group">
+    <span class="dock-label">Stings</span>
+    <button type="button" class="chip" data-sting="times-up">Time's up</button>
+    <button type="button" class="chip" data-sting="final-round">Final round</button>
+  </div>
+  <div class="dock-group">
+    <span class="dock-label">Poses</span>
+    <button type="button" class="chip" data-pose="idle">Idle</button>
+    <button type="button" class="chip" data-pose="smirk">Smirk</button>
+    <button type="button" class="chip" data-pose="explain">Explain</button>
+    <button type="button" class="chip" data-pose="hype">Hype</button>
+    <button type="button" class="chip" data-pose="roast">Roast</button>
+    <button type="button" class="chip chip-voice" id="voice-toggle" aria-pressed="true">Host voice on</button>
+  </div>
+  <div class="dock-group" role="group" aria-label="Voice">
+    <span class="dock-label">Voice</span>
+    <button type="button" class="chip" data-voice="monty-radio" aria-pressed="true">Monty — Radio Showman</button>
+    <button type="button" class="chip" data-voice="goofy-barker" aria-pressed="false">Game-Show Ham</button>
+    <button type="button" class="chip" data-voice="radio-demon" aria-pressed="false">Radio Demon</button>
+    <button type="button" class="chip" data-voice="squeaky-gremlin" aria-pressed="false">Squeaky Sidekick</button>
+    <button type="button" class="chip" data-voice="posh-ham" aria-pressed="false">Theatrical Ham</button>
+  </div>
+</div>
+<div class="room" aria-hidden="true">
+  <svg class="lamp" viewBox="0 0 120 280">
+    <path d="M58 86 L46 250 H74 L62 86" fill="#3a2a22"/>
+    <rect x="40" y="246" width="40" height="8" rx="2" fill="#2a1c16"/>
+    <path d="M28 88 H92 L78 18 H42 Z" fill="#f5c518"/>
+    <path d="M42 18 H78 L72 6 H48 Z" fill="#ffe9a8"/>
+    <rect x="56" y="78" width="8" height="14" fill="#c4922e"/>
+  </svg>
+  <svg class="table" viewBox="0 0 160 150">
+    <ellipse cx="80" cy="78" rx="62" ry="16" fill="#4a3024"/>
+    <rect x="74" y="78" width="12" height="52" fill="#3a2418"/>
+    <rect x="48" y="126" width="64" height="8" rx="2" fill="#2a1a12"/>
+    <ellipse cx="80" cy="70" rx="36" ry="12" fill="#f7f2ea"/>
+    <ellipse cx="80" cy="66" rx="28" ry="10" fill="#ffe08a"/>
+    <circle cx="68" cy="62" r="5" fill="#fff6d2"/>
+    <circle cx="84" cy="58" r="4.5" fill="#fff6d2"/>
+    <circle cx="94" cy="64" r="3.5" fill="#fff1b8"/>
+    <circle cx="76" cy="66" r="3" fill="#fff6d2"/>
+  </svg>
+  <svg class="couch" viewBox="0 0 1200 200" preserveAspectRatio="none">
+    <rect x="70" y="28" width="1060" height="96" rx="28" fill="#2c2344"/>
+    <rect x="40" y="78" width="1120" height="78" rx="26" fill="#3d315c"/>
+    <rect x="24" y="64" width="78" height="108" rx="22" fill="#241c38"/>
+    <rect x="1098" y="64" width="78" height="108" rx="22" fill="#241c38"/>
+    <path d="M150 40 H360 M430 40 H700 M770 40 H1040" stroke="#4a3d6e" stroke-width="4" stroke-linecap="round"/>
+    <rect x="180" y="70" width="150" height="78" rx="16" fill="#ff8a5b"/>
+    <rect x="860" y="64" width="170" height="86" rx="18" fill="#f5c518"/>
+    <rect x="210" y="168" width="18" height="22" fill="#1a1224"/>
+    <rect x="970" y="168" width="18" height="22" fill="#1a1224"/>
+  </svg>
+</div>
+<script src="gn-voice.js"></script>
+<script>
+(function () {
+  var ticket = 0;
+  var statusEl = document.getElementById("status");
+  var voiceBtn = document.getElementById("voice-toggle");
+  var dock = document.getElementById("dock");
+  var lastAudible = { kind: "sting", id: "times-up" };
+
+  function status(text) { statusEl.textContent = text; }
+
+  function mark(btn) {
+    var nodes = document.querySelectorAll(".chip");
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      if (nodes[i].id === "voice-toggle") continue;
+      if (nodes[i].getAttribute("data-voice")) continue;
+      nodes[i].classList.remove("is-on");
+    }
+    if (btn) btn.classList.add("is-on");
+  }
+
+  function chipFor(attr, value) {
+    var nodes = document.querySelectorAll("[" + attr + "]");
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute(attr) === value) return nodes[i];
+    }
+    return null;
+  }
+
+  function paintVoice() {
+    var on = window.GNHost.isEnabled();
+    voiceBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    voiceBtn.textContent = on ? "Host voice on" : "Host voice off";
+  }
+
+  function paintVoices() {
+    var id = window.GNHost.getVoice();
+    var nodes = document.querySelectorAll("[data-voice]");
+    var i, on;
+    for (i = 0; i < nodes.length; i++) {
+      on = nodes[i].getAttribute("data-voice") === id;
+      if (on) nodes[i].classList.add("is-on");
+      else nodes[i].classList.remove("is-on");
+      nodes[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  function fitStage() {
+    var bottom = dock.getBoundingClientRect().bottom;
+    document.body.style.setProperty("--gnv-top", Math.ceil(bottom + 28) + "px");
+  }
+
+  function runIntro(id, btn, at, hold) {
+    var mine = ++ticket;
+    var skipped = false;
+    lastAudible = { kind: "intro", id: id };
+    mark(btn);
+    status("On the air. Skip whenever you want.");
+    window.GNHost.intro(id, {
+      at: at || 0,
+      hold: !!hold,
+      onSkip: function () { if (mine === ticket) skipped = true; },
+      onDone: function () {
+        if (mine !== ticket) return;
+        status(skipped ? "Skipped. The game would start now." : "Intro finished. The game would start now.");
+      }
+    });
+  }
+
+  function runSting(id, btn) {
+    var mine = ++ticket;
+    lastAudible = { kind: "sting", id: id };
+    mark(btn);
+    status("Sting. It leaves on its own.");
+    window.GNHost.sting(id, {
+      onDone: function () {
+        if (mine !== ticket) return;
+        status("Sting done.");
+      }
+    });
+  }
+
+  function runPose(name, btn) {
+    ticket++;
+    mark(btn);
+    window.GNHost.pose(name);
+    status("Pose: " + name + ".");
+  }
+
+  function toggleVoice() {
+    window.GNHost.setEnabled(!window.GNHost.isEnabled());
+    paintVoice();
+    status(window.GNHost.isEnabled() ? "Host voice on." : "Host voice off. He still mouths the words.");
+  }
+
+  function pickVoice(id, btn) {
+    var label = btn.textContent || id;
+    window.GNHost.setVoice(id);
+    paintVoices();
+    if (lastAudible.kind === "intro") {
+      runIntro(lastAudible.id, chipFor("data-intro", lastAudible.id), 0, false);
+      status(label + ". Same intro, new voice.");
+    } else {
+      runSting(lastAudible.id, chipFor("data-sting", lastAudible.id));
+      status(label + ". Same sting, new voice.");
+    }
+  }
+
+  dock.addEventListener("click", function (e) {
+    var btn = e.target;
+    while (btn && btn !== dock && btn.tagName !== "BUTTON") btn = btn.parentNode;
+    if (!btn || btn === dock) return;
+    if (btn.id === "voice-toggle") { toggleVoice(); return; }
+    if (btn.getAttribute("data-voice")) { pickVoice(btn.getAttribute("data-voice"), btn); return; }
+    if (btn.getAttribute("data-intro")) runIntro(btn.getAttribute("data-intro"), btn, 0, false);
+    else if (btn.getAttribute("data-sting")) runSting(btn.getAttribute("data-sting"), btn);
+    else if (btn.getAttribute("data-pose")) runPose(btn.getAttribute("data-pose"), btn);
+  });
+
+  function query() {
+    var out = {};
+    var search = location.search.replace(/^\?/, "");
+    var parts, i, pair;
+    if (!search) return out;
+    parts = search.split("&");
+    for (i = 0; i < parts.length; i++) {
+      pair = parts[i].split("=");
+      out[decodeURIComponent(pair[0] || "")] = decodeURIComponent(pair[1] || "");
+    }
+    return out;
+  }
+
+  paintVoice();
+  paintVoices();
+  fitStage();
+  window.addEventListener("resize", fitStage);
+  var q = query();
+  var at = parseFloat(q.at);
+  if (!(at > 0)) at = 0;
+  if (q.play) runIntro(q.play, chipFor("data-intro", q.play), at, q.hold === "1");
+  else if (q.sting) runSting(q.sting, chipFor("data-sting", q.sting));
+  else if (q.pose) runPose(q.pose, chipFor("data-pose", q.pose));
+  else runPose("idle", chipFor("data-pose", "idle"));
+})();
+</script>
+</body>
+</html>

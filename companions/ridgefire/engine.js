@@ -1,11 +1,11 @@
 /* Ridgefire: game simulation. The TV runs it (authoritative). ES5 only.
    World units: the view is 960 x 540. y grows downward.
-   Players: run, jump, aim in 8 directions, fire. Shared lives. A hit knocks a
-   player down; a teammate standing close revives them. If everyone is down,
-   one shared life is spent and everyone gets back up at the checkpoint.
+   Players: run, jump, aim in 8 directions, fire. Hold down on the ground to
+   lay flat, or to enter a pipe. Hold up at a door. Shared lives. A hit knocks
+   a player down; a teammate standing close revives them. If everyone is down,
+   one shared life is spent and everyone gets back up on solid ground.
 
-   Preview (Contra + Mario): stomps, bumpable blocks, pipes and hidden doors
-   into short secret rooms with strong rewards. */
+   Stomps, bumpable blocks, pipes and hidden doors into short secret rooms. */
 (function (root) {
   "use strict";
 
@@ -15,7 +15,9 @@
   var JUMP_V = -760;
   var MAX_FALL = 1100;
   var PW = 30, PH = 54;
-  var CROUCH_H = 36;
+  var PRONE_H = 18;              /* lay flat: about a third of standing height */
+  var CROUCH_H = PRONE_H;
+  var SAFE_PAD = 40;
   var FIRE_GAP = { rifle: 0.17, spread: 0.3, laser: 0.11 };
   var BULLET_SPEED = 780;
   var START_LIVES = 5;
@@ -297,15 +299,21 @@
     attachZone(S, z, false);
     S.cam = 0;
     if (z.bossX == null) S.cam = 0;
-    var i, p, x = px, y = py;
+    var i, p, base = nearestSafeX(S, px || 80);
     for (i = 0; i < S.players.length; i++) {
       p = S.players[i];
-      p.x = x + i * 40;
-      p.y = y;
+      var sx = nearestSafeX(S, base + i * 36);
+      var gt = groundTopAt(sx + PW / 2, S);
+      var feet = gt == null ? 440 : gt;
+      p.x = sx;
+      /* Keep a pop-out above the pipe when that landing is solid. */
+      p.y = Math.min(typeof py === "number" ? py : feet - PH, feet - PH);
       p.vx = 0; p.vy = 0;
       p.pipeT = 0;
+      p.onGround = false;
+      p.safeX = sx;
     }
-    S.cam = Math.max(0, Math.min(S.camMax, (px || 0) - 200));
+    S.cam = Math.max(0, Math.min(S.camMax, (base || 0) - 200));
     ev(S, "zone", px || 0, py || 0, name);
     return true;
   }
@@ -320,6 +328,46 @@
   }
   function groundTopAt(x, S) {
     return groundTopAtIn((S && S.grounds) ? S.grounds : MAIN.grounds, x);
+  }
+
+  function groundSegAt(S, x) {
+    var grounds = (S && S.grounds) ? S.grounds : MAIN.grounds;
+    var i, g;
+    for (i = 0; i < grounds.length; i++) {
+      g = grounds[i];
+      if (x >= g[0] && x <= g[0] + g[1]) return g;
+    }
+    return null;
+  }
+
+  /* Feet on one solid span, inset from both lips. */
+  function standIsSafe(S, x) {
+    if (!(x >= 0)) return false;
+    var mid = groundSegAt(S, x + PW / 2);
+    if (!mid) return false;
+    return (x - SAFE_PAD) >= mid[0] && (x + PW + SAFE_PAD) <= mid[0] + mid[1];
+  }
+
+  function nearestSafeX(S, prefer) {
+    var limit = (S && S.levelEnd) ? S.levelEnd : MAIN.end;
+    var x = typeof prefer === "number" ? prefer : 80;
+    if (standIsSafe(S, x)) return x;
+    var step = 4, d;
+    for (d = step; x - d >= 0; d += step) if (standIsSafe(S, x - d)) return x - d;
+    for (d = step; x + d < limit - PW; d += step) if (standIsSafe(S, x + d)) return x + d;
+    return 80;
+  }
+
+  function placeSafe(S, p, prefer) {
+    var x = nearestSafeX(S, prefer);
+    var g = groundTopAt(x + PW / 2, S);
+    p.x = x;
+    p.y = (g == null ? 440 : g) - PH;
+    p.vx = 0;
+    p.vy = 0;
+    p.onGround = true;
+    p.crouch = false;
+    p.safeX = x;
   }
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -344,7 +392,8 @@
       face: 1, aim: 0, onGround: true, crouch: false,
       down: false, gone: false, revive: 0, inv: 2.0,
       weapon: "rifle", cool: 0, run: 0, flash: 0,
-      lastJd: 0, score: 0, active: true, shield: 0, pipeT: 0
+      lastJd: 0, score: 0, active: true, shield: 0, pipeT: 0,
+      safeX: 120 + slot * 50
     };
   }
 
@@ -387,8 +436,12 @@
     while (used[slot]) slot++;
     var p = newPlayer(uid, slot);
     p.x = S.cam + 120 + slot * 40;
-    var top = groundTopAt(p.x + PW / 2, S);
-    p.y = (top == null ? 440 : top) - PH;
+    if (!standIsSafe(S, p.x)) placeSafe(S, p, p.x);
+    else {
+      var top = groundTopAt(p.x + PW / 2, S);
+      p.y = (top == null ? 440 : top) - PH;
+      p.safeX = p.x;
+    }
     S.players.push(p);
     return p;
   }
@@ -476,7 +529,7 @@
 
   function tryEnter(S, p, inp, dt) {
     var i, pp, d, box;
-    if (S.transit > 0) return;
+    if (S.transit > 0) return false;
     /* pipes */
     for (i = 0; i < S.pipes.length; i++) {
       pp = S.pipes[i];
@@ -484,13 +537,16 @@
       if (!overlap(p.x + 4, p.y + 8, PW - 8, PH - 8, box.x, box.y, box.w, box.h)) continue;
       if (pp.dir === "down" && p.onGround && inp.y > 0) {
         p.pipeT += dt;
+        p.vx = 0;
+        p.crouch = false;
         if (p.pipeT > 0.22) startTransit(S, pp.to, pp.tx, pp.ty);
-        return;
+        return true;
       }
       if (pp.dir === "up" && inp.y < 0) {
         p.pipeT += dt;
+        p.vx = 0;
         if (p.pipeT > 0.18) startTransit(S, pp.to, pp.tx, pp.ty);
-        return;
+        return true;
       }
     }
     /* doors: hold up */
@@ -498,11 +554,13 @@
       d = S.doors[i];
       if (overlap(p.x + 2, p.y + 2, PW - 4, PH - 2, d.x, d.y, 52, 80) && inp.y < 0) {
         p.pipeT += dt;
+        p.vx = 0;
         if (p.pipeT > 0.18) startTransit(S, d.to, d.tx, d.ty);
-        return;
+        return true;
       }
     }
     p.pipeT = 0;
+    return false;
   }
 
   function startTransit(S, name, x, y) {
@@ -618,7 +676,10 @@
         p.vx *= 0.9;
         var lt = landOn(S, p, pb, p.x, p.y, dt);
         if (lt != null) { p.y = lt - PH; p.vy = 0; }
-        if (p.y > VIEW_H + 200) { p.y = 100; p.x = S.cam + 200; p.vy = 0; }
+        if (p.y > VIEW_H + 80) {
+          placeSafe(S, p, p.safeX != null ? p.safeX : p.x);
+          p.down = true;
+        }
         var helper = false;
         for (j = 0; j < S.players.length; j++) {
           var q = S.players[j];
@@ -635,11 +696,23 @@
       standing++;
 
       var sx = inp.x | 0, sy = inp.y | 0;
+      /* A pipe mouth or a door wins over lying flat. */
+      if (tryEnter(S, p, inp, dt)) {
+        if (sx) p.face = sx;
+        p.crouch = false;
+        p.vx = 0;
+        continue;
+      }
       p.crouch = sy > 0 && p.onGround;
       if (sx) p.face = sx;
-      p.aim = aimFrom(sx, sy, p.face);
-      p.vx = p.crouch ? 0 : sx * RUN;
-      if (sx && p.onGround) p.run += dt * 12; else if (!sx) p.run = 0;
+      if (p.crouch) {
+        p.aim = p.face < 0 ? 4 : 0;
+        p.vx = 0;
+      } else {
+        p.aim = aimFrom(sx, sy, p.face);
+        p.vx = sx * RUN;
+      }
+      if (sx && p.onGround && !p.crouch) p.run += dt * 12; else if (!sx) p.run = 0;
 
       var jd = inp.jd || 0;
       if (jd !== p.lastJd) {
@@ -660,7 +733,9 @@
       p.x += p.vx * dt;
       var leftWall = S.cam + 6, rightWall = (S.bossLock && S.bossX != null) ? S.bossX + VIEW_W - PW - 6 : S.levelEnd - PW;
       if (S.bossLock && S.boss && !S.boss.dead) rightWall = Math.min(rightWall, S.boss.x - PW + 4);
+      var unclamped = p.x;
       p.x = clamp(p.x, leftWall, rightWall);
+      if (p.x > unclamped && !standIsSafe(S, p.x) && (standIsSafe(S, unclamped) || p.inv > 0)) p.x = unclamped;
       resolveX(S, p, prevX);
       p.y += p.vy * dt;
       headBump(S, p, prevTop);
@@ -680,14 +755,20 @@
         }
         if (!onPlat && (g == null || Math.abs(p.y + PH - g) > 2)) p.onGround = false;
       }
+      if (p.onGround && standIsSafe(S, p.x)) p.safeX = p.x;
       if (p.y > VIEW_H + 60) {
-        p.down = true; p.revive = 0;
-        p.x = S.cam + 160; p.y = 60; p.vy = 0;
+        var back = p.safeX != null ? p.safeX : ((S.checkpoints && S.checkpoints[S.checkpoint]) || 0);
+        if (p.inv > 0) {
+          placeSafe(S, p, back);
+          p.down = false;
+          continue;
+        }
+        placeSafe(S, p, back);
+        p.down = true;
+        p.revive = 0;
         ev(S, "down", p.x, p.y, p.slot);
         continue;
       }
-
-      tryEnter(S, p, inp, dt);
 
       if (inp.f && p.cool <= 0) {
         fire(S, p);
@@ -705,21 +786,46 @@
           S.stage = "over"; S.result = "lose";
           ev(S, "lose", 0, 0);
         } else {
-          var cx = S.checkpoints[S.checkpoint] || 0;
-          if (S.zone !== "main") {
-            enterZone(S, "main", Math.max(cx, 80) + 80, 200);
+          var fromSecret = S.zone !== "main";
+          if (fromSecret) {
+            for (i = 0; i < S.players.length; i++) S.players[i].safeX = null;
+            enterZone(S, "main", 120, 200);
+            for (i = 0; i < S.players.length; i++) S.players[i].safeX = null;
           }
+          if (S.checkpoint >= S.checkpoints.length) S.checkpoint = Math.max(0, S.checkpoints.length - 1);
+          var cx = S.checkpoints[S.checkpoint] || 0;
+          var anchor = nearestSafeX(S, S.bossLock && S.bossX != null ? S.bossX + 120 : cx);
+          var taken = [];
+          var minX = 1e9;
           for (i = 0; i < S.players.length; i++) {
             p = S.players[i];
             if (!p.active) continue;
-            p.down = false; p.revive = 0; p.inv = 3;
-            p.x = Math.max(cx, S.bossLock && S.bossX != null ? S.bossX + 80 : 0) + 100 + i * 46;
-            var gt = groundTopAt(p.x + PW / 2, S);
-            p.y = (gt == null ? 440 : gt) - PH; p.vy = 0;
+            var prefer = (!fromSecret && p.safeX != null && standIsSafe(S, p.safeX)) ? p.safeX : anchor;
+            var sxn = nearestSafeX(S, prefer);
+            var nudge = 0, k;
+            while (nudge < 6) {
+              var clash = false;
+              for (k = 0; k < taken.length; k++) if (Math.abs(taken[k] - sxn) < 28) clash = true;
+              if (!clash) break;
+              var alt = nearestSafeX(S, sxn + 40);
+              if (!standIsSafe(S, alt) || alt <= sxn) break;
+              sxn = alt;
+              nudge++;
+            }
+            taken.push(sxn);
+            placeSafe(S, p, sxn);
+            p.down = false;
+            p.revive = 0;
+            p.inv = 2;
+            p.crouch = false;
             if (p.weapon !== "rifle") p.weapon = "rifle";
             p.shield = 0;
+            if (p.x < minX) minX = p.x;
           }
-          if (!S.bossLock) S.cam = Math.max(0, cx - 40);
+          if (!S.bossLock && minX < 1e9) {
+            var backCam = Math.max(0, minX - 220);
+            if (S.cam > backCam) S.cam = backCam;
+          }
           ev(S, "respawn", 0, 0);
         }
       }
@@ -791,7 +897,8 @@
       for (j = 0; j < S.players.length; j++) {
         p = S.players[j];
         if (!p.active || p.down) continue;
-        if (!overlap(p.x + 4, p.y + 4, PW - 8, PH - 6, e.x, e.y, e.w, e.h)) continue;
+        var hbE = p.crouch ? { x: p.x + 4, y: p.y + (PH - PRONE_H), w: PW - 8, h: PRONE_H - 4 } : { x: p.x + 4, y: p.y + 4, w: PW - 8, h: PH - 6 };
+        if (!overlap(hbE.x, hbE.y, hbE.w, hbE.h, e.x, e.y, e.w, e.h)) continue;
         /* Mario stomp: falling onto their head */
         if (p.vy > 80 && p.y + PH < e.y + e.h * 0.55) {
           e.hp -= 2; e.flash = 0.1;
@@ -917,10 +1024,14 @@
 
   function fire(S, p) {
     var a = AIM[p.aim];
-    var ph = p.crouch ? CROUCH_H : PH;
+    var ph = p.crouch ? PRONE_H : PH;
     var ox = p.x + PW / 2 + a[0] * 30;
-    var oy = p.y + (PH - ph) + (p.crouch ? 14 : 20) + a[1] * 26;
-    if (p.crouch && (p.aim === 0 || p.aim === 4)) oy = p.y + PH - 22;
+    var oy = p.y + (PH - ph) + 20 + a[1] * 26;
+    if (p.crouch) {
+      a = p.face < 0 ? AIM[4] : AIM[0];
+      ox = p.x + PW / 2 + a[0] * 34;
+      oy = p.y + PH - 8;
+    }
     var idx = S.players.indexOf(p);
     function shot(dx, dy, dmg, pierce, kind) {
       S.bullets.push({ x: ox, y: oy, vx: dx * BULLET_SPEED, vy: dy * BULLET_SPEED, dmg: dmg, pierce: pierce, life: 1.4, owner: idx, kind: kind || "b" });

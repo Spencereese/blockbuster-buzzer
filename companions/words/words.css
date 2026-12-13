@@ -38,6 +38,9 @@
 .wd-cell.is-blue, .wd-cell.k-blue { background: #2f6fe0; color: #fff; }
 .wd-cell.is-n, .wd-cell.k-n { background: #6e6658; color: #efe7d6; }
 .wd-cell.is-x, .wd-cell.k-x { background: #0b0a0e; color: #ff8a7a; border-color: #e23b3b; }
+.wd-x { position: absolute; top: 2px; left: 50%; width: 11px; height: 11px; margin-left: -5px; pointer-events: none; }
+.wd-cell.k-x { padding: 18px 2px 3px; }
+.wd-cell.is-long { font-size: 9.5px; letter-spacing: -0.03em; line-height: 1.05; overflow-wrap: normal; word-break: normal; }
 .wd-grid.is-key .wd-cell.is-rev span { text-decoration: line-through; opacity: 0.55; }
 .wd-field input { font-size: 20px; }
 .wd-label { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
@@ -51,3 +54,31 @@
 .wd-win.is-gold { color: #f5c518; }
 .wd-win.is-blue { color: #8cc0ff; }
 .wd .bb-actions .btn { flex: 1; }
+
+/* Fill the phone. The grid used to sit in the top third and leave the rest blank. */
+.wd #play {
+  min-height: calc(100dvh - 76px);
+  display: flex;
+  flex-direction: column;
+}
+.wd #play #view {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wd #play:not(.is-ingame) .bb-actions { margin-top: auto; }
+.wd #play.is-ingame .wd-grid {
+  flex: 1 1 auto;
+  align-content: stretch;
+  grid-template-rows: repeat(5, minmax(52px, 1fr));
+  min-height: 58vh;
+}
+.wd #play.is-ingame .wd-cell {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}

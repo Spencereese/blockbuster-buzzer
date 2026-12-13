@@ -43,11 +43,11 @@
     { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write, draw, guess. See how it goes wrong." },
     { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot them." },
     { id: "ridgefire", players: [1, 4], occasion: ["party", "family"], href: "companions/ridgefire/index.html", blurb: "Co-op run-and-gun. Hold your phone sideways." },
-    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/buzzer/index.html?host=1&tv=1", blurb: "No board. The app runs it." },
+    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/blockbuster/index.html", blurb: "Teams buzz and name the movie." },
     { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "No cards needed." },
     { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Team word clues." },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." },
-    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Created by Caleb" }
+    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Needs a TV \u00B7 Created by Caleb", note: true }
   ];
   var byId = {};
 
@@ -69,7 +69,7 @@
   }
 
   function tileHtml(game, way) {
-    if (window.GnTeaser && window.GnTeaser.has(game.id)) return menuTile(game);
+    if (window.GnTeaser && window.GnTeaser.has(game.id)) return menuTile(game, way);
     var art = (window.HubTileArt || {})[game.id];
     var mark = art
       ? '<span class="tile-emblem" aria-hidden="true">' + art.emblem + "</span>"
@@ -83,8 +83,12 @@
 
   /* Console-style card: the game's looping teaser, its name, and icon chips
      (players, minutes). A tap opens that game's menu (menu.html). */
-  function menuTile(game) {
+  function menuTile(game, way) {
     var T = window.GnTeaser, p = game.players || [2, 8], m = game.mins || 20, mt = T.meta(game.id) || {};
+    /* A row with note: true shows its blurb as a small badge on the art.
+       Every TV-only game (registry needsTv) shows "Needs a TV" the same way. */
+    var note = way && way.note ? (way.blurb || game.blurb || "") : "";
+    if (!note && game.needsTv) note = "Needs a TV";
     return '<div class="card-row tile gm-card" data-companion="' + esc(game.id) + '" style="--gm-accent:' + (mt.accent || "#f5c518") + ";--gm-ink:" + (mt.ink || "#1a1020") + '">' +
       '<a class="card" href="menu.html?g=' + esc(game.id) + '">' +
       '<span class="gm-art" aria-hidden="true">' + T.html(game.id, "card") + "</span>" +
@@ -92,6 +96,7 @@
       '<span class="gm-info"><span class="card-title gm-title">' + esc(game.title) + "</span>" +
       '<span class="gm-chips"><span class="gm-chip">' + T.icon("people") + p[0] + "\u2013" + p[1] + "</span>" +
       '<span class="gm-chip">' + T.icon("clock") + m + "</span></span></span>" +
+      (note ? '<span class="gm-note">' + esc(note) + "</span>" : "") +
       '<span class="gm-go" aria-hidden="true">' + T.icon("play") + "</span></a></div>";
   }
 
@@ -110,9 +115,19 @@
     return !!(C && C.inApp() && !C.active());
   }
   var TV_LABEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/></svg>';
+  /* Same order as the TV picker (HUB.GAMES). */
+  function byHubOrder(rows) {
+    var rank = {}, list = (window.HUB && window.HUB.GAMES) || [], i;
+    for (i = 0; i < list.length; i++) rank[list[i]] = i;
+    return rows.slice().sort(function (a, b) {
+      var ra = Object.prototype.hasOwnProperty.call(rank, a.id) ? rank[a.id] : 1000;
+      var rb = Object.prototype.hasOwnProperty.call(rank, b.id) ? rank[b.id] : 1000;
+      return ra - rb;
+    });
+  }
   function renderGames() {
     if (!gameList) return;
-    var rows = HOME_GAMES.filter(function (row) { return byId[row.id]; });
+    var rows = byHubOrder(HOME_GAMES.filter(function (row) { return byId[row.id]; }));
     var C = window.GnCastMode;
     if (!grouped()) {
       gameList.innerHTML = rows.map(function (row) { return tileHtml(byId[row.id], row); }).join("");
@@ -155,11 +170,13 @@
     });
     joinForm.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (joinBusy) return;
       var code = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       var name = joinName.value.replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
       joinCode.value = code;
+      if (joinError) joinError.textContent = "";
       if (code.length !== 4) {
-        badField(joinCode);
+        sayJoin("Enter the 4-letter code on the TV", joinCode);
         return;
       }
       if (!name) {
@@ -167,11 +184,69 @@
         badField(joinName);
         return;
       }
-      location.href = "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
+      joinBusy = true;
+      var btn = joinForm.querySelector("button");
+      if (btn) btn.disabled = true;
+      lookupRoom(code).then(function (open) {
+        if (!open) {
+          sayJoin("Check the code on the TV", joinCode);
+          return;
+        }
+        location.href = joinHref(code, name);
+      }).catch(function () {
+        location.href = joinHref(code, name);
+      }).then(function () {
+        joinBusy = false;
+        if (btn && document.body.contains(btn)) btn.disabled = false;
+      });
     });
+    showReturnedCode();
   }
 
-  /* A missing field shakes and glows red in place; no error line pushes the layout. */
+  var joinBusy = false;
+  function sayJoin(message, field) {
+    if (joinError) joinError.textContent = message || "";
+    if (field) badField(field);
+  }
+  function joinHref(code, name) {
+    return "companions/room/index.html?room=" + code + "&name=" + encodeURIComponent(name);
+  }
+  /* A room we can sit down in: it exists, it is not closed, and it is not past 12 hours. */
+  function roomIsOpen(data) {
+    if (!data) return false;
+    if (data.life && data.life.closed) return false;
+    if (typeof data.createdAt === "number" && data.createdAt > 0 && data.createdAt < Date.now() - 12 * 60 * 60 * 1000) return false;
+    return true;
+  }
+  function lookupRoom(code) {
+    return Promise.all([
+      import("./auth.js"),
+      import("https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js")
+    ]).then(function (mods) {
+      return mods[0].ensureUser().then(function () {
+        return mods[1].get(mods[1].ref(mods[0].db, "rooms/" + code));
+      });
+    }).then(function (snap) {
+      if (!snap || !snap.exists()) return false;
+      return roomIsOpen(snap.val() || {});
+    });
+  }
+  /* The room page sends a bad code back here instead of staying on Buzzer Room. */
+  function showReturnedCode() {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get("badcode") !== "1") return;
+      var code = String(q.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      if (code) joinCode.value = code;
+      sayJoin("Check the code on the TV", joinCode);
+      q.delete("badcode");
+      q.delete("code");
+      var qs = q.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    } catch (e) {}
+  }
+
+  /* A missing field shakes, glows, and takes focus. The join box also sets a short line. */
   function badField(input) {
     input.classList.remove("is-bad");
     void input.offsetWidth;

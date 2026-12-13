@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ridgefire · Game Night</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#070d22">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,7 +24,7 @@
 <script src="../../theme.js"></script>
 <header class="game-bar" id="game-bar">
   <div class="game-bar-start">
-    <a class="icon-btn" href="../../index.html" aria-label="Home">
+    <a class="icon-btn" id="bar-home" href="../../index.html" aria-label="Home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
     </a>
   </div>
@@ -37,7 +37,7 @@
   </div>
 </header>
 <main class="room rf">
-  <p class="connect" id="connect" role="status"></p>
+  <p class="connect rf-ready" id="connect" role="status"><svg viewBox="0 0 280 180" aria-hidden="true"><defs><linearGradient id="rf-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050a22"/><stop offset="1" stop-color="#1b2f63"/></linearGradient></defs><rect width="280" height="180" rx="18" fill="url(#rf-sky)"/><circle cx="210" cy="42" r="16" fill="#fff2c4"/><circle cx="204" cy="38" r="14" fill="#0d1d4a"/><path d="M0 128c40-28 70-8 110-22s70-6 100 8 70 10 70-8v74H0z" fill="#2a263d"/><path d="M0 128c40-28 70-8 110-22s70-6 100 8 70 10 70-8v10c-20 16-50 4-80 8s-70 18-110 22-70-6-90-18z" fill="#3f6b4a"/><circle cx="78" cy="108" r="8" fill="#ff6a3d"/><rect x="70" y="114" width="16" height="12" rx="3" fill="#ffd9a3"/><rect x="84" y="112" width="16" height="4" rx="2" fill="#c9d2e3"/></svg></p>
   <p class="error" id="error" role="alert"></p>
 
   <section id="gate" hidden>
@@ -61,17 +61,30 @@
     <div id="qh-slot" hidden></div>
     <button type="button" class="btn btn-gold rf-start" id="lobby-start" hidden>Start</button>
   </section>
+
+  <section id="over" class="rf-over" hidden>
+    <h2 class="rf-over-title" id="over-title">Game over</h2>
+    <div class="rf-over-art" aria-hidden="true"><svg viewBox="0 0 320 120"><rect width="320" height="120" fill="#070d22"/><circle cx="250" cy="28" r="14" fill="#fff2c4"/><circle cx="244" cy="24" r="12" fill="#070d22"/><path d="M0 86c50-24 90-6 140-16s80 4 180-10v60H0z" fill="#2a263d"/><path d="M0 86c50-24 90-6 140-16s80 4 180-10v8c-40 8-90 4-140 12S50 96 0 94z" fill="#5a9463"/><g transform="translate(150 78)"><path d="M-28 0A28 22 0 0 1 28 0Z" fill="#9aa3b8"/><rect x="-36" y="-3" width="72" height="8" rx="4" fill="#6b7388"/></g></svg></div>
+    <ul class="rf-scores" id="over-scores"></ul>
+    <div class="rf-over-actions" id="over-actions" hidden>
+      <button type="button" class="btn btn-gold" id="over-again">Play again</button>
+      <button type="button" class="btn btn-ghost" id="over-lobby">Lobby</button>
+    </div>
+  </section>
 </main>
 
 <section id="pad" class="rf-pad" hidden aria-label="Controller">
-  <div class="rf-stick" id="stick" aria-label="Move and aim">
+  <div class="rf-stick" id="stick" aria-label="Move and aim. Down lays flat.">
     <div class="rf-stick-base">
-      <i class="rf-ar rf-ar-u"></i><i class="rf-ar rf-ar-d"></i><i class="rf-ar rf-ar-l"></i><i class="rf-ar rf-ar-r"></i>
+      <button type="button" class="rf-ar rf-ar-u" id="pad-up" aria-label="Aim up"></button>
+      <button type="button" class="rf-ar rf-ar-d" id="pad-down" aria-label="Lay flat"></button>
+      <button type="button" class="rf-ar rf-ar-l" id="pad-left" aria-label="Left"></button>
+      <button type="button" class="rf-ar rf-ar-r" id="pad-right" aria-label="Right"></button>
     </div>
     <div class="rf-knob" id="knob"></div>
   </div>
   <div class="rf-mid">
-    <a class="rf-leave" href="../../index.html" aria-label="Home">
+    <a class="rf-leave" id="pad-home" href="../../index.html" aria-label="Home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
     </a>
     <span class="rf-slot" id="pad-slot"></span>
@@ -86,8 +99,18 @@
       <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="32" cy="32" r="7" fill="currentColor"/><path d="M32 4v10M32 50v10M4 32h10M50 32h10" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
     </button>
   </div>
-  <div class="rf-rotate" id="rotate" hidden aria-hidden="true">
-    <svg viewBox="0 0 120 120"><rect x="40" y="14" width="40" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="6"/><path d="M22 92a44 44 0 0 0 76 0" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M92 78l8 16-18 2z" fill="currentColor"/></svg>
+  <div class="rf-rotate" id="rotate" hidden>
+    <div class="rf-rotate-card">
+      <svg viewBox="0 0 168 156" aria-hidden="true"><rect x="66" y="8" width="36" height="64" rx="7" fill="none" stroke="#fff6e8" stroke-width="4"/><rect x="72" y="16" width="24" height="42" rx="3" fill="#1b3a78"/><circle cx="84" cy="64" r="2.4" fill="#fff6e8"/><path d="M28 88a52 28 0 0 0 104 -6" fill="none" stroke="#ffd9a3" stroke-width="4" stroke-linecap="round"/><path d="M124 74l16 12-16 4z" fill="#ffd9a3"/><g transform="translate(136 40) rotate(90)"><rect x="-12" y="-18" width="24" height="40" rx="5" fill="none" stroke="#ff9f43" stroke-width="4"/><rect x="-7" y="-12" width="14" height="24" rx="2" fill="#1b3a78"/></g></svg>
+      <p>Hold sideways</p>
+    </div>
+  </div>
+  <div class="rf-ask" id="home-ask" hidden>
+    <p>Leave this game?</p>
+    <div class="rf-ask-actions">
+      <button type="button" class="btn btn-ghost" id="home-stay">Stay</button>
+      <button type="button" class="btn btn-gold" id="home-go">Home</button>
+    </div>
   </div>
 </section>
 <script src="../../settings.js"></script>

@@ -3,7 +3,7 @@
    phone or the TV runs tick() in a transaction on rooms/{code}/charades/g,
    so a backgrounded host never blocks a step (same pattern as Close Enough).
    The actor (or the host) sends moves in a transaction too:
-     start  ready -> act (the clock starts)
+     start  ready -> a 3-2-1 beat, then act (the clock starts)
      got    the prompt was guessed: +1, next prompt
      skip   next prompt, no point
      flip   review: toggle one prompt between got and missed
@@ -17,7 +17,7 @@
      r, n          current round (1-based), rounds (turns per side)
      turns         [{ a: actor uid, s: side }]   side: gold | blue | uid
      ti            current turn index
-     ph            ready | act | review | over
+     ph            ready | count | act | review | over
      at, dl, nx    phase start, turn deadline, review auto-next time
      cats          enabled packs
      deck, di      prompts this game, next deck index
@@ -35,6 +35,7 @@
   var SECS = [30, 60, 90];
   var ROUNDS = [2, 3, 4];
   var REVIEW_MS = 15000;
+  var COUNT_MS = 3000;
 
   function P() { return root.CharadesPacks; }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -224,6 +225,41 @@
     return !!by && (by === actor(S) || by === opts.host);
   }
 
+  /* The actor is still in the live order. No order means nobody has left. */
+  function actorHere(S, order) {
+    var a = actor(S);
+    if (!a || !order) return true;
+    return order.indexOf(a) !== -1;
+  }
+  /* Drop turns whose actor has left so they stop coming up. A turn already
+     in progress is closed out (points they earned still count) and skipped. */
+  function skipLeft(S, now, order) {
+    var guard = 0, over = false, moved = false;
+    if (!order || !order.length) return { over: false, moved: false };
+    while (!over && S.ph !== "over" && !actorHere(S, order) && guard < 60) {
+      guard += 1;
+      moved = true;
+      if (S.ph === "review") { over = leaveReview(S, now); continue; }
+      if (S.ph === "act" || S.ph === "count") {
+        endTurn(S, now);
+        over = leaveReview(S, now);
+        continue;
+      }
+      if (S.ti + 1 >= S.turns.length) {
+        S.ph = "over";
+        ev(S, "over");
+        over = true;
+      } else {
+        S.ti += 1;
+        var prevR = Math.floor((S.ti - 1) / S.sides), curR = Math.floor(S.ti / S.sides);
+        S.r = curR + 1;
+        openReady(S, now);
+        if (curR > prevR) ev(S, "round");
+      }
+    }
+    return { over: over, moved: moved };
+  }
+
   /* One due step, or one move. opts: order, cfg, teams, custom, life, host,
      move { k, by, i }, rng. Returns { changed, g }. */
   function tick(g, now, opts) {
@@ -250,9 +286,21 @@
     if (stage !== "play" || typeof g.s !== "string") return { changed: false, g: g };
     try { S = JSON.parse(g.s); } catch (e) { return { changed: false, g: g }; }
     if (shiftPause(S, life)) changed = true;
+    var skipped = skipLeft(S, now, order);
+    if (skipped.moved) changed = true;
+    if (skipped.over) over = true;
 
-    if (S.ph === "ready") {
+    if (!over && S.ph === "ready") {
       if (move && move.k === "start" && isActorOrHost(S, opts, move.by)) {
+        S.ph = "count";
+        S.at = now;
+        S.nx = now + COUNT_MS;
+        S.dl = 0;
+        ev(S, "count");
+        changed = true;
+      }
+    } else if (!over && S.ph === "count") {
+      if (now >= S.nx) {
         S.ph = "act";
         S.at = now;
         S.dl = now + S.secs * 1000;
@@ -261,7 +309,7 @@
         ev(S, "go");
         changed = true;
       }
-    } else if (S.ph === "act") {
+    } else if (!over && S.ph === "act") {
       if (now >= S.dl) {
         endTurn(S, now);
         changed = true;
@@ -274,7 +322,7 @@
         endTurn(S, now);
         changed = true;
       }
-    } else if (S.ph === "review") {
+    } else if (!over && S.ph === "review") {
       if (move && move.k === "flip" && isActorOrHost(S, opts, move.by) && S.res && S.res.log[move.i]) {
         S.res.log[move.i].ok = S.res.log[move.i].ok ? 0 : 1;
         S.res.pts = points(S.res.log);
@@ -283,6 +331,13 @@
         over = leaveReview(S, now);
         changed = true;
       }
+    }
+    /* A step can land on someone who already left. Skip them before saving
+       so the TV never deals them a turn. */
+    if (!over) {
+      var again = skipLeft(S, now, order);
+      if (again.moved) changed = true;
+      if (again.over) over = true;
     }
     if (!changed) return { changed: false, g: g };
     out = copy(g);
@@ -318,7 +373,7 @@
   }
 
   root.CharadesEngine = {
-    AVATARS: AVATARS, TEAM_COLORS: TEAM_COLORS, SECS: SECS, ROUNDS: ROUNDS, REVIEW_MS: REVIEW_MS,
+    AVATARS: AVATARS, TEAM_COLORS: TEAM_COLORS, SECS: SECS, ROUNDS: ROUNDS, REVIEW_MS: REVIEW_MS, COUNT_MS: COUNT_MS,
     cleanCfg: cleanCfg, pool: pool, assignTeams: assignTeams, teamOk: teamOk, planTurns: planTurns,
     newGame: newGame, canStart: canStart, tick: tick, turn: turn, actor: actor, side: side,
     points: points, ranked: ranked, winners: winners, sideOf: sideOf

@@ -97,11 +97,11 @@
       <div class="k-row" id="custom-row" role="radiogroup" aria-label="Custom"></div>
       <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
       <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
-        <button type="button" role="radio" data-mode="answer"><span class="k-ico">🧠</span><span>Quiz</span></button>
-        <button type="button" role="radio" data-mode="wheel"><span class="k-ico">🎡</span><span>Wheel</span></button>
-        <button type="button" role="radio" data-mode="pursuit"><span class="k-ico">🏁</span><span>Pursuit</span></button>
-        <button type="button" role="radio" data-mode="vote"><span class="k-ico">👉</span><span>Likely</span></button>
-        <button type="button" role="radio" data-mode="fib"><span class="k-ico">🤥</span><span>Fib</span></button>
+        <button type="button" role="radio" data-mode="answer"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 18c0-3.2 2.6-5 5.4-5 3 0 5.2 1.8 5.2 4.4 0 2.6-2 3.8-3.8 4.8-1.4.8-2 1.6-2 3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><circle cx="24.6" cy="32" r="1.7" fill="currentColor"/></svg></span><span>Quiz</span></button>
+        <button type="button" role="radio" data-mode="wheel"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 24 L24 9 A15 15 0 0 1 37.5 29 Z" fill="currentColor" opacity=".85"/><path d="M24 9 L24 24 L10.5 29 A15 15 0 0 1 24 9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg></span><span>Wheel</span></button>
+        <button type="button" role="radio" data-mode="pursuit"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8v32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M16 10h20l-5 7 5 7H16z" fill="currentColor"/></svg></span><span>Pursuit</span></button>
+        <button type="button" role="radio" data-mode="vote"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M20 42V16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 16c0-4 3.2-6 6-6s6 2 6 6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M32 22v8c0 6-4 12-12 12h-2c-5 0-8-3-8-8v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 30h6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span>Likely</span></button>
+        <button type="button" role="radio" data-mode="fib"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="8" y="12" width="20" height="26" rx="3" transform="rotate(-12 18 25)" fill="none" stroke="currentColor" stroke-width="3"/><rect x="20" y="10" width="20" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M26 20h8M26 26h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span>Fib</span></button>
       </div>
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-cvote t-team" id="h-team" role="group" aria-label="Pick your team" hidden></div>
@@ -223,7 +223,7 @@
         <form id="set-meta" class="t-set-meta" autocomplete="off">
           <label class="field t-set-emoji" for="set-emoji">
             <span class="sr-only">Emoji</span>
-            <input id="set-emoji" type="text" maxlength="8" placeholder="🙂" aria-label="Emoji">
+            <input id="set-emoji" type="text" maxlength="8" placeholder="Mark" aria-label="Mark">
           </label>
           <label class="field t-set-name" for="set-name">
             <span class="sr-only">Name</span>
@@ -233,10 +233,10 @@
         </form>
         <div class="k-colors" id="set-colors" role="radiogroup" aria-label="Colour"></div>
         <div class="kinds t-set-vis k-vis" id="set-vis" role="radiogroup" aria-label="Who can see it">
-          <button type="button" role="radio" data-vis="private" aria-label="Private">🔒</button>
-          <button type="button" role="radio" data-vis="shared" aria-label="Shared">👥</button>
+          <button type="button" role="radio" data-vis="private" aria-label="Private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V8a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          <button type="button" role="radio" data-vis="shared" aria-label="Shared"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="9" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 17c.6-2.2 2.2-3.2 3.5-3.2s2.9 1 3.5 3.2M12.5 17c.6-2.2 2.2-3.2 3.5-3.2s2.9 1 3.5 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
-        <a class="t-set-nudge k-nudge" id="set-nudge" href="../../profile.html" aria-label="Sign in to share" hidden>🔑</a>
+        <a class="t-set-nudge k-nudge" id="set-nudge" href="../../profile.html" aria-label="Sign in to share" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12h9l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <button type="button" class="btn btn-ghost t-fill" id="set-mc" hidden aria-label="Fill in answers">
           <span class="t-fill-label">Fill in answers</span>
           <span class="t-fill-mark" aria-hidden="true"></span>
@@ -248,6 +248,9 @@
     </div>
 
     <div id="play" hidden>
+      <div class="t-host-row" id="h-bar">
+        <button type="button" class="t-host-open" id="host-open" aria-haspopup="dialog" aria-controls="host-sheet" aria-expanded="false">Host</button>
+      </div>
       <p class="phase" id="q-meta"></p>
       <div class="t-pu" id="h-pu" hidden></div>
       <p class="t-question" id="h-question"></p>
@@ -289,41 +292,55 @@
       </div>
       <ol class="order" id="h-order" aria-label="Buzz order"></ol>
       <ul class="score-list t-results" id="h-results" aria-label="Answers (tap to flip right or wrong)" hidden></ul>
-      <button type="button" class="btn btn-gold" id="advance">Show question</button>
-      <button type="button" class="btn btn-gold" id="reveal">Reveal answer</button>
-      <div class="t-bar" id="h-bar">
-        <span class="t-bar-group" id="remote" hidden>
-          <button type="button" class="t-bar-btn" id="pause">Pause</button>
-          <button type="button" class="t-bar-btn" id="skip" aria-label="Skip question">Skip</button>
-        </span>
-        <button type="button" class="t-bar-btn" id="timer-open" aria-expanded="false" aria-controls="fair" hidden>Timer</button>
-        <button type="button" class="t-bar-btn" id="more-open" aria-expanded="false" aria-controls="more">More</button>
-      </div>
-      <div class="fair" id="fair" hidden>
-        <p class="fair-time" id="fair-time">0:20</p>
-        <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
-          <button type="button" data-sec="10">10s</button>
-          <button type="button" data-sec="20" aria-pressed="true">20s</button>
-          <button type="button" data-sec="30">30s</button>
-        </div>
-        <div class="fair-actions">
-          <button type="button" class="btn btn-gold" id="fair-go">Start</button>
-          <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
-        </div>
-      </div>
-      <div class="t-more" id="more" hidden>
-        <button type="button" class="t-bar-btn" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
-        <button type="button" class="t-bar-btn" id="adjust-scores" aria-pressed="false">Fix scores</button>
-        <button type="button" class="t-bar-btn" id="end">End game</button>
-        <button type="button" class="t-bar-btn" id="play-leave">Leave room</button>
-        <p class="new-confirm" id="end-confirm" hidden>
-          <span>End the game and show final scores?</span>
-          <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
-          <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
-        </p>
+      <div class="t-forward" id="t-forward">
+        <button type="button" class="btn btn-gold" id="advance" data-act="advance">Next question</button>
+        <button type="button" class="btn btn-gold" id="reveal" hidden>Reveal answer</button>
       </div>
       <h2 class="section-label" id="scores-label">Scores</h2>
       <ul class="score-list people t-hscores" id="h-scores" aria-labelledby="scores-label"></ul>
+    </div>
+    <div class="t-sheet t-host-sheet" id="host-sheet" role="dialog" aria-modal="true" aria-labelledby="host-sheet-title" hidden>
+      <div class="t-sheet-card">
+        <div class="t-sheet-head">
+          <h2 class="t-sheet-title" id="host-sheet-title">Host</h2>
+          <button type="button" class="btn btn-gold t-sheet-done" id="host-done">Done</button>
+        </div>
+        <div class="t-host-actions">
+          <div id="remote">
+            <button type="button" class="btn btn-ghost" id="pause">Pause</button>
+            <button type="button" class="btn btn-ghost" id="skip" aria-label="Skip question">Skip question</button>
+            <p class="new-confirm" id="skip-confirm" hidden>
+              <span id="skip-ask">Skip this question?</span>
+              <button type="button" class="btn btn-gold" id="skip-yes">Yes, skip</button>
+              <button type="button" class="btn btn-ghost" id="skip-no">Keep playing</button>
+            </p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="adjust-scores" aria-pressed="false">Fix scores</button>
+          <button type="button" class="btn btn-ghost" id="end">End game</button>
+          <p class="new-confirm" id="end-confirm" hidden>
+            <span>End the game and show final scores?</span>
+            <button type="button" class="btn btn-gold" id="end-yes">Yes, end it</button>
+            <button type="button" class="btn btn-ghost" id="end-no">Keep playing</button>
+          </p>
+          <button type="button" class="btn btn-ghost" id="play-leave">Leave room</button>
+          <button type="button" class="t-bar-btn" id="wager-toggle" aria-pressed="false" hidden>Final wager: Off</button>
+          <button type="button" class="t-bar-btn" id="timer-open" aria-expanded="false" aria-controls="fair" hidden>Timer</button>
+          <button type="button" class="t-bar-btn" id="more-open" aria-expanded="false" aria-controls="more" hidden>More</button>
+          <div class="fair" id="fair" hidden>
+            <p class="fair-time" id="fair-time">0:20</p>
+            <div class="fair-presets" id="fair-presets" role="group" aria-label="Countdown length">
+              <button type="button" data-sec="10">10s</button>
+              <button type="button" data-sec="20" aria-pressed="true">20s</button>
+              <button type="button" data-sec="30">30s</button>
+            </div>
+            <div class="fair-actions">
+              <button type="button" class="btn btn-gold" id="fair-go">Start</button>
+              <button type="button" class="btn btn-ghost" id="fair-stop" disabled>Stop</button>
+            </div>
+          </div>
+          <div class="t-more" id="more" hidden></div>
+        </div>
+      </div>
     </div>
     <div class="t-reacts" id="h-reacts" role="group" aria-label="Send a reaction to the TV" hidden></div>
   </section>

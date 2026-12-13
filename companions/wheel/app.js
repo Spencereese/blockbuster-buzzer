@@ -22,7 +22,10 @@ const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls", "close"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
-  "play", "room-code", "code-label", "hint", "view", "remote"].forEach((id) => { els[id] = $(id); });
+  "play", "room-code", "code-label", "hint", "view", "row-leave", "host-open", "host-sheet", "host-done",
+  "h-newpz", "h-newpz-ask", "h-newpz-yes", "h-newpz-no",
+  "h-drop", "h-drop-ask", "h-drop-ask-text", "h-drop-yes", "h-drop-no",
+  "h-reset", "h-reset-ask", "h-reset-yes", "h-reset-no"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -40,7 +43,7 @@ let lastHtml = "";
 let sending = false;
 let sendingA = -1;
 let note = "";
-let resetArm = 0;
+let hostOpen = false;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function setHint(text) { if (els.hint) els.hint.textContent = text || ""; }
@@ -499,6 +502,8 @@ function pump() {
 /* ---------- moves ---------- */
 
 async function doMove(k, v) {
+  /* The letter tap is the gesture that unlocks audio, before the result comes back. */
+  if (window.WheelTone) { try { window.WheelTone.unlock(); } catch (e) {} }
   if (!S) return;
   /* Don't drop a new spin/vowel after a hit just because the previous
      write is still finishing. Firebase already applied it (a moved). */
@@ -643,8 +648,28 @@ function wheelHtml() {
 
 function lettersHtml(set, kind) {
   const rev = S.rev || "";
-  return `<div class="wl-keys is-${kind}">` + set.split("").map((ch) =>
-    `<button type="button" class="wl-key" data-${kind}="${ch}" ${rev.indexOf(ch) !== -1 ? "disabled" : ""}>${ch}</button>`).join("") + "</div>";
+  const answer = E.puzzleOf(S).answer;
+  return `<div class="wl-keys is-${kind}">` + set.split("").map((ch) => {
+    const used = rev.indexOf(ch) !== -1;
+    const hit = used && answer.indexOf(ch) !== -1;
+    const miss = used && !hit;
+    const cls = "wl-key" + (hit ? " is-hit" : "") + (miss ? " is-miss" : "");
+    const label = miss ? ch + ", not in the puzzle" : hit ? ch + ", in the puzzle" : ch;
+    return `<button type="button" class="${cls}" data-${kind}="${ch}" aria-label="${esc(label)}" ${used ? "disabled" : ""}>${ch}</button>`;
+  }).join("") + "</div>";
+}
+
+function usedHtml() {
+  const rev = S.rev || "";
+  const answer = E.puzzleOf(S).answer;
+  let html = '<p class="wl-used" aria-label="Letters called">';
+  for (let i = 0; i < 26; i++) {
+    const ch = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".charAt(i);
+    if (rev.indexOf(ch) === -1) html += "<span>" + ch + "</span>";
+    else if (answer.indexOf(ch) !== -1) html += '<b class="is-hit">' + ch + "</b>";
+    else html += '<s class="is-miss">' + ch + "</s>";
+  }
+  return html + "</p>";
 }
 
 function turnHtml() {
@@ -656,7 +681,9 @@ function turnHtml() {
   const waiting = sending ? '<p class="fine t-left">Sending\u2026</p>' : "";
   const tip = note ? `<p class="wl-note" role="alert">${esc(note)}</p>` : "";
   if (S.ph === "solved") {
-    return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p><p class="fine t-left">${S.r >= S.n ? "Final scores coming up\u2026" : "Next round in a moment\u2026"}</p>`;
+    const last = S.r >= S.n;
+    return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p>` +
+      `<button type="button" class="btn btn-gold" id="act-next">${last ? "Final scores" : "Next round"}</button>`;
   }
   if (S.ph === "spun" || (landHold && Date.now() < landHold)) {
     const ang = S.ph === "spun" ? (S.rf || 0) : (S.rot || 0);
@@ -760,10 +787,24 @@ function renderPlay() {
   const mine = (S.rb || {})[uid] || 0;
   const spinMoment = isSpinMoment();
   if (spinMoment) {
-    return `<div class="wl-turn">${turnHtml()}</div>`;
+    return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
   }
   return `<p class="wl-round">Round ${S.r} of ${S.n} \u00b7 You: <b>${E.money(mine)}</b></p>
-    ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${takeoverHtml()}`;
+    ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${usedHtml()}${takeoverHtml()}`;
+}
+
+/* Spin moment hides the scores and the top-right row, and it has no letter
+   keys. The player chips and Leave sit under the wheel. Everywhere else,
+   Leave is the top-right pill (same row as Host, not inside the Host sheet
+   and not under the letter keys). Both ask "Leave?" first, same as the
+   back arrow. */
+function playFootHtml() {
+  const turn = E.current(S);
+  const chips = '<ul class="wl-foot-who" aria-label="Players">' + S.o.map((pid) =>
+    `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
+    `<i style="background:${avOf(pid)}"></i><span>${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
+    `<b>${E.money((S.rb || {})[pid] || 0)}</b></li>`).join("") + "</ul>";
+  return `<div class="wl-play-foot">${chips}<button type="button" class="wl-leave" id="wl-leave">Leave</button></div>`;
 }
 
 function renderLobby() {
@@ -803,16 +844,34 @@ function renderOver() {
       <button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>`;
 }
 
-function remoteHtml() {
-  if (!isHost() || !S || wn().stage !== "play") return "";
-  const who = nameOf(E.current(S));
-  const solved = S.ph === "solved";
-  const gone = !solved && S.o.length > 1 && playerGone(E.current(S));
-  return `<p class="wl-remote-label">Host tools</p><div class="wl-tools">
-    ${solved ? `<button type="button" class="btn btn-ghost" id="h-next">Next round now</button>` : ""}
-    <button type="button" class="btn btn-ghost" id="h-newpz">New puzzle</button>
-    ${gone ? `<button type="button" class="btn btn-ghost" id="h-drop">Remove ${esc(who)}</button>` : ""}
-    <button type="button" class="btn btn-ghost wl-danger" id="h-reset">${resetArm > Date.now() ? "Tap again to reset" : "Reset game"}</button></div>`;
+function closeHostAsks() {
+  ["h-newpz-ask", "h-drop-ask", "h-reset-ask"].forEach((id) => { if (els[id]) els[id].hidden = true; });
+}
+function openHost(on) {
+  hostOpen = !!on;
+  if (!hostOpen) closeHostAsks();
+  show(els["host-sheet"], hostOpen);
+  if (els["host-open"]) els["host-open"].setAttribute("aria-expanded", String(hostOpen));
+  document.body.classList.toggle("wl-sheet-open", hostOpen);
+}
+function askLeave() {
+  if (window.GnLife && window.GnLife.back && window.GnLife.back()) return;
+}
+function paintRowLeave() {
+  const on = !!S && wn().stage === "play" && !isSpinMoment();
+  show(els["row-leave"], on);
+}
+function paintHostTools() {
+  const on = isHost() && !!S && wn().stage === "play" && !isSpinMoment();
+  show(els["host-open"], on);
+  if (!on && hostOpen) openHost(false);
+  const who = S ? nameOf(E.current(S)) : "";
+  const solved = S && S.ph === "solved";
+  const gone = !!(S && !solved && S.o.length > 1 && playerGone(E.current(S)));
+  show(els["h-drop"], gone);
+  if (!gone && els["h-drop-ask"]) els["h-drop-ask"].hidden = true;
+  if (els["h-drop"]) els["h-drop"].textContent = gone ? "Remove " + who : "Remove player";
+  if (els["h-drop-ask-text"]) els["h-drop-ask-text"].textContent = "Remove " + who + "?";
 }
 
 let qh = null;
@@ -843,6 +902,72 @@ async function quickHost() {
 }
 
 let lastTurnBuzz = "";
+let cueSeen = -1;
+let missTimer = 0;
+function cueFresh(e) {
+  if (!e || typeof e.at !== "number") return false;
+  const age = serverNow() - e.at;
+  return age >= -1000 && age < 2200;
+}
+function dismissMiss() {
+  clearTimeout(missTimer);
+  missTimer = 0;
+  const box = $("wl-miss");
+  if (!box) return;
+  box.classList.remove("is-on");
+  box.hidden = true;
+}
+function paintMiss(letter) {
+  const box = $("wl-miss");
+  if (!box || !E.missCallout) return;
+  const call = E.missCallout(letter);
+  const title = $("wl-miss-title");
+  const sub = $("wl-miss-sub");
+  if (title) title.textContent = call.title;
+  if (sub) sub.textContent = call.sub;
+  box.hidden = false;
+  box.classList.remove("is-on");
+  void box.offsetWidth;
+  box.classList.add("is-on");
+  clearTimeout(missTimer);
+  missTimer = setTimeout(dismissMiss, E.MISS_HOLD || 2000);
+}
+function playLetterCue(e) {
+  const tone = window.WheelTone;
+  const sound = window.WheelSound || window.GnSound;
+  if (tone && tone.event && tone.event(e)) return;
+  /* Don't open an AudioContext here. A tap already unlocked the shared player, or sound stays off. */
+  if (!sound || !sound.play || !sound.ready || !sound.ready()) return;
+  if (sound.muted && sound.muted()) return;
+  try {
+    if (e.k === "miss" || e.k === "vmiss") sound.play("miss");
+    else sound.play("ding", e.n || 1);
+  } catch (err) {}
+}
+function noteCue(stage) {
+  if (stage !== "play" || !S || !S.e || typeof S.e.id !== "number") {
+    if (stage !== "play") dismissMiss();
+    return;
+  }
+  if (S.e.id === cueSeen) return;
+  const first = cueSeen < 0;
+  cueSeen = S.e.id;
+  const k = S.e.k;
+  const letter = k === "miss" || k === "vmiss" || k === "hit" || k === "vowel";
+  if (first && !(letter && cueFresh(S.e))) return;
+  if (k === "miss" || k === "vmiss") {
+    paintMiss(S.e.l);
+    if (S.e.p === uid && window.WheelVibe) { try { window.WheelVibe.miss(); } catch (err) {} }
+    playLetterCue(S.e);
+    return;
+  }
+  if (k === "hit" || k === "vowel") {
+    dismissMiss();
+    playLetterCue(S.e);
+    return;
+  }
+  if (k === "solve" || k === "over") dismissMiss();
+}
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -861,6 +986,7 @@ function render() {
     lastTurnBuzz = buzz;
   }
   noteAnnounce();
+  noteCue(stage);
   let html = "";
   if (stage === "lobby") html = renderLobby();
   else if (stage === "over") html = renderOver();
@@ -876,26 +1002,13 @@ function render() {
       try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
     }
   }
-  const remote = remoteHtml();
-  if (els.remote.innerHTML !== remote) {
-    els.remote.innerHTML = remote;
-    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
-    on("h-skip", () => hostTool("skip"));
-    on("h-next", () => hostTool("next"));
-    on("h-newpz", () => hostTool("newpz"));
-    on("h-drop", () => hostTool("drop"));
-    on("h-reset", () => {
-      if (resetArm > Date.now()) { resetArm = 0; resetGame(); return; }
-      resetArm = Date.now() + 4000;
-      render();
-      setTimeout(render, 4100);
-    });
-  }
+  paintHostTools();
+  paintRowLeave();
   sizePhoneBoard();
   const spinMoment = isSpinMoment();
   document.body.classList.toggle("wl-spin-moment", spinMoment);
   document.documentElement.classList.toggle("wl-spin-moment", spinMoment);
-  show(els.remote, !!remote && !spinMoment);
+  if (spinMoment && hostOpen) openHost(false);
   document.body.classList.remove("wl-has-peek");
   document.documentElement.classList.remove("wl-has-peek");
   const turnKey = S ? String(S.t) + ":" + String(S.ph) + ":" + String(E.current(S) || "") : "";
@@ -1091,12 +1204,14 @@ function bindView() {
   on("lobby", () => resetGame());
   on("ts-down", () => setTurnSec(turnSecCfg() - 15));
   on("ts-up", () => setTurnSec(turnSecCfg() + 15));
+  on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
   on("act-solve", () => { mode = "solve"; note = ""; render(); setTimeout(() => { const i = $("solve-text"); if (i) i.focus(); }, 0); });
   on("cancel", () => { mode = ""; note = ""; render(); });
   on("solve-go", () => doMove("solve", solveDraft));
   on("take-over", () => takeOver());
+  on("wl-leave", () => askLeave());
   els.view.querySelectorAll("[data-letter]").forEach((btn) => btn.addEventListener("click", () => doMove("letter", btn.getAttribute("data-letter"))));
   els.view.querySelectorAll("[data-vowel]").forEach((btn) => btn.addEventListener("click", () => doMove("vowel", btn.getAttribute("data-vowel"))));
   const input = $("solve-text");
@@ -1122,6 +1237,20 @@ els["join-av"].addEventListener("click", (event) => {
     els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
   });
 });
+els["row-leave"].addEventListener("click", () => askLeave());
+els["host-open"].addEventListener("click", () => { openHost(!hostOpen); });
+els["host-done"].addEventListener("click", () => { openHost(false); });
+els["host-sheet"].addEventListener("click", (event) => { if (event.target === els["host-sheet"]) openHost(false); });
+els["h-newpz"].addEventListener("click", () => { closeHostAsks(); els["h-newpz-ask"].hidden = false; });
+els["h-newpz-no"].addEventListener("click", () => { els["h-newpz-ask"].hidden = true; });
+els["h-newpz-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); hostTool("newpz"); });
+els["h-drop"].addEventListener("click", () => { closeHostAsks(); els["h-drop-ask"].hidden = false; });
+els["h-drop-no"].addEventListener("click", () => { els["h-drop-ask"].hidden = true; });
+els["h-drop-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); hostTool("drop"); });
+els["h-reset"].addEventListener("click", () => { closeHostAsks(); els["h-reset-ask"].hidden = false; });
+els["h-reset-no"].addEventListener("click", () => { els["h-reset-ask"].hidden = true; });
+els["h-reset-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); resetGame(); });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && hostOpen) openHost(false); });
 els["join-form"].addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!uid) {
@@ -1149,7 +1278,61 @@ window.addEventListener("resize", () => sizePhoneBoard());
 
 /* ---------- boot ---------- */
 
+/* Localhost only: paint a real missed-letter result without opening a room. */
+function localMissPreview() {
+  let host = "";
+  try { host = location.hostname; } catch (e) { return false; }
+  if (host !== "localhost" && host !== "127.0.0.1") return false;
+  if (param("preview") !== "miss") return false;
+  const order = ["p1", "p2"];
+  let s = E.newGame(order, [0, 0, 0], 1);
+  let spun = E.act(s, "p1", "spin", { w: 0, ms: 2200 }, 20);
+  if (!spun.ok) return false;
+  s = E.land(spun.state, 3000);
+  const hit = E.act(s, "p1", "letter", "T", 4000);
+  if (!hit.ok || hit.state.e.k !== "hit") return false;
+  s = hit.state;
+  spun = E.act(s, "p1", "spin", { w: 1, ms: 2200 }, 5000);
+  if (!spun.ok) return false;
+  s = E.land(spun.state, 8000);
+  let ch = "Q";
+  const answer = E.puzzleOf(s).answer;
+  if (answer.indexOf(ch) !== -1) {
+    const cons = E.CONSONANTS;
+    for (let i = 0; i < cons.length; i++) {
+      if (answer.indexOf(cons.charAt(i)) === -1) { ch = cons.charAt(i); break; }
+    }
+  }
+  const missed = E.act(s, "p1", "letter", ch, 9000);
+  if (!missed.ok || missed.state.e.k !== "miss") return false;
+  s = missed.state;
+  s.e.at = Date.now();
+  uid = "p1";
+  code = "PLAY";
+  myName = "Sam";
+  room = {
+    hostId: "p2",
+    game: "wheel",
+    tvId: "tv",
+    players: {
+      p1: { name: "Sam", av: 0, joined: 1 },
+      p2: { name: "Alex", av: 1, joined: 2 }
+    },
+    wheel: { stage: "play", a: 3, s: JSON.stringify(s) }
+  };
+  S = s;
+  sRaw = room.wheel.s;
+  show(els.connect, false);
+  show(els.gate, false);
+  show(els.play, true);
+  if (els["room-code"]) els["room-code"].textContent = "PLAY";
+  document.title = "Sam \u00b7 PLAY";
+  render();
+  return true;
+}
+
 function boot() {
+  if (localMissPreview()) return;
   show(els.connect, true);
   let started = false;
   onUser((user) => {

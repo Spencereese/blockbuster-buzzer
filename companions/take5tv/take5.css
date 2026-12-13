@@ -1,5 +1,16 @@
 /* Take 5 (TV + phones) phone view. */
 .t5 { padding-bottom: 24px; }
+body[data-companion="take5tv"] { min-height: 100dvh; display: flex; flex-direction: column; }
+body[data-companion="take5tv"] main.t5 { flex: 1 1 auto; display: flex; flex-direction: column; }
+body[data-companion="take5tv"] #play,
+body[data-companion="take5tv"] #view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.t5-screen { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - 150px); }
+.t5-roster { list-style: none; margin: 0 0 12px; padding: 0; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.t5-roster li { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 12px 14px; border-radius: 16px; background: var(--surface); font-weight: 800; font-size: 22px; color: var(--ink); }
+.t5-face { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 3px rgba(42, 18, 12, 0.18); }
+.t5-face svg { display: block; width: 100%; height: 100%; }
+.t5-screen .t5-hand { margin-top: auto; }
+.t5-pad { margin-top: auto; padding: 22px 16px; border-radius: 20px; background: var(--surface); text-align: center; font-weight: 800; }
 .t-avs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .t-avs button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
 .t-avs button.is-on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
@@ -71,5 +82,17 @@
 .t5-board { list-style: none; margin: 8px 0; padding: 0; }
 .t5-board li { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 700; }
 .t5-board li.is-me { color: var(--accent); }
+.t5-host {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #9a0c22;
+  color: #fff8ee;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
 .t5-remote { display: flex; gap: 8px; margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); }
 .t5-remote .btn { flex: 1; }

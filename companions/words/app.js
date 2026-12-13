@@ -4,9 +4,9 @@
    Guessing: anyone on the team taps words to suggest; one captain per team
    confirms each guess, so there is no vote to settle and no double taps. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost } from "../hostsync.js";
+import { joinHost, takeHost, handOff, markOnline, markLeaving } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp
+  ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
@@ -37,6 +37,7 @@ let engineBusy = false;
 let pick = -1;
 let clueDraft = { w: "", n: 0 };
 let lastHtml = "";
+let leaving = false;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function setHint(text) { if (els.hint) els.hint.textContent = text || ""; }
@@ -86,6 +87,13 @@ function teamPlayers(team) {
   return Object.keys(players).filter((pid) => players[pid] && players[pid].team === team)
     .sort((a, b) => (players[a].joined || 0) - (players[b].joined || 0) || a.localeCompare(b));
 }
+function playerGone(pid) {
+  const row = room && room.players && room.players[pid];
+  if (!row || !row.name) return true;
+  return !!(window.GnHost && window.GnHost.isGone(row, serverNow()));
+}
+function activeTeam(team) { return teamPlayers(team).filter((pid) => !playerGone(pid)); }
+function teamShort(team) { return activeTeam(team).length < 2; }
 function leftFor(w, team, rev) {
   const total = w.first === team ? 9 : 8;
   const r = rev || w.rev || {};
@@ -160,6 +168,7 @@ async function joinRoom(value, name, wantHost) {
   };
   if (previous && (previous.team === "gold" || previous.team === "blue")) row.team = previous.team;
   await set(mineRef, row);
+  markOnline(value, uid);
   /* First phone in hosts; a join never replaces a host who is still here
      (compare-and-set), and this phone shows what the database says. */
   let note = "";
@@ -183,15 +192,44 @@ function lifeSync() {
   const st = wd().stage || "lobby";
   window.GnLife.sync(room, {
     side: "phone", code, uid, game: "words", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
-    isHost: isHost(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "words",
+    isHost: isHost(), hostQuit: true, onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "words",
     write: (patch) => update(ref(db, path()), patch)
   });
+}
+
+async function leaveRoom() {
+  const was = code;
+  const room0 = room;
+  if (!was || !room0 || leaving) return;
+  leaving = true;
+  const wasHost = room0.hostId === uid;
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) unwatch();
+  unwatch = null;
+  if (keyUnwatch) { keyUnwatch(); keyUnwatch = null; }
+  room = null;
+  code = "";
+  const now = serverNow();
+  const players = room0.players || {};
+  try { await markLeaving(was, uid); } catch (e) {}
+  try {
+    const still = Object.keys(players).filter((pid) => pid !== uid && !(window.GnHost && window.GnHost.isGone(players[pid], now)));
+    if (!room0.tvId && !still.length) {
+      await remove(ref(db, "secret/" + was)).catch(() => {});
+      await remove(ref(db, "rooms/" + was));
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (wasHost) await handOff(was, uid, room0, now);
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
 }
 
 function watchRoom() {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
-    if (!snap.exists()) { setError("The room closed."); return; }
+    if (!snap.exists()) { if (!leaving) setError("The room closed."); return; }
     room = snap.val() || {};
     if (room.game && room.game !== "words") { goTo(room.game); return; }
     watchKey();
@@ -264,7 +302,7 @@ function keyArray(map) {
 async function startGame() {
   if (!isHost()) return;
   const w = wd();
-  if (teamPlayers("gold").length < 2 || teamPlayers("blue").length < 2) return;
+  if (activeTeam("gold").length < 2 || activeTeam("blue").length < 2) return;
   const round = (w.round || 0) + 1;
   const first = round % 2 === 1 ? "gold" : "blue";
   const words = shuffle(LIST).slice(0, 25);
@@ -277,7 +315,7 @@ async function startGame() {
   const givers = {};
   const caps = {};
   ["gold", "blue"].forEach((team) => {
-    const members = teamPlayers(team);
+    const members = activeTeam(team);
     const keep = giverOf(team);
     givers[team] = members.includes(keep) ? keep : members[0];
     const guessers = members.filter((pid) => pid !== givers[team]);
@@ -354,6 +392,27 @@ async function applyGuess(w) {
   await update(ref(db, path() + "/words"), patch);
 }
 
+/* The captain (and clue-giver) seat moves to someone still here. */
+async function healRoles() {
+  const w = wd();
+  if (w.stage !== "clue" && w.stage !== "guess") return false;
+  const patch = {};
+  ["gold", "blue"].forEach((team) => {
+    const members = activeTeam(team);
+    let giver = giverOf(team);
+    if (members.indexOf(giver) === -1) {
+      giver = members[0] || "";
+      if (giver) patch["givers/" + team] = giver;
+    }
+    const guessers = members.filter((pid) => pid && pid !== giver);
+    const cap = capOf(team);
+    if (guessers.length && guessers.indexOf(cap) === -1) patch["caps/" + team] = guessers[0];
+  });
+  if (!Object.keys(patch).length) return false;
+  await update(ref(db, path() + "/words"), patch);
+  return true;
+}
+
 let lastStart = 0;
 async function pumpEngine() {
   if (!isHost()) return;
@@ -365,6 +424,9 @@ async function pumpEngine() {
       const w = wd();
       const stage = w.stage || "lobby";
       const fresh = typeof w.start === "number" && w.start > serverNow() - 20000;
+      if (stage === "clue" || stage === "guess") {
+        if (await healRoles()) break;
+      }
       if ((stage === "lobby" || stage === "over") && fresh && w.start > lastStart) {
         /* A server timestamp first arrives as a local estimate, then as the
            real value a few ms later. Skip both so one tap starts one game. */
@@ -437,6 +499,7 @@ function clueProblem(word, n) {
 
 async function sendClue() {
   const w = wd();
+  if (teamShort(w.turn || "gold")) return;
   const word = clueDraft.w.trim();
   const problem = clueProblem(word, clueDraft.n);
   if (problem) { setError(problem); return; }
@@ -489,7 +552,7 @@ function renderLobby() {
   const w = wd();
   const team = myTeam();
   const tlen = w.tlen || 0;
-  const startOk = teamPlayers("gold").length >= 2 && teamPlayers("blue").length >= 2;
+  const startOk = activeTeam("gold").length >= 2 && activeTeam("blue").length >= 2;
   const mineGiver = team && giverOf(team) === uid;
   const giverBit = !team ? "" : mineGiver
     ? `<p class="wd-role">You give the clues for ${TEAM[team]}.</p>`
@@ -537,11 +600,14 @@ function gridHtml(mode) {
     const cls = ["wd-cell"];
     if (r) cls.push("is-rev", "is-" + r);
     else if (k) cls.push("k-" + k);
+    if ((grid[i] || "").length >= 8) cls.push("is-long");
     if (mode === "cap" && pick === i) cls.push("is-pick");
     if (mode === "sugg" && mine === i) cls.push("is-pick");
     const n = !r && w.stage === "guess" ? counts[i] || 0 : 0;
-    cells += `<button type="button" class="${cls.join(" ")}" data-cell="${i}" ${tap ? "" : "disabled"}>` +
-      `<span>${esc(grid[i] || "")}</span>${n ? `<i class="wd-n">${n}</i>` : ""}</button>`;
+    const assassin = mode === "key" && k === "x" && !r;
+    const label = assassin ? `${grid[i] || ""}, assassin` : "";
+    cells += `<button type="button" class="${cls.join(" ")}" data-cell="${i}" ${tap ? "" : "disabled"}${label ? ` aria-label="${esc(label)}"` : ""}>` +
+      `<span>${esc(grid[i] || "")}</span>${assassin ? xMark() : ""}${n ? `<i class="wd-n">${n}</i>` : ""}</button>`;
   }
   return `<div class="wd-grid${mode === "key" ? " is-key" : ""}">${cells}</div>`;
 }
@@ -558,6 +624,9 @@ function timeBit() {
   return w.tlen && typeof w.tend === "number" ? ` <span class="wd-time" id="wd-time"></span>` : "";
 }
 
+function xMark() {
+  return `<svg class="wd-x" width="14" height="14" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="#fff8ec" stroke-width="2.6"/><path d="M16 6v20M6 16h20" fill="none" stroke="#fff8ec" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="16" r="2.4" fill="#fff8ec"/></svg>`;
+}
 function renderPlay() {
   const w = wd();
   const team = myTeam();
@@ -568,6 +637,12 @@ function renderPlay() {
   const head = `<p class="wd-score"><span class="wd-tag is-gold">Gold ${leftFor(w, "gold")}</span> <span class="wd-tag is-blue">Blue ${leftFor(w, "blue")}</span>${timeBit()}</p>`;
   const role = team ? `${TEAM[team]}${giver ? " · clue-giver" : capOf(team) === uid ? " · captain" : ""}` : "Watching";
   let body = "";
+  if (teamShort(turn)) {
+    body = `<p class="bb-status">${TEAM[turn]} needs another player.</p>
+      <p class="fine t-left">Wait for a player, skip this turn, or end the game.</p>
+      ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-ghost" id="rebalance">Rebalance</button><button type="button" class="btn btn-gold" id="skip-short">Skip turn</button></div>` : ""}`;
+    return `<p class="wd-me">${esc(role)}</p>${head}${body}`;
+  }
   if (w.stage === "clue") {
     if (giver && giverOf(turn) === uid) {
       const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
@@ -622,7 +697,10 @@ function remoteHtml() {
   if (!isHost()) return "";
   const stage = wd().stage;
   if (stage === "guess" && capOf(wd().turn) === uid) return "";
-  if (stage === "clue" || stage === "guess") return `<button type="button" class="btn btn-ghost" id="h-end">Host: end this turn</button>`;
+  if (stage === "clue" || stage === "guess") {
+    if (teamShort(wd().turn || "gold")) return "";
+    return `<button type="button" class="btn btn-ghost" id="h-end">Skip turn</button>`;
+  }
   return "";
 }
 
@@ -701,7 +779,7 @@ function render() {
   const lobby = stage === "lobby";
   els.play.classList.toggle("is-ingame", !lobby);
   paintQuick(stage);
-  if (lobby) setHint("Pick Gold or Blue. The first phone in hosts.");
+  if (lobby) setHint("Choose a team. The host starts.");
   else setHint("");
   if (stage !== "guess" || capOf(w.turn) !== uid || (w.rev || {})[pick]) pick = -1;
   let html = "";
@@ -761,6 +839,8 @@ function bindView() {
   on("send-clue", () => sendClue());
   on("confirm-guess", () => { if (pick >= 0) confirmGuess(pick); });
   on("pass", () => confirmGuess(-1));
+  on("rebalance", () => balanceTeams());
+  on("skip-short", () => hostEndTurn());
 }
 
 els["join-av"].addEventListener("click", (event) => {

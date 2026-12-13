@@ -21,7 +21,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-again", "view"];
+  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "view"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -115,11 +115,12 @@
   function roster() {
     var out = [];
     var list = (room && room.players) || {};
+    var now = serverNow();
     var pid, row;
     for (pid in list) {
       if (!list.hasOwnProperty(pid)) continue;
       row = list[pid] || {};
-      if (!row.name || row.on === false) continue;
+      if (!isLive(row, now)) continue;
       out.push({
         id: pid,
         name: cleanName(row.name),
@@ -129,6 +130,28 @@
     }
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.id < b.id ? -1 : 1); });
     return out;
+  }
+
+  /* A phone is here only while it keeps saying so. A name left over from an
+     older visit, or a phone still sitting on the Join form, does not count. */
+  function isLive(row, now) {
+    if (!row || !row.name || row.on !== true) return false;
+    if (typeof row.beat === "number" && now - row.beat < 15000) return true;
+    if (typeof row.joined === "number" && now - row.joined < 8000) return true;
+    return false;
+  }
+
+  function sweepStale() {
+    var list, pid, row, now;
+    if (!roomRef || !room || sim) return;
+    list = room.players || {};
+    now = serverNow();
+    for (pid in list) {
+      if (!list.hasOwnProperty(pid)) continue;
+      row = list[pid] || {};
+      if (isLive(row, now)) continue;
+      roomRef.child("players/" + pid).remove();
+    }
   }
 
   function esc(value) {
@@ -149,7 +172,10 @@
       chips += '<li class="tv-chip"><i style="background:' + col + '"></i>' + esc(list[n].name) + "</li>";
     }
     if (els["tv-chips"].innerHTML !== chips) els["tv-chips"].innerHTML = chips;
+    show(els["tv-start"], list.length > 0);
+    show(els["tv-wait"], list.length === 0);
     els["tv-start"].disabled = !list.length;
+    if (!sim) sweepStale();
   }
 
   function controlMap() {
@@ -255,10 +281,14 @@
     var ev;
     last = now;
     if (sim && room) {
-      E.syncPlayers(sim, roster());
-      ev = E.step(sim, dt, controlMap());
-      if (ev.length) playSound(ev);
-      publish(false);
+      if (window.GnLife && window.GnLife.paused()) {
+        publish(false);
+      } else {
+        E.syncPlayers(sim, roster());
+        ev = E.step(sim, dt, controlMap());
+        if (ev.length) playSound(ev);
+        publish(false);
+      }
       show(els["tv-again"], sim.phase === "victory" || sim.phase === "defeat");
       show(els.lobby, false);
       show(els["tv-msg"], false);
@@ -374,6 +404,11 @@
         return;
       }
       room = data;
+      if (data.life && data.life.closed) {
+        leave();
+        return;
+      }
+      lifeSync();
       if (!sim) {
         show(els["tv-msg"], false);
         show(els.lobby, true);
@@ -384,6 +419,26 @@
     });
     roomRef.child("dungeons/in").on("value", function (snap) {
       inputs = snap.val() || {};
+    });
+  }
+
+  function lifeSync() {
+    var st, playing;
+    if (!window.GnLife || !room || !code) return;
+    playing = !!(sim && sim.phase !== "victory" && sim.phase !== "defeat");
+    st = sim ? (playing ? "play" : "over") : ((room.dungeons && room.dungeons.stage) || "lobby");
+    window.GnLife.sync(room, {
+      side: "tv",
+      code: code,
+      uid: uid,
+      game: GAME,
+      stage: st,
+      inGame: playing,
+      over: !!(sim && (sim.phase === "victory" || sim.phase === "defeat")),
+      isHost: false,
+      now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leave(); }
     });
   }
 
@@ -407,6 +462,10 @@
     var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack";
     var list, at, n, next;
     if (isBack) {
+      if (window.GnLife && window.GnLife.back()) {
+        event.preventDefault();
+        return;
+      }
       event.preventDefault();
       leave();
       return;

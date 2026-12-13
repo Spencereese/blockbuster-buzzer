@@ -2,15 +2,16 @@
    gap or clamp (older Tizen). Only transform and opacity animate. */
 @font-face { font-family: "Outfit"; font-weight: 500; src: url(fonts/outfit-500.woff2) format("woff2"); }
 @font-face { font-family: "Outfit"; font-weight: 800; src: url(fonts/outfit-800.woff2) format("woff2"); }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; overscroll-behavior: none; }
 body { color: #f4f1f8; font: 500 1.25vw/1.35 "Outfit", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 p, h1 { margin: 0; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; }
 button:focus { outline: none; }
 [hidden] { display: none !important; }
 
-/* Backdrop: focused game's art, right side, fading into the page. */
-.pk-back { position: absolute; top: 3vw; right: 6vw; width: 74vw; height: 41.6vw; overflow: hidden; }
+/* Backdrop: focused game's art. It stops left of the room card so the QR
+   never sits on the hero artwork. 64:36 keeps 16:9. */
+.pk-back { position: absolute; top: 5.2vw; left: 14vw; width: 64vw; height: 36vw; overflow: hidden; }
 .pk-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; opacity: 0; -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
 .pk-bg.is-on { opacity: 1; }
 .pk-back:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
@@ -48,7 +49,14 @@ button:focus { outline: none; }
 .pk-fav.is-on:focus { color: #c2185b; }
 
 /* Rows of art cards */
+/* The rows slide by transform (and unscroll() pins scroll offsets at 0 so a
+   focused card cannot scroll the box). A native overflow pan would be reset,
+   so drag is handled in tv-picker.js. touch-action is not inherited: it has
+   to be on the card that is actually touched, or the browser eats the swipe. */
 .pk-rows { position: absolute; left: 0; right: 0; top: 29.4vw; bottom: 0; overflow: hidden; }
+.pk-rows, .pk-rows * { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.pk-rows.is-drag, .pk-rows.is-drag .pk-card { cursor: grabbing; }
+.pk-rows.is-drag .pk-rows-in, .pk-rows.is-drag .pk-track { -webkit-transition: none; transition: none; }
 .pk-rows-in { -webkit-transition: -webkit-transform .3s ease; transition: transform .3s ease; }
 .pk-row { height: 14.2vw; -webkit-transition: opacity .25s ease; transition: opacity .25s ease; }
 .pk-row.is-above { opacity: 0; }
@@ -58,7 +66,7 @@ button:focus { outline: none; }
 .pk-card { position: relative; display: inline-block; vertical-align: top; width: 17vw; height: 9.56vw; margin: .5vw 1.4vw 0 0; border-radius: .7vw; overflow: hidden;
   background: #221e2c; box-shadow: 0 .4vw 1vw rgba(0,0,0,.35);
   -webkit-transition: -webkit-transform .18s ease, box-shadow .18s ease, opacity .25s ease; transition: transform .18s ease, box-shadow .18s ease, opacity .25s ease; }
-.pk-card img { display: block; width: 100%; height: 100%; }
+.pk-card img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; user-select: none; }
 .pk-card:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: .7vw; box-shadow: inset 0 0 0 .22vw rgba(255,255,255,0); -webkit-transition: box-shadow .18s ease; transition: box-shadow .18s ease; }
 .pk-card:focus { -webkit-transform: scale(1.08); transform: scale(1.08); box-shadow: 0 1.2vw 2.6vw rgba(0,0,0,.6); z-index: 2; }
 .pk-card:focus:after { box-shadow: inset 0 0 0 .22vw #fff; }
@@ -76,8 +84,8 @@ button:focus { outline: none; }
 @-webkit-keyframes pk-dot { 0%, 100% { -webkit-transform: scale(.5); opacity: .4; } 50% { -webkit-transform: scale(1); opacity: 1; } }
 @keyframes pk-dot { 0%, 100% { transform: scale(.5); opacity: .4; } 50% { transform: scale(1); opacity: 1; } }
 
-/* The room: one code + QR in the corner. Phones scan or type it. */
-.pk-room { position: absolute; top: 7.4vw; right: 5vw; width: 13vw; padding: .9vw; border-radius: 1.2vw; text-align: center;
+/* The room: one code + QR in the right margin, clear of the hero art. */
+.pk-room { position: absolute; top: 6.2vw; right: 2.4vw; width: 13.4vw; padding: .9vw; border-radius: 1.2vw; text-align: center;
   background: rgba(14,12,20,.78); box-shadow: 0 1vw 2.4vw rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12); z-index: 3;
   -webkit-transition: opacity .3s ease; transition: opacity .3s ease; }
 .pk-room.is-wait { opacity: 0; }
@@ -89,8 +97,8 @@ button:focus { outline: none; }
 .pk-who span { display: block; width: 1.9vw; height: 1.9vw; line-height: 1.9vw; border-radius: 50%; color: #15121c; font-weight: 800; font-size: 1vw; text-align: center; }
 .pk-who.is-host:after { content: ""; position: absolute; top: -.25vw; right: -.25vw; width: .7vw; height: .7vw; border-radius: 50%; background: #ffc35a; box-shadow: 0 0 0 .14vw #0e0c14; }
 .pk-more span { background: rgba(255,255,255,.16); color: #fff; }
-/* Room card sits in the corner the backdrop art used: keep the hero narrower. */
-.pk-hero { width: 36vw; }
+/* Title stays in the left column, short of the artwork. */
+.pk-hero { width: 34vw; }
 .pk-cd-ico { display: inline-block; margin-right: .45vw; font-weight: 800; opacity: .8; }
 .is-noinput .pk-cd { display: none; }
 /* Typing a phone's room code on the TV (remote keyboard). */

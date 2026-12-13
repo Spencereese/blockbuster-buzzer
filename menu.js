@@ -28,7 +28,20 @@
     return '<li><button type="button" class="gmenu-item ' + cls + '" data-key="' + key + '"><span class="ico">' + T.icon(ico) + '</span><span class="lab">' + label + "</span>" +
       (tail || '<span class="gmenu-pt">' + T.icon("play") + "</span>") + "</button></li>";
   }
-  /* Sound shows its state as a switch: lit and right = on. */
+  /* Needs-a-TV games open a room-code form unless a TV is already connected. */
+  function playNeedsCode() {
+    var C = window.GnCastMode;
+    return !!game.needsTv && !(C && C.active());
+  }
+  function paintPlay() {
+    var btn = root.querySelector('[data-key="play"]');
+    if (!btn) return;
+    var code = playNeedsCode();
+    var lab = btn.querySelector(".lab");
+    if (lab) lab.textContent = code ? "Enter TV code" : "Play";
+    btn.className = btn.className.replace(/\s*is-code/g, "") + (code ? " is-code" : "");
+  }
+  /* Sound shows its state as a switch (lit and right = on) and in its label. */
   function sw(on) { return '<span class="gm-switch' + (on ? " is-on" : "") + '" aria-hidden="true"><i></i></span>'; }
   var quiet = !!(window.HubSound && window.HubSound.quiet());
   root.innerHTML =
@@ -38,10 +51,10 @@
     '<span class="gm-chip">' + T.icon("clock") + mins + "</span>" +
     (meta.credit ? '<span class="gm-chip">by ' + esc(meta.credit) + "</span>" : "") + "</div></div>" +
     '<ul class="gmenu-list">' +
-    item("play", "is-play", "play", "Play") +
+    item("play", "is-play" + (playNeedsCode() ? " is-code" : ""), "play", playNeedsCode() ? "Enter TV code" : "Play") +
     item("how", "", "help", "How to play") +
     '<li class="gmenu-how" id="gmenu-how"><div class="gmenu-steps">' + stepHtml + "</div></li>" +
-    item("snd", quiet ? "is-off" : "", quiet ? "mute" : "sound", "Sound", sw(!quiet)) +
+    item("snd", quiet ? "is-off" : "", quiet ? "mute" : "sound", quiet ? "Sound off" : "Sound on", sw(!quiet)) +
     item("back", "", "back", "Back") +
     "</ul>";
   /* The how-to panel is not a menu item; it opens under its row. */
@@ -83,6 +96,8 @@
     btn.querySelector(".ico").innerHTML = T.icon(off ? "mute" : "sound");
     var swEl = btn.querySelector(".gm-switch");
     if (swEl) swEl.className = "gm-switch" + (off ? "" : " is-on");
+    var lab = btn.querySelector(".lab");
+    if (lab) lab.textContent = off ? "Sound off" : "Sound on";
     btn.setAttribute("aria-pressed", off ? "false" : "true");
     if (!off) tick();
   }
@@ -94,7 +109,9 @@
          follows room.game to the controller (cast-mode.js). */
       var C = window.GnCastMode;
       if (C && C.active() && C.pick(id)) { btns[at].className += " is-hit"; return; }
-      go(meta.href);
+      var href = meta.href;
+      if (playNeedsCode() && href.indexOf("join=1") === -1) href += (href.indexOf("?") === -1 ? "?" : "&") + "join=1";
+      go(href);
     }
     else if (key === "how") how.className = how.className.indexOf("is-open") === -1 ? "gmenu-how is-open" : "gmenu-how";
     else if (key === "snd") setSound(btns[at]);
@@ -119,6 +136,7 @@
     if (used && k !== "Enter" && k !== " ") ev.preventDefault();
   });
   focus(0, true);
+  if (window.GnCastMode && window.GnCastMode.on) window.GnCastMode.on(paintPlay);
   /* Back from a game returns here: focus Play again. */
   window.addEventListener("pageshow", function (ev) {
     if (ev.persisted) { for (var k = 0; k < btns.length; k++) btns[k].className = btns[k].className.replace(/\s*is-hit/g, ""); focus(0, true); }

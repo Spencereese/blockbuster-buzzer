@@ -116,6 +116,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import { joinHost, takeHost, handOff, autoHost, markOnline as presenceOn, markLeaving as presenceOff } from "../hostsync.js";
+import { isRevealStep, showForward, forwardLabel, skipsRoundCard } from "./forward.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-trivia";
@@ -157,6 +158,7 @@ const els = {};
   "h-cvote", "p-cvote",
   "h-code", "settings", "settings-open", "settings-done", "settings-title", "h-bar", "timer-open", "more-open", "more",
   "adjust-scores", "play-leave", "fair", "final-fix", "board-label", "lobby-label",
+  "t-forward", "host-open", "host-sheet", "host-done", "skip-confirm", "skip-ask", "skip-yes", "skip-no",
   "net", "host-gone", "host-gone-name", "take-over", "h-pu", "p-pu", "plen", "plen-opt",
   "pteams", "pcset", "h-team", "p-team",
   "reclaim", "reclaim-q", "reclaim-sub", "reclaim-yes", "reclaim-no", "h-clock"
@@ -238,7 +240,11 @@ let lastReact = 0;
 /* Host phone UI state (not synced): folded panels + score fixing. */
 let timerOpen = false;
 let moreOpen = false;
+let hostOpen = false;
 let adjustScores = false;
+/* The action captured when the finger went down, so a timer tick that
+   relabels the same button cannot turn a Reveal tap into Next. */
+let armedAct = "";
 /* Never lose a game: deck mirror, host heartbeat, presence. */
 const BEAT_MS = 10000;
 const GONE_MS = 35000;
@@ -886,11 +892,19 @@ function hostFlow() {
   }
   if (stage === "question" && t.ask === "phone") {
     screwCheck(t);
-    if (t.open) {
-      if (answersDone(t) || timerLeft(t.timer) === 0) flowLater("close:" + step, 0, closeAnswers);
+    /* Time up reveals in one write. A separate "answers closed" step used to
+       jump the layout and leave the button saying Reveal, so the next tap
+       felt like it did nothing. */
+    const grade = () => (t.mode === "wedges" ? gradeWheel() : revealPhone());
+    if (t.open && timerLeft(t.timer) === 0) {
+      flowLater("grade:" + step, 0, grade);
       return;
     }
-    flowLater("grade:" + step, SUSPENSE_MS, t.mode === "wedges" ? gradeWheel : revealPhone);
+    if (t.open) {
+      if (answersDone(t)) flowLater("close:" + step, 0, closeAnswers);
+      return;
+    }
+    flowLater("grade:" + step, SUSPENSE_MS, grade);
   }
 }
 
@@ -1354,6 +1368,7 @@ function showRole() {
     /* Someone else is hosting now: put this phone's host sheets away so a
        settings screen can't sit open behind the player view. */
     openSettings(false);
+    openHost(false);
     els["end-confirm"].hidden = true;
     claimArmed = 0;
   }
@@ -2729,6 +2744,7 @@ function renderHostPursuit(t, stage) {
   paintPad("h", t, stage);
   paintClock();
   paintRemote(t, stage);
+  paintForward(t, stage);
   paintFolds(t, stage);
 }
 function renderPlayerPursuit(t, stage) {
@@ -2804,7 +2820,7 @@ function quizTrivia() {
   };
 }
 
-async function advance() {
+async function advance(manual) {
   const t = trivia();
   if (t.bluff && isParty(t.mode)) {
     if (t.stage !== "freveal") return;
@@ -2853,7 +2869,9 @@ async function advance() {
       await endGame({ "trivia/wwin": champ.pid });
       return;
     }
-    const patch = nextPatch(deck, (typeof t.n === "number" ? t.n : 0) + 1);
+    const at = (typeof t.n === "number" ? t.n : 0) + 1;
+    let patch = nextPatch(deck, at);
+    if (patch && skipsRoundCard(!!manual, "reveal", patch["trivia/stage"])) patch = questionPatch(deck, at);
     if (!patch) await endGame();
     else await hostUpdate(patch);
   }
@@ -2956,7 +2974,7 @@ async function sendReaction(id) {
 }
 
 function reactionsHtml() {
-  return REACTIONS.map((r) => '<button type="button" class="t-react" data-react="' + esc(r.id) + '" aria-label="' + esc(r.label) + '">' + r.emoji + "</button>").join("");
+  return REACTIONS.map((r) => '<button type="button" class="t-react" data-react="' + esc(r.id) + '" aria-label="' + esc(r.label) + '">' + (window.TRIVIA_REACTION_SVG ? window.TRIVIA_REACTION_SVG(r.id) : "") + "</button>").join("");
 }
 
 function avatarPickerHtml() {
@@ -3259,7 +3277,7 @@ function paintScrew(prefix, t, show) {
   if (!on) return;
   const html = screwOpen
     ? '<p class="t-screw-q">Who do you screw?</p><div class="t-screw-list">' + targets.map((row) => '<button type="button" class="btn btn-danger" data-screw="' + esc(row.pid) + '">' + esc(row.name) + "</button>").join("") + "</div>"
-    : '<button type="button" class="btn t-screw-btn" data-screw-open="1">💥 Screw someone</button><p class="t-screw-hint">You\'re last, so you get the Screw. Pick a player: they get ' + Math.round(SCREW_MS / 1000) + " seconds to answer.</p>";
+    : '<button type="button" class="btn t-screw-btn" data-screw-open="1">Screw someone</button><p class="t-screw-hint">You\'re last, so you get the Screw. Pick a player: they get ' + Math.round(SCREW_MS / 1000) + " seconds to answer.</p>";
   if (box.__html !== html) {
     box.innerHTML = html;
     box.__html = html;
@@ -3359,11 +3377,36 @@ function paintPad(prefix, t, stage) {
   }
   if (!t.open || t.paused) {
     setText(note, t.paused ? "Paused." : "Answers are closed.");
+    /* Keep the choices mounted when time runs out. Collapsing them jumped
+       the forward button and the tap landed on whatever slid up. */
+    if (t.ask === "phone" && (stage === "question" || stage === "pcard")) {
+      if (t.choices) {
+        const list = els[prefix + "-choices"];
+        const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
+          ? '<button type="button" disabled class="t-choice k-c' + i + '"><span class="t-choice-letter">' + "\u25B2\u25C6\u25CF\u25A0"[i] + "</span>" + esc(t.choices[i]) + "</button>"
+          : "").join("");
+        if (list.getAttribute("data-html") !== html) {
+          list.innerHTML = html;
+          list.setAttribute("data-html", html);
+        }
+        list.hidden = false;
+        pad.hidden = false;
+      } else {
+        els[prefix + "-type"].hidden = false;
+        els[prefix + "-type-input"].disabled = true;
+        const go = els[prefix + "-type"].querySelector("button");
+        if (go) go.disabled = true;
+        pad.hidden = false;
+      }
+    }
     return;
   }
+  els[prefix + "-type-input"].disabled = false;
+  const typeGo = els[prefix + "-type"].querySelector("button");
+  if (typeGo) typeGo.disabled = false;
   const by = screwedBy(t);
-  const ghostNote = !t.gf ? "" : (t.ghost || {})[uid] ? "👻 You're a ghost: half points." : "Ghost final: double points. Miss and you're a ghost.";
-  setText(note, by ? "💥 " + by + " screwed you! Answer fast." : t.final ? "Final question" : t.x2 ? "Double points!" : ghostNote);
+  const ghostNote = !t.gf ? "" : (t.ghost || {})[uid] ? "You're a ghost: half points." : "Ghost final: double points. Miss and you're a ghost.";
+  setText(note, by ? by + " screwed you. Answer fast." : t.final ? "Final question" : t.x2 ? "Double points!" : ghostNote);
   if (t.choices) {
     const list = els[prefix + "-choices"];
     const html = [0, 1, 2, 3].map((i) => typeof t.choices[i] === "string"
@@ -3657,6 +3700,9 @@ function hostClockTick() {
   if (window.GnLife && window.GnLife.frozen()) return;
   const t = trivia();
   if (role !== "host" || (t.stage !== "question" && t.stage !== "pcard") || !t.timer || t.timer.status !== "run" || !t.open) return;
+  /* Phone questions reveal from hostFlow. A halfway "time's up" write here
+     re-rendered the button under the finger and ate the tap. */
+  if (t.ask === "phone") return;
   const left = timerLeft(t.timer);
   if (left !== null && left <= 0) {
     const key = "time:" + t.n + ":" + t.attempt + ":" + t.timer.endsAt;
@@ -3747,7 +3793,7 @@ function scoresHtml(rows, withControls) {
         '<span class="pts">' + row.score + "</span>" +
         '<button type="button" class="step" data-pid="' + esc(row.pid) + '" data-d="' + fixStep + '" aria-label="Give ' + fixStep + ' to ' + esc(row.name) + '">+</button>'
       : '<span class="pts">' + row.score + "</span>";
-    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + row.ico + esc(row.name) + ((trivia().ghost || {})[row.pid] ? " 👻" : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
+    return '<li class="score' + (row.pid === uid ? " is-me" : "") + (row.off ? " is-off" : "") + '"><span class="who">' + row.ico + esc(row.name) + ((trivia().ghost || {})[row.pid] ? ' <svg class="t-ghost" viewBox="0 0 24 24" aria-label="ghost"><path d="M6 11c0-4 2.8-7 6-7s6 3 6 7v8l-2-1.5L14 19l-2-1.5L10 19l-2-1.5L6 19z" fill="currentColor"/></svg>' : "") + "</span>" + (mixDots ? wedgeDots(row.pid, inPlay()) : "") + controls + "</li>";
   }).join("");
 }
 
@@ -4008,6 +4054,8 @@ function renderHost() {
   els.host.classList.toggle("is-playing", !setup);
   if (setup) {
     moreOpen = false;
+    if (hostOpen) openHost(false);
+    els.play.classList.remove("has-forward");
     if (stage === "lobby") adjustScores = false;
     setText(els["final-fix"], adjustScores ? "Done fixing" : "Fix scores");
     els["final-fix"].hidden = t.mode === "pursuit";
@@ -4063,7 +4111,7 @@ function renderHost() {
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "round") {
-    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : roundName);
+    setText(els["h-question"], t.rkind === "mini" ? "Mini-round: " + (t.rtitle || "") : t.rkind === "mix" ? "Category mix" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "Ghost final" : roundName);
     setText(els["h-answer"], "");
     els["h-answer"].hidden = true;
   } else if (stage === "intro") {
@@ -4115,29 +4163,58 @@ function renderHost() {
     setText(els.right, "Right +" + (t.pts || 1));
   }
   els.judge.hidden = true;
-  els.advance.hidden = question;
-  const deckLen = deck ? deck.items.length : total;
-  const nextWager = stage === "reveal" && !!t.wager && n + 2 === deckLen;
-  setText(els.advance, stage === "wager" ? "Show final question" : stage === "intro" || stage === "round" ? "Show question " + (n + 1) : (n + 1 >= total || mixWinner() ? "Final scores" : nextWager ? "Final wager" : "Next question"));
-  els.reveal.hidden = !question;
-  setText(els.reveal, phone ? "Reveal now" : "Reveal answer");
   paintHostResults(t, stage);
   paintRemote(t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
-  primaryButtons(!els.judge.hidden);
+  paintForward(t, stage);
   paintFolds(t, stage);
   paintClock();
 }
 
-/* One main button at a time: while the host still has their own move to make
-   (judge a buzz, lock a bet, type an answer or a fake), Next/Reveal step back. */
-function primaryButtons(judging) {
-  const own = ["h-wager", "h-type", "h-fib"].some((id) => !els[id].hidden && !els[id].closest("[hidden]"));
-  const back = judging || own;
-  [els.reveal, els.advance].forEach((btn) => {
-    btn.classList.toggle("btn-gold", !back);
-    btn.classList.toggle("btn-ghost", back);
-  });
+/* One forward button. The label is the action: Reveal while the question
+   is open, Next once the answer is up. The node stays put across ticks. */
+function paintForward(t, stage) {
+  const box = els["t-forward"];
+  const btn = els.advance;
+  if (!box || !btn) return;
+  const on = showForward(t.mode, stage);
+  box.hidden = !on;
+  els.play.classList.toggle("has-forward", on);
+  if (els.reveal) els.reveal.hidden = true;
+  if (!on) return;
+  const n = typeof t.n === "number" ? t.n : 0;
+  const total = typeof t.total === "number" ? t.total : 0;
+  const deck = readDeck();
+  const deckLen = deck ? deck.items.length : total;
+  const kind = isRevealStep(t.mode, stage) ? "reveal" : "advance";
+  btn.hidden = false;
+  btn.setAttribute("data-act", kind);
+  setText(btn, forwardLabel({
+    mode: t.mode,
+    stage: stage,
+    n: n,
+    total: total,
+    bluff: !!t.bluff,
+    nextWager: stage === "reveal" && !!t.wager && n + 2 === deckLen,
+    gameOver: stage === "reveal" && (n + 1 >= total || !!mixWinner()),
+    wedgeOver: !!wedgeWinner()
+  }));
+  const own = ["h-wager", "h-type", "h-fib"].some((id) => els[id] && !els[id].hidden && !els[id].closest("[hidden]"));
+  const back = !els.judge.hidden || own;
+  btn.classList.toggle("btn-gold", !back);
+  btn.classList.toggle("btn-ghost", back);
+}
+
+function openHost(on) {
+  hostOpen = !!on;
+  if (!hostOpen) {
+    els["skip-confirm"].hidden = true;
+    els["end-confirm"].hidden = true;
+  }
+  els["host-sheet"].hidden = !hostOpen;
+  els["host-open"].setAttribute("aria-expanded", String(hostOpen));
+  document.body.classList.toggle("t-sheet-open", hostOpen || !els.settings.hidden);
+  if (hostOpen) els["host-done"].focus();
 }
 
 /* Players in the lobby: names only (everyone is on 0). */
@@ -4152,24 +4229,23 @@ function lobbyHtml(rows) {
     (room && row.pid === room.hostId ? ' <small class="t-host-tag">host</small>' : "") + "</span></li>").join("");
 }
 
-/* Slim host bar: the timer and the More panel fold away until asked for. */
+/* Host actions stay in the sheet. The manual timer panel stays folded. */
 function paintFolds(t, stage) {
   const question = stage === "question";
-  const party = isParty(t.mode);
   const running = !!(t.timer && (t.timer.status === "run" || (t.timer.status === "pause" && t.timer.remainMs > 0)) && question);
   const timerAllowed = false;
   els["timer-open"].hidden = !timerAllowed;
   els["timer-open"].setAttribute("aria-expanded", String(timerOpen));
   els["timer-open"].classList.toggle("is-on", timerOpen || running);
   els.fair.hidden = !(timerAllowed && (timerOpen || running));
-  els.more.hidden = !moreOpen;
-  els["more-open"].setAttribute("aria-expanded", String(moreOpen));
-  els["more-open"].classList.toggle("is-on", moreOpen);
+  els.more.hidden = true;
+  els["more-open"].hidden = true;
+  els["host-sheet"].hidden = !hostOpen;
+  els["host-open"].setAttribute("aria-expanded", String(hostOpen));
   els["adjust-scores"].setAttribute("aria-pressed", String(adjustScores));
   els["adjust-scores"].classList.toggle("is-on", adjustScores);
   setText(els["adjust-scores"], adjustScores ? "Done fixing" : "Fix scores");
   els["h-scores"].classList.toggle("is-adjust", adjustScores);
-  if (!moreOpen) els["end-confirm"].hidden = true;
 }
 
 /* After a phone reveal: everyone's answer with a right/wrong flip. */
@@ -4198,9 +4274,9 @@ function paintHostResults(t, stage) {
 /* Streak, Screw, ghost and survivor notes under a result. */
 function extrasLine(r) {
   let out = "";
-  if (r.s >= 2) out += " · 🔥 " + r.s + " in a row";
-  if (typeof r.k === "number" && r.k) out += " · 💥 " + (r.k > 0 ? "+" + r.k : "−" + Math.abs(r.k));
-  if (r.g) out += " · 👻";
+  if (r.s >= 2) out += " · " + r.s + " in a row";
+  if (typeof r.k === "number" && r.k) out += " · Screw " + (r.k > 0 ? "+" + r.k : "−" + Math.abs(r.k));
+  if (r.g) out += " · Ghost";
   if (r.b) out += " · survived +" + r.b;
   return esc(out);
 }
@@ -4216,8 +4292,11 @@ function paintRemote(t, stage) {
   els.pause.classList.toggle("btn-gold", !!t.paused);
   els.pause.classList.toggle("btn-ghost", !t.paused);
   els.skip.hidden = !canSkip;
-  setText(els.skip, pursuit ? "Skip turn" : "Skip");
-  els.skip.setAttribute("aria-label", t.mode === "wedges" || pursuit ? "Skip turn" : "Skip question");
+  if (!canSkip) els["skip-confirm"].hidden = true;
+  const skipTurn = t.mode === "wedges" || pursuit;
+  setText(els.skip, skipTurn ? "Skip turn" : "Skip question");
+  els.skip.setAttribute("aria-label", skipTurn ? "Skip turn" : "Skip question");
+  setText(els["skip-ask"], skipTurn ? "Skip this turn?" : "Skip this question?");
   els["wager-toggle"].hidden = true;
   els["adjust-scores"].hidden = pursuit;
   setText(els["wager-toggle"], "Final wager: " + (t.wager ? "On" : "Off"));
@@ -4285,13 +4364,9 @@ function renderHostWedges(t, stage) {
   els.judge.hidden = true;
   paintPad("h", t, stage);
   paintHostResults(t, stage);
-  els.reveal.hidden = !question;
-  setText(els.reveal, "Reveal now");
-  els.advance.hidden = stage !== "reveal";
-  setText(els.advance, wedgeWinner() ? "Final scores" : "Next turn");
   paintRemote(t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(false), true);
-  primaryButtons(false);
+  paintForward(t, stage);
   paintFolds(t, stage);
   paintClock();
 }
@@ -4361,8 +4436,8 @@ async function pickCategory(cat) {
 
 function extrasText(r) {
   let out = "";
-  if (r.s >= 2) out += " · 🔥 " + r.s + " in a row";
-  if (typeof r.k === "number" && r.k) out += r.k > 0 ? " · 💥 +" + r.k + " from your Screw" : " · 💥 −" + Math.abs(r.k) + ": your Screw backfired";
+  if (r.s >= 2) out += " · " + r.s + " in a row";
+  if (typeof r.k === "number" && r.k) out += r.k > 0 ? " · +" + r.k + " from your Screw" : " · −" + Math.abs(r.k) + ": your Screw backfired";
   if (r.b) out += " · Survived! +" + r.b;
   return out;
 }
@@ -4391,10 +4466,10 @@ function renderPlayerPhone(t, stage) {
       place = "You got it!";
       gap = (r.pts >= 0 ? "+" : "") + r.pts + (t.final ? " from your bet" : " points") + extra;
     } else if (r && typeof r.p !== "undefined") {
-      place = r.g ? "👻 You're a ghost" : "Not this time";
+      place = r.g ? "You're a ghost" : "Not this time";
       gap = (t.final && r.w ? "−" + r.w + " from your bet" : r.g ? "Half points from here on." : "") + extra;
     } else {
-      place = r && r.g ? "👻 You're a ghost" : "No answer";
+      place = r && r.g ? "You're a ghost" : "No answer";
       gap = (r && r.g ? "Half points from here on." : "") + extra;
     }
   } else if (t.paused) {
@@ -4480,7 +4555,7 @@ function renderPlayer() {
     place = "Get ready";
     gap = "";
   } else if (stage === "round") {
-    place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "👻 Ghost final" : "Round " + (t.rnd || 1);
+    place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "Ghost final" : "Round " + (t.rnd || 1);
     gap = t.rkind === "bluff" ? "Write a fake answer, then spot the truth." : t.rkind === "ghost" ? "Double points. Miss once and you're a ghost (half points). Survive for +" + SURVIVE_PTS + "." : (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");
   } else if (stage === "over") {
     place = "Game over";
@@ -4624,7 +4699,9 @@ function paintClock() {
   puClockSfx(t, left);
   const hc = els["h-clock"];
   if (hc) {
-    hc.hidden = role !== "host" || left === null || !t.open;
+    /* Stay on screen for the whole question, including the moment answers
+       close. Hiding it on that tick shoved the button up under the finger. */
+    hc.hidden = role !== "host" || left === null;
     if (!hc.hidden) {
       setText(hc, formatClock(left));
       clockBar(hc, left, t);
@@ -5425,21 +5502,19 @@ function renderHostParty(t, stage) {
     els["h-first"].classList.toggle("is-empty", !counts[1]);
   }
   const active = stage === "vote" || stage === "fwrite" || stage === "fvote";
-  els.reveal.hidden = !active;
-  setText(els.reveal, stage === "vote" ? "Reveal votes" : stage === "fwrite" ? "Show the answers" : "Reveal the truth");
-  els.advance.hidden = active;
-  setText(els.advance, stage === "round" ? "Show first prompt" : n + 1 >= total ? "Final scores" : t.bluff ? "Next question" : "Next prompt");
   const between = stage === "round" || stage === "vreveal" || stage === "freveal";
   els.remote.hidden = !(active || between);
   els.pause.hidden = !between;
   setText(els.pause, t.paused ? "Resume" : "Pause");
   els.skip.hidden = !active;
-  setText(els.skip, "Skip");
+  if (!active) els["skip-confirm"].hidden = true;
+  setText(els.skip, "Skip prompt");
   els.skip.setAttribute("aria-label", "Skip prompt");
+  setText(els["skip-ask"], "Skip this prompt?");
   paintPartyPad("h", t, stage);
   paintFibBreakdown("h", t, stage);
   els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
-  primaryButtons(false);
+  paintForward(t, stage);
   paintFolds(t, stage);
 }
 
@@ -6052,7 +6127,20 @@ function bind() {
   els["fair-stop"].addEventListener("click", () => { timerStop(); });
   els.right.addEventListener("click", () => { judge(true); });
   els.wrong.addEventListener("click", () => { judge(false); });
-  els.advance.addEventListener("click", () => { advance(); });
+  els.advance.addEventListener("pointerdown", () => {
+    armedAct = els.advance.getAttribute("data-act") || "";
+  });
+  els.advance.addEventListener("click", () => {
+    const act = armedAct || els.advance.getAttribute("data-act") || "";
+    armedAct = "";
+    if (act === "reveal") {
+      if (isParty(trivia().mode)) partyReveal();
+      else if (trivia().ask === "phone") revealPhone();
+      else reveal(null);
+      return;
+    }
+    advance(true);
+  });
   els.reveal.addEventListener("click", () => { if (isParty(trivia().mode)) partyReveal(); else if (trivia().ask === "phone") revealPhone(); else reveal(null); });
   ["p", "h"].forEach((prefix) => {
     els[prefix + "-choices"].addEventListener("click", (event) => {
@@ -6106,13 +6194,22 @@ function bind() {
   els["settings-open"].addEventListener("click", () => { openSettings(true); });
   els["settings-done"].addEventListener("click", () => { openSettings(false); });
   els.settings.addEventListener("click", (event) => { if (event.target === els.settings) openSettings(false); });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !els.settings.hidden) openSettings(false); });
+  els["host-sheet"].addEventListener("click", (event) => { if (event.target === els["host-sheet"]) openHost(false); });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (!els["host-sheet"].hidden) openHost(false);
+    else if (!els.settings.hidden) openSettings(false);
+  });
+  els["host-open"].addEventListener("click", () => { openHost(!hostOpen); });
+  els["host-done"].addEventListener("click", () => { openHost(false); });
   els["timer-open"].addEventListener("click", () => { timerOpen = !timerOpen; render(); });
-  els["more-open"].addEventListener("click", () => { moreOpen = !moreOpen; render(); });
+  els["more-open"].addEventListener("click", () => { openHost(true); });
   els["adjust-scores"].addEventListener("click", () => { adjustScores = !adjustScores; render(); });
   els["final-fix"].addEventListener("click", () => { adjustScores = !adjustScores; render(); });
   els.pause.addEventListener("click", () => { togglePause(); });
-  els.skip.addEventListener("click", () => { skip(); });
+  els.skip.addEventListener("click", () => { els["skip-confirm"].hidden = false; });
+  els["skip-yes"].addEventListener("click", () => { els["skip-confirm"].hidden = true; skip(); });
+  els["skip-no"].addEventListener("click", () => { els["skip-confirm"].hidden = true; });
   [els["p-reacts"], els["h-reacts"]].forEach((bar) => {
     bar.innerHTML = reactionsHtml();
     bar.addEventListener("click", (event) => {

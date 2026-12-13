@@ -95,6 +95,8 @@ body.gmenu * { box-sizing: border-box; }
 .gmenu-item.is-play .gmenu-pt { color: var(--gm-ink); }
 .gmenu-item.is-play.is-focus { border-color: #fff; background: var(--gm-accent); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 8px 24px rgba(0, 0, 0, 0.4); }
 .gmenu-item.is-play.is-focus .ico { background: rgba(0, 0, 0, 0.2); color: var(--gm-ink); }
+.gmenu-item.is-play.is-code { font-size: 20px; letter-spacing: 0.02em; }
+.gmenu-item.is-play.is-code .lab { white-space: nowrap; }
 .gmenu-item.is-off .ico { opacity: 0.6; }
 
 /* how to play: three pictures, no paragraph */
@@ -136,3 +138,11 @@ body.gmenu * { box-sizing: border-box; }
 .gm-switch i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(255, 255, 255, 0.7); transition: transform .15s ease, background-color .15s ease; }
 .gm-switch.is-on { background: var(--gm-accent); border-color: var(--gm-accent); }
 .gm-switch.is-on i { transform: translateX(24px); background: #fff; }
+
+/* Home card note badge (e.g. Dungeons: "Needs a TV · Created by Caleb"). */
+.gm-note {
+  position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center;
+  height: 26px; padding: 0 11px; border-radius: 13px; white-space: nowrap;
+  background: rgba(10, 8, 18, 0.72); border: 1px solid rgba(240, 193, 74, 0.55);
+  color: #ffe7a8; font: 800 13px/1 var(--body);
+}

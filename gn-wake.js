@@ -41,21 +41,25 @@
     return document.visibilityState && document.visibilityState !== "visible";
   }
 
-  function mediaUrl() {
-    var src = "";
+  /* gn-wake.js's own URL, captured while this file is evaluating, when
+     document.currentScript is this tag. Read later (e.g. when another
+     script calls GNWake.start() synchronously), currentScript is that
+     other script and the media would resolve to e.g. tv.js.webm (404). */
+  var OWN_SRC = (function () {
     var el = document.currentScript;
     var list, i;
-    if (el && el.src) src = el.src;
-    else {
-      list = document.getElementsByTagName("script");
-      for (i = list.length - 1; i >= 0; i--) {
-        if (list[i].src && /gn-wake\.js(?:\?|#|$)/.test(list[i].src)) {
-          src = list[i].src;
-          break;
-        }
+    if (el && el.src && /gn-wake\.js(?:\?|#|$)/.test(el.src)) return el.src;
+    list = document.getElementsByTagName("script");
+    for (i = list.length - 1; i >= 0; i--) {
+      if (list[i].src && /gn-wake\.js(?:\?|#|$)/.test(list[i].src)) {
+        return list[i].src;
       }
     }
-    if (src) return src.replace(/gn-wake\.js(?:\?.*)?$/, "gn-wake");
+    return "";
+  })();
+
+  function mediaUrl() {
+    if (OWN_SRC) return OWN_SRC.replace(/gn-wake\.js(?:\?.*)?$/, "gn-wake");
     return "gn-wake";
   }
 

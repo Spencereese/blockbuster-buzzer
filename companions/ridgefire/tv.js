@@ -24,8 +24,8 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-chips",
-    "tv-start", "tv-over", "tv-again", "rf-canvas", "rf-over-art", "tv-qr"
+  ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-home", "tv-lobby", "tv-code-big", "tv-chips",
+    "tv-start", "tv-over", "tv-over-title", "tv-scores", "tv-again", "tv-to-lobby", "rf-canvas", "rf-over-art", "tv-qr", "rf-splash"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -89,7 +89,17 @@
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], !NOINPUT);
   }
-  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+  function message(text) {
+    setText(els["tv-msg-text"], text || "");
+    show(els["tv-home"], false);
+    if (text) {
+      screen("tv-msg");
+      show(els["rf-splash"], false);
+    } else {
+      show(els["tv-msg"], false);
+      if (!room) show(els["rf-splash"], true);
+    }
+  }
 
   function drawQr(text) {
     var box = els["tv-qr"];
@@ -223,7 +233,7 @@
       else if (e.k === "pick") sfx("pick");
       else if (e.k === "down") { sfx("down"); hapticSlot(e.e, [80, 40, 80]); }
       else if (e.k === "revive") sfx("revive");
-      else if (e.k === "win" || e.k === "lose") { setStage("over"); overArt(S.result); }
+      else if (e.k === "win" || e.k === "lose") finishRun(S.result);
     }
     S.events.length = 0;
   }
@@ -298,19 +308,76 @@
   }
 
   /* ---------- render UI ---------- */
+  var ending = false;
+  var finalScores = null;
+  function takeScores() {
+    var rows = [], list = (room && room.players) || {}, i, p, name;
+    if (S && S.players.length) {
+      for (i = 0; i < S.players.length; i++) {
+        p = S.players[i];
+        name = list[p.uid] && list[p.uid].name ? cleanName(list[p.uid].name) : "Player";
+        rows.push({ name: name, score: p.score || 0, slot: p.slot });
+      }
+    } else {
+      var plist = players();
+      for (i = 0; i < plist.length && i < 4; i++) {
+        rows.push({ name: plist[i].name, score: typeof list[plist[i].pid].score === "number" ? list[plist[i].pid].score : 0, slot: i });
+      }
+    }
+    rows.sort(function (a, b) { return b.score - a.score; });
+    return rows;
+  }
+  function finishRun(result) {
+    if (!S || ending) return;
+    ending = true;
+    S.result = result || S.result;
+    finalScores = takeScores();
+    overArt(S.result);
+    stage = "over";
+    document.body.className = document.body.className.replace(/\s*is-playing/g, "").replace(/\s*is-over/g, "") + " is-over";
+    show(els["rf-splash"], false);
+    screen("tv-over");
+    paintScores();
+    var patch = { "ridgefire/g/stage": "over", "ridgefire/tv/st": "over", "ridgefire/tv/lives": S.lives };
+    var list = (room && room.players) || {}, i, p, n;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      if (!p.uid || !list[p.uid] || !list[p.uid].name) continue;
+      n = Math.round(p.score || 0);
+      if (n < 0) n = 0;
+      patch["players/" + p.uid + "/score"] = n;
+    }
+    if (roomRef) roomRef.update(patch).catch(function () {});
+    try { els["tv-again"].focus(); } catch (e) {}
+  }
+  function paintScores() {
+    var rows = finalScores || takeScores(), i, html = "";
+    for (i = 0; i < rows.length; i++) {
+      html += '<li><i style="background:' + E.COLORS[rows[i].slot] + '"></i>' + esc(rows[i].name) + "<b>" + rows[i].score + "</b></li>";
+    }
+    setHtml(els["tv-scores"], html);
+    setText(els["tv-over-title"], S && S.result === "win" ? "You made it" : "Game over");
+  }
   function render() {
     if (!room) return;
+    show(els["rf-splash"], false);
     var st = stageNow();
     var g = gNode();
-    if (st === "play" && typeof g.start === "number" && g.start !== seenStart) {
+    var freshStart = st === "play" && typeof g.start === "number" && g.start !== seenStart;
+    /* Keep the results up until the room actually leaves this run. */
+    if (ending && st === "play" && !freshStart) st = "over";
+    if (st === "lobby" || freshStart) ending = false;
+    if (freshStart) {
       seenStart = g.start;
+      finalScores = null;
+      ending = false;
       startGame();
     }
     if (st !== stage) {
       stage = st;
       if (stage === "play" && !S) startGame();
-      if (stage === "lobby") S = null;
-      document.body.className = document.body.className.replace(/\s*is-playing/g, "") + (stage === "play" ? " is-playing" : "");
+      if (stage === "lobby") { S = null; ending = false; finalScores = null; }
+      document.body.className = document.body.className.replace(/\s*is-playing/g, "").replace(/\s*is-over/g, "") + (stage === "play" ? " is-playing" : stage === "over" ? " is-over" : "");
     }
     syncSeats();
     setText(els["tv-room"], "Room " + code);
@@ -318,6 +385,10 @@
       screen("");
     } else if (stage === "over") {
       screen("tv-over");
+      if (S && S.result) overArt(S.result);
+      paintScores();
+      var active = document.activeElement;
+      if (!NOINPUT && (!active || active === document.body)) { try { els["tv-again"].focus(); } catch (e2) {} }
     } else renderLobby();
     publishTv();
     tellShell(false);
@@ -464,7 +535,7 @@
   var deadTimer = 0;
   function deadRoom(text) {
     clearTimeout(deadTimer);
-    if (!VIA) { message(text + " Press Back for the menu."); return; }
+    if (!VIA) { message(text); show(els["tv-home"], true); return; }
     message(text + " Opening a new room\u2026");
     var from = code;
     deadTimer = setTimeout(function () {
@@ -538,6 +609,16 @@
     list[next].focus();
     event.preventDefault();
   });
+  function stopGesture(event) { event.preventDefault(); }
+  document.addEventListener("gesturestart", stopGesture, { passive: false });
+  document.addEventListener("gesturechange", stopGesture, { passive: false });
+  document.addEventListener("gestureend", stopGesture, { passive: false });
+  document.addEventListener("dblclick", stopGesture, false);
+  if (canvas) {
+    canvas.addEventListener("touchstart", stopGesture, { passive: false });
+    canvas.addEventListener("touchmove", stopGesture, { passive: false });
+  }
+
   document.addEventListener("keyup", function (event) {
     var kc = event.keyCode;
     if (keyDir[kc]) { if (keyDir[kc][0]) keys.x = 0; if (keyDir[kc][1]) keys.y = 0; }
@@ -545,8 +626,10 @@
     if (kc === 88 || kc === 67) keys.f = 0;
   });
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-home"]) els["tv-home"].addEventListener("click", goHubMenu);
   els["tv-start"].addEventListener("click", askStart);
-  els["tv-again"].addEventListener("click", function () { setStage("lobby"); });
+  els["tv-again"].addEventListener("click", askStart);
+  els["tv-to-lobby"].addEventListener("click", function () { ending = false; setStage("lobby"); });
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
     if (document.fullscreenElement || document.webkitFullscreenElement) {
@@ -597,6 +680,17 @@
       if (!RFTEST) return false;
       if (seats.indexOf("tv-test") === -1) seats.push("tv-test");
       askStart();
+      return true;
+    },
+    /* Harness only: end the run with a score so the results screen can be checked. */
+    reap: function () {
+      if (!RFTEST || !S || !S.players.length || stage !== "play") return false;
+      S.players[0].score = 800;
+      if (S.players[1]) S.players[1].score = 250;
+      S.lives = 1;
+      var i;
+      for (i = 0; i < S.players.length; i++) { S.players[i].down = true; S.players[i].active = true; }
+      S.wipeT = 3;
       return true;
     },
     key: function (name, down) {

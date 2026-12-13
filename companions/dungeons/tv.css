@@ -38,11 +38,17 @@ body.tv {
 .tv-room { color: #f0c14a; font-size: 1.25rem; letter-spacing: 0.18em; }
 .tv-tools { display: -webkit-flex; display: flex; }
 .tv-tools .tv-btn { margin-left: 0.6rem; }
-.tv-icon { width: 2.6rem; padding: 0; }
-.tv-icon svg { width: 1.35rem; height: 1.35rem; display: block; margin: 0 auto; }
+.tv-mute {
+  width: auto;
+  min-width: 5.4rem;
+  padding: 0 0.85rem;
+}
+.tv-mute svg { display: inline-block; vertical-align: middle; width: 1.2rem; height: 1.2rem; margin: 0 0.35rem 0 0; }
+.tv-mute .mute-word { vertical-align: middle; text-transform: none; letter-spacing: 0; }
 .tv-mute .slash { display: none; }
 .tv-mute.is-muted .waves { display: none; }
 .tv-mute.is-muted .slash { display: inline; }
+.tv-wait { margin: 0.5rem 0 0; font-size: 1.3rem; color: #ffe7a8; }
 .tv-btn {
   min-height: 2.4rem;
   padding: 0 1.1rem;

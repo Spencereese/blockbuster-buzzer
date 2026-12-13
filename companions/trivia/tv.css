@@ -22,7 +22,7 @@ body.tv {
   background: #17141f;
   background-image: radial-gradient(ellipse at 50% -8%, #5c3d78 0%, #17141f 52%, #0e0c14 100%);
   color: #f7f2ea;
-  font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", "SamsungOne", Roboto, Arial, sans-serif;
+  font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   cursor: default;
 }
@@ -85,7 +85,7 @@ body.tv {
 
 .tv-brand, .tv-kicker, .tv-room, .tv-meta, .tv-buzz-kicker {
   margin: 0;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -104,7 +104,7 @@ body.tv {
   border: 2px solid rgba(255, 176, 140, 0.6);
   background: #1c1829;
   color: #ff8a5b;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
   letter-spacing: 0.12em;
@@ -141,7 +141,7 @@ body.tv {
 }
 .tv-title {
   margin: 0 0 1rem;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: 5rem;
@@ -162,7 +162,7 @@ body.tv {
   background: #1c1829;
   color: #f7f2ea;
   text-align: center;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 3.4rem;
   letter-spacing: 0.3em;
@@ -182,7 +182,7 @@ body.tv {
 .tv-kicker { color: #ff8a5b; font-size: 1.3rem; }
 .tv-code {
   margin: 0 0 0.8rem;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 11rem;
   letter-spacing: 0.12em;
@@ -258,7 +258,7 @@ body.tv {
   border: 3px solid #ff8a5b;
   background: #1c1829;
   text-align: center;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 4rem;
   line-height: 1.1;
@@ -276,7 +276,7 @@ body.tv {
 .tv-question.is-mid { font-size: 3rem; }
 .tv-question.is-long { font-size: 2.4rem; }
 .tv-question.is-intro {
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: 6rem;
@@ -297,7 +297,7 @@ body.tv {
 .tv-buzz-kicker { color: #ff8a5b; font-size: 1.4rem; }
 .tv-buzz-name {
   margin: 0.2rem 0 0;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 4.4rem;
   line-height: 1.05;
@@ -337,7 +337,7 @@ body.tv {
 .tv-score.is-lead { border-color: #ff8a5b; box-shadow: 0 0 1rem rgba(255, 138, 91, 0.35); }
 .tv-rank { width: 2rem; font-weight: 800; font-size: 1.5rem; color: #ffd7c2; }
 .tv-who { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 1.7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv-pts { margin-left: 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 2.2rem; color: #f7f2ea; }
+.tv-pts { margin-left: 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif; font-weight: 800; font-size: 2.2rem; color: #f7f2ea; }
 .tv-empty { font-size: 1.5rem; color: #cbbfae; }
 .tv-join-small { margin: auto 0 0; font-size: 1.2rem; color: #cbbfae; }
 
@@ -352,7 +352,7 @@ body.tv {
 }
 .tv-winner {
   margin: 0.4rem 0 1.6rem;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: 6rem;
@@ -373,7 +373,7 @@ body.tv {
   margin: 0.8rem 0 0;
   padding: 0.4rem 1.4rem;
   border-radius: 999px;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 1.6rem;
   letter-spacing: 0.12em;
@@ -389,7 +389,7 @@ body.tv {
   border-radius: 1.2rem;
   border: 0.3rem solid;
   text-align: center;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 1.9rem;
   letter-spacing: 0.06em;
@@ -445,6 +445,16 @@ body.tv {
   flex: 0 0 auto;
 }
 .tv-av-chip { width: 2.6rem; height: 2.6rem; line-height: 2.6rem; margin: -0.3rem 0.7rem -0.3rem -0.6rem; }
+.tv-av-face { overflow: hidden; font-size: 0; line-height: 0; padding: 0; }
+.tv-av-face .gn-face { display: block; width: 100%; height: 100%; }
+body.is-couch .tv-chips { max-height: 16rem; }
+body.is-couch .tv-chip { font-size: 2.6rem; padding: 0.65rem 1.5rem 0.65rem 0.7rem; }
+body.is-couch .tv-who { font-size: 2.5rem; color: #f7f2ea; }
+body.is-couch .tv-score { padding: 0.75rem 1.15rem; }
+body.is-couch .tv-av, body.is-couch .tv-av-chip { width: 3.6rem; height: 3.6rem; }
+.tv-ghost-ico { width: 1.5rem; height: 1.5rem; vertical-align: -0.25rem; }
+.tv-av.is-long { font-size: 0.85rem; letter-spacing: -0.04em; }
+.tv-av-big.is-long { font-size: 1.7rem; letter-spacing: -0.04em; }
 .tv-av-big { display: block; width: 6rem; height: 6rem; line-height: 6rem; font-size: 3rem; margin: 0 auto 0.6rem; box-shadow: 0 0 1.6rem rgba(255, 255, 255, 0.25); }
 @-webkit-keyframes tv-pop { 0% { -webkit-transform: scale(0.4); opacity: 0; } 70% { -webkit-transform: scale(1.08); opacity: 1; } 100% { -webkit-transform: scale(1); } }
 @keyframes tv-pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
@@ -522,7 +532,7 @@ body.tv {
   background: rgba(14, 12, 20, 0.88);
   border: 3px solid #ff8a5b;
   text-align: center;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 5rem;
   letter-spacing: 0.16em;
@@ -551,7 +561,7 @@ body.tv {
 .tv-round-card { text-align: center; }
 .tv-round-num {
   margin: 0;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 3rem;
   letter-spacing: 0.3em;
@@ -560,7 +570,7 @@ body.tv {
 }
 .tv-round-title {
   margin: 0.4rem 0 0;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: 9rem;
@@ -606,7 +616,7 @@ body.tv {
 .tv-step-1 .tv-step-block { height: 16rem; background: #5c3d78; border-color: #ffc83d; -webkit-animation-delay: 0.6s; animation-delay: 0.6s; }
 .tv-step-2 .tv-step-block { height: 11rem; -webkit-animation-delay: 0.3s; animation-delay: 0.3s; }
 .tv-step-3 .tv-step-block { height: 8rem; }
-.tv-step-place { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 4.4rem; line-height: 1; color: #ffd7c2; }
+.tv-step-place { display: block; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif; font-weight: 800; font-size: 4.4rem; line-height: 1; color: #ffd7c2; }
 .tv-step-pts { display: block; margin-top: 0.4rem; font-size: 1.6rem; color: #f7f2ea; }
 .tv-step-1 .tv-crown { width: 2.4rem; height: 2.4rem; }
 @-webkit-keyframes tv-rise { 0% { -webkit-transform: scaleY(0); opacity: 0; } 100% { -webkit-transform: scaleY(1); opacity: 1; } }
@@ -640,7 +650,8 @@ body.tv {
   -webkit-animation: tv-float 3.4s ease-out forwards;
   animation: tv-float 3.4s ease-out forwards;
 }
-.tv-react-emoji { display: block; font-size: 5rem; line-height: 1.1; font-family: "Samsung Color Emoji", "SamsungColorEmoji", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.tv-react-emoji { display: block; width: 4.8rem; height: 4.8rem; line-height: 0; }
+.tv-react-emoji svg { display: block; width: 100%; height: 100%; }
 .tv-react-name { display: inline-block; padding: 0.1rem 0.7rem; border-radius: 999px; background: rgba(14, 12, 20, 0.75); font-size: 1.1rem; font-weight: 700; color: #f7f2ea; }
 @-webkit-keyframes tv-float { 0% { opacity: 0; -webkit-transform: translateY(0) scale(0.6); } 12% { opacity: 1; -webkit-transform: translateY(-8vh) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translateY(-70vh) scale(1); } }
 @keyframes tv-float { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 12% { opacity: 1; transform: translateY(-8vh) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70vh) scale(1); } }
@@ -715,7 +726,7 @@ body.tv {
 .tv-lock.is-new { -webkit-animation: tv-light 0.7s ease-out; animation: tv-light 0.7s ease-out; }
 .tv-lock.is-right { border-color: #69db7c; background: #1f3b2c; }
 .tv-lock.is-miss { border-color: #5a4f6b; background: #262233; color: #cbbfae; }
-.tv-lock-pts { margin-left: 0.6rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 1.7rem; color: #f7f2ea; }
+.tv-lock-pts { margin-left: 0.6rem; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif; font-weight: 800; font-size: 1.7rem; color: #f7f2ea; }
 .tv-lock.is-right .tv-lock-pts { color: #8ce99a; }
 .tv-buzz-name.tv-lock-count { font-size: 2.8rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-question.has-choices { margin-top: 1rem; font-size: 2.6rem; }
@@ -763,7 +774,7 @@ body.tv {
 }
 .tv-tally-row.is-top .tv-tally-bar { background: #ff8a5b; box-shadow: 0 0 1.2rem rgba(255, 138, 91, 0.45); }
 .tv-tally.is-revealing .tv-tally-bar { -webkit-animation: tv-grow 0.9s ease-out both; animation: tv-grow 0.9s ease-out both; }
-.tv-tally-num { width: 3rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 2.2rem; font-weight: 800; color: #ffd7c2; text-align: center; }
+.tv-tally-num { width: 3rem; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif; font-size: 2.2rem; font-weight: 800; color: #ffd7c2; text-align: center; }
 .tv-tally-who { width: 12rem; white-space: nowrap; overflow: hidden; }
 @-webkit-keyframes tv-grow { 0% { -webkit-transform: scaleX(0); } 100% { -webkit-transform: scaleX(1); } }
 @keyframes tv-grow { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
@@ -928,7 +939,7 @@ body.tv {
 .tv-pu-cat {
   margin: 0;
   padding: 0.55rem 1.3rem;
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
   font-size: 1.15rem;
   letter-spacing: 0.12em;

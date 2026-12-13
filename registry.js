@@ -14,6 +14,8 @@
       To add an icon, draw it in hub.js.
       Optional players: [min, max] and mins (typical minutes) feed the
       TV picker preview (tv-picker.html).
+      Optional needsTv: true when a phone cannot start the game.
+      The home tile shows "Needs a TV" and the menu button says "Enter TV code".
       Set menu: false to keep a companion off the home list. Its route,
       theme, feedback id, and stats id still work.
       One tile per game: a helper for the same game played with real
@@ -39,7 +41,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.87.1",
+  version: "2.109.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -191,6 +193,7 @@ window.HUB = {
       icon: "hall",
       ready: true,
       category: "game",
+      needsTv: true,
       theme: {
         bg: "#141810",
         bgGlow: "#3d5a28",
@@ -223,7 +226,7 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On the TV's web browser, open Game Night's halls.html. It opens a room with a code and a QR code.",
+          "On the TV's web browser, open Wild Halls on the TV. It opens a room with a code and a QR code.",
           "Everyone scans the QR code, or taps Join and types the code. The first phone in hosts and plays too. Pick Cozy, Standard, or Wild, and a Quick or Full run, then press Start.",
           "Toss charms to catch creatures. Each wild creature brings a short game on your phone: stop the meter, tap the beat, or lock onto the target. Berries and gilded charms help.",
           "Vote on the route: wild patches, rest groves, the trader, or a mystery. Then face each hall's keeper. Watch the keeper's next move on the TV.",
@@ -291,7 +294,7 @@ window.HUB = {
       id: "take5tv",
       title: "Take 5",
       blurb: "Play on the TV, no cards needed.",
-      players: [2, 8],
+      players: [2, 10],
       mins: 20,
       href: "companions/take5tv/index.html",
       mark: "66",
@@ -331,7 +334,7 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "On the TV, open Game Night's tv.html and pick Take 5 in the lobby. Everyone scans the QR code. 2 to 10 players; the first phone in hosts and still plays.",
+          "On the TV, open Game Night's tv.html and pick Take 5 in the lobby. Everyone scans the QR code. 2–10 players; the first phone in hosts and still plays.",
           "The host picks the target (66 bulls by default) and the turn timer. Each phone gets a secret hand of 10 cards; the TV starts 4 rows with one card each.",
           "Every turn, everyone picks a card and locks it in. When all are in (or time runs out and the game picks a random card for you), the TV reveals them and places them lowest first.",
           "A card goes on the row whose last card is the highest one still below it. The 6th card in a row takes the 5 before it: you collect their bulls and your card starts the row.",
@@ -465,13 +468,11 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "The TV asks a weird number question. Everyone types a hidden guess on their phone before the timer runs out.",
-          "Closest without going over wins 500. Dead on adds a 500 bonus. With 3 or more players, the runner-up gets 200. If everyone goes over, the lowest guess gets 200.",
-          "Range Bet: set a low and a high. The tightest range that holds the answer wins 600, other ranges that hold it get 250, and a pinpoint (low = high = answer) gets 1,000.",
-          "Higher or Lower: four quick calls against the TV's number. Right picks score 100, 200, 300, 400 as your streak grows. A miss resets it.",
-          "Fake-tip card: once per game, send another player a bad hint. It looks just like the real insider tips the game hands out.",
-          "The Showcase: the top two guess three numbers. Closest total without going over wins 1,500 (plus 1,000 if within 10%). Everyone else backs a finalist for 300.",
-          "Your Family pack: one player answers a question about themselves, everyone else guesses, and they score 100 for each guess that goes over."
+          "The TV asks a number question. Lock a guess on your phone before the time runs out.",
+          "Closest without going over wins. An exact guess pays extra.",
+          "Range Bet: set a low and a high. Only a tight range that holds the answer scores.",
+          "Higher or Lower is four quick calls. A streak pays more.",
+          "One fake tip per game. The last round is a short finale for the top two."
         ]
       }
     },
@@ -670,7 +671,8 @@ window.HUB = {
       rules: {
         summary: [
           "1 to 4 players on the TV. Each phone is a controller: turn it sideways.",
-          "The stick on the left runs and aims in 8 directions. Up aims up, down crouches. Jump and Fire are on the right.",
+          "The stick runs and aims. Hold down to lay flat, or to go in a pipe. Hold up at a door. Jump and Fire are on the right.",
+          "Lay flat and a straight shot goes over you. You can still fire.",
           "Cross the coastal radar ridge at night. Grab the parachute pods for the spread shot or the laser.",
           "A hit knocks you down. A teammate standing close gets you back up.",
           "If everyone is down, the team spends one shared life and starts again at the last checkpoint.",
@@ -962,13 +964,14 @@ window.HUB = {
     {
       id: "dungeons",
       title: "Epstein Dungeons",
-      blurb: "Created by Caleb",
+      blurb: "Needs a TV. Created by Caleb",
       players: [1, 8],
       mins: 15,
       href: "companions/dungeons/index.html",
       mark: "ED",
       ready: true,
       category: "game",
+      needsTv: true,
       theme: {
         bg: "#140c1c",
         bgGlow: "#5b2a86",
@@ -1001,8 +1004,8 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "Open Epstein Dungeons on the TV. It shows a room code and a QR code.",
-          "Everyone joins on their phone, picks a color, and taps Join. Any number of players can play. The TV runs the fight.",
+          "Needs a TV. Open Epstein Dungeons on the TV first. It shows a room code and a QR code. Phones join that code; they cannot start a room.",
+          "Start stays off until a phone is in the room. A 3-2-1 countdown plays, then the monsters move.",
           "Move with the stick. Attack swings a sword. Ability pops a star that hurts nearby monsters and helps a downed friend.",
           "Clear the rooms of cartoon monsters. They poof into smoke. The last room is a goofy dungeon lord in a top hat.",
           "Hearts show how you're doing. Stand next to a downed friend to bring them back. If everyone is down, the run ends.",
@@ -1055,8 +1058,10 @@ window.HUB = {
 
 /* Join routing: send a typed code to the matching companion, never a
    fallback buzzer screen. Used by the home Join box (via the room page)
-   and by every game's own join field. */
-window.HUB.GAMES = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "buzzer", "spontuneous", "lobby", "dungeons"];
+   and by every game's own join field.
+   Order is the home list and the TV picker. Helpers that are not tiles
+   stay at the end. */
+window.HUB.GAMES = ["trivia", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";
