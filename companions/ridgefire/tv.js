@@ -609,6 +609,16 @@
     list[next].focus();
     event.preventDefault();
   });
+  function stopGesture(event) { event.preventDefault(); }
+  document.addEventListener("gesturestart", stopGesture, { passive: false });
+  document.addEventListener("gesturechange", stopGesture, { passive: false });
+  document.addEventListener("gestureend", stopGesture, { passive: false });
+  document.addEventListener("dblclick", stopGesture, false);
+  if (canvas) {
+    canvas.addEventListener("touchstart", stopGesture, { passive: false });
+    canvas.addEventListener("touchmove", stopGesture, { passive: false });
+  }
+
   document.addEventListener("keyup", function (event) {
     var kc = event.keyCode;
     if (keyDir[kc]) { if (keyDir[kc][0]) keys.x = 0; if (keyDir[kc][1]) keys.y = 0; }

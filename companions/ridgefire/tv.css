@@ -11,8 +11,16 @@ body.tv {
   color: #eef3ff;
   font-family: "Avenir Next", "Helvetica Neue", "Segoe UI", "SamsungOne", Roboto, Arial, sans-serif;
   -webkit-font-smoothing: antialiased; cursor: default;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
-#rf-canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: block; }
+#rf-canvas {
+  position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: block;
+  touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
 .tv-safe { position: absolute; top: 4vh; left: 4vw; right: 4vw; bottom: 4vh; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 .tv-head { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; min-height: 3rem; padding-bottom: 0.7rem; border-bottom: 2px solid rgba(255, 176, 82, 0.45); }
 body.is-playing .tv-head { display: none; }

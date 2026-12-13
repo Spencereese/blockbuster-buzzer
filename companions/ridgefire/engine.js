@@ -1,8 +1,9 @@
 /* Ridgefire: game simulation. The TV runs it (authoritative). ES5 only.
    World units: the view is 960 x 540. y grows downward.
-   Players: run, jump, aim in 8 directions, fire. Shared lives. A hit knocks a
-   player down; a teammate standing close revives them. If everyone is down,
-   one shared life is spent and everyone gets back up at the checkpoint. */
+   Players: run, jump, aim in 8 directions, fire. Hold down on the ground to
+   lay flat. Shared lives. A hit knocks a player down; a teammate standing
+   close revives them. If everyone is down, one shared life is spent and
+   everyone gets back up on solid ground at the last safe spot. */
 (function (root) {
   "use strict";
 
@@ -12,7 +13,8 @@
   var JUMP_V = -760;
   var MAX_FALL = 1100;
   var PW = 30, PH = 54;          /* player box */
-  var CROUCH_H = 36;
+  var PRONE_H = 18;              /* lay flat: about a third of standing height */
+  var CROUCH_H = PRONE_H;
   var FIRE_GAP = { rifle: 0.17, spread: 0.3, laser: 0.11 };
   var BULLET_SPEED = 780;
   var START_LIVES = 5;
@@ -79,11 +81,48 @@
   var CHECKPOINTS = [0, 3100, 5740, 9800];
 
   function groundTopAt(x) {
+    var g = groundSegAt(x);
+    return g ? g[2] : null;
+  }
+
+  function groundSegAt(x) {
     for (var i = 0; i < GROUNDS.length; i++) {
       var g = GROUNDS[i];
-      if (x >= g[0] && x <= g[0] + g[1]) return g[2];
+      if (x >= g[0] && x <= g[0] + g[1]) return g;
     }
     return null;
+  }
+
+  /* Feet on one solid span, inset from both lips so a respawn is not on a pit edge. */
+  var SAFE_PAD = 40;
+  function standIsSafe(x) {
+    if (!(x >= 0)) return false;
+    var mid = groundSegAt(x + PW / 2);
+    if (!mid) return false;
+    var left = x - SAFE_PAD;
+    var right = x + PW + SAFE_PAD;
+    return left >= mid[0] && right <= mid[0] + mid[1];
+  }
+
+  function nearestSafeX(prefer) {
+    var x = typeof prefer === "number" ? prefer : 80;
+    if (standIsSafe(x)) return x;
+    var step = 4, d;
+    for (d = step; x - d >= 0; d += step) if (standIsSafe(x - d)) return x - d;
+    for (d = step; x + d < LEVEL_END - PW; d += step) if (standIsSafe(x + d)) return x + d;
+    return 80;
+  }
+
+  function placeSafe(p, prefer) {
+    var x = nearestSafeX(prefer);
+    var g = groundSegAt(x + PW / 2);
+    p.x = x;
+    p.y = (g ? g[2] : 440) - PH;
+    p.vx = 0;
+    p.vy = 0;
+    p.onGround = true;
+    p.crouch = false;
+    p.safeX = x;
   }
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -109,7 +148,8 @@
       face: 1, aim: 0, onGround: true, crouch: false,
       down: false, gone: false, revive: 0, inv: 2.0,
       weapon: "rifle", cool: 0, run: 0, flash: 0,
-      lastJd: 0, score: 0, active: true
+      lastJd: 0, score: 0, active: true,
+      safeX: 120 + slot * 50, pipeT: 0
     };
   }
 
@@ -126,6 +166,7 @@
       parts: [],
       boss: null, bossLock: false,
       checkpoint: 0,
+      pipes: [],
       wipeT: 0,
       events: [],
       result: "",
@@ -146,8 +187,12 @@
     while (used[slot]) slot++;
     var p = newPlayer(uid, slot);
     p.x = S.cam + 120 + slot * 40;
-    var top = groundTopAt(p.x + PW / 2);
-    p.y = (top == null ? 440 : top) - PH;
+    if (!standIsSafe(p.x)) placeSafe(p, p.x);
+    else {
+      var top = groundTopAt(p.x + PW / 2);
+      p.y = (top == null ? 440 : top) - PH;
+      p.safeX = p.x;
+    }
     S.players.push(p);
     return p;
   }
@@ -223,6 +268,54 @@
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
   }
 
+  /* Hurt box. Prone is the lower third so a shot at standing height passes over. */
+  function hurtBox(p) {
+    var ph = p.crouch ? PRONE_H : PH;
+    var top = p.y + (PH - ph);
+    return { x: p.x + 5, y: top + 4, w: PW - 10, h: ph - 6 };
+  }
+
+  /* Down on a pipe mouth enters it. The live ridge has none; a mouth still
+     wins over lying flat when one is under the player. */
+  function tryPipe(S, p, sy, dt) {
+    var pipes = S.pipes, i, pp, box;
+    if (!pipes || !pipes.length || sy <= 0 || !p.onGround) {
+      p.pipeT = 0;
+      return false;
+    }
+    for (i = 0; i < pipes.length; i++) {
+      pp = pipes[i];
+      if (!pp || pp.dir !== "down") continue;
+      box = { x: pp.x, y: pp.y, w: pp.w || 56, h: pp.h || 64 };
+      if (!overlap(p.x + 4, p.y + 8, PW - 8, PH - 8, box.x, box.y, box.w, box.h)) continue;
+      p.pipeT = (p.pipeT || 0) + dt;
+      p.vx = 0;
+      p.crouch = false;
+      if (p.pipeT > 0.22) {
+        p.pipeT = 0;
+        if (typeof pp.tx === "number") {
+          p.x = pp.tx;
+          var gt = groundTopAt(p.x + PW / 2);
+          p.y = gt == null ? (typeof pp.ty === "number" ? pp.ty : p.y) : gt - PH;
+          p.vy = 0;
+          p.onGround = gt != null;
+          if (standIsSafe(p.x)) p.safeX = p.x;
+        }
+        ev(S, "pipe", p.x, p.y, pp.to || "");
+      }
+      return true;
+    }
+    p.pipeT = 0;
+    return false;
+  }
+
+  function parkDowned(p) {
+    var back = p.safeX != null ? p.safeX : p.x;
+    placeSafe(p, back);
+    p.down = true;
+    p.onGround = true;
+  }
+
   /* ---------- boss: the ridge radar walker ---------- */
   function makeBoss() {
     return { x: BOSS_X + 700, y: 440 - 250, w: 230, h: 250, hp: 48, max: 48, t: 0, cool: 2, phase: 1, flash: 0, dead: false, step: 0, beam: 0, beamY: 0, intro: 2.2 };
@@ -255,7 +348,7 @@
         p.vx *= 0.9;
         var lt = landOn(p, pb, p.x, p.y, dt);
         if (lt != null) { p.y = lt - PH; p.vy = 0; }
-        if (p.y > VIEW_H + 200) { p.y = 100; p.x = S.cam + 200; p.vy = 0; }
+        if (p.y > VIEW_H + 80) parkDowned(p);
         /* revive by a standing teammate nearby */
         var helper = false;
         for (j = 0; j < S.players.length; j++) {
@@ -273,11 +366,24 @@
       standing++;
 
       var sx = inp.x | 0, sy = inp.y | 0;
+      /* A pipe mouth wins over lying flat. */
+      if (tryPipe(S, p, sy, dt)) {
+        if (sx) p.face = sx;
+        p.crouch = false;
+        p.vx = 0;
+        continue;
+      }
       p.crouch = sy > 0 && p.onGround;
       if (sx) p.face = sx;
-      p.aim = aimFrom(sx, sy, p.face);
-      p.vx = p.crouch ? 0 : sx * RUN;
-      if (sx && p.onGround) p.run += dt * 12; else if (!sx) p.run = 0;
+      if (p.crouch) {
+        /* Contra prone: no walking, gun stays low and level. */
+        p.aim = p.face < 0 ? 4 : 0;
+        p.vx = 0;
+      } else {
+        p.aim = aimFrom(sx, sy, p.face);
+        p.vx = sx * RUN;
+      }
+      if (sx && p.onGround && !p.crouch) p.run += dt * 12; else if (!sx) p.run = 0;
 
       /* jump: on a new jump-down edge while grounded */
       var jd = inp.jd || 0;
@@ -300,7 +406,10 @@
       var leftWall = S.cam + 6, rightWall = S.bossLock ? BOSS_X + VIEW_W - PW - 6 : LEVEL_END - PW;
       /* the boss blocks the way: nobody walks through or behind it */
       if (S.bossLock && S.boss && !S.boss.dead) rightWall = Math.min(rightWall, S.boss.x - PW + 4);
+      var unclamped = p.x;
       p.x = clamp(p.x, leftWall, rightWall);
+      /* The camera wall must not shove a player off a lip into a pit. */
+      if (p.x > unclamped && !standIsSafe(p.x) && (standIsSafe(unclamped) || p.inv > 0)) p.x = unclamped;
       p.y += p.vy * dt;
       var top = landOn(p, prevBottom, p.x, p.y, dt);
       if (top != null) { p.y = top - PH; p.vy = 0; p.onGround = true; }
@@ -315,10 +424,18 @@
         }
         if (!onPlat && (g == null || Math.abs(p.y + PH - g) > 2)) p.onGround = false;
       }
-      /* fell in the sea */
+      if (p.onGround && standIsSafe(p.x)) p.safeX = p.x;
+      /* fell in a pit. Respawn grace puts you back on solid ground instead of spending another life. */
       if (p.y > VIEW_H + 60) {
-        p.down = true; p.revive = 0;
-        p.x = S.cam + 160; p.y = 60; p.vy = 0;
+        var back = p.safeX != null ? p.safeX : (CHECKPOINTS[S.checkpoint] || 0);
+        if (p.inv > 0) {
+          placeSafe(p, back);
+          p.down = false;
+          continue;
+        }
+        placeSafe(p, back);
+        p.down = true;
+        p.revive = 0;
         ev(S, "down", p.x, p.y, p.slot);
         continue;
       }
@@ -342,16 +459,38 @@
           ev(S, "lose", 0, 0);
         } else {
           var cx = CHECKPOINTS[S.checkpoint] || 0;
+          var anchor = nearestSafeX(S.bossLock ? BOSS_X + 120 : cx);
+          var taken = [];
+          var minX = 1e9;
           for (i = 0; i < S.players.length; i++) {
             p = S.players[i];
             if (!p.active) continue;
-            p.down = false; p.revive = 0; p.inv = 3;
-            p.x = Math.max(cx, S.bossLock ? BOSS_X + 80 : 0) + 100 + i * 46;
-            var gt = groundTopAt(p.x + PW / 2);
-            p.y = (gt == null ? 440 : gt) - PH; p.vy = 0;
+            var prefer = (p.safeX != null && standIsSafe(p.safeX)) ? p.safeX : anchor;
+            var sxn = nearestSafeX(prefer);
+            var nudge = 0, k;
+            while (nudge < 6) {
+              var clash = false;
+              for (k = 0; k < taken.length; k++) if (Math.abs(taken[k] - sxn) < 28) clash = true;
+              if (!clash) break;
+              var alt = nearestSafeX(sxn + 40);
+              if (!standIsSafe(alt) || alt <= sxn) break;
+              sxn = alt;
+              nudge++;
+            }
+            taken.push(sxn);
+            placeSafe(p, sxn);
+            p.down = false;
+            p.revive = 0;
+            p.inv = 2;
+            p.crouch = false;
             if (p.weapon !== "rifle") p.weapon = "rifle";
+            if (p.x < minX) minX = p.x;
           }
-          if (!S.bossLock) S.cam = Math.max(0, cx - 40);
+          /* Pull the camera back if it was sitting over the pit we just left. */
+          if (!S.bossLock && minX < 1e9) {
+            var backCam = Math.max(0, minX - 220);
+            if (S.cam > backCam) S.cam = backCam;
+          }
           ev(S, "respawn", 0, 0);
         }
       }
@@ -424,7 +563,8 @@
       for (j = 0; j < S.players.length; j++) {
         p = S.players[j];
         if (!p.active) continue;
-        if (overlap(p.x + 4, p.y + 4, PW - 8, PH - 6, e.x, e.y, e.w, e.h)) hitPlayer(S, p);
+        var hb = hurtBox(p);
+        if (overlap(hb.x, hb.y, hb.w, hb.h, e.x, e.y, e.w, e.h)) hitPlayer(S, p);
       }
     }
 
@@ -495,9 +635,8 @@
       for (j = 0; !kill && j < S.players.length; j++) {
         p = S.players[j];
         if (!p.active || p.down) continue;
-        var ph = p.crouch ? CROUCH_H : PH;
-        var py = p.y + (PH - ph);
-        if (overlap(b.x - 6, b.y - 6, 12, 12, p.x + 5, py + 4, PW - 10, ph - 6)) { hitPlayer(S, p); kill = true; }
+        var hb2 = hurtBox(p);
+        if (overlap(b.x - 6, b.y - 6, 12, 12, hb2.x, hb2.y, hb2.w, hb2.h)) { hitPlayer(S, p); kill = true; }
       }
       if (kill) S.ebullets.splice(i, 1);
     }
@@ -531,10 +670,14 @@
 
   function fire(S, p) {
     var a = AIM[p.aim];
-    var ph = p.crouch ? CROUCH_H : PH;
+    var ph = p.crouch ? PRONE_H : PH;
     var ox = p.x + PW / 2 + a[0] * 30;
-    var oy = p.y + (PH - ph) + (p.crouch ? 14 : 20) + a[1] * 26;
-    if (p.crouch && (p.aim === 0 || p.aim === 4)) oy = p.y + PH - 22;
+    var oy = p.y + (PH - ph) + 20 + a[1] * 26;
+    if (p.crouch) {
+      a = p.face < 0 ? AIM[4] : AIM[0];
+      ox = p.x + PW / 2 + a[0] * 34;
+      oy = p.y + PH - 8;
+    }
     var idx = S.players.indexOf(p);
     function shot(dx, dy, dmg, pierce, kind) {
       S.bullets.push({ x: ox, y: oy, vx: dx * BULLET_SPEED, vy: dy * BULLET_SPEED, dmg: dmg, pierce: pierce, life: 1.4, owner: idx, kind: kind || "b" });
@@ -574,7 +717,7 @@
       if (bo.phase === 2 && roll < 0.35) {
         /* sweeping beam from the dish */
         bo.beam = 1.4;
-        /* beam at standing-chest height over the ground: crouch under it */
+        /* beam at standing-chest height over the ground: lay flat under it */
         var bg = groundTopAt(tgt.x + PW / 2);
         bo.beamY = (bg == null ? 440 : bg) - 46;
         bo.cool = 4.0;
@@ -595,21 +738,21 @@
     /* shell gravity */
     var i, b;
     for (i = 0; i < S.ebullets.length; i++) { b = S.ebullets[i]; if (b.grav) b.vy += b.grav * dt; }
-    /* beam hits players: the beam box vs the player's current box (crouching is shorter) */
+    /* beam hits players: the beam box vs the player's current box (prone is flat) */
     if (bo.beam > 0 && bo.beam < 1.0) {
       for (i = 0; i < S.players.length; i++) {
         var p = S.players[i];
         if (!p.active || p.down) continue;
-        var ph2 = p.crouch ? CROUCH_H : PH;
-        var top2 = p.y + PH - ph2;
-        if (p.x < bo.x + 40 && top2 < bo.beamY + 6 && p.y + PH > bo.beamY - 6) hitPlayer(S, p);
+        var hb3 = hurtBox(p);
+        if (p.x < bo.x + 40 && hb3.y < bo.beamY + 6 && hb3.y + hb3.h > bo.beamY - 6) hitPlayer(S, p);
       }
     }
     /* touch boss */
     for (i = 0; i < S.players.length; i++) {
       var q = S.players[i];
       if (!q.active) continue;
-      if (overlap(q.x, q.y, PW, PH, bo.x + 20, bo.y + 80, bo.w - 20, bo.h - 80)) hitPlayer(S, q);
+      var hq = hurtBox(q);
+      if (overlap(hq.x, hq.y, hq.w, hq.h, bo.x + 20, bo.y + 80, bo.w - 20, bo.h - 80)) hitPlayer(S, q);
     }
   }
 
