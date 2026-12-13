@@ -1,25 +1,88 @@
-/* Ridgefire phone: lobby (portrait) and landscape controller. */
-.rf-lobby { text-align: center; padding-top: 1rem; }
-.rf-big { margin: 0; font-size: 0.85rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim, #b9c3e0); font-weight: 700; }
-.rf-room { margin: 0.2rem 0 1rem; font-size: 4rem; font-weight: 800; letter-spacing: 0.14em; color: var(--accent, #ffb347); line-height: 1; }
-.rf-people { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; }
-.rf-people li { display: inline-flex; align-items: center; margin: 0.25rem; padding: 0.4rem 0.9rem; border-radius: 999px; background: var(--surface, #14234d); border: 1px solid var(--line, rgba(255,176,82,.5)); font-weight: 700; }
-.rf-people i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.45rem; }
-.rf-people li.is-off { opacity: 0.45; }
-.rf-start { min-width: 12rem; margin-top: 0.6rem; }
-.rf-pick-label { margin: 0.4rem 0 0.35rem; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim, #b9c3e0); font-weight: 700; }
-.rf-cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; margin: 0 0 0.6rem; }
+/* Ridgefire phone: lobby fills the screen with a 2x2 soldier pick.
+   The pad below is the landscape controller and is left alone. */
+body[data-companion="ridgefire"] { background: #070d22; }
+body[data-companion="ridgefire"] main.room {
+  width: 100%; max-width: none; box-sizing: border-box;
+  display: flex; flex-direction: column;
+  min-height: calc(100vh - 48px - var(--safe-top, 0px));
+}
+body[data-companion="ridgefire"] #gate,
+body[data-companion="ridgefire"] #over {
+  width: 100%; max-width: 32rem; margin-left: auto; margin-right: auto;
+}
+.rf-lobby { text-align: center; }
+.rf-lobby:not([hidden]) {
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+  width: 100%; padding: 0.15rem 0.55rem 0.7rem; box-sizing: border-box;
+}
+.rf-lobby-top { display: flex; align-items: baseline; justify-content: center; flex: 0 0 auto; }
+.rf-big { margin: 0 0.5rem 0 0; font-size: 0.8rem; letter-spacing: 0.16em; text-transform: uppercase; color: #c5d0ea; font-weight: 700; }
+.rf-room { margin: 0; font-size: 2.15rem; font-weight: 800; letter-spacing: 0.14em; color: #ffd27a; line-height: 1; }
+.rf-people { display: none; }
+.rf-cast {
+  flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+  gap: 0.55rem; min-height: 0; margin: 0.65rem 0 0;
+}
 .rf-cast button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 5.4rem; margin: 0; padding: 0.35rem 0.2rem 0.45rem;
-  border-radius: 0.8rem; border: 2px solid rgba(255,255,255,0.25);
-  background: #101c40; color: #fff6e8; font-weight: 800; font-size: 0.85rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  width: 100%; height: 100%; min-width: 64px; min-height: 64px; margin: 0;
+  padding: 0.35rem 0.3rem 0.7rem; box-sizing: border-box;
+  border-radius: 1rem; border: 3px solid rgba(255, 214, 160, 0.35);
+  background: #121a36; color: #fff6e8; font-weight: 800;
+  box-shadow: inset 0 -8px 0 #3f6b4a, inset 0 -12px 0 #2a263d;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.rf-cast button span { display: block; line-height: 1.1; }
-.rf-cast button.is-mine { border-color: #ffd9a3; }
-.rf-cast button:disabled { opacity: 0.35; }
-.rf-cast svg { width: 2.4rem; height: 2.8rem; display: block; margin: 0 auto 0.15rem; }
+.rf-cast button.is-mine {
+  border-color: #ffd27a;
+  box-shadow: inset 0 -8px 0 #3f6b4a, inset 0 -12px 0 #2a263d, 0 0 0 3px #ffd27a;
+  background: #1a2748;
+}
+.rf-cast button.is-taken { background: #0c1428; border-color: rgba(255,255,255,0.16); }
+.rf-cast button:disabled { opacity: 1; }
+.rf-fig {
+  flex: 1 1 auto; min-height: 0; width: 100%; max-height: calc(100% - 4.8rem); position: relative;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.rf-fig svg {
+  position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: 100%;
+  -webkit-transform: translateX(-50%); transform: translateX(-50%);
+}
+@media (min-height: 640px) {
+  .rf-fig { min-height: 120px; }
+}
+@media (max-height: 520px) {
+  .rf-room { font-size: 1.45rem; }
+  .rf-cast { gap: 0.35rem; margin-top: 0.25rem; }
+  .rf-fig { flex: 0 0 auto; min-height: 0; height: 76px; }
+  .rf-fig svg { position: static; height: 76px; -webkit-transform: none; transform: none; }
+  .rf-ready-state, .rf-start { min-height: 64px; }
+}
+.rf-card-name { display: block; margin-top: 0.15rem; font-size: 1.7rem; line-height: 1.05; font-weight: 800; color: var(--soldier, #fff6e8); }
+.rf-card-who { display: block; margin-top: 0.12rem; font-size: 1.2rem; line-height: 1.1; font-weight: 700; color: #fff6e8; }
+@media (min-width: 700px) {
+  .rf-card-name { font-size: 2.3rem; }
+  .rf-card-who { font-size: 1.45rem; }
+}
+@media (max-height: 520px) {
+  .rf-card-name { font-size: 1.15rem; }
+  .rf-card-who { font-size: 0.95rem; }
+}
+.rf-cast button.is-taken .rf-card-name { color: #d5def0; }
+.rf-cast button.is-taken svg { opacity: 0.4; }
+.rf-ready-state {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  min-height: 72px; margin: 0.5rem 0 0; padding: 0 1rem;
+  border-radius: 999px; font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; color: #fff6e8;
+}
+.rf-ready-state.is-set { background: #ffb347; color: #1a1206; }
+.rf-lobby.is-host .rf-ready-state {
+  min-height: 0; margin-top: 0.35rem; padding: 0; background: transparent; color: #fff6e8; font-size: 1.35rem;
+}
+.rf-lobby.is-host .rf-ready-state[hidden] { display: none; }
+.rf-start {
+  flex: 0 0 auto; width: 100%; min-height: 64px; margin-top: 0.4rem;
+  font-size: 1.7rem; font-weight: 800; background: #ffb347; color: #1a1206;
+}
 .rf-who { margin-left: 1.5vmin; color: #fff6e8; font-weight: 800; font-size: 3.4vmin; }
 
 /* Shown the moment the page opens, before the room is ready. */

@@ -55,12 +55,14 @@
   </section>
 
   <section id="lobby" class="rf-lobby" hidden>
-    <p class="rf-big">Room code</p>
-    <p class="rf-room" id="lobby-code"></p>
-    <ul class="rf-people" id="lobby-people"></ul>
-    <p class="rf-pick-label">Pick your soldier</p>
-    <div class="rf-cast" id="cast"></div>
+    <div class="rf-lobby-top">
+      <p class="rf-big">Room</p>
+      <p class="rf-room" id="lobby-code"></p>
+    </div>
+    <div class="rf-cast" id="cast" role="group" aria-label="Pick your soldier"></div>
+    <ul class="rf-people" id="lobby-people" hidden></ul>
     <div id="qh-slot" hidden></div>
+    <p class="rf-ready-state" id="lobby-ready" role="status">Pick a soldier</p>
     <button type="button" class="btn btn-gold rf-start" id="lobby-start" hidden>Start</button>
   </section>
 
