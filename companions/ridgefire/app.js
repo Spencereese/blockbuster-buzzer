@@ -200,7 +200,9 @@ function paintLives() {
 function paintRotate() {
   const portrait = window.innerHeight > window.innerWidth;
   const playing = document.body.classList.contains("rf-playing");
-  show(els.rotate, playing && portrait);
+  /* Phones are too narrow sideways-up. An iPad fits the pad in either orientation. */
+  const narrow = Math.min(window.innerWidth, window.innerHeight) < 520;
+  show(els.rotate, playing && portrait && narrow);
 }
 window.addEventListener("resize", paintRotate);
 window.addEventListener("orientationchange", () => setTimeout(paintRotate, 200));
@@ -302,6 +304,24 @@ bindDir(els["pad-up"], 0, -1);
 bindDir(els["pad-down"], 0, 1);
 bindDir(els["pad-left"], -1, 0);
 bindDir(els["pad-right"], 1, 0);
+
+/* iOS Safari zooms on a fast double-tap or pinch. Swallow those on the pad. */
+function swallowTouch(el) {
+  if (!el) return;
+  const stop = (ev) => { ev.preventDefault(); };
+  el.addEventListener("touchstart", stop, { passive: false });
+  el.addEventListener("touchmove", stop, { passive: false });
+}
+swallowTouch(els.pad);
+swallowTouch(els.stick);
+["btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-home"].forEach((id) => swallowTouch(els[id]));
+["gesturestart", "gesturechange", "gestureend"].forEach((name) => {
+  document.addEventListener(name, (ev) => { ev.preventDefault(); }, { passive: false });
+});
+document.addEventListener("dblclick", (ev) => {
+  const onPad = ev.target.closest && ev.target.closest("#pad");
+  if (onPad || document.body.classList.contains("rf-playing")) ev.preventDefault();
+});
 
 /* keyboard on a laptop used as a controller (testing) */
 const keyMap = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
