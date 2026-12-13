@@ -189,12 +189,45 @@
     return "rgb(" + r + "," + g + "," + b + ")";
   }
 
+  /* Flat on the ground, gun forward. Origin is the feet, facing right. */
+  function drawProne(c, p) {
+    var col = E.COLORS[p.slot];
+    var dark = shade(col, -60);
+    c.fillStyle = "#1a1d2b";
+    c.fillRect(-22, -6, 11, 5);
+    c.fillRect(-16, -6, 8, 5);
+    c.strokeStyle = "#2b3147";
+    c.lineWidth = 6;
+    c.lineCap = "round";
+    c.beginPath(); c.moveTo(-18, -7); c.lineTo(0, -8); c.stroke();
+    c.fillStyle = col;
+    roundRect(c, -4, -15, 24, 11, 4);
+    c.fill();
+    c.fillStyle = dark;
+    c.fillRect(-4, -9, 24, 3);
+    c.fillStyle = "#f1c9a0";
+    c.beginPath(); c.arc(20, -10, 6.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = dark;
+    c.beginPath(); c.arc(19, -12, 7, Math.PI, Math.PI * 2); c.fill();
+    c.fillRect(11, -13, 16, 3);
+    c.fillStyle = "#1b2238";
+    c.fillRect(20, -12, 6, 2.5);
+    c.strokeStyle = "#f1c9a0";
+    c.lineWidth = 5;
+    c.beginPath(); c.moveTo(8, -8); c.lineTo(16, -8); c.stroke();
+    c.strokeStyle = "#3a3f52";
+    c.lineWidth = 5;
+    c.beginPath(); c.moveTo(14, -8); c.lineTo(36, -8); c.stroke();
+    c.strokeStyle = p.weapon === "laser" ? "#6ff0ff" : p.weapon === "spread" ? "#ffb347" : "#707890";
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(20, -11); c.lineTo(34, -11); c.stroke();
+  }
+
   /* A ridge scout. Drawn facing right in a 30 x 54 box; flipped by face. */
   function drawPlayer(c, p, t) {
     var col = E.COLORS[p.slot];
     var dark = shade(col, -60);
     c.save();
-    var ph = p.crouch ? E.CROUCH_H : E.PH;
     c.translate(p.x + E.PW / 2, p.y + E.PH);
     if (p.inv > 0 && !p.down && Math.floor(t * 14) % 2 === 0) c.globalAlpha = 0.45;
     if (p.face < 0) c.scale(-1, 1);
@@ -203,8 +236,17 @@
       c.translate(0, -17);
       c.rotate(-Math.PI / 2);
       c.translate(-E.PH / 2 + 6, -E.PW / 2);
+    } else if (p.crouch) {
+      drawProne(c, p);
+      c.restore();
+      c.fillStyle = col;
+      c.beginPath();
+      var tip = p.y + E.PH - E.CROUCH_H - 6;
+      c.moveTo(p.x + E.PW / 2 - 5, tip); c.lineTo(p.x + E.PW / 2 + 5, tip); c.lineTo(p.x + E.PW / 2, tip + 7);
+      c.closePath(); c.fill();
+      return;
     }
-    var crouch = p.crouch ? 16 : 0;
+    var crouch = 0;
     var swing = p.onGround ? Math.sin(p.run) * 7 : 0;
     /* legs */
     c.fillStyle = "#2b3147";
@@ -236,7 +278,6 @@
     /* arm + gun along aim */
     var a = E.AIM[p.aim];
     var ax = a[0] * (p.face < 0 ? -1 : 1), ay = a[1];
-    if (p.crouch && (p.aim === 0 || p.aim === 4)) ay = 0;
     var sx = 2, sy = -30 + crouch;
     c.strokeStyle = "#f1c9a0";
     c.lineWidth = 6;

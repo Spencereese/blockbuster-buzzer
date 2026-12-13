@@ -1,6 +1,6 @@
 /* Ridgefire: phone view. In the lobby the phone shows the room code and who
    is in. Once the TV starts, the phone turns into a landscape gamepad: a
-   virtual stick (8 directions: run, aim up/down/diagonals, crouch) on the
+   virtual stick (8 directions: run, aim up/down/diagonals, lay flat) on the
    left, Jump and Fire on the right. Input goes to the TV over WebRTC
    (link.js) with an RTDB fallback shown by a lag icon (no text). */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
@@ -18,7 +18,7 @@ const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-submit", "lobby", "lobby-code", "lobby-people",
   "lobby-start", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
-  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-slot", "pad-lag", "pad-lives", "rotate", "qh-slot",
+  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-slot", "pad-lag", "pad-lives", "rotate", "qh-slot",
   "pad-home", "bar-home", "home-ask", "home-stay", "home-go"
 ].forEach((id) => { els[id] = $(id); });
 
@@ -213,6 +213,12 @@ function stickCenter() {
   stick.cy = r.top + r.height / 2;
   stick.r = r.width / 2;
 }
+const aimDir = { x: 0, y: 0 };
+const padDir = { x: 0, y: 0 };
+function sendMove() {
+  if (!link) return;
+  link.stick(aimDir.x || padDir.x, aimDir.y || padDir.y);
+}
 function stickMove(ev) {
   const dx = (ev.clientX - stick.cx) / (stick.r * 0.7);
   const dy = (ev.clientY - stick.cy) / (stick.r * 0.7);
@@ -220,22 +226,24 @@ function stickMove(ev) {
   let kx = dx, ky = dy;
   if (len > 1) { kx = dx / len; ky = dy / len; }
   els.knob.style.transform = `translate(${(kx * stick.r * 0.45).toFixed(1)}px, ${(ky * stick.r * 0.45).toFixed(1)}px)`;
-  if (!link) return;
-  if (len < 0.28) { link.stick(0, 0); return; }
+  if (len < 0.28) { aimDir.x = 0; aimDir.y = 0; sendMove(); return; }
   /* snap to 8 directions */
   const ang = Math.atan2(dy, dx);
   const oct = Math.round(ang / (Math.PI / 4));
-  const sx = Math.round(Math.cos(oct * Math.PI / 4));
-  const sy = Math.round(Math.sin(oct * Math.PI / 4));
-  link.stick(sx, sy);
+  aimDir.x = Math.round(Math.cos(oct * Math.PI / 4));
+  aimDir.y = Math.round(Math.sin(oct * Math.PI / 4));
+  sendMove();
 }
 function stickEnd(ev) {
   if (stick.id !== null && ev.pointerId !== stick.id) return;
   stick.id = null;
   els.knob.style.transform = "translate(0px, 0px)";
-  if (link) link.stick(0, 0);
+  aimDir.x = 0;
+  aimDir.y = 0;
+  sendMove();
 }
 els.stick.addEventListener("pointerdown", (ev) => {
+  if (ev.target.closest && ev.target.closest(".rf-ar")) return;
   ev.preventDefault();
   stickCenter();
   stick.id = ev.pointerId;
@@ -267,17 +275,60 @@ function bindButton(el, name) {
 bindButton(els["btn-jump"], "j");
 bindButton(els["btn-fire"], "f");
 
+function bindDir(el, x, y) {
+  const down = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    el.classList.add("is-down");
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (x) padDir.x = x;
+    if (y) padDir.y = y;
+    sendMove();
+  };
+  const up = (ev) => {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    if (!el.classList.contains("is-down")) return;
+    el.classList.remove("is-down");
+    if (x && padDir.x === x) padDir.x = 0;
+    if (y && padDir.y === y) padDir.y = 0;
+    sendMove();
+  };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+bindDir(els["pad-up"], 0, -1);
+bindDir(els["pad-down"], 0, 1);
+bindDir(els["pad-left"], -1, 0);
+bindDir(els["pad-right"], 1, 0);
+
 /* keyboard on a laptop used as a controller (testing) */
 const keyMap = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const keyState = { x: 0, y: 0 };
 document.addEventListener("keydown", (ev) => {
   if (els.pad.hidden) return;
-  if (keyMap[ev.key]) { const d = keyMap[ev.key]; if (d[0]) keyState.x = d[0]; if (d[1]) keyState.y = d[1]; if (link) link.stick(keyState.x, keyState.y); ev.preventDefault(); }
+  if (keyMap[ev.key]) {
+    const d = keyMap[ev.key];
+    if (d[0]) keyState.x = d[0];
+    if (d[1]) keyState.y = d[1];
+    aimDir.x = keyState.x;
+    aimDir.y = keyState.y;
+    sendMove();
+    ev.preventDefault();
+  }
   if ((ev.key === "z" || ev.key === " ") && link && !ev.repeat) link.button("j", true);
   if (ev.key === "x" && link && !ev.repeat) link.button("f", true);
 });
 document.addEventListener("keyup", (ev) => {
-  if (keyMap[ev.key]) { const d = keyMap[ev.key]; if (d[0]) keyState.x = 0; if (d[1]) keyState.y = 0; if (link) link.stick(keyState.x, keyState.y); }
+  if (keyMap[ev.key]) {
+    const d = keyMap[ev.key];
+    if (d[0]) keyState.x = 0;
+    if (d[1]) keyState.y = 0;
+    aimDir.x = keyState.x;
+    aimDir.y = keyState.y;
+    sendMove();
+  }
   if ((ev.key === "z" || ev.key === " ") && link) link.button("j", false);
   if (ev.key === "x" && link) link.button("f", false);
 });

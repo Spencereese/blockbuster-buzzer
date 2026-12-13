@@ -671,7 +671,8 @@ window.HUB = {
       rules: {
         summary: [
           "1 to 4 players on the TV. Each phone is a controller: turn it sideways.",
-          "The stick on the left runs and aims in 8 directions. Up aims up, down crouches. Jump and Fire are on the right.",
+          "The stick on the left runs and aims in 8 directions. Up aims up. Hold down to lay flat. Jump and Fire are on the right.",
+          "Lay flat and a straight shot goes over you. You can still fire.",
           "Cross the coastal radar ridge at night. Grab the parachute pods for the spread shot or the laser.",
           "A hit knocks you down. A teammate standing close gets you back up.",
           "If everyone is down, the team spends one shared life and starts again at the last checkpoint.",
