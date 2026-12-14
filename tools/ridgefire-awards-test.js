@@ -1,4 +1,4 @@
-/* Ridgefire scaling, awards, weapon levels, cages, and perks. */
+/* Ridgefire scaling, awards, weapon levels, and cages. */
 "use strict";
 
 const fs = require("fs");
@@ -69,13 +69,11 @@ E.dropLevel(p);
 E.dropLevel(p);
 ok(p.weapon === "rifle" && p.lv === 1, "level 1 special drops to the rifle");
 
-const pike = roster(1);
-pike.players[0].who = "pike";
-const ash = roster(1);
-ash.players[0].who = "ash";
-ok(E.jumpV(pike.players[0]) < E.jumpV(ash.players[0]), "pike jumps higher");
-ok(E.jumpV({ who: "" }) === -760, "base jump stays the reach-test jump");
-ok(E.gapFor({ weapon: "rifle", lv: 1, who: "bolt" }) < E.gapFor({ weapon: "rifle", lv: 1, who: "ash" }), "bolt shoots faster");
+const sameGap = E.gapFor({ weapon: "rifle", lv: 1, who: "" });
+E.CAST.forEach(function (c) {
+  ok(!c.perk && !c.perkName, c.id + " has no perk");
+  ok(E.gapFor({ weapon: "rifle", lv: 1, who: c.id }) === sameGap, c.id + " fires like everyone else");
+});
 
 const awards = E.awardsFor([
   { name: "Sam", slot: 0, who: "ash", stat: { kills: 1, revives: 3, downs: 0, left: 0, secrets: 0, boss: 10, picks: 0, frees: 0 } },

@@ -511,7 +511,6 @@
         (owner ? ' style="border-color:' + c.color + '"' : "") + ">" +
         soldierSvg(c.helm, c.color) +
         '<p class="tv-slot-name" style="color:' + c.color + '">' + esc(c.name) + "</p>" +
-        '<p class="tv-slot-perk">' + esc(c.perkName || "") + "</p>" +
         '<p class="tv-slot-who">' + (owner ? esc(owner.name) : "Open") + "</p></li>";
     }
     setHtml(els["tv-chips"], cards);
