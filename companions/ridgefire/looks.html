@@ -39,8 +39,8 @@
     { id: "nova", name: "Nova", color: "#9be15d", helm: 2, slot: 2 },
     { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, slot: 3 }
   ];
-  var ORDER = ["current", "a", "b", "c", "d", "e", "f", "g"];
-  var PIXEL = { e: 1, f: 1, g: 1 };
+  var ORDER = ["current", "a", "b", "c", "d", "e", "f"];
+  var PIXEL = { e: 1, f: 1 };
   var POSES = [
     { id: "idle", label: "Idle" },
     { id: "run", label: "Run" },
@@ -196,7 +196,7 @@
   }
   function drawZoom(look, t) {
     var who = CAST[0];
-    var cellW = 108, cellH = 132;
+    var cellW = 140, cellH = 160;
     var logicalW = 24 + 6 * cellW + 16;
     var logicalH = 70 + cellH * 2 + 20;
     var canvas = makeCanvas(logicalW, logicalH, 3);
@@ -216,7 +216,7 @@
     window.SOLDIER_LOOK = look;
     ground = 58 + cellH - 16;
     for (i = 0; i < 6; i++) {
-      feetX = 24 + i * cellW + 48;
+      feetX = 24 + i * cellW + 62;
       c.fillStyle = "#c5d0ea";
       c.textAlign = "center";
       c.fillText(labels[i], feetX, 46);
@@ -235,7 +235,7 @@
     ];
     ground = 58 + cellH + cellH - 16;
     for (i = 0; i < row2.length; i++) {
-      feetX = 24 + i * cellW + 48;
+      feetX = 24 + i * cellW + 62;
       c.fillStyle = "#c5d0ea";
       c.textAlign = "center";
       c.fillText(row2[i].label, feetX, 58 + cellH + 8);
@@ -316,9 +316,15 @@
       p.y = ground - E.PH - (pose === "jump" ? 108 : 0);
       return p;
     }
+    var pixel = isPixel(window.SOLDIER_LOOK);
     return {
-      cam: 160, zoom: 1, theme: "ridge", attract: true, transit: 0,
-      players: [
+      cam: pixel ? 40 : 160, zoom: 1, theme: "ridge", attract: true, transit: 0,
+      players: pixel ? [
+        guy(CAST[0], 150, "shoot"),
+        guy(CAST[1], 400, "run"),
+        guy(CAST[2], 900, "jump"),
+        guy(CAST[3], 640, "prone")
+      ] : [
         guy(CAST[0], 240, "shoot"),
         guy(CAST[1], 400, "run"),
         guy(CAST[2], 820, "jump"),
