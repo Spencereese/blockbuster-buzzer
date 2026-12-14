@@ -14,8 +14,11 @@
   var RUN = 250;
   var JUMP_V = -760;
   var MAX_FALL = 1100;
-  var PW = 30, PH = 54;
-  var PRONE_H = 18;              /* lay flat: about a third of standing height */
+  /* Special-forces sprite, drawn at 2px per texel. Standing body is about
+     96px tall and 48px wide (the rifle sticks out past the box). Prone
+     thickness is the body lying on its side, about 44px. */
+  var PW = 48, PH = 96;
+  var PRONE_H = 44;
   var CROUCH_H = PRONE_H;
   var SAFE_PAD = 40;
   var FIRE_GAP = { rifle: 0.17, spread: 0.3, laser: 0.11 };
@@ -489,7 +492,7 @@
     for (i = 0; i < S.players.length; i++) used[S.players[i].slot] = 1;
     while (used[slot]) slot++;
     var p = newPlayer(uid, slot);
-    p.x = S.cam + 120 + slot * 40;
+    p.x = S.cam + 80 + slot * 64;
     if (!standIsSafe(S, p.x)) placeSafe(S, p, p.x);
     else {
       var top = groundTopAt(p.x + PW / 2, S);
@@ -700,6 +703,17 @@
     burst(S, p.x + PW / 2, p.y + PH / 2, COLORS[p.slot], 10, 260);
   }
 
+  /* Combat box. Standing matches the body (the rifle sticks out). Prone
+     matches the soldier lying on the ground, flipped with the facing. */
+  function bodyBox(p) {
+    if (p.crouch) {
+      var cx = p.x + PW / 2, feet = p.y + PH;
+      var x0 = -52, x1 = 64;
+      if (p.face < 0) { var swap = x0; x0 = -x1; x1 = -swap; }
+      return { x: cx + x0, y: feet - PRONE_H, w: x1 - x0, h: PRONE_H };
+    }
+    return { x: p.x + 2, y: p.y + 2, w: PW - 4, h: PH - 4 };
+  }
   function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
   }
@@ -1316,13 +1330,13 @@
         e.cool -= dt;
         if (e.kind === "grunt" && tgt && e.cool <= 0 && Math.abs(tgt.x - e.x) < 700) {
           e.cool = 2.2 + rand(S) * 1.2;
-          shootAt(S, e.x + e.w / 2 + e.face * 20, e.y + 18, tgt.x + PW / 2, tgt.y + 22, 330);
+          shootAt(S, e.x + e.w / 2 + e.face * 20, e.y + 18, tgt.x + PW / 2, tgt.y + Math.round(PH * 0.42), 330);
         }
       } else if (e.kind === "turret") {
         e.cool -= dt;
         if (tgt && e.cool <= 0) {
           e.cool = 2.4 + rand(S);
-          shootAt(S, e.x + e.w / 2, e.y + 10, tgt.x + PW / 2, tgt.y + 20, 300);
+          shootAt(S, e.x + e.w / 2, e.y + 10, tgt.x + PW / 2, tgt.y + Math.round(PH * 0.42), 300);
         }
       } else if (e.kind === "drone") {
         e.x -= 60 * dt;
@@ -1337,7 +1351,7 @@
       for (j = 0; j < S.players.length; j++) {
         p = S.players[j];
         if (!p.active || p.down) continue;
-        var hbE = p.crouch ? { x: p.x + 4, y: p.y + (PH - PRONE_H), w: PW - 8, h: PRONE_H - 4 } : { x: p.x + 4, y: p.y + 4, w: PW - 8, h: PH - 6 };
+        var hbE = bodyBox(p);
         if (!overlap(hbE.x, hbE.y, hbE.w, hbE.h, e.x, e.y, e.w, e.h)) continue;
         /* Mario stomp: falling onto their head */
         if (p.vy > 80 && p.y + PH < e.y + e.h * 0.55) {
@@ -1453,9 +1467,8 @@
       for (j = 0; !kill && j < S.players.length; j++) {
         p = S.players[j];
         if (!p.active || p.down) continue;
-        var ph = p.crouch ? CROUCH_H : PH;
-        var py = p.y + (PH - ph);
-        if (overlap(b.x - 6, b.y - 6, 12, 12, p.x + 5, py + 4, PW - 10, ph - 6)) { hitPlayer(S, p); kill = true; }
+        var hbB = bodyBox(p);
+        if (overlap(b.x - 6, b.y - 6, 12, 12, hbB.x, hbB.y, hbB.w, hbB.h)) { hitPlayer(S, p); kill = true; }
       }
       if (kill) S.ebullets.splice(i, 1);
     }
@@ -1490,13 +1503,14 @@
 
   function fire(S, p) {
     var a = AIM[p.aim];
-    var ph = p.crouch ? PRONE_H : PH;
-    var ox = p.x + PW / 2 + a[0] * 30;
-    var oy = p.y + (PH - ph) + 20 + a[1] * 26;
+    /* Muzzle sits about 56px above the feet and 58px ahead of center.
+       Prone fires along the body, about 14px off the ground. */
+    var ox = p.x + PW / 2 + a[0] * 58;
+    var oy = p.y + PH - 56 + a[1] * 22;
     if (p.crouch) {
       a = p.face < 0 ? AIM[4] : AIM[0];
-      ox = p.x + PW / 2 + a[0] * 34;
-      oy = p.y + PH - 8;
+      ox = p.x + PW / 2 + a[0] * 84;
+      oy = p.y + PH - 14;
     }
     var idx = S.players.indexOf(p);
     function shot(dx, dy, dmg, pierce, kind) {

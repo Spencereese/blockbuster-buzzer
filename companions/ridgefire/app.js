@@ -200,7 +200,9 @@ function render() {
     const me = players().filter((p) => p.pid === uid)[0];
     const mine = me && castById(me.icon);
     const slot = mySlot();
-    els["pad-slot"].style.background = mine ? mine.color : (slot >= 0 ? COLORS[slot] : "#556");
+    const fig = mine ? soldierSvg(mine.helm, mine.color) : "";
+    if (els["pad-slot"].__h !== fig) { els["pad-slot"].innerHTML = fig; els["pad-slot"].__h = fig; fitSlot(); }
+    els["pad-slot"].style.background = fig ? "transparent" : (slot >= 0 ? COLORS[slot] : "#556");
     if (els["pad-who"]) els["pad-who"].textContent = mine ? mine.name : "";
     paintLag();
     paintLives();
@@ -231,21 +233,34 @@ function render() {
   }
 }
 
-function shadeHex(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = (shift) => Math.max(0, Math.min(255, ((n >> shift) & 255) + amt));
-  return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
-}
-/* Standing scout, same shapes as the TV sprite, drawn as vectors so a big card stays sharp. */
 function soldierSvg(helm, color) {
-  const dark = shadeHex(color, -60);
-  let top = "";
-  if (helm === 1) top = `<path d="M68 58 L80 22 L92 58 Z" fill="${dark}"/><rect x="56" y="66" width="48" height="9" rx="2" fill="${dark}"/>`;
-  else if (helm === 2) top = `<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="${dark}"/><rect x="42" y="68" width="76" height="9" rx="3" fill="${dark}"/>`;
-  else if (helm === 3) top = `<rect x="68" y="24" width="24" height="40" rx="4" fill="${dark}"/><rect x="56" y="66" width="48" height="9" rx="2" fill="${dark}"/>`;
-  else top = `<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="${dark}"/><rect x="56" y="68" width="48" height="8" rx="2" fill="${dark}"/>`;
-  return `<svg viewBox="0 0 160 200" aria-hidden="true"><ellipse cx="76" cy="192" rx="42" ry="6" fill="rgba(0,0,0,0.45)"/><path d="M60 124 L50 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/><path d="M92 124 L102 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/><rect x="36" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/><rect x="86" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/><rect x="50" y="88" width="48" height="44" rx="12" fill="${color}"/><rect x="50" y="118" width="48" height="9" fill="${dark}"/><rect x="50" y="96" width="12" height="24" rx="3" fill="${dark}"/><circle cx="80" cy="74" r="20" fill="#f1c9a0"/>${top}<rect x="86" y="64" width="18" height="7" rx="1" fill="#1b2238"/><path d="M76 108 L108 112" stroke="#f1c9a0" stroke-width="9" stroke-linecap="round"/><path d="M98 112 L148 112" stroke="#3a3f52" stroke-width="9" stroke-linecap="round"/><path d="M112 103 L144 103" stroke="#707890" stroke-width="4" stroke-linecap="round"/></svg>`;
+  const id = helm === 1 ? "bolt" : helm === 2 ? "nova" : helm === 3 ? "pike" : "ash";
+  return window.RidgePixels.cardSvg(id, color);
 }
+function fitCast() {
+  const figs = Array.from(document.querySelectorAll(".rf-fig"));
+  const svgs = figs.map((fig) => fig.querySelector("svg")).filter(Boolean);
+  if (!svgs.length || !window.RidgePixels) return;
+  const maxH = Math.min.apply(null, figs.map((fig) => fig.clientHeight));
+  const maxW = Math.min.apply(null, figs.map((fig) => fig.clientWidth));
+  window.RidgePixels.fitGroup(svgs, Math.floor(maxH * 0.98), Math.floor(maxW * 0.96));
+}
+function fitSlot() {
+  const svg = els["pad-slot"] && els["pad-slot"].querySelector("svg");
+  if (!svg || !window.RidgePixels) return;
+  const vmin = Math.min(window.innerWidth, window.innerHeight);
+  const target = Math.floor(vmin * 0.22);
+  window.RidgePixels.fitGroup([svg], target, Math.floor(vmin * 0.36));
+}
+let fitQueued = false;
+function fitSoldiers() {
+  fitCast();
+  fitSlot();
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => { fitQueued = false; fitCast(); fitSlot(); });
+}
+window.addEventListener("resize", fitSoldiers);
 function paintCast(list) {
   const box = els.cast;
   if (!box) return;
@@ -262,6 +277,7 @@ function paintCast(list) {
     return `<button type="button" data-who="${c.id}" class="${cls}" style="--soldier:${c.color}" aria-pressed="${mineOn ? "true" : "false"}" aria-label="${esc(label)}" ${blocked ? "disabled" : ""}><span class="rf-fig">${soldierSvg(c.helm, c.color)}</span><span class="rf-card-name">${esc(c.name)}</span><span class="rf-card-who">${esc(who)}</span></button>`;
   }).join("");
   if (box.__h !== html) { box.innerHTML = html; box.__h = html; }
+  fitSoldiers();
 }
 async function chooseWho(id) {
   if (!code || !uid || !castById(id)) return;

@@ -278,7 +278,7 @@
     canvas.style.top = Math.round((h - 540 * scale) / 2) + "px";
     ctx.setTransform(cw / 960, 0, 0, ch / 540, 0, 0);
   }
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", function () { resize(); fitLobby(); });
 
   function frame(ts) {
     var now = ts || Date.now();
@@ -471,30 +471,28 @@
     publishTv();
     tellShell(false);
   }
-  function shadeHex(hex, amt) {
-    var n = parseInt(hex.slice(1), 16);
-    function ch(shift) { return Math.max(0, Math.min(255, ((n >> shift) & 255) + amt)); }
-    return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
-  }
   function soldierSvg(helm, color) {
-    var dark = shadeHex(color, -60), top = "";
-    if (helm === 1) top = '<path d="M68 58 L80 22 L92 58 Z" fill="' + dark + '"/><rect x="56" y="66" width="48" height="9" rx="2" fill="' + dark + '"/>';
-    else if (helm === 2) top = '<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="' + dark + '"/><rect x="42" y="68" width="76" height="9" rx="3" fill="' + dark + '"/>';
-    else if (helm === 3) top = '<rect x="68" y="24" width="24" height="40" rx="4" fill="' + dark + '"/><rect x="56" y="66" width="48" height="9" rx="2" fill="' + dark + '"/>';
-    else top = '<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="' + dark + '"/><rect x="56" y="68" width="48" height="8" rx="2" fill="' + dark + '"/>';
-    return '<svg viewBox="0 0 160 200" aria-hidden="true"><ellipse cx="76" cy="192" rx="42" ry="6" fill="rgba(0,0,0,0.45)"/>' +
-      '<path d="M60 124 L50 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/>' +
-      '<path d="M92 124 L102 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/>' +
-      '<rect x="36" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/>' +
-      '<rect x="86" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/>' +
-      '<rect x="50" y="88" width="48" height="44" rx="12" fill="' + color + '"/>' +
-      '<rect x="50" y="118" width="48" height="9" fill="' + dark + '"/>' +
-      '<rect x="50" y="96" width="12" height="24" rx="3" fill="' + dark + '"/>' +
-      '<circle cx="80" cy="74" r="20" fill="#f1c9a0"/>' + top +
-      '<rect x="86" y="64" width="18" height="7" rx="1" fill="#1b2238"/>' +
-      '<path d="M76 108 L108 112" stroke="#f1c9a0" stroke-width="9" stroke-linecap="round"/>' +
-      '<path d="M98 112 L148 112" stroke="#3a3f52" stroke-width="9" stroke-linecap="round"/>' +
-      '<path d="M112 103 L144 103" stroke="#707890" stroke-width="4" stroke-linecap="round"/></svg>';
+    var id = helm === 1 ? "bolt" : helm === 2 ? "nova" : helm === 3 ? "pike" : "ash";
+    return RidgePixels.cardSvg(id, color);
+  }
+  function fitLobby() {
+    var slots = document.querySelectorAll(".tv-slot");
+    var svgs = [], i, slot, svg, kids, k, used, avail, minA = 1e9, minW = 1e9;
+    for (i = 0; i < slots.length; i++) {
+      slot = slots[i];
+      svg = slot.getElementsByTagName("svg")[0];
+      if (!svg) continue;
+      svgs.push(svg);
+      kids = slot.children;
+      used = 0;
+      for (k = 0; k < kids.length; k++) {
+        if (kids[k].tagName && kids[k].tagName.toLowerCase() !== "svg") used += kids[k].offsetHeight;
+      }
+      avail = slot.clientHeight - used - 10;
+      if (avail < minA) minA = avail;
+      if (slot.clientWidth - 16 < minW) minW = slot.clientWidth - 16;
+    }
+    if (svgs.length && window.RidgePixels) RidgePixels.fitGroup(svgs, Math.floor(minA * 0.98), minW);
   }
   function renderLobby() {
     screen("tv-lobby");
@@ -514,6 +512,8 @@
         '<p class="tv-slot-who">' + (owner ? esc(owner.name) : "Open") + "</p></li>";
     }
     setHtml(els["tv-chips"], cards);
+    fitLobby();
+    requestAnimationFrame(fitLobby);
     els["tv-start"].disabled = list.length < 1;
     var active = document.activeElement;
     if (!els["tv-start"].disabled && (!active || active === document.body) && !NOINPUT) { try { els["tv-start"].focus(); } catch (e) {} }
