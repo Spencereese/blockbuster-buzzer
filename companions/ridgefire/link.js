@@ -159,6 +159,12 @@
       } else if (m.k === "h") {
         if (navigator.vibrate && m.v) { try { navigator.vibrate(m.v); } catch (e) {} }
         if (opts.onHaptic) opts.onHaptic(m.v);
+      } else if (m.k === "g") {
+        if (opts.onGear) opts.onGear(m);
+      } else if (m.k === "act") {
+        if (opts.onAct) opts.onAct(m);
+      } else if (m.k === "end") {
+        if (opts.onEnd) opts.onEnd(m);
       }
     }
 
@@ -369,6 +375,10 @@
       var p = peers[uid];
       if (p && p.btn && p.btn.readyState === "open") { try { p.btn.send(JSON.stringify({ k: "h", v: pattern })); } catch (e) {} }
     }
+    function tell(uid, obj) {
+      var p = peers[uid];
+      if (p && p.btn && p.btn.readyState === "open") { try { p.btn.send(JSON.stringify(obj)); } catch (e) {} }
+    }
 
     function answer(uid, offer) {
       if (!RTC || closed) return;
@@ -449,6 +459,7 @@
       inputs: inputs,
       input: input,
       haptic: haptic,
+      tell: tell,
       peerState: function (uid) {
         var p = peers[uid];
         if (p && p.stick && p.stick.readyState === "open") return "webrtc";

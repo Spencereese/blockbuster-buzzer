@@ -69,6 +69,7 @@
   <section id="over" class="rf-over" hidden>
     <h2 class="rf-over-title" id="over-title">Game over</h2>
     <div class="rf-over-art" aria-hidden="true"><svg viewBox="0 0 320 120"><rect width="320" height="120" fill="#070d22"/><circle cx="250" cy="28" r="14" fill="#fff2c4"/><circle cx="244" cy="24" r="12" fill="#070d22"/><path d="M0 86c50-24 90-6 140-16s80 4 180-10v60H0z" fill="#2a263d"/><path d="M0 86c50-24 90-6 140-16s80 4 180-10v8c-40 8-90 4-140 12S50 96 0 94z" fill="#5a9463"/><g transform="translate(150 78)"><path d="M-28 0A28 22 0 0 1 28 0Z" fill="#9aa3b8"/><rect x="-36" y="-3" width="72" height="8" rx="4" fill="#6b7388"/></g></svg></div>
+    <ul class="rf-awards" id="over-awards"></ul>
     <ul class="rf-scores" id="over-scores"></ul>
     <div class="rf-over-actions" id="over-actions" hidden>
       <button type="button" class="btn btn-gold" id="over-again">Play again</button>
@@ -77,7 +78,13 @@
   </section>
 </main>
 
-<section id="pad" class="rf-pad" hidden aria-label="Controller">
+  <section id="act-card" class="rf-act" hidden>
+    <p class="rf-act-kicker" id="act-kicker">Act 1</p>
+    <h2 class="rf-act-name" id="act-name"></h2>
+    <ul class="rf-act-scores" id="act-scores"></ul>
+    <p class="rf-act-award" id="act-award"></p>
+  </section>
+  <section id="pad" class="rf-pad" hidden aria-label="Controller">
   <div class="rf-stick" id="stick" aria-label="Move and aim. Down lays flat.">
     <div class="rf-stick-base">
       <button type="button" class="rf-ar rf-ar-u" id="pad-up" aria-label="Aim up"></button>
@@ -93,6 +100,7 @@
     </a>
     <span class="rf-slot" id="pad-slot"></span>
     <span class="rf-who" id="pad-who"></span>
+    <span class="rf-lv" id="pad-lv" aria-hidden="true"></span>
     <svg class="rf-lag" id="pad-lag" viewBox="0 0 48 48" aria-label="Slower connection"><path d="M6 32a18 18 0 0 1 36 0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M24 32l11-13" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M7 7l34 34" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
     <div class="rf-lives" id="pad-lives" aria-hidden="true"></div>
   </div>

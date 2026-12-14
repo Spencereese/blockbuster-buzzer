@@ -69,6 +69,7 @@ body.is-over .tv-safe { background: #070d22; }
 .tv-slot svg { display: block; width: 14.4rem; height: 18rem; max-width: 92%; margin: 0.15rem auto 0; position: relative; }
 .tv-slot-name, .tv-slot-who { position: relative; margin: 0; font-weight: 800; line-height: 1.15; }
 .tv-slot-name { margin-top: 0.15rem; font-size: 1.7rem; }
+.tv-slot-perk { margin: 0.1rem 0 0; font-size: 1.45rem; font-weight: 800; color: #ffe2b8; }
 .tv-slot-who { margin-top: 0.15rem; margin-bottom: 0.85rem; font-size: 1.9rem; color: #fff6e8; }
 .tv-slot.is-open .tv-slot-who { color: #ffe2b8; }
 .tv-start-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: flex-start; justify-content: flex-start; margin-top: 0.7rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
@@ -80,6 +81,24 @@ body.is-over .tv-safe { background: #070d22; }
 /* On screen before the room is ready, so Play never opens onto a blank frame. */
 .rf-splash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 6; background: #070d22; }
 .rf-splash svg { display: block; width: 100%; height: 100%; }
+
+/* Act card. 1.6rem is 32px at 1080p. */
+.tv-act:not([hidden]) {
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+  text-align: center; background: #070d22; border-radius: 1rem;
+}
+.tv-act-kicker { margin: 0; font-size: 1.6rem; letter-spacing: 0.16em; text-transform: uppercase; color: #ffd27a; font-weight: 800; }
+.tv-act-name { margin: 0.3rem 0 0.8rem; font-size: 4rem; line-height: 1; color: #fff6e8; font-weight: 800; }
+.tv-act-scores, .tv-act-awards, .tv-awards { list-style: none; margin: 0; padding: 0; width: 36rem; }
+.tv-act-scores li, .tv-award {
+  margin: 0 0 0.4rem; padding: 0.35rem 0.9rem; background: #121a36; border-radius: 1rem;
+  color: #fff6e8; font-size: 1.6rem; font-weight: 800;
+}
+.tv-act-scores b, .tv-award b { float: right; color: #ffd27a; }
+.tv-award { overflow: hidden; border: 3px solid rgba(255, 214, 160, 0.55); }
+.tv-award i { font-style: normal; color: #ffd27a; margin-right: 0.6rem; }
+#tv-act-next { margin-top: 0.8rem; min-width: 12rem; min-height: 3.4rem; font-size: 1.6rem; }
 
 /* Over */
 .rf-over-title { margin: 0 0 0.2rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 3.2rem; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; color: #ffd9a3; }

@@ -25,7 +25,8 @@
   function $(id) { return document.getElementById(id); }
   var els = {};
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-home", "tv-lobby", "tv-code-big", "tv-chips",
-    "tv-start", "tv-over", "tv-over-title", "tv-scores", "tv-again", "tv-to-lobby", "rf-canvas", "rf-over-art", "tv-qr", "rf-splash"
+    "tv-start", "tv-over", "tv-over-title", "tv-scores", "tv-awards", "tv-again", "tv-to-lobby", "rf-canvas", "rf-over-art", "tv-qr", "rf-splash",
+    "tv-act", "tv-act-kicker", "tv-act-name", "tv-act-scores", "tv-act-awards", "tv-act-next"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -298,7 +299,8 @@
       if (n === 4) acc = 0;
       handleEvents();
       A.draw(ctx, S, S.t, linkStates);
-      if (now - lastPub > 500) { lastPub = now; publishTv(); }
+      paintAct();
+      if (now - lastPub > 500) { lastPub = now; publishTv(); pushGear(); }
     } else if (stage === "lobby" || stage === "over") {
       /* attract backdrop: the ridge at night, slowly drifting */
       if (!attract) { attract = E.create(1); attract.attract = true; }
@@ -350,12 +352,58 @@
     rows.sort(function (a, b) { return b.score - a.score; });
     return rows;
   }
+  function awardRows() {
+    var rows = [], i, p, list = (room && room.players) || {};
+    if (!S) return rows;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      rows.push({
+        name: list[p.uid] && list[p.uid].name ? cleanName(list[p.uid].name) : (p.name || "Scout"),
+        slot: p.slot, who: p.who || "", stat: p.stat, score: p.score || 0
+      });
+    }
+    return rows;
+  }
+  function paintAct() {
+    var card = S && S.actCard;
+    show(els["tv-act"], !!card);
+    if (!card) return;
+    setText(els["tv-act-kicker"], "Act " + card.n);
+    setText(els["tv-act-name"], card.name);
+    var scores = "", awards = "", i, row, a;
+    for (i = 0; i < (card.rows || []).length; i++) {
+      row = card.rows[i];
+      scores += "<li>" + esc(row.name) + "<b>" + (row.score || 0) + "</b></li>";
+    }
+    for (i = 0; i < (card.awards || []).length; i++) {
+      a = card.awards[i];
+      awards += '<li class="tv-award"><i>' + esc(a.title) + "</i>" + esc(a.name) + "</li>";
+    }
+    setHtml(els["tv-act-scores"], scores);
+    setHtml(els["tv-act-awards"], awards);
+    if (link && link.tell) {
+      for (i = 0; i < seats.length; i++) link.tell(seats[i], { k: "act", n: card.n, name: card.name, rows: card.rows, awards: card.awards });
+    }
+  }
+  function pushGear() {
+    if (!S || !link || !link.tell) return;
+    var i, p;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      link.tell(p.uid, { k: "g", w: p.weapon, l: p.lv || 1 });
+    }
+  }
   function finishRun(result) {
     if (!S || ending) return;
     ending = true;
+    show(els["tv-act"], false);
     S.result = result || S.result;
     finalScores = takeScores();
+    S.awards = E.awardsFor(awardRows());
     overArt(S.result);
+    if (link && link.tell) {
+      for (var ai = 0; ai < seats.length; ai++) link.tell(seats[ai], { k: "end", awards: S.awards.awards, solo: !!S.awards.solo, summary: S.awards.summary || "" });
+    }
     stage = "over";
     document.body.className = document.body.className.replace(/\s*is-playing/g, "").replace(/\s*is-over/g, "") + " is-over";
     show(els["rf-splash"], false);
@@ -379,6 +427,13 @@
       html += '<li><i style="background:' + E.COLORS[rows[i].slot] + '"></i>' + esc(rows[i].name) + "<b>" + rows[i].score + "</b></li>";
     }
     setHtml(els["tv-scores"], html);
+    var pack = (S && S.awards && S.awards.awards) || [], ah = "", ai, award;
+    for (ai = 0; ai < pack.length; ai++) {
+      award = pack[ai];
+      ah += '<li class="tv-award"><i>' + esc(award.title) + "</i>" + esc(award.name) + "</li>";
+    }
+    if (S && S.awards && S.awards.solo && S.awards.summary) ah += '<li class="tv-award">' + esc(S.awards.summary) + "</li>";
+    setHtml(els["tv-awards"], ah);
     setText(els["tv-over-title"], S && S.result === "win" ? "You made it" : "Game over");
   }
   function render() {
@@ -456,6 +511,7 @@
         (owner ? ' style="border-color:' + c.color + '"' : "") + ">" +
         soldierSvg(c.helm, c.color) +
         '<p class="tv-slot-name" style="color:' + c.color + '">' + esc(c.name) + "</p>" +
+        '<p class="tv-slot-perk">' + esc(c.perkName || "") + "</p>" +
         '<p class="tv-slot-who">' + (owner ? esc(owner.name) : "Open") + "</p></li>";
     }
     setHtml(els["tv-chips"], cards);
@@ -649,6 +705,7 @@
       return;
     }
     if (stage === "play") {
+      if (S && S.actCard && (kc === 13 || kc === 32)) { E.skipAct(S); event.preventDefault(); return; }
       if (keyDir[kc]) { if (keyDir[kc][0]) keys.x = keyDir[kc][0]; if (keyDir[kc][1]) keys.y = keyDir[kc][1]; event.preventDefault(); return; }
       if (kc === 90 || kc === 32 || kc === 13) { if (!keys.j) keys.jd++; keys.j = 1; event.preventDefault(); return; }
       if (kc === 88 || kc === 67) { keys.f = 1; event.preventDefault(); return; }
@@ -685,6 +742,7 @@
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
   els["tv-to-lobby"].addEventListener("click", function () { ending = false; setStage("lobby"); });
+  if (els["tv-act-next"]) els["tv-act-next"].addEventListener("click", function () { if (S && E.skipAct) E.skipAct(S); });
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;
     if (document.fullscreenElement || document.webkitFullscreenElement) {

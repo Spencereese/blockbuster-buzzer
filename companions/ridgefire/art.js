@@ -119,14 +119,16 @@
     for (i = 0; i < G.length; i++) {
       g = G[i];
       var x = g[0] - cam;
-      if (x > W || x + g[1] < 0) continue;
+      var view = W * (S.zoom || 1);
+      var vH = H * (S.zoom || 1);
+      if (x > view || x + g[1] < 0) continue;
       /* cliff body */
       var body = c.createLinearGradient(0, g[2], 0, H);
       body.addColorStop(0, "#3b3550");
       body.addColorStop(0.25, "#2a263d");
       body.addColorStop(1, "#15131f");
       c.fillStyle = body;
-      c.fillRect(x, g[2], g[1], H - g[2]);
+      c.fillRect(x, g[2], g[1], vH - g[2]);
       /* grassy ridge top */
       c.fillStyle = "#3f6b4a";
       c.fillRect(x, g[2], g[1], 10);
@@ -138,14 +140,14 @@
       for (k = 0; k < g[1]; k += 90) c.fillRect(x + k + 20, g[2] + 34, 40, 6);
       /* cliff edge faces at gaps */
       c.fillStyle = "#0d0c14";
-      c.fillRect(x, g[2], 6, H - g[2]);
-      c.fillRect(x + g[1] - 6, g[2], 6, H - g[2]);
+      c.fillRect(x, g[2], 6, vH - g[2]);
+      c.fillRect(x + g[1] - 6, g[2], 6, vH - g[2]);
     }
     /* platforms: steel walkways */
     var P = platsOf(S);
     for (i = 0; i < P.length; i++) {
       var p = P[i], px = p[0] - cam;
-      if (px > W || px + p[2] < 0) continue;
+      if (px > W * (S.zoom || 1) || px + p[2] < 0) continue;
       c.fillStyle = "#5b6478";
       c.fillRect(px, p[1], p[2], 12);
       c.fillStyle = "#8b95aa";
@@ -161,7 +163,7 @@
     var spots = (S && S.props && S.props.length) ? S.props : [520, 2380, 3900, 5300, 6400];
     for (var i = 0; i < spots.length; i++) {
       var x = spots[i] - cam;
-      if (x < -160 || x > W + 160) continue;
+      if (x < -160 || x > W * (S.zoom || 1) + 160) continue;
       var top = E.groundTopAt(spots[i], S);
       if (top == null) continue;
       /* mast */
@@ -461,6 +463,13 @@
     /* eye */
     c.fillStyle = bo.phase === 2 ? "#ff4d4d" : "#ffd23f";
     c.beginPath(); c.arc(60, 165, 7, 0, Math.PI * 2); c.fill();
+    if (bo.weak > 0) {
+      var glow = 0.45 + 0.55 * Math.abs(Math.sin(t * 10));
+      c.fillStyle = "rgba(255, 220, 90, " + glow.toFixed(2) + ")";
+      c.beginPath(); c.arc(bo.w * 0.5, 70, 16, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#fff6e8"; c.lineWidth = 3;
+      c.beginPath(); c.arc(bo.w * 0.5, 70, 22, 0, Math.PI * 2); c.stroke();
+    }
     c.restore();
 
     if (bo.beam > 0) {
@@ -482,7 +491,7 @@
       var x = b.x - S.cam, y = b.y;
       if (b.kind === "l") {
         var l = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
-        c.strokeStyle = "#7df3ff"; c.lineWidth = 4; c.lineCap = "round";
+        c.strokeStyle = "#7df3ff"; c.lineWidth = 2 + (b.dmg || 1) * 2; c.lineCap = "round";
         c.beginPath(); c.moveTo(x, y); c.lineTo(x - b.vx / l * 34, y - b.vy / l * 34); c.stroke();
         c.strokeStyle = "#fff"; c.lineWidth = 1.5;
         c.beginPath(); c.moveTo(x, y); c.lineTo(x - b.vx / l * 34, y - b.vy / l * 34); c.stroke();
@@ -518,12 +527,28 @@
     }
   }
 
+  function drawCage(c, x, y) {
+    c.fillStyle = "#1a1d2b";
+    c.fillRect(x - 16, y - 28, 32, 36);
+    c.strokeStyle = "#d7deef";
+    c.lineWidth = 2;
+    var i;
+    for (i = -12; i <= 12; i += 8) {
+      c.beginPath(); c.moveTo(x + i, y - 28); c.lineTo(x + i, y + 8); c.stroke();
+    }
+    c.strokeRect(x - 16, y - 28, 32, 36);
+    c.fillStyle = "#ff6a3d";
+    c.fillRect(x - 6, y - 10, 12, 10);
+    c.fillStyle = "#f1c9a0";
+    c.beginPath(); c.arc(x, y - 14, 5, 0, Math.PI * 2); c.fill();
+  }
   function drawPicks(c, S) {
     for (var i = 0; i < S.picks.length; i++) {
       var p = S.picks[i];
       if (p.taken) continue;
       var x = p.x - S.cam, y = p.y + Math.sin(p.bob) * 6;
-      if (x < -40 || x > W + 40) continue;
+      if (x < -80 || x > W * (S.zoom || 1) + 80) continue;
+      if (p.kind === "cage") { drawCage(c, x, y); continue; }
       /* pod: a little supply capsule with a parachute */
       c.strokeStyle = "rgba(255,255,255,0.5)"; c.lineWidth = 1.5;
       c.beginPath(); c.moveTo(x - 14, y - 16); c.lineTo(x - 22, y - 40); c.moveTo(x + 14, y - 16); c.lineTo(x + 22, y - 40); c.stroke();
@@ -578,9 +603,9 @@
   function drawHud(c, S, links) {
     var i;
     /* shared lives */
-    var cap = E.MAX_LIVES || E.START_LIVES;
-    var show = Math.max(E.START_LIVES, S.lives);
-    if (show > cap) show = cap;
+    var cap = S.maxLives || E.MAX_LIVES || E.START_LIVES;
+    var show = Math.max(cap, S.lives);
+    if (show > 10) show = 10;
     for (i = 0; i < show; i++) helmet(c, 30 + i * 30, 34, 1, i < S.lives ? "#f4ead2" : "rgba(244,234,210,0.18)");
     /* players: color dot + weapon */
     var n = 0;
@@ -595,6 +620,11 @@
         c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x + 6, y + 6); c.moveTo(x + 6, y - 6); c.lineTo(x - 6, y + 6); c.stroke();
       }
       weaponIcon(c, x + 26, y, p.weapon);
+      var lv = p.lv || 1, dot;
+      for (dot = 0; dot < 3; dot++) {
+        c.fillStyle = dot < lv ? "#ffd27a" : "rgba(255,210,122,0.25)";
+        c.beginPath(); c.arc(x + 46, y - 6 + dot * 6, 2.2, 0, Math.PI * 2); c.fill();
+      }
       var via = links && links[p.uid];
       if (via === "rtdb") lagIcon(c, x, y + 26, 0.5);
       n++;
@@ -767,9 +797,12 @@
 
   function draw(c, S, t, links) {
     init();
+    var zoom = S.zoom || 1;
+    c.save();
+    if (zoom > 1.001) c.scale(1 / zoom, 1 / zoom);
     if (S.theme === "vault") drawVault(c, S);
     else {
-      c.drawImage(sky, 0, 0);
+      c.drawImage(sky, 0, 0, W * (S.zoom || 1), H * (S.zoom || 1));
       blitLoop(c, far, S.cam * 0.15, farW);
       blitLoop(c, mid, S.cam * 0.35, midW);
       drawProps(c, S, t);
@@ -797,7 +830,30 @@
       c.fillStyle = "rgba(0,0,0," + (1 - Math.abs(S.transit - 0.22) / 0.22) + ")";
       c.fillRect(0, 0, W, H);
     }
-    if (!S.attract) drawHud(c, S, links);
+    c.restore();
+    if (!S.attract) {
+      drawHud(c, S, links);
+      drawBanner(c, S);
+    }
+  }
+  function drawBanner(c, S) {
+    if (!S.banner || S.banner.until <= S.t) return;
+    var text = String(S.banner.text || "");
+    c.save();
+    c.font = "bold 34px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    var w = Math.min(860, c.measureText(text).width + 56);
+    c.fillStyle = "#070d22";
+    roundRect(c, 480 - w / 2, 86, w, 64, 16);
+    c.fill();
+    c.strokeStyle = "#ffd27a";
+    c.lineWidth = 3;
+    roundRect(c, 480 - w / 2, 86, w, 64, 16);
+    c.stroke();
+    c.fillStyle = "#fff6e8";
+    c.fillText(text, 480, 118);
+    c.restore();
   }
   function cam0() { return 0; }
 
