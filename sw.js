@@ -199,6 +199,7 @@ var ASSETS = [
   "./companions/ridgefire/link.js",
   "./companions/ridgefire/engine.js",
   "./companions/ridgefire/art.js",
+  "./companions/ridgefire/pixels.js",
   "./companions/ridgefire/tv.html",
   "./companions/ridgefire/tv.js",
   "./companions/ridgefire/tv.css",

@@ -44,8 +44,11 @@ body[data-companion="ridgefire"] #over {
   display: flex; align-items: flex-end; justify-content: center;
 }
 .rf-fig svg {
-  position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: 100%;
+  position: absolute; left: 50%; bottom: 0; height: auto; width: auto;
   -webkit-transform: translateX(-50%); transform: translateX(-50%);
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
 }
 @media (min-height: 640px) {
   .rf-fig { min-height: 120px; }
@@ -54,7 +57,7 @@ body[data-companion="ridgefire"] #over {
   .rf-room { font-size: 1.45rem; }
   .rf-cast { gap: 0.35rem; margin-top: 0.25rem; }
   .rf-fig { flex: 0 0 auto; min-height: 0; height: 76px; }
-  .rf-fig svg { position: static; height: 76px; -webkit-transform: none; transform: none; }
+  .rf-fig svg { position: static; -webkit-transform: none; transform: none; }
   .rf-ready-state, .rf-start { min-height: 64px; }
 }
 .rf-card-name { display: block; margin-top: 0.15rem; font-size: 1.7rem; line-height: 1.05; font-weight: 800; color: var(--soldier, #fff6e8); }
@@ -183,7 +186,8 @@ body.rf-playing main.room { display: none; }
 .rf-btn.is-down { -webkit-transform: scale(0.93); transform: scale(0.93); -webkit-filter: brightness(1.2); filter: brightness(1.2); }
 
 .rf-mid { position: absolute; left: 50%; top: 3vmin; -webkit-transform: translateX(-50%); transform: translateX(-50%); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-.rf-slot { display: inline-block; width: 6vmin; height: 6vmin; border-radius: 50%; background: #ff6a3d; border: 0.6vmin solid rgba(255,255,255,0.6); }
+.rf-slot { display: inline-block; width: auto; height: auto; border-radius: 0; background: transparent; border: 0; }
+.rf-slot svg { display: block; height: auto; width: auto; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; image-rendering: pixelated; }
 .rf-lag { width: 6vmin; height: 6vmin; margin-left: 2.5vmin; color: #ff7a7a; display: none; }
 .rf-lag.is-on { display: block; }
 .rf-lives { display: -webkit-flex; display: flex; margin-left: 2.5vmin; }
