@@ -31,6 +31,7 @@ const PRECACHE_EXEMPT = new Set([
   "companions/ridgefire/spike-phone.html",
   "companions/ridgefire/spike-tv.html", /* lag probes, not shipped pages */
   "companions/ridgefire/looks.js",
+  "companions/ridgefire/pixels.js",
   "companions/ridgefire/looks.html" /* soldier look drafts, not shipped */
 ]);
 /* Lobby is a join shell. It is in HUB.GAMES but not a registry card. */

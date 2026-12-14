@@ -199,7 +199,7 @@
   /* Costume switch. "current" is the live scout drawn below.
      Drafts live in looks.js and register on RidgeSoldierLooks.
      Dev preview (not linked from the game): looks.html
-     To adopt a draft later: set SOLDIER_LOOK to "a", "b", "c", or "d"
+     To adopt a draft later: set SOLDIER_LOOK to "a"–"d" or pixel looks "e", "f", "g"
      and load looks.js after this file. Phone cards read window.SOLDIER_LOOK. */
   var SOLDIER_LOOK = "current";
   function lookId() {
@@ -371,15 +371,17 @@
     }
     /* color and name so you can tell who you are */
     if (!p.down && !p.bub && p.mark !== false) {
+      var lift = 0, sty = soldierStyle();
+      if (sty && sty.headroom) lift = sty.headroom;
       c.fillStyle = col;
       c.beginPath();
-      c.moveTo(p.x + E.PW / 2 - 6, p.y - 16); c.lineTo(p.x + E.PW / 2 + 6, p.y - 16); c.lineTo(p.x + E.PW / 2, p.y - 8);
+      c.moveTo(p.x + E.PW / 2 - 6, p.y - 16 - lift); c.lineTo(p.x + E.PW / 2 + 6, p.y - 16 - lift); c.lineTo(p.x + E.PW / 2, p.y - 8 - lift);
       c.closePath(); c.fill();
       if (p.name) {
         c.font = "bold 11px sans-serif";
         c.textAlign = "center";
         c.fillStyle = "#fff6e8";
-        c.fillText(String(p.name).slice(0, 10), p.x + E.PW / 2, p.y - 20);
+        c.fillText(String(p.name).slice(0, 10), p.x + E.PW / 2, p.y - 20 - lift);
       }
     } else if (p.down) {
       /* countdown ring: bright while a friend can still save the life */

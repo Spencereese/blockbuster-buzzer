@@ -11,7 +11,7 @@
   h1 { margin: 0; font-size: 22px; }
   p { margin: 6px 0; color: #c5d0ea; max-width: 70rem; }
   .live-wrap { padding: 8px 20px 20px; }
-  canvas { display: block; background: #070d22; }
+  canvas { display: block; background: #070d22; image-rendering: pixelated; image-rendering: crisp-edges; }
   .sheet { margin: 12px 20px 28px; }
   .row { display: flex; gap: 8px; margin: 8px 0; }
   button { background: #121a36; color: #fff6e8; border: 2px solid rgba(255,214,160,0.4); border-radius: 999px; padding: 6px 14px; font-weight: 800; }
@@ -29,6 +29,7 @@
 <script src="engine.js"></script>
 <script src="art.js"></script>
 <script src="looks.js"></script>
+<script src="pixels.js"></script>
 <script>
 (function () {
   "use strict";
@@ -38,7 +39,8 @@
     { id: "nova", name: "Nova", color: "#9be15d", helm: 2, slot: 2 },
     { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, slot: 3 }
   ];
-  var ORDER = ["current", "a", "b", "c", "d"];
+  var ORDER = ["current", "a", "b", "c", "d", "e", "f", "g"];
+  var PIXEL = { e: 1, f: 1, g: 1 };
   var POSES = [
     { id: "idle", label: "Idle" },
     { id: "run", label: "Run" },
@@ -47,7 +49,7 @@
     { id: "shoot", label: "Shoot" }
   ];
   var SCALE = 2;
-  var liveLook = "a";
+  var liveLook = "e";
   var params = new URLSearchParams(location.search);
   if (ORDER.indexOf(params.get("look")) >= 0) liveLook = params.get("look");
 
@@ -87,17 +89,23 @@
       blurb: (bank.blurb && bank.blurb[look]) || ""
     };
   }
-  function posePlayer(who, pose) {
+  function isPixel(look) { return !!PIXEL[look]; }
+  function posePlayer(who, pose, opt) {
     var p = {
       x: 0, y: 0, who: who.id, slot: who.slot, name: "",
       face: 1, aim: 0, onGround: true, crouch: false, down: false, out: false,
       inv: 0, bub: false, shield: 0, weapon: "rifle", run: 0, vx: 0, cool: 0,
       mark: false, active: true
     };
-    if (pose === "run") { p.run = Math.PI / 2; p.vx = 250; }
+    opt = opt || {};
+    if (pose === "run") {
+      p.run = opt.frame != null ? opt.frame * 0.62 + 0.05 : Math.PI / 2;
+      p.vx = 250;
+    }
     if (pose === "jump") { p.onGround = false; p.vy = -400; }
     if (pose === "prone") { p.crouch = true; }
-    if (pose === "shoot") { p.aim = 1; p.cool = 0.16; }
+    if (pose === "shoot") { p.aim = opt.level ? 0 : 1; p.cool = 0.16; p.vx = 0; }
+    if (pose === "hurt") { p.inv = 0.4; }
     return p;
   }
   function put(p, feetX, feetY) {
@@ -105,14 +113,15 @@
     p.x = feetX - E.PW / 2;
     p.y = feetY - E.PH;
   }
-  function makeCanvas(w, h) {
+  function makeCanvas(w, h, scale) {
+    var s = scale || SCALE;
     var c = document.createElement("canvas");
-    c.width = w * SCALE;
-    c.height = h * SCALE;
+    c.width = Math.ceil(w * s);
+    c.height = Math.ceil(h * s);
     c.style.width = w + "px";
     c.style.height = h + "px";
     var g = c.getContext("2d");
-    g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    g.setTransform(s, 0, 0, s, 0, 0);
     g.imageSmoothingEnabled = false;
     return c;
   }
@@ -125,7 +134,121 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(tagged);
     });
   }
+  var PIXEL_POSES = [
+    { id: "idle", label: "Idle" },
+    { id: "run", label: "Run" },
+    { id: "jump", label: "Jump" },
+    { id: "prone", label: "Prone" },
+    { id: "shoot", label: "Shoot" },
+    { id: "hurt", label: "Hurt" }
+  ];
+  function drawPixelSheet(look, t) {
+    var poses = PIXEL_POSES;
+    var logicalW = 1180, logicalH = 820;
+    var canvas = makeCanvas(logicalW, logicalH, 2);
+    var c = canvas.getContext("2d");
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = "#070d22";
+    c.fillRect(0, 0, logicalW, logicalH);
+    var info = meta(look);
+    c.fillStyle = "#ffd27a";
+    c.font = "bold 22px sans-serif";
+    c.textAlign = "left";
+    c.fillText(info.title, 24, 32);
+    c.fillStyle = "#fff6e8";
+    c.font = "14px sans-serif";
+    c.fillText(info.blurb, 24, 54);
+    var left = 120, top = 86, cellW = 172, cellH = 176;
+    var col, row;
+    c.font = "bold 13px sans-serif";
+    c.fillStyle = "#c5d0ea";
+    c.textAlign = "center";
+    for (col = 0; col < poses.length; col++) {
+      c.fillText(poses[col].label, left + col * cellW + cellW / 2, top - 10);
+    }
+    window.SOLDIER_LOOK = look;
+    for (row = 0; row < CAST.length; row++) {
+      var who = CAST[row];
+      var feetY = top + row * cellH + cellH - 22;
+      c.fillStyle = who.color;
+      c.fillRect(18, feetY - 40, 14, 14);
+      c.font = "bold 16px sans-serif";
+      c.textAlign = "left";
+      c.fillStyle = who.color;
+      c.fillText(who.name, 38, feetY - 28);
+      for (col = 0; col < poses.length; col++) {
+        var feetX = left + col * cellW + 78;
+        var pose = poses[col].id;
+        var ground = feetY;
+        var lift = pose === "jump" ? 26 : 0;
+        c.fillStyle = "#2a263d";
+        c.fillRect(feetX - 54, ground, 108, 8);
+        c.fillStyle = "#3f6b4a";
+        c.fillRect(feetX - 54, ground, 108, 4);
+        var p = posePlayer(who, pose, { level: 1, frame: 0 });
+        put(p, feetX, ground - lift);
+        c.imageSmoothingEnabled = false;
+        window.RidgeArt.drawPlayer(c, p, t);
+      }
+    }
+    return canvas;
+  }
+  function drawZoom(look, t) {
+    var who = CAST[0];
+    var cellW = 108, cellH = 132;
+    var logicalW = 24 + 6 * cellW + 16;
+    var logicalH = 70 + cellH * 2 + 20;
+    var canvas = makeCanvas(logicalW, logicalH, 3);
+    var c = canvas.getContext("2d");
+    c.setTransform(3, 0, 0, 3, 0, 0);
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = "#070d22";
+    c.fillRect(0, 0, logicalW, logicalH);
+    c.fillStyle = "#ffd27a";
+    c.font = "bold 16px sans-serif";
+    c.textAlign = "left";
+    c.fillText(meta(look).title + "  ·  Ash, 3× pixels", 16, 22);
+    c.fillStyle = "#c5d0ea";
+    c.font = "bold 11px sans-serif";
+    var labels = ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5", "Run 6"];
+    var i, feetX, ground;
+    window.SOLDIER_LOOK = look;
+    ground = 58 + cellH - 16;
+    for (i = 0; i < 6; i++) {
+      feetX = 24 + i * cellW + 48;
+      c.fillStyle = "#c5d0ea";
+      c.textAlign = "center";
+      c.fillText(labels[i], feetX, 46);
+      c.fillStyle = "#3f6b4a";
+      c.fillRect(feetX - 40, ground, 80, 4);
+      var p = posePlayer(who, "run", { frame: i });
+      put(p, feetX, ground);
+      window.RidgeArt.drawPlayer(c, p, t);
+    }
+    var row2 = [
+      { id: "idle", label: "Idle" },
+      { id: "jump", label: "Jump" },
+      { id: "prone", label: "Prone" },
+      { id: "shoot", label: "Shoot" },
+      { id: "hurt", label: "Hurt" }
+    ];
+    ground = 58 + cellH + cellH - 16;
+    for (i = 0; i < row2.length; i++) {
+      feetX = 24 + i * cellW + 48;
+      c.fillStyle = "#c5d0ea";
+      c.textAlign = "center";
+      c.fillText(row2[i].label, feetX, 58 + cellH + 8);
+      c.fillStyle = "#3f6b4a";
+      c.fillRect(feetX - 40, ground, 80, 4);
+      var q = posePlayer(who, row2[i].id, { level: 1 });
+      put(q, feetX, ground - (row2[i].id === "jump" ? 20 : 0));
+      window.RidgeArt.drawPlayer(c, q, t);
+    }
+    return canvas;
+  }
   function drawSheet(look, t) {
+    if (isPixel(look)) return drawPixelSheet(look, t);
     var logicalW = 980, logicalH = 730;
     var canvas = makeCanvas(logicalW, logicalH);
     var c = canvas.getContext("2d");
@@ -250,7 +373,7 @@
       window.RidgeArt.roundRect(c, x, yy, cw, ch, 16);
       c.stroke();
       if (images[i]) {
-        c.imageSmoothingEnabled = true;
+        c.imageSmoothingEnabled = !isPixel(look);
         var figH = ch - 78;
         var figW = figH * (160 / 200);
         if (figW > cw - 16) { figW = cw - 16; figH = figW * (200 / 160); }
@@ -283,16 +406,23 @@
     return canvas;
   }
   function sheetsFor(look) {
-    var jobs = CAST.map(function (who) { return loadSvg(cardFor(look, who), 480, 600); });
-    return Promise.all(jobs).then(function (images) {
+    var jobs = CAST.map(function (who) { return loadSvg(cardFor(look, who), 640, 800); });
+    var pending = Promise.all(jobs);
+    return pending.then(function (images) {
       var t = 0.55;
-      return { sheet: drawSheet(look, t), scene: drawScene(look, t, images) };
+      return {
+        sheet: drawSheet(look, t),
+        scene: drawScene(look, t, images),
+        zoom: isPixel(look) ? drawZoom(look, t) : null
+      };
     });
   }
   function buildAll() {
     var out = {};
     var chain = Promise.resolve();
-    ORDER.forEach(function (look) {
+    var only = params.get("only");
+    var list = only ? only.split(",") : ORDER;
+    list.forEach(function (look) {
       chain = chain.then(function () {
         return sheetsFor(look).then(function (pair) {
           var box = document.createElement("div");
@@ -300,10 +430,12 @@
           box.id = "look-" + look;
           box.appendChild(pair.sheet);
           box.appendChild(pair.scene);
+          if (pair.zoom) box.appendChild(pair.zoom);
           document.getElementById("gallery").appendChild(box);
           var slug = look === "current" ? "current" : look;
           out["ridgefire-look-" + slug + ".png"] = pair.sheet.toDataURL("image/png");
           out["ridgefire-look-" + slug + "-scene.png"] = pair.scene.toDataURL("image/png");
+          if (pair.zoom) out["ridgefire-look-" + slug + "-zoom.png"] = pair.zoom.toDataURL("image/png");
         });
       });
     });
@@ -335,7 +467,7 @@
     var i, p;
     for (i = 0; i < S.players.length; i++) {
       p = S.players[i];
-      if (!p.crouch && p.onGround && p.aim === 0) p.run = clock * 8;
+      if (!p.crouch && p.onGround && p.aim === 0) { p.run = clock * 9; p.vx = 220; }
       if (p.cool > 0) p.cool = 0.12 + 0.05 * Math.sin(clock * 18);
     }
     lg.setTransform(1, 0, 0, 1, 0, 0);
