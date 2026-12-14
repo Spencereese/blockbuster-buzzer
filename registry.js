@@ -673,7 +673,7 @@ window.HUB = {
           "1 to 4 players on the TV. Each phone is a controller: turn it sideways.",
           "The stick runs and aims. Hold down to lay flat, or to go in a pipe. Hold up at a door. Jump and Fire are on the right.",
           "Lay flat and a straight shot goes over you. You can still fire. Pick a soldier before you start. Walk back for a friend before the ring ends.",
-          "Cross the coastal radar ridge at night. Grab the parachute pods for the spread shot or the laser.",
+          "Cross the coastal radar ridge at night. Grab the same gun again to level it up. Free a caged buddy for a life.",
           "A hit knocks you down. Touch them before the ring ends and the team keeps that life.",
           "If the ring runs out, the team loses one shared life. An empty pool with nobody left standing ends the run.",
           "The ridge radar walker waits at the end. Shoot its glowing dish to win."

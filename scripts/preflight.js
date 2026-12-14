@@ -58,7 +58,8 @@ const RELEASE_SCRIPTS = [
   "tools/check-packs.js",
   "tools/close-fmt-test.js",
   "tools/check-syntax.js",
-  "tools/ridgefire-reach-test.js"
+  "tools/ridgefire-reach-test.js",
+  "tools/ridgefire-awards-test.js"
 ];
 const SMOKE_PAGES = [
   "index.html",

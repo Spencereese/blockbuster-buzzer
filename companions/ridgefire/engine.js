@@ -20,16 +20,34 @@
   var SAFE_PAD = 40;
   var FIRE_GAP = { rifle: 0.17, spread: 0.3, laser: 0.11 };
   var BULLET_SPEED = 780;
-  var START_LIVES = 5;
-  var MAX_LIVES = 8;
+  /* How a run scales with the players present when it starts.
+     boss: walker HP. lives: shared pool. cap: at least lives + 3.
+     turret and drone are the tough enemies. Grunts stay as they are. */
+  var SCALE = [
+    { n: 1, boss: 60, lives: 4, cap: 7, turret: 5, drone: 3 },
+    { n: 2, boss: 100, lives: 5, cap: 8, turret: 6, drone: 4 },
+    { n: 3, boss: 135, lives: 6, cap: 9, turret: 7, drone: 4 },
+    { n: 4, boss: 165, lives: 7, cap: 10, turret: 8, drone: 5 }
+  ];
+  var START_LIVES = SCALE[0].lives;
+  var MAX_LIVES = SCALE[3].cap;
+  var CALL_GAP = 3.2;
+  var CALL_HOLD = 1.8;
+  var ZOOM_MAX = 1.22;
+  /* Act gates are the later checkpoints. The walker is the third act. */
+  var ACTS = [
+    { n: 1, name: "First Ridge", at: 10840 },
+    { n: 2, name: "Gun Line", at: 23000 },
+    { n: 3, name: "The Walker", at: -1 }
+  ];
   var REVIVE_RANGE = 64;
   var REVIVE_TIME = 1.6;
   var COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
   var CAST = [
-    { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0 },
-    { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1 },
-    { id: "nova", name: "Nova", color: "#9be15d", helm: 2 },
-    { id: "pike", name: "Pike", color: "#ffd23f", helm: 3 }
+    { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0, perk: "shield", perkName: "Starts shielded" },
+    { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1, perk: "fast", perkName: "Faster shots" },
+    { id: "nova", name: "Nova", color: "#9be15d", helm: 2, perk: "revive", perkName: "Quick rescue" },
+    { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, perk: "jump", perkName: "Higher jump" }
   ];
   var SAVE_WINDOW = 5;
   var DOWN_TOTAL = 7;
@@ -159,11 +177,13 @@
       [1480, 380, "spread"],
       [2920, 120, "laser"],
       [6080, 280, "spread"],
+      [7380, 168, "cage"],
       [9100, 120, "laser"],
       [12920, 120, "spread"],
       [18880, 190, "laser"],
       [22880, 120, "spread"],
-      [25880, 190, "laser"]
+      [25880, 190, "laser"],
+      [24280, 168, "cage"]
     ],
     blocks: [
       /* intro prize: bump for a shield, teaches blocks */
@@ -176,16 +196,16 @@
       [2804, 344, "prize", "spread"],
       /* mid-path prizes */
       [5660, 208, "prize", "shield"],
-      [8620, 208, "brick"], [8652, 208, "prize", "life"], [8684, 208, "brick"],
+      [8620, 208, "brick"], [8652, 208, "brick"], [8684, 208, "brick"],
       /* breakable wall hiding the vault door */
       [10140, 368, "brick"], [10140, 336, "brick"], [10140, 304, "brick"], [10140, 272, "brick"],
       [10172, 368, "brick"], [10172, 336, "brick"], [10172, 304, "metal"], [10172, 272, "brick"],
       [10204, 368, "brick"], [10204, 336, "brick"], [10204, 304, "brick"], [10204, 272, "brick"],
       /* late climb prizes */
       [15840, 128, "prize", "shield"],
-      [17640, 88, "prize", "life"],
+      [17640, 88, "brick"],
       [22780, 128, "prize", "shield"],
-      [25780, 208, "brick"], [25812, 208, "prize", "life"]
+      [25780, 208, "brick"], [25812, 208, "brick"]
     ],
     pipes: [
       /* first secret: plainly on the ridge so you try ducking in */
@@ -259,7 +279,7 @@
       [300, "turret", 300], [760, "turret", 280], [860, "drone", 240],
       [1020, "drone", 160], [1400, "grunt", 440], [1520, "runner", 440]
     ],
-    picks: [[1480, 250, "life"]],
+    picks: [[1480, 250, "cage"]],
     blocks: [
       [200, 408, "brick"], [232, 408, "prize", "shield"], [1100, 368, "brick"]
     ],
@@ -420,10 +440,12 @@
       uid: uid, slot: slot, x: 120 + slot * 50, y: 440 - PH, vx: 0, vy: 0,
       face: 1, aim: 0, onGround: true, crouch: false,
       down: false, gone: false, revive: 0, inv: 2.0,
-      weapon: "rifle", cool: 0, run: 0, flash: 0,
+      weapon: "rifle", lv: 1, cool: 0, run: 0, flash: 0,
       lastJd: 0, score: 0, active: true, shield: 0, pipeT: 0,
       safeX: 120 + slot * 50, who: "", name: "",
-      downT: 0, lifeSpent: false, bub: false, out: false, offT: 0
+      downT: 0, lifeSpent: false, bub: false, out: false, offT: 0,
+      stat: { kills: 0, revives: 0, downs: 0, left: 0, secrets: 0, boss: 0, picks: 0, frees: 0 },
+      perked: false
     };
   }
 
@@ -440,6 +462,9 @@
       spawned: {},
       parts: [],
       boss: null, bossLock: false,
+      scaled: null, maxLives: SCALE[0].cap, zoom: 1,
+      banner: null, saidAt: -10,
+      actSeen: 0, actCard: null, actSkip: false, pendingWin: false,
       checkpoint: 0,
       wipeT: 0,
       events: [],
@@ -587,13 +612,13 @@
         p.pipeT += dt;
         p.vx = 0;
         p.crouch = false;
-        if (p.pipeT > 0.22) startTransit(S, pp.to, pp.tx, pp.ty);
+        if (p.pipeT > 0.22) startTransit(S, pp.to, pp.tx, pp.ty, p);
         return true;
       }
       if (pp.dir === "up" && inp.y < 0) {
         p.pipeT += dt;
         p.vx = 0;
-        if (p.pipeT > 0.18) startTransit(S, pp.to, pp.tx, pp.ty);
+        if (p.pipeT > 0.18) startTransit(S, pp.to, pp.tx, pp.ty, p);
         return true;
       }
     }
@@ -603,7 +628,7 @@
       if (overlap(p.x + 2, p.y + 2, PW - 4, PH - 2, d.x, d.y, 52, 80) && inp.y < 0) {
         p.pipeT += dt;
         p.vx = 0;
-        if (p.pipeT > 0.18) startTransit(S, d.to, d.tx, d.ty);
+        if (p.pipeT > 0.18) startTransit(S, d.to, d.tx, d.ty, p);
         return true;
       }
     }
@@ -611,18 +636,23 @@
     return false;
   }
 
-  function startTransit(S, name, x, y) {
+  function startTransit(S, name, x, y, p) {
     S.transit = 0.45;
     S.transitTo = { name: name, x: x, y: y };
     ev(S, "pipe", x, y, name);
+    if (p && name && name !== "main" && name !== S.zone) {
+      statOf(p).secrets++;
+      say(S, label(S, p) + " found a secret!", 3);
+    }
   }
 
-  function makeEnemy(kind, x, y) {
+  function makeEnemy(S, kind, x, y) {
+    var row = (S && S.scaled) || scaleRow(1);
     var e = { kind: kind, x: x, y: y, vx: 0, vy: 0, hp: 2, t: 0, cool: 1 + Math.random(), flash: 0, dead: false, face: -1 };
     if (kind === "grunt") { e.w = 34; e.h = 52; e.hp = 2; e.y = y - e.h; }
     if (kind === "runner") { e.w = 36; e.h = 40; e.hp = 1; e.y = y - e.h; }
-    if (kind === "turret") { e.w = 48; e.h = 40; e.hp = 5; e.y = y - e.h; }
-    if (kind === "drone") { e.w = 46; e.h = 30; e.hp = 3; e.baseY = y; }
+    if (kind === "turret") { e.w = 48; e.h = 40; e.hp = row.turret; e.y = y - e.h; }
+    if (kind === "drone") { e.w = 46; e.h = 30; e.hp = row.drone; e.baseY = y; }
     return e;
   }
 
@@ -665,6 +695,8 @@
     p.lifeSpent = false;
     p.vy = -300;
     p.vx = -p.face * 80;
+    statOf(p).downs++;
+    dropLevel(p);
     ev(S, "down", p.x, p.y, p.slot);
     burst(S, p.x + PW / 2, p.y + PH / 2, COLORS[p.slot], 10, 260);
   }
@@ -672,10 +704,15 @@
   function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
   }
+  function nearBody(down, up) {
+    var pad = up && up.who === "nova" ? 18 : 0;
+    return overlap(down.x - pad, down.y - pad, PW + pad * 2, PH + pad * 2, up.x, up.y, PW, PH);
+  }
 
   function applyPick(S, p, kind) {
     if (kind === "life") {
-      if (S.lives < MAX_LIVES) S.lives++;
+      var cap = S.maxLives || MAX_LIVES;
+      if (S.lives < cap) S.lives++;
       ev(S, "life", p.x, p.y);
       var ri;
       for (ri = 0; ri < S.players.length; ri++) {
@@ -690,10 +727,23 @@
     }
     if (kind === "shield") {
       p.shield = 2;
+      statOf(p).picks++;
       ev(S, "gotshield", p.x, p.y);
+      say(S, "Shield up!", 2);
       return;
     }
-    p.weapon = kind;
+    if (kind !== "spread" && kind !== "laser" && kind !== "rifle") return;
+    statOf(p);
+    statOf(p).picks++;
+    if (p.weapon === kind) {
+      if (p.lv < 3) {
+        p.lv++;
+        say(S, label(S, p) + " hit level " + p.lv + "!", 2);
+      }
+    } else {
+      p.weapon = kind;
+      p.lv = 1;
+    }
   }
 
   function leadPlayer(S) {
@@ -715,7 +765,7 @@
     return n;
   }
 
-  function beginBubble(S, p) {
+  function beginBubble(S, p, why) {
     p.bub = true;
     p.down = false;
     p.out = false;
@@ -724,6 +774,11 @@
     p.inv = 99;
     p.x = (p.x < S.cam + VIEW_W * 0.5) ? S.cam - 40 : S.cam + VIEW_W + 40;
     p.y = 160;
+    if (why === "left") {
+      statOf(p).left++;
+      var lead = leadPlayer(S);
+      say(S, label(S, lead) + " left " + label(S, p) + " behind!", 3);
+    }
   }
 
   function stepBubble(S, p, dt) {
@@ -748,9 +803,210 @@
     p.y += dy / dist * step;
   }
 
+  function scaleRow(n) {
+    if (n < 1) n = 1;
+    if (n > SCALE.length) n = SCALE.length;
+    return SCALE[n - 1];
+  }
+  function lockScale(S) {
+    if (S.scaled) return S.scaled;
+    var n = 0, i;
+    for (i = 0; i < S.players.length; i++) if (S.players[i].active) n++;
+    var row = scaleRow(n);
+    S.scaled = row;
+    S.lives = row.lives;
+    S.maxLives = row.cap;
+    return row;
+  }
+  function statOf(p) {
+    if (!p.stat) p.stat = { kills: 0, revives: 0, downs: 0, left: 0, secrets: 0, boss: 0, picks: 0, frees: 0 };
+    if (!p.lv) p.lv = 1;
+    return p.stat;
+  }
+  function activeCount(S) {
+    var n = 0, i;
+    for (i = 0; i < S.players.length; i++) if (S.players[i].active) n++;
+    return n;
+  }
+  function label(S, p) {
+    if (!p) return "They";
+    if (activeCount(S) < 2) return "You";
+    if (p.name) return String(p.name).slice(0, 12);
+    return "Scout";
+  }
+  function say(S, text, pri) {
+    if (!text) return;
+    pri = pri || 1;
+    if (S.banner && S.banner.until > S.t) {
+      if (pri <= S.banner.pri) return;
+      if (S.t - S.banner.at < 0.9) return;
+    } else if (S.saidAt != null && S.t - S.saidAt < CALL_GAP) return;
+    S.banner = { text: text, until: S.t + CALL_HOLD, at: S.t, pri: pri };
+    S.saidAt = S.t;
+    ev(S, "call", 0, 0, text);
+  }
+  function noteLives(S) {
+    if (S.lives === 1) say(S, "Last life!", 5);
+  }
+  function dropLevel(p) {
+    statOf(p);
+    if (p.lv > 1) { p.lv--; return; }
+    if (p.weapon !== "rifle") { p.weapon = "rifle"; p.lv = 1; }
+  }
+  function gapFor(p) {
+    var lv = p.lv || 1, g = 0.17;
+    if (p.weapon === "rifle") g = lv >= 3 ? 0.08 : lv === 2 ? 0.12 : 0.17;
+    else if (p.weapon === "spread") g = lv >= 3 ? 0.24 : lv === 2 ? 0.27 : 0.3;
+    else if (p.weapon === "laser") g = lv >= 3 ? 0.09 : 0.11;
+    if (p.who === "bolt") g *= 0.85;
+    return g;
+  }
+  function jumpV(p) {
+    if (p && p.who === "pike") return JUMP_V * 1.12;
+    return JUMP_V;
+  }
+  function applyPerk(p) {
+    if (!p || p.perked || !p.who) return;
+    p.perked = true;
+    if (p.who === "ash" && !(p.shield > 0)) p.shield = 1;
+  }
+  function viewWidth(S) { return VIEW_W * (S.zoom || 1); }
+  function freeBuddy(S, p) {
+    var cap = S.maxLives || MAX_LIVES;
+    if (S.lives < cap) S.lives++;
+    statOf(p).frees++;
+    say(S, label(S, p) + " freed a buddy!", 4);
+    ev(S, "life", p.x, p.y);
+  }
+  function awardRows(S) {
+    var rows = [], i, p;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      if (!p.active && !p.out) continue;
+      rows.push({ name: p.name || "Scout", slot: p.slot, who: p.who || "", stat: p.stat, score: p.score || 0 });
+    }
+    return rows;
+  }
+  function openAct(S, act) {
+    var rows = awardRows(S);
+    var pack = awardsFor(rows);
+    S.actCard = { n: act.n, name: act.name, t: 3, awards: pack.awards.slice(0, 2), rows: rows };
+    ev(S, "act", 0, 0, act.name);
+  }
+  function maybeAct(S) {
+    if (S.zone !== "main" || S.actCard || !S.checkpoints) return;
+    var i;
+    for (i = 0; i < ACTS.length; i++) {
+      if (ACTS[i].at < 0) continue;
+      if ((S.actSeen || 0) < ACTS[i].n && S.cam >= ACTS[i].at - 20) {
+        S.actSeen = ACTS[i].n;
+        openAct(S, ACTS[i]);
+        return;
+      }
+    }
+  }
+  function skipAct(S) { if (S) S.actSkip = true; }
+  function updateZoom(S, dt) {
+    var minX = 1e9, maxX = -1e9, n = 0, i, p, span, want, z;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      if (!p.active || p.down || p.out || p.bub) continue;
+      if (p.x < minX) minX = p.x;
+      if (p.x + PW > maxX) maxX = p.x + PW;
+      n++;
+    }
+    want = 1;
+    if (n >= 2) {
+      span = maxX - minX;
+      if (span > VIEW_W * 0.58) want = span / (VIEW_W * 0.58);
+      if (want > ZOOM_MAX) want = ZOOM_MAX;
+      if (want < 1) want = 1;
+    }
+    z = S.zoom || 1;
+    z += (want - z) * Math.min(1, dt * 2.4);
+    if (Math.abs(z - want) < 0.004) z = want;
+    S.zoom = z;
+  }
+  /* Jackbox-style end cards. Solo gets one personal line. A group gets
+     up to four, preferring a different soldier for each. */
+  function awardsFor(rows) {
+    rows = rows || [];
+    function st(r, key) { return (r.stat && r.stat[key]) || 0; }
+    function top(key, minV) {
+      var best = null, i, v, tie;
+      for (i = 0; i < rows.length; i++) {
+        v = st(rows[i], key);
+        if (v < minV) continue;
+        if (!best || v > best.v) best = { row: rows[i], v: v, tie: false };
+        else if (v === best.v) best.tie = true;
+      }
+      return best;
+    }
+    if (rows.length <= 1) {
+      var one = rows[0];
+      var s = one ? one.stat : null;
+      var bits = [];
+      if (s && s.kills) bits.push(s.kills + " dropped");
+      if (s && s.secrets) bits.push(s.secrets + (s.secrets === 1 ? " secret" : " secrets"));
+      if (s && s.boss) bits.push(s.boss + " on the walker");
+      if (s && s.revives) bits.push(s.revives + (s.revives === 1 ? " rescue" : " rescues"));
+      if (s && s.frees) bits.push(s.frees + (s.frees === 1 ? " buddy" : " buddies"));
+      var summary = bits.length ? bits.join(". ") + "." : "You held the ridge.";
+      var title = "Ridge Walker";
+      if (s && s.secrets > 0 && s.secrets >= (s.kills || 0)) title = "Treasure Hunter";
+      else if (s && s.boss > 0) title = "Boss Breaker";
+      else if (s && s.kills > 0) title = "Sharpshooter";
+      return {
+        solo: true,
+        summary: summary,
+        awards: one ? [{ id: "solo", title: title, name: one.name, slot: one.slot, who: one.who || "", blurb: summary }] : []
+      };
+    }
+    var specs = [
+      { id: "rescuer", title: "Rescuer", key: "revives", min: 1 },
+      { id: "liberator", title: "Liberator", key: "frees", min: 1 },
+      { id: "breaker", title: "Boss Breaker", key: "boss", min: 1 },
+      { id: "hunter", title: "Treasure Hunter", key: "secrets", min: 1 },
+      { id: "left", title: "Most Left Behind", key: "left", min: 1 }
+    ];
+    var used = {}, out = [], i, spec, win, j, alt, v;
+    function push(id, title, row) {
+      out.push({ id: id, title: title, name: row.name, slot: row.slot, who: row.who || "", blurb: "" });
+      used[row.slot] = 1;
+    }
+    for (i = 0; i < specs.length && out.length < 4; i++) {
+      spec = specs[i];
+      win = top(spec.key, spec.min);
+      if (!win || win.tie) continue;
+      if (used[win.row.slot]) {
+        alt = null;
+        for (j = 0; j < rows.length; j++) {
+          if (used[rows[j].slot]) continue;
+          v = st(rows[j], spec.key);
+          if (v < spec.min) continue;
+          if (!alt || v > alt.v) alt = { row: rows[j], v: v };
+        }
+        if (alt) win = alt;
+      }
+      push(spec.id, spec.title, win.row);
+    }
+    var wolf = null, wk = -1, wr = 99, kills, rev;
+    for (i = 0; i < rows.length; i++) {
+      kills = st(rows[i], "kills");
+      rev = st(rows[i], "revives");
+      if (kills < 1) continue;
+      if (!wolf || rev < wr || (rev === wr && kills > wk)) { wolf = rows[i]; wr = rev; wk = kills; }
+    }
+    if (wolf && out.length < 4 && wr === 0) {
+      push("lone", "Lone Wolf", wolf);
+    }
+    return { solo: false, summary: "", awards: out };
+  }
+
   function makeBoss(S) {
     var bx = S.bossX || MAIN.bossX;
-    return { x: bx + 700, y: 440 - 250, w: 230, h: 250, hp: 60, max: 60, t: 0, cool: 1.6, phase: 1, flash: 0, dead: false, step: 0, beam: 0, beamY: 0, intro: 2.2, slam: 0 };
+    var hp = (S.scaled || scaleRow(1)).boss;
+    return { x: bx + 700, y: 440 - 250, w: 230, h: 250, hp: hp, max: hp, t: 0, cool: 1.6, phase: 1, flash: 0, dead: false, step: 0, beam: 0, beamY: 0, intro: 2.2, slam: 0 };
   }
 
   /* ---------- step ---------- */
@@ -758,6 +1014,20 @@
     if (S.stage !== "play") return;
     if (dt > 0.05) dt = 0.05;
     S.t += dt;
+    if (!S.scaled && S.players.length) lockScale(S);
+    if (S.actCard) {
+      if (S.actSkip || S.actCard.t <= 0) {
+        S.actCard = null;
+        S.actSkip = false;
+        if (S.pendingWin && S.stage === "play") {
+          S.pendingWin = false;
+          S.stage = "over";
+          S.result = "win";
+          ev(S, "win", 0, 0);
+        }
+      } else S.actCard.t -= dt;
+      if (S.actCard) return;
+    }
     var i, j, p, e, b;
 
     if (S.transit > 0) {
@@ -775,6 +1045,7 @@
       if (!p.active) continue;
       anyActive++;
       var inp = inputs[p.uid] || { x: 0, y: 0, j: 0, jd: 0 };
+      applyPerk(p);
       if (p.inv > 0 && p.inv < 90) p.inv -= dt;
       if (p.flash > 0) p.flash -= dt;
       if (p.cool > 0) p.cool -= dt;
@@ -803,10 +1074,21 @@
           for (j = 0; j < S.players.length; j++) {
             var q = S.players[j];
             if (q === p || q.down || q.out || q.bub || !q.active) continue;
-            if (overlap(p.x, p.y, PW, PH, q.x, q.y, PW, PH)) touched = true;
+            if (nearBody(p, q)) touched = true;
           }
           if (touched && p.downT < SAVE_WINDOW) {
+            var saver = null;
+            for (j = 0; j < S.players.length; j++) {
+              var qq = S.players[j];
+              if (qq === p || qq.down || qq.out || qq.bub || !qq.active) continue;
+              if (nearBody(p, qq)) saver = qq;
+            }
             p.down = false; p.downT = 0; p.lifeSpent = false; p.revive = 0; p.inv = 2;
+            if (saver) {
+              statOf(saver).revives++;
+              saver.score += 200;
+              say(S, label(S, saver) + " to the rescue!", 4);
+            }
             ev(S, "revive", p.x, p.y, p.slot);
             standing++;
             continue;
@@ -815,6 +1097,7 @@
           if (p.downT >= SAVE_WINDOW && !p.lifeSpent) {
             p.lifeSpent = true;
             if (S.lives > 0) S.lives--;
+            noteLives(S);
             if (S.lives <= 0) {
               S.lives = 0;
               p.out = true;
@@ -850,7 +1133,7 @@
       var jd = inp.jd || 0;
       if (jd !== p.lastJd) {
         if (jd > p.lastJd && p.onGround) {
-          p.vy = JUMP_V;
+          p.vy = jumpV(p);
           p.onGround = false;
           ev(S, "jump", p.x, p.y + PH, p.slot);
         }
@@ -911,15 +1194,15 @@
 
       if (inp.f && p.cool <= 0 && !p.bub) {
         fire(S, p);
-        p.cool = FIRE_GAP[p.weapon] || 0.17;
+        p.cool = gapFor(p);
       }
       /* Left behind the leader: a slow bubble after a few seconds off screen. */
       var leadNow = leadPlayer(S);
       if (leadNow && leadNow !== p && countUp(S) > 1) {
-        var off = (p.x + PW < S.cam - 8) || (p.x > S.cam + VIEW_W + 8);
+        var off = (p.x + PW < S.cam - 8) || (p.x > S.cam + viewWidth(S) + 8);
         if (off) p.offT = (p.offT || 0) + dt;
         else p.offT = 0;
-        if (p.offT >= OFF_SCREEN) beginBubble(S, p);
+        if (p.offT >= OFF_SCREEN) beginBubble(S, p, "left");
       } else p.offT = 0;
     }
 
@@ -930,6 +1213,7 @@
       if (S.wipeT > 1.6) {
         S.wipeT = 0;
         S.lives--;
+        noteLives(S);
         if (S.lives <= 0) {
           S.lives = 0;
           S.stage = "over"; S.result = "lose";
@@ -968,7 +1252,8 @@
             p.revive = 0;
             p.inv = 2;
             p.crouch = false;
-            if (p.weapon !== "rifle") p.weapon = "rifle";
+            p.weapon = "rifle";
+            p.lv = 1;
             p.shield = 0;
             if (p.x < minX) minX = p.x;
           }
@@ -990,13 +1275,17 @@
           if (p.active && !p.out && (!leadP || p.x > leadP.x)) leadP = p;
         }
       }
+      updateZoom(S, dt);
       if (leadP) {
-        var want = leadP.x - VIEW_W * 0.42;
+        var vis = viewWidth(S);
+        var bias = S.zoom > 1.04 ? 0.5 : 0.42;
+        var want = leadP.x - vis * bias;
         var maxStep = 640 * dt;
         if (want > S.cam) S.cam = Math.min(want, S.cam + maxStep);
         else S.cam = Math.max(want, S.cam - maxStep);
       }
       S.cam = clamp(S.cam, 0, S.camMax);
+      maybeAct(S);
       if (S.zone === "main" && S.bossX != null && S.cam >= S.bossX - 1) {
         S.bossLock = true;
         S.cam = S.bossX;
@@ -1010,9 +1299,9 @@
     for (i = 0; i < S.spawns.length; i++) {
       if (S.spawned[i]) continue;
       var sp = S.spawns[i];
-      if (sp[0] < S.cam + VIEW_W + 80 && sp[0] > S.cam - 100) {
+      if (sp[0] < S.cam + viewWidth(S) + 80 && sp[0] > S.cam - 100) {
         S.spawned[i] = 1;
-        S.enemies.push(makeEnemy(sp[1], sp[0], sp[2]));
+        S.enemies.push(makeEnemy(S, sp[1], sp[0], sp[2]));
       }
     }
 
@@ -1068,10 +1357,12 @@
           e.hp -= 2; e.flash = 0.1;
           p.vy = -520;
           ev(S, "stomp", e.x, e.y);
+          say(S, label(S, p) + " stomped it!", 2);
           burst(S, e.x + e.w / 2, e.y, "#fff1b0", 8, 200);
           if (e.hp <= 0) {
             burst(S, e.x + e.w / 2, e.y + e.h / 2, "#ffb347", 14, 300);
             ev(S, "boom", e.x, e.y);
+            statOf(p).kills++;
             p.score += 150;
             S.enemies.splice(i, 1);
           }
@@ -1086,7 +1377,7 @@
       b = S.bullets[i];
       b.x += b.vx * dt; b.y += b.vy * dt;
       b.life -= dt;
-      var gone = b.life <= 0 || b.x < S.cam - 40 || b.x > S.cam + VIEW_W + 40 || b.y < -40 || b.y > VIEW_H + 40;
+      var gone = b.life <= 0 || b.x < S.cam - 80 || b.x > S.cam + viewWidth(S) + 80 || b.y < -40 || b.y > VIEW_H + 80;
       if (!gone) {
         var gt2 = groundTopAt(b.x, S);
         if (gt2 != null && b.y > gt2 && b.vy > 0) gone = true;
@@ -1109,19 +1400,38 @@
           if (e.hp <= 0) {
             burst(S, e.x + e.w / 2, e.y + e.h / 2, "#ffb347", 14, 300);
             ev(S, "boom", e.x, e.y);
-            if (S.players[b.owner]) S.players[b.owner].score += 100;
+            if (S.players[b.owner]) {
+              statOf(S.players[b.owner]).kills++;
+              S.players[b.owner].score += 100;
+            }
             S.enemies.splice(j, 1);
           }
           if (!b.pierce) gone = true;
+        }
+      }
+      if (!gone) {
+        for (j = 0; j < S.picks.length; j++) {
+          var cg = S.picks[j];
+          if (cg.taken || cg.kind !== "cage") continue;
+          if (overlap(b.x - 6, b.y - 6, 12, 12, cg.x - 16, cg.y - 20, 32, 40)) {
+            cg.taken = true;
+            if (S.players[b.owner]) freeBuddy(S, S.players[b.owner]);
+            if (!b.pierce) gone = true;
+          }
         }
       }
       var bo = S.boss;
       if (!gone && bo && !bo.dead && bo.intro <= 0) {
         var cx2 = bo.x + bo.w * 0.5, cy2 = bo.y + 40;
         if (overlap(b.x - 4, b.y - 4, 8, 8, cx2 - 62, cy2 - 80, 124, 160)) {
-          if (!(bo.hurtT > 0)) { bo.hp -= b.dmg; bo.hurtT = 0.2; }
+          if (!(bo.hurtT > 0)) {
+            var hit = b.dmg * (bo.weak > 0 ? 2 : 1);
+            bo.hp -= hit;
+            bo.hurtT = bo.weak > 0 ? 0.1 : 0.2;
+            if (S.players[b.owner]) statOf(S.players[b.owner]).boss += hit;
+          }
           bo.flash = 0.08;
-          burst(S, b.x, b.y, "#9ff3ff", 3, 120);
+          burst(S, b.x, b.y, bo.weak > 0 ? "#ffe27a" : "#9ff3ff", 3, 120);
           if (bo.hp <= 0) {
             bo.dead = true;
             for (var k = 0; k < 6; k++) burst(S, bo.x + rand(S) * bo.w, bo.y + rand(S) * bo.h, k % 2 ? "#ffb347" : "#fff1b0", 16, 380);
@@ -1139,7 +1449,11 @@
     if (S.boss && S.boss.dead) {
       S.winT -= dt;
       if (rand(S) < dt * 8) burst(S, S.boss.x + rand(S) * S.boss.w, S.boss.y + rand(S) * S.boss.h, "#ffb347", 8, 300);
-      if (S.winT <= 0 && S.stage === "play") { S.stage = "over"; S.result = "win"; ev(S, "win", 0, 0); }
+      if (S.winT <= 0 && S.stage === "play" && !S.pendingWin && !S.actCard) {
+        S.pendingWin = true;
+        S.actSeen = 3;
+        openAct(S, ACTS[2]);
+      }
     }
 
     /* enemy bullets */
@@ -1169,7 +1483,8 @@
         if (!p.active || p.down) continue;
         if (overlap(p.x, p.y, PW, PH, pk.x - 18, pk.y - 18, 36, 36)) {
           pk.taken = true;
-          applyPick(S, p, pk.kind);
+          if (pk.kind === "cage") freeBuddy(S, p);
+          else applyPick(S, p, pk.kind);
           ev(S, "pick", pk.x, pk.y, pk.kind);
           burst(S, pk.x, pk.y, "#ffe58a", 8, 200);
         }
@@ -1200,11 +1515,14 @@
     function shot(dx, dy, dmg, pierce, kind) {
       S.bullets.push({ x: ox, y: oy, vx: dx * BULLET_SPEED, vy: dy * BULLET_SPEED, dmg: dmg, pierce: pierce, life: 1.4, owner: idx, kind: kind || "b" });
     }
+    var lv = p.lv || 1;
     if (p.weapon === "spread") {
       var base = Math.atan2(a[1], a[0]);
-      for (var s = -2; s <= 2; s++) shot(Math.cos(base + s * 0.2), Math.sin(base + s * 0.2), 1, false, "s");
+      var n = lv >= 3 ? 4 : lv === 2 ? 3 : 2;
+      var stepA = lv >= 3 ? 0.14 : lv === 2 ? 0.16 : 0.2;
+      for (var s = -n; s <= n; s++) shot(Math.cos(base + s * stepA), Math.sin(base + s * stepA), 1, false, "s");
     } else if (p.weapon === "laser") {
-      shot(a[0], a[1], 1, true, "l");
+      shot(a[0], a[1], lv >= 3 ? 3 : lv === 2 ? 2 : 1, true, "l");
     } else shot(a[0], a[1], 1, false, "b");
     ev(S, "shot", ox, oy, p.weapon);
   }
@@ -1220,7 +1538,10 @@
       bo.x = arena + VIEW_W - 40 - bo.w + (bo.intro / 2.2) * 200;
       return;
     }
-    bo.phase = bo.hp < bo.max * 0.45 ? 2 : 1;
+    var nextPhase = bo.hp < bo.max * 0.45 ? 2 : 1;
+    if (nextPhase === 2 && bo.phase !== 2) say(S, "Phase two!", 4);
+    bo.phase = nextPhase;
+    if (bo.weak > 0) bo.weak -= dt;
     bo.step += dt;
     var target = arena + 640 + Math.sin(bo.step * 0.55) * 80;
     bo.x += (target - bo.x) * Math.min(1, dt * 1.6);
@@ -1233,6 +1554,7 @@
       if (bo.phase === 2 && roll < 0.28) {
         /* ground slam: shockwave along the floor, jump it */
         bo.slam = 0.8;
+        bo.weak = 2;
         ev(S, "slam", bo.x, bo.y);
         S.ebullets.push({ x: bo.x, y: 440 - 18, vx: -320, vy: 0, kind: "wave", life: 3 });
         if (bo.phase === 2) S.ebullets.push({ x: bo.x, y: 440 - 18, vx: -420, vy: 0, kind: "wave", life: 3 });
@@ -1253,6 +1575,7 @@
         S.ebullets.push({ x: bo.x + 60, y: bo.y + 60, vx: -280, vy: -440, kind: "shell", life: 5, grav: 520 });
         if (bo.phase === 2) S.ebullets.push({ x: bo.x + 80, y: bo.y + 70, vx: -200, vy: -500, kind: "shell", life: 5, grav: 520 });
         bo.cool = 2.8;
+        if (bo.phase === 1) bo.weak = 2;
       }
     }
     var i, b;
@@ -1276,9 +1599,11 @@
   root.RidgeEngine = {
     VIEW_W: VIEW_W, VIEW_H: VIEW_H, COLORS: COLORS, PH: PH, PW: PW, CROUCH_H: CROUCH_H,
     LEVEL_END: MAIN.end, BOSS_X: MAIN.bossX, GROUNDS: MAIN.grounds, PLATS: MAIN.plats,
-    START_LIVES: START_LIVES, MAX_LIVES: MAX_LIVES,
+    START_LIVES: START_LIVES, MAX_LIVES: MAX_LIVES, SCALE: SCALE, ACTS: ACTS,
     create: create, step: step, addPlayer: addPlayer, removePlayer: removePlayer,
     enterZone: enterZone, groundTopAt: groundTopAt, aimFrom: aimFrom, AIM: AIM,
-    ZONES: ZONES, CAST: CAST
+    ZONES: ZONES, CAST: CAST,
+    lockScale: lockScale, awardsFor: awardsFor, applyPick: applyPick, dropLevel: dropLevel,
+    gapFor: gapFor, jumpV: jumpV, skipAct: skipAct, freeBuddy: freeBuddy
   };
 })(window);

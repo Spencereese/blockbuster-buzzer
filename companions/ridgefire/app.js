@@ -18,7 +18,8 @@ const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-submit", "lobby", "lobby-code", "lobby-people",
   "lobby-start", "lobby-ready", "cast", "over", "over-title", "over-scores", "over-actions", "over-again", "over-lobby",
-  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-slot", "pad-who", "pad-lag", "pad-lives", "rotate", "qh-slot",
+  "pad", "stick", "knob", "btn-jump", "btn-fire", "pad-up", "pad-down", "pad-left", "pad-right", "pad-slot", "pad-who", "pad-lv", "pad-lag", "pad-lives", "rotate", "qh-slot",
+  "over-awards", "act-card", "act-kicker", "act-name", "act-scores", "act-award",
   "pad-home", "bar-home", "home-ask", "home-stay", "home-go"
 ].forEach((id) => { els[id] = $(id); });
 
@@ -44,10 +45,10 @@ function gNode() { return (room && room.ridgefire && room.ridgefire.g) || {}; }
 function stageNow() { return gNode().stage || "lobby"; }
 
 const CAST = [
-  { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0 },
-  { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1 },
-  { id: "nova", name: "Nova", color: "#9be15d", helm: 2 },
-  { id: "pike", name: "Pike", color: "#ffd23f", helm: 3 }
+  { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0, perk: "shield", perkName: "Starts shielded" },
+  { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1, perk: "fast", perkName: "Faster shots" },
+  { id: "nova", name: "Nova", color: "#9be15d", helm: 2, perk: "revive", perkName: "Quick rescue" },
+  { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, perk: "jump", perkName: "Higher jump" }
 ];
 function castById(id) {
   for (let i = 0; i < CAST.length; i++) if (CAST[i].id === id) return CAST[i];
@@ -137,6 +138,9 @@ function startLink() {
     forceRtdb: param("force") === "rtdb",
     onEvent: (ev, m) => { if (ev === "mode") { mode = m; paintLag(); } },
     onTv: (v) => { tvState = v || {}; paintLives(); if (stageNow() === "over") paintOver(); },
+    onGear: (m) => { gear = m || {}; paintLv(); },
+    onAct: (m) => { showAct(m); },
+    onEnd: (m) => { endPack = m || null; if (stageNow() === "over") paintOver(); },
     onHaptic: () => {}
   });
   window.__rfPhone = { link, mode: () => link.mode() };
@@ -154,6 +158,28 @@ function paintQuick() {
 }
 
 let lastView = "";
+let gear = {};
+let endPack = null;
+function paintLv() {
+  const box = els["pad-lv"];
+  if (!box) return;
+  const lv = Math.max(1, Math.min(3, gear.l || 1));
+  let h = "";
+  for (let i = 0; i < 3; i++) h += `<i class="${i < lv ? "is-on" : ""}"></i>`;
+  if (box.__h !== h) { box.innerHTML = h; box.__h = h; }
+}
+function showAct(m) {
+  const card = els["act-card"];
+  if (!card) return;
+  if (!m || !m.name) { card.hidden = true; return; }
+  els["act-kicker"].textContent = "Act " + (m.n || "");
+  els["act-name"].textContent = m.name;
+  const scores = m.rows || [];
+  els["act-scores"].innerHTML = scores.map((r) => `<li><span>${esc(r.name)}</span><b>${r.score || 0}</b></li>`).join("");
+  const award = (m.awards && m.awards[0]) || null;
+  els["act-award"].textContent = award ? award.title + " · " + award.name : "";
+  card.hidden = false;
+}
 function render() {
   show(els.connect, false);
   if (!code || !room) return;
@@ -210,6 +236,12 @@ function shadeHex(hex, amt) {
   const ch = (shift) => Math.max(0, Math.min(255, ((n >> shift) & 255) + amt));
   return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
 }
+function perkSvg(perk) {
+  if (perk === "shield") return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 L26 8 V16 C26 22 16 28 16 28 C16 28 6 22 6 16 V8 Z" fill="none" stroke="#7ee7ff" stroke-width="2.4"/></svg>`;
+  if (perk === "fast") return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 16 H22 M16 9 L26 16 L16 23" fill="none" stroke="#ffd27a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if (perk === "revive") return `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="13" r="4" fill="#9be15d"/><circle cx="21" cy="13" r="4" fill="#ffd23f"/><path d="M7 24 H25" stroke="#fff6e8" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5 L25 16 H20 V27 H12 V16 H7 Z" fill="#ff9f43"/></svg>`;
+}
 /* Standing scout, same shapes as the TV sprite, drawn as vectors so a big card stays sharp. */
 function soldierSvg(helm, color) {
   const dark = shadeHex(color, -60);
@@ -233,7 +265,7 @@ function paintCast(list) {
     const who = mineOn ? "You" : blocked ? owner.name : "Open";
     const cls = (mineOn ? "is-mine" : "") + (blocked ? " is-taken" : "");
     const label = blocked ? c.name + ", taken by " + owner.name : mineOn ? c.name + ", your soldier" : c.name + ", open";
-    return `<button type="button" data-who="${c.id}" class="${cls}" style="--soldier:${c.color}" aria-pressed="${mineOn ? "true" : "false"}" aria-label="${esc(label)}" ${blocked ? "disabled" : ""}><span class="rf-fig">${soldierSvg(c.helm, c.color)}</span><span class="rf-card-name">${esc(c.name)}</span><span class="rf-card-who">${esc(who)}</span></button>`;
+    return `<button type="button" data-who="${c.id}" class="${cls}" style="--soldier:${c.color}" aria-pressed="${mineOn ? "true" : "false"}" aria-label="${esc(label)}" ${blocked ? "disabled" : ""}><span class="rf-fig">${soldierSvg(c.helm, c.color)}</span><span class="rf-card-name">${esc(c.name)}</span><span class="rf-card-who">${esc(who)}</span><span class="rf-perk">${perkSvg(c.perk)}${esc(c.perkName)}</span></button>`;
   }).join("");
   if (box.__h !== html) { box.innerHTML = html; box.__h = html; }
 }
@@ -258,6 +290,10 @@ function paintOver() {
   }).sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
   const html = list.map((p) => `<li><i style="background:${p.color}"></i><span>${esc(p.name)}</span><b>${p.score}</b></li>`).join("");
   if (els["over-scores"].__h !== html) { els["over-scores"].innerHTML = html; els["over-scores"].__h = html; }
+  const awards = (endPack && endPack.awards) || [];
+  const ah = awards.map((a) => `<li><b>${esc(a.title)}</b><span>${esc(a.name)}</span></li>`).join("");
+  if (els["over-awards"] && els["over-awards"].__h !== ah) { els["over-awards"].innerHTML = ah; els["over-awards"].__h = ah; }
+  if (els["act-card"]) els["act-card"].hidden = true;
   const won = tvState.st === "over" && typeof tvState.lives === "number" && tvState.lives > 0;
   els["over-title"].textContent = won ? "You made it" : "Game over";
   show(els["over-actions"], isHost());
@@ -267,9 +303,10 @@ function paintLag() {
   els["pad-lag"].classList.toggle("is-on", mode === "rtdb");
 }
 function paintLives() {
-  const lives = typeof tvState.lives === "number" ? tvState.lives : 5;
+  const lives = typeof tvState.lives === "number" ? tvState.lives : 4;
+  const n = Math.max(0, Math.min(10, lives));
   let h = "";
-  for (let i = 0; i < 5; i++) h += `<i class="${i < lives ? "" : "is-lost"}"></i>`;
+  for (let i = 0; i < n; i++) h += `<i></i>`;
   if (els["pad-lives"].__h !== h) { els["pad-lives"].innerHTML = h; els["pad-lives"].__h = h; }
 }
 function paintRotate() {
