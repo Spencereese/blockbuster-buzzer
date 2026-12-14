@@ -57,6 +57,7 @@ const RELEASE_SCRIPTS = [
   "tools/menu-kit-test.js",
   "tools/check-packs.js",
   "tools/close-fmt-test.js",
+  "tools/close-hilo-test.js",
   "tools/check-syntax.js",
   "tools/ridgefire-reach-test.js",
   "tools/ridgefire-awards-test.js"

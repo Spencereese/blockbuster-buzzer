@@ -391,7 +391,7 @@ function renderPlay() {
     if (r === "hilo") {
       if (mine) return lockedHtml("", mine.hl === "hi" ? "Higher" : "Lower");
       const streak = (S.st || {})[uid] || 0;
-      return `<p class="ce-q">${esc(q.text)}</p><p class="ce-dec">Higher or lower than<b>${E.fmt(q.dec)}</b></p>
+      return `<p class="ce-q">${esc(q.text)}</p><p class="ce-dec">Higher or lower than<b>${esc(E.hiloLabel(q))}</b></p>
         <div class="ce-hl"><button type="button" class="btn btn-gold" id="hl-hi">Higher ${ico("up")}</button><button type="button" class="btn btn-ghost" id="hl-lo">Lower ${ico("down")}</button></div>
         ${streak ? `<p class="ce-wait"><small>Streak x${streak}. Next right pick is worth ${E.PTS.hilo * (streak + 1)}</small></p>` : ""}`;
     }
@@ -643,15 +643,21 @@ function paintLive() {
     }
   }
 }
+function entryFact() {
+  if (!S) return null;
+  if (S.ph === "tell") {
+    const text = PROMPTS[promptAt] || "";
+    return { q: text, text, a: 0, u: "" };
+  }
+  if (S.rt === "show" && S.q && S.q.parts && S.q.parts[slot]) return S.q.parts[slot];
+  return S.q || null;
+}
 function typeKey(k) {
   const r = role();
   const multi = r === "range" || r === "final";
-  let cur = multi ? slots[slot] : draft;
-  if (k === "del") cur = cur.slice(0, -1);
-  else if (cur.length < 9) cur = (cur === "0" ? "" : cur) + k;
-  if (cur.length > 9) cur = cur.slice(0, 9);
-  if (/^0+$/.test(cur) && cur.length > 1) cur = "0";
-  if (multi) slots[slot] = cur; else draft = cur;
+  const cur = multi ? slots[slot] : draft;
+  const next = E.nextDigits(cur, k, entryFact());
+  if (multi) slots[slot] = next; else draft = next;
   buzz(8);
   if ($("ce-live") || $("ce-s0")) paintLive();
   else render();
@@ -670,14 +676,32 @@ function bindView() {
   on("hl-lo", () => lockIn({ hl: "lo" }));
   on("lock", () => {
     const r = role();
-    if (r === "tell") lockIn({ tell: Number(draft), pi: promptAt });
-    else if (r === "guess") lockIn({ v: Number(draft) });
+    if (r === "tell") {
+      const tell = E.limitNum(draft, entryFact());
+      if (tell == null) return;
+      lockIn({ tell, pi: promptAt });
+    }
+    else if (r === "guess") {
+      const v = E.limitNum(draft, entryFact());
+      if (v == null) return;
+      lockIn({ v });
+    }
     else if (r === "range") {
       if (slots[0] !== "" && slots[1] === "") { slot = 1; paintLive(); return; }
       if (!(slots[0] !== "" && slots[1] !== "" && Number(slots[0]) <= Number(slots[1]))) { paintLive(); return; }
-      lockIn({ lo: Number(slots[0]), hi: Number(slots[1]) });
+      const lo = E.limitNum(slots[0], entryFact());
+      const hi = E.limitNum(slots[1], entryFact());
+      if (lo == null || hi == null) return;
+      lockIn({ lo, hi });
     }
-    else if (r === "final") lockIn({ p1: Number(slots[0]), p2: Number(slots[1]), p3: Number(slots[2]) });
+    else if (r === "final") {
+      const parts = (S.q && S.q.parts) || [];
+      const p1 = E.limitNum(slots[0], parts[0]);
+      const p2 = E.limitNum(slots[1], parts[1]);
+      const p3 = E.limitNum(slots[2], parts[2]);
+      if (p1 == null || p2 == null || p3 == null) return;
+      lockIn({ p1, p2, p3 });
+    }
   });
   els.view.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => typeKey(b.getAttribute("data-k"))));
   els.view.querySelectorAll("[data-slot]").forEach((b) => b.addEventListener("click", () => { slot = Number(b.getAttribute("data-slot")); paintLive(); }));

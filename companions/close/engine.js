@@ -166,6 +166,191 @@
     if (u === "%" || u.charAt(0) === "\u00b0") return t + u;
     return t + " " + u;
   }
+  function qText(fact) { return (fact && (fact.q || fact.text)) || ""; }
+  function isBCE(fact) {
+    var u = (fact && fact.u) || "";
+    var text = qText(fact);
+    if (u === "B.C." || u === "BC" || u === "BCE") return true;
+    return /\bB\.?\s*C\.?\b/i.test(text) && !/\bA\.?\s*D\.?\b/i.test(text);
+  }
+  /* Legal range for a question. lo/hi are inclusive. hi null means no cap.
+     An anchor must sit strictly inside so both Higher and Lower can be
+     true. Explicit min/max on the question win over the inference. */
+  function bounds(fact) {
+    fact = fact || {};
+    var text = qText(fact);
+    var u = fact.u || "";
+    var a = typeof fact.a === "number" && isFinite(fact.a) ? fact.a : null;
+    var kind = "num";
+    var lo = 0;
+    var hi = null;
+    var dp = 0;
+    var now = new Date().getFullYear();
+    if (u === "%" || /\bpercent\b/i.test(text) || /%/.test(text)) {
+      kind = "pct"; hi = 100;
+    } else if (isBCE(fact)) {
+      kind = "bce"; lo = 1; hi = 5000;
+    } else if (isYear(text)) {
+      kind = "year"; lo = 1;
+      hi = a != null && a > now ? Math.min(now + 200, Math.max(a + 80, now + 80)) : now;
+    } else if (/\byears old\b/i.test(text) || /\bhow old was\b/i.test(text) || /\bhow old am\b/i.test(text) || /\bhow old were\b/i.test(text)) {
+      kind = "age"; hi = 130;
+    } else if ((u && u.charAt(0) === "\u00b0") || /degrees Fahrenheit/i.test(text) || /degrees Celsius/i.test(text)) {
+      kind = "temp";
+    } else if (u === "degrees" || /\bdegrees\b/i.test(text)) {
+      kind = "deg";
+      hi = /\b(tip|tilt|tipped|axis)\b/i.test(text) ? 180 : 360;
+    } else if (/\bhours a day\b/i.test(text) || /\bhours did I sleep\b/i.test(text) || /\bhours of screen time\b/i.test(text)) {
+      kind = "hours"; hi = 24;
+    } else if (/\bstates\b/i.test(text) && /\b(been to|driven|visited)\b/i.test(text)) {
+      kind = "states"; hi = 50;
+    } else if (/\bperfect score\b/i.test(text) && /\bbowling\b/i.test(text)) {
+      kind = "score"; hi = 300;
+    } else if (/\bhighest score\b/i.test(text) && /\bdarts?\b/i.test(text)) {
+      kind = "score"; hi = 180;
+    }
+    if (typeof fact.min === "number" && isFinite(fact.min)) lo = fact.min;
+    if (typeof fact.max === "number" && isFinite(fact.max)) hi = fact.max;
+    if (a != null && a !== Math.round(a)) {
+      var s = String(a);
+      var dot = s.indexOf(".");
+      dp = dot === -1 ? 0 : Math.min(4, s.length - dot - 1);
+    }
+    return { lo: lo, hi: hi, int: dp === 0, dp: dp, kind: kind };
+  }
+  /* Far enough from the answer that Higher/Lower is a real guess. */
+  function anchorSep(a, b) {
+    var x = Math.abs(a);
+    if (b.kind === "pct") return 10;
+    if (b.kind === "year" || b.kind === "bce") return Math.min(40, Math.max(15, Math.round(x * 0.02)));
+    if (b.kind === "age") return Math.max(8, Math.round(x * 0.12));
+    if (x < 30) return Math.max(2, Math.round(x * 0.2));
+    return Math.max(4, Math.round(x * 0.15));
+  }
+  function snapNum(n, intMode, dp) {
+    if (!isFinite(n)) return 0;
+    if (intMode || !dp) return Math.round(n);
+    var p = Math.pow(10, dp);
+    return Math.round(n * p) / p;
+  }
+  function copyBounds(src, dest) {
+    if (!src || !dest) return dest;
+    if (typeof src.min === "number") dest.min = src.min;
+    if (typeof src.max === "number") dest.max = src.max;
+    return dest;
+  }
+  /* The number Higher/Lower offers. Inside the question's range, off the
+     answer, and off the bounds so neither button is impossible. */
+  function hiloAnchor(fact, rng) {
+    rng = rng || Math.random;
+    var b = bounds(fact);
+    var a = +fact.a;
+    if (!(a > 0) || !isFinite(a)) a = 1;
+    var intMode = !!b.int;
+    /* Stay off the bound itself, and a few steps inside a wide scale so
+       one button is not the only legal answer (359 on a 360-degree turn). */
+    var pad = 1;
+    if (b.hi != null) {
+      var span = b.hi - b.lo;
+      if (b.kind === "pct" || b.kind === "year" || b.kind === "bce" || span >= 80) pad = 5;
+      else if (span >= 24) pad = 2;
+    }
+    var sep = anchorSep(a, b);
+    var usePad = pad;
+    var openLo, openHi, lowOk, highOk, guard = 0;
+    function measure() {
+      openLo = b.lo + usePad;
+      openHi = b.hi == null ? null : b.hi - usePad;
+      lowOk = openLo <= a - sep;
+      highOk = openHi == null || a + sep <= openHi;
+    }
+    measure();
+    while (!lowOk && !highOk && guard < 80) {
+      guard += 1;
+      if (sep > 1) sep = intMode ? Math.max(1, sep - 1) : sep * 0.5;
+      else if (usePad > 1) usePad -= 1;
+      else break;
+      measure();
+    }
+    if (!lowOk && !highOk) {
+      if (b.hi == null || a + 1 < b.hi) return snapNum(a + 1, intMode, b.dp);
+      return snapNum(a - 1, intMode, b.dp);
+    }
+    var side = (lowOk && highOk) ? (rng() < 0.5 ? "lo" : "hi") : (highOk ? "hi" : "lo");
+    var roll = rng();
+    var endLo = side === "lo" ? openLo : a + sep;
+    var endHi = side === "lo" ? a - sep : (openHi == null ? Math.max(a + sep, a * (1.35 + roll)) : openHi);
+    if (!(endHi > endLo)) endHi = endLo;
+    var classic = side === "hi" ? a * (1.3 + roll * 0.9) : a * (0.4 + roll * 0.35);
+    var pick = (classic >= endLo && classic <= endHi) ? classic : (endLo + (endHi - endLo) * (0.3 + roll * 0.4));
+    var dec = snapNum(pick, intMode, b.dp);
+    if (intMode && dec >= 10) {
+      var rounded = nice(Math.max(dec, 1));
+      if (rounded >= endLo && rounded <= endHi && rounded !== a) dec = rounded;
+    }
+    if (dec < endLo || dec > endHi || dec === a) dec = snapNum((endLo + endHi) / 2, intMode, b.dp);
+    if (intMode) {
+      if (dec < endLo) dec = Math.ceil(endLo);
+      if (dec > endHi) dec = Math.floor(endHi);
+    }
+    if (dec === a || !(dec > b.lo) || (b.hi != null && !(dec < b.hi))) {
+      dec = (highOk && (b.hi == null || a + Math.max(sep, 1) < b.hi)) ? a + Math.max(sep, 1) : a - Math.max(sep, 1);
+      dec = snapNum(dec, intMode, b.dp);
+    }
+    if (!(dec > b.lo)) dec = b.lo + (intMode ? 1 : 0.1);
+    if (b.hi != null && !(dec < b.hi)) dec = b.hi - (intMode ? 1 : 0.1);
+    if (intMode) dec = Math.round(dec);
+    if (dec === a) dec = (b.hi == null || a + 1 < b.hi) ? a + 1 : a - 1;
+    var plain = b.kind === "year" || b.kind === "bce";
+    var face = 0;
+    while (fmt(dec, plain) === fmt(a, plain) && face < 12) {
+      face += 1;
+      var bump = Math.max(1, Math.round(Math.abs(a) * 0.05) || 1);
+      dec = side === "hi" ? dec + bump : dec - bump;
+      if (intMode) dec = Math.round(dec);
+      if (!(dec > b.lo) || (b.hi != null && !(dec < b.hi))) break;
+    }
+    if (!(dec > b.lo)) dec = b.lo + 1;
+    if (b.hi != null && !(dec < b.hi)) dec = b.hi - 1;
+    if (dec === a) dec = (b.hi == null || a + 1 < b.hi) ? a + 1 : a - 1;
+    return dec;
+  }
+  /* Same digits the answer uses: years plain, percents with %, big counts
+     as "150 million". */
+  function hiloLabel(q) {
+    if (!q || q.dec == null || q.dec === "") return "";
+    var plain = !!(q.y);
+    var u = q.u || "";
+    if (u === "%" || u.charAt(0) === "\u00b0") return withUnit(q.dec, u, plain);
+    return fmt(q.dec, plain);
+  }
+  /* Typed guesses. hi caps a percent at 100, a day at 24, a past year at
+     this year. The bound itself is a legal guess; only the anchor avoids it. */
+  function limitNum(v, fact) {
+    var n = num(v);
+    if (n == null || !fact) return n;
+    var b = bounds(fact);
+    if (n < b.lo) n = Math.ceil(b.lo);
+    if (b.hi != null && n > b.hi) n = Math.floor(b.hi);
+    if (b.int) n = Math.round(n);
+    if (n < 0) n = 0;
+    return n > MAXV ? MAXV : n;
+  }
+  /* Phone keypad. Returns the next digit string, or the old one when the
+     key would leave the question's range (1000 on a percent, 30 hours). */
+  function nextDigits(cur, key, fact) {
+    cur = cur == null ? "" : String(cur);
+    var next = cur;
+    if (key === "del") next = cur.slice(0, -1);
+    else if (cur.length < 9) next = (cur === "0" ? "" : cur) + String(key);
+    if (next.length > 9) next = next.slice(0, 9);
+    if (/^0+$/.test(next) && next.length > 1) next = "0";
+    if (next !== "" && fact) {
+      var b = bounds(fact);
+      if (b.hi != null && Number(next) > b.hi) return cur;
+    }
+    return next;
+  }
   function shuffle(list, rng) {
     var a = list.slice();
     for (var i = a.length - 1; i > 0; i--) {
@@ -355,37 +540,98 @@
 
   /* ---------- tips ---------- */
 
-  /* Years get tips a few decades wide, not "more than 1,200". */
+  /* Years get tips a few decades wide, not "more than 1,200".
+     Every tip number stays inside the question's range, so a percent
+     tip never says "less than 200". */
   function yearStep(a, rng) { return Math.max(5, Math.round((8 + rng() * 30) / 5) * 5); }
-  function trueTip(a, rng, y) {
+  function tipFact(a, y, fact) {
+    if (fact) return fact;
+    return { a: a, q: y ? "In what year did this happen?" : "", u: "" };
+  }
+  function tipSay(n, plain) { return plain ? String(Math.round(n)) : fmt(n); }
+  function tipLow(a, rng, b, plain) {
+    var raw = (b.kind === "year" || b.kind === "bce" || plain) ? a - yearStep(a, rng) : nice(Math.max(1, a * (0.45 + rng() * 0.3)));
+    raw = snapNum(raw, b.int || plain, b.dp);
+    if (raw < b.lo) raw = snapNum(b.lo, b.int || plain, b.dp);
+    if (raw >= a) raw = snapNum(Math.max(b.lo, a - 1), b.int || plain, b.dp);
+    return raw;
+  }
+  function tipHigh(a, rng, b, plain) {
+    /* Nothing legal sits above an answer that is already the maximum. */
+    if (b.hi != null && !(b.hi > a)) return a;
+    var raw;
+    if (b.kind === "year" || b.kind === "bce" || plain) {
+      raw = a + yearStep(a, rng);
+      if (b.hi != null && raw > b.hi) raw = b.hi;
+    } else if (b.hi != null) {
+      raw = a + Math.max(1, (b.hi - a) * (0.35 + rng() * 0.5));
+    } else raw = nice(a * (1.4 + rng() * 0.8));
+    raw = snapNum(raw, b.int || plain, b.dp);
+    if (b.hi != null && raw > b.hi) raw = snapNum(b.hi, b.int || plain, b.dp);
+    if (raw <= a) raw = b.hi != null && b.hi > a ? snapNum(b.hi, b.int || plain, b.dp) : a + 1;
+    if (b.hi != null && raw > b.hi) raw = b.hi;
+    if (b.hi != null && raw === b.hi && b.hi - 1 > a) raw = b.hi - 1;
+    return raw;
+  }
+  function trueTip(a, rng, y, fact) {
+    var b = bounds(tipFact(a, y, fact));
+    var plain = !!(y || b.kind === "year" || b.kind === "bce");
+    var lo = tipLow(a, rng, b, plain);
+    var hi = tipHigh(a, rng, b, plain);
+    var canLow = lo < a;
+    var canHigh = hi > a;
     var k = Math.floor(rng() * 3);
-    if (y) {
-      var ylo = Math.max(0, a - yearStep(a, rng)), yhi = a + yearStep(a, rng);
-      if (a <= 1) k = 1;
-      return k === 0 ? "It's after " + ylo + "." : k === 1 ? "It's before " + yhi + "." : "It's between " + ylo + " and " + yhi + ".";
+    if (!canLow && canHigh) k = 1;
+    else if (canLow && !canHigh) k = 0;
+    if (k === 2 && (!canLow || !canHigh)) k = canLow ? 0 : 1;
+    if (plain) {
+      if (k === 0) return "It's after " + tipSay(lo, true) + ".";
+      if (k === 1) return "It's before " + tipSay(hi, true) + ".";
+      return "It's between " + tipSay(lo, true) + " and " + tipSay(hi, true) + ".";
     }
-    var lo = nice(a * (0.45 + rng() * 0.3));
-    var hi = nice(a * (1.4 + rng() * 0.8));
-    if (lo >= a) lo = a > 1 ? a - 1 : 0;
-    if (hi <= a) hi = a + 1;
-    if (a <= 1) k = 1;
-    if (k === 0) return "It's more than " + fmt(lo) + ".";
-    if (k === 1) return "It's less than " + fmt(hi) + ".";
-    return "It's between " + fmt(lo) + " and " + fmt(hi) + ".";
+    if (k === 0) return "It's more than " + tipSay(lo, false) + ".";
+    if (k === 1) return "It's less than " + tipSay(hi, false) + ".";
+    return "It's between " + tipSay(lo, false) + " and " + tipSay(hi, false) + ".";
   }
   /* A fake tip that is false: "push high" says it's more than a number
-     above the answer; "push low" says it's less than one at or below it. */
-  function fakeTip(a, dir, rng, y) {
-    if (y) return dir === "lo" ? "It's before " + Math.max(1, a - yearStep(a, rng)) + "." : "It's after " + (a + yearStep(a, rng)) + ".";
-    if (dir === "lo") {
-      var y = nice(a * (0.35 + rng() * 0.3));
-      if (y > a) y = a;
-      if (y < 1) y = 1;
-      return "It's less than " + fmt(y) + ".";
+     at or above the answer; "push low" says it's less than one at or below it.
+     The number stays inside the question's range. */
+  function fakeTip(a, dir, rng, y, fact) {
+    var b = bounds(tipFact(a, y, fact));
+    var plain = !!(y || b.kind === "year" || b.kind === "bce");
+    var canLow = a > b.lo;
+    var canHigh = b.hi == null || a < b.hi;
+    if (dir !== "lo") dir = "hi";
+    if (dir === "hi" && !canHigh && canLow) dir = "lo";
+    if (dir === "lo" && !canLow && canHigh) dir = "hi";
+    if (plain) {
+      if (dir === "lo") {
+        var ylo = Math.max(b.lo, a - yearStep(a, rng));
+        if (ylo > a) ylo = a;
+        return "It's before " + tipSay(ylo, true) + ".";
+      }
+      var yhi = a + yearStep(a, rng);
+      if (b.hi != null && yhi > b.hi) yhi = b.hi;
+      if (yhi < a) yhi = a;
+      return "It's after " + tipSay(yhi, true) + ".";
     }
-    var x = nice(a * (1.5 + rng() * 1.0));
-    if (x <= a) x = a + 1;
-    return "It's more than " + fmt(x) + ".";
+    if (dir === "lo") {
+      var low = nice(a * (0.35 + rng() * 0.3));
+      if (low > a) low = a;
+      if (low < b.lo) low = b.lo;
+      low = snapNum(low, b.int, b.dp);
+      return "It's less than " + tipSay(low, false) + ".";
+    }
+    var high = nice(a * (1.5 + rng() * 1.0));
+    if (high < a) high = a;
+    if (b.hi != null && high > b.hi) {
+      var room = b.hi - a;
+      high = room > 0 ? a + Math.max(1, Math.round(room * (0.45 + rng() * 0.5))) : a;
+      if (high > b.hi) high = b.hi;
+    }
+    high = snapNum(high, b.int, b.dp);
+    if (b.hi != null && high > b.hi) high = b.hi;
+    return "It's more than " + tipSay(high, false) + ".";
   }
 
   /* ---------- game flow ---------- */
@@ -455,7 +701,7 @@
     if (list.length < 2) return;
     var p = list[Math.floor(rng() * list.length)];
     S.tips = {};
-    S.tips[p] = { t: trueTip(S.q.a, rng, S.q.y) };
+    S.tips[p] = { t: trueTip(S.q.a, rng, S.q.y, S.q) };
   }
 
   function openGuess(S, now, order, rng) {
@@ -476,19 +722,20 @@
         parts.push(pickFact(S, rng, function (f) { return f.u && !isYear(f.q) && f.a >= first.a / 12 && f.a <= first.a * 12 && f.a >= 3; }));
       }
       S.q = { t: "show", parts: [] };
-      for (var j = 0; j < parts.length; j++) S.q.parts.push({ k: parts[j].id, q: parts[j].q, a: parts[j].a, u: parts[j].u });
+      for (var j = 0; j < parts.length; j++) {
+        var part = { k: parts[j].id, q: parts[j].q, a: parts[j].a, u: parts[j].u || "" };
+        copyBounds(parts[j], part);
+        S.q.parts.push(part);
+      }
       S.q.a = parts[0].a + parts[1].a + parts[2].a;
       return;
     }
     q = pickFact(S, rng, S.rt === "hilo" ? function (f) { return f.a >= 3 && !isYear(f.q); } : null);
-    S.q = { t: S.rt, k: q.id, text: q.q, a: q.a, u: q.u };
+    S.q = { t: S.rt, k: q.id, text: q.q, a: q.a, u: q.u || "" };
+    copyBounds(q, S.q);
     if (isYear(q.q)) S.q.y = 1;
     if (S.rt === "hilo") {
-      var f = rng() < 0.5 ? 0.4 + rng() * 0.4 : 1.3 + rng() * 1.2;
-      var dec = nice(q.a * f);
-      if (dec === q.a) dec = q.a + (rng() < 0.5 ? -1 : 1) * Math.max(1, nice(q.a * 0.3));
-      if (dec < 0) dec = q.a + 1;
-      S.q.dec = dec;
+      S.q.dec = hiloAnchor(S.q, rng);
       S.q.link = S.link + 1;
     }
     giveTrueTip(S, order, rng);
@@ -537,16 +784,24 @@
     var x = ins && ins[pid];
     if (!x || x.q !== S.id) return null;
     var r = role(S, pid);
-    if (r === "tell") { var t = num(x.tell); return t === null ? null : { tell: t, pi: typeof x.pi === "number" ? x.pi : 0 }; }
-    if (r === "guess") { var v = num(x.v); return v === null ? null : { v: v }; }
+    if (r === "tell") {
+      var prompts = P().packs.family.prompts;
+      var pi = typeof x.pi === "number" ? x.pi : 0;
+      if (prompts && prompts.length) pi = clamp(pi, 0, prompts.length - 1);
+      var prompt = prompts && prompts[pi] ? prompts[pi] : "";
+      var t = limitNum(x.tell, { q: prompt, text: prompt, a: 0, u: "" });
+      return t === null ? null : { tell: t, pi: pi };
+    }
+    if (r === "guess") { var v = limitNum(x.v, S.q); return v === null ? null : { v: v }; }
     if (r === "range") {
-      var lo = num(x.lo), hi = num(x.hi);
+      var lo = limitNum(x.lo, S.q), hi = limitNum(x.hi, S.q);
       if (lo === null || hi === null) return null;
       return { lo: Math.min(lo, hi), hi: Math.max(lo, hi) };
     }
     if (r === "hilo") return x.hl === "hi" || x.hl === "lo" ? { hl: x.hl } : null;
     if (r === "final") {
-      var a = num(x.p1), b = num(x.p2), c = num(x.p3);
+      var parts = (S.q && S.q.parts) || [];
+      var a = limitNum(x.p1, parts[0]), b = limitNum(x.p2, parts[1]), c = limitNum(x.p3, parts[2]);
       if (a === null || b === null || c === null) return null;
       return { vals: [a, b, c] };
     }
@@ -567,7 +822,7 @@
       var dir = s.dir === "lo" ? "lo" : "hi";
       S.su = S.su || {};
       S.su[by] = 1;
-      S.tips[s.to] = { t: fakeTip(S.q.a, dir, rng, S.q.y), f: by };
+      S.tips[s.to] = { t: fakeTip(S.q.a, dir, rng, S.q.y, S.q), f: by };
       S.sb.push({ by: by, to: s.to, dir: dir });
       changed = true;
     }
@@ -834,6 +1089,7 @@
   root.CloseEngine = {
     AVATARS: AVATARS, T: T, REV: REV, BOARD: BOARD, PTS: PTS, NAMES: NAMES, HILO_LINKS: HILO_LINKS, MAXV: MAXV,
     fmt: fmt, parseDec: parseDec, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
+    bounds: bounds, hiloAnchor: hiloAnchor, hiloLabel: hiloLabel, limitNum: limitNum, nextDigits: nextDigits,
     scoreGuess: scoreGuess, scoreRange: scoreRange, scoreHilo: scoreHilo, scoreShow: scoreShow,
     trueTip: trueTip, fakeTip: fakeTip, newGame: newGame, tick: tick, eligible: eligible, role: role,
     inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool,

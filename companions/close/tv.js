@@ -361,7 +361,7 @@
     var kicker = q.fam ? esc(nameOf(q.teller)) + " asks" : esc(E.NAMES[S.rt]);
     var text = q.text || "";
     var extra = "";
-    if (S.rt === "hilo") extra = '<p class="ce-hl">Higher or lower than</p><p><span class="ce-dec">' + nf(q.dec) + "</span></p>";
+    if (S.rt === "hilo") extra = '<p class="ce-hl">Higher or lower than</p><p><span class="ce-dec">' + esc(E.hiloLabel(q)) + "</span></p>";
     else if (S.rt === "range") extra = '<p class="ce-u">Set a low and a high on your phone' + (q.u ? " (" + esc(q.u) + ")" : "") + ".</p>";
     else if (q.u) extra = '<p class="ce-u">Answer in ' + esc(q.u) + "</p>";
     return '<div class="ce-card"><p class="ce-k">' + kicker + '</p><p class="ce-q">' + esc(text) + "</p>" + extra + "</div>";
@@ -822,7 +822,7 @@
       picks += '<li class="' + (r.ok ? "is-ok" : "is-no") + '"><span class="ce-dot" style="background:' + avOf(r.p) + '"></span>' + esc(nameOf(r.p)) + " " +
         (r.hl === "hi" ? ico("up") : r.hl === "lo" ? ico("down") : "") + (r.ok ? " " + ico("ok") + " +" + r.pts : " " + ico("no")) + (r.streak > 1 ? "<em>x" + r.streak + "</em>" : "") + "</li>";
     }
-    box.innerHTML = '<div class="ce-hilo" id="ce-hl"><p class="ce-rq">' + esc(S.q.text) + '</p><div class="ce-pair"><div class="ce-num"><small>The TV said</small>' + E.fmt(S.q.dec) +
+    box.innerHTML = '<div class="ce-hilo" id="ce-hl"><p class="ce-rq">' + esc(S.q.text) + '</p><div class="ce-pair"><div class="ce-num"><small>The TV said</small>' + esc(E.hiloLabel(S.q)) +
       '</div><div class="ce-arrow">' + (right ? "Higher " + ico("up") : "Lower " + ico("down")) + '</div><div class="ce-num is-ans"><small>Real answer</small><b id="ce-anum"></b>' +
       '</div></div><ul class="ce-picks">' + picks + "</ul></div>";
     var snd = window.GnSound;
@@ -1126,6 +1126,30 @@
     code = "PLAY";
     var now = Date.now();
     var mode = param("preview");
+    if (mode === "hilo") {
+      var pool = E.factPool("food"), fact = null, hi;
+      for (hi = 0; hi < pool.length; hi++) if (pool[hi].id === "fd13") fact = pool[hi];
+      var dec = E.hiloAnchor(fact, function () { return 0.2; });
+      var hiloState = {
+        v: 1, o: ["a", "b", "c", "d"], n: 8, r: 5, rt: "hilo", ph: "guess", id: 6,
+        pk: "food", tw: true, sp: 1, sc: { a: 400, b: 200, c: 300, d: 100 },
+        link: 0, st: {},
+        q: { t: "hilo", k: fact.id, text: fact.q, a: fact.a, u: fact.u, dec: dec, link: 1 },
+        at: now, dl: now + 20000, nx: 0, e: { id: 1, k: "open" }, tips: {}, sb: []
+      };
+      room = {
+        hostId: "a",
+        players: {
+          a: { name: "Sam", av: 0, joined: 1 },
+          b: { name: "Jo", av: 3, joined: 2 },
+          c: { name: "Alex", av: 5, joined: 3 },
+          d: { name: "Riley", av: 6, joined: 4 }
+        },
+        close: { g: { stage: "play", a: 6, s: JSON.stringify(hiloState) }, cfg: { pack: "food", rounds: 8, tw: true } }
+      };
+      render(true);
+      return;
+    }
     if (mode === "sim") {
       var order = ["a", "b"];
       var ins = {};

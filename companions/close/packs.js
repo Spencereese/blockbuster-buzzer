@@ -6,6 +6,8 @@
    commonly quoted round number, the question says "about" and n notes it.
    Fields: id, q (question), a (answer), u (unit shown after the number),
    n (source / fact-check note, never shown to players).
+   Optional min and max are the legal range when the unit alone is
+   ambiguous (a perfect bowling score, hours in a day, a head turn).
    "family" is prompts, not facts: a player answers about themselves. */
 (function (root) {
   "use strict";
@@ -29,7 +31,7 @@
     { id: "an16", q: "How many toes does a typical house cat have in total?", a: 18, u: "toes", n: "5 on each front paw, 4 on each back paw. Veterinary references." },
     { id: "an17", q: "How many toes does an ostrich have on each foot?", a: 2, u: "toes", n: "The only bird with two toes per foot. San Diego Zoo." },
     { id: "an18", q: "How many neck vertebrae does an owl have?", a: 14, u: "vertebrae", n: "14 cervical vertebrae (humans have 7). Audubon / Johns Hopkins 2013 study coverage." },
-    { id: "an19", q: "How many degrees can an owl turn its head?", a: 270, u: "degrees", n: "Up to 270 degrees. Johns Hopkins 2013 study; Audubon." },
+    { id: "an19", q: "How many degrees can an owl turn its head?", a: 270, u: "degrees", max: 360, n: "Up to 270 degrees. Johns Hopkins 2013 study; Audubon." },
     { id: "an20", q: "About how long is a giraffe's tongue, in inches?", a: 20, u: "inches", n: "Commonly 18-20 inches. Smithsonian National Zoo / San Diego Zoo." },
     { id: "an21", q: "About how many species of bat are there?", a: 1400, u: "species", n: "More than 1,400 species. Bat Conservation International / USGS." },
     { id: "an22", q: "How many arms and tentacles does a squid have in total?", a: 10, u: "limbs", n: "8 arms + 2 feeding tentacles. Smithsonian Ocean." },
@@ -49,7 +51,7 @@
     { id: "an36", q: "How many chambers does a crocodile's heart have?", a: 4, u: "chambers", n: "Four-chambered heart, unusual for reptiles. Britannica." },
     { id: "an37", q: "How many legs does a crab have, counting its claws?", a: 10, u: "legs", n: "Decapod: 8 walking legs + 2 claws. Britannica." },
     { id: "an38", q: "About how many quills does a North American porcupine have?", a: 30000, u: "quills", n: "Commonly cited ~30,000. National Wildlife Federation / National Geographic." },
-    { id: "an39", q: "About how many hours a day does a little brown bat sleep?", a: 20, u: "hours", n: "~19-20 hours a day; often listed among the sleepiest mammals." },
+    { id: "an39", q: "About how many hours a day does a little brown bat sleep?", a: 20, u: "hours", max: 24, n: "~19-20 hours a day; often listed among the sleepiest mammals." },
     { id: "an40", q: "About how many muscles are in an elephant's trunk?", a: 40000, u: "muscles", n: "Commonly cited ~40,000 muscle fascicles/units. Smithsonian / San Diego Zoo." },
     { id: "an41", q: "Up to how many times a day can a woodpecker peck?", a: 12000, u: "pecks", n: "Commonly cited 8,000-12,000 a day. Audubon / popular science references." },
     { id: "an42", q: "About how many species of shark are there?", a: 500, u: "species", n: "More than 500 species. NOAA / Florida Museum." },
@@ -94,7 +96,7 @@
     { id: "sp34", q: "In what year did the first person go to space?", a: 1961, u: "", n: "Yuri Gagarin, April 12, 1961." },
     { id: "sp35", q: "About how many miles wide is the Moon?", a: 2159, u: "miles", n: "Diameter ~2,159 mi. NASA." },
     { id: "sp36", q: "About how many times wider than Earth is the Sun?", a: 109, u: "times", n: "~109 Earth diameters. NASA." },
-    { id: "sp37", q: "About how many degrees is Uranus tipped over on its side?", a: 98, u: "degrees", n: "Axial tilt ~97.8 degrees. NASA." },
+    { id: "sp37", q: "About how many degrees is Uranus tipped over on its side?", a: 98, u: "degrees", max: 180, n: "Axial tilt ~97.8 degrees. NASA." },
     { id: "sp38", q: "About how hot does Mercury get in the daytime, in degrees Fahrenheit?", a: 800, u: "\u00b0F", n: "Up to ~800 F (430 C). NASA." },
     { id: "sp39", q: "In what year were the first full-color James Webb images released?", a: 2022, u: "", n: "July 12, 2022. NASA." },
     { id: "sp40", q: "How many gold mirror segments make up the James Webb telescope's main mirror?", a: 18, u: "segments", n: "18 hexagonal segments. NASA." },
@@ -275,7 +277,7 @@
     { id: "sr02", q: "How many players from one basketball team are on the court at once?", a: 5, u: "players", n: "NBA / FIBA." },
     { id: "sr03", q: "How many holes are on a standard round of golf?", a: 18, u: "holes", n: "Standard course. R&A / USGA." },
     { id: "sr04", q: "How many pins stand at the start of a bowling frame?", a: 10, u: "pins", n: "Ten-pin bowling. USBC." },
-    { id: "sr05", q: "What is a perfect score in ten-pin bowling?", a: 300, u: "points", n: "12 strikes. USBC." },
+    { id: "sr05", q: "What is a perfect score in ten-pin bowling?", a: 300, u: "points", max: 300, n: "12 strikes. USBC." },
     { id: "sr06", q: "How many strikes does a perfect ten-pin game take?", a: 12, u: "strikes", n: "Strikes in all 10 frames, plus two fill balls. USBC." },
     { id: "sr07", q: "How high is an NBA basketball hoop, in feet?", a: 10, u: "feet", n: "10 feet to the rim. NBA rulebook." },
     { id: "sr08", q: "How many feet apart are the bases on a baseball diamond?", a: 90, u: "feet", n: "MLB Official Baseball Rules." },
@@ -292,7 +294,7 @@
     { id: "sr19", q: "How many points did Wilt Chamberlain score in his record NBA game on March 2, 1962?", a: 100, u: "points", n: "Philadelphia Warriors vs New York Knicks. NBA." },
     { id: "sr20", q: "How many double stitches are on a regulation baseball?", a: 108, u: "stitches", n: "108 double stitches (216 individual stitches). MLB." },
     { id: "sr21", q: "A marathon is 26 miles plus how many yards?", a: 385, u: "yards", n: "26 miles 385 yards, set for the 1908 London Olympics. World Athletics." },
-    { id: "sr22", q: "What is the highest score you can throw with three darts?", a: 180, u: "points", n: "Three triple-20s. Darts rules / PDC." }
+    { id: "sr22", q: "What is the highest score you can throw with three darts?", a: 180, u: "points", max: 180, n: "Three triple-20s. Darts rules / PDC." }
   ];
 
   /* Everyday numbers. Exact counts, not brand averages that drift. */
@@ -329,7 +331,7 @@
     { id: "wh02", q: "How many deaths were officially recorded in the Great Fire of London?", a: 6, u: "deaths", n: "Six recorded deaths. The Monument, London. The true toll was likely higher." },
     { id: "wh03", q: "In what year did Australia's army fight the Emu War?", a: 1932, u: "", n: "Western Australia, November 1932. National Museum of Australia / contemporary reports." },
     { id: "wh04", q: "In what year was the last execution by guillotine in France?", a: 1977, u: "", n: "Hamida Djandoubi, September 10, 1977. Marseille." },
-    { id: "wh05", q: "How many years old was Jeanne Calment when she died in 1997?", a: 122, u: "years", n: "122 years 164 days. Guinness World Records, oldest verified person." },
+    { id: "wh05", q: "How many years old was Jeanne Calment when she died in 1997?", a: 122, u: "years", max: 130, n: "122 years 164 days. Guinness World Records, oldest verified person." },
     { id: "wh06", q: "In what year did the Salem witch trials begin?", a: 1692, u: "", n: "Salem, Massachusetts, 1692." },
     { id: "wh07", q: "How many people were hanged in the Salem witch trials?", a: 19, u: "people", n: "19 hanged. Giles Corey was pressed to death and is not in this count. University of Virginia Salem archive." },
     { id: "wh08", q: "In what year did construction of the Leaning Tower of Pisa begin?", a: 1173, u: "", n: "August 9, 1173. Opera della Primaziale Pisana." },
