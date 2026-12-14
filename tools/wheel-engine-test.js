@@ -1,0 +1,158 @@
+/* Wheel of Misfortune rules: turns, scoring, bankrupt, solve, leaving.
+   node tools/wheel-engine-test.js */
+var path = require("path");
+var fails = 0;
+function ok(c, m) { if (!c) { fails++; console.log("FAIL " + m); } else console.log("ok   " + m); }
+
+global.window = global;
+require(path.join(__dirname, "..", "companions", "wheel", "puzzles.js"));
+require(path.join(__dirname, "..", "companions", "wheel", "engine.js"));
+var E = window.WheelEngine;
+var PUZ = window.WHEEL_PUZZLES;
+
+function names(id) { return { a: "Ada", b: "Bo", c: "Cy" }[id] || id; }
+
+/* ---------- puzzles ---------- */
+var seen = {};
+var badFit = 0;
+PUZ.forEach(function (p) {
+  if (!E.boardFits(p[1])) badFit++;
+  var key = E.letters(p[1]);
+  if (seen[key]) badFit++;
+  seen[key] = 1;
+  if (p[1].length > 36) badFit++;
+  p[1].split(/\s+/).forEach(function (w) { if (w.length > 12) badFit++; });
+});
+ok(PUZ.length >= 200, "puzzle bank is large (" + PUZ.length + ")");
+ok(badFit === 0, "every puzzle fits, is unique, and keeps words whole");
+["easy", "tricky", "say", "places", "food", "party"].forEach(function (pack) {
+  var ids = E.pickPuzzles(5, [], function () { return 0.3; }, pack);
+  var set = {};
+  var dup = false;
+  ids.forEach(function (id) { if (set[id]) dup = true; set[id] = 1; });
+  ok(ids.length === 5 && !dup, pack + " pack deals 5 different puzzles");
+});
+var avoided = E.pickPuzzles(3, [0, 1, 2], function () { return 0; }, "mix");
+ok(avoided.indexOf(0) === -1 && avoided.indexOf(1) === -1, "a session does not repeat recent puzzles");
+
+/* ---------- scoring, bankrupt, turns ---------- */
+var s = E.newGame(["a", "b", "c"], [0, 1, 2], 1000, 30, { n: 3, pack: "mix", timer: 30 });
+ok(s.ph === "turn" && E.current(s) === "a" && s.td === 1000 + 30000, "a new game gives the first player a fresh clock");
+var spun = E.act(s, "b", "spin", { w: 0 }, 1100);
+ok(!spun.ok, "it isn't your turn until the wheel comes to you");
+spun = E.act(s, "a", "spin", { w: 0, ms: 2400 }, 1100);
+ok(spun.ok && spun.state.ph === "spun" && spun.state.w === 0, "a spin lands on the chosen wedge");
+s = E.land(spun.state, 4000);
+ok(s.ph === "letter" && s.e.k === "cash", "cash asks for a consonant");
+var before = s.rb.a;
+var hit = E.act(s, "a", "letter", "t", 4100);
+ok(hit.ok && hit.state.e.k === "hit" && hit.state.e.n === E.count(E.puzzleOf(s).answer, "T"), "a hit counts every copy of the letter");
+ok(hit.state.rb.a === before + 500 * hit.state.e.n && hit.state.t === 0, "cash pays the wedge times the letter, and you keep the turn");
+s = hit.state;
+var miss = E.act(s, "a", "letter", "Q", 5000);
+ok(!miss.ok, "you cannot call a letter before you spin");
+s.ph = "letter";
+s.w = 0;
+miss = E.act(s, "a", "letter", "Q", 5000);
+ok(miss.ok && miss.state.e.k === "miss" && miss.state.rev.indexOf("Q") !== -1 && E.current(miss.state) === "b", "a miss is remembered and the turn passes");
+ok(miss.state.td > 5000, "the next player gets a new clock");
+
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.rb.a = 800;
+spun = E.act(s, "a", "spin", { w: 3, ms: 2400 }, 1100);
+s = E.land(spun.state, 4000);
+ok(s.e.k === "bankrupt" && s.rb.a === 0 && s.tot.a === 0 && E.current(s) === "b", "bankrupt wipes round money and passes");
+ok(s.tot.b === 0, "bankrupt does not touch the bank");
+
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.rb.a = 400;
+spun = E.act(s, "a", "spin", { w: 7, ms: 2400 }, 1100);
+s = E.land(spun.state, 4000);
+ok(s.e.k === "lose" && s.rb.a === 400 && E.current(s) === "b", "lose a turn keeps the money and passes");
+
+/* ---------- vowels and solve ---------- */
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+var cheap = E.act(s, "a", "vowel", "E", 1100);
+ok(!cheap.ok, "a vowel costs " + E.VOWEL_COST);
+s.rb.a = 250;
+var vow = E.act(s, "a", "vowel", "e", 1100);
+ok(vow.ok && vow.state.e.k === "vowel" && vow.state.rb.a === 0 && E.current(vow.state) === "a", "a vowel that hits stays with you and costs 250");
+var again = E.act(vow.state, "a", "vowel", "E", 1200);
+ok(!again.ok, "a used vowel stays used");
+
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.rb.a = 900;
+var solved = E.act(s, "a", "solve", "  better, late than never!! ", 2000);
+ok(solved.ok && solved.state.ph === "solved" && solved.state.tot.a === 900 && solved.state.rb.a === 0 && solved.state.rb.b === 0, "solve ignores case, spaces, and punctuation, and only the solver banks");
+var wrong = E.act(E.newGame(["a", "b"], [0, 1], 1000, 20), "a", "solve", "NOPE", 5000);
+ok(wrong.state.e.k === "wrong" && E.current(wrong.state) === "b" && wrong.state.td === 5000 + 20000, "a wrong solve passes and rearms the clock");
+ok(E.describe(wrong.state.e, names).text.indexOf("Not the answer") === 0, "a wrong solve says what happened");
+
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.rb.a = 100;
+solved = E.act(s, "a", "solve", "BETTER LATE THAN NEVER", 2000);
+ok(solved.state.tot.a === E.MIN_SOLVE, "a small round still pays the solve minimum");
+
+/* Filling the board on a hit solves it. */
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.rev = E.letters(E.puzzleOf(s).answer).replace(/T/g, "");
+spun = E.act(s, "a", "spin", { w: 0, ms: 2400 }, 1100);
+s = E.land(spun.state, 4000);
+hit = E.act(s, "a", "letter", "T", 4100);
+ok(hit.state.ph === "solved" && hit.state.e.k === "solve", "the last letter solves the puzzle");
+
+/* ---------- timer off, double round ---------- */
+s = E.newGame(["a", "b"], [0, 1, 2], 1000, 0, { timer: 0, pack: "mix", n: 3 });
+ok(s.tm === 0 && s.td === 0, "the timer can be off");
+var stalled = E.expireTurn(s, 999999);
+ok(stalled === s, "a game with no timer does not expire a turn");
+s.tot.a = 1000;
+s.tot.b = 200;
+s.ph = "solved";
+s.r = 2;
+s.n = 3;
+s.nx = 1;
+var nxt = E.nextRound(s, 5000, ["a", "b"]);
+ok(nxt.r === 3 && nxt.dbl === 1 && E.current(nxt) === "b" && nxt.rb.b === E.VOWEL_COST && nxt.rb.a === 0, "the last round is double and last place spins first with a vowel");
+spun = E.act(nxt, "b", "spin", { w: 0, ms: 2400 }, 5100);
+nxt = E.land(spun.state, 8000);
+var letter = E.hidden(E.puzzleOf(nxt).answer, nxt.rev, E.CONSONANTS)[0];
+hit = E.act(nxt, "b", "letter", letter, 8100);
+ok(hit.ok && hit.state.e.k === "hit" && hit.state.e.amt === 500 * hit.state.e.n * 2, "double round pays twice");
+
+/* ---------- leaving, away, rejoin ---------- */
+s = E.newGame(["a", "b", "c"], [0, 1], 1000, 30);
+s.ph = "letter";
+s.w = 0;
+s.rb.a = 700;
+s.tot.b = 50;
+var dropped = E.dropPlayer(s, "a", 2000);
+ok(E.current(dropped) === "b" && dropped.ph === "turn" && dropped.o.indexOf("a") === -1 && dropped.tot.b === 50, "leaving mid-letter gives the turn to the next player");
+ok(dropped.td === 2000 + 30000, "the next player is not stuck on the old clock");
+ok(E.dropPlayer(E.newGame(["a"], [0], 1, 30), "a", 2) .o.length === 1, "the last player is not removed");
+
+s = E.newGame(["a", "b", "c"], [0], 1000, 0, { timer: 0 });
+var away = E.passAbsent(s, 3000, { seated: ["a", "b", "c"], gone: ["a"] });
+ok(away.e.k === "away" && E.current(away) === "b" && away.o.indexOf("a") !== -1 && away.tot.a === 0, "a dropped connection skips the turn and keeps the seat");
+var back = E.seatMissing(E.dropPlayer(s, "c", 3000), ["a", "b", "c"], 4000);
+ok(back.o.indexOf("c") !== -1 && back.e.k === "back" && E.current(back) === "a", "a player who comes back sits down without stealing the turn");
+
+s.t = 2;
+var wheel = { stage: "play", a: 2, s: JSON.stringify(s), in: null };
+var ticked = E.tick(wheel, 5000, { order: ["a", "b"], seated: ["a", "b"], gone: [] });
+ok(ticked.changed && JSON.parse(ticked.wheel.s).o.indexOf("c") === -1, "someone who left the room is dropped by the tick");
+s = E.newGame(["a", "b"], [0], 1000, 30);
+wheel = { stage: "lobby", start: 9000, a: 1, s: JSON.stringify({ opt: 1, n: 2, pack: "easy", timer: 0 }) };
+ticked = E.tick(wheel, 9000, { order: ["a", "b"], avoid: [], rng: function () { return 0.2; } });
+var started = JSON.parse(ticked.wheel.s);
+ok(ticked.wheel.stage === "play" && started.n === 2 && started.tm === 0 && started.pk === "easy", "host settings travel with the start");
+ok(E.describe({ k: "time", p: "a" }, names).text.indexOf("Time's up") === 0, "a timeout says whose clock ran out");
+
+/* ---------- wheel lands on a wedge center ---------- */
+var coast = E.coastFromVel(12, 0.03);
+ok(coast.ms >= 2400 && E.wedgeAt(coast.rot) === coast.w, "a light flick still spins and stops on a wedge center");
+var aimed = E.targetRot(0, 5, Math.random, 4);
+ok(E.wedgeAt(aimed) === 5, "a button spin is aimed at the middle of a wedge");
+
+console.log(fails ? fails + " failed" : "all ok");
+process.exit(fails ? 1 : 0);

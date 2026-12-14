@@ -14,50 +14,70 @@
      ph        "turn" | "spun" | "letter" | "solved" | "over"
      w, rot, rf, at   last wedge, wheel angle after the spin, angle before
                       it, and when the wheel stops (server ms)
+     tm, ts, td  timer on (1/0), turn length in seconds, deadline (server ms)
+     dbl, pk   1 on the double catch-up round; puzzle pack id
+     opt       { n, pack, timer } copied from the lobby so Play again matches
      e         the last thing that happened, for the TV and phones to show
-     nx        when the next round starts by itself (after a solve) */
+     nx        when the next round starts by itself (after a solve)
+
+   Lobby settings live in wheel/s as {"opt":1,"n":3,"pack":"mix","timer":30}
+   because wheel/cfg may only store turnSec. timer 0 means no clock. */
 (function () {
   "use strict";
 
   var VOWELS = "AEIOU";
   var CONSONANTS = "BCDFGHJKLMNPQRSTVWXYZ";
-  var SPIN_MS = 4200;
+  var SPIN_MS = 4600;
   var VOWEL_COST = 250;
-  var MIN_SOLVE = 1000;
+  var MIN_SOLVE = 500;
   var GIFT = 500;
-  var NEXT_MS = 7000;
+  var NEXT_MS = 6000;
 
-  /* Clockwise from the top. t: cash | bankrupt | lose | swap | gift | spoil */
+  /* Clockwise from the top. Eighteen cash wedges, two Bankrupts, two Lose a
+     Turns, one Gift, one Spoiler. Specials never sit next to each other.
+     t: cash | bankrupt | lose | gift | spoil */
   var WEDGES = [
-    { t: "cash", v: 500 }, { t: "cash", v: 900 }, { t: "cash", v: 300 }, { t: "bankrupt" },
-    { t: "cash", v: 650 }, { t: "cash", v: 400 }, { t: "swap" }, { t: "cash", v: 800 },
-    { t: "cash", v: 350 }, { t: "cash", v: 600 }, { t: "lose" }, { t: "cash", v: 700 },
-    { t: "cash", v: 450 }, { t: "gift" }, { t: "cash", v: 550 }, { t: "cash", v: 300 },
-    { t: "cash", v: 1000 }, { t: "bankrupt" }, { t: "cash", v: 400 }, { t: "cash", v: 750 },
-    { t: "spoil" }, { t: "cash", v: 500 }, { t: "cash", v: 850 }, { t: "cash", v: 600 }
+    { t: "cash", v: 500 }, { t: "cash", v: 800 }, { t: "cash", v: 350 }, { t: "bankrupt" },
+    { t: "cash", v: 650 }, { t: "cash", v: 450 }, { t: "cash", v: 700 }, { t: "lose" },
+    { t: "cash", v: 900 }, { t: "cash", v: 400 }, { t: "cash", v: 550 }, { t: "gift" },
+    { t: "cash", v: 600 }, { t: "cash", v: 300 }, { t: "cash", v: 1000 }, { t: "cash", v: 500 },
+    { t: "bankrupt" }, { t: "cash", v: 750 }, { t: "cash", v: 450 }, { t: "spoil" },
+    { t: "cash", v: 850 }, { t: "cash", v: 600 }, { t: "lose" }, { t: "cash", v: 1500 }
   ];
   var STEP = 360 / WEDGES.length;
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
-  var CASH_COLORS = ["#e23b3b", "#f5c518", "#2f7fd8", "#3aa55d", "#8b5cf6", "#f07f22"];
+  /* Each cash color is at least 4.5:1 with the ink chosen in ink(). */
+  var CASH_COLORS = ["#b42323", "#f5c518", "#1d4f91", "#146b32", "#5b35b5", "#f0a202"];
   var SPECIAL = {
     bankrupt: { label: "BANKRUPT", fill: "#0b0a0e", ink: "#ffffff", name: "Bankrupt" },
-    lose: { label: "LOSE A TURN", fill: "#f4efe2", ink: "#17141f", name: "Lose a Turn" },
-    swap: { label: "SWAP", fill: "#e8508f", ink: "#ffffff", name: "Swap Meet" },
-    gift: { label: "GIFT 500", fill: "#14b8a6", ink: "#0b0a0e", name: "Gift Card" },
-    spoil: { label: "SPOILER", fill: "#ff8c14", ink: "#0b0a0e", name: "Spoiler" }
+    lose: { label: "LOSE TURN", fill: "#f4efe2", ink: "#17141f", name: "Lose a Turn" },
+    gift: { label: "GIFT", fill: "#2dd4bf", ink: "#0b0a0e", name: "Gift Card" },
+    spoil: { label: "SPOILER", fill: "#ffb020", ink: "#0b0a0e", name: "Spoiler" }
   };
   /* One plain line per Misfortune wedge (the rules sheet and TV use these). */
   var MISFORTUNE = {
-    swap: "Swap Meet: trade your round money with the leader (or with last place if you lead).",
-    gift: "Gift Card: hand up to 500 of your round money to whoever has the least.",
-    spoil: "Spoiler: everyone gets a free letter on the board."
+    gift: "Gift Card: hand 500 of your round money to last place.",
+    spoil: "Spoiler: everyone gets a free letter."
   };
+  var PACKS = [
+    { id: "mix", label: "Family mix" },
+    { id: "easy", label: "Easy" },
+    { id: "tricky", label: "Trickier" },
+    { id: "say", label: "Sayings" },
+    { id: "places", label: "Places" },
+    { id: "food", label: "Food and fun" },
+    { id: "party", label: "Party" }
+  ];
+  var ROUND_CHOICES = [2, 3, 4, 5];
+  var TIMER_CHOICES = [0, 20, 30, 45];
 
   function isLetter(ch) { return ch >= "A" && ch <= "Z"; }
   function isVowel(ch) { return VOWELS.indexOf(ch) !== -1; }
   function isConsonant(ch) { return CONSONANTS.indexOf(ch) !== -1; }
 
-  function letters(text) { return String(text || "").toUpperCase().replace(/[^A-Z]/g, ""); }
+  function letters(text) {
+    return String(text || "").replace(/[\u2018\u2019]/g, "'").toUpperCase().replace(/[^A-Z]/g, "");
+  }
 
   function count(answer, ch) {
     var n = 0;
@@ -90,39 +110,62 @@
     for (var i = 0; i < words.length; i++) {
       var w = words[i];
       var next = cur ? cur + " " + w : w;
+      if (li >= widths.length) return null;
       if (next.length <= widths[li]) { cur = next; continue; }
+      /* A word that does not fit this row moves down whole. Never split it. */
+      if (!cur) {
+        if (li + 1 >= widths.length || w.length > widths[li + 1]) return null;
+        li++;
+        cur = w;
+        continue;
+      }
       lines.push(cur);
       li++;
       if (li >= widths.length || w.length > widths[li]) return null;
       cur = w;
     }
     if (cur) lines.push(cur);
-    return lines;
+    return lines.length ? lines : null;
   }
 
   function layout(answer) {
-    var words = String(answer || "").split(/\s+/).filter(function (w) { return !!w; });
+    var words = String(answer || "").toUpperCase().split(/\s+/).filter(function (w) { return !!w; });
     var rows = null;
     var start = 0;
-    var plans = [[1, [14, 14]], [0, [12, 14, 14]], [0, [12, 14, 14, 12]]];
-    for (var p = 0; p < plans.length && !rows; p++) {
-      var got = wrap(words, plans[p][1]);
-      if (got && got.length <= plans[p][1].length) { rows = got; start = plans[p][0]; }
+    var widths = null;
+    var plans = [
+      [1, [14, 14]],
+      [0, [12, 14]],
+      [1, [14, 14, 12]],
+      [0, [12, 14, 14]],
+      [0, [12, 14, 14, 12]],
+      [0, [14, 14, 14, 14]]
+    ];
+    var p, got;
+    for (p = 0; p < plans.length && !rows; p++) {
+      got = wrap(words, plans[p][1]);
+      if (got && got.length <= plans[p][1].length) {
+        rows = got;
+        start = plans[p][0];
+        widths = plans[p][1];
+      }
     }
-    if (!rows) { rows = wrap(words, [14, 14, 14, 14]) || [String(answer).slice(0, 14)]; start = 0; }
     var grid = [];
-    for (var r = 0; r < 4; r++) {
-      var row = [];
-      var width = ROW_W[r];
-      var off = (14 - width) / 2;
-      for (var c = 0; c < 14; c++) row.push(c < off || c >= off + width ? "" : "_");
+    var r, c, width, off, row;
+    for (r = 0; r < 4; r++) {
+      row = [];
+      if (widths && r >= start && r < start + widths.length) width = widths[r - start];
+      else width = ROW_W[r];
+      off = (14 - width) / 2;
+      for (c = 0; c < 14; c++) row.push(c < off || c >= off + width ? "" : "_");
       grid.push(row);
     }
+    if (!rows) return grid;
     for (var k = 0; k < rows.length; k++) {
       var line = rows[k];
       var ri = start + k;
       if (ri > 3) break;
-      var wdt = ROW_W[ri];
+      var wdt = widths[k];
       var col = (14 - wdt) / 2 + Math.floor((wdt - line.length) / 2);
       if (col < 0) col = 0;
       for (var j = 0; j < line.length && col + j < 14; j++) {
@@ -131,6 +174,37 @@
       }
     }
     return grid;
+  }
+
+  /* True when every word sits on one row and the board reads back the answer. */
+  function boardFits(answer) {
+    var norm = String(answer || "").trim().replace(/\s+/g, " ").toUpperCase();
+    if (!norm) return false;
+    var grid = layout(norm);
+    var lines = [];
+    var r, c, line, cell;
+    for (r = 0; r < grid.length; r++) {
+      line = "";
+      for (c = 0; c < grid[r].length; c++) {
+        cell = grid[r][c];
+        if (cell === "") continue;
+        line += cell === "_" ? " " : cell;
+      }
+      line = line.replace(/\s+/g, " ").trim();
+      if (line) lines.push(line);
+    }
+    if (lines.join(" ") !== norm) return false;
+    var words = norm.split(" ");
+    var wi = 0;
+    var i, parts, j;
+    for (i = 0; i < lines.length; i++) {
+      parts = lines[i].split(" ");
+      for (j = 0; j < parts.length; j++) {
+        if (parts[j] !== words[wi]) return false;
+        wi++;
+      }
+    }
+    return wi === words.length;
   }
 
   /* ---------- game ---------- */
@@ -145,32 +219,115 @@
   }
   function current(state) { return state && state.o ? state.o[state.t] || "" : ""; }
 
-  /* Pick `n` distinct puzzle indexes, skipping `avoid` where possible. */
-  function pickPuzzles(n, avoid, rng) {
+  function tagOf(p) { return p && p[2] ? String(p[2]) : "m"; }
+  function catOf(p) { return p ? String(p[0] || "") : ""; }
+
+  function inPack(p, pack) {
+    if (!p || !p[1]) return false;
+    var cat = catOf(p);
+    var tag = tagOf(p);
+    if (pack === "easy") return tag === "e";
+    if (pack === "tricky") return tag === "t";
+    if (pack === "say") return cat === "Phrase" || cat === "Before & After" || cat === "Song Lyrics";
+    if (pack === "places") return cat === "Place" || cat === "Thing" || cat === "Living Thing" || cat === "Nature";
+    if (pack === "food") return cat === "Food & Drink" || cat === "Around the House" || cat === "Fun & Games";
+    if (pack === "party") return cat === "Event" || cat === "Misfortune" || cat === "Movie Magic" || cat === "Occupation" || cat === "School Days";
+    return true;
+  }
+
+  function packId(id) {
+    var i;
+    for (i = 0; i < PACKS.length; i++) if (PACKS[i].id === id) return id;
+    return "mix";
+  }
+  function roundCount(n) {
+    n = Math.round(Number(n));
+    return ROUND_CHOICES.indexOf(n) !== -1 ? n : 3;
+  }
+  function timerChoice(n) {
+    if (n === 0) return 0;
+    n = Math.round(Number(n));
+    if (TIMER_CHOICES.indexOf(n) !== -1) return n;
+    if (n >= 10 && n <= 90) return n;
+    return DEFAULT_TURN_SEC;
+  }
+  function normalizeOpt(raw) {
+    raw = raw || {};
+    return {
+      n: roundCount(raw.n),
+      pack: packId(raw.pack),
+      timer: raw.timer === 0 ? 0 : timerChoice(raw.timer == null ? DEFAULT_TURN_SEC : raw.timer)
+    };
+  }
+  function optionsOf(wheel) {
+    var o = normalizeOpt(null);
+    var cfgSec = wheel && wheel.cfg && typeof wheel.cfg.turnSec === "number" ? timerChoice(wheel.cfg.turnSec) : 0;
+    var raw = wheel && wheel.s;
+    if (typeof raw !== "string" || !raw) {
+      if (cfgSec) o.timer = cfgSec;
+      return o;
+    }
+    try {
+      var p = JSON.parse(raw);
+      if (p && p.opt === 1) return normalizeOpt(p);
+      if (p && p.opt && typeof p.opt === "object") return normalizeOpt(p.opt);
+    } catch (e) {}
+    if (cfgSec) o.timer = cfgSec;
+    return o;
+  }
+  function packLabel(id) {
+    var i;
+    id = packId(id);
+    for (i = 0; i < PACKS.length; i++) if (PACKS[i].id === id) return PACKS[i].label;
+    return "Family mix";
+  }
+  function settingsLine(opt) {
+    opt = normalizeOpt(opt || {});
+    var timer = opt.timer === 0 ? "No timer" : opt.timer + " second turns";
+    return opt.n + " rounds · " + packLabel(opt.pack) + " · " + timer;
+  }
+
+  /* Pick `n` distinct puzzle indexes. Prefer `pack`, then anything not in
+     `avoid`, then the whole bank. Never repeats inside the returned list. */
+  function pickPuzzles(n, avoid, rng, pack) {
     rng = rng || Math.random;
-    var all = [];
-    var fresh = [];
+    pack = packId(pack || "mix");
+    n = n > 0 ? n : 1;
     var list = puzzles();
-    for (var i = 0; i < list.length; i++) {
+    var filtered = [];
+    var fresh = [];
+    var all = [];
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (!list[i] || !list[i][1]) continue;
       all.push(i);
       if (!avoid || avoid.indexOf(i) === -1) fresh.push(i);
+      if (inPack(list[i], pack) && (!avoid || avoid.indexOf(i) === -1)) filtered.push(i);
     }
-    var pool = fresh.length >= n ? fresh : all;
+    var pool = filtered.slice();
+    var extra = fresh.length ? fresh : all;
+    for (i = 0; i < extra.length && pool.length < n; i++) {
+      if (pool.indexOf(extra[i]) === -1) pool.push(extra[i]);
+    }
     var out = [];
     while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return out;
   }
 
-  function newGame(order, pz, now, sec) {
+  function newGame(order, pz, now, sec, opt) {
     var rb = {};
     var tot = {};
     var sv = {};
-    for (var i = 0; i < order.length; i++) { rb[order[i]] = 0; tot[order[i]] = 0; sv[order[i]] = 0; }
-    var ts = turnSec(sec);
+    var i;
+    opt = opt || {};
+    for (i = 0; i < order.length; i++) { rb[order[i]] = 0; tot[order[i]] = 0; sv[order[i]] = 0; }
+    var timer = (opt.timer === 0 || sec === 0) ? 0 : turnSec(sec || opt.timer || DEFAULT_TURN_SEC);
+    var pack = packId(opt.pack);
     return {
-      v: 1, r: 1, n: pz.length, o: order.slice(), t: 0, pz: pz.slice(), rev: "",
+      v: 2, r: 1, n: pz.length, o: order.slice(), t: 0, pz: pz.slice(), rev: "",
       rb: rb, tot: tot, sv: sv, ph: "turn", w: -1, rot: 0, rf: 0, at: 0, nx: 0,
-      ts: ts, td: now + ts * 1000,
+      tm: timer ? 1 : 0, ts: timer || 0, td: timer ? now + timer * 1000 : 0,
+      dbl: 0, pk: pack, opt: { n: pz.length, pack: pack, timer: timer },
       e: { id: 1, k: "start", at: now }
     };
   }
@@ -223,11 +380,29 @@
     s.r += 1;
     s.rev = "";
     for (var j = 0; j < s.o.length; j++) s.rb[s.o[j]] = 0;
-    s.t = (s.r - 1) % s.o.length;
     s.ph = "turn";
     s.nx = 0;
+    s.dbl = 0;
+    if (s.n > 1 && s.r === s.n && s.o.length) {
+      /* Last round pays double. The player furthest behind spins first,
+         with enough round money for one vowel if they are not tied for the lead. */
+      s.dbl = 1;
+      var ti = 0;
+      var low = num(s.tot, s.o[0]);
+      var hi = low;
+      var v;
+      for (var i = 1; i < s.o.length; i++) {
+        v = num(s.tot, s.o[i]);
+        if (v < low) { low = v; ti = i; }
+        if (v > hi) hi = v;
+      }
+      s.t = ti;
+      if (low < hi) s.rb[s.o[ti]] = VOWEL_COST;
+    } else {
+      s.t = s.o.length ? (s.r - 1) % s.o.length : 0;
+    }
     armTurn(s, now);
-    event(s, { k: "round", r: s.r }, now);
+    event(s, { k: "round", r: s.r, dbl: s.dbl || 0 }, now);
     return s;
   }
 
@@ -253,9 +428,11 @@
     var n = typeof v === "number" && isFinite(v) ? v : DEFAULT_TURN_SEC;
     return clamp(Math.round(n), 10, 90);
   }
+  function timerOn(state) { return !state || state.tm !== 0; }
   function armTurn(state, now) {
     if (!state) return state;
-    state.ts = turnSec(state.ts);
+    if (!timerOn(state)) { state.ts = 0; state.td = 0; return state; }
+    state.ts = turnSec(state.ts || DEFAULT_TURN_SEC);
     state.td = now + state.ts * 1000;
     return state;
   }
@@ -297,8 +474,8 @@
 
   /* Flick power 1–10 → rotations and duration. */
   function spinFeel(power) {
-    var p = typeof power === "number" ? clamp(power, 1, 10) : 5;
-    return { turns: 3 + Math.round((p - 1) * (5 / 9)), ms: Math.round(2600 + (p - 1) * 350) };
+    var p = typeof power === "number" ? clamp(power, 1, 10) : 6;
+    return { turns: 4 + Math.round((p - 1) * (4 / 9)), ms: Math.round(3200 + (p - 1) * 280) };
   }
 
   /* Constant deceleration, deg/ms². A 1 deg/ms flick coasts about 3 turns. */
@@ -312,11 +489,15 @@
     var omega = typeof vel === "number" && isFinite(vel) ? vel : 0;
     var dir = omega < 0 ? -1 : 1;
     var speed = Math.abs(omega);
-    var dist = (speed * speed) / (2 * COAST_ALPHA);
-    if (speed < 0.015) dist = Math.max(dist, 24);
-    dist = clamp(dist, 0, 360 * 10);
-    var ms = speed > 0.001 ? Math.round(speed / COAST_ALPHA) : 600;
-    ms = clamp(ms, 480, 7000);
+    var natural = (speed * speed) / (2 * COAST_ALPHA);
+    if (speed < 0.015) natural = Math.max(natural, 24);
+    var dist = clamp(natural, 0, 360 * 10);
+    var floored = false;
+    /* A committed flick always travels at least three turns, so a light
+       finger still gets a real spin instead of a nudge onto a neighbor. */
+    if (dist < 360 * 3) { dist = 360 * 3; floored = true; }
+    var ms = (!floored && speed > 0.001) ? Math.round(speed / COAST_ALPHA) : Math.round(700 + 520 * Math.sqrt(dist / 360));
+    ms = clamp(ms, 2400, 7000);
     var raw = start + dir * dist;
     var idx;
     if (typeof forcedW === "number" && forcedW >= 0 && forcedW < WEDGES.length) idx = forcedW;
@@ -330,6 +511,12 @@
   function wedgeAt(rot) {
     var a = ((-rot) % 360 + 360) % 360;
     return Math.round(a / STEP) % WEDGES.length;
+  }
+
+  /* Peg under the pointer. Changes when the wheel crosses a wedge edge. */
+  function pegIndex(rot) {
+    var a = ((-(rot || 0)) % 360 + 360) % 360;
+    return Math.floor((a + STEP / 2) / STEP);
   }
 
   /* Can the player whose turn it is do `k` right now? Returns "" or why not. */
@@ -404,7 +591,7 @@
       s.rev += ch;
       var n = count(answer, ch);
       if (n > 0) {
-        var amt = (wedge.v || 0) * n;
+        var amt = (wedge.v || 0) * n * (s.dbl ? 2 : 1);
         s.rb[pid] = num(s.rb, pid) + amt;
         s.ph = "turn";
         event(s, { k: "hit", p: pid, l: ch, n: n, amt: amt }, now);
@@ -434,7 +621,7 @@
       if (letters(v) === letters(answer)) finishRound(s, pid, now);
       else {
         event(s, { k: "wrong", p: pid, g: String(v).toUpperCase().slice(0, 40) }, now);
-        pass(s);
+        pass(s, now);
       }
       return { ok: true, state: s };
     }
@@ -451,7 +638,7 @@
     var others = s.o.filter(function (id) { return id !== pid; });
     if (wedge.t === "cash") {
       s.ph = "letter";
-      event(s, { k: "cash", p: pid, amt: wedge.v }, now);
+      event(s, { k: "cash", p: pid, amt: (wedge.v || 0) * (s.dbl ? 2 : 1) }, now);
       return s;
     }
     if (wedge.t === "bankrupt") {
@@ -512,8 +699,8 @@
 
   /* The turn clock ran out. Same pass as a miss; not a host skip. */
   function expireTurn(state, now) {
-    if (!state || (state.ph !== "turn" && state.ph !== "letter")) return state;
-    if (typeof state.td !== "number" || now < state.td) return state;
+    if (!state || !timerOn(state) || (state.ph !== "turn" && state.ph !== "letter")) return state;
+    if (typeof state.td !== "number" || !state.td || now < state.td) return state;
     var s = clone(state);
     event(s, { k: "time", p: current(s) }, now);
     pass(s, now);
@@ -543,7 +730,57 @@
     if (at < s.t) s.t -= 1;
     if (s.t >= s.o.length) s.t = 0;
     if (wasTurn && (s.ph === "spun" || s.ph === "letter")) s.ph = "turn";
+    if (wasTurn) armTurn(s, now);
     event(s, { k: "drop", p: pid }, now);
+    return s;
+  }
+
+  function allGone(state, gone) {
+    var i;
+    if (!state || !state.o || !state.o.length || !gone || !gone.length) return false;
+    for (i = 0; i < state.o.length; i++) if (gone.indexOf(state.o[i]) === -1) return false;
+    return true;
+  }
+
+  /* A player who left the room is removed. A player who only dropped
+     connection keeps their score and seat, and the turn moves on. */
+  function passAbsent(state, now, opts) {
+    opts = opts || {};
+    if (!state || state.ph === "over" || state.ph === "solved" || state.ph === "spun") return state;
+    var pid = current(state);
+    if (!pid || state.o.length < 2) return state;
+    var seated = opts.seated;
+    if (seated && seated.indexOf(pid) === -1) return dropPlayer(state, pid, now);
+    var gone = opts.gone || [];
+    if (gone.indexOf(pid) !== -1 && !allGone(state, gone) && (state.ph === "turn" || state.ph === "letter")) {
+      var s = clone(state);
+      event(s, { k: "away", p: pid }, now);
+      pass(s, now);
+      return s;
+    }
+    return state;
+  }
+
+  /* Someone rejoined, or joined late. They sit at the end and keep a score
+     they already had. The current turn does not move. */
+  function seatMissing(state, order, now) {
+    if (!state || !order || !order.length || !state.o) return state;
+    var s = null;
+    var added = [];
+    var i, id;
+    for (i = 0; i < order.length; i++) {
+      id = order[i];
+      if (!id || state.o.indexOf(id) !== -1) continue;
+      if (s && s.o.indexOf(id) !== -1) continue;
+      if (!s) s = clone(state);
+      s.o.push(id);
+      if (typeof s.tot[id] !== "number") s.tot[id] = 0;
+      if (typeof s.sv[id] !== "number") s.sv[id] = 0;
+      if (typeof s.rb[id] !== "number") s.rb[id] = 0;
+      added.push(id);
+    }
+    if (!s) return state;
+    event(s, { k: "back", p: added[0], n: added.length }, now);
     return s;
   }
 
@@ -643,8 +880,17 @@
     var before = opts.before;
     var delay = 0;
     var html = "";
-    var r, c, cell, letter, open, fresh, style;
+    var r, c, cell, letter, open, fresh, style, usedRows, u;
+    usedRows = [];
     for (r = 0; r < 4; r++) {
+      for (c = 0; c < 14; c++) {
+        cell = grid[r] && grid[r][c];
+        if (cell && cell !== "_") { usedRows.push(r); break; }
+      }
+    }
+    if (!usedRows.length) usedRows = [1];
+    for (u = 0; u < usedRows.length; u++) {
+      r = usedRows[u];
       html += '<div class="wl-row">';
       for (c = 0; c < 14; c++) {
         cell = grid[r] && c < grid[r].length ? grid[r][c] : "";
@@ -656,7 +902,7 @@
         fresh = !!(opts.flip && letter && before != null && before.indexOf(cell) === -1 && (rev.indexOf(cell) !== -1 || all));
         style = fresh ? ' style="-webkit-animation-delay:' + delay + "s;animation-delay:" + delay + 's"' : "";
         if (fresh) delay = Math.min(delay + 0.12, 1.2);
-        html += '<span class="' + cls + " is-on" + (fresh ? " is-new" : "") + '"' + style + ">" + (open ? escTile(cell) : "") + "</span>";
+        html += '<span class="' + cls + " is-on is-show" + (fresh ? " is-new" : "") + '"' + style + ">" + (open ? escTile(cell) : "") + "</span>";
       }
       html += "</div>";
     }
@@ -681,7 +927,9 @@
     var out, state, res, turn, move, a, feel, v, prev;
     if ((stage === "lobby" || stage === "over") && typeof wheel.start === "number" && wheel.start > now - 60000) {
       if (!order.length) return { changed: false, wheel: wheel };
-      state = newGame(order, ((window.WheelEngine && window.WheelEngine.pickPuzzles) || pickPuzzles)(3, opts.avoid, rng), now, wheel.cfg && wheel.cfg.turnSec);
+      var opt = optionsOf(wheel);
+      var choose = (window.WheelEngine && window.WheelEngine.pickPuzzles) || pickPuzzles;
+      state = newGame(order, choose(opt.n, opts.avoid, rng, opt.pack), now, opt.timer, opt);
       out = copyWheel(wheel);
       out.stage = "play";
       out.s = JSON.stringify(state);
@@ -693,7 +941,7 @@
     }
     if (stage !== "play" || !wheel.s) return { changed: false, wheel: wheel };
     try { state = JSON.parse(wheel.s); } catch (e) { return { changed: false, wheel: wheel }; }
-    if (wheel.cfg && typeof wheel.cfg.turnSec === "number") state.ts = turnSec(wheel.cfg.turnSec);
+    if (state && state.opt === 1) return { changed: false, wheel: wheel };
     if (state.ph === "spun") {
       if (now < state.at) return { changed: false, wheel: wheel };
       state = land(state, now, rng);
@@ -721,15 +969,20 @@
         res = act(state, turn, move.k, v, now, rng);
         if (!res.ok) return { changed: false, wheel: wheel };
         state = res.state;
+      } else if ((prev = passAbsent(state, now, opts)) !== state) {
+        state = prev;
       } else if (typeof wheel.drop === "string" && (opts.drop === wheel.drop || opts.canDrop)) {
         prev = state;
         state = dropPlayer(state, wheel.drop, now);
         if (state === prev) return { changed: false, wheel: wheel };
-        if (state.ph === "turn" || state.ph === "letter") armTurn(state, now);
-      } else if ((state.ph === "turn" || state.ph === "letter") && typeof state.td === "number" && now >= state.td) {
+      } else if (timerOn(state) && (state.ph === "turn" || state.ph === "letter") && typeof state.td === "number" && state.td && now >= state.td) {
+        prev = state;
         state = expireTurn(state, now);
+        if (state === prev) return { changed: false, wheel: wheel };
       } else {
-        return { changed: false, wheel: wheel };
+        prev = seatMissing(state, order, now);
+        if (prev === state) return { changed: false, wheel: wheel };
+        state = prev;
       }
     }
     out = copyWheel(wheel);
@@ -777,27 +1030,31 @@
       case "swap": return { text: to ? "Swap Meet! " + who + " swaps money with " + to + "." : "Swap Meet! Nobody to swap with.", tone: "mis" };
       case "gift": return { text: e.amt ? "Gift Card! " + who + " gives " + money(e.amt) + " to " + to + "." : "Gift Card! " + who + " had nothing to give.", tone: "mis" };
       case "spoil": return { text: L ? "Spoiler! A free " + L + " for everyone." : "Spoiler! Nothing left to spoil.", tone: "mis" };
-      case "wrong": return { text: "Not quite, " + who + ". Turn passes.", tone: "" };
+      case "wrong": return { text: "Not the answer, " + who + ". Next player.", tone: "" };
       case "solve": return { text: who + " solved it! +" + money(e.amt), tone: "good" };
-      case "round": return { text: "Round " + e.r + ". New puzzle!", tone: "" };
-      case "time": return { text: "", tone: "" };
+      case "round": return { text: e.dbl ? "Double round. Cash pays double." : "Round " + e.r + ". New puzzle!", tone: "" };
+      case "time": return { text: "Time's up, " + who + ". Next player.", tone: "" };
+      case "away": return { text: who + " stepped away. Next player.", tone: "" };
+      case "back": return { text: e.n > 1 ? "Players are back in." : who + " is back.", tone: "" };
       case "skip": return { text: "The host skipped " + who + "'s turn.", tone: "" };
       case "newpz": return { text: "New puzzle!", tone: "" };
       case "drop": return { text: who + " left the game.", tone: "" };
-      case "over": return { text: "Game over!", tone: "good" };
+      case "over": return { text: "That's the game.", tone: "good" };
     }
     return { text: "", tone: "" };
   }
 
   window.WheelEngine = {
     AVATARS: AVATARS, VOWELS: VOWELS, CONSONANTS: CONSONANTS, WEDGES: WEDGES, SPECIAL: SPECIAL, MISFORTUNE: MISFORTUNE,
+    PACKS: PACKS, ROUND_CHOICES: ROUND_CHOICES, TIMER_CHOICES: TIMER_CHOICES,
     SPIN_MS: SPIN_MS, VOWEL_COST: VOWEL_COST, MIN_SOLVE: MIN_SOLVE, GIFT: GIFT, NEXT_MS: NEXT_MS, STEP: STEP,
-    DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, turnSec: turnSec, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn,
+    DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, turnSec: turnSec, timerOn: timerOn, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn,
     isLetter: isLetter, isVowel: isVowel, isConsonant: isConsonant, letters: letters, count: count,
-    hidden: hidden, allShown: allShown, layout: layout, puzzleOf: puzzleOf, current: current,
+    hidden: hidden, allShown: allShown, layout: layout, boardFits: boardFits, puzzleOf: puzzleOf, current: current,
+    packId: packId, roundCount: roundCount, timerChoice: timerChoice, normalizeOpt: normalizeOpt, optionsOf: optionsOf, settingsLine: settingsLine, inPack: inPack,
     pickPuzzles: pickPuzzles, newGame: newGame, nextRound: nextRound, winners: winners, why: why,
-    act: act, land: land, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, pass: pass,
-    targetRot: targetRot, coastFromVel: coastFromVel, wedgeAt: wedgeAt, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
+    act: act, land: land, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, passAbsent: passAbsent, seatMissing: seatMissing, pass: pass,
+    targetRot: targetRot, coastFromVel: coastFromVel, wedgeAt: wedgeAt, pegIndex: pegIndex, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
     spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
     money: money, describe: describe, missCallout: missCallout, MISS_HOLD: 2000
   };

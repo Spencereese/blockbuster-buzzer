@@ -418,10 +418,9 @@ window.HUB = {
         summary: [
           "Open Wheel of Misfortune on your phone to host. Tap Show on TV (or Cast) and type the code the TV shows, or open companions/wheel/tv.html on the TV and scan its QR code. Everyone else scans or taps Join.",
           "On your turn: Spin, Buy a vowel for $250, or Solve. Land on cash and call a consonant: each one on the board pays the wedge value. A letter that isn't there passes the turn.",
-          "Bankrupt wipes your round money. Lose a Turn passes the wheel.",
-          "Misfortune wedges: Swap Meet trades your round money with the leader (or with last place if you lead). Gift Card hands up to $500 to whoever has the least. Spoiler gives everyone a free letter.",
-          "Solve to bank your round money (at least $1,000). A wrong solve passes the turn. After 3 rounds, the highest total wins.",
-          "The host's phone can skip a turn, swap in a new puzzle, or reset the game."
+          "Bankrupt wipes your round money. Lose a Turn passes the wheel. Gift hands $500 to last place. Spoiler gives everyone a free letter.",
+          "Solve to bank your round money (at least $500). A wrong solve passes the turn. The host picks the rounds, the puzzle pack, and the timer. The last round pays double, and last place spins first. Highest total wins.",
+          "The host can throw out a puzzle, remove a player who left, or reset the game."
         ]
       }
     },

@@ -162,7 +162,25 @@
     var raw = wheelNode().s;
     if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
     if (raw === sRaw) return;
-    try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.opt === 1) { S = null; sRaw = raw; return; }
+      S = parsed;
+      sRaw = raw;
+    } catch (e) { S = null; sRaw = ""; }
+  }
+
+  function presence(now) {
+    var players = (room && room.players) || {};
+    var seated = [];
+    var gone = [];
+    var pid;
+    for (pid in players) {
+      if (!players.hasOwnProperty(pid) || !players[pid] || typeof players[pid].name !== "string") continue;
+      seated.push(pid);
+      if (window.GnHost && window.GnHost.isGone(players[pid], now)) gone.push(pid);
+    }
+    return { seated: seated, gone: gone };
   }
 
   function joinOrder() {
@@ -190,7 +208,8 @@
       if (!cur) return;
       var drop = cur && typeof cur.drop === "string" ? cur.drop : "";
       var canDrop = !!(drop && window.GnHost && window.GnHost.isGone((room.players || {})[drop], now));
-      var res = E.tick(cur, now, { order: joinOrder(), drop: drop, canDrop: canDrop });
+      var here = presence(now);
+      var res = E.tick(cur, now, { order: joinOrder(), drop: drop, canDrop: canDrop, seated: here.seated, gone: here.gone });
       if (!res.changed) return;
       return res.wheel;
     }, function () { tickBusy = false; }, false);
@@ -209,7 +228,7 @@
     var el = els["wl-ring"];
     var val = el ? el.querySelector(".wl-ring-val") : null;
     if (!el || !val) return;
-    var ticking = !!(S && (S.ph === "turn" || S.ph === "letter") && typeof S.td === "number");
+    var ticking = !!(S && E.timerOn(S) && (S.ph === "turn" || S.ph === "letter") && S.td);
     if (!ticking) { el.hidden = true; val.style.webkitTransition = "none"; val.style.transition = "none"; return; }
     el.hidden = false;
     var now = serverNow();
@@ -230,23 +249,39 @@
   }
 
   var heardId = -1;
-  var tickTimer = 0;
+  var pegRaf = 0;
+  var pegLast = null;
+  var pegKey = "";
+  /* Ticks follow the slowing wheel, one click per wedge edge. */
+  function watchPegs() {
+    if (pegRaf) return;
+    function frame() {
+      var peg, tick, key;
+      pegRaf = 0;
+      if (!S || S.ph !== "spun" || !S.at || serverNow() >= S.at) { pegLast = null; return; }
+      key = String(S.at);
+      if (key !== pegKey) { pegKey = key; pegLast = null; }
+      peg = E.pegIndex(E.spinAngle(S, serverNow()));
+      if (pegLast == null) pegLast = peg;
+      else if (peg !== pegLast) {
+        pegLast = peg;
+        if (window.WheelSound && window.WheelSound.play) window.WheelSound.play("tick");
+        tick = document.querySelector(".wl-tick");
+        if (tick) {
+          tick.className = "wl-tick";
+          void tick.offsetWidth;
+          tick.className = "wl-tick is-tick";
+        }
+      }
+      pegRaf = requestAnimationFrame(frame);
+    }
+    pegRaf = requestAnimationFrame(frame);
+  }
   function playSounds() {
     var sound = window.WheelSound;
     if (!sound || !S) return;
-    if (S.ph === "spun" && S.at && serverNow() < S.at) {
-      if (!tickTimer) {
-        function beat() {
-          if (!S || S.ph !== "spun" || serverNow() >= S.at) { clearInterval(tickTimer); tickTimer = 0; return; }
-          var left = S.at - serverNow();
-          sound.play("tick");
-          var wait = Math.max(60, Math.min(220, left / 8));
-          clearInterval(tickTimer);
-          tickTimer = setInterval(beat, wait);
-        }
-        tickTimer = setInterval(beat, 80);
-      }
-    } else if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+    if (S.ph === "spun" && S.at && serverNow() < S.at) watchPegs();
+    else { pegLast = null; pegKey = ""; }
     var e = S.e || {};
     if (e.id && e.id !== heardId) {
       heardId = e.id;
@@ -367,7 +402,7 @@
     if (stage === "play" && S) {
       round1 = S.r === 1;
       if (S.n > 1 && S.r === S.n) finalId = "finale:" + S.n;
-      if ((S.ph === "turn" || S.ph === "letter") && typeof S.td === "number" && E.turnLeft(S, serverNow()) <= 0) {
+      if (E.timerOn(S) && (S.ph === "turn" || S.ph === "letter") && S.td && E.turnLeft(S, serverNow()) <= 0) {
         timeUp = "td:" + S.td;
       }
     }
@@ -381,14 +416,14 @@
   }
 
   function legend() {
+    var opt = E.optionsOf(wheelNode());
     var rows = [
       ["#0b0a0e", "#ffffff", "Bankrupt", "Lose your round money."],
       ["#f4efe2", "#17141f", "Lose a Turn", "Pass the wheel."],
-      [E.SPECIAL.swap.fill, "#ffffff", "Swap Meet", "Trade round money with the leader."],
-      [E.SPECIAL.gift.fill, "#0b0a0e", "Gift Card", "Give 500 to whoever has the least."],
-      [E.SPECIAL.spoil.fill, "#0b0a0e", "Spoiler", "A free letter for everyone."]
+      [E.SPECIAL.gift.fill, E.SPECIAL.gift.ink, "Gift", "Hand 500 to last place."],
+      [E.SPECIAL.spoil.fill, E.SPECIAL.spoil.ink, "Spoiler", "A free letter for everyone."]
     ];
-    var html = '<li>Spin for cash, call consonants, buy vowels for $' + E.VOWEL_COST + ', and solve. 3 rounds.</li>';
+    var html = "<li>" + esc(E.settingsLine(opt)) + ". Vowels cost " + E.money(E.VOWEL_COST) + ". The last round pays double.</li>";
     for (var i = 0; i < rows.length; i++) {
       html += '<li><b style="background:' + rows[i][0] + ";color:" + rows[i][1] + '">' + rows[i][2] + "</b>" + esc(rows[i][3]) + "</li>";
     }
@@ -498,8 +533,8 @@
       var off = !row || (window.GnHost ? window.GnHost.isGone(row, serverNow()) : row.on === false);
       html += '<li class="wl-score' + (pid === turn && S.ph !== "solved" && S.ph !== "over" ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
         '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
-        '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
-        '<p class="wl-score-tot">Bank ' + E.money((S.tot || {})[pid] || 0) + "</p></li>";
+        '<p class="wl-score-rb"><span>Round</span>' + E.money((S.rb || {})[pid] || 0) + "</p>" +
+        '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) + "</p></li>";
     }
     setHtml(els["wl-scores"], html);
   }
@@ -528,18 +563,39 @@
     setText(el, info.text);
   }
 
+  function landText() {
+    var w, k;
+    if (!S) return "";
+    if (S.ph === "spun") return "Spinning";
+    if (S.w < 0) return "";
+    w = E.WEDGES[S.w] || {};
+    if (S.ph === "letter") return w.t === "cash" ? E.money((w.v || 0) * (S.dbl ? 2 : 1)) : E.wedgeName(w);
+    k = S.e && S.e.k;
+    if (k === "bankrupt" || k === "lose" || k === "gift" || k === "spoil") return E.wedgeName(w);
+    return "";
+  }
+  function paintLand() {
+    var el = $("wl-land");
+    var text;
+    if (!el) return;
+    text = landText();
+    setText(el, text);
+    el.className = text ? "wl-land is-on" : "wl-land";
+  }
+
   function renderGame() {
     mountWheel();
     var now = serverNow();
     var spinning = S.ph === "spun" && S.at && now < S.at;
     if (spinning) {
       if (!spinArmed) {
-        setText(els["wl-round"], "Round " + S.r + " of " + S.n);
+        setText(els["wl-round"], "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
         setText(els["wl-turn"], nameOf(E.current(S)));
         setText(els["wl-banner"], nameOf(E.current(S)) + " spins\u2026");
         els["wl-banner"].className = "wl-banner";
       }
       paintRing();
+      paintLand();
       armCssSpin();
       return;
     }
@@ -548,7 +604,8 @@
     renderUsed();
     renderScores();
     renderBanner();
-    setText(els["wl-round"], "Round " + S.r + " of " + S.n);
+    setText(els["wl-round"], "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
+    paintLand();
     var turnName = S.ph === "solved" ? nameOf((S.e || {}).p) + " solved it!" : nameOf(E.current(S));
     setText(els["wl-turn"], turnName);
     paintRing();
@@ -624,13 +681,14 @@
     var win = E.winners(S);
     var names = [];
     for (var i = 0; i < win.length; i++) names.push(nameOf(win[i]));
-    setText(els["wl-winner"], names.length > 1 ? names.join(" & ") + " tie!" : (names[0] || "Nobody") + " wins!");
+    setText(els["wl-winner"], names.length > 1 ? names.join(" and ") + " tie" : (names[0] || "Nobody") + " wins");
+    setText($("tv-over-kicker"), "Highest total");
     var order = S.o.slice().sort(function (a, b) { return ((S.tot || {})[b] || 0) - ((S.tot || {})[a] || 0); });
     var html = "";
     for (var j = 0; j < order.length; j++) {
       var pid = order[j];
       html += '<li' + (win.indexOf(pid) !== -1 ? ' class="is-win"' : "") + "><span>" + (j + 1) + ". " + esc(nameOf(pid)) + "</span><em>" +
-        E.money((S.tot || {})[pid] || 0) + "</em></li>";
+        E.money((S.tot || {})[pid] || 0) + " · " + ((S.sv || {})[pid] || 0) + " solved</em></li>";
     }
     setHtml(els["wl-final"], html);
     paintStart(players(), els["tv-again"], els["tv-again-note"]);

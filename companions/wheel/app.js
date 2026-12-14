@@ -16,6 +16,7 @@ const PLAYER_KEY = "gn-player-wheel";
 const AV_KEY = "gn-wheel-av";
 const RECENT_KEY = "gn-wheel-recent";
 const DONE_KEY = "gn-wheel-done";
+const OPT_KEY = "gn-wheel-opt";
 const AVATARS = E.AVATARS;
 const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls", "close"];
 
@@ -80,15 +81,56 @@ function playerGone(pid) {
   if (!pid || !window.GnHost) return false;
   return window.GnHost.isGone((room && room.players && room.players[pid]) || null, serverNow());
 }
-function turnSecCfg() {
-  const w = wn();
-  return E.turnSec(w.cfg && w.cfg.turnSec);
+let optLocal = null;
+function currentOpt() {
+  if (optLocal) return optLocal;
+  try {
+    const parsed = JSON.parse(wn().s || "null");
+    if (parsed && parsed.opt === 1) { optLocal = E.normalizeOpt(parsed); return optLocal; }
+    if (parsed && parsed.opt && typeof parsed.opt === "object") { optLocal = E.normalizeOpt(parsed.opt); return optLocal; }
+  } catch (e) {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPT_KEY) || "null");
+    if (saved && saved.pack) { optLocal = E.normalizeOpt(saved); return optLocal; }
+  } catch (e2) {}
+  optLocal = E.normalizeOpt(null);
+  return optLocal;
 }
-async function setTurnSec(n) {
-  if (!isHost() || !code) return;
-  const sec = E.turnSec(n);
-  try { await update(ref(db, path() + "/wheel/cfg"), { turnSec: sec }); }
-  catch (e) { console.warn(e); }
+async function publishOpt() {
+  if (!isHost() || !code || (wn().stage || "lobby") !== "lobby") return;
+  const o = currentOpt();
+  const body = JSON.stringify({ opt: 1, n: o.n, pack: o.pack, timer: o.timer });
+  if (wn().s === body) return;
+  try {
+    await update(ref(db, path() + "/wheel"), { s: body });
+    if (o.timer > 0) await update(ref(db, path() + "/wheel/cfg"), { turnSec: o.timer });
+  } catch (e) { console.warn(e); }
+}
+async function setOpt(group, val) {
+  if (!isHost()) return;
+  const cur = currentOpt();
+  const next = { n: cur.n, pack: cur.pack, timer: cur.timer };
+  if (group === "n") next.n = E.roundCount(val);
+  else if (group === "pack") next.pack = E.packId(val);
+  else if (group === "timer") next.timer = String(val) === "0" ? 0 : E.timerChoice(val);
+  optLocal = E.normalizeOpt(next);
+  try { localStorage.setItem(OPT_KEY, JSON.stringify(optLocal)); } catch (e) {}
+  lastHtml = "";
+  render();
+  await publishOpt();
+}
+function presence() {
+  const players = (room && room.players) || {};
+  const now = serverNow();
+  const seated = [];
+  const gone = [];
+  Object.keys(players).forEach((pid) => {
+    const row = players[pid];
+    if (!row || typeof row.name !== "string") return;
+    seated.push(pid);
+    if (window.GnHost && window.GnHost.isGone(row, now)) gone.push(pid);
+  });
+  return { seated, gone };
 }
 const RING = 97.389;
 function ringMarkup(id) {
@@ -98,7 +140,7 @@ function paintRing() {
   const el = $("wl-ring");
   const val = el && el.querySelector(".wl-ring-val");
   if (el && val) {
-    const ticking = !!(S && (S.ph === "turn" || S.ph === "letter") && typeof S.td === "number");
+    const ticking = !!(S && E.timerOn(S) && (S.ph === "turn" || S.ph === "letter") && S.td);
     el.hidden = !ticking;
     if (!ticking) val.style.transition = "none";
     else {
@@ -119,7 +161,7 @@ function paintRing() {
   const setVal = set && set.querySelector(".wl-ring-val");
   if (set && setVal) {
     set.hidden = false;
-    const frac = turnSecCfg() / 90;
+    const frac = (currentOpt().timer || 30) / 90;
     setVal.style.transition = "none";
     setVal.style.strokeDashoffset = ((1 - frac) * RING).toFixed(2);
   }
@@ -134,7 +176,13 @@ function parseState() {
   const raw = wn().s;
   if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
   if (raw === sRaw) return;
-  try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+  try {
+    const parsed = JSON.parse(raw);
+    /* Lobby settings are not a board. */
+    if (parsed && parsed.opt === 1) { S = null; sRaw = raw; return; }
+    S = parsed;
+    sRaw = raw;
+  } catch (e) { S = null; sRaw = ""; }
 }
 function showCodeInUrl(next) {
   try {
@@ -237,6 +285,7 @@ async function joinRoom(value, name, wantHost) {
   show(els.gate, false);
   show(els.play, true);
   if (els["room-code"]) els["room-code"].textContent = value;
+  optLocal = null;
   watchRoom();
   return true;
 }
@@ -374,7 +423,8 @@ async function tickWheel(opts) {
       if (!w) return w;
       const drop = (opts && opts.drop) || (typeof w.drop === "string" ? w.drop : "");
       const canDrop = !!(drop && window.GnHost && window.GnHost.isGone((room.players || {})[drop], now));
-      const res = E.tick(w, now, { order, wedge, avoid, rng: Math.random, drop, canDrop });
+      const here = presence();
+      const res = E.tick(w, now, { order, wedge, avoid, rng: Math.random, drop, canDrop, seated: here.seated, gone: here.gone });
       if (res.changed && res.wheel && res.wheel.s) {
         try {
           const st = JSON.parse(res.wheel.s);
@@ -409,9 +459,10 @@ async function startGame() {
     await set(ref(db, path() + "/wheel/start"), serverTimestamp());
   } catch (e) {
     if (isHost()) {
-      const pz = E.pickPuzzles(3, recentPuzzles());
+      const o = currentOpt();
+      const pz = E.pickPuzzles(o.n, recentPuzzles(), Math.random, o.pack);
       rememberPuzzles(pz);
-      const state = E.newGame(order, pz, serverNow(), turnSecCfg());
+      const state = E.newGame(order, pz, serverNow(), o.timer, o);
       mode = "";
       solveDraft = "";
       await commit(state, { stage: "play", start: null, in: null });
@@ -493,7 +544,7 @@ function pump() {
   const a = typeof w.a === "number" ? w.a : 0;
   if (move && move.a === a && typeof move.k === "string") { tickWheel(); return; }
   if (typeof w.drop === "string") { tickWheel({ drop: w.drop }); return; }
-  if ((S.ph === "turn" || S.ph === "letter") && typeof S.td === "number") {
+  if ((S.ph === "turn" || S.ph === "letter") && E.timerOn(S) && S.td) {
     if (now >= S.td) tickWheel();
     else armExpire(S.td);
   }
@@ -559,7 +610,7 @@ async function hostTool(kind) {
   if (kind === "skip") return;
   if (kind === "newpz") {
     const used = S.pz || [];
-    const pick = E.pickPuzzles(1, used.concat(recentPuzzles()))[0];
+    const pick = E.pickPuzzles(1, used.concat(recentPuzzles()), Math.random, (S && S.pk) || currentOpt().pack)[0];
     rememberPuzzles([pick]);
     await commit(E.newPuzzle(S, pick, now));
   } else if (kind === "next" && S.ph === "solved") await advance();
@@ -603,10 +654,17 @@ function noteAch() {
 
 /* ---------- render ---------- */
 
+let shownKey = "";
+let shownRev = "";
 function boardHtml() {
   const pz = E.puzzleOf(S);
-  return '<div class="wl-board" aria-label="Puzzle board">' + E.boardRows(S, { tile: "wl-t" }) +
-    `</div><p class="wl-cat">${esc(pz.cat)}</p>`;
+  const key = (S.r || 1) + "|" + pz.answer;
+  const before = key === shownKey ? shownRev : null;
+  const html = `<p class="wl-cat">${esc(pz.cat)}</p><div class="wl-board" aria-label="${esc(pz.cat)}">` +
+    E.boardRows(S, { tile: "wl-t", flip: true, before: before }) + "</div>";
+  shownKey = key;
+  shownRev = (S.ph === "solved" || S.ph === "over") ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : (S.rev || "");
+  return html;
 }
 function sizePhoneBoard() {
   const board = els.view && els.view.querySelector(".wl-board");
@@ -639,7 +697,7 @@ function scoresHtml() {
   return '<ol class="wl-scores">' + S.o.map((pid) =>
     `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
     `<i style="background:${avOf(pid)}"></i><span>${icoOf(pid)}${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
-    `<b class="wl-score-rb">${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Bank ${E.money((S.tot || {})[pid] || 0)}</small></li>`).join("") + "</ol>";
+    `<b class="wl-score-rb"><span>Round</span>${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Total ${E.money((S.tot || {})[pid] || 0)}</small></li>`).join("") + "</ol>";
 }
 
 function wheelHtml() {
@@ -685,17 +743,24 @@ function turnHtml() {
     return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p>` +
       `<button type="button" class="btn btn-gold" id="act-next">${last ? "Final scores" : "Next round"}</button>`;
   }
-  if (S.ph === "spun" || (landHold && Date.now() < landHold)) {
+  if (me && (S.ph === "spun" || (landHold && Date.now() < landHold))) {
     const ang = S.ph === "spun" ? (S.rf || 0) : (S.rot || 0);
     const landed = S.ph !== "spun" || (S.at && serverNow() >= S.at - 40);
     return spinStageHtml(ang, true, landed);
   }
   if (S.ph === "letter") {
     const wedge = E.WEDGES[S.w] || {};
-    if (!me) return `${ringMarkup("wl-ring")}${wheelHtml()}<p class="bb-status">${esc(who)} landed on ${E.money(wedge.v)} and is picking a letter.</p>`;
-    return `${ringMarkup("wl-ring")}<p class="wl-landed">You landed on <b>${E.money(wedge.v)}</b></p><p class="bb-status">Pick a consonant.</p>${tip}${lettersHtml(E.CONSONANTS, "letter")}${waiting}`;
+    const worth = (wedge.v || 0) * (S.dbl ? 2 : 1);
+    if (!me) return `${E.timerOn(S) ? ringMarkup("wl-ring") : ""}<p class="wl-waitbig">${esc(who)} is picking a letter</p><p class="bb-status">Landed on ${E.money(worth)}.</p>`;
+    return `${E.timerOn(S) ? ringMarkup("wl-ring") : ""}<p class="wl-landed">You landed on <b>${E.money(worth)}</b>${S.dbl ? " · double" : ""}</p><p class="bb-status">Pick a consonant.</p>${tip}${lettersHtml(E.CONSONANTS, "letter")}${waiting}`;
   }
-  if (!me) return `${ringMarkup("wl-ring")}<div class="wl-turn-top">${""}<p class="wl-yourturn" style="font-size:18px">${esc(who)}</p></div>`;
+  if (!me) {
+    let status = esc(who) + "'s turn";
+    if (S.ph === "letter") status = esc(who) + " is picking a letter";
+    else if (S.ph === "spun") status = esc(who) + " is spinning";
+    const clock = E.timerOn(S) ? ringMarkup("wl-ring") : "";
+    return clock + `<p class="wl-waitbig">${status}</p><p class="bb-status">Watch the TV.</p>`;
+  }
   const noCons = !E.hidden(answer, rev, E.CONSONANTS).length;
   const noVow = !E.hidden(answer, rev, E.VOWELS).length;
   if (mode === "vowel") {
@@ -708,7 +773,7 @@ function turnHtml() {
   if (mode === "solve") {
     return `${ringMarkup("wl-ring")}<p class="bb-status">Solve the puzzle.</p>${tip}
       <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
-      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Your answer" value="${esc(solveDraft)}"></label>
+      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" value="${esc(solveDraft)}"></label>
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
       <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>${waiting}`;
   }
@@ -727,7 +792,7 @@ function spinStageHtml(angle, spinning, landed) {
   const disc = E.wheelSvg({ layer: "disc" });
   const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
   const wedge = landed && S && S.w >= 0 ? (E.WEDGES[S.w] || {}) : null;
-  const pop = wedge ? (wedge.t === "cash" ? E.money(wedge.v) : (E.SPECIAL[wedge.t] && E.SPECIAL[wedge.t].label) || "") : "";
+  const pop = wedge ? (wedge.t === "cash" ? E.money((wedge.v || 0) * (S && S.dbl ? 2 : 1)) : (E.SPECIAL[wedge.t] && E.SPECIAL[wedge.t].label) || "") : "";
   const noCons = S ? !E.hidden(E.puzzleOf(S).answer, S.rev || "", E.CONSONANTS).length : false;
   const noVow = S ? !E.hidden(E.puzzleOf(S).answer, S.rev || "", E.VOWELS).length : false;
   const mine = S ? ((S.rb || {})[uid] || 0) : 0;
@@ -738,7 +803,8 @@ function spinStageHtml(angle, spinning, landed) {
       <button type="button" class="btn wl-act" id="act-vowel" ${noVow || mine < E.VOWEL_COST ? "disabled" : ""}>Buy a vowel <small>${E.money(E.VOWEL_COST)}</small></button>
       <button type="button" class="btn wl-act" id="act-solve">Solve</button>
     </div>`;
-  return `<div class="wl-spin-stage">
+  const hint = spinning ? "" : `<p class="wl-flick-cat">${esc(E.puzzleOf(S).cat)}${S.dbl ? " · Double" : ""}</p><p class="wl-flick-hint">Flick the wheel or tap Spin</p>`;
+  return `<div class="wl-spin-stage">${hint}
       <div class="wl-spin-wheel${spinning ? " is-spin" : ""}${landed ? " is-landed" : ""}" id="wl-flick">
         <div class="wl-tick" aria-hidden="true"></div>
         <img class="wl-wheel-disc" id="ph-disc" alt="" width="880" height="880" src="${uri}" data-angle="${angle}">
@@ -789,7 +855,8 @@ function renderPlay() {
   if (spinMoment) {
     return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
   }
-  return `<p class="wl-round">Round ${S.r} of ${S.n} \u00b7 You: <b>${E.money(mine)}</b></p>
+  const total = (S.tot || {})[uid] || 0;
+  return `<p class="wl-round">Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""} · This round <b>${E.money(mine)}</b> · Total <b>${E.money(total)}</b></p>
     ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${usedHtml()}${takeoverHtml()}`;
 }
 
@@ -807,27 +874,39 @@ function playFootHtml() {
   return `<div class="wl-play-foot">${chips}<button type="button" class="wl-leave" id="wl-leave">Leave</button></div>`;
 }
 
+function chipRow(label, group, choices) {
+  const cur = currentOpt();
+  const buttons = choices.map((c) => {
+    const on = group === "n" ? cur.n === c.id : group === "pack" ? cur.pack === c.id : cur.timer === c.id;
+    return `<button type="button" class="wl-pick${on ? " is-on" : ""}" data-opt="${group}" data-val="${esc(String(c.id))}" aria-pressed="${on ? "true" : "false"}">${esc(c.label)}</button>`;
+  }).join("");
+  return `<p class="wl-opt-label" id="opt-${group}">${label}</p><div class="wl-picks" role="radiogroup" aria-labelledby="opt-${group}">${buttons}</div>`;
+}
+function optionsHtml() {
+  const o = currentOpt();
+  if (!isHost()) return `<p class="wl-settings">${esc(E.settingsLine(o))}</p>`;
+  const timers = [{ id: 0, label: "Off" }, { id: 20, label: "20s" }, { id: 30, label: "30s" }, { id: 45, label: "45s" }];
+  return `<div class="wl-opts">
+      ${chipRow("Rounds", "n", E.ROUND_CHOICES.map((n) => ({ id: n, label: String(n) })))}
+      ${chipRow("Puzzles", "pack", E.PACKS.map((p) => ({ id: p.id, label: p.label })))}
+      ${chipRow("Turn timer", "timer", timers)}
+    </div>
+    <p class="fine t-left">No repeats this game. The last round pays double, and last place spins first. Highest total wins.</p>`;
+}
 function renderLobby() {
   const order = joinOrder();
   const list = order.map((pid) => `<li><i style="background:${avOf(pid)}"></i>${icoOf(pid)}${esc(nameOf(pid))}${pid === room.hostId ? " <small>host</small>" : ""}${pid === uid ? " <small>you</small>" : ""}</li>`).join("");
   const legend = `<ul class="wl-legend">
       <li><b class="w-bk">Bankrupt</b>Lose your round money.</li>
       <li><b class="w-lose">Lose a Turn</b>Pass the wheel.</li>
-      <li><b class="w-swap">Swap Meet</b>${esc(E.MISFORTUNE.swap.replace(/^Swap Meet: /, ""))}</li>
-      <li><b class="w-gift">Gift Card</b>${esc(E.MISFORTUNE.gift.replace(/^Gift Card: /, ""))}</li>
+      <li><b class="w-gift">Gift</b>${esc(E.MISFORTUNE.gift.replace(/^Gift Card: /, ""))}</li>
       <li><b class="w-spoil">Spoiler</b>${esc(E.MISFORTUNE.spoil.replace(/^Spoiler: /, ""))}</li></ul>`;
-  const sec = turnSecCfg();
-  const frac = sec / 90;
-  const hostStart = isHost() ? `<div class="wl-set" id="wl-turnset">
-      <button type="button" class="btn wl-act" id="ts-down" aria-label="Shorter turns">−</button>
-      <div class="wl-set-ring">${ringMarkup("wl-set-ring").replace(" hidden", "")}<span class="wl-set-sec">${sec}s</span></div>
-      <button type="button" class="btn wl-act" id="ts-up" aria-label="Longer turns">+</button>
-    </div>
-    <div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
+  const hostStart = isHost()
+    ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
     : `<div class="wl-wait" aria-hidden="true">${order.map((pid) => `<i style="background:${avOf(pid)}"></i>`).join("")}</div>`;
+  const few = isHost() && order.length < 2 ? `<p class="fine t-left">Best with 2 or more.</p>` : "";
   return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
-    ${hostStart}
-    ${isHost() ? `<p class="fine t-left">${order.length < 2 ? "Best with 2 or more. " : ""}3 rounds. Highest total wins.</p>` : ""}
+    ${optionsHtml()}${few}${hostStart}
     <h2 class="section-label">The wheel</h2>${legend}`;
 }
 
@@ -836,12 +915,12 @@ function renderOver() {
   const names = win.map(nameOf);
   const order = S.o.slice().sort((a, b) => ((S.tot || {})[b] || 0) - ((S.tot || {})[a] || 0));
   const youWon = win.indexOf(uid) !== -1;
-  return `<p class="kicker">Game over</p>
-    <p class="wl-win">${esc(names.length > 1 ? names.join(" & ") + " tie!" : (names[0] || "Nobody") + " wins!")}</p>
-    ${youWon ? '<p class="bb-status">That\'s you! Nice spinning.</p>' : ""}
-    <ol class="wl-final">${order.map((pid, i) => `<li class="${win.indexOf(pid) !== -1 ? "is-win" : ""}"><span>${i + 1}. ${esc(nameOf(pid))}</span><b>${E.money((S.tot || {})[pid] || 0)}</b></li>`).join("")}</ol>
+  return `<p class="kicker">Highest total</p>
+    <p class="wl-win">${esc(names.length > 1 ? names.join(" and ") + " tie" : (names[0] || "Nobody") + " wins")}</p>
+    ${youWon ? '<p class="bb-status">That\'s you.</p>' : '<p class="bb-status">Totals decide the winner.</p>'}
+    <ol class="wl-final">${order.map((pid, i) => `<li class="${win.indexOf(pid) !== -1 ? "is-win" : ""}"><span>${i + 1}. ${esc(nameOf(pid))}</span><b>${E.money((S.tot || {})[pid] || 0)} · ${(S.sv || {})[pid] || 0} solved</b></li>`).join("")}</ol>
     <div class="bb-actions"><button type="button" class="btn btn-gold" id="again">Play again</button>
-      <button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>`;
+      <button type="button" class="btn btn-ghost" id="lobby">Change settings</button></div>`;
 }
 
 function closeHostAsks() {
@@ -988,7 +1067,7 @@ function render() {
   noteAnnounce();
   noteCue(stage);
   let html = "";
-  if (stage === "lobby") html = renderLobby();
+  if (stage === "lobby") { html = renderLobby(); if (isHost()) publishOpt(); }
   else if (stage === "over") html = renderOver();
   else html = renderPlay();
   const focused = document.activeElement && document.activeElement.id === "solve-text";
@@ -1060,11 +1139,38 @@ function spinLoop() {
   setDiscAngle(el, from);
   void el.offsetWidth;
   if (left <= 16) { setDiscAngle(el, to); armLandPop(); return; }
+  watchSpinPegs();
   const ease = "cubic-bezier(0.215, 0.61, 0.355, 1)";
   el.style.webkitTransition = "-webkit-transform " + left + "ms " + ease;
   el.style.transition = "transform " + left + "ms " + ease;
   setDiscAngle(el, to);
   el.addEventListener("transitionend", armLandPop, { once: true });
+}
+let pegRaf = 0;
+let pegLast = null;
+let pegKey = "";
+function watchSpinPegs() {
+  if (pegRaf) return;
+  const frame = () => {
+    pegRaf = 0;
+    if (!S || S.ph !== "spun" || !S.at || serverNow() >= S.at) { pegLast = null; return; }
+    const key = String(S.at);
+    if (key !== pegKey) { pegKey = key; pegLast = null; }
+    const peg = E.pegIndex(E.spinAngle(S, serverNow()));
+    if (pegLast == null) pegLast = peg;
+    else if (peg !== pegLast) {
+      pegLast = peg;
+      const tick = document.querySelector("#wl-flick .wl-tick");
+      if (tick) {
+        tick.classList.remove("is-tick");
+        void tick.offsetWidth;
+        tick.classList.add("is-tick");
+      }
+      if (window.GnSound && window.GnSound.play) { try { window.GnSound.play("tick"); } catch (e) {} }
+    }
+    pegRaf = requestAnimationFrame(frame);
+  };
+  pegRaf = requestAnimationFrame(frame);
 }
 function armLandPop() {
   if (landHold && Date.now() < landHold) return;
@@ -1113,7 +1219,7 @@ function bindFlick() {
     return d / dt;
   };
   const tickPegs = () => {
-    const peg = Math.floor(cur / STEP);
+    const peg = E.pegIndex(cur);
     if (peg === lastPeg) return;
     lastPeg = peg;
     const tick = box.querySelector(".wl-tick");
@@ -1135,7 +1241,7 @@ function bindFlick() {
     samples.push({ a: lastA, t: now });
     cur = parseFloat(disc.getAttribute("data-angle") || "0");
     if (!isFinite(cur)) cur = (typeof restRot === "number" ? restRot : (S.rot || 0));
-    lastPeg = Math.floor(cur / STEP);
+    lastPeg = E.pegIndex(cur);
     box.classList.add("is-drag");
     document.documentElement.classList.add("wl-dragging");
     disc.style.transition = "none";
@@ -1202,8 +1308,7 @@ function bindView() {
   on("start", () => startGame());
   on("again", () => startGame());
   on("lobby", () => resetGame());
-  on("ts-down", () => setTurnSec(turnSecCfg() - 15));
-  on("ts-up", () => setTurnSec(turnSecCfg() + 15));
+  els.view.querySelectorAll("[data-opt]").forEach((btn) => btn.addEventListener("click", () => setOpt(btn.getAttribute("data-opt"), btn.getAttribute("data-val"))));
   on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
@@ -1216,7 +1321,7 @@ function bindView() {
   els.view.querySelectorAll("[data-vowel]").forEach((btn) => btn.addEventListener("click", () => doMove("vowel", btn.getAttribute("data-vowel"))));
   const input = $("solve-text");
   if (input) {
-    input.addEventListener("input", () => { solveDraft = input.value.toUpperCase().replace(/[^A-Z '&!?.,-]/g, ""); });
+    input.addEventListener("input", () => { solveDraft = input.value.replace(/[\u2018\u2019]/g, "'").toUpperCase().replace(/[^A-Z '&!?.,-]/g, ""); });
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doMove("solve", solveDraft); } });
   }
 }
