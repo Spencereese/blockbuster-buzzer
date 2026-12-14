@@ -126,19 +126,6 @@
 .wl-people { list-style: none; margin: 0 0 10px; padding: 0; }
 .wl-people li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 17px; font-weight: 700; }
 .wl-people small { color: var(--ink-dim, #c4bba6); font-weight: 700; }
-.wl-legend { list-style: none; margin: 0; padding: 0; }
-.wl-legend li { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: var(--ink-dim, #c4bba6); }
-.wl-legend b {
-  display: inline-block; min-width: 104px; margin-right: 8px; padding: 2px 6px; border-radius: 6px; text-align: center;
-  font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
-}
-.w-bk { background: #0b0a0e; color: #fff; border: 1px solid #555; }
-.w-lose { background: #f4efe2; color: #17141f; }
-.w-swap { background: #e8508f; color: #fff; }
-.w-gift { background: #2dd4bf; color: #0b0a0e; }
-.w-spoil { background: #ffb020; color: #0b0a0e; }
-.w-free { background: #5b35b5; color: #ffffff; }
-.w-mystery { background: #f0a202; color: #17141f; }
 .wl-win { margin: 4px 0 8px; font-size: 34px; font-weight: 900; color: var(--accent, #f5c518); }
 .wl-final { list-style: none; margin: 8px 0 12px; padding: 0; }
 .wl-final li { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface, #24163d); font-size: 18px; font-weight: 800; }
@@ -226,7 +213,22 @@ body.wl-spin-moment #host-sheet { display: none !important; }
 .wl-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .wl-tools .btn { flex: 1 1 45%; min-height: 44px; font-size: 14px; }
 .wl-danger { color: var(--danger-hi, #ff8a7a) !important; }
-.wl .bb-actions .btn { flex: 1; }
+.wl .bb-actions {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 10px;
+  box-sizing: border-box;
+}
+.wl .bb-actions .btn {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex: none;
+  box-sizing: border-box;
+}
 .wl-act { background: var(--surface, #24163d); color: var(--ink, #f7f2ea); border: 2px solid var(--line, rgba(245, 197, 24, 0.55)); }
 body[data-companion="wheel"] .game-bar {
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -269,15 +271,48 @@ html[data-motif="stage"] body[data-companion="wheel"] .game-bar-title::after {
 .wl-flick-hint { margin: 0 0 8px; text-align: center; font-size: 15px; font-weight: 700; color: #f4efe4; }
 .wl-flick-cat { margin: 0 0 2px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #f5c518; }
 .wl-waitbig { margin: 8px 0 4px; text-align: center; font-size: 28px; font-weight: 900; line-height: 1.15; color: #ffe9a8; }
-.wl-opts { margin: 4px 0 8px; }
-.wl-opt-label { margin: 10px 0 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #f4efe4; }
-.wl-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.wl-opts,
+.wl-picks,
+.wl-switch,
+.wl-pick,
+.wl .bb-actions,
+.wl .bb-actions .btn {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.wl #play { overflow-x: hidden; }
+.wl .section-label { margin: 8px 0 4px; }
+.wl-opts { margin: 2px 0 6px; min-width: 0; }
+.wl-opt-label { margin: 8px 0 4px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #f4efe4; }
+.wl-picks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .wl-pick {
-  min-height: 44px; padding: 0 14px; border-radius: 999px;
+  min-height: 40px; max-width: 100%; padding: 0 12px; border-radius: 999px;
   border: 2px solid rgba(245, 197, 24, 0.45); background: #24163d; color: #f7f2ea;
-  font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  box-sizing: border-box;
 }
 .wl-pick.is-on { background: #f5c518; color: #17141f; border-color: #f5c518; }
+.wl-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  min-width: 0;
+  margin: 2px 0;
+}
+.wl-switch-label {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #f7f2ea;
+}
+.wl-switch-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.wl-switch .wl-pick { min-height: 36px; padding: 0 14px; }
+body[data-companion="wheel"] main.room {
+  padding-top: 4px;
+  padding-bottom: calc(12px + var(--safe-bottom));
+}
 .wl-settings { margin: 6px 0 10px; font-size: 16px; font-weight: 800; color: #ffe9a8; }
 .wl-score-rb { font-weight: 900; }
 .wl-score-tot { font-size: 12px; opacity: 0.8; }

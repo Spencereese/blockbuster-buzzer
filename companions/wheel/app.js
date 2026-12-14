@@ -912,40 +912,43 @@ function chipRow(label, group, choices) {
   }).join("");
   return `<p class="wl-opt-label" id="opt-${group}">${label}</p><div class="wl-picks" role="radiogroup" aria-labelledby="opt-${group}">${buttons}</div>`;
 }
+function switchRow(label, group) {
+  const on = currentOpt()[group] !== 0;
+  return `<div class="wl-switch" role="radiogroup" aria-label="${esc(label)}">
+      <span class="wl-switch-label" id="opt-${group}">${esc(label)}</span>
+      <span class="wl-switch-btns">
+        <button type="button" class="wl-pick${on ? " is-on" : ""}" data-opt="${group}" data-val="1" aria-pressed="${on ? "true" : "false"}">On</button>
+        <button type="button" class="wl-pick${on ? "" : " is-on"}" data-opt="${group}" data-val="0" aria-pressed="${on ? "false" : "true"}">Off</button>
+      </span>
+    </div>`;
+}
 function optionsHtml() {
   const o = currentOpt();
   if (!isHost()) return `<p class="wl-settings">${esc(E.settingsLine(o))}</p>`;
   const timers = [{ id: 0, label: "Off" }, { id: 20, label: "20s" }, { id: 30, label: "30s" }, { id: 45, label: "45s" }];
-  const yn = [{ id: 1, label: "On" }, { id: 0, label: "Off" }];
   return `<div class="wl-opts">
       ${chipRow("Rounds", "n", E.ROUND_CHOICES.map((n) => ({ id: n, label: String(n) })))}
       ${chipRow("Puzzles", "pack", E.PACKS.map((p) => ({ id: p.id, label: p.label })))}
       ${chipRow("Turn timer", "timer", timers)}
-      ${chipRow("Toss-up", "toss", yn)}
-      ${chipRow("Free spin", "free", yn)}
-      ${chipRow("Mystery", "mystery", yn)}
-      ${chipRow("Speed round", "speed", yn)}
-      ${chipRow("Bonus puzzle", "bonus", yn)}
+      ${switchRow("Toss-up", "toss")}
+      ${switchRow("Free spin", "free")}
+      ${switchRow("Mystery", "mystery")}
+      ${switchRow("Speed round", "speed")}
+      ${switchRow("Bonus puzzle", "bonus")}
     </div>
-    <p class="fine t-left">No repeats. Last place spins first on the double round. Toss-up, Free Spin, and Mystery start on.</p>`;
+    <p class="fine t-left">No repeats. Last place spins first on the double round.</p>`;
 }
 function renderLobby() {
   const order = joinOrder();
   const list = order.map((pid) => `<li><i style="background:${avOf(pid)}"></i>${icoOf(pid)}${esc(nameOf(pid))}${pid === room.hostId ? " <small>host</small>" : ""}${pid === uid ? " <small>you</small>" : ""}</li>`).join("");
-  const legend = `<ul class="wl-legend">
-      <li><b class="w-bk">Bankrupt</b>Lose your round money.</li>
-      <li><b class="w-lose">Lose a Turn</b>Pass the wheel.</li>
-      <li><b class="w-gift">Gift</b>${esc(E.MISFORTUNE.gift.replace(/^Gift: /, ""))}</li>
-      <li><b class="w-spoil">Spoiler</b>${esc(E.MISFORTUNE.spoil.replace(/^Spoiler: /, ""))}</li>
-      <li><b class="w-free">Free Spin</b>${esc(E.MISFORTUNE.free.replace(/^Free Spin: /, ""))}</li>
-      <li><b class="w-mystery">Mystery</b>${esc(E.MISFORTUNE.mystery.replace(/^Mystery: /, ""))}</li></ul>`;
+  const legend = `<p class="fine t-left">Bankrupt wipes the round. Lose a Turn passes. Gift hands $300. Spoiler shows a letter. Free Spin saves one miss. Mystery is $800 or half.</p>`;
   const hostStart = isHost()
     ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
     : `<div class="wl-wait" aria-hidden="true">${order.map((pid) => `<i style="background:${avOf(pid)}"></i>`).join("")}</div>`;
   const few = isHost() && order.length < 2 ? `<p class="fine t-left">Best with 2 or more.</p>` : "";
   return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
     ${optionsHtml()}${few}${hostStart}
-    <h2 class="section-label">The wheel</h2>${legend}`;
+    ${legend}`;
 }
 
 function renderOver() {
