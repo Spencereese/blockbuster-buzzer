@@ -148,7 +148,7 @@ const els = {};
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
   "p-meta", "p-wait", "p-wait-av", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
-  "mode", "h-cats", "p-cats",
+  "mode", "mode-lock", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
   "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
   "p-pad", "p-choices", "p-type", "p-type-input", "p-lock-note", "p-wager", "p-wager-range", "p-wager-num", "p-wager-max",
@@ -213,6 +213,28 @@ let csetPref = prefs.cset === "six" ? "six" : "";
 /* Wheel (internally "wedges", the old Category wheel) is its own mode button. */
 let classicPref = prefs.classic === true || prefs.mode === "wedges";
 if (classicPref) modePref = "answer";
+/* A home tile opens one mode (?play=). Trivia Night has no play param.
+   The room stays game "trivia" either way, so old links and saved rooms
+   still land here. */
+const PLAY_LOCK = (function () {
+  try {
+    const p = new URLSearchParams(location.search).get("play");
+    const map = { quiz: "answer", answer: "answer", wheel: "wedges", wedges: "wedges", pursuit: "pursuit", likely: "vote", vote: "vote", fib: "fib" };
+    return map[p] || "";
+  } catch (e) { return ""; }
+})();
+const PLAY_TITLES = { answer: "Quiz", wedges: "Category Wheel", pursuit: "Pursuit", vote: "Most Likely To", fib: "Fib Hunt" };
+const PLAY_HOW = {
+  answer: "Everyone answers on their phone. Fastest right answer scores most.",
+  wedges: "Take turns picking a category. A right answer wins its wedge. First to all six wins.",
+  pursuit: "Roll, move, and answer. Win a wedge at each HQ, then race into the hub.",
+  vote: "Vote for who fits the prompt, yourself included. Vote with the room to score.",
+  fib: "Write a fake answer, then find the real one. Truth scores, and so does a fool."
+};
+if (PLAY_LOCK === "wedges") { classicPref = true; modePref = "answer"; }
+else if (PLAY_LOCK) { classicPref = false; modePref = PLAY_LOCK; }
+if (PLAY_LOCK && modePref === "answer" && packId === "fibs") packId = "mix";
+function playTitle() { return PLAY_LOCK ? (PLAY_TITLES[PLAY_LOCK] || "Trivia Night") : "Trivia Night"; }
 const wedgeWinPref = false;
 function effMode() { return classicPref ? "wedges" : modePref; }
 function quizPref() { return !classicPref && modePref === "answer"; }
@@ -1068,7 +1090,7 @@ function showGate(message) {
   room = null;
   if (window.GnLife && window.GnLife.reset) window.GnLife.reset();
   showOnly("gate");
-  document.title = "TV Trivia · Game Night";
+  document.title = playTitle() + " · Game Night";
   if (!els["join-name"].value) els["join-name"].value = displayName() || "";
   els["tv-tip"].innerHTML = "On the TV's web browser, open <b>" + esc(tvUrl().replace(/^https?:\/\//, "").replace(/\?.*$/, "")) +
     "</b>. It shows a room code and a QR code to scan.";
@@ -3797,7 +3819,7 @@ function scoresHtml(rows, withControls) {
   }).join("");
 }
 
-const MODE_NAMES = { answer: "Quiz", wheel: "Wheel", pursuit: "Pursuit", vote: "Most likely", fib: "Fib Hunt" };
+const MODE_NAMES = { answer: "Quiz", wheel: "Category Wheel", pursuit: "Pursuit", vote: "Most likely", fib: "Fib Hunt" };
 function allFibPacks() {
   const fibs = Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : [];
   const built = [{
@@ -3852,6 +3874,15 @@ function renderSetupControls() {
     }
   }
   pick(els.mode, "data-mode", classicPref ? "wheel" : modePref);
+  if (els.mode) els.mode.hidden = !!PLAY_LOCK;
+  if (els["mode-lock"]) {
+    els["mode-lock"].hidden = !PLAY_LOCK;
+    if (PLAY_LOCK) els["mode-lock"].textContent = PLAY_HOW[PLAY_LOCK] || "";
+  }
+  const barTitle = document.querySelector(".game-bar-title");
+  if (barTitle) barTitle.textContent = playTitle();
+  const rulesBtn = document.getElementById("open-rules");
+  if (rulesBtn) rulesBtn.setAttribute("aria-label", "How to play " + playTitle());
   /* Settings: only what the selected game uses. */
   pick(els.count, "data-count", countPref);
   pick(els.diff, "data-diff", diffPref);
@@ -4521,7 +4552,7 @@ function renderPlayer() {
   const rows = buzzRows();
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
-  setText(els["p-meta"], stage === "question" || stage === "reveal" ? "Question " + (n + 1) + " of " + total : stage === "round" ? "Round " + (t.rnd || 1) : (t.pack || "TV Trivia"));
+  setText(els["p-meta"], stage === "question" || stage === "reveal" ? "Question " + (n + 1) + " of " + total : stage === "round" ? "Round " + (t.rnd || 1) : (t.pack || "Trivia Night"));
   const showQ = (stage === "question" || stage === "reveal") && t.q;
   els["p-question"].hidden = !showQ;
   setText(els["p-question"], showQ ? t.q : "");
@@ -5866,7 +5897,7 @@ function bind() {
   });
   els.mode.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-mode]");
-    if (!btn) return;
+    if (!btn || PLAY_LOCK) return;
     const picked = btn.getAttribute("data-mode");
     classicPref = picked === "wheel";
     modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "answer";
@@ -6330,6 +6361,10 @@ function boot() {
     syncUid();
     refreshSets();
     els.connect.hidden = true;
+    if (PLAY_LOCK && !query.code) {
+      if (new URLSearchParams(location.search).get("join") === "1" || !(await quickHost())) showGate("");
+      return;
+    }
     if (query.code) {
       try {
         const snap = await get(ref(db, "rooms/" + query.code));

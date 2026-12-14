@@ -42,10 +42,10 @@
     trivia: {
       kind: "intro",
       file: "trivia-intro.mp3",
-      kicker: "TV Trivia",
+      kicker: "Trivia Night",
       dur: 11.18,
       cues: [
-        { t: 0.05, pose: "smirk", text: "TV Trivia." },
+        { t: 0.05, pose: "smirk", text: "Trivia Night." },
         { t: 1.14, pose: "explain", text: "A question, a clock, and a room full of people who will remember this." },
         { t: 4.91, pose: "hype", text: "Buzz in when you know it." },
         { t: 6.15, pose: "explain", text: "Take a wild swing when you don't." },

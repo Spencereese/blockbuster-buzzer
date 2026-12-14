@@ -36,18 +36,23 @@
      playing" question up front. players / occasion are tags for later
      filters; last played per game is kept in "gn-last-played". */
   var HOME_GAMES = [
-    { id: "trivia", players: [1, 12], occasion: ["party", "family", "couples"], href: "companions/trivia/index.html", blurb: "Pursuit, buzzer race and more." },
-    { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], href: "companions/wheel/index.html", blurb: "Spin, solve, and dodge Misfortune." },
-    { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/close/index.html", blurb: "Weird numbers. Don't go over." },
-    { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act it out. No talking." },
-    { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write, draw, guess. See how it goes wrong." },
-    { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot them." },
+    { id: "trivia", players: [2, 8], occasion: ["party", "family", "couples"], href: "companions/trivia/index.html", blurb: "Pick a trivia game. Each one plays its own way." },
+    { id: "quiz", players: [2, 8], occasion: ["party", "family"], href: "companions/quiz/index.html", blurb: "Everyone answers on their phone. Fastest right answer scores most." },
+    { id: "trivwheel", players: [2, 6], occasion: ["party", "family"], href: "companions/trivwheel/index.html", blurb: "Pick a category, answer, and win the wedge. First to all six wins." },
+    { id: "pursuit", players: [2, 8], occasion: ["party", "family"], href: "companions/pursuit/index.html", blurb: "Roll and move. Answer to win wedges, then race to the hub." },
+    { id: "likely", players: [2, 12], occasion: ["party"], href: "companions/likely/index.html", blurb: "Vote for who fits. Matching the room scores." },
+    { id: "fibhunt", players: [2, 10], occasion: ["party"], href: "companions/fibhunt/index.html", blurb: "Write a fake answer, then find the real one." },
+    { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], href: "companions/wheel/index.html", blurb: "Spin, call letters, and solve the puzzle. Watch out for Misfortune." },
+    { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/close/index.html", blurb: "Guess the weird number. Closest without going over wins." },
+    { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act the clue. No talking. Your team guesses." },
+    { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write it, draw it, guess it. See how it goes wrong." },
+    { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot who doesn't fit." },
     { id: "ridgefire", players: [1, 4], occasion: ["party", "family"], href: "companions/ridgefire/index.html", blurb: "Co-op run-and-gun. Hold your phone sideways." },
-    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/blockbuster/index.html", blurb: "Teams buzz and name the movie." },
-    { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "No cards needed." },
-    { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Team word clues." },
-    { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Co-op creature run." },
-    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Needs a TV \u00B7 Created by Caleb", note: true }
+    { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/blockbuster/index.html", blurb: "Teams buzz movie titles, then clue the cards they win." },
+    { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "Lay cards in rows on the TV. Lowest score wins." },
+    { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Find your team's words from one-word clues." },
+    { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Catch creatures, pick a route, and beat the keepers together." },
+    { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Move together, swing, and clear the rooms.", badge: "Needs a TV \u00B7 Created by Caleb" }
   ];
   var byId = {};
 
@@ -71,14 +76,24 @@
   function tileHtml(game, way) {
     if (window.GnTeaser && window.GnTeaser.has(game.id)) return menuTile(game, way);
     var art = (window.HubTileArt || {})[game.id];
-    var mark = art
-      ? '<span class="tile-emblem" aria-hidden="true">' + art.emblem + "</span>"
-      : '<span class="mark" aria-hidden="true">' + (icons[game.icon] || esc(game.mark || game.title.slice(0, 2))) + "</span>";
-    return '<div class="card-row tile' + (art ? " has-art" : "") + '" data-companion="' + esc(game.id) + '"' + style(game) + ">" +
-      (art && art.motif ? '<span class="tile-motif" aria-hidden="true">' + art.motif + "</span>" : "") +
+    if (art && art.emblem) return drawnTile(game, way, art);
+    var mark = '<span class="mark" aria-hidden="true">' + (icons[game.icon] || esc(game.mark || game.title.slice(0, 2))) + "</span>";
+    return '<div class="card-row tile" data-companion="' + esc(game.id) + '"' + style(game) + ">" +
       '<a class="card" href="' + esc(way.href) + '">' + mark +
       '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
       '<span class="card-blurb">' + esc(way.blurb || game.blurb) + "</span></span></a></div>";
+  }
+
+  /* Full-width tile for a game whose art is a drawing, not a looping teaser. */
+  function drawnTile(game, way, art) {
+    var p = game.players || [2, 8];
+    return '<div class="card-row tile has-art gn-draw" data-companion="' + esc(game.id) + '"' + style(game) + ">" +
+      (art.motif ? '<span class="tile-motif" aria-hidden="true">' + art.motif + "</span>" : "") +
+      '<a class="card" href="' + esc(way.href) + '">' +
+      '<span class="tile-emblem" aria-hidden="true">' + art.emblem + "</span>" +
+      '<span class="card-copy"><span class="card-title">' + esc(game.title) + "</span>" +
+      '<span class="card-blurb">' + esc(way.blurb || game.blurb || "") + "</span>" +
+      '<span class="gn-draw-meta">' + p[0] + "\u2013" + p[1] + " players</span></span></a></div>";
   }
 
   /* Console-style card: the game's looping teaser, its name, and icon chips
@@ -87,13 +102,16 @@
     var T = window.GnTeaser, p = game.players || [2, 8], m = game.mins || 20, mt = T.meta(game.id) || {};
     /* A row with note: true shows its blurb as a small badge on the art.
        Every TV-only game (registry needsTv) shows "Needs a TV" the same way. */
-    var note = way && way.note ? (way.blurb || game.blurb || "") : "";
+    var note = way && way.badge ? way.badge : "";
+    if (!note && way && way.note) note = way.blurb || game.blurb || "";
     if (!note && game.needsTv) note = "Needs a TV";
+    var blurb = way.blurb || game.blurb || "";
     return '<div class="card-row tile gm-card" data-companion="' + esc(game.id) + '" style="--gm-accent:' + (mt.accent || "#f5c518") + ";--gm-ink:" + (mt.ink || "#1a1020") + '">' +
       '<a class="card" href="menu.html?g=' + esc(game.id) + '">' +
       '<span class="gm-art" aria-hidden="true">' + T.html(game.id, "card") + "</span>" +
       '<span class="gm-shade" aria-hidden="true"></span>' +
       '<span class="gm-info"><span class="card-title gm-title">' + esc(game.title) + "</span>" +
+      (blurb ? '<span class="gm-blurb">' + esc(blurb) + "</span>" : "") +
       '<span class="gm-chips"><span class="gm-chip">' + T.icon("people") + p[0] + "\u2013" + p[1] + "</span>" +
       '<span class="gm-chip">' + T.icon("clock") + m + "</span></span></span>" +
       (note ? '<span class="gm-note">' + esc(note) + "</span>" : "") +
@@ -115,19 +133,57 @@
     return !!(C && C.inApp() && !C.active());
   }
   var TV_LABEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/></svg>';
-  /* Same order as the TV picker (HUB.GAMES). */
+  /* Same order as the TV picker (HUB.GAMES). Split trivia modes sit
+     right after Trivia Night; they are not separate room types. */
+  var AFTER_TRIVIA = { quiz: 0.15, trivwheel: 0.3, pursuit: 0.45, likely: 0.6, fibhunt: 0.75 };
   function byHubOrder(rows) {
     var rank = {}, list = (window.HUB && window.HUB.GAMES) || [], i;
     for (i = 0; i < list.length; i++) rank[list[i]] = i;
-    return rows.slice().sort(function (a, b) {
-      var ra = Object.prototype.hasOwnProperty.call(rank, a.id) ? rank[a.id] : 1000;
-      var rb = Object.prototype.hasOwnProperty.call(rank, b.id) ? rank[b.id] : 1000;
-      return ra - rb;
-    });
+    function at(id) {
+      if (Object.prototype.hasOwnProperty.call(AFTER_TRIVIA, id)) return AFTER_TRIVIA[id];
+      if (Object.prototype.hasOwnProperty.call(rank, id)) return rank[id];
+      return 1000;
+    }
+    return rows.slice().sort(function (a, b) { return at(a.id) - at(b.id); });
+  }
+  var SHELVES = [
+    { id: "all", label: "All" },
+    { id: "trivia", label: "Trivia" },
+    { id: "party", label: "Party" },
+    { id: "drawing", label: "Drawing" },
+    { id: "action", label: "Action" },
+    { id: "word", label: "Word" },
+    { id: "strategy", label: "Strategy" }
+  ];
+  var SHELF_KEY = "gn-home-shelf";
+  var shelfBar = document.getElementById("hub-shelves");
+  function savedShelf() {
+    try { return localStorage.getItem(SHELF_KEY) || "all"; } catch (e) { return "all"; }
   }
   function renderGames() {
     if (!gameList) return;
     var rows = byHubOrder(HOME_GAMES.filter(function (row) { return byId[row.id]; }));
+    var have = {};
+    rows.forEach(function (row) {
+      var shelf = byId[row.id] && byId[row.id].shelf;
+      if (shelf) have[shelf] = true;
+    });
+    var chips = SHELVES.filter(function (s) { return s.id === "all" || have[s.id]; });
+    var current = savedShelf();
+    if (!chips.some(function (s) { return s.id === current; })) current = "all";
+    if (shelfBar) {
+      shelfBar.innerHTML = chips.map(function (s) {
+        var on = s.id === current;
+        return '<button type="button" class="hub-shelf" role="radio" data-shelf="' + esc(s.id) + '" aria-checked="' + (on ? "true" : "false") + '">' + esc(s.label) + "</button>";
+      }).join("");
+      var picked = shelfBar.querySelector('[aria-checked="true"]');
+      if (picked && picked.scrollIntoView) {
+        try { picked.scrollIntoView({ inline: "nearest", block: "nearest" }); } catch (e) {}
+      }
+    }
+    if (current !== "all") {
+      rows = rows.filter(function (row) { return byId[row.id] && byId[row.id].shelf === current; });
+    }
     var C = window.GnCastMode;
     if (!grouped()) {
       gameList.innerHTML = rows.map(function (row) { return tileHtml(byId[row.id], row); }).join("");
@@ -141,13 +197,19 @@
     if (window.GnTeaser) window.GnTeaser.watch(gameList);
   }
   renderGames();
+  if (shelfBar) shelfBar.addEventListener("click", function (event) {
+    var btn = event.target.closest ? event.target.closest("[data-shelf]") : null;
+    if (!btn) return;
+    try { localStorage.setItem(SHELF_KEY, btn.getAttribute("data-shelf") || "all"); } catch (e) {}
+    renderGames();
+  });
   if (window.GnCastMode) window.GnCastMode.on(renderGames);
   if (list) list.hidden = true;
   if (gameList) gameList.addEventListener("click", function (event) {
     var tile = event.target.closest ? event.target.closest(".tile") : null;
     if (tile && event.target.closest("a")) markPlayed(tile.getAttribute("data-companion"));
   });
-  window.HubHome = { games: HOME_GAMES, lastPlayed: lastPlayed };
+  window.HubHome = { games: HOME_GAMES, lastPlayed: lastPlayed, shelf: savedShelf };
 
   var joinForm = document.getElementById("home-join");
   var joinCode = document.getElementById("home-join-code");

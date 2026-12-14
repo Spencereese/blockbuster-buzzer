@@ -14,8 +14,23 @@
 .k-plus { background: transparent; border: 3px dashed var(--line, #4a4258); color: var(--ink-dim, #b9b0c8); }
 .k-plus svg { width: 34px; height: 34px; }
 .t-tiles .t-pack { min-height: 44px; }
-#mode.t-modes-row { flex-wrap: nowrap; gap: 6px; margin: 8px 0 12px; }
-#mode.t-modes-row button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 16px; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+#mode.t-modes-row { flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+#mode.t-modes-row button {
+  flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 0; padding: 8px 12px; border-radius: 16px; text-align: left;
+  font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none;
+}
+#mode .t-mode-top { display: flex; align-items: center; gap: 8px; }
+#mode .t-mode-name { font-family: var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
+#mode .t-mode-how { font-family: var(--body); font-weight: 600; font-size: 14px; line-height: 1.3; color: var(--ink); letter-spacing: 0; text-transform: none; }
+#mode.t-modes-row button[aria-checked="true"] .t-mode-how { color: var(--accent-ink); }
+html.t-locked #mode { display: none !important; }
+.t-mode-lock {
+  margin: 8px 0 12px; padding: 12px 14px; border-radius: 16px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  font-size: 15px; line-height: 1.35; font-weight: 600;
+}
+.t-mode-lock[hidden] { display: none !important; }
 #mode .k-ico { display: block; width: 28px; height: 28px; line-height: 0; }
 #mode .k-ico svg { display: block; width: 28px; height: 28px; }
 .t-go { position: sticky; bottom: 0; z-index: 5; margin: 0 -2px; padding: 12px 2px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(23, 20, 31, 0), #17141f 38%); }

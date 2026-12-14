@@ -79,7 +79,7 @@
   function paintPicker(room, els, setText) {
     var game = (room && room.game) || "trivia";
     var key = game === "blockbuster" || game === "take5tv" ? game : "trivia";
-    var names = { trivia: "TV Trivia", blockbuster: "Blockbuster", take5tv: "Take 5" };
+    var names = { trivia: "Trivia Night", blockbuster: "Blockbuster", take5tv: "Take 5" };
     var games = $("tv-games");
     var brand = $("tv-brand-game");
     var st = room && room[key] && room[key].stage;

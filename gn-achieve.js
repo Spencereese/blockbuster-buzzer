@@ -17,7 +17,7 @@
   var GAMES = {
     hub: "Game Night",
     wheel: "Wheel of Misfortune",
-    trivia: "TV Trivia",
+    trivia: "Trivia Night",
     close: "Close Enough",
     blockbuster: "Blockbuster",
     buzzer: "Buzzer",

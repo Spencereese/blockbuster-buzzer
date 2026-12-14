@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Category Wheel · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#241808">
+<script>
+(function () {
+  var extra = location.search || "";
+  if (extra.charAt(0) === "?") extra = "&" + extra.slice(1);
+  location.replace("../trivia/index.html?play=wheel" + extra + location.hash);
+})();
+</script>
+</head>
+<body class="companion" data-companion="trivwheel">
+<p>Opening Category Wheel…</p>
+</body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TV Trivia · Game Night</title>
+<title>Trivia Night · Game Night</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17141f">
 <meta name="color-scheme" content="dark">
@@ -19,6 +19,12 @@
 <link rel="stylesheet" href="trivia.css">
 <link rel="stylesheet" href="custom.css">
 <script src="../../pwa.js"></script>
+<script>
+try {
+  var play = new URLSearchParams(location.search).get("play");
+  if ({ quiz: 1, answer: 1, wheel: 1, wedges: 1, pursuit: 1, likely: 1, vote: 1, fib: 1 }[play]) document.documentElement.classList.add("t-locked");
+} catch (e) {}
+</script>
 </head>
 <body class="companion" data-companion="trivia">
 <script src="../../registry.js"></script>
@@ -29,9 +35,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
     </a>
   </div>
-  <h1 class="game-bar-title">TV Trivia</h1>
+  <h1 class="game-bar-title">Trivia Night</h1>
   <div class="game-bar-tools">
-    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play TV Trivia">?</button>
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Trivia Night">?</button>
     <a class="icon-btn" href="../../feedback.html?companion=trivia" aria-label="Send feedback">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
     </a>
@@ -94,15 +100,43 @@
       </div>
       <h2 class="section-label" id="lobby-label">Players</h2>
       <ul class="score-list people" id="lobby-players" aria-labelledby="lobby-label"></ul>
+      <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
+        <button type="button" role="radio" data-mode="answer"><span class="t-mode-top"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 18c0-3.2 2.6-5 5.4-5 3 0 5.2 1.8 5.2 4.4 0 2.6-2 3.8-3.8 4.8-1.4.8-2 1.6-2 3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><circle cx="24.6" cy="32" r="1.7" fill="currentColor"/></svg></span><span class="t-mode-name">Quiz</span></span><span class="t-mode-how">Everyone answers on their phone. Fastest right answer scores most.</span></button>
+        <button type="button" role="radio" data-mode="wheel"><span class="t-mode-top"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 24 L24 9 A15 15 0 0 1 37.5 29 Z" fill="currentColor" opacity=".85"/><path d="M24 9 L24 24 L10.5 29 A15 15 0 0 1 24 9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg></span><span class="t-mode-name">Category Wheel</span></span><span class="t-mode-how">Take turns picking a category. A right answer wins its wedge. First to all six wins.</span></button>
+        <button type="button" role="radio" data-mode="pursuit"><span class="t-mode-top"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8v32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M16 10h20l-5 7 5 7H16z" fill="currentColor"/></svg></span><span class="t-mode-name">Pursuit</span></span><span class="t-mode-how">Roll, move, and answer. Win a wedge at each HQ, then race into the hub.</span></button>
+        <button type="button" role="radio" data-mode="vote"><span class="t-mode-top"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M20 42V16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 16c0-4 3.2-6 6-6s6 2 6 6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M32 22v8c0 6-4 12-12 12h-2c-5 0-8-3-8-8v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 30h6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span class="t-mode-name">Most Likely To</span></span><span class="t-mode-how">Vote for who fits the prompt, yourself included. Vote with the room to score.</span></button>
+        <button type="button" role="radio" data-mode="fib"><span class="t-mode-top"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="8" y="12" width="20" height="26" rx="3" transform="rotate(-12 18 25)" fill="none" stroke="currentColor" stroke-width="3"/><rect x="20" y="10" width="20" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M26 20h8M26 26h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="t-mode-name">Fib Hunt</span></span><span class="t-mode-how">Write a fake answer, then find the real one. Truth scores, and so does a fool.</span></button>
+      </div>
+      <p class="t-mode-lock" id="mode-lock" hidden></p>
       <div class="k-row" id="custom-row" role="radiogroup" aria-label="Custom"></div>
       <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
-      <div class="t-modes-row" id="mode" role="radiogroup" aria-label="Game">
-        <button type="button" role="radio" data-mode="answer"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 18c0-3.2 2.6-5 5.4-5 3 0 5.2 1.8 5.2 4.4 0 2.6-2 3.8-3.8 4.8-1.4.8-2 1.6-2 3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><circle cx="24.6" cy="32" r="1.7" fill="currentColor"/></svg></span><span>Quiz</span></button>
-        <button type="button" role="radio" data-mode="wheel"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 24 L24 9 A15 15 0 0 1 37.5 29 Z" fill="currentColor" opacity=".85"/><path d="M24 9 L24 24 L10.5 29 A15 15 0 0 1 24 9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg></span><span>Wheel</span></button>
-        <button type="button" role="radio" data-mode="pursuit"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8v32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M16 10h20l-5 7 5 7H16z" fill="currentColor"/></svg></span><span>Pursuit</span></button>
-        <button type="button" role="radio" data-mode="vote"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M20 42V16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 16c0-4 3.2-6 6-6s6 2 6 6v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M32 22v8c0 6-4 12-12 12h-2c-5 0-8-3-8-8v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 30h6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span>Likely</span></button>
-        <button type="button" role="radio" data-mode="fib"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="8" y="12" width="20" height="26" rx="3" transform="rotate(-12 18 25)" fill="none" stroke="currentColor" stroke-width="3"/><rect x="20" y="10" width="20" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M26 20h8M26 26h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span>Fib</span></button>
-      </div>
+      <script>
+      (function () {
+        var names = { quiz: "Quiz", answer: "Quiz", wheel: "Category Wheel", wedges: "Category Wheel", pursuit: "Pursuit", likely: "Most Likely To", vote: "Most Likely To", fib: "Fib Hunt" };
+        var how = {
+          quiz: "Everyone answers on their phone. Fastest right answer scores most.",
+          answer: "Everyone answers on their phone. Fastest right answer scores most.",
+          wheel: "Take turns picking a category. A right answer wins its wedge. First to all six wins.",
+          wedges: "Take turns picking a category. A right answer wins its wedge. First to all six wins.",
+          pursuit: "Roll, move, and answer. Win a wedge at each HQ, then race into the hub.",
+          likely: "Vote for who fits the prompt, yourself included. Vote with the room to score.",
+          vote: "Vote for who fits the prompt, yourself included. Vote with the room to score.",
+          fib: "Write a fake answer, then find the real one. Truth scores, and so does a fool."
+        };
+        var play = "";
+        try { play = new URLSearchParams(location.search).get("play") || ""; } catch (e) {}
+        if (!names[play]) return;
+        var mode = document.getElementById("mode");
+        if (mode) mode.hidden = true;
+        var title = document.querySelector(".game-bar-title");
+        if (title) title.textContent = names[play];
+        document.title = names[play] + " · Game Night";
+        var rules = document.getElementById("open-rules");
+        if (rules) rules.setAttribute("aria-label", "How to play " + names[play]);
+        var lock = document.getElementById("mode-lock");
+        if (lock) { lock.hidden = false; lock.textContent = how[play] || ""; }
+      })();
+      </script>
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-cvote t-team" id="h-team" role="group" aria-label="Pick your team" hidden></div>
       <div class="t-go">
@@ -399,7 +433,7 @@
   </section>
 </main>
 <noscript>
-  <p style="padding:16px">TV Trivia needs JavaScript. <a href="../../feedback.html?companion=trivia">Feedback</a></p>
+  <p style="padding:16px">Trivia Night needs JavaScript. <a href="../../feedback.html?companion=trivia">Feedback</a></p>
 </noscript>
 <script src="../../settings.js"></script>
 <script src="../../chrome.js"></script>

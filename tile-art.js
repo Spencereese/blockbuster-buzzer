@@ -90,6 +90,64 @@
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#1a1030"/>' + wheel(24, 25, 17) +
         '<path d="M20 4h8l-4 7z" fill="#fff" stroke="#1a1030" stroke-width="1"/>'),
       motif: svg("0 0 100 100", wheel(50, 50, 46))
+    },
+    quiz: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#12182c"/>' +
+        '<rect x="10" y="8" width="22" height="32" rx="4" fill="#f4f7ff"/>' +
+        '<rect x="14" y="13" width="14" height="3" rx="1.5" fill="#24527a"/>' +
+        '<rect x="14" y="19" width="10" height="3" rx="1.5" fill="#7ec8ff"/>' +
+        '<path d="M16 28h6l-1 4h-4z" fill="#1a6b4a"/>' +
+        '<circle cx="34" cy="32" r="8" fill="#7ec8ff"/>' +
+        '<path d="M31 32.2l2.1 2.2 4.2-4.6" fill="none" stroke="#071018" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+      motif: svg("0 0 100 100", '<rect x="18" y="8" width="48" height="70" rx="8" fill="#f4f7ff"/>' +
+        '<rect x="26" y="20" width="32" height="6" rx="3" fill="#24527a"/>' +
+        '<rect x="26" y="32" width="22" height="6" rx="3" fill="#7ec8ff"/>' +
+        '<circle cx="72" cy="68" r="18" fill="#7ec8ff"/>' +
+        '<path d="M64 68l5 5 10-11" fill="none" stroke="#071018" stroke-width="4" stroke-linecap="round"/>')
+    },
+    trivwheel: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#241808"/>' + pie(24, 26, 14, PIE, "#241808") +
+        '<path d="M20 4h8l-4 8z" fill="#ffc14d"/>' +
+        '<circle cx="24" cy="26" r="3" fill="#fff8ee"/>'),
+      motif: svg("0 0 100 100", pie(50, 54, 40, PIE, "rgba(0,0,0,0)") + '<path d="M42 6h16l-8 16z" fill="#ffc14d"/>')
+    },
+    pursuit: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#102018"/>' +
+        '<circle cx="24" cy="24" r="15" fill="none" stroke="#7dcea0" stroke-width="3"/>' +
+        '<circle cx="24" cy="9" r="3.2" fill="#ffc14d"/>' +
+        '<circle cx="37" cy="18" r="3.2" fill="#7ec8ff"/>' +
+        '<circle cx="34" cy="33" r="3.2" fill="#ff8fb8"/>' +
+        '<circle cx="14" cy="33" r="3.2" fill="#f07f22"/>' +
+        '<circle cx="11" cy="18" r="3.2" fill="#e8508f"/>' +
+        '<circle cx="24" cy="24" r="4" fill="#f3fff6"/>' +
+        '<path d="M24 24 L33 16" stroke="#ffc14d" stroke-width="2" stroke-linecap="round"/>'),
+      motif: svg("0 0 100 100", '<circle cx="50" cy="50" r="36" fill="none" stroke="#7dcea0" stroke-width="8"/>' +
+        '<circle cx="50" cy="14" r="8" fill="#ffc14d"/><circle cx="82" cy="38" r="8" fill="#7ec8ff"/>' +
+        '<circle cx="74" cy="76" r="8" fill="#ff8fb8"/><circle cx="26" cy="76" r="8" fill="#f07f22"/>' +
+        '<circle cx="18" cy="38" r="8" fill="#e8508f"/><circle cx="50" cy="50" r="10" fill="#f3fff6"/>')
+    },
+    likely: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#2a1420"/>' +
+        '<circle cx="14" cy="22" r="6" fill="#ffd6e6"/>' +
+        '<circle cx="34" cy="22" r="6" fill="#ffd6e6"/>' +
+        '<circle cx="24" cy="18" r="8" fill="#ff8fb8" stroke="#fff4f8" stroke-width="2"/>' +
+        '<path d="M8 38c1.2-5 4-8 8-8h4c1.4 0 2.6.4 3.6 1" fill="none" stroke="#ffd6e6" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M24 36c2-6 5-9 9-9h3c4 0 7 3 8 8" fill="none" stroke="#ffd6e6" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M16 40c1.5-6 4.5-9 8-9s6.5 3 8 9" fill="none" stroke="#ff8fb8" stroke-width="3.4" stroke-linecap="round"/>'),
+      motif: svg("0 0 100 100", '<circle cx="28" cy="40" r="14" fill="#ffd6e6"/><circle cx="72" cy="40" r="14" fill="#ffd6e6"/>' +
+        '<circle cx="50" cy="32" r="18" fill="#ff8fb8"/>' +
+        '<path d="M18 78c3-14 10-22 20-22h6c6 0 12 4 16 12" fill="none" stroke="#ffd6e6" stroke-width="8" stroke-linecap="round"/>' +
+        '<path d="M36 84c4-16 10-24 18-24s14 8 18 24" fill="none" stroke="#ff8fb8" stroke-width="8" stroke-linecap="round"/>')
+    },
+    fibhunt: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#102226"/>' +
+        '<rect x="8" y="12" width="18" height="26" rx="3" fill="#f2fffc" transform="rotate(-10 17 25)"/>' +
+        '<rect x="20" y="10" width="18" height="26" rx="3" fill="#d2fff4" stroke="#5ee0c5" stroke-width="1.5"/>' +
+        '<path d="M25 20h8M25 25h6" stroke="#0e6e68" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M26 31l2 2 4-4.5" fill="none" stroke="#0e6e68" stroke-width="2" stroke-linecap="round"/>'),
+      motif: svg("0 0 100 100", '<rect x="12" y="18" width="42" height="62" rx="6" fill="#f2fffc" transform="rotate(-12 33 49)"/>' +
+        '<rect x="42" y="16" width="44" height="64" rx="6" fill="#d2fff4" stroke="#5ee0c5" stroke-width="3"/>' +
+        '<path d="M54 36h22M54 48h16M54 64l6 6 12-14" fill="none" stroke="#0e6e68" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
     }
   };
 })();

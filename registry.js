@@ -24,6 +24,11 @@
       Set category to "game" for something that plays without a board,
       or "companion" for a helper used with a physical game. Games are
       tiles on the home screen; companions are the small helper chips.
+      shelf is the home filter (trivia, party, drawing, action, word,
+      strategy). Add it; do not reuse category for that.
+      play is an optional mode key. Trivia Night modes are their own
+      tiles, but the room stays game "trivia" and the page opens
+      companions/trivia/index.html?play=<play>.
    6. Add every new file to ASSETS in sw.js and bump CACHE
       (see the comment at the top of sw.js). Also bump version below.
    rules:
@@ -53,6 +58,7 @@ window.HUB = {
       icon: "clapper",
       ready: true,
       category: "companion",
+      shelf: "party",
       menu: false,
       theme: {
         bg: "#050814",
@@ -106,6 +112,7 @@ window.HUB = {
       ready: true,
       menu: false,
       category: "companion",
+      shelf: "party",
       theme: {
         bg: "#140814",
         bgGlow: "#5a1848",
@@ -151,8 +158,8 @@ window.HUB = {
     },
     {
       id: "trivia",
-      title: "TV Trivia",
-      blurb: "Pursuit, buzzer race and more.",
+      title: "Trivia Night",
+      blurb: "Pick a trivia game. Each one plays its own way.",
       players: [2, 8],
       mins: 20,
       href: "companions/trivia/index.html",
@@ -160,6 +167,7 @@ window.HUB = {
       icon: "tv",
       ready: true,
       category: "game",
+      shelf: "trivia",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -170,7 +178,7 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "Pick TV Trivia on the TV. Scan the QR code to join. The first phone in hosts and still plays.",
+          "Pick Trivia Night on the TV, or open Quiz, Category Wheel, Pursuit, Most Likely To, or Fib Hunt on their own. Scan the QR code to join. The first phone in hosts and still plays.",
           "Quiz: everyone locks in an answer on their phone before the clock runs out. Fast answers and streaks score more.",
           "Twists: last place gets the Screw (a rival gets 6 seconds), Bluff rounds (write a fake, spot the truth: +600, +300 per player fooled) and a final: Ghost (double points, miss once for half points, survive for +1000), Double or Wager (bet up to your score).",
           "Pursuit: the board game. Roll, move and answer on your phone. Win a wedge at each HQ, then roll into the hub for the final.",
@@ -178,6 +186,200 @@ window.HUB = {
           "Most Likely To: vote for who fits best, yourself included. Vote with the room for +50.",
           "Fib Hunt: write a fake answer, then find the real one. +100 for the truth, +50 per player you fool.",
           "Pause or quit from the TV's Back button or the phone's back arrow. The host can flip a wrong call and undo it."
+        ]
+      }
+    },
+    {
+      id: "quiz",
+      title: "Quiz",
+      blurb: "Everyone answers on their phone. Fastest right answer scores most.",
+      players: [2, 8],
+      mins: 20,
+      href: "companions/quiz/index.html",
+      mark: "Qz",
+      icon: "tv",
+      ready: true,
+      category: "game",
+      shelf: "trivia",
+      play: "quiz",
+      engine: "trivia",
+      theme: {
+        bg: "#12182c",
+        surface: "#1c2744",
+        ink: "#f4f7ff",
+        title: "#d6e6ff",
+        accent: "#7ec8ff",
+        accentInk: "#071018",
+        overBg: "#3a1830",
+        overInk: "#fff6ea",
+        scheme: "dark",
+        themeColor: "#12182c",
+        markFrom: "#7ec8ff",
+        markTo: "#1c2744",
+        markInk: "#071018",
+        cardBg: "linear-gradient(160deg, #24527a 0%, #1a2744 55%, #101820 100%)"
+      },
+      rules: {
+        summary: [
+          "Everyone answers on their phone before the clock runs out.",
+          "A right answer scores more the faster it comes in. A streak adds more.",
+          "Last place can hand someone the Screw: that player gets only a few seconds.",
+          "Some rounds are bluffs: write a fake answer and spot the real one.",
+          "The last question is a finale. Ghost, double, or wager, from the settings."
+        ]
+      }
+    },
+    {
+      id: "trivwheel",
+      title: "Category Wheel",
+      blurb: "Pick a category, answer, and win the wedge. First to all six wins.",
+      players: [2, 6],
+      mins: 20,
+      href: "companions/trivwheel/index.html",
+      mark: "Wh",
+      icon: "pick",
+      ready: true,
+      category: "game",
+      shelf: "trivia",
+      play: "wheel",
+      engine: "trivia",
+      theme: {
+        bg: "#241808",
+        surface: "#3a2810",
+        ink: "#fff8ee",
+        title: "#ffe6bf",
+        accent: "#ffc14d",
+        accentInk: "#2a1a06",
+        overBg: "#3a1830",
+        overInk: "#fff6ea",
+        scheme: "dark",
+        themeColor: "#241808",
+        markFrom: "#ffc14d",
+        markTo: "#3a2810",
+        markInk: "#2a1a06",
+        cardBg: "linear-gradient(160deg, #8a5a18 0%, #3a2810 55%, #1a1008 100%)"
+      },
+      rules: {
+        summary: [
+          "Take turns. On your turn, pick a category that is still open.",
+          "Answer on your phone. Right wins that wedge. Wrong leaves it open.",
+          "First player to hold all six wedges wins."
+        ]
+      }
+    },
+    {
+      id: "pursuit",
+      title: "Pursuit",
+      blurb: "Roll and move. Answer to win wedges, then race to the hub.",
+      players: [2, 8],
+      mins: 30,
+      href: "companions/pursuit/index.html",
+      mark: "Pu",
+      icon: "grid",
+      ready: true,
+      category: "game",
+      shelf: "trivia",
+      play: "pursuit",
+      engine: "trivia",
+      theme: {
+        bg: "#102018",
+        surface: "#1a3024",
+        ink: "#f3fff6",
+        title: "#d4ffe4",
+        accent: "#7dcea0",
+        accentInk: "#071610",
+        overBg: "#3a1818",
+        overInk: "#fff6ea",
+        scheme: "dark",
+        themeColor: "#102018",
+        markFrom: "#7dcea0",
+        markTo: "#1a3024",
+        markInk: "#071610",
+        cardBg: "linear-gradient(160deg, #1f6b45 0%, #163528 55%, #0c1c14 100%)"
+      },
+      rules: {
+        summary: [
+          "Roll, then pick a space you can reach.",
+          "Land on a category HQ and answer on your phone to win its wedge.",
+          "With every wedge, roll into the hub and answer the final.",
+          "Play on your own or in teams. Quick board or classic, from settings."
+        ]
+      }
+    },
+    {
+      id: "likely",
+      title: "Most Likely To",
+      blurb: "Vote for who fits. Matching the room scores.",
+      players: [2, 12],
+      mins: 15,
+      href: "companions/likely/index.html",
+      mark: "Lk",
+      icon: "pick",
+      ready: true,
+      category: "game",
+      shelf: "trivia",
+      play: "likely",
+      engine: "trivia",
+      theme: {
+        bg: "#2a1420",
+        surface: "#3a1c2c",
+        ink: "#fff4f8",
+        title: "#ffd6e6",
+        accent: "#ff8fb8",
+        accentInk: "#2a1018",
+        overBg: "#3a1830",
+        overInk: "#fff6ea",
+        scheme: "dark",
+        themeColor: "#2a1420",
+        markFrom: "#ff8fb8",
+        markTo: "#3a1c2c",
+        markInk: "#2a1018",
+        cardBg: "linear-gradient(160deg, #8a3060 0%, #3a1c2c 55%, #1a0c14 100%)"
+      },
+      rules: {
+        summary: [
+          "The TV shows who is most likely to do something.",
+          "Everyone votes, yourself included.",
+          "Vote with the room and you score."
+        ]
+      }
+    },
+    {
+      id: "fibhunt",
+      title: "Fib Hunt",
+      blurb: "Write a fake answer, then find the real one.",
+      players: [2, 10],
+      mins: 15,
+      href: "companions/fibhunt/index.html",
+      mark: "Fb",
+      icon: "note",
+      ready: true,
+      category: "game",
+      shelf: "trivia",
+      play: "fib",
+      engine: "trivia",
+      theme: {
+        bg: "#102226",
+        surface: "#16343a",
+        ink: "#f2fffc",
+        title: "#d2fff4",
+        accent: "#5ee0c5",
+        accentInk: "#06201c",
+        overBg: "#3a1830",
+        overInk: "#fff6ea",
+        scheme: "dark",
+        themeColor: "#102226",
+        markFrom: "#5ee0c5",
+        markTo: "#16343a",
+        markInk: "#06201c",
+        cardBg: "linear-gradient(160deg, #0e6e68 0%, #16343a 55%, #0a181c 100%)"
+      },
+      rules: {
+        summary: [
+          "The TV shows a true fact with a blank.",
+          "Everyone writes a fake answer that could pass.",
+          "Then everyone picks the real one from the pile.",
+          "The truth scores. Each player you fool scores too."
         ]
       }
     },
@@ -193,6 +395,7 @@ window.HUB = {
       icon: "hall",
       ready: true,
       category: "game",
+      shelf: "action",
       needsTv: true,
       theme: {
         bg: "#141810",
@@ -238,7 +441,7 @@ window.HUB = {
     {
       id: "blockbuster",
       title: "Blockbuster",
-      blurb: "Buzzer for the real board, or no board.",
+      blurb: "Teams buzz movie titles, then clue the cards they win.",
       players: [2, 8],
       mins: 30,
       href: "companions/buzzer/index.html?host=1",
@@ -246,6 +449,7 @@ window.HUB = {
       icon: "clapper",
       ready: true,
       category: "game",
+      shelf: "party",
       theme: {
         bg: "#050814",
         bgGlow: "#14306a",
@@ -293,7 +497,7 @@ window.HUB = {
     {
       id: "take5tv",
       title: "Take 5",
-      blurb: "Play on the TV, no cards needed.",
+      blurb: "Lay cards in rows on the TV. Lowest score wins.",
       players: [2, 10],
       mins: 20,
       href: "companions/take5tv/index.html",
@@ -301,6 +505,7 @@ window.HUB = {
       icon: "bull",
       ready: true,
       category: "game",
+      shelf: "strategy",
       theme: {
         bg: "#f2c431",
         bgGlow: "#ffe98a",
@@ -354,6 +559,7 @@ window.HUB = {
       icon: "grid",
       ready: true,
       category: "game",
+      shelf: "word",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -384,6 +590,7 @@ window.HUB = {
       icon: "wheel",
       ready: true,
       category: "game",
+      shelf: "word",
       theme: {
         bg: "#1a1030",
         bgGlow: "#5b2a86",
@@ -435,6 +642,7 @@ window.HUB = {
       icon: "gauge",
       ready: true,
       category: "game",
+      shelf: "party",
       theme: {
         bg: "#0e2233",
         bgGlow: "#1f6f78",
@@ -478,13 +686,14 @@ window.HUB = {
     {
       id: "charades",
       title: "Charades",
-      blurb: "Act it out. No talking.",
+      blurb: "Act the clue. No talking. Your team guesses.",
       players: [2, 12],
       mins: 20,
       href: "companions/charades/index.html",
       mark: "Act",
       ready: true,
       category: "game",
+      shelf: "party",
       theme: {
         bg: "#3a0d2e",
         bgGlow: "#8a2266",
@@ -536,6 +745,7 @@ window.HUB = {
       mark: "Draw",
       ready: true,
       category: "game",
+      shelf: "drawing",
       theme: {
         bg: "#1d0f33",
         bgGlow: "#5b2a86",
@@ -579,13 +789,14 @@ window.HUB = {
     {
       id: "wtj",
       title: "Who's the Jew?",
-      blurb: "Secret roles. Blend in, or spot them.",
+      blurb: "Secret roles. Blend in, or spot who doesn't fit.",
       players: [4, 10],
       mins: 15,
       href: "companions/wtj/index.html",
       mark: "?",
       ready: true,
       category: "game",
+      shelf: "party",
       theme: {
         bg: "#0b1430",
         bgGlow: "#1d3a8a",
@@ -637,6 +848,7 @@ window.HUB = {
       mark: "RF",
       ready: true,
       category: "game",
+      shelf: "action",
       theme: {
         bg: "#070d22",
         bgGlow: "#1b2f63",
@@ -688,6 +900,7 @@ window.HUB = {
       icon: "note",
       ready: true,
       category: "companion",
+      shelf: "party",
       theme: {
         bg: "#ff8c14",
         bgGlow: "#ffe36b",
@@ -734,12 +947,13 @@ window.HUB = {
     {
       id: "take5",
       title: "Take 5",
-      blurb: "Lowest score wins.",
+      blurb: "Score pad for the card game. Lowest score wins.",
       href: "companions/take5/index.html",
       mark: "66",
       icon: "bull",
       ready: true,
       category: "companion",
+      shelf: "strategy",
       menu: false,
       theme: {
         bg: "#f2c431",
@@ -786,6 +1000,7 @@ window.HUB = {
       icon: "grid",
       ready: true,
       category: "companion",
+      shelf: "word",
       menu: false,
       theme: {
         scheme: "dark",
@@ -815,6 +1030,7 @@ window.HUB = {
       icon: "pyramid",
       ready: true,
       category: "companion",
+      shelf: "strategy",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -842,6 +1058,7 @@ window.HUB = {
       icon: "bird",
       ready: true,
       category: "companion",
+      shelf: "strategy",
       theme: {
         scheme: "dark",
         themeColor: "#17141f",
@@ -871,6 +1088,7 @@ window.HUB = {
       icon: "die",
       ready: true,
       category: "companion",
+      shelf: "party",
       theme: {
         bg: "#123d2e",
         bgGlow: "#1f7a52",
@@ -921,6 +1139,7 @@ window.HUB = {
       icon: "pick",
       ready: true,
       category: "companion",
+      shelf: "party",
       theme: {
         bg: "#141821",
         bgGlow: "#314863",
@@ -963,13 +1182,14 @@ window.HUB = {
     {
       id: "dungeons",
       title: "Epstein Dungeons",
-      blurb: "Needs a TV. Created by Caleb",
+      blurb: "Move together, swing, and clear the rooms.",
       players: [1, 8],
       mins: 15,
       href: "companions/dungeons/index.html",
       mark: "ED",
       ready: true,
       category: "game",
+      shelf: "action",
       needsTv: true,
       theme: {
         bg: "#140c1c",
@@ -1021,6 +1241,7 @@ window.HUB = {
       icon: "clock",
       ready: true,
       category: "companion",
+      shelf: "party",
       menu: false,
       theme: {
         bg: "#1a1630",
@@ -1041,6 +1262,7 @@ window.HUB = {
       icon: "score",
       ready: true,
       category: "companion",
+      shelf: "party",
       menu: false,
       theme: {
         bg: "#14241c",
@@ -1060,7 +1282,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "quiz", "trivwheel", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

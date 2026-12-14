@@ -981,7 +981,7 @@
     show(els["tv-over-note"], false);
     setText(els["tv-room"], "Room " + code);
     if (els["tv-brand-game"] && room) {
-      var titles = { trivia: "TV Trivia", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
+      var titles = { trivia: "Trivia Night", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
       setText(els["tv-brand-game"], titles[room.game] || "");
     }
     setText(els["tv-join-small"], "Join with code " + code);
@@ -1005,7 +1005,7 @@
       var diffName = { easy: "Easy", mixed: "Mixed", hard: "Hard" }[trivia.diff] || "";
       var finName = { ghost: "Ghost final", double: "Double final", wager: "Final wager" }[trivia.finale] || (trivia.wager ? "Final wager" : "");
       /* Lobby line: the game and pack in plain words, e.g. "Movie Night quiz · Easy". */
-      var quizName = trivia.pack && trivia.pack !== "Quiz" && trivia.pack !== "TV Trivia" ? trivia.pack + " quiz" : "Quiz";
+      var quizName = trivia.pack && trivia.pack !== "Quiz" && trivia.pack !== "TV Trivia" && trivia.pack !== "Trivia Night" ? trivia.pack + " quiz" : "Quiz";
       var modeName = isParty(trivia.mode) ? partyTitle(trivia.mode) : trivia.mode === "wedges" ? "Wheel" + (diffName ? " \u00b7 " + diffName : "") : trivia.mode === "pursuit" ? (trivia.pack || "Pursuit") + (diffName ? " \u00b7 " + diffName : "") : quizName + (diffName ? " \u00b7 " + diffName : "") + (finName ? " \u00b7 " + finName : "");
       var mixing = !!trivia.mix && trivia.mode !== "wedges" && !isParty(trivia.mode);
       setText(els["tv-pack"], modeName ? modeName + (mixing ? "  \u00b7  pick your categories on your phone" : puTeams.length ? "  \u00b7  pick a team on your phone" : "") : "");
