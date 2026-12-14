@@ -41,7 +41,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.118.0",
+  version: "2.119.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -418,7 +418,7 @@ window.HUB = {
         summary: [
           "Open Wheel of Misfortune on your phone to host. Tap Show on TV (or Cast) and type the code the TV shows, or open companions/wheel/tv.html on the TV and scan its QR code. Everyone else scans or taps Join.",
           "On your turn: Spin, Buy a vowel for $250, or Solve. Land on cash and call a consonant: each one on the board pays the wedge value. A letter that isn't there passes the turn.",
-          "Bankrupt wipes your round money. Lose a Turn passes the wheel. Gift hands $500 to last place. Spoiler gives everyone a free letter.",
+          "Bankrupt wipes your round money. Lose a Turn passes the wheel. Gift hands $300 to last place. Spoiler shows one free letter. Free Spin saves a miss or a Bankrupt. Mystery is $800 or half your round money.",
           "Solve to bank your round money (at least $500). A wrong solve passes the turn. The host picks the rounds, the puzzle pack, and the timer. The last round pays double, and last place spins first. Highest total wins.",
           "The host can throw out a puzzle, remove a player who left, or reset the game."
         ]

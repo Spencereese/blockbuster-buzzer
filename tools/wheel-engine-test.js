@@ -8,6 +8,14 @@ global.window = global;
 require(path.join(__dirname, "..", "companions", "wheel", "puzzles.js"));
 require(path.join(__dirname, "..", "companions", "wheel", "engine.js"));
 var E = window.WheelEngine;
+var newGame = E.newGame;
+E.newGame = function (order, pz, now, sec, opt) {
+  opt = opt || {};
+  if (opt.toss == null) opt.toss = 0;
+  if (opt.bonus == null) opt.bonus = 0;
+  if (opt.speed == null) opt.speed = 0;
+  return newGame(order, pz, now, sec, opt);
+};
 var PUZ = window.WHEEL_PUZZLES;
 
 function names(id) { return { a: "Ada", b: "Bo", c: "Cy" }[id] || id; }
@@ -153,6 +161,66 @@ var coast = E.coastFromVel(12, 0.03);
 ok(coast.ms >= 2400 && E.wedgeAt(coast.rot) === coast.w, "a light flick still spins and stops on a wedge center");
 var aimed = E.targetRot(0, 5, Math.random, 4);
 ok(E.wedgeAt(aimed) === 5, "a button spin is aimed at the middle of a wedge");
+
+/* ---------- twists ---------- */
+var busts = 0;
+E.WEDGES.forEach(function (w) { if (w.t === "bankrupt") busts++; });
+ok(busts === 1, "the wheel has one Bankrupt");
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.dbl = 1;
+s.rb.a = 400;
+spun = E.act(s, "a", "spin", { w: 2, ms: 2200 }, 1100);
+s = E.land(spun.state, 4000);
+ok(s.e.k === "bankrupt" && s.rb.a === 0, "the final round adds a second Bankrupt");
+
+s = E.newGame(["a", "b"], [0, 1], 1000, 30);
+s.rb.a = 900;
+spun = E.act(s, "a", "spin", { w: 6, ms: 2200 }, 1100);
+s = E.land(spun.state, 4000);
+ok(s.e.k === "free" && s.fs.a === 1 && s.ph === "turn", "Free Spin is saved and you keep the turn");
+spun = E.act(s, "a", "spin", { w: 3, ms: 2200 }, 5000);
+s = E.land(spun.state, 8000);
+ok(s.e.k === "save" && s.rb.a === 900 && E.current(s) === "a", "Free Spin blocks one Bankrupt");
+
+s = E.newGame(["a", "b", "c", "d", "e", "f", "g", "h"], [0], 1000, 30);
+ok(s.o.length === 8, "eight players all get a seat");
+s = E.dropPlayer(s, "h", 2000);
+ok(s.o.length === 7 && E.current(s) === "a", "a player can leave an eight-player game");
+
+s = E.newGame(["a", "b"], [0, 1, 2], 1000, 30, { toss: 1, bonus: 0, speed: 0 });
+ok(s.ph === "toss", "a game can open on a toss-up");
+s = E.revealToss(s, 1000);
+ok(s.rev.length === 1 && s.ph === "toss", "the toss-up shows one letter at a time");
+var wrongBuzz = E.act(s, "b", "solve", "NOPE", 1200);
+ok(wrongBuzz.ok && wrongBuzz.state.out.indexOf("b,") !== -1 && wrongBuzz.state.ph === "toss", "a wrong buzz locks that phone out");
+var right = E.act(wrongBuzz.state, "a", "solve", E.puzzleOf(s).answer, 1300);
+ok(right.ok && right.state.e.k === "tbuzz" && right.state.rb.a === E.TOSS_BONUS && E.current(right.state) === "a", "the right buzz pays a bonus and spins first");
+
+s = E.newGame(["a", "b"], [0, 1], 1000, 30, { bonus: 1, toss: 0, speed: 0 });
+s.tot.a = 1000;
+s.tot.b = 1000;
+s.ph = "solved";
+s.r = 2;
+s.n = 2;
+s.nx = 1;
+var tied = E.nextRound(s, 5000, ["a", "b"]);
+ok(tied.ph === "over" && tied.e.k === "over" && tied.e.win.length === 2, "a tie skips the bonus puzzle");
+s.tot.b = 100;
+var sole = E.nextRound(s, 5000, ["a", "b"]);
+ok(sole.ph === "bonus" && E.current(sole) === "a" && sole.td === 5000 + 10000, "the sole winner gets a 10 second bonus");
+var slow = E.expireTurn(sole, sole.td);
+ok(slow.ph === "over" && slow.e.k === "bmiss", "the bonus ends when the clock runs out");
+var won = E.nextRound(s, 5000, ["a", "b"]);
+var solvedBonus = E.act(won, "a", "solve", E.puzzleOf(won).answer, 6000);
+ok(solvedBonus.ok && solvedBonus.state.ph === "over" && solvedBonus.state.tot.a === 1000 + E.BONUS_PAY, "solving the bonus adds the prize");
+
+s = E.newGame(["a", "b"], [0], 1, 30, { speed: 1, toss: 0, bonus: 0 });
+s.rs = 0;
+var sped = E.tick({ stage: "play", a: 1, s: JSON.stringify(s) }, E.SPEED_MS + 5, { order: ["a", "b"] });
+var fast = JSON.parse(sped.wheel.s);
+ok(fast.spd === 1 && fast.e.k === "speed", "a long round becomes a speed round");
+var quick = E.act(fast, "a", "letter", "T", E.SPEED_MS + 10);
+ok(quick.ok && quick.state.e.k === "hit" && quick.state.e.amt === E.SPEED_PAY * quick.state.e.n, "speed consonants pay a flat amount");
 
 console.log(fails ? fails + " failed" : "all ok");
 process.exit(fails ? 1 : 0);

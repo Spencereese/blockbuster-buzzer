@@ -30,19 +30,28 @@
   var SPIN_MS = 4600;
   var VOWEL_COST = 250;
   var MIN_SOLVE = 500;
-  var GIFT = 500;
+  var GIFT = 300;
   var NEXT_MS = 6000;
+  var TOSS_MS = 1100;
+  var TOSS_MAX = 3;
+  var TOSS_BONUS = 400;
+  var BONUS_MS = 10000;
+  var BONUS_PAY = 1000;
+  var SPEED_MS = 210000;
+  var SPEED_PAY = 500;
+  /* This cash wedge becomes a second Bankrupt only in the final round. */
+  var FINAL_BUST = 2;
 
-  /* Clockwise from the top. Eighteen cash wedges, two Bankrupts, two Lose a
-     Turns, one Gift, one Spoiler. Specials never sit next to each other.
-     t: cash | bankrupt | lose | gift | spoil */
+  /* One Bankrupt and two Lose a Turns. Free Spin and Mystery are the twists.
+     Gift and Spoiler stay small. The $1000 top is the biggest early wedge.
+     Index 0 stays $500 and index 3 stays Bankrupt so older tests still land. */
   var WEDGES = [
-    { t: "cash", v: 500 }, { t: "cash", v: 800 }, { t: "cash", v: 350 }, { t: "bankrupt" },
-    { t: "cash", v: 650 }, { t: "cash", v: 450 }, { t: "cash", v: 700 }, { t: "lose" },
-    { t: "cash", v: 900 }, { t: "cash", v: 400 }, { t: "cash", v: 550 }, { t: "gift" },
-    { t: "cash", v: 600 }, { t: "cash", v: 300 }, { t: "cash", v: 1000 }, { t: "cash", v: 500 },
-    { t: "bankrupt" }, { t: "cash", v: 750 }, { t: "cash", v: 450 }, { t: "spoil" },
-    { t: "cash", v: 850 }, { t: "cash", v: 600 }, { t: "lose" }, { t: "cash", v: 1500 }
+    { t: "cash", v: 500 }, { t: "cash", v: 700 }, { t: "cash", v: 350 }, { t: "bankrupt" },
+    { t: "cash", v: 800 }, { t: "cash", v: 450 }, { t: "free" }, { t: "lose" },
+    { t: "cash", v: 900 }, { t: "cash", v: 400 }, { t: "cash", v: 550 }, { t: "mystery" },
+    { t: "cash", v: 650 }, { t: "cash", v: 500 }, { t: "cash", v: 600 }, { t: "gift" },
+    { t: "cash", v: 750 }, { t: "cash", v: 450 }, { t: "lose" }, { t: "cash", v: 550 },
+    { t: "spoil" }, { t: "cash", v: 1000 }, { t: "cash", v: 400 }, { t: "cash", v: 600 }
   ];
   var STEP = 360 / WEDGES.length;
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
@@ -51,13 +60,17 @@
   var SPECIAL = {
     bankrupt: { label: "BANKRUPT", fill: "#0b0a0e", ink: "#ffffff", name: "Bankrupt" },
     lose: { label: "LOSE TURN", fill: "#f4efe2", ink: "#17141f", name: "Lose a Turn" },
-    gift: { label: "GIFT", fill: "#2dd4bf", ink: "#0b0a0e", name: "Gift Card" },
-    spoil: { label: "SPOILER", fill: "#ffb020", ink: "#0b0a0e", name: "Spoiler" }
+    gift: { label: "GIFT", fill: "#2dd4bf", ink: "#0b0a0e", name: "Gift" },
+    spoil: { label: "SPOILER", fill: "#ffb020", ink: "#0b0a0e", name: "Spoiler" },
+    free: { label: "FREE", fill: "#5b35b5", ink: "#ffffff", name: "Free Spin" },
+    mystery: { label: "MYSTERY", fill: "#f0a202", ink: "#17141f", name: "Mystery" }
   };
-  /* One plain line per Misfortune wedge (the rules sheet and TV use these). */
+  /* One plain line per special wedge. */
   var MISFORTUNE = {
-    gift: "Gift Card: hand 500 of your round money to last place.",
-    spoil: "Spoiler: everyone gets a free letter."
+    gift: "Gift: hand $300 of your round money to last place.",
+    spoil: "Spoiler: one free letter shows for everyone.",
+    free: "Free Spin: keep it. It saves you from one miss or one Bankrupt.",
+    mystery: "Mystery: either $800 or you lose half your round money."
   };
   var PACKS = [
     { id: "mix", label: "Family mix" },
@@ -214,7 +227,10 @@
   function puzzles() { return window.WHEEL_PUZZLES || []; }
   function puzzleOf(state) {
     var list = puzzles();
-    var p = list[state && state.pz ? state.pz[(state.r || 1) - 1] : -1];
+    var idx = -1;
+    if (state && state.ph === "bonus") idx = state.bz;
+    else if (state && state.pz) idx = state.pz[(state.r || 1) - 1];
+    var p = list[idx];
     return p ? { cat: p[0], answer: p[1] } : { cat: "", answer: "" };
   }
   function current(state) { return state && state.o ? state.o[state.t] || "" : ""; }
@@ -251,12 +267,18 @@
     if (n >= 10 && n <= 90) return n;
     return DEFAULT_TURN_SEC;
   }
+  function onFlag(v) { return v === 0 ? 0 : 1; }
   function normalizeOpt(raw) {
     raw = raw || {};
     return {
       n: roundCount(raw.n),
       pack: packId(raw.pack),
-      timer: raw.timer === 0 ? 0 : timerChoice(raw.timer == null ? DEFAULT_TURN_SEC : raw.timer)
+      timer: raw.timer === 0 ? 0 : timerChoice(raw.timer == null ? DEFAULT_TURN_SEC : raw.timer),
+      free: onFlag(raw.free),
+      mystery: onFlag(raw.mystery),
+      toss: onFlag(raw.toss),
+      speed: onFlag(raw.speed),
+      bonus: onFlag(raw.bonus)
     };
   }
   function optionsOf(wheel) {
@@ -323,12 +345,19 @@
     for (i = 0; i < order.length; i++) { rb[order[i]] = 0; tot[order[i]] = 0; sv[order[i]] = 0; }
     var timer = (opt.timer === 0 || sec === 0) ? 0 : turnSec(sec || opt.timer || DEFAULT_TURN_SEC);
     var pack = packId(opt.pack);
+    var flags = {
+      n: pz.length, pack: pack, timer: timer,
+      free: onFlag(opt.free), mystery: onFlag(opt.mystery),
+      toss: onFlag(opt.toss), speed: onFlag(opt.speed), bonus: onFlag(opt.bonus)
+    };
+    var toss = flags.toss === 1;
     return {
-      v: 2, r: 1, n: pz.length, o: order.slice(), t: 0, pz: pz.slice(), rev: "",
-      rb: rb, tot: tot, sv: sv, ph: "turn", w: -1, rot: 0, rf: 0, at: 0, nx: 0,
-      tm: timer ? 1 : 0, ts: timer || 0, td: timer ? now + timer * 1000 : 0,
-      dbl: 0, pk: pack, opt: { n: pz.length, pack: pack, timer: timer },
-      e: { id: 1, k: "start", at: now }
+      v: 3, r: 1, n: pz.length, o: order.slice(), t: 0, pz: pz.slice(), rev: "",
+      rb: rb, tot: tot, sv: sv, fs: {}, ph: toss ? "toss" : "turn",
+      w: -1, rot: 0, rf: 0, at: 0, nx: 0,
+      tm: timer ? 1 : 0, ts: timer || 0, td: toss ? 0 : (timer ? now + timer * 1000 : 0),
+      dbl: 0, pk: pack, opt: flags, tu: now, tc: 0, out: "", rs: now, spd: 0, bz: -1,
+      e: { id: 1, k: toss ? "toss" : "start", at: now }
     };
   }
 
@@ -372,6 +401,7 @@
       }
     }
     if (s.r >= s.n) {
+      if (twist(s, "bonus") && winners(s).length === 1) return startBonus(s, now);
       s.ph = "over";
       s.nx = 0;
       event(s, { k: "over", win: winners(s) }, now);
@@ -380,7 +410,13 @@
     s.r += 1;
     s.rev = "";
     for (var j = 0; j < s.o.length; j++) s.rb[s.o[j]] = 0;
-    s.ph = "turn";
+    s.ph = twist(s, "toss") ? "toss" : "turn";
+    s.tu = now;
+    s.tc = 0;
+    s.out = "";
+    s.spd = 0;
+    s.rs = now;
+    if (s.pay != null) delete s.pay;
     s.nx = 0;
     s.dbl = 0;
     if (s.n > 1 && s.r === s.n && s.o.length) {
@@ -401,7 +437,8 @@
     } else {
       s.t = s.o.length ? (s.r - 1) % s.o.length : 0;
     }
-    armTurn(s, now);
+    if (s.ph === "turn") armTurn(s, now);
+    else s.td = 0;
     event(s, { k: "round", r: s.r, dbl: s.dbl || 0 }, now);
     return s;
   }
@@ -522,16 +559,22 @@
   /* Can the player whose turn it is do `k` right now? Returns "" or why not. */
   function why(state, pid, k, v) {
     if (!state || state.ph === "over") return "The game is over.";
-    if (current(state) !== pid) return "It isn't your turn.";
+    if (!(state.ph === "toss" && k === "solve") && current(state) !== pid) return "It isn't your turn.";
     var answer = puzzleOf(state).answer;
     var rev = state.rev || "";
     var ch = String(v || "").toUpperCase();
     if (k === "spin") {
+      if (state.spd && state.ph === "turn") return "Speed round. Call a consonant.";
       if (state.ph !== "turn") return "Not now.";
       if (!hidden(answer, rev, CONSONANTS).length) return "No consonants left. Buy a vowel or solve.";
       return "";
     }
     if (k === "letter") {
+      if (state.spd && state.ph === "turn") {
+        if (!isConsonant(ch) || ch.length !== 1) return "Pick a consonant.";
+        if (rev.indexOf(ch) !== -1) return ch + " was already called.";
+        return "";
+      }
       if (state.ph !== "letter") return "Spin first.";
       if (!isConsonant(ch) || ch.length !== 1) return "Pick a consonant.";
       if (rev.indexOf(ch) !== -1) return ch + " was already called.";
@@ -545,6 +588,16 @@
       return "";
     }
     if (k === "solve") {
+      if (state.ph === "toss") {
+        if ((state.out || "").indexOf(pid + ",") !== -1) return "You already buzzed.";
+        if (!letters(v)) return "Type your answer.";
+        return "";
+      }
+      if (state.ph === "bonus") {
+        if (current(state) !== pid) return "It isn't your bonus.";
+        if (!letters(v)) return "Type your answer.";
+        return "";
+      }
       if (state.ph !== "turn") return "Not now.";
       if (!letters(v)) return "Type your answer.";
       return "";
@@ -587,16 +640,22 @@
       return { ok: true, state: s };
     }
     if (k === "letter") {
-      var wedge = WEDGES[s.w] || { v: 0 };
       s.rev += ch;
       var n = count(answer, ch);
       if (n > 0) {
-        var amt = (wedge.v || 0) * n * (s.dbl ? 2 : 1);
+        var amt = letterPay(s) * n;
+        if (s.pay != null) delete s.pay;
         s.rb[pid] = num(s.rb, pid) + amt;
         s.ph = "turn";
-        event(s, { k: "hit", p: pid, l: ch, n: n, amt: amt }, now);
+        s.spd = s.spd || 0;
+        event(s, { k: "hit", p: pid, l: ch, n: n, amt: amt, big: amt >= 1500 ? 1 : 0 }, now);
         if (allShown(answer, s.rev)) finishRound(s, pid, now);
         else armTurn(s, now);
+      } else if (holdToken(s, pid)) {
+        s.fs[pid] = 0;
+        s.ph = "turn";
+        event(s, { k: "save", p: pid, l: ch }, now);
+        armTurn(s, now);
       } else {
         event(s, { k: "miss", p: pid, l: ch }, now);
         pass(s, now);
@@ -618,6 +677,30 @@
       return { ok: true, state: s };
     }
     if (k === "solve") {
+      if (s.ph === "toss") {
+        if (letters(v) === letters(answer)) {
+          s.rb[pid] = num(s.rb, pid) + TOSS_BONUS;
+          var at = s.o.indexOf(pid);
+          if (at >= 0) s.t = at;
+          s.ph = "turn";
+          s.tu = 0;
+          armTurn(s, now);
+          event(s, { k: "tbuzz", p: pid, amt: TOSS_BONUS }, now);
+        } else {
+          s.out = (s.out || "") + pid + ",";
+          event(s, { k: "tmiss", p: pid }, now);
+        }
+        return { ok: true, state: s };
+      }
+      if (s.ph === "bonus") {
+        if (letters(v) === letters(answer)) {
+          s.tot[pid] = num(s.tot, pid) + BONUS_PAY;
+          event(s, { k: "bgood", p: pid, amt: BONUS_PAY }, now);
+        } else event(s, { k: "bmiss", p: pid }, now);
+        s.ph = "over";
+        s.td = 0;
+        return { ok: true, state: s };
+      }
       if (letters(v) === letters(answer)) finishRound(s, pid, now);
       else {
         event(s, { k: "wrong", p: pid, g: String(v).toUpperCase().slice(0, 40) }, now);
@@ -628,20 +711,148 @@
     return { ok: false, state: state, err: "Not now." };
   }
 
+  function twist(state, key) {
+    var o = state && state.opt;
+    if (!o || o[key] == null) return 1;
+    return o[key] === 0 ? 0 : 1;
+  }
+  function holdToken(state, pid) {
+    return !!(twist(state, "free") && state.fs && state.fs[pid]);
+  }
+  function cashMul(state) {
+    if (!state || state.spd) return 1;
+    if (state.dbl) return 2;
+    if (state.r > 1) return 1.25;
+    return 1;
+  }
+  function wedgeNow(state, idx) {
+    var w = WEDGES[idx] || { t: "lose", v: 0 };
+    if (state && state.dbl && idx === FINAL_BUST && w.t === "cash") return { t: "bankrupt" };
+    if (w.t === "free" && !twist(state, "free")) return { t: "cash", v: 500 };
+    if (w.t === "mystery" && !twist(state, "mystery")) return { t: "cash", v: 700 };
+    if (state && state.spd && w.t !== "cash") return { t: "cash", v: SPEED_PAY };
+    return w;
+  }
+  function letterPay(state) {
+    if (state && typeof state.pay === "number") return state.pay;
+    if (state && state.spd) return SPEED_PAY;
+    var w = wedgeNow(state, state ? state.w : -1);
+    return Math.round((w.v || 0) * cashMul(state));
+  }
+  function nextTossLetter(answer, rev) {
+    var order = "RSTLNE";
+    var i, ch, rest;
+    for (i = 0; i < order.length; i++) {
+      ch = order.charAt(i);
+      if (answer.indexOf(ch) !== -1 && (rev || "").indexOf(ch) === -1) return ch;
+    }
+    rest = hidden(answer, rev, CONSONANTS);
+    return rest.length ? rest[0] : "";
+  }
+  function revealToss(state, now) {
+    if (!state || state.ph !== "toss") return state;
+    var s = clone(state);
+    var answer = puzzleOf(s).answer;
+    var ch = nextTossLetter(answer, s.rev);
+    s.tc = (s.tc || 0) + 1;
+    if (!ch || s.tc > TOSS_MAX || hidden(answer, s.rev).length <= 1) {
+      s.ph = "turn";
+      s.tu = 0;
+      armTurn(s, now);
+      event(s, { k: "tossend" }, now);
+      return s;
+    }
+    s.rev += ch;
+    s.tu = now + TOSS_MS;
+    event(s, { k: "toss", l: ch, n: count(answer, ch) }, now);
+    return s;
+  }
+  function sparePuzzle(state) {
+    var used = (state && state.pz) || [];
+    var list = puzzles();
+    var i;
+    for (i = 0; i < list.length; i++) if (used.indexOf(i) === -1 && list[i] && list[i][1]) return i;
+    return 0;
+  }
+  function startBonus(state, now) {
+    var s = clone(state);
+    var who = winners(s)[0];
+    var idx = sparePuzzle(s);
+    var answer = (puzzles()[idx] || ["", ""])[1];
+    var i, ch;
+    s.bz = idx;
+    s.ph = "bonus";
+    s.rev = "";
+    for (i = 0; i < "RSTLNE".length; i++) {
+      ch = "RSTLNE".charAt(i);
+      if (answer.indexOf(ch) !== -1) s.rev += ch;
+    }
+    s.t = Math.max(0, s.o.indexOf(who));
+    s.tm = 1;
+    s.ts = 10;
+    s.td = now + BONUS_MS;
+    s.nx = 0;
+    s.spd = 0;
+    event(s, { k: "bonus", p: who }, now);
+    return s;
+  }
+  function endBonus(state, now, pid) {
+    var s = clone(state);
+    s.ph = "over";
+    s.td = 0;
+    event(s, { k: "bmiss", p: pid || current(s) }, now);
+    return s;
+  }
+
   /* The wheel has stopped: settle the wedge. */
   function land(state, now, rng) {
     if (!state || state.ph !== "spun") return state;
     rng = rng || Math.random;
     var s = clone(state);
     var pid = current(s);
-    var wedge = WEDGES[s.w] || { t: "lose" };
+    var wedge = wedgeNow(s, s.w);
     var others = s.o.filter(function (id) { return id !== pid; });
+    if (!s.fs) s.fs = {};
     if (wedge.t === "cash") {
       s.ph = "letter";
-      event(s, { k: "cash", p: pid, amt: (wedge.v || 0) * (s.dbl ? 2 : 1) }, now);
+      if (s.pay != null) delete s.pay;
+      event(s, { k: "cash", p: pid, amt: letterPay(s) }, now);
+      return s;
+    }
+    if (wedge.t === "free") {
+      if (s.fs[pid]) {
+        s.pay = Math.round(500 * cashMul(s));
+        s.ph = "letter";
+        event(s, { k: "cash", p: pid, amt: s.pay }, now);
+      } else {
+        s.fs[pid] = 1;
+        s.ph = "turn";
+        armTurn(s, now);
+        event(s, { k: "free", p: pid }, now);
+      }
+      return s;
+    }
+    if (wedge.t === "mystery") {
+      if (rng() < 0.55) {
+        s.pay = Math.round(800 * cashMul(s));
+        s.ph = "letter";
+        event(s, { k: "mystery", p: pid, good: 1, amt: s.pay }, now);
+      } else {
+        var half = Math.floor(num(s.rb, pid) / 2);
+        s.rb[pid] = num(s.rb, pid) - half;
+        event(s, { k: "mystery", p: pid, good: 0, amt: half }, now);
+        pass(s, now);
+      }
       return s;
     }
     if (wedge.t === "bankrupt") {
+      if (holdToken(s, pid)) {
+        s.fs[pid] = 0;
+        s.ph = "turn";
+        armTurn(s, now);
+        event(s, { k: "save", p: pid }, now);
+        return s;
+      }
       var lost = num(s.rb, pid);
       s.rb[pid] = 0;
       event(s, { k: "bankrupt", p: pid, amt: lost }, now);
@@ -699,7 +910,11 @@
 
   /* The turn clock ran out. Same pass as a miss; not a host skip. */
   function expireTurn(state, now) {
-    if (!state || !timerOn(state) || (state.ph !== "turn" && state.ph !== "letter")) return state;
+    if (!state || state.ph === "bonus") {
+      if (state && state.ph === "bonus" && typeof state.td === "number" && state.td && now >= state.td) return endBonus(state, now, current(state));
+      return state;
+    }
+    if (!timerOn(state) || (state.ph !== "turn" && state.ph !== "letter")) return state;
     if (typeof state.td !== "number" || !state.td || now < state.td) return state;
     var s = clone(state);
     event(s, { k: "time", p: current(s) }, now);
@@ -915,6 +1130,36 @@
     return out;
   }
 
+  function buzzToss(state, wheel, now) {
+    if (!state || !wheel || !wheel.in) return null;
+    var a = typeof wheel.a === "number" ? wheel.a : 0;
+    var answer = puzzleOf(state).answer;
+    var i, pid, move, res, s = null;
+    for (i = 0; i < state.o.length; i++) {
+      pid = state.o[i];
+      move = wheel.in[pid];
+      if (!move || move.k !== "solve" || move.a !== a) continue;
+      if ((state.out || "").indexOf(pid + ",") !== -1) continue;
+      res = act(s || state, pid, "solve", move.v, now);
+      if (!res.ok) continue;
+      s = res.state;
+      if (s.ph !== "toss") return s;
+    }
+    return s;
+  }
+  function maybeSpeed(state, now) {
+    if (!state || state.spd || !twist(state, "speed")) return state;
+    if (state.ph !== "turn" && state.ph !== "letter") return state;
+    if (typeof state.rs !== "number" || now - state.rs < SPEED_MS) return state;
+    var s = clone(state);
+    s.spd = 1;
+    if (s.ph === "letter") s.ph = "turn";
+    if (s.pay != null) delete s.pay;
+    event(s, { k: "speed" }, now);
+    armTurn(s, now);
+    return s;
+  }
+
   /* Apply one due host-side step to rooms/{code}/wheel. Safe for a transaction
      on the TV or any phone: land a finished spin, apply the current player's
      input, start a pending game, or advance after a solve. */
@@ -948,7 +1193,25 @@
     } else if (state.ph === "solved") {
       if (!state.nx || now < state.nx) return { changed: false, wheel: wheel };
       state = nextRound(state, now, order);
+    } else if (state.ph === "toss") {
+      prev = buzzToss(state, wheel, now);
+      if (prev) state = prev;
+      else if (!state.tu || now >= state.tu) state = revealToss(state, now);
+      else return { changed: false, wheel: wheel };
+    } else if (state.ph === "bonus") {
+      turn = current(state);
+      a = typeof wheel.a === "number" ? wheel.a : 0;
+      move = turn && wheel.in ? wheel.in[turn] : null;
+      if (move && move.a === a && move.k === "solve") {
+        res = act(state, turn, "solve", move.v, now, rng);
+        if (!res.ok) return { changed: false, wheel: wheel };
+        state = res.state;
+      } else if (state.td && now >= state.td) state = endBonus(state, now, turn);
+      else return { changed: false, wheel: wheel };
     } else {
+      prev = maybeSpeed(state, now);
+      if (prev !== state) state = prev;
+      else {
       turn = current(state);
       a = typeof wheel.a === "number" ? wheel.a : 0;
       move = turn && wheel.in ? wheel.in[turn] : null;
@@ -983,6 +1246,7 @@
         prev = seatMissing(state, order, now);
         if (prev === state) return { changed: false, wheel: wheel };
         state = prev;
+      }
       }
     }
     out = copyWheel(wheel);
@@ -1028,8 +1292,19 @@
       case "bankrupt": return { text: "BANKRUPT! " + who + (e.amt ? " loses " + money(e.amt) + "." : " had nothing to lose."), tone: "bad" };
       case "lose": return { text: "Lose a Turn! Sorry, " + who + ".", tone: "bad" };
       case "swap": return { text: to ? "Swap Meet! " + who + " swaps money with " + to + "." : "Swap Meet! Nobody to swap with.", tone: "mis" };
-      case "gift": return { text: e.amt ? "Gift Card! " + who + " gives " + money(e.amt) + " to " + to + "." : "Gift Card! " + who + " had nothing to give.", tone: "mis" };
-      case "spoil": return { text: L ? "Spoiler! A free " + L + " for everyone." : "Spoiler! Nothing left to spoil.", tone: "mis" };
+      case "gift": return { text: e.amt ? "Gift. " + who + " hands " + money(e.amt) + " to " + to + ", who has the least this round." : "Gift. " + who + " had nothing to hand over.", tone: "mis" };
+      case "spoil": return { text: L ? "Spoiler. A free " + L + " shows for everyone." : "Spoiler. Nothing left to show.", tone: "mis" };
+      case "free": return { text: "Free Spin. " + who + " saves it for a miss or a Bankrupt.", tone: "good" };
+      case "save": return { text: "Free Spin used. " + who + " stays in.", tone: "good" };
+      case "mystery": return { text: e.good ? "Mystery. " + who + " got " + money(e.amt) + ". Pick a consonant." : "Mystery. " + who + " loses half, " + money(e.amt) + ".", tone: e.good ? "good" : "bad" };
+      case "toss": return { text: L ? "Toss-up. " + L + " shows. Buzz in on your phone." : "Toss-up. Buzz in when you know it.", tone: "" };
+      case "tbuzz": return { text: who + " got the toss-up. +" + money(e.amt) + " and first spin.", tone: "good" };
+      case "tmiss": return { text: "Not it, " + who + ". You're out of this toss-up.", tone: "" };
+      case "tossend": return { text: "Toss-up over. Spin when it's your turn.", tone: "" };
+      case "speed": return { text: "Speed round. Every consonant pays " + money(SPEED_PAY) + ". No wheel.", tone: "" };
+      case "bonus": return { text: who + " plays the bonus puzzle. 10 seconds.", tone: "good" };
+      case "bgood": return { text: who + " solved the bonus. +" + money(e.amt), tone: "good" };
+      case "bmiss": return { text: "No bonus this time.", tone: "" };
       case "wrong": return { text: "Not the answer, " + who + ". Next player.", tone: "" };
       case "solve": return { text: who + " solved it! +" + money(e.amt), tone: "good" };
       case "round": return { text: e.dbl ? "Double round. Cash pays double." : "Round " + e.r + ". New puzzle!", tone: "" };
@@ -1048,12 +1323,13 @@
     AVATARS: AVATARS, VOWELS: VOWELS, CONSONANTS: CONSONANTS, WEDGES: WEDGES, SPECIAL: SPECIAL, MISFORTUNE: MISFORTUNE,
     PACKS: PACKS, ROUND_CHOICES: ROUND_CHOICES, TIMER_CHOICES: TIMER_CHOICES,
     SPIN_MS: SPIN_MS, VOWEL_COST: VOWEL_COST, MIN_SOLVE: MIN_SOLVE, GIFT: GIFT, NEXT_MS: NEXT_MS, STEP: STEP,
+    TOSS_BONUS: TOSS_BONUS, BONUS_PAY: BONUS_PAY, SPEED_PAY: SPEED_PAY, SPEED_MS: SPEED_MS,
     DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, turnSec: turnSec, timerOn: timerOn, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn,
     isLetter: isLetter, isVowel: isVowel, isConsonant: isConsonant, letters: letters, count: count,
     hidden: hidden, allShown: allShown, layout: layout, boardFits: boardFits, puzzleOf: puzzleOf, current: current,
     packId: packId, roundCount: roundCount, timerChoice: timerChoice, normalizeOpt: normalizeOpt, optionsOf: optionsOf, settingsLine: settingsLine, inPack: inPack,
     pickPuzzles: pickPuzzles, newGame: newGame, nextRound: nextRound, winners: winners, why: why,
-    act: act, land: land, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, passAbsent: passAbsent, seatMissing: seatMissing, pass: pass,
+    act: act, land: land, revealToss: revealToss, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, passAbsent: passAbsent, seatMissing: seatMissing, pass: pass,
     targetRot: targetRot, coastFromVel: coastFromVel, wedgeAt: wedgeAt, pegIndex: pegIndex, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
     spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
     money: money, describe: describe, missCallout: missCallout, MISS_HOLD: 2000
@@ -1187,8 +1463,15 @@
     var k;
     if (!e || !e.k) return false;
     k = e.k;
-    if (k === "miss" || k === "vmiss") return run(buzz);
-    if (k === "hit" || k === "vowel") return run(function (c) { chime(c, e.n || 1); });
+    if (k === "miss" || k === "vmiss" || k === "tmiss") return run(buzz);
+    if (k === "bankrupt") return run(function (c) {
+      tone(c, "sawtooth", 110, 0, 0.45, 0.4, 55);
+      tone(c, "square", 55, 0.02, 0.4, 0.16);
+    });
+    if (k === "hit" || k === "vowel") return run(function (c) { chime(c, e.big ? 3 : (e.n || 1)); });
+    if (k === "solve" || k === "tbuzz" || k === "bgood") return run(function (c) { chime(c, 3); });
+    if (k === "mystery") return run(function (c) { if (e.good) chime(c, 2); else buzz(c); });
+    if (k === "free" || k === "save") return run(function (c) { chime(c, 1); });
     return false;
   }
 

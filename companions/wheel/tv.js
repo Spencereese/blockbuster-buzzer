@@ -420,8 +420,10 @@
     var rows = [
       ["#0b0a0e", "#ffffff", "Bankrupt", "Lose your round money."],
       ["#f4efe2", "#17141f", "Lose a Turn", "Pass the wheel."],
-      [E.SPECIAL.gift.fill, E.SPECIAL.gift.ink, "Gift", "Hand 500 to last place."],
-      [E.SPECIAL.spoil.fill, E.SPECIAL.spoil.ink, "Spoiler", "A free letter for everyone."]
+      [E.SPECIAL.gift.fill, E.SPECIAL.gift.ink, "Gift", "Hand $300 to last place."],
+      [E.SPECIAL.spoil.fill, E.SPECIAL.spoil.ink, "Spoiler", "One free letter for everyone."],
+      [E.SPECIAL.free.fill, E.SPECIAL.free.ink, "Free Spin", "Save it for a miss or a Bankrupt."],
+      [E.SPECIAL.mystery.fill, E.SPECIAL.mystery.ink, "Mystery", "$800, or lose half your round money."]
     ];
     var html = "<li>" + esc(E.settingsLine(opt)) + ". Vowels cost " + E.money(E.VOWEL_COST) + ". The last round pays double.</li>";
     for (var i = 0; i < rows.length; i++) {
@@ -536,7 +538,8 @@
         '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
         '<p class="wl-score-k">Round</p>' +
         '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
-        '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) + "</p></div></li>";
+        '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) +
+        ((S.fs && S.fs[pid]) ? " · Free spin" : "") + "</p></div></li>";
     }
     var count = S.o.length || 1;
     els["wl-scores"].className = "wl-scores is-n" + (count > 8 ? 8 : count);
@@ -573,9 +576,9 @@
     if (S.ph === "spun") return "Spinning";
     if (S.w < 0) return "";
     w = E.WEDGES[S.w] || {};
-    if (S.ph === "letter") return w.t === "cash" ? E.money((w.v || 0) * (S.dbl ? 2 : 1)) : E.wedgeName(w);
+    if (S.ph === "letter") return (S.e && S.e.amt) ? E.money(S.e.amt) : E.wedgeName(w);
     k = S.e && S.e.k;
-    if (k === "bankrupt" || k === "lose" || k === "gift" || k === "spoil") return E.wedgeName(w);
+    if (k === "bankrupt" || k === "lose" || k === "gift" || k === "spoil" || k === "free" || k === "mystery" || k === "save") return E.wedgeName(w) || (S.e && S.e.k) || "";
     return "";
   }
   function paintLand() {

@@ -8,6 +8,14 @@ global.window = global;
 require(path.join(__dirname, "..", "companions", "wheel", "puzzles.js"));
 require(path.join(__dirname, "..", "companions", "wheel", "engine.js"));
 var E = window.WheelEngine;
+var newGame = E.newGame;
+E.newGame = function (order, pz, now, sec, opt) {
+  opt = opt || {};
+  if (opt.toss == null) opt.toss = 0;
+  if (opt.bonus == null) opt.bonus = 0;
+  if (opt.speed == null) opt.speed = 0;
+  return newGame(order, pz, now, sec, opt);
+};
 
 function missState(letter) {
   var s = E.newGame(["p1", "p2"], [0, 0, 0], 1);

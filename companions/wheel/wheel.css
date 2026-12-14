@@ -135,8 +135,10 @@
 .w-bk { background: #0b0a0e; color: #fff; border: 1px solid #555; }
 .w-lose { background: #f4efe2; color: #17141f; }
 .w-swap { background: #e8508f; color: #fff; }
-.w-gift { background: #14b8a6; color: #0b0a0e; }
-.w-spoil { background: #ff8c14; color: #0b0a0e; }
+.w-gift { background: #2dd4bf; color: #0b0a0e; }
+.w-spoil { background: #ffb020; color: #0b0a0e; }
+.w-free { background: #5b35b5; color: #ffffff; }
+.w-mystery { background: #f0a202; color: #17141f; }
 .wl-win { margin: 4px 0 8px; font-size: 34px; font-weight: 900; color: var(--accent, #f5c518); }
 .wl-final { list-style: none; margin: 8px 0 12px; padding: 0; }
 .wl-final li { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface, #24163d); font-size: 18px; font-weight: 800; }

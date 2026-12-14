@@ -99,7 +99,10 @@ function currentOpt() {
 async function publishOpt() {
   if (!isHost() || !code || (wn().stage || "lobby") !== "lobby") return;
   const o = currentOpt();
-  const body = JSON.stringify({ opt: 1, n: o.n, pack: o.pack, timer: o.timer });
+  const body = JSON.stringify({
+    opt: 1, n: o.n, pack: o.pack, timer: o.timer,
+    free: o.free, mystery: o.mystery, toss: o.toss, speed: o.speed, bonus: o.bonus
+  });
   if (wn().s === body) return;
   try {
     await update(ref(db, path() + "/wheel"), { s: body });
@@ -113,6 +116,9 @@ async function setOpt(group, val) {
   if (group === "n") next.n = E.roundCount(val);
   else if (group === "pack") next.pack = E.packId(val);
   else if (group === "timer") next.timer = String(val) === "0" ? 0 : E.timerChoice(val);
+  else if (group === "free" || group === "mystery" || group === "toss" || group === "speed" || group === "bonus") {
+    next[group] = String(val) === "0" ? 0 : 1;
+  }
   optLocal = E.normalizeOpt(next);
   try { localStorage.setItem(OPT_KEY, JSON.stringify(optLocal)); } catch (e) {}
   lastHtml = "";
@@ -697,7 +703,7 @@ function scoresHtml() {
   return '<ol class="wl-scores">' + S.o.map((pid) =>
     `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
     `<i style="background:${avOf(pid)}"></i><span>${icoOf(pid)}${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
-    `<b class="wl-score-rb"><span>Round</span>${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Total ${E.money((S.tot || {})[pid] || 0)}</small></li>`).join("") + "</ol>";
+    `<b class="wl-score-rb"><span>Round</span>${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Total ${E.money((S.tot || {})[pid] || 0)}${(S.fs && S.fs[pid]) ? " · Free spin" : ""}</small></li>`).join("") + "</ol>";
 }
 
 function wheelHtml() {
@@ -738,6 +744,29 @@ function turnHtml() {
   const mine = (S.rb || {})[uid] || 0;
   const waiting = sending ? '<p class="fine t-left">Sending\u2026</p>' : "";
   const tip = note ? `<p class="wl-note" role="alert">${esc(note)}</p>` : "";
+  if (S.ph === "toss") {
+    const locked = (S.out || "").indexOf(uid + ",") !== -1;
+    if (!locked && mode === "solve") {
+      return `<p class="wl-waitbig">Toss-up</p>${tip}
+        <label class="field wl-field" for="solve-text"><span>Your answer</span>
+        <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" value="${esc(solveDraft)}"></label>
+        <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Buzz</button>
+        <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>`;
+    }
+    return `<p class="wl-waitbig">Toss-up</p><p class="bb-status">Letters are coming up. Buzz in when you know it.</p>${tip}
+      ${locked ? `<p class="wl-note">You're out of this toss-up.</p>` : `<div class="bb-actions"><button type="button" class="btn btn-gold" id="act-solve">Buzz in</button></div>`}`;
+  }
+  if (S.ph === "bonus") {
+    if (!me) return `<p class="wl-waitbig">${esc(who)}'s bonus</p><p class="bb-status">10 seconds. One solve.</p>`;
+    return `${ringMarkup("wl-ring")}<p class="wl-waitbig">Bonus puzzle</p><p class="bb-status">10 seconds. One solve.</p>${tip}
+      <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
+      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" value="${esc(solveDraft)}"></label>
+      <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button></div>`;
+  }
+  if (S.spd && S.ph === "turn") {
+    if (!me) return `<p class="wl-waitbig">${esc(who)}'s speed round</p><p class="bb-status">Every consonant pays ${E.money(E.SPEED_PAY)}.</p>`;
+    return `<p class="wl-waitbig">Speed round</p><p class="bb-status">Call a consonant. Each one pays ${E.money(E.SPEED_PAY)}.</p>${tip}${lettersHtml(E.CONSONANTS, "letter")}${waiting}`;
+  }
   if (S.ph === "solved") {
     const last = S.r >= S.n;
     return `<p class="bb-status">The answer: <b>${esc(answer)}</b></p>` +
@@ -846,6 +875,7 @@ function noteAnnounce() {
   setTimeout(render, annUntil - Date.now() + 40);
 }
 function isSpinMoment() {
+  if (S && (S.spd || S.ph === "toss" || S.ph === "bonus")) return false;
   return !!(S && !mode && myTurn() && ((S.ph === "turn" && !announcing()) || S.ph === "spun" || (landHold && Date.now() < landHold)));
 }
 
@@ -877,7 +907,7 @@ function playFootHtml() {
 function chipRow(label, group, choices) {
   const cur = currentOpt();
   const buttons = choices.map((c) => {
-    const on = group === "n" ? cur.n === c.id : group === "pack" ? cur.pack === c.id : cur.timer === c.id;
+    const on = group === "n" ? cur.n === c.id : group === "pack" ? cur.pack === c.id : group === "timer" ? cur.timer === c.id : cur[group] === c.id;
     return `<button type="button" class="wl-pick${on ? " is-on" : ""}" data-opt="${group}" data-val="${esc(String(c.id))}" aria-pressed="${on ? "true" : "false"}">${esc(c.label)}</button>`;
   }).join("");
   return `<p class="wl-opt-label" id="opt-${group}">${label}</p><div class="wl-picks" role="radiogroup" aria-labelledby="opt-${group}">${buttons}</div>`;
@@ -886,12 +916,18 @@ function optionsHtml() {
   const o = currentOpt();
   if (!isHost()) return `<p class="wl-settings">${esc(E.settingsLine(o))}</p>`;
   const timers = [{ id: 0, label: "Off" }, { id: 20, label: "20s" }, { id: 30, label: "30s" }, { id: 45, label: "45s" }];
+  const yn = [{ id: 1, label: "On" }, { id: 0, label: "Off" }];
   return `<div class="wl-opts">
       ${chipRow("Rounds", "n", E.ROUND_CHOICES.map((n) => ({ id: n, label: String(n) })))}
       ${chipRow("Puzzles", "pack", E.PACKS.map((p) => ({ id: p.id, label: p.label })))}
       ${chipRow("Turn timer", "timer", timers)}
+      ${chipRow("Toss-up", "toss", yn)}
+      ${chipRow("Free spin", "free", yn)}
+      ${chipRow("Mystery", "mystery", yn)}
+      ${chipRow("Speed round", "speed", yn)}
+      ${chipRow("Bonus puzzle", "bonus", yn)}
     </div>
-    <p class="fine t-left">No repeats this game. The last round pays double, and last place spins first. Highest total wins.</p>`;
+    <p class="fine t-left">No repeats. Last place spins first on the double round. Toss-up, Free Spin, and Mystery start on.</p>`;
 }
 function renderLobby() {
   const order = joinOrder();
@@ -899,8 +935,10 @@ function renderLobby() {
   const legend = `<ul class="wl-legend">
       <li><b class="w-bk">Bankrupt</b>Lose your round money.</li>
       <li><b class="w-lose">Lose a Turn</b>Pass the wheel.</li>
-      <li><b class="w-gift">Gift</b>${esc(E.MISFORTUNE.gift.replace(/^Gift Card: /, ""))}</li>
-      <li><b class="w-spoil">Spoiler</b>${esc(E.MISFORTUNE.spoil.replace(/^Spoiler: /, ""))}</li></ul>`;
+      <li><b class="w-gift">Gift</b>${esc(E.MISFORTUNE.gift.replace(/^Gift: /, ""))}</li>
+      <li><b class="w-spoil">Spoiler</b>${esc(E.MISFORTUNE.spoil.replace(/^Spoiler: /, ""))}</li>
+      <li><b class="w-free">Free Spin</b>${esc(E.MISFORTUNE.free.replace(/^Free Spin: /, ""))}</li>
+      <li><b class="w-mystery">Mystery</b>${esc(E.MISFORTUNE.mystery.replace(/^Mystery: /, ""))}</li></ul>`;
   const hostStart = isHost()
     ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
     : `<div class="wl-wait" aria-hidden="true">${order.map((pid) => `<i style="background:${avOf(pid)}"></i>`).join("")}</div>`;
