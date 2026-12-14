@@ -196,8 +196,28 @@
     return "rgb(" + r + "," + g + "," + b + ")";
   }
 
+  /* Costume switch. "current" is the live scout drawn below.
+     Drafts live in looks.js and register on RidgeSoldierLooks.
+     Dev preview (not linked from the game): looks.html
+     To adopt a draft later: set SOLDIER_LOOK to "a", "b", "c", or "d"
+     and load looks.js after this file. Phone cards read window.SOLDIER_LOOK. */
+  var SOLDIER_LOOK = "current";
+  function lookId() {
+    var id = root.SOLDIER_LOOK || SOLDIER_LOOK || "current";
+    if (id !== "current" && (!root.RidgeSoldierLooks || !root.RidgeSoldierLooks[id])) return "current";
+    return id;
+  }
+  function soldierStyle() {
+    var id = lookId();
+    if (id === "current") return null;
+    var bank = root.RidgeSoldierLooks;
+    return (bank && bank[id] && bank[id].stand && bank[id].prone) ? bank[id] : null;
+  }
+
   /* Flat on the ground, gun forward. Origin is the feet, facing right. */
-  function drawProne(c, p) {
+  function drawProne(c, p, t) {
+    var style = soldierStyle();
+    if (style) { style.prone(c, p, look(p), t || 0); return; }
     var col = look(p).color;
     var dark = shade(col, -60);
     c.fillStyle = "#1a1d2b";
@@ -272,13 +292,21 @@
       c.rotate(-Math.PI / 2);
       c.translate(-E.PH / 2 + 6, -E.PW / 2);
     } else if (p.crouch) {
-      drawProne(c, p);
+      drawProne(c, p, t);
       c.restore();
+      if (p.mark === false) return;
       c.fillStyle = col;
       c.beginPath();
       var tip = p.y + E.PH - E.CROUCH_H - 6;
       c.moveTo(p.x + E.PW / 2 - 5, tip); c.lineTo(p.x + E.PW / 2 + 5, tip); c.lineTo(p.x + E.PW / 2, tip + 7);
       c.closePath(); c.fill();
+      return;
+    }
+    var style = soldierStyle();
+    if (style) {
+      style.stand(c, p, who, t || 0);
+      c.restore();
+      drawPlayerTags(c, p, t, col);
       return;
     }
     var crouch = 0;
@@ -318,7 +346,10 @@
     c.lineWidth = 2;
     c.beginPath(); c.moveTo(sx + ax * 14, sy + ay * 14 - 3); c.lineTo(sx + ax * 28, sy + ay * 28 - 3); c.stroke();
     c.restore();
+    drawPlayerTags(c, p, t, col);
+  }
 
+  function drawPlayerTags(c, p, t, col) {
     if (p.shield > 0 && !p.down) {
       var sx2 = p.x + E.PW / 2, sy2 = p.y + E.PH / 2;
       c.strokeStyle = "rgba(126,231,255," + (0.45 + 0.25 * Math.sin(t * 8)) + ")";
@@ -339,7 +370,7 @@
       c.beginPath(); c.arc(bx - 8, by - 8, 8, 0.2, 2.2); c.stroke();
     }
     /* color and name so you can tell who you are */
-    if (!p.down && !p.bub) {
+    if (!p.down && !p.bub && p.mark !== false) {
       c.fillStyle = col;
       c.beginPath();
       c.moveTo(p.x + E.PW / 2 - 6, p.y - 16); c.lineTo(p.x + E.PW / 2 + 6, p.y - 16); c.lineTo(p.x + E.PW / 2, p.y - 8);
@@ -880,5 +911,8 @@
     }
   }
 
-  root.RidgeArt = { draw: draw, lagIcon: lagIcon, helmet: helmet, weaponIcon: weaponIcon, roundRect: roundRect };
+  root.RidgeArt = {
+    draw: draw, drawPlayer: drawPlayer, lagIcon: lagIcon, helmet: helmet,
+    weaponIcon: weaponIcon, roundRect: roundRect, lookId: lookId, shade: shade
+  };
 })(window);

@@ -238,6 +238,11 @@ function shadeHex(hex, amt) {
 }
 /* Standing scout, same shapes as the TV sprite, drawn as vectors so a big card stays sharp. */
 function soldierSvg(helm, color) {
+  const look = (typeof window !== "undefined" && window.SOLDIER_LOOK) || "current";
+  if (look !== "current" && window.RidgeSoldierLooks && window.RidgeSoldierLooks.cardSvg) {
+    const alt = window.RidgeSoldierLooks.cardSvg(look, helm, color);
+    if (alt) return alt;
+  }
   const dark = shadeHex(color, -60);
   let top = "";
   if (helm === 1) top = `<path d="M68 58 L80 22 L92 58 Z" fill="${dark}"/><rect x="56" y="66" width="48" height="9" rx="2" fill="${dark}"/>`;

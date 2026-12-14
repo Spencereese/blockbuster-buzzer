@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ridgefire soldier looks (draft, do not merge)</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #070d22; color: #fff6e8; font: 16px/1.4 sans-serif; }
+  header { padding: 16px 20px 8px; }
+  h1 { margin: 0; font-size: 22px; }
+  p { margin: 6px 0; color: #c5d0ea; max-width: 70rem; }
+  .live-wrap { padding: 8px 20px 20px; }
+  canvas { display: block; background: #070d22; }
+  .sheet { margin: 12px 20px 28px; }
+  .row { display: flex; gap: 8px; margin: 8px 0; }
+  button { background: #121a36; color: #fff6e8; border: 2px solid rgba(255,214,160,0.4); border-radius: 999px; padding: 6px 14px; font-weight: 800; }
+  button.on { border-color: #ffd27a; color: #ffd27a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ridgefire soldier looks</h1>
+  <p>Dev preview only. This page is not linked from the game. The live soldiers stay on the current scout until <code>SOLDIER_LOOK</code> in art.js is changed and looks.js is loaded on the TV. Phone cards follow <code>window.SOLDIER_LOOK</code>.</p>
+  <div class="row" id="picks"></div>
+</header>
+<div class="live-wrap"><canvas id="live" width="960" height="540"></canvas></div>
+<div id="gallery"></div>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="looks.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CAST = [
+    { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0, slot: 0 },
+    { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1, slot: 1 },
+    { id: "nova", name: "Nova", color: "#9be15d", helm: 2, slot: 2 },
+    { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, slot: 3 }
+  ];
+  var ORDER = ["current", "a", "b", "c", "d"];
+  var POSES = [
+    { id: "idle", label: "Idle" },
+    { id: "run", label: "Run" },
+    { id: "jump", label: "Jump" },
+    { id: "prone", label: "Prone" },
+    { id: "shoot", label: "Shoot" }
+  ];
+  var SCALE = 2;
+  var liveLook = "a";
+  var params = new URLSearchParams(location.search);
+  if (ORDER.indexOf(params.get("look")) >= 0) liveLook = params.get("look");
+
+  function shadeHex(hex, amt) {
+    var n = parseInt(hex.slice(1), 16);
+    function ch(shift) { return Math.max(0, Math.min(255, ((n >> shift) & 255) + amt)); }
+    return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
+  }
+  function currentCard(helm, color) {
+    var dark = shadeHex(color, -60), top = "";
+    if (helm === 1) top = '<path d="M68 58 L80 22 L92 58 Z" fill="' + dark + '"/><rect x="56" y="66" width="48" height="9" rx="2" fill="' + dark + '"/>';
+    else if (helm === 2) top = '<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="' + dark + '"/><rect x="42" y="68" width="76" height="9" rx="3" fill="' + dark + '"/>';
+    else if (helm === 3) top = '<rect x="68" y="24" width="24" height="40" rx="4" fill="' + dark + '"/><rect x="56" y="66" width="48" height="9" rx="2" fill="' + dark + '"/>';
+    else top = '<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="' + dark + '"/><rect x="56" y="68" width="48" height="8" rx="2" fill="' + dark + '"/>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" aria-hidden="true"><ellipse cx="76" cy="192" rx="42" ry="6" fill="rgba(0,0,0,0.45)"/>' +
+      '<path d="M60 124 L50 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/>' +
+      '<path d="M92 124 L102 174" stroke="#2b3147" stroke-width="14" stroke-linecap="round"/>' +
+      '<rect x="36" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/>' +
+      '<rect x="86" y="168" width="28" height="12" rx="3" fill="#1a1d2b"/>' +
+      '<rect x="50" y="88" width="48" height="44" rx="12" fill="' + color + '"/>' +
+      '<rect x="50" y="118" width="48" height="9" fill="' + dark + '"/>' +
+      '<rect x="50" y="96" width="12" height="24" rx="3" fill="' + dark + '"/>' +
+      '<circle cx="80" cy="74" r="20" fill="#f1c9a0"/>' + top +
+      '<rect x="86" y="64" width="18" height="7" rx="1" fill="#1b2238"/>' +
+      '<path d="M76 108 L108 112" stroke="#f1c9a0" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M98 112 L148 112" stroke="#3a3f52" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M112 103 L144 103" stroke="#707890" stroke-width="4" stroke-linecap="round"/></svg>';
+  }
+  function cardFor(look, who) {
+    if (look === "current") return currentCard(who.helm, who.color);
+    return window.RidgeSoldierLooks.cardSvg(look, who.helm, who.color);
+  }
+  function meta(look) {
+    var bank = window.RidgeSoldierLooks;
+    return {
+      title: (bank.title && bank.title[look]) || look,
+      blurb: (bank.blurb && bank.blurb[look]) || ""
+    };
+  }
+  function posePlayer(who, pose) {
+    var p = {
+      x: 0, y: 0, who: who.id, slot: who.slot, name: "",
+      face: 1, aim: 0, onGround: true, crouch: false, down: false, out: false,
+      inv: 0, bub: false, shield: 0, weapon: "rifle", run: 0, vx: 0, cool: 0,
+      mark: false, active: true
+    };
+    if (pose === "run") { p.run = Math.PI / 2; p.vx = 250; }
+    if (pose === "jump") { p.onGround = false; p.vy = -400; }
+    if (pose === "prone") { p.crouch = true; }
+    if (pose === "shoot") { p.aim = 1; p.cool = 0.16; }
+    return p;
+  }
+  function put(p, feetX, feetY) {
+    var E = window.RidgeEngine;
+    p.x = feetX - E.PW / 2;
+    p.y = feetY - E.PH;
+  }
+  function makeCanvas(w, h) {
+    var c = document.createElement("canvas");
+    c.width = w * SCALE;
+    c.height = h * SCALE;
+    c.style.width = w + "px";
+    c.style.height = h + "px";
+    var g = c.getContext("2d");
+    g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    g.imageSmoothingEnabled = false;
+    return c;
+  }
+  function loadSvg(svg, w, h) {
+    return new Promise(function (ok, bad) {
+      var img = new Image();
+      var tagged = svg.replace("<svg ", "<svg width=\"" + w + "\" height=\"" + h + "\" ");
+      img.onload = function () { ok(img); };
+      img.onerror = function () { bad(new Error("svg")); };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(tagged);
+    });
+  }
+  function drawSheet(look, t) {
+    var logicalW = 980, logicalH = 730;
+    var canvas = makeCanvas(logicalW, logicalH);
+    var c = canvas.getContext("2d");
+    c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    c.fillStyle = "#070d22";
+    c.fillRect(0, 0, logicalW, logicalH);
+    var info = meta(look);
+    c.fillStyle = "#ffd27a";
+    c.font = "bold 22px sans-serif";
+    c.textAlign = "left";
+    c.fillText(info.title, 24, 32);
+    c.fillStyle = "#fff6e8";
+    c.font = "14px sans-serif";
+    c.fillText(info.blurb, 24, 54);
+    var left = 118, top = 84, cellW = 168, cellH = 152;
+    var col, row, label;
+    c.font = "bold 13px sans-serif";
+    c.fillStyle = "#c5d0ea";
+    c.textAlign = "center";
+    for (col = 0; col < POSES.length; col++) {
+      c.fillText(POSES[col].label, left + col * cellW + cellW / 2, top - 8);
+    }
+    window.SOLDIER_LOOK = look;
+    for (row = 0; row < CAST.length; row++) {
+      var who = CAST[row];
+      var feetY = top + row * cellH + cellH - 28;
+      c.fillStyle = who.color;
+      c.fillRect(20, feetY - 36, 14, 14);
+      c.font = "bold 16px sans-serif";
+      c.textAlign = "left";
+      c.fillText(who.name, 40, feetY - 24);
+      for (col = 0; col < POSES.length; col++) {
+        var feetX = left + col * cellW + cellW / 2;
+        var pose = POSES[col].id;
+        var ground = feetY;
+        var lift = pose === "jump" ? 30 : 0;
+        c.fillStyle = "#2a263d";
+        c.fillRect(feetX - 46, ground, 92, 8);
+        c.fillStyle = "#3f6b4a";
+        c.fillRect(feetX - 46, ground, 92, 4);
+        if (pose === "run") {
+          c.strokeStyle = "rgba(255,246,232,0.35)";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(feetX - 36, ground - 34); c.lineTo(feetX - 56, ground - 34);
+          c.moveTo(feetX - 32, ground - 24); c.lineTo(feetX - 50, ground - 24);
+          c.moveTo(feetX - 34, ground - 44); c.lineTo(feetX - 48, ground - 44);
+          c.stroke();
+        }
+        var p = posePlayer(who, pose);
+        put(p, feetX, ground - lift);
+        window.RidgeArt.drawPlayer(c, p, t);
+      }
+    }
+    return canvas;
+  }
+  function sceneState() {
+    var ground = 440;
+    var E = window.RidgeEngine;
+    function guy(who, x, pose) {
+      var p = posePlayer(who, pose);
+      p.name = who.name;
+      p.mark = true;
+      p.x = x;
+      p.y = ground - E.PH - (pose === "jump" ? 108 : 0);
+      return p;
+    }
+    return {
+      cam: 160, zoom: 1, theme: "ridge", attract: true, transit: 0,
+      players: [
+        guy(CAST[0], 240, "shoot"),
+        guy(CAST[1], 400, "run"),
+        guy(CAST[2], 820, "jump"),
+        guy(CAST[3], 620, "prone")
+      ],
+      enemies: [{ kind: "grunt", x: 1020, y: ground - 52, w: 34, h: 52, face: -1, flash: 0, t: 1 }],
+      bullets: [
+        { x: 330, y: 368, vx: 720, vy: -280, kind: "b" },
+        { x: 390, y: 342, vx: 720, vy: -200, kind: "b" }
+      ],
+      ebullets: [], picks: [], parts: [], blocks: [], pipes: [], doors: []
+    };
+  }
+  function drawPhone(c, y, w, h, look, images) {
+    c.fillStyle = "#070d22";
+    c.fillRect(0, y, w, h);
+    c.fillStyle = "#ffd27a";
+    c.fillRect(0, y, w, 3);
+    c.font = "bold 12px sans-serif";
+    c.textAlign = "left";
+    c.fillStyle = "#c5d0ea";
+    c.fillText("PHONE", 28, y + 28);
+    c.fillStyle = "#ffd27a";
+    c.font = "bold 20px sans-serif";
+    c.fillText("PLAY", 92, y + 30);
+    c.fillStyle = "#c5d0ea";
+    c.font = "bold 12px sans-serif";
+    c.fillText("PICK YOUR SOLDIER", 168, y + 28);
+    var gap = 12, left = 20, top = y + 46;
+    var cw = (w - 40 - gap) / 2;
+    var ch = (h - 46 - 52 - gap) / 2;
+    var i, col, row, x, yy, who, mine;
+    for (i = 0; i < CAST.length; i++) {
+      who = CAST[i];
+      col = i % 2;
+      row = (i / 2) | 0;
+      x = left + col * (cw + gap);
+      yy = top + row * (ch + gap);
+      mine = who.id === "ash";
+      c.save();
+      window.RidgeArt.roundRect(c, x, yy, cw, ch, 16);
+      c.clip();
+      c.fillStyle = mine ? "#1a2748" : "#121a36";
+      c.fillRect(x, yy, cw, ch);
+      c.fillStyle = "#2a263d";
+      c.fillRect(x, yy + ch - 14, cw, 14);
+      c.fillStyle = "#3f6b4a";
+      c.fillRect(x, yy + ch - 14, cw, 5);
+      c.restore();
+      c.lineWidth = mine ? 4 : 3;
+      c.strokeStyle = mine ? "#ffd27a" : "rgba(255,214,160,0.4)";
+      window.RidgeArt.roundRect(c, x, yy, cw, ch, 16);
+      c.stroke();
+      if (images[i]) {
+        c.imageSmoothingEnabled = true;
+        var figH = ch - 78;
+        var figW = figH * (160 / 200);
+        if (figW > cw - 16) { figW = cw - 16; figH = figW * (200 / 160); }
+        c.drawImage(images[i], x + (cw - figW) / 2, yy + ch - 58 - figH, figW, figH);
+      }
+      c.textAlign = "center";
+      c.font = "bold 22px sans-serif";
+      c.fillStyle = who.color;
+      c.fillText(who.name, x + cw / 2, yy + ch - 30);
+      c.font = "bold 14px sans-serif";
+      c.fillStyle = "#fff6e8";
+      c.fillText(mine ? "You" : "Open", x + cw / 2, yy + ch - 12);
+    }
+  }
+  function drawScene(look, t, images) {
+    var gw = 960, gh = 540, phoneH = 520;
+    var canvas = makeCanvas(gw, gh + phoneH);
+    var c = canvas.getContext("2d");
+    c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    c.imageSmoothingEnabled = false;
+    window.SOLDIER_LOOK = look;
+    window.RidgeArt.draw(c, sceneState(), t, null);
+    c.fillStyle = "rgba(7,13,34,0.82)";
+    c.fillRect(16, 16, 168, 26);
+    c.fillStyle = "#fff6e8";
+    c.font = "bold 14px sans-serif";
+    c.textAlign = "left";
+    c.fillText("In game", 26, 34);
+    drawPhone(c, gh, gw, phoneH, look, images);
+    return canvas;
+  }
+  function sheetsFor(look) {
+    var jobs = CAST.map(function (who) { return loadSvg(cardFor(look, who), 480, 600); });
+    return Promise.all(jobs).then(function (images) {
+      var t = 0.55;
+      return { sheet: drawSheet(look, t), scene: drawScene(look, t, images) };
+    });
+  }
+  function buildAll() {
+    var out = {};
+    var chain = Promise.resolve();
+    ORDER.forEach(function (look) {
+      chain = chain.then(function () {
+        return sheetsFor(look).then(function (pair) {
+          var box = document.createElement("div");
+          box.className = "sheet";
+          box.id = "look-" + look;
+          box.appendChild(pair.sheet);
+          box.appendChild(pair.scene);
+          document.getElementById("gallery").appendChild(box);
+          var slug = look === "current" ? "current" : look;
+          out["ridgefire-look-" + slug + ".png"] = pair.sheet.toDataURL("image/png");
+          out["ridgefire-look-" + slug + "-scene.png"] = pair.scene.toDataURL("image/png");
+        });
+      });
+    });
+    return chain.then(function () { window.SOLDIER_LOOK = liveLook; return out; });
+  }
+
+  var picks = document.getElementById("picks");
+  ORDER.forEach(function (id) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = meta(id).title;
+    b.className = id === liveLook ? "on" : "";
+    b.onclick = function () {
+      liveLook = id;
+      window.SOLDIER_LOOK = id;
+      var buttons = picks.querySelectorAll("button");
+      for (var i = 0; i < buttons.length; i++) buttons[i].className = buttons[i] === b ? "on" : "";
+    };
+    picks.appendChild(b);
+  });
+
+  var live = document.getElementById("live");
+  var lg = live.getContext("2d");
+  var clock = 0;
+  function frame(now) {
+    clock = now / 1000;
+    window.SOLDIER_LOOK = liveLook;
+    var S = sceneState();
+    var i, p;
+    for (i = 0; i < S.players.length; i++) {
+      p = S.players[i];
+      if (!p.crouch && p.onGround && p.aim === 0) p.run = clock * 8;
+      if (p.cool > 0) p.cool = 0.12 + 0.05 * Math.sin(clock * 18);
+    }
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    window.RidgeArt.draw(lg, S, clock, null);
+    requestAnimationFrame(frame);
+  }
+
+  var ready = buildAll().then(function (out) {
+    requestAnimationFrame(frame);
+    return out;
+  }).catch(function (err) {
+    var p = document.createElement("p");
+    p.textContent = "Preview failed: " + (err && err.message ? err.message : err);
+    document.body.appendChild(p);
+    throw err;
+  });
+  window.__exportLooks = function () { return ready; };
+})();
+</script>
+</body>
+</html>

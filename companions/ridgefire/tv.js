@@ -477,6 +477,11 @@
     return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
   }
   function soldierSvg(helm, color) {
+    var look = (window.RidgeArt && window.RidgeArt.lookId) ? window.RidgeArt.lookId() : (window.SOLDIER_LOOK || "current");
+    if (look !== "current" && window.RidgeSoldierLooks && window.RidgeSoldierLooks.cardSvg) {
+      var alt = window.RidgeSoldierLooks.cardSvg(look, helm, color);
+      if (alt) return alt;
+    }
     var dark = shadeHex(color, -60), top = "";
     if (helm === 1) top = '<path d="M68 58 L80 22 L92 58 Z" fill="' + dark + '"/><rect x="56" y="66" width="48" height="9" rx="2" fill="' + dark + '"/>';
     else if (helm === 2) top = '<path d="M62 74 A18 16 0 0 1 98 74 Z" fill="' + dark + '"/><rect x="42" y="68" width="76" height="9" rx="3" fill="' + dark + '"/>';

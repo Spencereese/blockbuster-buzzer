@@ -29,7 +29,9 @@ const PRECACHE_EXEMPT = new Set([
   "companions/sneak/index.html", /* redirect stub back to the hub */
   "companions/ridgefire/spike.js",
   "companions/ridgefire/spike-phone.html",
-  "companions/ridgefire/spike-tv.html" /* lag probes, not shipped pages */
+  "companions/ridgefire/spike-tv.html", /* lag probes, not shipped pages */
+  "companions/ridgefire/looks.js",
+  "companions/ridgefire/looks.html" /* soldier look drafts, not shipped */
 ]);
 /* Lobby is a join shell. It is in HUB.GAMES but not a registry card. */
 const REGISTRY_PAGE_ALLOW = new Set(["lobby"]);
