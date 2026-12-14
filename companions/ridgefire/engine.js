@@ -44,10 +44,10 @@
   var REVIVE_TIME = 1.6;
   var COLORS = ["#ff6a3d", "#36c5f0", "#9be15d", "#ffd23f"];
   var CAST = [
-    { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0, perk: "shield", perkName: "Starts shielded" },
-    { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1, perk: "fast", perkName: "Faster shots" },
-    { id: "nova", name: "Nova", color: "#9be15d", helm: 2, perk: "revive", perkName: "Quick rescue" },
-    { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, perk: "jump", perkName: "Higher jump" }
+    { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0 },
+    { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1 },
+    { id: "nova", name: "Nova", color: "#9be15d", helm: 2 },
+    { id: "pike", name: "Pike", color: "#ffd23f", helm: 3 }
   ];
   var SAVE_WINDOW = 5;
   var DOWN_TOTAL = 7;
@@ -444,8 +444,7 @@
       lastJd: 0, score: 0, active: true, shield: 0, pipeT: 0,
       safeX: 120 + slot * 50, who: "", name: "",
       downT: 0, lifeSpent: false, bub: false, out: false, offT: 0,
-      stat: { kills: 0, revives: 0, downs: 0, left: 0, secrets: 0, boss: 0, picks: 0, frees: 0 },
-      perked: false
+      stat: { kills: 0, revives: 0, downs: 0, left: 0, secrets: 0, boss: 0, picks: 0, frees: 0 }
     };
   }
 
@@ -705,8 +704,7 @@
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
   }
   function nearBody(down, up) {
-    var pad = up && up.who === "nova" ? 18 : 0;
-    return overlap(down.x - pad, down.y - pad, PW + pad * 2, PH + pad * 2, up.x, up.y, PW, PH);
+    return overlap(down.x, down.y, PW, PH, up.x, up.y, PW, PH);
   }
 
   function applyPick(S, p, kind) {
@@ -858,17 +856,7 @@
     if (p.weapon === "rifle") g = lv >= 3 ? 0.08 : lv === 2 ? 0.12 : 0.17;
     else if (p.weapon === "spread") g = lv >= 3 ? 0.24 : lv === 2 ? 0.27 : 0.3;
     else if (p.weapon === "laser") g = lv >= 3 ? 0.09 : 0.11;
-    if (p.who === "bolt") g *= 0.85;
     return g;
-  }
-  function jumpV(p) {
-    if (p && p.who === "pike") return JUMP_V * 1.12;
-    return JUMP_V;
-  }
-  function applyPerk(p) {
-    if (!p || p.perked || !p.who) return;
-    p.perked = true;
-    if (p.who === "ash" && !(p.shield > 0)) p.shield = 1;
   }
   function viewWidth(S) { return VIEW_W * (S.zoom || 1); }
   function freeBuddy(S, p) {
@@ -1045,7 +1033,6 @@
       if (!p.active) continue;
       anyActive++;
       var inp = inputs[p.uid] || { x: 0, y: 0, j: 0, jd: 0 };
-      applyPerk(p);
       if (p.inv > 0 && p.inv < 90) p.inv -= dt;
       if (p.flash > 0) p.flash -= dt;
       if (p.cool > 0) p.cool -= dt;
@@ -1133,7 +1120,7 @@
       var jd = inp.jd || 0;
       if (jd !== p.lastJd) {
         if (jd > p.lastJd && p.onGround) {
-          p.vy = jumpV(p);
+          p.vy = JUMP_V;
           p.onGround = false;
           ev(S, "jump", p.x, p.y + PH, p.slot);
         }
@@ -1604,6 +1591,6 @@
     enterZone: enterZone, groundTopAt: groundTopAt, aimFrom: aimFrom, AIM: AIM,
     ZONES: ZONES, CAST: CAST,
     lockScale: lockScale, awardsFor: awardsFor, applyPick: applyPick, dropLevel: dropLevel,
-    gapFor: gapFor, jumpV: jumpV, skipAct: skipAct, freeBuddy: freeBuddy
+    gapFor: gapFor, skipAct: skipAct, freeBuddy: freeBuddy
   };
 })(window);

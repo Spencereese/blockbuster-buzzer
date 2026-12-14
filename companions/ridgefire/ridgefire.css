@@ -59,8 +59,6 @@ body[data-companion="ridgefire"] #over {
 }
 .rf-card-name { display: block; margin-top: 0.15rem; font-size: 1.7rem; line-height: 1.05; font-weight: 800; color: var(--soldier, #fff6e8); }
 .rf-card-who { display: block; margin-top: 0.12rem; font-size: 1.2rem; line-height: 1.1; font-weight: 700; color: #fff6e8; }
-.rf-perk { display: flex; align-items: center; justify-content: center; margin-top: 0.2rem; color: #ffe2b8; font-size: 0.85rem; font-weight: 800; }
-.rf-perk svg { width: 1.1rem; height: 1.1rem; margin-right: 0.25rem; }
 .rf-lv { display: inline-flex; align-items: center; margin-left: 1.2vmin; }
 .rf-lv i { width: 1.6vmin; height: 1.6vmin; margin-right: 0.6vmin; border-radius: 50%; background: rgba(255,210,122,0.25); }
 .rf-lv i.is-on { background: #ffd27a; }

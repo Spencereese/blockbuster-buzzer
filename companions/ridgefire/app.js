@@ -45,10 +45,10 @@ function gNode() { return (room && room.ridgefire && room.ridgefire.g) || {}; }
 function stageNow() { return gNode().stage || "lobby"; }
 
 const CAST = [
-  { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0, perk: "shield", perkName: "Starts shielded" },
-  { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1, perk: "fast", perkName: "Faster shots" },
-  { id: "nova", name: "Nova", color: "#9be15d", helm: 2, perk: "revive", perkName: "Quick rescue" },
-  { id: "pike", name: "Pike", color: "#ffd23f", helm: 3, perk: "jump", perkName: "Higher jump" }
+  { id: "ash", name: "Ash", color: "#ff6a3d", helm: 0 },
+  { id: "bolt", name: "Bolt", color: "#36c5f0", helm: 1 },
+  { id: "nova", name: "Nova", color: "#9be15d", helm: 2 },
+  { id: "pike", name: "Pike", color: "#ffd23f", helm: 3 }
 ];
 function castById(id) {
   for (let i = 0; i < CAST.length; i++) if (CAST[i].id === id) return CAST[i];
@@ -236,12 +236,6 @@ function shadeHex(hex, amt) {
   const ch = (shift) => Math.max(0, Math.min(255, ((n >> shift) & 255) + amt));
   return "rgb(" + ch(16) + "," + ch(8) + "," + ch(0) + ")";
 }
-function perkSvg(perk) {
-  if (perk === "shield") return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 L26 8 V16 C26 22 16 28 16 28 C16 28 6 22 6 16 V8 Z" fill="none" stroke="#7ee7ff" stroke-width="2.4"/></svg>`;
-  if (perk === "fast") return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 16 H22 M16 9 L26 16 L16 23" fill="none" stroke="#ffd27a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  if (perk === "revive") return `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="13" r="4" fill="#9be15d"/><circle cx="21" cy="13" r="4" fill="#ffd23f"/><path d="M7 24 H25" stroke="#fff6e8" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-  return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5 L25 16 H20 V27 H12 V16 H7 Z" fill="#ff9f43"/></svg>`;
-}
 /* Standing scout, same shapes as the TV sprite, drawn as vectors so a big card stays sharp. */
 function soldierSvg(helm, color) {
   const dark = shadeHex(color, -60);
@@ -265,7 +259,7 @@ function paintCast(list) {
     const who = mineOn ? "You" : blocked ? owner.name : "Open";
     const cls = (mineOn ? "is-mine" : "") + (blocked ? " is-taken" : "");
     const label = blocked ? c.name + ", taken by " + owner.name : mineOn ? c.name + ", your soldier" : c.name + ", open";
-    return `<button type="button" data-who="${c.id}" class="${cls}" style="--soldier:${c.color}" aria-pressed="${mineOn ? "true" : "false"}" aria-label="${esc(label)}" ${blocked ? "disabled" : ""}><span class="rf-fig">${soldierSvg(c.helm, c.color)}</span><span class="rf-card-name">${esc(c.name)}</span><span class="rf-card-who">${esc(who)}</span><span class="rf-perk">${perkSvg(c.perk)}${esc(c.perkName)}</span></button>`;
+    return `<button type="button" data-who="${c.id}" class="${cls}" style="--soldier:${c.color}" aria-pressed="${mineOn ? "true" : "false"}" aria-label="${esc(label)}" ${blocked ? "disabled" : ""}><span class="rf-fig">${soldierSvg(c.helm, c.color)}</span><span class="rf-card-name">${esc(c.name)}</span><span class="rf-card-who">${esc(who)}</span></button>`;
   }).join("");
   if (box.__h !== html) { box.innerHTML = html; box.__h = html; }
 }
