@@ -144,34 +144,39 @@ body.tv {
   display: -webkit-flex; display: flex;
   -webkit-flex-wrap: wrap; flex-wrap: wrap;
   -webkit-align-items: flex-start; align-items: flex-start;
+  -webkit-align-content: flex-start; align-content: flex-start;
 }
 .wl-left {
-  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0;
+  -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0;
   display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
-  padding-right: 2rem;
+  padding-right: 1.6rem;
 }
 .wl-board {
-  -webkit-flex: 0 0 auto; flex: 0 0 auto;
-  width: 100%; max-width: 100%; box-sizing: border-box;
-  padding: 0.85rem 0.55rem 0.7rem; border-radius: 1.2rem;
+  -webkit-flex: 1 1 auto; flex: 1 1 auto;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: center; justify-content: center;
+  -webkit-align-items: center; align-items: center;
+  width: 100%; max-width: 100%; min-height: 8rem; box-sizing: border-box;
+  padding: 1.1rem 0.8rem; border-radius: 1.2rem;
   background: #0c326e; border: 0.45rem solid #f5c518;
   box-shadow: 0 0 0 0.28rem #102a5c, 0 0 2.4rem rgba(245, 197, 24, 0.28), inset 0 0 1.8rem rgba(0, 0, 0, 0.45);
   text-align: center; overflow: hidden;
 }
 .wl-row {
   display: -webkit-flex; display: flex;
-  width: 100%; box-sizing: border-box;
+  width: auto; max-width: 100%; box-sizing: border-box;
   -webkit-flex-direction: row; flex-direction: row;
-  -webkit-justify-content: flex-start; justify-content: flex-start;
+  -webkit-justify-content: center; justify-content: center;
   -webkit-align-items: stretch; align-items: stretch;
 }
 .wl-tile {
-  -webkit-box-flex: 1; -webkit-flex: 1 1 0%; flex: 1 1 0%;
-  min-width: 0; width: auto; max-width: none;
-  height: 4.6rem; margin: 0.12rem; border-radius: 0.28rem;
-  background: transparent; border: 0.12rem solid transparent;
+  -webkit-box-flex: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto;
+  width: 3.05rem; min-width: 0; max-width: none;
+  height: 4rem; margin: 0.1rem; border-radius: 0.28rem;
+  background: transparent; border: 0.1rem solid transparent;
   font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
-  font-weight: 800; font-size: 2.2rem; line-height: 4.4rem; color: #17141f; text-align: center;
+  font-weight: 800; font-size: 2.05rem; line-height: 4rem; color: #17141f; text-align: center;
   box-sizing: border-box; overflow: hidden;
 }
 .wl-tile.is-dead { background: transparent; border-color: transparent; }
@@ -199,9 +204,9 @@ body.tv {
   font-weight: 800; font-size: 2rem; letter-spacing: 0.16em; text-transform: uppercase; color: #f5c518;
 }
 .wl-banner {
-  margin: 0.8rem 0 0; min-height: 3.2rem; padding: 0.35rem 0.2rem;
-  font-size: 2rem; font-weight: 700; line-height: 1.35; text-align: left; color: #f7f2ea;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  margin: 0.7rem 0 0; min-height: 3.4rem; padding: 0.15rem 0.1rem;
+  font-size: 2.6rem; font-weight: 800; line-height: 1.25; text-align: left; color: #f7f2ea;
+  overflow: visible; white-space: normal;
 }
 .wl-banner.is-good { background: rgba(58, 165, 93, 0.3); color: #d8ffe5; }
 .wl-banner.is-bad {
@@ -214,45 +219,67 @@ body.tv {
 @-webkit-keyframes wl-pop { 0% { -webkit-transform: scale(0.85); opacity: 0.2; } 100% { -webkit-transform: scale(1); opacity: 1; } }
 @keyframes wl-pop { 0% { transform: scale(0.85); opacity: 0.2; } 100% { transform: scale(1); opacity: 1; } }
 .wl-scores {
-  list-style: none; margin: 0.8rem 0 0; padding: 0; width: 100%;
-  display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  list-style: none; margin: 0.55rem 0 0; padding: 0; width: 100%;
+  -webkit-flex: 1 0 100%; flex: 1 0 100%;
+  font-size: 0; letter-spacing: 0;
 }
 .wl-score {
-  -webkit-flex: 1 1 14rem; flex: 1 1 14rem; min-width: 14rem; margin: 0 0.7rem 0.7rem 0;
-  padding: 0.45rem 0.9rem 0.55rem; border-radius: 0.8rem;
-  border: 0.15rem solid rgba(245, 197, 24, 0.28); background: rgba(36, 22, 61, 0.85);
+  display: inline-block; vertical-align: top; box-sizing: border-box;
+  width: 25%; margin: 0; padding: 0 0.35rem 0.45rem;
+  font-size: 1rem; letter-spacing: normal;
 }
-.wl-score.is-turn { border-color: #f5c518; background: #3a2660; box-shadow: 0 0 1.2rem rgba(245, 197, 24, 0.5); }
+.wl-scores.is-n1 .wl-score { width: 50%; }
+.wl-scores.is-n2 .wl-score { width: 50%; }
+.wl-scores.is-n3 .wl-score { width: 33.33%; }
+.wl-scores.is-n4 .wl-score { width: 25%; }
+.wl-scores.is-n5 .wl-score,
+.wl-scores.is-n6 .wl-score { width: 33.33%; }
+.wl-scores.is-n7 .wl-score,
+.wl-scores.is-n8 .wl-score { width: 25%; }
+.wl-score-card {
+  padding: 0.35rem 0.65rem 0.4rem; border-radius: 0.8rem;
+  border: 0.15rem solid rgba(245, 197, 24, 0.45); background: #24163d;
+}
+.wl-score.is-turn .wl-score-card { border-color: #f5c518; background: #3a2660; box-shadow: 0 0 1.2rem rgba(245, 197, 24, 0.45); }
 .wl-score.is-off { opacity: 0.55; }
-.wl-score-name { margin: 0; font-size: 1.4rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wl-score-name i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.45rem; border-radius: 50%; }
-.wl-score-rb { margin: 0; font-size: 2.5rem; font-weight: 900; color: #ffe9a8; line-height: 1.05; }
-.wl-score-rb span {
-  display: block; font-size: 0.85rem; letter-spacing: 0.14em; text-transform: uppercase;
-  color: #f4efe4; font-weight: 800;
+.wl-score-name {
+  margin: 0; font-size: 1.55rem; font-weight: 800; line-height: 1.2;
+  color: #f7f2ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.wl-score-tot { margin: 0.2rem 0 0; font-size: 1.7rem; color: #ffe9a8; font-weight: 800; }
-.wl-used { margin: 0.7rem 0 0; width: 100%; font-size: 1.7rem; letter-spacing: 0.14em; color: #f4efe4; font-weight: 800; }
+.wl-score-name i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.4rem; border-radius: 50%; vertical-align: 0.05rem; }
+.wl-score-k {
+  margin: 0.28rem 0 0; font-size: 1.15rem; font-weight: 800; line-height: 1.15;
+  letter-spacing: 0.12em; text-transform: uppercase; color: #f4efe4;
+}
+.wl-score-rb { margin: 0; font-size: 2.2rem; font-weight: 900; line-height: 1.05; color: #ffe9a8; }
+.wl-score-tot { margin: 0.08rem 0 0; font-size: 1.85rem; font-weight: 800; line-height: 1.15; color: #ffe9a8; }
+.wl-used {
+  margin: 0.55rem 0 0; width: 100%; max-width: 100%;
+  font-size: 3rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.3; color: #f7f2ea;
+}
+.wl-used span,
+.wl-used b,
+.wl-used s {
+  display: inline-block; min-width: 1.15em; margin: 0 0.06rem 0.12rem;
+  padding: 0 0.04rem; text-align: center; line-height: 1.2;
+  border-radius: 0.14rem; text-decoration: none; font-weight: 800;
+}
 .wl-used .is-hit,
 .wl-used b.is-hit {
   color: #1a1030;
   background: #f5c518;
   text-decoration: none;
   font-weight: 900;
-  padding: 0 0.12rem;
-  border-radius: 0.18rem;
 }
 .wl-used .is-miss,
 .wl-used s.is-miss {
-  color: #2a0a0e;
-  background: #ffb4a8;
+  color: #d5d1dc;
+  background: #2a2633;
   text-decoration: line-through;
-  padding: 0 0.2rem;
-  border-radius: 0.18rem;
-  border-bottom: 0.14rem solid #2a0a0e;
+  text-decoration-color: #f4efe4;
 }
 .wl-right {
-  -webkit-flex: 0 0 30rem; flex: 0 0 30rem;
+  -webkit-flex: 0 0 20rem; flex: 0 0 20rem;
   display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
   -webkit-align-items: center; align-items: center; text-align: center;
   padding-top: 0.4rem;
@@ -266,7 +293,7 @@ body.tv {
   font-weight: 800; font-size: 2.6rem; line-height: 1.1; text-transform: uppercase; color: #ffe9a8;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.wl-wheel-box { position: relative; width: 30rem; height: 30rem; overflow: hidden; }
+.wl-wheel-box { position: relative; width: 20rem; height: 20rem; overflow: hidden; }
 .wl-wheel-stage { position: relative; width: 100%; height: 100%; }
 .wl-wheel-disc {
   position: absolute; top: 1.2rem; left: 1.2rem; right: 1.2rem; bottom: 1.2rem;

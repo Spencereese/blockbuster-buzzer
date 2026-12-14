@@ -532,10 +532,14 @@
       var row = room.players && room.players[pid];
       var off = !row || (window.GnHost ? window.GnHost.isGone(row, serverNow()) : row.on === false);
       html += '<li class="wl-score' + (pid === turn && S.ph !== "solved" && S.ph !== "over" ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
+        '<div class="wl-score-card">' +
         '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
-        '<p class="wl-score-rb"><span>Round</span>' + E.money((S.rb || {})[pid] || 0) + "</p>" +
-        '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) + "</p></li>";
+        '<p class="wl-score-k">Round</p>' +
+        '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
+        '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) + "</p></div></li>";
     }
+    var count = S.o.length || 1;
+    els["wl-scores"].className = "wl-scores is-n" + (count > 8 ? 8 : count);
     setHtml(els["wl-scores"], html);
   }
 
