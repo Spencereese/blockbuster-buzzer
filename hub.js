@@ -38,7 +38,6 @@
   var HOME_GAMES = [
     { id: "trivia", players: [2, 8], occasion: ["party", "family", "couples"], href: "companions/trivia/index.html", blurb: "Pick a trivia game. Each one plays its own way." },
     { id: "quiz", players: [2, 8], occasion: ["party", "family"], href: "companions/quiz/index.html", blurb: "Everyone answers on their phone. Fastest right answer scores most." },
-    { id: "trivwheel", players: [2, 6], occasion: ["party", "family"], href: "companions/trivwheel/index.html", blurb: "Pick a category, answer, and win the wedge. First to all six wins." },
     { id: "pursuit", players: [2, 8], occasion: ["party", "family"], href: "companions/pursuit/index.html", blurb: "Roll and move. Answer to win wedges, then race to the hub." },
     { id: "likely", players: [2, 12], occasion: ["party"], href: "companions/likely/index.html", blurb: "Vote for who fits. Matching the room scores." },
     { id: "fibhunt", players: [2, 10], occasion: ["party"], href: "companions/fibhunt/index.html", blurb: "Write a fake answer, then find the real one." },
@@ -135,7 +134,7 @@
   var TV_LABEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/></svg>';
   /* Same order as the TV picker (HUB.GAMES). Split trivia modes sit
      right after Trivia Night; they are not separate room types. */
-  var AFTER_TRIVIA = { quiz: 0.15, trivwheel: 0.3, pursuit: 0.45, likely: 0.6, fibhunt: 0.75 };
+  var AFTER_TRIVIA = { quiz: 0.2, pursuit: 0.4, likely: 0.6, fibhunt: 0.8 };
   function byHubOrder(rows) {
     var rank = {}, list = (window.HUB && window.HUB.GAMES) || [], i;
     for (i = 0; i < list.length; i++) rank[list[i]] = i;

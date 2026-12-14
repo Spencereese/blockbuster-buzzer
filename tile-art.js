@@ -105,12 +105,6 @@
         '<circle cx="72" cy="68" r="18" fill="#7ec8ff"/>' +
         '<path d="M64 68l5 5 10-11" fill="none" stroke="#071018" stroke-width="4" stroke-linecap="round"/>')
     },
-    trivwheel: {
-      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#241808"/>' + pie(24, 26, 14, PIE, "#241808") +
-        '<path d="M20 4h8l-4 8z" fill="#ffc14d"/>' +
-        '<circle cx="24" cy="26" r="3" fill="#fff8ee"/>'),
-      motif: svg("0 0 100 100", pie(50, 54, 40, PIE, "rgba(0,0,0,0)") + '<path d="M42 6h16l-8 16z" fill="#ffc14d"/>')
-    },
     pursuit: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#102018"/>' +
         '<circle cx="24" cy="24" r="15" fill="none" stroke="#7dcea0" stroke-width="3"/>' +

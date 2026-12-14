@@ -210,29 +210,29 @@ let lenPref = prefs.plen === "quick" ? "quick" : "classic";
    category set ("" = Game Night, "six" = Classic Six). */
 let teamsPref = [2, 3, 4].indexOf(prefs.pteams) !== -1 ? prefs.pteams : 0;
 let csetPref = prefs.cset === "six" ? "six" : "";
-/* Wheel (internally "wedges", the old Category wheel) is its own mode button. */
-let classicPref = prefs.classic === true || prefs.mode === "wedges";
-if (classicPref) modePref = "answer";
+/* Category Wheel is retired. Saved "classic" / "wedges" prefs open Quiz.
+   A room already playing wedges can still finish; the lobby will not start
+   a new one. ?play=wheel and ?play=wedges are ignored. */
+let classicPref = false;
+if (prefs.mode === "wedges" || prefs.classic === true) modePref = "answer";
 /* A home tile opens one mode (?play=). Trivia Night has no play param.
    The room stays game "trivia" either way, so old links and saved rooms
    still land here. */
 const PLAY_LOCK = (function () {
   try {
     const p = new URLSearchParams(location.search).get("play");
-    const map = { quiz: "answer", answer: "answer", wheel: "wedges", wedges: "wedges", pursuit: "pursuit", likely: "vote", vote: "vote", fib: "fib" };
+    const map = { quiz: "answer", answer: "answer", pursuit: "pursuit", likely: "vote", vote: "vote", fib: "fib" };
     return map[p] || "";
   } catch (e) { return ""; }
 })();
-const PLAY_TITLES = { answer: "Quiz", wedges: "Category Wheel", pursuit: "Pursuit", vote: "Most Likely To", fib: "Fib Hunt" };
+const PLAY_TITLES = { answer: "Quiz", pursuit: "Pursuit", vote: "Most Likely To", fib: "Fib Hunt" };
 const PLAY_HOW = {
   answer: "Everyone answers on their phone. Fastest right answer scores most.",
-  wedges: "Take turns picking a category. A right answer wins its wedge. First to all six wins.",
   pursuit: "Roll, move, and answer. Win a wedge at each HQ, then race into the hub.",
   vote: "Vote for who fits the prompt, yourself included. Vote with the room to score.",
   fib: "Write a fake answer, then find the real one. Truth scores, and so does a fool."
 };
-if (PLAY_LOCK === "wedges") { classicPref = true; modePref = "answer"; }
-else if (PLAY_LOCK) { classicPref = false; modePref = PLAY_LOCK; }
+if (PLAY_LOCK) { classicPref = false; modePref = PLAY_LOCK; }
 if (PLAY_LOCK && modePref === "answer" && packId === "fibs") packId = "mix";
 function playTitle() { return PLAY_LOCK ? (PLAY_TITLES[PLAY_LOCK] || "Trivia Night") : "Trivia Night"; }
 const wedgeWinPref = false;
@@ -5899,7 +5899,8 @@ function bind() {
     const btn = event.target.closest("[data-mode]");
     if (!btn || PLAY_LOCK) return;
     const picked = btn.getAttribute("data-mode");
-    classicPref = picked === "wheel";
+    if (picked === "wheel") return;
+    classicPref = false;
     modePref = ["answer", "vote", "fib", "pursuit"].indexOf(picked) !== -1 ? picked : "answer";
     if (modePref === "fib" && !classicPref) {
       if (!allFibPacks().some((pack) => pack.id === packId)) packId = "fibs";

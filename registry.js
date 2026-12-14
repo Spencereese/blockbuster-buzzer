@@ -178,11 +178,10 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "Pick Trivia Night on the TV, or open Quiz, Category Wheel, Pursuit, Most Likely To, or Fib Hunt on their own. Scan the QR code to join. The first phone in hosts and still plays.",
+          "Pick Trivia Night on the TV, or open Quiz, Pursuit, Most Likely To, or Fib Hunt on their own. Scan the QR code to join. The first phone in hosts and still plays.",
           "Quiz: everyone locks in an answer on their phone before the clock runs out. Fast answers and streaks score more.",
           "Twists: last place gets the Screw (a rival gets 6 seconds), Bluff rounds (write a fake, spot the truth: +600, +300 per player fooled) and a final: Ghost (double points, miss once for half points, survive for +1000), Double or Wager (bet up to your score).",
           "Pursuit: the board game. Roll, move and answer on your phone. Win a wedge at each HQ, then roll into the hub for the final.",
-          "Category wheel: take turns picking a category. Answer right to win its wedge. First to all 6 wins.",
           "Most Likely To: vote for who fits best, yourself included. Vote with the room for +50.",
           "Fib Hunt: write a fake answer, then find the real one. +100 for the truth, +50 per player you fool.",
           "Pause or quit from the TV's Back button or the phone's back arrow. The host can flip a wrong call and undo it."
@@ -226,44 +225,6 @@ window.HUB = {
           "Last place can hand someone the Screw: that player gets only a few seconds.",
           "Some rounds are bluffs: write a fake answer and spot the real one.",
           "The last question is a finale. Ghost, double, or wager, from the settings."
-        ]
-      }
-    },
-    {
-      id: "trivwheel",
-      title: "Category Wheel",
-      blurb: "Pick a category, answer, and win the wedge. First to all six wins.",
-      players: [2, 6],
-      mins: 20,
-      href: "companions/trivwheel/index.html",
-      mark: "Wh",
-      icon: "pick",
-      ready: true,
-      category: "game",
-      shelf: "trivia",
-      play: "wheel",
-      engine: "trivia",
-      theme: {
-        bg: "#241808",
-        surface: "#3a2810",
-        ink: "#fff8ee",
-        title: "#ffe6bf",
-        accent: "#ffc14d",
-        accentInk: "#2a1a06",
-        overBg: "#3a1830",
-        overInk: "#fff6ea",
-        scheme: "dark",
-        themeColor: "#241808",
-        markFrom: "#ffc14d",
-        markTo: "#3a2810",
-        markInk: "#2a1a06",
-        cardBg: "linear-gradient(160deg, #8a5a18 0%, #3a2810 55%, #1a1008 100%)"
-      },
-      rules: {
-        summary: [
-          "Take turns. On your turn, pick a category that is still open.",
-          "Answer on your phone. Right wins that wedge. Wrong leaves it open.",
-          "First player to hold all six wedges wins."
         ]
       }
     },
@@ -1282,7 +1243,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "quiz", "trivwheel", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

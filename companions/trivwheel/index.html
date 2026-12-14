@@ -2,18 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Category Wheel · Game Night</title>
+<title>Trivia Night · Game Night</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#241808">
+<meta name="theme-color" content="#17141f">
 <script>
 (function () {
-  var extra = location.search || "";
-  if (extra.charAt(0) === "?") extra = "&" + extra.slice(1);
-  location.replace("../trivia/index.html?play=wheel" + extra + location.hash);
+  var params = new URLSearchParams(location.search);
+  params.delete("play");
+  var q = params.toString();
+  location.replace("../trivia/index.html" + (q ? "?" + q : "") + location.hash);
 })();
 </script>
 </head>
-<body class="companion" data-companion="trivwheel">
-<p>Opening Category Wheel…</p>
+<body>
+<p>Opening Trivia Night…</p>
 </body>
 </html>
