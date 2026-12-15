@@ -4,7 +4,15 @@
      fonts named below installed on the machine). All shapes are drawn here;
      no outside images. Fonts are SIL OFL and only baked into the JPEGs. -->
 <html><head><meta charset="utf-8">
-<style>html,body{margin:0;background:#000;overflow:hidden}svg{display:block;width:100vw;height:100vh}</style>
+<style>
+@font-face { font-family: "Titan One"; src: url("fonts/TitanOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Luckiest Guy"; src: url("fonts/LuckiestGuy-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Anton"; src: url("fonts/Anton-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Archivo Black"; src: url("fonts/ArchivoBlack-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Russo One"; src: url("fonts/RussoOne-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Bungee"; src: url("fonts/Bungee-Regular.ttf") format("truetype"); }
+html,body{margin:0;background:#000;overflow:hidden}svg{display:block;width:100vw;height:100vh}
+</style>
 </head><body>
 <script>
 var q = new URLSearchParams(location.search);
@@ -390,6 +398,127 @@ var D = {
       '<g filter="url(#sh)">' + rfScout(700, 690, 2.0, "#ff6a3d", "#b83a18") + rfScout(560, 700, 1.9, "#36c5f0", "#1678a0") + '</g>' +
       rfMuzzle(830, 556, 1.6, 0) + rfBullets(860, 556, 60, 0, 4, "#fff3b0"),
       '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="100" y="560" font-size="150" fill="#fff">RIDGE</text><text x="100" y="730" font-size="170" fill="#ff9f43">FIRE</text></g>');
+  },
+  quiz: function () {
+    function bar(y, on, letter) {
+      return '<g transform="translate(1040 ' + y + ')" filter="url(#sh)">' +
+        '<rect width="460" height="100" rx="24" fill="' + (on ? "#ffc93c" : "#16345c") + '" stroke="' + (on ? "#fff1a8" : "#7ec8ff") + '" stroke-width="6"/>' +
+        '<circle cx="52" cy="50" r="26" fill="' + (on ? "#1a1030" : "#7ec8ff") + '"/>' +
+        '<text x="52" y="60" text-anchor="middle" font-family="Archivo Black" font-size="28" fill="' + (on ? "#ffc93c" : "#071018") + '">' + letter + '</text>' +
+        '<path d="M104 50h' + (on ? "280" : "170") + '" stroke="' + (on ? "#1a1030" : "#7ec8ff") + '" stroke-width="14" stroke-linecap="round"' + (on ? "" : ' opacity=".65"') + "/>" +
+        "</g>";
+    }
+    return finish('<radialGradient id="bg" cx="70%" cy="40%" r="80%"><stop offset="0" stop-color="#2a6cb0"/><stop offset="0.5" stop-color="#14345c"/><stop offset="1" stop-color="#071018"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1280, 360, 26, "rgba(255,255,255,0.05)") +
+      '<circle cx="1280" cy="360" r="280" fill="#7ec8ff" opacity="0.28" filter="url(#glow)"/>' +
+      bar(120, false, "A") + bar(250, true, "B") + bar(380, false, "C") + bar(510, false, "D") +
+      '<g transform="translate(960 730)" filter="url(#sh)"><circle r="78" fill="#0c1830" stroke="#7ec8ff" stroke-width="14"/>' +
+      '<path d="M0 6L-22 -36M0 6L32 -16" fill="none" stroke="#ffc93c" stroke-width="12" stroke-linecap="round"/></g>',
+      '<g filter="url(#sh)" font-family="Archivo Black"><text x="90" y="760" font-size="240" fill="#fff">QUIZ</text></g>');
+  },
+  pursuit: function () {
+    var cols = ["#ffd23f", "#7ec8ff", "#ff8fb8", "#c9a6ff", "#ffb347", "#fff"];
+    var s = "", i, a0, a1, cx = 1240, cy = 440, R = 280, r = 150;
+    for (i = 0; i < 6; i++) {
+      a0 = -Math.PI / 2 + i / 6 * Math.PI * 2;
+      a1 = -Math.PI / 2 + (i + 1) / 6 * Math.PI * 2;
+      s += '<path d="M' + (cx + Math.cos(a0) * r) + " " + (cy + Math.sin(a0) * r) +
+        "L" + (cx + Math.cos(a0) * R) + " " + (cy + Math.sin(a0) * R) +
+        "A" + R + " " + R + " 0 0 1 " + (cx + Math.cos(a1) * R) + " " + (cy + Math.sin(a1) * R) +
+        "L" + (cx + Math.cos(a1) * r) + " " + (cy + Math.sin(a1) * r) +
+        "A" + r + " " + r + " 0 0 0 " + (cx + Math.cos(a0) * r) + " " + (cy + Math.sin(a0) * r) +
+        'Z" fill="' + cols[i] + '" stroke="#0c1c14" stroke-width="8"/>';
+      s += '<circle cx="' + (cx + Math.cos((a0 + a1) / 2) * (R + 48)) + '" cy="' + (cy + Math.sin((a0 + a1) / 2) * (R + 48)) + '" r="16" fill="#e8fff0"/>';
+    }
+    return finish('<radialGradient id="bg" cx="70%" cy="45%" r="80%"><stop offset="0" stop-color="#1f6b45"/><stop offset="0.55" stop-color="#143828"/><stop offset="1" stop-color="#071610"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1240, 440, 24, "rgba(255,255,255,0.045)") +
+      '<circle cx="1240" cy="440" r="360" fill="#7dcea0" opacity="0.22" filter="url(#glow)"/>' +
+      '<g filter="url(#sh)">' + s +
+      '<circle cx="1240" cy="440" r="150" fill="#0c1c14" stroke="#ffd23f" stroke-width="10"/>' +
+      '<g transform="translate(1240 440)">' +
+      '<rect x="-58" y="-58" width="116" height="116" rx="22" fill="#fff8ec" stroke="#143828" stroke-width="8"/>' +
+      '<g fill="#143828"><circle cx="-24" cy="-24" r="9"/><circle cx="24" cy="-24" r="9"/><circle cx="-24" cy="24" r="9"/><circle cx="24" cy="24" r="9"/><circle cx="0" cy="0" r="9"/></g>' +
+      "</g></g>",
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="760" font-size="150" fill="#fff">PURSUIT</text></g>');
+  },
+  likely: function () {
+    function person(x, y, s, col, ring) {
+      return '<g transform="translate(' + x + " " + y + ") scale(" + s + ')" filter="url(#sh)">' +
+        (ring ? '<circle cy="-40" r="150" fill="none" stroke="#ffd23f" stroke-width="14"/>' : "") +
+        '<circle cy="-118" r="48" fill="' + col + '"/>' +
+        '<path d="M-78 -36h156c4 78 -24 150 -78 168c-54 -18 -82 -90 -78 -168z" fill="' + col + '"/>' +
+        "</g>";
+    }
+    return finish('<radialGradient id="bg" cx="72%" cy="42%" r="80%"><stop offset="0" stop-color="#a84878"/><stop offset="0.5" stop-color="#5a2040"/><stop offset="1" stop-color="#1a0c14"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1200, 420, 26, "rgba(255,255,255,0.05)") +
+      '<circle cx="1200" cy="430" r="300" fill="#ff8fb8" opacity="0.28" filter="url(#glow)"/>' +
+      person(980, 560, 1.15, "#ffd0e4", false) + person(1220, 520, 1.45, "#fff", true) + person(1480, 560, 1.15, "#ffd0e4", false) +
+      '<g fill="#ffd23f"><circle cx="1080" cy="250" r="10"/><circle cx="1360" cy="220" r="8"/><circle cx="1500" cy="320" r="7"/></g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="640" font-size="120" fill="#fff">MOST</text><text x="90" y="790" font-size="150" fill="#ffd23f">LIKELY</text></g>');
+  },
+  fibhunt: function () {
+    function slip(x, y, rot, face) {
+      var body = face === "real"
+        ? '<path d="M-70 -10h90M-70 28h140" stroke="#0e6e68" stroke-width="12" stroke-linecap="round"/><path d="M70 -28l28 28-28 28" fill="none" stroke="#0e6e68" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>'
+        : '<path d="M-90 -16h120M-70 22h80" stroke="#9aa8a6" stroke-width="12" stroke-linecap="round"/>';
+      return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')" filter="url(#sh)">' +
+        '<rect x="-160" y="-100" width="320" height="200" rx="22" fill="' + (face === "real" ? "#e8fff8" : "#f4f7f6") + '" stroke="' + (face === "real" ? "#5ee0c5" : "#c9d4d2") + '" stroke-width="8"/>' +
+        body + "</g>";
+    }
+    return finish('<radialGradient id="bg" cx="72%" cy="42%" r="80%"><stop offset="0" stop-color="#14887c"/><stop offset="0.5" stop-color="#0e3c40"/><stop offset="1" stop-color="#071416"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1220, 420, 26, "rgba(255,255,255,0.045)") +
+      '<circle cx="1220" cy="420" r="300" fill="#5ee0c5" opacity="0.24" filter="url(#glow)"/>' +
+      slip(1040, 300, -16, "fake") + slip(1460, 320, 14, "fake") + slip(1240, 470, -2, "real") +
+      '<g transform="translate(1460 640) rotate(18)" filter="url(#sh)">' +
+      '<circle r="78" fill="#bfeee4" opacity="0.35"/><circle r="78" fill="none" stroke="#e8fff8" stroke-width="16"/>' +
+      '<path d="M54 54l70 70" stroke="#e8fff8" stroke-width="18" stroke-linecap="round"/></g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="680" font-size="170" fill="#fff">FIB</text><text x="90" y="840" font-size="150" fill="#5ee0c5">HUNT</text></g>');
+  },
+  buzzer: function () {
+    var holes = "", i;
+    for (i = 0; i < 8; i++) holes += '<rect x="' + (80 + i * 70) + '" y="36" width="28" height="22" rx="4" fill="#26345e"/>';
+    return finish('<radialGradient id="bg" cx="70%" cy="40%" r="80%"><stop offset="0" stop-color="#1a62d6"/><stop offset="0.45" stop-color="#102044"/><stop offset="1" stop-color="#050814"/></radialGradient>' +
+      '<radialGradient id="btn" cx="40%" cy="30%" r="70%"><stop offset="0" stop-color="#ff8a7a"/><stop offset="0.5" stop-color="#e5243b"/><stop offset="1" stop-color="#8f0f20"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1200, 420, 26, "rgba(255,255,255,0.05)") +
+      '<circle cx="1200" cy="430" r="280" fill="#f5c518" opacity="0.28" filter="url(#glow)"/>' +
+      '<g transform="translate(200 70)">' + holes + "</g>" +
+      '<g transform="translate(1220 470)" filter="url(#sh)"><ellipse cx="0" cy="70" rx="230" ry="54" fill="#0a1224"/>' +
+      '<rect x="-230" y="0" width="460" height="70" fill="#121c32"/><ellipse cx="0" cy="0" rx="230" ry="64" fill="#1a3058"/>' +
+      '<ellipse cx="0" cy="-28" rx="168" ry="52" fill="url(#btn)"/><ellipse cx="-40" cy="-46" rx="56" ry="14" fill="#fff" opacity="0.4"/></g>',
+      '<g filter="url(#sh)" font-family="Anton"><text x="90" y="780" font-size="200" fill="#f5c518">BUZZER</text></g>');
+  },
+  spontuneous: function () {
+    function note(x, y, rot, s) {
+      return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ") scale(" + s + ')" filter="url(#sh)">' +
+        '<path d="M20 -10V-120" stroke="#fffaf6" stroke-width="12" stroke-linecap="round"/>' +
+        '<ellipse cx="0" cy="0" rx="32" ry="20" fill="#ffe36b"/></g>';
+    }
+    return finish('<radialGradient id="bg" cx="72%" cy="40%" r="80%"><stop offset="0" stop-color="#ff8c14"/><stop offset="0.5" stop-color="#c45210"/><stop offset="1" stop-color="#3a1408"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 400, 24, "rgba(255,255,255,0.06)") +
+      '<circle cx="1200" cy="420" r="280" fill="#ffe36b" opacity="0.3" filter="url(#glow)"/>' +
+      note(980, 280, -20, 1.3) + note(1120, 180, 10, 1) + note(1500, 240, 24, 1.4) +
+      '<g transform="translate(1260 500)" filter="url(#sh)">' +
+      '<rect x="-54" y="-210" width="108" height="190" rx="54" fill="#2a1208"/>' +
+      '<rect x="-38" y="-194" width="76" height="130" rx="38" fill="#ffe36b"/>' +
+      '<path d="M-86 -10a86 70 0 0 0 172 0" fill="none" stroke="#2a1208" stroke-width="16"/>' +
+      '<path d="M0 60v80M-46 140h92" stroke="#2a1208" stroke-width="16" stroke-linecap="round"/></g>',
+      '<g filter="url(#sh)" font-family="Anton"><text x="80" y="700" font-size="92" fill="#fffaf6">SPONTUNEOUS</text></g>');
+  },
+  lobby: function () {
+    var blocks = "", i, letters = "PLAY";
+    for (i = 0; i < 4; i++) {
+      blocks += '<g transform="translate(' + (980 + i * 140) + ' 280)" filter="url(#sh)">' +
+        '<rect width="120" height="140" rx="18" fill="#fff8ec"/>' +
+        '<text x="60" y="98" text-anchor="middle" font-family="Anton" font-size="72" fill="#1a1030">' + letters.charAt(i) + "</text></g>";
+    }
+    function head(x) {
+      return '<g transform="translate(' + x + ' 640)"><circle cy="-70" r="28" fill="#ffe9a8"/><path d="M-36 -20h72c2 36 -12 64 -36 72c-24 -8 -38 -36 -36 -72z" fill="#ffe9a8"/></g>';
+    }
+    return finish('<radialGradient id="bg" cx="70%" cy="42%" r="80%"><stop offset="0" stop-color="#5c3d78"/><stop offset="0.55" stop-color="#262233"/><stop offset="1" stop-color="#120e18"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1240, 400, 24, "rgba(255,255,255,0.045)") +
+      '<circle cx="1240" cy="400" r="280" fill="#ffb087" opacity="0.22" filter="url(#glow)"/>' +
+      blocks + head(1120) + head(1260) + head(1400),
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="760" font-size="170" fill="#fff">LOBBY</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";

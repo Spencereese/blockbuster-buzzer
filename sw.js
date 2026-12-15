@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v153";
+var CACHE = "blockbuster-hub-v154";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -105,6 +105,20 @@ var ASSETS = [
   "./picker-art/wtj-back.jpg",
   "./picker-art/ridgefire-card.jpg",
   "./picker-art/ridgefire-back.jpg",
+  "./picker-art/quiz-card.jpg",
+  "./picker-art/quiz-back.jpg",
+  "./picker-art/pursuit-card.jpg",
+  "./picker-art/pursuit-back.jpg",
+  "./picker-art/likely-card.jpg",
+  "./picker-art/likely-back.jpg",
+  "./picker-art/fibhunt-card.jpg",
+  "./picker-art/fibhunt-back.jpg",
+  "./picker-art/buzzer-card.jpg",
+  "./picker-art/buzzer-back.jpg",
+  "./picker-art/spontuneous-card.jpg",
+  "./picker-art/spontuneous-back.jpg",
+  "./picker-art/lobby-card.jpg",
+  "./picker-art/lobby-back.jpg",
   "./picker-art/dungeons-card.jpg",
   "./picker-art/dungeons-back.jpg",
   "./gn-bridge.js",
@@ -388,8 +402,49 @@ self.addEventListener("fetch", function (event) {
     event.respondWith(networkFirst(request));
     return;
   }
+  /* Pictures: a good cache hit, else a good network image. Never hand the
+     page an HTML error, a 404, or an opaque body. If both miss, reject so
+     the picker's onerror title card can show. */
+  if (isImageRequest(url)) {
+    event.respondWith(imageFetch(request));
+    return;
+  }
   event.respondWith(cacheFirst(request));
 });
+
+function isImageRequest(url) {
+  return /\.(?:png|jpe?g|gif|webp|svg|avif|ico)$/i.test(url.pathname);
+}
+
+function usableImage(response) {
+  var type;
+  if (!response) return false;
+  if (response.type === "opaque" || response.type === "opaqueredirect") return false;
+  if (response.status !== 200) return false;
+  type = (response.headers.get("content-type") || "").toLowerCase();
+  if (type.indexOf("text/html") !== -1 || type.indexOf("text/plain") !== -1) return false;
+  if (type.indexOf("application/json") !== -1 || type.indexOf("application/xhtml") !== -1) return false;
+  return type.indexOf("image/") === 0 || type.indexOf("application/octet-stream") === 0;
+}
+
+function imageFetch(request) {
+  return caches.open(CACHE).then(function (cache) {
+    return cache.match(request, { ignoreSearch: true }).then(function (hit) {
+      var goodHit = usableImage(hit) ? hit : null;
+      var network = fetch(request).then(function (response) {
+        if (!usableImage(response)) return null;
+        if (!request.headers.get("range")) cache.put(request, response.clone()).catch(function () {});
+        return response;
+      }).catch(function () { return null; });
+      if (goodHit) return goodHit;
+      return network.then(function (response) {
+        if (response) return response;
+        if (usableImage(hit)) return hit;
+        return Promise.reject(new Error("image"));
+      });
+    });
+  });
+}
 
 function networkFirst(request) {
   return caches.open(CACHE).then(function (cache) {

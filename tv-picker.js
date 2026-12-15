@@ -47,9 +47,12 @@
     var order = HUB.GAMES && HUB.GAMES.length ? HUB.GAMES : [];
     var i, j, c, g;
     for (i = 0; i < order.length; i++) {
-      if (!START[order[i]]) continue;
+      /* Category Wheel (trivwheel) left the menu in 2.122.0. "wheel" is
+         Wheel of Misfortune and still belongs here. */
+      if (order[i] === "trivwheel" || !START[order[i]]) continue;
+      c = null;
       for (j = 0; j < HUB.companions.length; j++) if (HUB.companions[j].id === order[i]) c = HUB.companions[j];
-      if (!c || c.id !== order[i] || c.menu === false) continue;
+      if (!c || c.id !== order[i] || c.menu === false || c.title === "Category Wheel") continue;
       g = {
         id: c.id,
         title: c.title,
@@ -57,6 +60,7 @@
         min: c.players ? c.players[0] : FALLBACK.players[0],
         max: c.players ? c.players[1] : FALLBACK.players[1],
         mins: c.mins || FALLBACK.mins,
+        tone: toneOf(c),
         card: ART[c.id] ? ART[c.id].card : "picker-art/" + c.id + "-card.jpg",
         back: ART[c.id] ? ART[c.id].back : "picker-art/" + c.id + "-back.jpg"
       };
@@ -149,10 +153,54 @@
   }
   function rowOffset(n, c) { return Math.max(0, Math.min(c - 1, n - VISIBLE)); }
 
+  function toneOf(c) {
+    var t = (c && c.theme) || {};
+    if (t.cardBg) return t.cardBg;
+    if (t.markFrom && t.markTo) return "linear-gradient(160deg," + t.markFrom + " 0%," + t.markTo + " 100%)";
+    if (t.bg) return t.bg;
+    return "linear-gradient(160deg,#5c3d78 0%,#1c1829 100%)";
+  }
+  function toneStyle(g) {
+    var bg = String(g && g.tone || "").replace(/["'<>]/g, "");
+    return bg ? ' style="background:' + bg + '"' : "";
+  }
+  function addClass(el, name) {
+    if (!el || !name) return;
+    if ((" " + el.className + " ").indexOf(" " + name + " ") === -1) el.className += (el.className ? " " : "") + name;
+  }
+  /* The picture stays hidden until it actually decodes. A 404, an HTML
+     body, or a drop on a flaky link never paints the broken-image icon:
+     the drawn title card stays up instead. */
+  function missImg(img) {
+    if (!img || img.getAttribute("data-miss") === "1") return;
+    img.setAttribute("data-miss", "1");
+    img.onload = null;
+    img.onerror = null;
+    img.removeAttribute("src");
+    addClass(img.parentNode, "is-miss");
+  }
+  function armOne(img) {
+    var src;
+    if (!img || img.getAttribute("data-armed") === "1") return;
+    img.setAttribute("data-armed", "1");
+    src = img.getAttribute("data-src") || "";
+    if (!src) { missImg(img); return; }
+    img.onload = function () {
+      if (!img.naturalWidth) { missImg(img); return; }
+      addClass(img.parentNode, "is-ready");
+    };
+    img.onerror = function () { missImg(img); };
+    img.src = src;
+  }
+  function armImages(root) {
+    var list = (root || document).querySelectorAll("img[data-src]"), i;
+    for (i = 0; i < list.length; i++) armOne(list[i]);
+  }
   function card(id, key, i) {
     var g = byId[id];
     return '<button type="button" class="pk-f pk-card' + (fits(g) ? "" : " is-off") + '" data-id="' + id + '" data-key="' + key + ":" + id +
-      '" data-col="' + i + '" aria-label="' + esc(g.title) + '"><img src="' + g.card + '" alt="">' +
+      '" data-col="' + i + '" aria-label="' + esc(g.title) + '"><img alt="" data-src="' + g.card + '">' +
+      '<span class="pk-fallback"' + toneStyle(g) + "><i></i><b>" + esc(g.title) + "</b></span>" +
       (isFav(id) ? '<span class="pk-heart" aria-hidden="true">\u2665</span>' : "") + "</button>";
   }
   function render() {
@@ -164,6 +212,7 @@
       html += "</div></section>";
     }
     els.rowsIn.innerHTML = html;
+    armImages(els.rowsIn);
     if (focusHome) {
       focusHome = false;
       zone = allZone();
@@ -270,9 +319,12 @@
     if (bgShown !== id) {
       bgShown = id;
       var next = bgOn === "a" ? els.bgB : els.bgA, prev = bgOn === "a" ? els.bgA : els.bgB;
+      var teaser = window.GnTeaser && window.GnTeaser.has(id) ? window.GnTeaser.html(id) : "";
       bgOn = bgOn === "a" ? "b" : "a";
-      next.innerHTML = window.GnTeaser ? window.GnTeaser.html(id) : "";
-      next.className = "pk-bg is-on";
+      next.innerHTML = '<img class="pk-backimg" alt="" data-src="' + g.back + '">' +
+        '<span class="pk-backfall"' + toneStyle(g) + "><i></i><b>" + esc(g.title) + "</b></span>" + teaser;
+      next.className = "pk-bg is-on" + (teaser ? "" : " needs-fall");
+      armImages(next);
       prev.className = "pk-bg";
       if (prev.innerHTML && !(window.setTimeout === undefined)) window.setTimeout(function () { if (prev.className.indexOf("is-on") === -1) prev.innerHTML = ""; }, 520);
     }
