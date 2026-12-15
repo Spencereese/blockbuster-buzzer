@@ -48,6 +48,31 @@ function showMiss(text) {
   if (els.miss) els.miss.hidden = false;
 }
 function title(id) { const c = (window.HUB.companions || []).find((x) => x.id === id); return c ? c.title : id; }
+function toneStyle(id) {
+  const c = (window.HUB.companions || []).find((x) => x.id === id);
+  const t = (c && c.theme) || {};
+  const bg = t.cardBg || (t.markFrom && t.markTo ? "linear-gradient(160deg," + t.markFrom + " 0%," + t.markTo + " 100%)" : (t.bg || ""));
+  return bg ? ' style="background:' + String(bg).replace(/["'<>]/g, "") + '"' : "";
+}
+function missImg(img) {
+  if (!img || img.getAttribute("data-miss") === "1") return;
+  img.setAttribute("data-miss", "1");
+  img.onload = null;
+  img.onerror = null;
+  img.removeAttribute("src");
+  if (img.parentNode && img.parentNode.classList) img.parentNode.classList.add("is-miss");
+}
+function armImages(root) {
+  (root || document).querySelectorAll("img[data-src]").forEach((img) => {
+    if (img.getAttribute("data-armed") === "1") return;
+    img.setAttribute("data-armed", "1");
+    const src = img.getAttribute("data-src") || "";
+    if (!src) { missImg(img); return; }
+    img.onload = () => { if (!img.naturalWidth) { missImg(img); return; } if (img.parentNode && img.parentNode.classList) img.parentNode.classList.add("is-ready"); };
+    img.onerror = () => missImg(img);
+    img.src = src;
+  });
+}
 
 function joinUrl(c) {
   const u = new URL("./", location.href);
@@ -113,7 +138,8 @@ function render() {
   const key = host + "|" + tv;
   if (host && gamesFor !== key) {
     gamesFor = key;
-    els.games.innerHTML = GAMES.map((id) => '<button type="button" class="lb-game" data-game="' + id + '" aria-label="' + esc(title(id)) + '"><img src="../../picker-art/' + id + '-card.jpg" alt=""></button>').join("");
+    els.games.innerHTML = GAMES.map((id) => '<button type="button" class="lb-game" data-game="' + id + '" aria-label="' + esc(title(id)) + '"><img alt="" data-src="../../picker-art/' + id + '-card.jpg"><span class="lb-fallback"' + toneStyle(id) + "><i></i><b>" + esc(title(id)) + "</b></span></button>").join("");
+    armImages(els.games);
   }
 }
 
