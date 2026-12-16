@@ -197,15 +197,28 @@
     return out;
   }
 
+  /* Same order and colors as the room chips on the TV and the lobby. */
+  function seatColor(i) {
+    var colors = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
+    return colors[i % colors.length];
+  }
   function buildRows() {
     var room = hooks && hooks.room ? hooks.room() : null;
     var list = [{ k: "family" }, { k: "timer" }, { k: "read" }, { k: "unique" }];
     var who = people(room);
     var kick = state.kick || {};
+    var counts = {};
+    var seq = {};
     var i, key;
     for (i = 0; i < who.length; i++) {
+      key = nameKey(who[i].name);
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    for (i = 0; i < who.length; i++) {
       if (who[i].host) continue;
-      list.push({ k: "kick", pid: who[i].id, name: who[i].name });
+      key = nameKey(who[i].name);
+      seq[key] = (seq[key] || 0) + 1;
+      list.push({ k: "kick", pid: who[i].id, name: who[i].name, n: seq[key], many: counts[key] > 1, color: seatColor(i) });
     }
     for (key in kick) if (kick.hasOwnProperty(key) && kick[key]) list.push({ k: "invite", key: key, name: String(kick[key]) });
     list.push({ k: "back" });
@@ -243,7 +256,8 @@
     }
     if (row.k === "kick") {
       return '<button type="button" class="gnr-row' + on + '" data-i="' + i + '">' + ico("door") +
-        '<span class="gnr-lab">Remove ' + esc(row.name) + '</span></button>';
+        '<i class="gnr-dot" style="background:' + row.color + '"></i>' +
+        '<span class="gnr-lab">Remove ' + esc(row.name) + (row.many ? " (" + row.n + ")" : "") + "</span></button>";
     }
     if (row.k === "invite") {
       return '<button type="button" class="gnr-row' + on + '" data-i="' + i + '">' + ico("people") +
