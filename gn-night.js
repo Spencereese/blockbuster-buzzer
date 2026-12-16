@@ -71,6 +71,23 @@
     if (place === 3) return 2;
     return 1;
   }
+  function pointsHead() { return "Cup points per game"; }
+  function pointsLine() { return "1st place: 5 points · 2nd: 3 · 3rd: 2 · Everyone else who played: 1"; }
+  function wrapLines(ctx, text, maxW) {
+    var words = String(text || "").split(" ");
+    var lines = [];
+    var line = "";
+    var i, trial;
+    for (i = 0; i < words.length; i++) {
+      trial = line ? line + " " + words[i] : words[i];
+      if (line && ctx.measureText(trial).width > maxW) {
+        lines.push(line);
+        line = words[i];
+      } else line = trial;
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [""];
+  }
   function rank(places) {
     var list = [], i, top, place;
     for (i = 0; i < (places || []).length; i++) {
@@ -376,11 +393,15 @@
 
   function paintCard(recap) {
     var canvas = root.document.createElement("canvas");
-    var ctx, games, y, i, g, line, win;
+    var ctx, games, y, i, g, line, win, pointLines, block, foot, py;
     recap = recap || loadLast() || { games: [], rows: [], monthName: "", lead: "" };
     var rowsN = Math.min((recap.games || []).length, 6);
+    var measure = root.document.createElement("canvas").getContext("2d");
+    measure.font = "600 28px Outfit, Helvetica, Arial, sans-serif";
+    pointLines = wrapLines(measure, pointsLine(), 900);
+    block = 64 + pointLines.length * 40;
     canvas.width = 1080;
-    canvas.height = 300 + rowsN * 148 + 150;
+    canvas.height = 300 + rowsN * 148 + 150 + block;
     ctx = canvas.getContext("2d");
     ctx.fillStyle = "#14101c";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -417,13 +438,23 @@
       }
       y += 148;
     }
-    var foot = canvas.height - 70;
+    foot = canvas.height - 70 - block;
     ctx.fillStyle = "#f0c14b";
     ctx.fillRect(64, foot - 36, 952, 4);
     ctx.fillStyle = "#f7f2ea";
     ctx.font = "800 32px Outfit, Helvetica, Arial, sans-serif";
     line = recap.lead ? (recap.lead + (recap.tied ? " lead " : " leads ") + (recap.monthName || "") + ".") : "Game Night Cup";
     ctx.fillText(clip(line, 42), 72, foot);
+    ctx.fillStyle = "#f0c14b";
+    ctx.font = "800 22px Outfit, Helvetica, Arial, sans-serif";
+    ctx.fillText(pointsHead().toUpperCase(), 72, foot + 52);
+    ctx.fillStyle = "#f7f2ea";
+    ctx.font = "600 28px Outfit, Helvetica, Arial, sans-serif";
+    py = foot + 96;
+    for (i = 0; i < pointLines.length; i++) {
+      ctx.fillText(pointLines[i], 72, py);
+      py += 40;
+    }
     return canvas;
   }
   function whenText(at) {
@@ -451,6 +482,8 @@
     momentLine: momentLine,
     paintCard: paintCard,
     png: function (recap) { return paintCard(recap).toDataURL("image/png"); },
-    joinNames: joinNames
+    joinNames: joinNames,
+    pointsHead: pointsHead,
+    pointsLine: pointsLine
   };
 })(typeof window !== "undefined" ? window : this);

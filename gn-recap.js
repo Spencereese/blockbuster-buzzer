@@ -72,11 +72,18 @@
         text: recap.lead + (recap.tied ? " lead " : " leads ") + recap.monthName + ".",
         kicker: recap.monthName + " cup",
         title: recap.lead + (recap.tied ? " lead " : " leads ") + recap.monthName + ".",
-        sub: "Game Night Cup",
+        rule: night() ? night().pointsHead() : "Cup points per game",
+        sub: night() ? night().pointsLine() : "1st place: 5 points · 2nd: 3 · 3rd: 2 · Everyone else who played: 1",
         art: ""
       });
     } else {
-      cues.push({ t: t, pose: "smirk", text: "Same time next week.", kicker: "Game Night Cup", title: "Same time next week.", sub: "", art: "" });
+      cues.push({
+        t: t, pose: "smirk", text: "Same time next week.",
+        kicker: "Game Night Cup", title: "Same time next week.",
+        rule: night() ? night().pointsHead() : "Cup points per game",
+        sub: night() ? night().pointsLine() : "1st place: 5 points · 2nd: 3 · 3rd: 2 · Everyone else who played: 1",
+        art: ""
+      });
     }
     t += cup;
     return { cues: cues, dur: Math.max(t, 28) };
@@ -151,6 +158,7 @@
     for (i = 0; i < lines.length; i++) {
       c = lines[i];
       html += '<div class="gn-recap-slide' + (i ? "" : " is-on") + '"><p class="gn-recap-k">' + esc(c.kicker) + "</p><h2 class=\"gn-recap-h\">" + esc(c.title) + "</h2>" +
+        (c.rule ? '<p class="gn-recap-rule">' + esc(c.rule) + "</p>" : "") +
         (c.sub ? '<p class="gn-recap-sub">' + esc(c.sub) + "</p>" : "") + (c.art ? icon(c.art) : "") + "</div>";
     }
     rootEl.innerHTML = html;
