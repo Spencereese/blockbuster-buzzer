@@ -56,6 +56,16 @@ function esc(value) {
 }
 function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
 function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
+function nameTaken(players, name) {
+  const want = cleanName(name).toLowerCase();
+  if (!want) return false;
+  return Object.keys(players || {}).some((pid) => {
+    if (pid === uid) return false;
+    const row = players[pid] || {};
+    if (row.on === false) return false;
+    return cleanName(row.name).toLowerCase() === want;
+  });
+}
 function serverNow() { return Date.now() + offset; }
 function isExpired(createdAt) { return typeof createdAt === "number" && createdAt < serverNow() - TWELVE_HOURS; }
 function syncUid() { uid = auth.currentUser && auth.currentUser.uid || uid; }
@@ -271,6 +281,7 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
+  if (nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   await set(mineRef, {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
@@ -944,7 +955,7 @@ function renderLobby() {
   const legend = `<p class="fine t-left">Bankrupt wipes the round. Lose a Turn passes. Gift hands $300. Spoiler shows a letter. Free Spin saves one miss. Mystery is $800 or half.</p>`;
   const hostStart = isHost()
     ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
-    : `<div class="wl-wait" aria-hidden="true">${order.map((pid) => `<i style="background:${avOf(pid)}"></i>`).join("")}</div>`;
+    : `<p class="bb-status">Waiting for the host</p>`;
   const few = isHost() && order.length < 2 ? `<p class="fine t-left">Best with 2 or more.</p>` : "";
   return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
     ${optionsHtml()}${few}${hostStart}

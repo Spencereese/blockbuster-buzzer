@@ -337,6 +337,67 @@
 .gnv.is-sting .gnv-line { font-size: 20px; }
 .gnv.is-sting .gnv-actions { display: none; }
 
+/* While a round is on screen, Monty is a small corner card. The full-stage
+   figure was covering the question (Close Enough) and the puzzle
+   (Wheel). Skip stays tappable. Stings use the same corner. */
+.gnv.is-corner .gnv-veil { display: none; }
+.gnv.is-corner .gnv-spot {
+  top: 3.6vh;
+  right: 12px;
+  left: auto;
+  bottom: auto;
+  width: 250px;
+  padding: 8px 10px 8px 6px;
+  -webkit-flex-direction: row;
+  flex-direction: row;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: flex-start;
+  justify-content: flex-start;
+  background: var(--gnv-plate);
+  border: 2px solid rgba(245, 197, 24, 0.75);
+  border-radius: 16px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+.gnv.is-corner .gnv-figure { width: 52px; filter: none; }
+.gnv.is-corner .gnv-plate {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  margin: 0 0 0 6px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+}
+.gnv.is-corner .gnv-kicker { font-size: 11px; letter-spacing: 0.12em; }
+.gnv.is-corner .gnv-line { font-size: 15px; line-height: 1.25; }
+.gnv.is-corner .gnv-actions { margin-top: 6px; -webkit-align-items: flex-start; align-items: flex-start; }
+.gnv.is-corner:not(.is-sting) .gnv-actions { display: -webkit-flex; display: flex; }
+.gnv.is-corner .gnv-skip,
+.gnv.is-corner .gnv-unmute {
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 14px;
+  font-size: 14px;
+}
+/* Trivia's scores fill the right side. The card sits in the top of the
+   question column; tv.css pads that column so the question starts below it. */
+.gnv.is-corner.is-corner-left .gnv-spot {
+  top: 10.5vh;
+  right: auto;
+  bottom: auto;
+  left: 4.5vw;
+  width: 20vw;
+  max-width: 260px;
+}
+.gnv.is-corner.is-corner-left .gnv-figure { width: 56px; }
+.gnv.is-corner.is-corner-left .gnv-line { font-size: 13px; }
+
 @media (min-width: 1000px) and (max-height: 760px) {
   .gnv-figure { width: 268px; }
   .gnv-line { font-size: 28px; }

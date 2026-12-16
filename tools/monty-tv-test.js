@@ -22,7 +22,7 @@ PHONES.forEach(function (rel) {
 });
 ok(read("companions/wheel/tv.html").indexOf("../../gn-voice.js") !== -1, "wheel TV loads ../../gn-voice.js");
 ok(read("companions/close/tv.html").indexOf("../../gn-voice.js") !== -1, "close TV loads ../../gn-voice.js");
-ok(read("companions/trivia/tv.js").indexOf("../../gn-voice.js") !== -1, "trivia TV loads ../../gn-voice.js");
+ok(read("companions/trivia/tv.js").indexOf("/gn-voice.js") !== -1 && read("companions/trivia/tv.js").indexOf("/../../gn-voice.js") === -1, "trivia TV loads gn-voice.js inside the site");
 ok(read("companions/wheel/tv.html").indexOf('id="tv-host"') !== -1, "wheel header has the Host pill");
 ok(read("companions/close/tv.html").indexOf('id="tv-host"') !== -1, "close header has the Host pill");
 ["companions/trivia/tv.js", "companions/wheel/tv.js", "companions/close/tv.js", "gn-voice.js"].forEach(function (rel) {

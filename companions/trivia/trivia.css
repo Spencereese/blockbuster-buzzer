@@ -690,8 +690,11 @@ body.t-sheet-open { overflow: hidden; }
 .t-choices.is-recap .t-choice.is-miss::after { content: "\2715"; background: #e03131; }
 .t-choices.is-recap .t-choice.is-mine { outline: 3px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
 
-/* Lobby: your own avatar inside a turning ring, with three bouncing dots = waiting on the host. */
-.t-wait { flex-direction: column; gap: 22px; }
+/* Lobby: the names in the room, then a short line while the host starts. */
+.t-wait { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.t-wait-kicker { margin: 0; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; color: #e4d3c4; }
+.t-wait-names { margin: 0; max-width: 18em; font-size: 26px; font-weight: 800; line-height: 1.25; color: #fff6ea; }
+.t-wait-sub { margin: 0; font-size: 16px; font-weight: 700; color: #e4d3c4; }
 .t-wait-av { position: relative; }
 .t-wait-av::before {
   content: ""; position: absolute; inset: -12px; border-radius: 50%;

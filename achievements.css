@@ -7,7 +7,21 @@
 .ach-bar { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
 .ach-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-hi)); transition: width 0.4s; }
 .ach-guest { margin: 10px 0 0; }
-.ach-guest a { color: var(--accent-hi); }
+.ach-guest a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: 8px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #ff8a5b;
+  color: #2a140e;
+  font-weight: 800;
+  text-decoration: none;
+  vertical-align: middle;
+}
 .ach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ach-group-count { color: var(--ink-dim); font-weight: 600; margin-left: 6px; }
 .ach-card {

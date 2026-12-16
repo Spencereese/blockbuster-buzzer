@@ -284,6 +284,8 @@ body.tv {
   -webkit-align-items: center; align-items: center; text-align: center;
   padding-top: 0.4rem;
 }
+/* Monty's corner card hangs over this column. Drop the round line below it. */
+body.gn-host-live .wl-right { padding-top: 6.2rem; }
 .wl-round {
   margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
   font-weight: 800; font-size: 1.25rem; letter-spacing: 0.16em; text-transform: uppercase; color: #f5c518;

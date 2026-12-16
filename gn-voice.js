@@ -658,8 +658,37 @@
     return clamp((a * 0.62 + b * 0.38) * gate, 0, 1);
   }
 
+  /* The game board is on screen. The host then sits in a corner instead of
+     over the question, puzzle, scores, or letter tray. */
+  function boardUp() {
+    var el = document.getElementById("tv-game");
+    if (!el || el.hidden) return false;
+    return el.offsetWidth > 8 && el.offsetHeight > 8;
+  }
+  function placeHost() {
+    var live, on, cls;
+    live = !!(rootEl && !rootEl.hidden && rootEl.classList.contains("is-live") && !rootEl.classList.contains("is-out"));
+    on = live && boardUp();
+    if (rootEl) {
+      rootEl.classList.toggle("is-corner", on);
+      /* Trivia keeps scores in a right column. Park Monty on the left so he misses them.
+         Class name avoids "dock": gn-voice treats that word as a text field. */
+      var scores = document.getElementById("tv-scores");
+      rootEl.classList.toggle("is-corner-left", !!(on && scores && scores.offsetParent));
+    }
+    if (document.body) {
+      cls = document.body.className || "";
+      if (on) {
+        if (cls.indexOf("gn-host-live") === -1) document.body.className = (cls + " gn-host-live").replace(/^\s+/, "");
+      } else if (cls.indexOf("gn-host-live") !== -1) {
+        document.body.className = cls.replace(/\bgn-host-live\b/g, "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+      }
+    }
+  }
+
   function loop(ts) {
     if (!loopOn) return;
+    placeHost();
     step(ts);
     if (loopOn) raf(loop);
   }
@@ -891,8 +920,11 @@
     rootEl.classList.remove("is-live");
     rootEl.classList.remove("is-talking");
     rootEl.classList.remove("is-sting");
+    rootEl.classList.remove("is-corner");
+    rootEl.classList.remove("is-corner-left");
     rootEl.hidden = true;
     stopLoop();
+    placeHost();
   }
 
   function finish(kind, immediate) {

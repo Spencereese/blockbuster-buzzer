@@ -147,7 +147,7 @@ const els = {};
   "count", "count-opt", "start", "custom", "sets-home", "sets-list", "custom-row", "tpl-view", "tpl-list", "tpl-back", "set-colors", "set-cloud", "set-play", "qrows", "q-add", "end-actions", "end-again", "end-new", "end-menu", "set-view", "set-meta", "set-name", "set-emoji", "set-vis", "set-nudge", "set-back", "set-del", "set-mc", "custom-done", "play", "q-meta", "h-question", "h-answer",
   "fair-time", "fair-presets", "fair-go", "fair-stop", "first-kicker", "h-first", "judge", "right", "wrong",
   "h-order", "advance", "reveal", "h-scores", "end", "end-confirm", "end-yes", "end-no", "host-leave",
-  "p-meta", "p-wait", "p-wait-av", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
+  "p-meta", "p-wait", "p-wait-names", "p-question", "p-clock", "place", "gap", "buzz", "p-answer", "board", "player-leave",
   "mode", "mode-lock", "h-cats", "p-cats",
   "join-av", "p-reacts", "h-reacts", "remote", "pause", "skip",
   "wager-toggle", "h-results", "diff", "diff-opt", "finale", "finale-opt", "twists-opt", "twists-row", "h-screw", "p-screw",
@@ -1527,6 +1527,18 @@ async function answerReclaim(mine) {
   }
 }
 
+/* Two phones never share a name while both are in the room. An offline
+   seat is left for the "Are you X?" reclaim. */
+function nameTaken(players, name) {
+  const want = cleanName(name).toLowerCase();
+  if (!want) return false;
+  return Object.keys(players || {}).some((pid) => {
+    if (pid === uid) return false;
+    const row = players[pid] || {};
+    if (row.on === false) return false;
+    return cleanName(row.name).toLowerCase() === want;
+  });
+}
 /* Two phones never get the same color: a taken one moves to the next free one. */
 function freeAv(players, want) {
   const n = AVATARS.length;
@@ -1574,6 +1586,10 @@ async function joinRoom(value, name, wantHost, was) {
     reclaimAsk = { value: value, name: name, wantHost: wantHost, old: old, data: data };
     paintReclaim();
     return true;
+  }
+  if (nameTaken(data.players, name)) {
+    setError("That name is taken.");
+    return false;
   }
   const row = {
     name: name,
@@ -4547,8 +4563,10 @@ function renderPlayer() {
     renderPlayerPhone(t, stage);
     return;
   }
-  /* No buzzer before the game starts or after it ends. */
-  els.buzz.hidden = stage === "lobby" || stage === "over";
+  /* No buzzer before the game starts, between questions, or after it ends.
+     A round card used to leave the big Locked circle up before question 1. */
+  const between = stage === "round" || stage === "intro";
+  els.buzz.hidden = stage === "lobby" || stage === "over" || between;
   const rows = buzzRows();
   const n = typeof t.n === "number" ? t.n : 0;
   const total = typeof t.total === "number" ? t.total : 0;
@@ -4567,13 +4585,9 @@ function renderPlayer() {
   const waiting = stage === "lobby";
   if (els["p-wait"]) {
     els["p-wait"].hidden = !waiting;
-    if (waiting) {
-      /* Your own face while you wait, not the host's. */
-      const meRow = room && room.players && room.players[uid];
-      const av = els["p-wait-av"];
-      const icon = meRow && validIcon(meRow.icon) ? meRow.icon : "";
-      av.textContent = icon || (meRow ? (showName(meRow.name).charAt(0) || "") : "");
-      av.style.background = meRow ? avColor({ pid: uid, av: typeof meRow.av === "number" ? meRow.av : -1 }) : "var(--surface, #2a2434)";
+    if (waiting && els["p-wait-names"]) {
+      const names = playerRows(false).map((row) => showName(row.name));
+      els["p-wait-names"].textContent = names.length ? names.join(", ") : "Waiting for players";
     }
   }
   if (els["p-meta"]) els["p-meta"].hidden = waiting;
@@ -4584,7 +4598,7 @@ function renderPlayer() {
     gap = "";
   } else if (stage === "intro") {
     place = "Get ready";
-    gap = "";
+    gap = "The question is coming.";
   } else if (stage === "round") {
     place = t.rkind === "mini" ? "Mini-round" : t.rkind === "bluff" ? "Bluff round" : t.rkind === "ghost" ? "Ghost final" : "Round " + (t.rnd || 1);
     gap = t.rkind === "bluff" ? "Write a fake answer, then spot the truth." : t.rkind === "ghost" ? "Double points. Miss once and you're a ghost (half points). Survive for +" + SURVIVE_PTS + "." : (t.rtitle ? t.rtitle + ". " : "") + (t.mode === "answer" ? "Get ready to answer." : "Get ready to buzz.");

@@ -53,6 +53,16 @@ function esc(value) {
 }
 function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
 function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
+function nameTaken(players, name) {
+  const want = cleanName(name).toLowerCase();
+  if (!want) return false;
+  return Object.keys(players || {}).some((pid) => {
+    if (pid === uid) return false;
+    const row = players[pid] || {};
+    if (row.on === false) return false;
+    return cleanName(row.name).toLowerCase() === want;
+  });
+}
 function serverNow() { return Date.now() + offset; }
 function isExpired(createdAt) { return typeof createdAt === "number" && createdAt < serverNow() - TWELVE_HOURS; }
 function param(name) { return new URLSearchParams(location.search).get(name) || ""; }
@@ -128,6 +138,7 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
+  if (nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
   /* First phone in hosts; a join never replaces a host who is still here. */
   const hostId = await joinHost(value, uid, data);
@@ -484,7 +495,7 @@ function renderLobby() {
     ${can ? `<button type="button" class="btn btn-gold ce-start" id="start" ${order.length < 2 ? "disabled" : ""}>Start</button>
       <div class="ce-row"><button type="button" class="btn btn-ghost" id="gear">${ico("gear")} Settings</button></div>
       ${order.length < 2 ? '<p class="ce-wait"><small>Need 2 or more players</small></p>' : ""}`
-    : `<div class="ce-pulse ce-wait" aria-hidden="true"><i></i><i></i><i></i></div>`}`;
+    : `<p class="ce-wait">Waiting for the host</p>`}`;
 }
 
 function renderOver() {

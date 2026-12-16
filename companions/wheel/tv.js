@@ -846,7 +846,7 @@
     message("Finding room " + code + "\u2026");
     roomRef = db.ref("rooms/" + code);
     roomRef.on("value", function (snap) {
-      if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
+      if (!snap.exists()) { room = null; deadRoom("No room with that code."); return; }
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
       if (data.game === "lobby") { goHubMenu(); return; }

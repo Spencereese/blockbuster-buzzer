@@ -31,7 +31,21 @@
   "use strict";
 
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
-  var TEAM_COLORS = { gold: "#f2b632", blue: "#3f7fe0" };
+  var TEAM_COLORS = { gold: "#f2b632", blue: "#1a4a9c" };
+  /* Ink that stays at least 4.5:1 on that fill. Light gold needs dark type. */
+  function chipInk(hex) {
+    var h = String(hex || "").replace("#", "");
+    var i, c, L;
+    function lin(n) { n = n / 255; return n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); }
+    if (h.length !== 6) return "#14110e";
+    L = 0;
+    for (i = 0; i < 3; i++) {
+      c = parseInt(h.substr(i * 2, 2), 16);
+      if (isNaN(c)) return "#14110e";
+      L += (i === 0 ? 0.2126 : i === 1 ? 0.7152 : 0.0722) * lin(c);
+    }
+    return L > 0.18 ? "#14110e" : "#ffffff";
+  }
   var SECS = [30, 60, 90];
   var ROUNDS = [2, 3, 4];
   var REVIEW_MS = 15000;
@@ -373,7 +387,7 @@
   }
 
   root.CharadesEngine = {
-    AVATARS: AVATARS, TEAM_COLORS: TEAM_COLORS, SECS: SECS, ROUNDS: ROUNDS, REVIEW_MS: REVIEW_MS, COUNT_MS: COUNT_MS,
+    AVATARS: AVATARS, TEAM_COLORS: TEAM_COLORS, chipInk: chipInk, SECS: SECS, ROUNDS: ROUNDS, REVIEW_MS: REVIEW_MS, COUNT_MS: COUNT_MS,
     cleanCfg: cleanCfg, pool: pool, assignTeams: assignTeams, teamOk: teamOk, planTurns: planTurns,
     newGame: newGame, canStart: canStart, tick: tick, turn: turn, actor: actor, side: side,
     points: points, ranked: ranked, winners: winners, sideOf: sideOf
