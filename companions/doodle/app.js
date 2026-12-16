@@ -146,6 +146,9 @@ async function joinRoom(value, name) {
   if (data.game !== GAME) { goTo(data.game); return true; }
   const seated = !!(data.players && data.players[uid]);
   if ((data.life && typeof data.life.closed === "number") && !seated) { setError("That game has ended. Ask for a new code."); return false; }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
+  if (nameBlock) { setError("That name is taken."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const previous = seated ? data.players[uid] : null;
   const av = previous && typeof previous.av === "number" ? previous.av : freeAv(data.players, avPref);

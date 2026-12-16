@@ -407,12 +407,22 @@
   }
 
   function categoriesFor(on, mode) { return mergeList(on, "categories", mode); }
-  function moviesFor(on, mode) { return mergeList(on, "movies", mode); }
+  function moviesFor(on, mode) {
+    var list = mergeList(on, "movies", mode);
+    var out, i;
+    if (!(root.GnHouse && root.GnHouse.family && root.GnHouse.family())) return list;
+    out = [];
+    for (i = 0; i < list.length; i++) if (!list[i] || list[i].genre !== "notkids") out.push(list[i]);
+    return out;
+  }
 
   function genresFor(mode) {
-    if (mode === "returns") return RETURNS_GENRES;
-    if (mode === "mega") return GENRES;
-    return BASE_GENRES;
+    var list = mode === "returns" ? RETURNS_GENRES : mode === "mega" ? GENRES : BASE_GENRES;
+    var out, i;
+    if (!(root.GnHouse && root.GnHouse.family && root.GnHouse.family())) return list;
+    out = [];
+    for (i = 0; i < list.length; i++) if (list[i].id !== "notkids") out.push(list[i]);
+    return out;
   }
 
   function ticketsNeeded(mode) { return mode === "returns" ? 2 : 1; }

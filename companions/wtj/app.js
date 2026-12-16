@@ -155,6 +155,9 @@ async function joinRoom(value, name) {
   code = value;
   myName = name;
   if (data.game !== GAME) { goTo(data.game); return true; }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
+  if (nameBlock) { setError("That name is taken."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;

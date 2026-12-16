@@ -218,6 +218,9 @@ async function joinRoom(value, name, wantHost) {
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
   if (data.game !== GAME) { goGame(data.game, value, name); return true; }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
+  if (nameBlock) { setError("That name is taken."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;

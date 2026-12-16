@@ -177,6 +177,9 @@ async function joinRoom(value, name, wantHost) {
     location.replace(url.href);
     return true;
   }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
+  if (nameBlock) { setError("That name is taken."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
@@ -298,6 +301,11 @@ function watchRoom() {
     if (leaving) return;
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
+    if (window.GnHouse) window.GnHouse.adopt(room.house);
+    if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, room.players, uid, room.house) === "kicked") {
+      window.GnHouse.showKicked(myName);
+      return;
+    }
     if (room.game && room.game !== "blockbuster") {
       const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName, EMULATOR);
       if (hop) { location.replace(hop); return; }

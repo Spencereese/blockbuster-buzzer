@@ -20,6 +20,11 @@ const RECENT_KEY = "gn-close-recent";
 const AVATARS = E.AVATARS;
 const ROUND_OPTS = [5, 8, 10, 12];
 const PROMPTS = PK.packs.family.prompts;
+function promptList() {
+  if (!window.GnHouse || !window.GnHouse.allow) return PROMPTS;
+  const list = PROMPTS.filter((p) => window.GnHouse.allow("close", p));
+  return list.length ? list : PROMPTS;
+}
 
 const $ = (id) => document.getElementById(id);
 const els = {};
@@ -157,10 +162,12 @@ async function joinRoom(value, name, wantHost) {
   myName = name;
   if (data.game !== GAME) { goTo(data.game); return true; }
   if (goRoad(data, value, name)) return true;
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  if (nameTaken(data.players, name)) { setError("That name is taken."); return false; }
+  if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
   /* First phone in hosts; a join never replaces a host who is still here. */
   const hostId = await joinHost(value, uid, data);
@@ -194,6 +201,11 @@ function watchRoom() {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
     if (goRoad(room, code, myName)) return;
+    if (window.GnHouse) window.GnHouse.adopt(room.house);
+    if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, room.players, uid, room.house) === "kicked") {
+      window.GnHouse.showKicked(myName);
+      return;
+    }
     if (room.game !== GAME) { goTo(room.game); return; }
     parseState();
     pump();
@@ -290,7 +302,7 @@ function resetDrafts() {
   draft = "";
   slots = ["", "", ""];
   slot = 0;
-  if (S.ph === "tell" && promptAt < 0) promptAt = Math.floor(Math.random() * PROMPTS.length);
+  if (S.ph === "tell" && promptAt < 0) promptAt = Math.floor(Math.random() * promptList().length);
 }
 function myInput() { return S ? E.inputOf(S, cn().in || {}, uid) : null; }
 function role() { return S ? E.role(S, uid) : ""; }
@@ -342,7 +354,7 @@ function padHtml() {
     `<button type="button" class="ce-key${k === "del" || k === "000" ? " is-fn" : ""}" data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? ico("del") : k}</button>`).join("") + "</div>";
 }
 /* Years print without commas. */
-const yr = () => !!(S && S.q && (S.q.y || (S.ph === "tell" && E.isYear(PROMPTS[promptAt]))));
+const yr = () => !!(S && S.q && (S.q.y || (S.ph === "tell" && E.isYear(promptList()[promptAt]))));
 const nf = (n) => E.fmt(n, yr());
 function shown(v) { return v === "" ? "" : E.fmt(v, yr()); }
 function tipHtml() {
@@ -401,7 +413,7 @@ function renderPlay() {
   if (S.ph === "tell") {
     if (r !== "tell") return `<div class="ce-wait ce-pulse"><i class="ce-dot ce-dot-lg" style="background:${avOf(q.teller)}"></i></div>`;
     if (mine) return lockedHtml("Your secret number", nf(mine.tell));
-    return `<p class="ce-big">Your turn to answer</p><p class="ce-q is-tell" id="ce-prompt">${esc(PROMPTS[promptAt])}</p>
+    return `<p class="ce-big">Your turn to answer</p><p class="ce-q is-tell" id="ce-prompt">${esc(promptList()[promptAt])}</p>
       <button type="button" class="btn btn-ghost" id="shuffle" style="width:100%;min-height:40px;margin-bottom:8px">Another question</button>
       <div class="ce-display is-empty" id="ce-display"><small>True number</small><b id="ce-live">0</b></div>
       ${padHtml()}<button type="button" class="btn btn-gold ce-lock" id="lock" disabled>Lock it in</button>`;
@@ -680,7 +692,7 @@ function paintLive() {
 function entryFact() {
   if (!S) return null;
   if (S.ph === "tell") {
-    const text = PROMPTS[promptAt] || "";
+    const text = promptList()[promptAt] || "";
     return { q: text, text, a: 0, u: "" };
   }
   if (S.rt === "show" && S.q && S.q.parts && S.q.parts[slot]) return S.q.parts[slot];
@@ -704,7 +716,7 @@ function bindView() {
   on("lobby", () => resetLobby());
   on("gear", () => { sheet = "gear"; render(); });
   on("open-card", () => { sheet = "card"; render(); });
-  on("shuffle", () => { promptAt = (promptAt + 1 + Math.floor(Math.random() * (PROMPTS.length - 1))) % PROMPTS.length; render(); });
+  on("shuffle", () => { const n = promptList().length; promptAt = (promptAt + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n; render(); });
   on("hl-hi", () => lockIn({ hl: "hi" }));
   on("ce-next", () => hostNext());
   on("hl-lo", () => lockIn({ hl: "lo" }));

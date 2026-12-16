@@ -16,6 +16,15 @@
     var list = root.ROAD_PACK;
     return list && list.length ? list : [];
   }
+  function familyOk(item) {
+    var h = root.GnHouse;
+    if (!h || !h.allow) return true;
+    return h.allow("road", item && item.q, item);
+  }
+  function askMs() {
+    var h = root.GnHouse;
+    return h && h.scaleMs ? h.scaleMs(ASK_MS) : ASK_MS;
+  }
   function parse(g) {
     if (!g || typeof g.s !== "string" || !g.s) return null;
     try { return JSON.parse(g.s); } catch (e) { return null; }
@@ -107,7 +116,7 @@
     S.ch = built.ch;
     S.ci = built.ci;
     S.res = null;
-    S.dl = now + ASK_MS;
+    S.dl = now + askMs();
     S.nx = 0;
     bump(S, "ask");
     return true;
@@ -124,7 +133,8 @@
       items = pack();
       if (!items.length) return { changed: false, g: g };
       ord = [];
-      for (i = 0; i < items.length; i++) ord.push(i);
+      for (i = 0; i < items.length; i++) if (familyOk(items[i])) ord.push(i);
+      if (!ord.length) for (i = 0; i < items.length; i++) ord.push(i);
       ord = shuffle(ord, rnd);
       if (ord.length > ROUNDS) ord.length = ROUNDS;
       S = { kind: "road", v: 1, ph: "ask", n: 1, rounds: ord.length, id: 1, ord: ord, sc: {} };

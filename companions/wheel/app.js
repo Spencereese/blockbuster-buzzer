@@ -278,10 +278,12 @@ async function joinRoom(value, name, wantHost) {
     location.replace(url.href);
     return true;
   }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  if (nameTaken(data.players, name)) { setError("That name is taken."); return false; }
+  if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   await set(mineRef, {
     name,
     score: previous && typeof previous.score === "number" ? previous.score : 0,
@@ -373,6 +375,11 @@ function watchRoom() {
       return;
     }
     room = snap.val() || {};
+    if (window.GnHouse) window.GnHouse.adopt(room.house);
+    if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, room.players, uid, room.house) === "kicked") {
+      window.GnHouse.showKicked(myName);
+      return;
+    }
     /* The host seat moved to me (the host left): crown pop. */
     if (room.hostId === uid && seenAsPlayer && Date.now() > hostPopOkAt && wn().stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
     seenAsPlayer = room.hostId !== uid;

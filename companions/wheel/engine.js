@@ -322,6 +322,7 @@
     var i;
     for (i = 0; i < list.length; i++) {
       if (!list[i] || !list[i][1]) continue;
+      if (window.GnHouse && window.GnHouse.allow && !window.GnHouse.allow("wheel", list[i][1], { cat: list[i][0], tag: list[i][2] })) continue;
       all.push(i);
       if (!avoid || avoid.indexOf(i) === -1) fresh.push(i);
       if (inPack(list[i], pack) && (!avoid || avoid.indexOf(i) === -1)) filtered.push(i);
@@ -343,10 +344,11 @@
     var i;
     opt = opt || {};
     for (i = 0; i < order.length; i++) { rb[order[i]] = 0; tot[order[i]] = 0; sv[order[i]] = 0; }
-    var timer = (opt.timer === 0 || sec === 0) ? 0 : turnSec(sec || opt.timer || DEFAULT_TURN_SEC);
+    var baseTimer = (opt.timer === 0 || sec === 0) ? 0 : turnSec(sec || opt.timer || DEFAULT_TURN_SEC);
+    var timer = baseTimer ? turnSec(Math.round(baseTimer * houseMul())) : 0;
     var pack = packId(opt.pack);
     var flags = {
-      n: pz.length, pack: pack, timer: timer,
+      n: pz.length, pack: pack, timer: baseTimer,
       free: onFlag(opt.free), mystery: onFlag(opt.mystery),
       toss: onFlag(opt.toss), speed: onFlag(opt.speed), bonus: onFlag(opt.bonus)
     };
@@ -466,10 +468,18 @@
     return clamp(Math.round(n), 10, 90);
   }
   function timerOn(state) { return !state || state.tm !== 0; }
+  function houseMul() {
+    var h = window.GnHouse;
+    var m = h && h.mul ? h.mul() : 1;
+    return m === 1.5 || m === 2 ? m : 1;
+  }
   function armTurn(state, now) {
+    var base;
     if (!state) return state;
     if (!timerOn(state)) { state.ts = 0; state.td = 0; return state; }
-    state.ts = turnSec(state.ts || DEFAULT_TURN_SEC);
+    base = state.opt && typeof state.opt.timer === "number" ? state.opt.timer : (state.ts || DEFAULT_TURN_SEC);
+    if (!base) { state.ts = 0; state.td = 0; return state; }
+    state.ts = turnSec(Math.round(base * houseMul()));
     state.td = now + state.ts * 1000;
     return state;
   }

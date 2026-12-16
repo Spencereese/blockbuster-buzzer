@@ -37,6 +37,8 @@ button:focus { outline: none; }
   background: rgba(30,27,40,.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #e9e5f0; font-size: 1.1vw; white-space: nowrap;
   -webkit-transition: -webkit-transform .18s ease, background-color .18s ease, color .18s ease; transition: transform .18s ease, background-color .18s ease, color .18s ease; }
 .pk-pill b { font-weight: 800; color: #fff; }
+.pk-rules-ico { width: 1.15vw; height: 1.15vw; vertical-align: -0.15vw; margin-right: .35vw; }
+.pk-pill:focus .pk-rules-ico { color: #15121c; }
 .pk-pill.is-set { background: rgba(70,64,88,.85); }
 .pk-pill:focus { background: #fff; color: #15121c; -webkit-transform: scale(1.06); transform: scale(1.06); }
 .pk-pill:focus b { color: #15121c; }
