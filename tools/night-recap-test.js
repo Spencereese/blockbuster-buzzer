@@ -138,6 +138,7 @@ async function main() {
     ok(/Wheel of Misfortune/.test(blob), "recap names Wheel");
     ok(/wins|tie|No winner/.test(blob), "recap names a result");
     ok(/Fastest|Closest|Bankrupt|leads /.test(blob), "recap has a standout or the cup");
+    ok(!/ and \w+ and /.test(blob), "ties are listed with a comma");
     await sleep(9000);
     await shot(tv, "recap-tv.png");
 
@@ -152,6 +153,8 @@ async function main() {
       const t = await tv.locator("#pk-cup").innerText().catch(() => "");
       return /leads /.test(t) ? t : "";
     }).then((t) => ok(true, "cup banner: " + t)).catch((e) => ok(false, e.message));
+    const chips = await tv.locator(".pk-filters").innerText();
+    ok(/Players/.test(chips) && /Time/.test(chips) && /Sound/.test(chips) && /Rules/.test(chips) && /End night/.test(chips) && /Code/.test(chips), "picker chips: " + chips.replace(/\s+/g, " "));
     await shot(tv, "cup-banner.png");
 
     const lobby = await tv.evaluate(() => (window.GnTvLobby && window.GnTvLobby.code()) || "");
@@ -213,10 +216,12 @@ async function backToPicker(tv, phones) {
   if (await back.count()) await back.click({ force: true });
   else await tv.keyboard.press("Escape");
   await until("picker", 20000, async () => tv.url().indexOf("tv-picker.html") !== -1 ? true : 0);
-  const code = await until("new code", 20000, async () => {
-    const t = (await tv.locator("#pk-room-code").innerText().catch(() => "")).trim();
-    return /^[A-Z]{4}$/.test(t) ? t : "";
-  });
+  const code = await until("new code", 25000, async () => tv.evaluate(() => {
+    var live = window.GnTvLobby && window.GnTvLobby.ready && window.GnTvLobby.ready() && window.GnTvLobby.code();
+    var shown = (document.getElementById("pk-room-code") || {}).textContent || "";
+    shown = String(shown).replace(/\s+/g, "");
+    return /^[A-Z]{4}$/.test(live) && live === shown ? live : "";
+  }));
   await until("phones home", 25000, async () => {
     let n = 0;
     for (const p of phones) if (p.url().indexOf("lobby") !== -1 && p.url().indexOf(code) !== -1) n += 1;
