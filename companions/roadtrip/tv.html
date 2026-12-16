@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road Trip</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0a10">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+<script src="../../pwa.js"></script>
+</head>
+<body>
+<div class="rt">
+  <header class="rt-top">
+    <p class="rt-brand">Road Trip</p>
+    <button type="button" class="rt-menu" id="rt-menu">Menu</button>
+  </header>
+  <section class="rt-lobby" id="rt-lobby">
+    <p class="rt-code" id="rt-code"></p>
+    <div class="rt-qr" id="rt-qr" role="img" aria-label="QR code to join"></div>
+    <p class="rt-wait" id="rt-wait">Waiting for phones</p>
+    <ul class="rt-who" id="rt-who"></ul>
+    <button type="button" class="rt-start" id="rt-start" disabled>Start</button>
+    <p class="rt-note" id="rt-note">The car reads each question. Tap answers on a phone.</p>
+  </section>
+  <section class="rt-play" id="rt-play" hidden>
+    <p class="rt-qnum" id="rt-qnum"></p>
+    <p class="rt-listen" id="rt-listen"></p>
+    <p class="rt-clock" id="rt-clock" aria-live="off"></p>
+    <div class="rt-scores" id="rt-scores"></div>
+    <div class="rt-board" id="rt-board"></div>
+  </section>
+  <section class="rt-over" id="rt-over" hidden>
+    <p class="rt-win" id="rt-win"></p>
+    <div class="rt-scores" id="rt-final"></div>
+  </section>
+  <button type="button" class="rt-park" id="rt-park" aria-pressed="false" hidden>Parked</button>
+  <p class="rt-signal" id="rt-signal" hidden>No signal. The round waits here.</p>
+</div>
+<script src="../../gn-voice.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="pack.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

@@ -519,6 +519,27 @@ var D = {
       '<circle cx="1240" cy="400" r="280" fill="#ffb087" opacity="0.22" filter="url(#glow)"/>' +
       blocks + head(1120) + head(1260) + head(1400),
       '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="760" font-size="170" fill="#fff">LOBBY</text></g>');
+  },
+  roadtrip: function () {
+    var stars = "", i, x = 40, y = 30;
+    for (i = 0; i < 40; i++) {
+      x = (x * 97 + 13) % 1500 + 20;
+      y = (y * 53 + 17) % 420 + 16;
+      stars += '<circle cx="' + x + '" cy="' + y + '" r="' + (i % 4 === 0 ? 3 : 1.6) + '" fill="#fff6ea"/>';
+    }
+    return finish('<radialGradient id="bg" cx="68%" cy="38%" r="80%"><stop offset="0" stop-color="#24365c"/><stop offset="0.5" stop-color="#142033"/><stop offset="1" stop-color="#0c1220"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + stars + rays(1180, 260, 22, "rgba(255,255,255,0.05)") +
+      '<circle cx="280" cy="170" r="78" fill="#fff2c4"/><circle cx="248" cy="150" r="64" fill="#0c1220"/>' +
+      '<path d="M0 620 H1600 L1600 900 H0 Z" fill="#1a1408"/>' +
+      '<path d="M720 620 L980 900 H780 L520 620 Z" fill="#ffe56a"/>' +
+      '<g transform="translate(1080 470)" filter="url(#sh)">' +
+      '<ellipse cx="0" cy="150" rx="280" ry="28" fill="#000" opacity=".35"/>' +
+      '<path d="M-250 20 C-220 -80 -80 -120 20 -120 H160 C250 -120 310 -40 350 20 H390 V70 H-290 V20 Z" fill="#ffb020"/>' +
+      '<path d="M-20 -100 H150 C210 -100 250 -40 270 10 H-50 C-40 -50 -40 -100 -20 -100 Z" fill="#9fd7ff"/>' +
+      '<circle cx="-150" cy="78" r="48" fill="#1a1408"/><circle cx="-150" cy="78" r="18" fill="#d5d8e6"/>' +
+      '<circle cx="170" cy="78" r="48" fill="#1a1408"/><circle cx="170" cy="78" r="18" fill="#d5d8e6"/>' +
+      '</g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="640" font-size="150" fill="#ffe56a">ROAD</text><text x="90" y="820" font-size="170" fill="#fff">TRIP</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";

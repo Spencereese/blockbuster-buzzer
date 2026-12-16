@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.125.0",
+  version: "2.126.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1194,6 +1194,45 @@ window.HUB = {
       }
     },
     {
+      id: "roadtrip",
+      title: "Road Trip",
+      blurb: "The car reads it. Tap your answer.",
+      players: [1, 8],
+      mins: 15,
+      href: "companions/roadtrip/index.html",
+      mark: "Go",
+      icon: "tv",
+      ready: true,
+      needsTv: true,
+      category: "game",
+      shelf: "trivia",
+      theme: {
+        bg: "#0c1220",
+        surface: "#172033",
+        ink: "#f4f7ff",
+        title: "#ffe56a",
+        accent: "#ffe56a",
+        accentInk: "#1a1408",
+        overBg: "#1a1408",
+        overInk: "#fff6ea",
+        scheme: "dark",
+        themeColor: "#0c1220",
+        markFrom: "#ffb020",
+        markTo: "#142033",
+        markInk: "#1a1408",
+        cardBg: "linear-gradient(160deg, #24365c 0%, #121a2c 55%, #0c1220 100%)"
+      },
+      rules: {
+        summary: [
+          "Open Road Trip on the car screen. It shows a room code and a QR code.",
+          "Phones join that code. The car reads each question out loud.",
+          "Everyone taps an answer. The driver says theirs, and one passenger taps Answer for the driver.",
+          "While the car is moving, the screen shows scores. Parked shows the question.",
+          "A right answer is 100 points. The high score at the end wins."
+        ]
+      }
+    },
+    {
       id: "timer",
       title: "Timer",
       blurb: "A countdown.",
@@ -1243,7 +1282,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";
