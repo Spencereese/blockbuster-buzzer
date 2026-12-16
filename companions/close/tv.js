@@ -227,6 +227,29 @@
     else { renderLobby(); screen("tv-lobby"); }
     confetti(stage === "over" && !!S);
     tellShell(false);
+    noteCloseNight(stage);
+  }
+
+  function noteCloseNight(stage) {
+    var res, rows, i, r, dist, best, places, order, key;
+    if (!window.GNNight || !S || S.kind === "road") return;
+    res = S.res;
+    rows = res && res.rows || [];
+    best = null;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      if (typeof r.off === "number" && !r.over) dist = Math.abs(r.off);
+      else if (typeof r.tot === "number" && typeof res.total === "number" && !r.over) dist = Math.abs(res.total - r.tot);
+      else continue;
+      if (!best || dist < best.dist) best = { dist: dist, name: nameOf(r.p) };
+    }
+    if (best) window.GNNight.noteMoment("close", { kind: "close", name: best.name, dist: best.dist });
+    if (stage !== "over") return;
+    order = E.ranked(S);
+    places = [];
+    for (i = 0; i < order.length; i++) places.push({ name: nameOf(order[i]), score: (S.sc || {})[order[i]] || 0 });
+    key = "close:" + code + ":" + (gNode().a || 0) + ":" + (S.n || 0);
+    if (window.GNNight.finish({ game: "close", title: "Close Enough", key: key, places: places }) && db) window.GNNight.publish(db, code);
   }
 
   function cfgLine(c) {

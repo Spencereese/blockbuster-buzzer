@@ -246,6 +246,33 @@
     else { renderLobby(); screen("tv-lobby"); }
     confetti(stage === "over" && !!S);
     tellShell(false);
+    noteDoodleNight(stage);
+  }
+
+  function noteDoodleNight(stage) {
+    var favs, top, winners, seen, places, i, f, nm, order, key;
+    if (!window.GNNight || !S || stage !== "over") return;
+    favs = E.favorites(S, votes());
+    top = favs.length ? favs[0].n : 0;
+    winners = [];
+    seen = {};
+    if (top > 0) {
+      for (i = 0; i < favs.length; i++) {
+        f = favs[i];
+        if (f.n !== top) break;
+        nm = nameOf(authorOf(f.c, f.k));
+        if (!seen[nm]) { seen[nm] = 1; winners.push({ name: nm, score: top }); }
+      }
+      window.GNNight.noteMoment("doodle", { kind: "doodle", name: winners[0].name, votes: top });
+    }
+    places = winners.slice();
+    order = liveOrder();
+    for (i = 0; i < order.length; i++) {
+      nm = nameOf(order[i]);
+      if (!seen[nm]) { seen[nm] = 1; places.push({ name: nm, score: 0 }); }
+    }
+    key = "doodle:" + code + ":" + (S.gid || 0);
+    if (window.GNNight.finish({ game: "doodle", title: "Doodle Relay", key: key, places: places }) && db) window.GNNight.publish(db, code);
   }
 
   function renderLobby() {

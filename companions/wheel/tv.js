@@ -388,7 +388,25 @@
     else { renderLobby(); screen("tv-lobby"); }
     confetti(stage === "over" && !!S);
     tellShell(false);
+    noteWheelNight(stage);
     noteMonty();
+  }
+
+  function noteWheelNight(stage) {
+    var places, order, i, pid, key;
+    if (!window.GNNight || !S) return;
+    if (S.e && S.e.k === "bankrupt") {
+      window.GNNight.noteMoment("wheel", { kind: "bankrupt", name: nameOf(S.e.p), amt: S.e.amt || 0 });
+    }
+    if (stage !== "over") return;
+    order = S.o.slice().sort(function (a, b) { return ((S.tot || {})[b] || 0) - ((S.tot || {})[a] || 0); });
+    places = [];
+    for (i = 0; i < order.length; i++) {
+      pid = order[i];
+      places.push({ name: nameOf(pid), score: (S.tot || {})[pid] || 0 });
+    }
+    key = "wheel:" + code + ":" + (wheelNode().a || 0) + ":" + (S.n || 0);
+    if (window.GNNight.finish({ game: "wheel", title: "Wheel of Misfortune", key: key, places: places }) && db) window.GNNight.publish(db, code);
   }
 
   /* Monty on the TV only. Lobby to Round 1 plays the intro once.

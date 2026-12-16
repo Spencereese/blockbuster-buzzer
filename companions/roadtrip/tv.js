@@ -116,6 +116,25 @@
     return String(s);
   }
 
+  function noteRoadNight(S, list) {
+    var places, i, pts, bestN, bestName, key;
+    if (!window.GNNight || !S) return;
+    places = [];
+    bestN = -1;
+    bestName = "";
+    list = list.slice().sort(function (a, b) {
+      return ((S.sc && S.sc[b.id]) || 0) - ((S.sc && S.sc[a.id]) || 0);
+    });
+    for (i = 0; i < list.length; i++) {
+      pts = (S.sc && S.sc[list[i].id]) || 0;
+      places.push({ name: list[i].name, score: pts });
+      if (pts > bestN) { bestN = pts; bestName = list[i].name; }
+    }
+    if (bestName && bestN > 0) window.GNNight.noteMoment("road", { kind: "road", name: bestName, n: Math.round(bestN / 100) });
+    key = "road:" + code + ":" + (gNode().a || 0);
+    if (window.GNNight.finish({ game: "road", title: "Road Trip", key: key, places: places }) && db) window.GNNight.publish(db, code);
+  }
+
   function render() {
     var S = state();
     var stage = gNode().stage || "lobby";
@@ -135,6 +154,7 @@
       }
       text("rt-win", who ? who + " wins" : "Game over");
       $("rt-final").innerHTML = scoreHtml(S);
+      noteRoadNight(S, list);
       return;
     }
     if (stage === "play" && S && (S.ph === "ask" || S.ph === "show")) {

@@ -937,6 +937,33 @@
     var cls = document.body.className.replace(/\s*is-couch\b/g, "");
     document.body.className = on ? (cls + " is-couch") : cls;
   }
+  /* Fastest buzz (or the host's fastest answer) and the final places. */
+  function noteTriviaNight(trivia, stage, players) {
+    var qAt, buzzes, pid, row, ms, nm, extra, places, i, key;
+    if (!window.GNNight || !room || room.game !== "trivia") return;
+    qAt = trivia.qAt;
+    buzzes = trivia.buzzes || {};
+    if (qAt) {
+      for (pid in buzzes) if (Object.prototype.hasOwnProperty.call(buzzes, pid)) {
+        row = buzzes[pid];
+        if (!row || typeof row.at !== "number") continue;
+        ms = row.at - qAt;
+        if (ms < 40 || ms > 60000) continue;
+        nm = row.name || (room.players && room.players[pid] && room.players[pid].name) || "";
+        window.GNNight.noteMoment("trivia", { kind: "buzz", name: nm, ms: ms });
+      }
+    }
+    extra = room.night || {};
+    if (extra.buzzName && typeof extra.buzzMs === "number") {
+      window.GNNight.noteMoment("trivia", { kind: "answer", name: extra.buzzName, ms: extra.buzzMs });
+    }
+    if (stage !== "over") return;
+    places = [];
+    for (i = 0; i < players.length; i++) if (players[i].name) places.push({ name: players[i].name, score: players[i].score });
+    key = "trivia:" + code + ":" + (trivia.attempt || 0) + ":" + (trivia.total || places.length);
+    if (window.GNNight.finish({ game: "trivia", title: "Trivia Night", key: key, places: places }) && db) window.GNNight.publish(db, code);
+  }
+
   function render() {
     if (!room) return;
     noteMonty();
@@ -976,6 +1003,7 @@
     var trivia = room.trivia || {};
     var stage = trivia.stage || "lobby";
     var players = playerRows(room.players);
+    noteTriviaNight(trivia, stage, players);
     var puInfo = trivia.mode === "pursuit" ? trivia.pursuit || {} : {};
     /* Classic Six renames and recolours the categories for a Pursuit game. */
     if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET(puInfo.cset === "six" || trivia.six === true ? "six" : "");
