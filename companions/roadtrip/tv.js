@@ -247,6 +247,7 @@
       var d = snap.val();
       if (!d || d.tvId !== uid) return;
       room = d;
+      if (window.GnHouse) window.GnHouse.adopt(d.house);
       if (d.game && d.game !== "close" && d.game !== "lobby") return;
       render();
     });

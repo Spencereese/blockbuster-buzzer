@@ -135,6 +135,14 @@ function render() {
   els.games.hidden = !host;
   els.wait.hidden = host;
   paintTvSlot(els["qh-slot"], host && !tv, { getCode: () => code, hasTv: () => !!(room && room.tvId) });
+  if (window.GnHouse) {
+    window.GnHouse.adopt(room.house);
+    window.GnHouse.mountPhone({
+      host, anchor: els.room, room: () => room,
+      save: (next) => set(ref(db, "rooms/" + code + "/house"), next),
+      drop: (pid) => set(ref(db, "rooms/" + code + "/players/" + pid), null)
+    });
+  }
   const key = host + "|" + tv;
   if (host && gamesFor !== key) {
     gamesFor = key;
@@ -183,11 +191,23 @@ function watch() {
     const d = snap.val();
     if (!d || expired(d)) { showMiss("That room has ended."); return; }
     room = d;
+    if (window.GnHouse) window.GnHouse.onRoom(d);
     lifeSync();
     if (tvAway(d) && !(d.life && d.life.closed)) { setError("That room has ended."); els.room.hidden = true; return; }
     if (d.life && d.life.closed) return;
     if (d.game !== "lobby") { follow(d.game); return; }
-    if (!d.players || !d.players[uid]) { joinMe().catch(() => {}); return; }
+    if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, d.players, uid, d.house) === "kicked") {
+      window.GnHouse.showKicked(myName);
+      els.room.hidden = true;
+      els["name-form"].hidden = true;
+      return;
+    }
+    if (window.GnHouse && window.GnHouse.kickedShown()) window.GnHouse.hideKicked();
+    if (!d.players || !d.players[uid] || !d.players[uid].name) {
+      if (!els["name-form"].hidden) return;
+      joinMe().catch(() => {});
+      return;
+    }
     claimHost();
     render();
   });
@@ -208,15 +228,28 @@ async function joinMe() {
   joining = true;
   try {
     for (;;) {
-      const all = await get(ref(db, "rooms/" + code + "/players"));
-      if (!nameTaken(all.val() || {}, myName)) break;
+      const liveSnap = await get(ref(db, "rooms/" + code));
+      const live = liveSnap.val() || room || {};
+      if (live.house) room = Object.assign({}, room || {}, live);
+      if (window.GnHouse) window.GnHouse.adopt(live.house);
+      if (window.GnHouse && window.GnHouse.blockJoin(myName, {}, uid, live.house) === "kicked") {
+        window.GnHouse.showKicked(myName);
+        els.room.hidden = true;
+        els["name-form"].hidden = true;
+        return;
+      }
+      const open = window.GnHouse && window.GnHouse.rules().unique === false;
+      if (open || !nameTaken(live.players, myName)) break;
       setError("That name is taken.");
+      els.connect.hidden = true;
+      els.room.hidden = true;
       myName = await askName();
       setError("");
     }
     const mine = ref(db, "rooms/" + code + "/players/" + uid);
     const prev = (await get(mine)).val();
     await set(mine, Object.assign({ name: myName, joined: prev && typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField()));
+    els["name-form"].hidden = true;
   } finally {
     joining = false;
   }
@@ -236,22 +269,25 @@ async function enter(c) {
   code = c;
   if (d.game !== "lobby") { follow(d.game); return; }
   try { localStorage.setItem("gn-player-lobby", JSON.stringify({ code, name: myName })); } catch (e) {}
-  await joinMe();
   room = d;
+  await joinMe();
   watch();
 }
+let nameWait = null;
+els["name-form"].addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = cleanName(els["name-in"].value);
+  if (!v) return;
+  myName = v;
+  if (nameWait) { const done = nameWait; nameWait = null; done(v); return; }
+  joinMe().catch(() => setError("Couldn't join. Try again."));
+});
 function askName() {
   return new Promise((resolve) => {
+    nameWait = resolve;
     els.connect.hidden = true;
     els["name-form"].hidden = false;
     els["name-in"].focus();
-    els["name-form"].addEventListener("submit", (e) => {
-      e.preventDefault();
-      const v = cleanName(els["name-in"].value);
-      if (!v) return;
-      els["name-form"].hidden = true;
-      resolve(v);
-    }, { once: true });
   });
 }
 

@@ -496,6 +496,7 @@
       if (data.game !== GAME) { deadRoom("Room " + code + " is a different game."); return; }
       clearTimeout(deadTimer);
       room = data;
+      if (window.GnHouse) window.GnHouse.adopt(data.house);
       if (data.life && data.life.closed) {
         if (NOINPUT) { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
         leaveRoom("");

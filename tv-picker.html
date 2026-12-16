@@ -36,6 +36,7 @@
 <noscript>
   <link rel="stylesheet" href="gn-teaser.css">
   <link rel="stylesheet" href="tv-picker.css">
+  <link rel="stylesheet" href="gn-house.css">
 </noscript>
 </head>
 <!-- The TV game menu and its room (tv-lobby.js: one code + QR, the phones join it,
@@ -53,6 +54,7 @@
     <button type="button" class="pk-f pk-pill" id="pk-pl" data-key="pl"></button>
     <button type="button" class="pk-f pk-pill" id="pk-tm" data-key="tm"></button>
     <button type="button" class="pk-f pk-pill" id="pk-snd" data-key="snd"></button>
+    <button type="button" class="pk-f pk-pill" id="pk-rules" data-key="rules" aria-label="House rules"><svg class="pk-rules-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 8h8M8 12h8M8 16h5"/></svg>Rules</button>
     <button type="button" class="pk-f pk-pill pk-cd" id="pk-cd" data-key="cd" aria-label="Enter a room code"><span class="pk-cd-ico" aria-hidden="true">#</span>Code</button>
   </div>
 </header>
@@ -127,8 +129,12 @@
     var cssB = document.createElement("link");
     cssB.rel = "stylesheet";
     cssB.href = "tv-picker.css";
+    var cssC = document.createElement("link");
+    cssC.rel = "stylesheet";
+    cssC.href = "gn-house.css";
     document.head.appendChild(cssA);
     document.head.appendChild(cssB);
+    document.head.appendChild(cssC);
     loadSeq([
       "https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js",
       "https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js",
@@ -140,6 +146,7 @@
       "gn-teaser.js",
       "registry.js",
       "gn-life.js",
+      "gn-house.js",
       "pwa.js",
       "tv-lobby.js",
       "tv-picker.js"

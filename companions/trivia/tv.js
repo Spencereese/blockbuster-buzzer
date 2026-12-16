@@ -1201,6 +1201,7 @@
     } else {
       var text = String(trivia.q || "");
       setText(q, text);
+      if (stage === "question" && text && window.GnHouse) window.GnHouse.say(text);
       q.className = "tv-question" + (text.length > 160 ? " is-long" : text.length > 90 ? " is-mid" : "") + (phone && trivia.choices ? " has-choices" : "");
     }
 
@@ -1610,6 +1611,7 @@
         return;
       }
       room = data;
+      if (window.GnHouse) window.GnHouse.adopt(data.house);
       render();
       redrawAtExpiry();
       tvSfx();

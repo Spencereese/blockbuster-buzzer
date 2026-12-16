@@ -148,10 +148,12 @@ async function joinRoom(value, name, wantHost) {
   code = value;
   myName = name;
   if (data.game !== GAME) { goTo(data.game); return true; }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  if (nameTaken(data.players, name)) { setError("That name is taken."); return false; }
+  if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
   markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
@@ -202,6 +204,11 @@ function watchRoom() {
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { if (!leaving) setError("The room closed."); return; }
     room = snap.val() || {};
+    if (window.GnHouse) window.GnHouse.adopt(room.house);
+    if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, room.players, uid, room.house) === "kicked") {
+      window.GnHouse.showKicked(myName);
+      return;
+    }
     if (room.game !== GAME) { goTo(room.game); return; }
     parseState();
     pump();

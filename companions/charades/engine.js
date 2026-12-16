@@ -85,6 +85,7 @@
       for (j = 0; j < list.length; j++) {
         w = list[j];
         if (seen[w.toLowerCase()]) continue;
+        if (root.GnHouse && root.GnHouse.allow && !root.GnHouse.allow("charades", w)) continue;
         seen[w.toLowerCase()] = 1;
         out.push(w);
       }
@@ -147,6 +148,12 @@
     S.cur = S.deck[S.di++];
   }
 
+  function houseMul() {
+    var h = root.GnHouse;
+    var m = h && h.mul ? h.mul() : 1;
+    return m === 1.5 || m === 2 ? m : 1;
+  }
+  function scaledSecs(secs) { return Math.max(1, Math.round(Number(secs) * houseMul())); }
   function ev(S, k) { S.e = { id: ((S.e && S.e.id) || 0) + 1, k: k }; }
 
   function turn(S) { return S.turns && S.turns[S.ti] ? S.turns[S.ti] : null; }
@@ -202,7 +209,7 @@
     cfg = cleanCfg(cfg);
     var tm = cfg.mode === "teams" ? assignTeams(order, teams) : {};
     var S = {
-      v: 1, gid: rid(rng), o: order.slice(), mode: cfg.mode, secs: cfg.secs, n: cfg.rounds, r: 1,
+      v: 1, gid: rid(rng), o: order.slice(), mode: cfg.mode, secs: scaledSecs(cfg.secs), n: cfg.rounds, r: 1,
       tm: tm, cats: cfg.cats.slice(), ti: 0, sc: {}, log: [], cur: "", e: { id: 0, k: "" }
     };
     S.turns = planTurns(order, cfg.mode, tm, cfg.rounds);

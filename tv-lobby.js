@@ -145,7 +145,9 @@
     if (tries === 0) preferCode = "";
     db.ref("rooms/" + next).transaction(function (cur) {
       if (cur !== null) return undefined;
-      return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: "lobby", lobby: { stage: "lobby" } };
+      var born = { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: "lobby", lobby: { stage: "lobby" } };
+      if (window.GnHouse) born.house = window.GnHouse.forRoom();
+      return born;
     }, function (err, ok) {
       if (err || !ok) { create(tries + 1); return; }
       store(KEY_ROOM, next);
@@ -188,6 +190,10 @@
       if (followGo(d)) return;
       if (d.game !== "lobby") { routeGame(d.game, d, code); return; }
       room = d;
+      if (window.GnHouse) {
+        window.GnHouse.onRoom(d);
+        if (!d.house) db.ref("rooms/" + code + "/house").set(window.GnHouse.forRoom()).catch(function () {});
+      }
       var L = d.lobby || {};
       if (L.key && typeof L.key.n === "number") {
         if (seenKey === -1) seenKey = L.key.n;
@@ -327,6 +333,20 @@
     preferCode = code;
     paint();
     if (els.card && code) els.card.setAttribute("data-live", "0");
+    if (window.GnHouse) {
+      window.GnHouse.attachTv({
+        room: function () { return room; },
+        refocus: function () { if (window.GnPicker) window.GnPicker.refocus(); },
+        save: function (next) {
+          if (!db || !code) return Promise.reject();
+          return db.ref("rooms/" + code + "/house").set(next);
+        },
+        drop: function (pid) {
+          if (!db || !code) return Promise.reject();
+          return db.ref("rooms/" + code + "/players/" + pid).remove();
+        }
+      });
+    }
     if (!window.firebase) return;
     var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(CONFIG);
     var auth = firebase.auth(app);

@@ -168,6 +168,7 @@
     unwatch.on("value", function (snap) {
       room = snap.val();
       if (!room) return;
+      if (window.GnHouse) window.GnHouse.adopt(room.house);
       if (followOut()) return;
       render();
       tick();
@@ -233,6 +234,11 @@
         }
         text("rt-err", "That room is a different game.");
         return;
+      }
+      if (window.GnHouse) {
+        var block = window.GnHouse.blockJoin(name, data.players, uid, data.house);
+        if (block === "kicked") { window.GnHouse.showKicked(name); text("rt-err", "That name was removed. Ask the host to invite you back."); return; }
+        if (block) { text("rt-err", "That name is taken."); return; }
       }
       try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
       return joinSeat(db, uid, name).then(function () {

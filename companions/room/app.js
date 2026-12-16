@@ -764,10 +764,12 @@ async function joinRoom(code, name) {
     setError("That room has expired. Ask for a new code.");
     return false;
   }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
   const playerRef = ref(db, "rooms/" + code + "/players/" + uid);
   const mine = await get(playerRef);
   const previous = mine.exists() ? mine.val() : null;
-  if (nameTaken(data.players, name)) {
+  if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) {
     setError("That name is taken.");
     return false;
   }

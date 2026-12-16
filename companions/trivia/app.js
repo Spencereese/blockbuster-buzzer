@@ -371,6 +371,10 @@ function builtInPacks() { return Array.isArray(window.TRIVIA_PACKS) ? window.TRI
 function packItem(row) {
   return { q: row[0], a: row[1], cat: row[2] || "wild", wrong: Array.isArray(row[3]) ? row[3].slice(0, 3) : null, d: tierOf(row[4]) };
 }
+function houseKeep(item) {
+  if (!window.GnHouse || !window.GnHouse.allow) return true;
+  return window.GnHouse.allow("trivia", item && item.q, item);
+}
 function fromSetItem(i) {
   const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
   const w = Mc.cleanWrong(i.wrong, i.a);
@@ -480,19 +484,19 @@ function setItem(i) {
 function allPacks() {
   const builtIn = builtInPacks();
   const mixItems = [];
-  builtIn.forEach((pack) => pack.items.forEach((row) => mixItems.push(packItem(row))));
+  builtIn.forEach((pack) => pack.items.forEach((row) => { const item = packItem(row); if (houseKeep(item)) mixItems.push(item); }));
   const list = [{ id: MIX_ID, title: "Category mix", items: mixItems, shuffle: true, mix: true }].concat(builtIn.map((pack) => ({
     id: pack.id,
     title: pack.title,
-    items: pack.items.map(packItem),
+    items: pack.items.map(packItem).filter(houseKeep),
     shuffle: true
   })));
   /* Classic Six, typed: no choices, so it's the hard way to play. */
   const six = sixRows();
-  if (six.length) list.push({ id: SIX_ID, title: "Classic Six (type it)", items: six.map(sixItem), shuffle: true, six: true });
+  if (six.length) list.push({ id: SIX_ID, title: "Classic Six (type it)", items: six.map(sixItem).filter(houseKeep), shuffle: true, six: true });
   Sets.listSets().forEach((set) => {
     if (!set.items.length) return;
-    list.push({ id: "set:" + set.id, title: cleanText(set.name, 24), icon: cleanText(set.emoji, 8), items: set.items.map(setItem), shuffle: true, mine: true, setId: set.id, shared: set.shared });
+    list.push({ id: "set:" + set.id, title: cleanText(set.name, 24), icon: cleanText(set.emoji, 8), items: set.items.map(setItem).filter(houseKeep), shuffle: true, mine: true, setId: set.id, shared: set.shared });
   });
   const me = Sets.myUid() || uid;
   Object.keys(roomSetIdx).forEach((owner) => {
@@ -501,7 +505,7 @@ function allPacks() {
       const meta = roomSetIdx[owner][sid];
       if (!meta || typeof meta.name !== "string") return;
       const items = sharedCache[owner + "/" + sid];
-      list.push({ id: "rs:" + owner + ":" + sid, title: cleanText(meta.name, 24), icon: cleanText(meta.emoji, 8), items: Array.isArray(items) ? items.map(setItem) : [], count: Number(meta.n) || 0, shuffle: true, mine: true, theirs: true, owner: owner, sid: sid, shared: true });
+      list.push({ id: "rs:" + owner + ":" + sid, title: cleanText(meta.name, 24), icon: cleanText(meta.emoji, 8), items: Array.isArray(items) ? items.map(setItem).filter(houseKeep) : [], count: Number(meta.n) || 0, shuffle: true, mine: true, theirs: true, owner: owner, sid: sid, shared: true });
     });
   });
   return list;
@@ -785,7 +789,7 @@ function addTwists(built, title) {
     for (let i = ghostFrom; i < items.length; i += 1) items[i] = Object.assign({}, items[i], { r: r });
   }
   if (twistsPref && items.length >= 8 && playerRows(false).length >= 2) {
-    const fibs = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((row) => ({ q: row[0], a: row[1], fakes: (row[2] || []).slice(0, 3) })));
+    const fibs = freshOrder((Array.isArray(window.TRIVIA_FIBS) ? window.TRIVIA_FIBS : []).map((row) => ({ q: row[0], a: row[1], fakes: (row[2] || []).slice(0, 3) }))).filter(houseKeep);
     const stop = ghostFrom > 0 ? ghostFrom : items.length;
     /* A Bluff round takes a question's place, so the count stays put. */
     for (let at = Math.min(BLUFF_EVERY, Math.max(3, Math.floor(stop / 2))); at <= stop - 2 && fibs.length; at += BLUFF_EVERY + 1) {
@@ -819,7 +823,11 @@ function answerMs(item) {
   if (item && (item.t === 10 || item.t === 20 || item.t === 30)) return item.t * 1000;
   return Array.isArray(item && item.wrong) && item.wrong.length === 3 ? MC_MS : TYPED_MS;
 }
-function runTimer(ms) { return { status: "run", endsAt: Math.round(serverNow() + ms), remainMs: ms, len: ms }; }
+function houseMs(ms) { return window.GnHouse && window.GnHouse.scaleMs ? window.GnHouse.scaleMs(ms) : ms; }
+function runTimer(ms) {
+  const scaled = houseMs(ms);
+  return { status: "run", endsAt: Math.round(serverNow() + scaled), remainMs: scaled, len: scaled };
+}
 function dueIn(ms) { return Math.round(serverNow() + ms); }
 function answerMatches(typed, item) {
   if (typedMatches(typed, item.a)) return true;
@@ -943,7 +951,7 @@ function screwCheck(t) {
     const deck = readDeck();
     if (!deck) return;
     const left = timerLeft(t.timer);
-    const until = Math.round(serverNow() + Math.min(SCREW_MS, left === null ? SCREW_MS : left));
+    const until = Math.round(serverNow() + Math.min(houseMs(SCREW_MS), left === null ? houseMs(SCREW_MS) : left));
     deck.screws = deck.screws || {};
     deck.screws[t.n] = { by: by, t: s.t };
     saveDeck(deck);
@@ -1155,6 +1163,11 @@ function watchRoom() {
       return;
     }
     room = snap.val() || {};
+    if (window.GnHouse) window.GnHouse.adopt(room.house);
+    if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, room.players, uid, room.house) === "kicked") {
+      window.GnHouse.showKicked(myName);
+      return;
+    }
     if (isExpired(room.createdAt)) {
       dropRoom("That room has expired.");
       return;
@@ -1577,6 +1590,8 @@ async function joinRoom(value, name, wantHost, was) {
     location.replace(new URL("../" + data.game + "/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;
   }
+  const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
+  if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
@@ -1587,7 +1602,7 @@ async function joinRoom(value, name, wantHost, was) {
     paintReclaim();
     return true;
   }
-  if (nameTaken(data.players, name)) {
+  if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) {
     setError("That name is taken.");
     return false;
   }
@@ -4907,7 +4922,7 @@ async function startParty() {
     if (countPref > 0) items = items.slice(0, countPref);
   } else {
     const mine = readPrompts().map((p) => ({ q: p }));
-    const pack = freshOrder((Array.isArray(window.TRIVIA_MLT) ? window.TRIVIA_MLT : []).map((p) => ({ q: p })));
+    const pack = freshOrder((Array.isArray(window.TRIVIA_MLT) ? window.TRIVIA_MLT : []).map((p) => ({ q: p }))).filter(houseKeep);
     const slots = countPref > 0 ? Math.max(0, countPref - mine.length) : pack.length;
     items = shuffled(mine.concat(pack.slice(0, slots)));
     if (countPref > 0) items = items.slice(0, Math.max(countPref, mine.length));

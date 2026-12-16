@@ -318,7 +318,7 @@
         var html = "";
         if (S.ph === "intro") html = introHtml();
         else if (S.ph === "tell") html = tellHtml();
-        else if (S.ph === "guess") html = questionHtml();
+        else if (S.ph === "guess") { html = questionHtml(); if (window.GnHouse && S.q) window.GnHouse.say(S.rt === "show" && S.q.parts ? S.q.parts.map(function (part) { return part.q; }).join(". ") : (S.q.text || "")); }
         else if (S.ph === "reveal" || S.ph === "board") html = '<div class="ce-reveal" id="ce-rv"></div>';
         els["ce-stage"].innerHTML = html;
         if (S.ph === "reveal" || S.ph === "board") runReveal();
@@ -985,6 +985,7 @@
       clearTimeout(deadTimer);
       if (followGo(data)) return;
       room = data;
+      if (window.GnHouse) window.GnHouse.adopt(data.house);
       if (data.life && data.life.closed) {
         if (NOINPUT) { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
         leaveRoom("");

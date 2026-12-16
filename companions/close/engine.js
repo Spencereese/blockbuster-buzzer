@@ -385,13 +385,19 @@
     var avoid = S.avoid || [];
     var fresh = [], ok = [], i;
     for (i = 0; i < pool.length; i++) {
+      if (!familyOk(pool[i].q, pool[i])) continue;
       if (filter && !filter(pool[i])) continue;
       if (used.indexOf(pool[i].id) !== -1) continue;
       ok.push(pool[i]);
       if (avoid.indexOf(pool[i].id) === -1) fresh.push(pool[i]);
     }
-    var from = fresh.length ? fresh : ok.length ? ok : pool;
-    var q = from[Math.floor(rng() * from.length)];
+    var from = fresh.length ? fresh : ok;
+    if (!from.length) {
+      for (i = 0; i < pool.length; i++) if (familyOk(pool[i].q, pool[i])) from.push(pool[i]);
+    }
+    if (!from.length) from = pool;
+    var q = from[Math.floor(rng() * from.length)] || pool[0];
+    if (!q) return null;
     S.used = used.concat([q.id]);
     return q;
   }
@@ -641,7 +647,26 @@
     for (var i = 0; i < S.o.length; i++) if (!order || order.indexOf(S.o[i]) !== -1) out.push(S.o[i]);
     return out;
   }
-  function ms(S, key) { return Math.round((T[key] || 0) * (S.sp || 1)); }
+  function houseMul() {
+    var h = root.GnHouse;
+    var m = h && h.mul ? h.mul() : 1;
+    return m === 1.5 || m === 2 ? m : 1;
+  }
+  function ms(S, key) {
+    var answer = key === "guess" || key === "range" || key === "hilo" || key === "show" || key === "tell";
+    return Math.round((T[key] || 0) * (S.sp || 1) * (answer ? houseMul() : 1));
+  }
+  function familyOk(text, item) {
+    var h = root.GnHouse;
+    if (!h || !h.allow) return true;
+    return h.allow("close", text, item);
+  }
+  function familyPrompts() {
+    var all = (P() && P().packs && P().packs.family && P().packs.family.prompts) || [];
+    var out = [], i;
+    for (i = 0; i < all.length; i++) if (familyOk(all[i])) out.push(all[i]);
+    return out.length ? out : all;
+  }
   function rev(S, key) { return Math.round((REV[key] || 0) * (S.sp || 1)); }
   function boardMs(S, key) { return Math.round((BOARD[key] || 0) * (S.sp || 1)); }
   function shouldBoard(S) {
@@ -785,7 +810,7 @@
     if (!x || x.q !== S.id) return null;
     var r = role(S, pid);
     if (r === "tell") {
-      var prompts = P().packs.family.prompts;
+      var prompts = familyPrompts();
       var pi = typeof x.pi === "number" ? x.pi : 0;
       if (prompts && prompts.length) pi = clamp(pi, 0, prompts.length - 1);
       var prompt = prompts && prompts[pi] ? prompts[pi] : "";
@@ -1029,7 +1054,7 @@
       if (due || now >= S.nx) { openStep(S, now, order, rng); changed = true; }
     } else if (S.ph === "tell") {
       var t = inputOf(S, ins, S.q.teller);
-      var prompts = P().packs.family.prompts;
+      var prompts = familyPrompts();
       if (t) {
         S.q.a = t.tell;
         S.q.pi = clamp(t.pi, 0, prompts.length - 1);

@@ -233,6 +233,8 @@
     el.hidden = false;
     var now = serverNow();
     var left = E.turnLeft(S, now);
+    var secsEl = document.getElementById("wl-secs");
+    if (secsEl) secsEl.textContent = String(Math.max(0, Math.ceil(left / 1000)));
     var frac = E.turnFrac(S, now);
     el.className = "wl-ring" + (frac < 0.2 ? " is-low" : "");
     val.style.webkitTransition = "none";
@@ -509,6 +511,7 @@
     shownFor = key;
     shownRev = all ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : rev;
     setText(els["wl-cat"], pz.cat);
+    if (window.GnHouse) window.GnHouse.say("Category, " + pz.cat);
     sizeBoardTiles();
   }
 
@@ -858,6 +861,7 @@
       clearTimeout(deadTimer);
       if (followGo(data)) return;
       room = data;
+      if (window.GnHouse) window.GnHouse.adopt(data.house);
       if (data.life && data.life.closed) {
         if (VIA === "cast" || VIA === "airplay") { if (window.GnLife) window.GnLife.tvLeft(code); deadRoom("That game ended."); return; }
         leaveRoom("");
