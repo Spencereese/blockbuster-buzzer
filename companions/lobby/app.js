@@ -126,8 +126,8 @@ function render() {
   els.code.textContent = code;
   drawQr(joinUrl(code));
   els.who.innerHTML = players().map((p, i) =>
-    '<li class="' + (p.id === room.hostId ? "is-host " : "") + (p.id === uid ? "is-me" : "") + '" style="background:' + COLORS[i % COLORS.length] + '" title="' + esc(p.name) + '">' +
-    esc(p.icon || p.name.charAt(0).toUpperCase()) + "</li>").join("");
+    '<li class="' + (p.id === room.hostId ? "is-host " : "") + (p.id === uid ? "is-me" : "") + '"><i style="background:' + COLORS[i % COLORS.length] + '"></i><b>' +
+    esc(p.name) + "</b></li>").join("");
   const host = isHost();
   const tv = !!room.tvId;
   els.ontv.hidden = !tv;
@@ -192,10 +192,34 @@ function watch() {
     render();
   });
 }
+function nameTaken(players, name) {
+  const want = cleanName(name).toLowerCase();
+  if (!want) return false;
+  return Object.keys(players || {}).some((pid) => {
+    if (pid === uid) return false;
+    const row = players[pid] || {};
+    if (row.on === false) return false;
+    return cleanName(row.name).toLowerCase() === want;
+  });
+}
+let joining = false;
 async function joinMe() {
-  const mine = ref(db, "rooms/" + code + "/players/" + uid);
-  const prev = (await get(mine)).val();
-  await set(mine, Object.assign({ name: myName, joined: prev && typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField()));
+  if (joining) return;
+  joining = true;
+  try {
+    for (;;) {
+      const all = await get(ref(db, "rooms/" + code + "/players"));
+      if (!nameTaken(all.val() || {}, myName)) break;
+      setError("That name is taken.");
+      myName = await askName();
+      setError("");
+    }
+    const mine = ref(db, "rooms/" + code + "/players/" + uid);
+    const prev = (await get(mine)).val();
+    await set(mine, Object.assign({ name: myName, joined: prev && typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField()));
+  } finally {
+    joining = false;
+  }
 }
 /* Nobody hosting (no host, or the host left): the first person in line takes
    it, by compare-and-set. A host who is only asleep keeps the seat. */
@@ -208,7 +232,7 @@ async function claimHost() {
 async function enter(c) {
   const snap = await get(ref(db, "rooms/" + c));
   const d = snap.val();
-  if (!d || expired(d) || (d.life && d.life.closed) || tvAway(d)) { showMiss("No room " + c + "."); return; }
+  if (!d || expired(d) || (d.life && d.life.closed) || tvAway(d)) { showMiss("No room with that code."); return; }
   code = c;
   if (d.game !== "lobby") { follow(d.game); return; }
   try { localStorage.setItem("gn-player-lobby", JSON.stringify({ code, name: myName })); } catch (e) {}
@@ -224,8 +248,10 @@ function askName() {
     els["name-form"].addEventListener("submit", (e) => {
       e.preventDefault();
       const v = cleanName(els["name-in"].value);
-      if (v) resolve(v);
-    });
+      if (!v) return;
+      els["name-form"].hidden = true;
+      resolve(v);
+    }, { once: true });
   });
 }
 

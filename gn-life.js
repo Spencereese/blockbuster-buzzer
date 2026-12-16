@@ -116,7 +116,8 @@
       ".gnl-toast.is-auth a{min-width:44px;min-height:44px;box-sizing:border-box;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;padding:0 14px;-webkit-flex-shrink:0;flex-shrink:0}" +
       ".gnl-toast.is-auth button.gnl-x{opacity:1;color:#f7f0e6;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;font-size:28px;line-height:1;-webkit-flex-shrink:0;flex-shrink:0;border-radius:12px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}" +
       ".gnl-toast.is-auth a:focus,.gnl-toast.is-auth button.gnl-x:focus{outline:2px solid #ffd0b0;outline-offset:-3px}" +
-      ".gnl-toast.is-tv{top:auto;left:auto;right:3rem;bottom:3rem;max-width:40rem;font-size:1.4rem;padding:1.2rem 1.6rem;border-radius:1.2rem}" +
+      /* Left of the score column (the right 30%). A right-side toast sat on the scores. */
+      ".gnl-toast.is-tv{top:11vh;right:auto;bottom:auto;left:23vw;width:30vw;max-width:32vw;font-size:1.2rem;padding:.8rem 1rem;border-radius:1.2rem}" +
       ".gnl-toast.is-tv b{font-size:1.6rem}" +
       ".gnl-ask{margin:0 0 18px;font-size:22px;line-height:1.1;font-weight:800;letter-spacing:.02em}" +
       ".gnl-stay{display:block;width:100%;min-height:56px;font-size:20px;font-weight:800;margin-top:4px}" +
@@ -451,6 +452,15 @@
   /* ---------- one-time tips ---------- */
 
   var tipTimer = 0;
+  function markTip(on) {
+    if (!document.body) return;
+    var cls = document.body.className || "";
+    if (on) {
+      if (cls.indexOf("gn-tip-live") === -1) document.body.className = (cls + " gn-tip-live").replace(/^\s+/, "");
+    } else if (cls.indexOf("gn-tip-live") !== -1) {
+      document.body.className = cls.replace(/\bgn-tip-live\b/g, "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    }
+  }
   function tip(id, title, text, opts) {
     opts = opts || {};
     var key = "gn-tip-" + id;
@@ -467,8 +477,13 @@
     el.innerHTML = '<span class="gnl-tx"><b>' + esc(title) + "</b>" + esc(text) + "</span>" +
       (opts.tv ? "" : '<button type="button" class="gnl-x" aria-label="Got it">\u00d7</button>');
     document.body.appendChild(el);
+    if (opts.tv) markTip(true);
     setTimeout(function () { el.className = el.className.replace(" is-gone", ""); }, 30);
-    var gone = function () { el.className += " is-gone"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); };
+    var gone = function () {
+      el.className += " is-gone";
+      if (opts.tv) markTip(false);
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+    };
     el.addEventListener("click", gone);
     clearTimeout(tipTimer);
     tipTimer = setTimeout(gone, opts.ms || 9000);
@@ -479,6 +494,7 @@
   function hideTip() {
     var el = document.getElementById("gn-tip");
     clearTimeout(tipTimer);
+    markTip(false);
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
 

@@ -48,6 +48,16 @@ function esc(value) {
 }
 function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
 function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
+function nameTaken(players, name) {
+  const want = cleanName(name).toLowerCase();
+  if (!want) return false;
+  return Object.keys(players || {}).some((pid) => {
+    if (pid === uid) return false;
+    const row = players[pid] || {};
+    if (row.on === false) return false;
+    return cleanName(row.name).toLowerCase() === want;
+  });
+}
 function serverNow() { return Date.now() + offset; }
 function isExpired(createdAt) { return typeof createdAt === "number" && createdAt < serverNow() - TWELVE_HOURS; }
 function param(name) { return new URLSearchParams(location.search).get(name) || ""; }
@@ -141,6 +151,7 @@ async function joinRoom(value, name, wantHost) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
+  if (nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
   markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
@@ -353,6 +364,11 @@ function sideColor(s) {
   if (s === "gold" || s === "blue") return TEAM_COLORS[s];
   return avOf(s);
 }
+function sideStyle(s) {
+  const bg = sideColor(s);
+  const ink = E.chipInk ? E.chipInk(bg) : "#ffffff";
+  return `background:${bg};color:${ink}`;
+}
 function actor() { return S ? E.actor(S) : ""; }
 function mySide() { return S ? E.sideOf(S, uid) : ""; }
 
@@ -402,7 +418,7 @@ function renderLobby() {
     <p class="ch-cfgline">${line}</p>
     ${can ? `<button type="button" class="btn btn-gold ch-start" id="start" ${ready ? "" : "disabled"}>Start</button>
       <div class="ch-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button></div>`
-    : '<div class="ch-pulse ch-wait" aria-hidden="true"><i></i><i></i><i></i></div>'}
+    : '<p class="ch-wait">Waiting for the host</p>'}
     <div class="ch-stage" aria-hidden="true"><svg viewBox="0 0 120 36"><path d="M8 30c8-16 18-16 26 0 8-16 18-16 26 0 8-16 18-16 26 0 8-16 16-16 26 0" fill="none" stroke="#ffd6ea" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="10" r="4" fill="#ffd54a"/><circle cx="60" cy="8" r="5" fill="#ff7ab8"/><circle cx="98" cy="11" r="4" fill="#4ad6a0"/></svg><p>Act it out. Everyone else guesses.</p></div></div>`;
 }
 
@@ -415,7 +431,7 @@ function renderReady() {
   const a = actor();
   const s = E.side(S);
   const mine = a === uid;
-  const teamTag = S.mode === "teams" ? `<span class="ch-sidetag" style="background:${sideColor(s)}">${TEAM_NAMES[s]}</span>` : "";
+  const teamTag = S.mode === "teams" ? `<span class="ch-sidetag" style="${sideStyle(s)}">${TEAM_NAMES[s]}</span>` : "";
   if (mine) {
     return `<div class="ch-screen ch-ready is-mine">${teamTag}${faceMark(a, "ch-actor-av")}<p class="ch-you">You're up!</p><p class="ch-actor-name">${esc(nameOf(a))}</p>
       <button type="button" class="btn btn-gold ch-gobtn" id="go">Start</button></div>`;
@@ -465,7 +481,7 @@ function renderReview() {
   const editable = res.a === uid || isHost();
   const last = S.ti + 1 >= S.turns.length;
   return `<div class="ch-review">
-    <div class="ch-revhead"><span class="ch-actor-av ch-av-sm" style="background:${avOf(res.a)}"></span><span class="ch-sidetag" style="background:${sideColor(res.s)}">${esc(S.mode === "teams" ? TEAM_NAMES[res.s] : nameOf(res.s))}</span><b class="ch-revpts">+${res.pts || 0}</b></div>
+    <div class="ch-revhead"><span class="ch-actor-av ch-av-sm" style="background:${avOf(res.a)}"></span><span class="ch-sidetag" style="${sideStyle(res.s)}">${esc(S.mode === "teams" ? TEAM_NAMES[res.s] : nameOf(res.s))}</span><b class="ch-revpts">+${res.pts || 0}</b></div>
     <ul class="ch-log">${logHtml(res.log, editable)}</ul>
     ${editable ? `<button type="button" class="btn btn-gold ch-start" id="next">${last ? "Finish" : "Next"}</button>` : '<div class="ch-pulse" aria-hidden="true"><i></i><i></i><i></i></div>'}
   </div>`;

@@ -10,17 +10,19 @@
 (function () {
   "use strict";
 
-  /* Monty lives on the TV only. The page is /tv.html, so the file-relative
-     path from this script is still ../../gn-voice.js. */
+  /* Monty lives on the TV only. tv.html (Trivia and Take 5) is at the
+     site root and loads this file from companions/trivia/. A URL built as
+     this script's address plus ../../ walks out of the site folder and
+     404s at the domain root. Stay next to tv.html. */
   function loadGnVoice() {
     var nodes, i, clean, src, s;
     if (window.GNHost || document.getElementById("gn-voice-js")) return;
-    src = "../../gn-voice.js";
+    src = "gn-voice.js";
     nodes = document.getElementsByTagName("script");
     for (i = nodes.length - 1; i >= 0; i--) {
       clean = String(nodes[i].src || "").split("?")[0];
       if (/\/companions\/trivia\/tv\.js$/.test(clean)) {
-        src = clean.replace(/\/companions\/trivia\/tv\.js$/, "/../../gn-voice.js");
+        src = clean.replace(/\/companions\/trivia\/tv\.js$/, "/gn-voice.js");
         break;
       }
     }
@@ -1578,7 +1580,7 @@
     roomRef.on("value", function (snap) {
       if (!snap.exists()) {
         room = null;
-        deadRoom("No room " + code + ".");
+        deadRoom("No room with that code.");
         return;
       }
       var data = snap.val() || {};

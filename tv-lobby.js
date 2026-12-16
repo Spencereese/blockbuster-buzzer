@@ -112,10 +112,9 @@
     var list = people(), html = "", i, max = Math.min(list.length, 8);
     for (i = 0; i < max; i++) {
       var me = list[i], host = room && room.hostId === me.id;
-      var mark = me.icon ? esc(me.icon) : esc(me.name.charAt(0).toUpperCase());
-      html += '<li class="pk-who' + (host ? " is-host" : "") + '" title="' + esc(me.name) + '"><span style="background:' + COLORS[i % COLORS.length] + '">' + mark + "</span></li>";
+      html += '<li class="pk-who' + (host ? " is-host" : "") + '"><i style="background:' + COLORS[i % COLORS.length] + '"></i><b>' + esc(me.name) + "</b></li>";
     }
-    if (list.length > max) html += '<li class="pk-who pk-more"><span>+' + (list.length - max) + "</span></li>";
+    if (list.length > max) html += '<li class="pk-who pk-more"><b>+' + (list.length - max) + "</b></li>";
     els.who.innerHTML = html;
   }
 
@@ -223,11 +222,21 @@
 
   /* ---------- the TV types a phone's code ---------- */
   var askTimer = 0;
+  function sayCode(text) {
+    if (els.msg) els.msg.textContent = text || "";
+  }
   function asked(state) {
     if (!els.enter) return;
     clearTimeout(askTimer);
     els.enter.className = "pk-enter" + (state ? " is-" + state : "");
-    if (state === "bad") askTimer = setTimeout(function () { asked(""); }, 2500);
+    if (state === "bad") {
+      sayCode("No room with that code");
+      askTimer = setTimeout(function () {
+        if (els.enter) els.enter.className = "pk-enter";
+      }, 2500);
+      return;
+    }
+    if (state !== "wait") sayCode("");
   }
   function ask(value) {
     var c = normalizeCode(value);
@@ -273,11 +282,16 @@
 
   function boot() {
     els.card = $("pk-room"); els.code = $("pk-room-code"); els.qr = $("pk-room-qr"); els.who = $("pk-room-who");
-    els.enter = $("pk-enter"); els.input = $("pk-enter-code");
+    els.enter = $("pk-enter"); els.input = $("pk-enter-code"); els.msg = $("pk-enter-msg");
     if (NOINPUT) document.body.className += " is-noinput";
     if (els.enter) {
       els.enter.addEventListener("submit", function (e) { e.preventDefault(); ask(els.input.value); });
-      els.input.addEventListener("input", function () { var v = normalizeCode(els.input.value); if (v !== els.input.value) els.input.value = v; if (v.length === 4) ask(v); });
+      els.input.addEventListener("input", function () {
+        var v = normalizeCode(els.input.value);
+        if (v !== els.input.value) els.input.value = v;
+        if (v.length < 4) sayCode("");
+        if (v.length === 4) ask(v);
+      });
       els.input.addEventListener("keydown", function (e) {
         var k = e.key || "", kc = e.keyCode;
         if (k === "Escape" || k === "GoBack" || kc === 27 || kc === 10009 || kc === 461 || (kc === 8 && !els.input.value)) { e.preventDefault(); e.stopPropagation(); closeEnter(); }

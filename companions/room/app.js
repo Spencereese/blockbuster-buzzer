@@ -208,6 +208,16 @@ function normalizeCode(value) {
   return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
 }
 
+function nameTaken(players, name) {
+  const want = cleanName(name).toLowerCase();
+  if (!want) return false;
+  return Object.keys(players || {}).some((pid) => {
+    if (pid === uid) return false;
+    const row = players[pid] || {};
+    if (row.on === false) return false;
+    return cleanName(row.name).toLowerCase() === want;
+  });
+}
 function cleanName(value) {
   return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
 }
@@ -740,7 +750,7 @@ async function joinRoom(code, name) {
       sendHome(code);
       return true;
     }
-    setError("Check the code on the TV");
+    setError("No room with that code.");
     return false;
   }
   const data = snap.val() || {};
@@ -757,6 +767,10 @@ async function joinRoom(code, name) {
   const playerRef = ref(db, "rooms/" + code + "/players/" + uid);
   const mine = await get(playerRef);
   const previous = mine.exists() ? mine.val() : null;
+  if (nameTaken(data.players, name)) {
+    setError("That name is taken.");
+    return false;
+  }
   const score = previous && typeof previous.score === "number" ? previous.score : 0;
   await set(playerRef, {
     name: name,

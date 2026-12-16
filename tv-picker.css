@@ -109,10 +109,11 @@ button:focus { outline: none; }
 .pk-room-qr { width: 11.2vw; height: 11.2vw; border-radius: .6vw; overflow: hidden; background: #fff; }
 .pk-room-qr svg { display: block; width: 100%; height: 100%; }
 .pk-room-code { margin-top: .5vw; font-weight: 800; font-size: 3.1vw; line-height: 1; letter-spacing: .12em; padding-left: .12em; color: #fff; }
-.pk-room-who { list-style: none; margin: .6vw 0 0; padding: 0; min-height: 1.9vw; white-space: normal; font-size: 0; }
-.pk-who { display: inline-block; vertical-align: top; margin: .15vw; position: relative; }
-.pk-who span { display: block; width: 1.9vw; height: 1.9vw; line-height: 1.9vw; border-radius: 50%; color: #15121c; font-weight: 800; font-size: 1vw; text-align: center; }
-.pk-who.is-host:after { content: ""; position: absolute; top: -.25vw; right: -.25vw; width: .7vw; height: .7vw; border-radius: 50%; background: #ffc35a; box-shadow: 0 0 0 .14vw #0e0c14; }
+.pk-room-who { list-style: none; margin: .5vw 0 0; padding: 0; min-height: 1.4vw; text-align: left; }
+.pk-who { display: block; margin: .2vw 0; color: #fff6ea; font-weight: 800; font-size: 1.05vw; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-who i { display: inline-block; width: .7vw; height: .7vw; margin-right: .35vw; border-radius: 50%; vertical-align: middle; }
+.pk-who b { font-weight: 800; vertical-align: middle; }
+.pk-who.is-host b:after { content: " · host"; color: #ffc35a; }
 .pk-more span { background: rgba(255,255,255,.16); color: #fff; }
 /* Title stays in the left column, short of the artwork. */
 .pk-hero { width: 34vw; }
@@ -125,6 +126,8 @@ button:focus { outline: none; }
 .pk-enter-code::-webkit-input-placeholder { color: #4a4558; }
 .pk-enter.is-wait .pk-enter-code { box-shadow: inset 0 0 0 .22vw #ffc35a; }
 .pk-enter.is-bad .pk-enter-code { box-shadow: inset 0 0 0 .22vw #ff6b6b; -webkit-animation: pk-shake .3s; animation: pk-shake .3s; }
+.pk-enter-msg { position: absolute; top: 62%; left: 0; right: 0; margin: 0; text-align: center; color: #ffd0d0; font-weight: 800; font-size: 2vw; }
+.pk-enter-msg:empty { display: none; }
 @-webkit-keyframes pk-shake { 0%,100% { -webkit-transform: translateX(0); } 33% { -webkit-transform: translateX(-1vw); } 66% { -webkit-transform: translateX(1vw); } }
 @keyframes pk-shake { 0%,100% { transform: translateX(0); } 33% { transform: translateX(-1vw); } 66% { transform: translateX(1vw); } }
 

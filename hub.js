@@ -250,7 +250,7 @@
       if (btn) btn.disabled = true;
       lookupRoom(code).then(function (open) {
         if (!open) {
-          sayJoin("Check the code on the TV", joinCode);
+          sayJoin("No room with that code", joinCode);
           return;
         }
         location.href = joinHref(code, name);
@@ -299,7 +299,7 @@
       if (q.get("badcode") !== "1") return;
       var code = String(q.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       if (code) joinCode.value = code;
-      sayJoin("Check the code on the TV", joinCode);
+      sayJoin("No room with that code", joinCode);
       q.delete("badcode");
       q.delete("code");
       var qs = q.toString();

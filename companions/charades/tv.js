@@ -158,6 +158,11 @@
     if (s === "gold" || s === "blue") return E.TEAM_COLORS[s];
     return avOf(s);
   }
+  function sideStyle(s) {
+    var bg = sideColor(s);
+    var ink = E.chipInk ? E.chipInk(bg) : "#ffffff";
+    return "background:" + bg + ";color:" + ink;
+  }
   function sideName(s) {
     if (s === "gold" || s === "blue") return TEAM_NAMES[s];
     return nameOf(s);
@@ -251,7 +256,7 @@
   }
 
   function actorBlock(a, s, cls) {
-    var tag = S.mode === "teams" ? '<span class="ch-tag" style="background:' + sideColor(s) + '">' + esc(TEAM_NAMES[s]) + "</span>" : "";
+    var tag = S.mode === "teams" ? '<span class="ch-tag" style="' + sideStyle(s) + '">' + esc(TEAM_NAMES[s]) + "</span>" : "";
     return '<div class="ch-who ' + (cls || "") + '"><span class="ch-av" style="background:' + avOf(a) + '">' +
       (window.GN_FACE ? window.GN_FACE(avIndex(a)) : "") + "</span>" +
       '<span class="ch-who-name">' + esc(nameOf(a)) + "</span>" + tag + "</div>";
@@ -484,7 +489,7 @@
     message("Finding room " + code + "\u2026");
     roomRef = db.ref("rooms/" + code);
     roomRef.on("value", function (snap) {
-      if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
+      if (!snap.exists()) { room = null; deadRoom("No room with that code."); return; }
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
       if (data.game === "lobby") { goHubMenu(); return; }

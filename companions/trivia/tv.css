@@ -240,6 +240,9 @@ body.tv {
   flex-direction: column;
   padding-right: 2.6rem;
 }
+/* Room for Monty and the mode tip, so they sit above the question. */
+body.gn-host-live #tv-game .tv-main,
+body.gn-tip-live #tv-game .tv-main { padding-top: 14.5rem; }
 .tv-top {
   display: -webkit-flex;
   display: flex;
@@ -336,7 +339,7 @@ body.tv {
 }
 .tv-score.is-lead { border-color: #ff8a5b; box-shadow: 0 0 1rem rgba(255, 138, 91, 0.35); }
 .tv-rank { width: 2rem; font-weight: 800; font-size: 1.5rem; color: #ffd7c2; }
-.tv-who { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 1.7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-who { -webkit-flex: 1; flex: 1; min-width: 0; margin-left: 0.15rem; font-size: 1.7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-pts { margin-left: 0.8rem; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif; font-weight: 800; font-size: 2.2rem; color: #f7f2ea; }
 .tv-empty { font-size: 1.5rem; color: #cbbfae; }
 .tv-join-small { margin: auto 0 0; font-size: 1.2rem; color: #cbbfae; }
@@ -431,8 +434,11 @@ body.tv {
 /* Avatars */
 .tv-av {
   display: inline-block;
+  position: relative;
   width: 2.4rem;
   height: 2.4rem;
+  min-width: 2.4rem;
+  max-width: 2.4rem;
   margin-right: 0.7rem;
   border-radius: 50%;
   text-align: center;
@@ -441,8 +447,16 @@ body.tv {
   font-size: 1.3rem;
   color: #17141f;
   vertical-align: middle;
-  -webkit-flex: 0 0 auto;
-  flex: 0 0 auto;
+  overflow: hidden;
+  -webkit-flex: 0 0 2.4rem;
+  flex: 0 0 2.4rem;
+}
+.tv-av .gn-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
 }
 .tv-av-chip { width: 2.6rem; height: 2.6rem; line-height: 2.6rem; margin: -0.3rem 0.7rem -0.3rem -0.6rem; }
 .tv-av-face { overflow: hidden; font-size: 0; line-height: 0; padding: 0; }
@@ -451,7 +465,17 @@ body.is-couch .tv-chips { max-height: 16rem; }
 body.is-couch .tv-chip { font-size: 2.6rem; padding: 0.65rem 1.5rem 0.65rem 0.7rem; }
 body.is-couch .tv-who { font-size: 2.5rem; color: #f7f2ea; }
 body.is-couch .tv-score { padding: 0.75rem 1.15rem; }
-body.is-couch .tv-av, body.is-couch .tv-av-chip { width: 3.6rem; height: 3.6rem; }
+body.is-couch .tv-av, body.is-couch .tv-av-chip { width: 3.6rem; height: 3.6rem; min-width: 3.6rem; max-width: 3.6rem; -webkit-flex-basis: 3.6rem; flex-basis: 3.6rem; }
+/* The wedge ring avatar is absolutely placed inside a 3.2rem wrap.
+   The couch size above would spill it onto the player's name. */
+body.is-couch .tv-av-ring {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  max-width: 2rem;
+  -webkit-flex-basis: auto;
+  flex-basis: auto;
+}
 .tv-ghost-ico { width: 1.5rem; height: 1.5rem; vertical-align: -0.25rem; }
 .tv-av.is-long { font-size: 0.85rem; letter-spacing: -0.04em; }
 .tv-av-big.is-long { font-size: 1.7rem; letter-spacing: -0.04em; }
@@ -836,10 +860,11 @@ body.is-couch .tv-av, body.is-couch .tv-av-chip { width: 3.6rem; height: 3.6rem;
   display: inline-block;
   width: 3.2rem;
   height: 3.2rem;
-  margin: -0.3rem 0.6rem -0.3rem 0;
+  margin: -0.3rem 0.85rem -0.3rem 0;
   vertical-align: middle;
-  -webkit-flex: 0 0 auto;
-  flex: 0 0 auto;
+  overflow: hidden;
+  -webkit-flex: 0 0 3.2rem;
+  flex: 0 0 3.2rem;
 }
 .tv-wring { position: absolute; left: 0; top: 0; width: 3.2rem; height: 3.2rem; }
 .tv-arc { fill: none; stroke-width: 4; stroke-linecap: butt; opacity: 0.22; }
