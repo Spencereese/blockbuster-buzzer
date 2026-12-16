@@ -665,17 +665,34 @@
     if (!el || el.hidden) return false;
     return el.offsetWidth > 8 && el.offsetHeight > 8;
   }
+  /* Drop the corner card just under the header so Full screen and Back stay visible. */
+  function pinCorner() {
+    var head, edge, below, spot, cardH;
+    if (!document.documentElement || !document.documentElement.style) return;
+    head = document.querySelector(".tv-head");
+    below = 100;
+    if (head && head.getBoundingClientRect) {
+      edge = head.getBoundingClientRect().bottom;
+      if (edge > 24) below = Math.ceil(edge) + 8;
+    }
+    spot = document.querySelector(".gnv.is-corner .gnv-spot");
+    cardH = 84;
+    if (spot && spot.offsetHeight > 24) cardH = spot.offsetHeight;
+    document.documentElement.style.setProperty("--gnv-below-head", below + "px");
+    document.documentElement.style.setProperty("--gnv-card-h", cardH + "px");
+  }
   function placeHost() {
-    var live, on, cls;
+    var live, on, cls, scores;
     live = !!(rootEl && !rootEl.hidden && rootEl.classList.contains("is-live") && !rootEl.classList.contains("is-out"));
     on = live && boardUp();
     if (rootEl) {
       rootEl.classList.toggle("is-corner", on);
       /* Trivia keeps scores in a right column. Park Monty on the left so he misses them.
          Class name avoids "dock": gn-voice treats that word as a text field. */
-      var scores = document.getElementById("tv-scores");
+      scores = document.getElementById("tv-scores");
       rootEl.classList.toggle("is-corner-left", !!(on && scores && scores.offsetParent));
     }
+    pinCorner();
     if (document.body) {
       cls = document.body.className || "";
       if (on) {
