@@ -205,6 +205,8 @@
       } else if (seenPick === -1) seenPick = 0;
       paint();
       tellShell();
+      if (L.stage === "endnight" && window.GNRecap && window.GNRecap.requestEnd) window.GNRecap.requestEnd();
+      if (window.GNNight && window.GNNight.publish) window.GNNight.publish(db, code);
     }, function () {});
   }
   function api() { return window.GnPicker || null; }
@@ -380,7 +382,9 @@
     openEnter: openEnter,
     closeEnter: closeEnter,
     entering: function () { return !!(els.enter && !els.enter.hidden) || Date.now() < hushUntil; },
-    noInput: NOINPUT
+    noInput: NOINPUT,
+    db: function () { return db; },
+    setStage: function (v) { if (roomRef) roomRef.child("lobby/stage").set(v).catch(function () {}); }
   };
   boot();
 })();

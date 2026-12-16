@@ -2808,7 +2808,9 @@ function renderPlayerPursuit(t, stage) {
   paintClock();
 }
 
+let nightFast = null;
 async function startGame() {
+  nightFast = null;
   if (!iAmHost()) return;
   if (modePref === "pursuit" && !classicPref) {
     await startPursuit();
@@ -3109,6 +3111,14 @@ async function revealPhone() {
     };
     if (shown) patch["trivia/ci"] = shown.ci;
     const rows = playerRows(false);
+    rows.forEach((row) => {
+      const mine = answers[row.pid];
+      if (!mine || typeof mine.at !== "number" || !qAt) return;
+      const ms = mine.at - qAt;
+      if (ms < 40 || ms > 60000) return;
+      if (!nightFast || ms < nightFast.ms) nightFast = { name: row.name, ms: Math.round(ms) };
+    });
+    if (nightFast) update(ref(db, "rooms/" + code + "/night"), { buzzName: String(nightFast.name || "").slice(0, 16), buzzMs: nightFast.ms }).catch(() => {});
     const ghosts = t.ghost || {};
     const graded = {};
     rows.forEach((row) => { graded[row.pid] = gradeOne(answers[row.pid], item, shown); });

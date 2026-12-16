@@ -721,11 +721,13 @@
           session.silentHold = true;
           session.synthetic = true;
           stopAudio();
+          if (session.speak) stopSpeech();
           if (unmuteBtn) unmuteBtn.hidden = true;
         } else if (audibleNow && session.silentHold) {
           session.silentHold = false;
           session.synthetic = false;
           if (session.file) resumeAudio();
+          else if (session.speak && session.cues && session.cues[session.cueIndex]) speakLine(session.cues[session.cueIndex].text);
         }
       }
       if (!session.hold && session.elapsed >= session.dur + 0.28) finish("end", false);
@@ -774,6 +776,7 @@
     lineEl.className = "gnv-line";
     void lineEl.offsetWidth;
     lineEl.className = "gnv-line is-fresh";
+    if (session && session.speak) speakLine(cue.text || "");
   }
 
   function stopAudio() {
@@ -944,8 +947,29 @@
     placeHost();
   }
 
+  function stopSpeech() {
+    try {
+      if (root.speechSynthesis) root.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
+  function speakLine(text) {
+    var u;
+    if (!text || !shouldAudible() || !root.speechSynthesis || !root.SpeechSynthesisUtterance) return;
+    stopSpeech();
+    try {
+      u = new root.SpeechSynthesisUtterance(text);
+      u.rate = 1;
+      u.pitch = getVoice() === "squeaky-gremlin" ? 1.4 : 0.92;
+      u.volume = volume();
+      root.speechSynthesis.speak(u);
+    } catch (e2) {}
+  }
+
   function finish(kind, immediate) {
     var sess, tokenAtHide;
+    stopSpeech();
+    if (rootEl) rootEl.classList.remove("is-recap");
     if (!session || session.done) return;
     sess = session;
     sess.done = true;
@@ -1037,15 +1061,23 @@
       showId: showId,
       voiceId: getVoice(),
       triedFallback: false,
-      fitDur: 0
+      fitDur: 0,
+      speak: kind === "narrate"
     };
     kickerEl.textContent = show.kicker || "Monty";
     skipBtn.hidden = !showSkip;
     unmuteBtn.hidden = true;
     rootEl.setAttribute("data-mode", kind);
+    if (kind === "narrate") rootEl.classList.add("is-recap");
+    else rootEl.classList.remove("is-recap");
     syncCues();
     playIn(kind === "sting");
-    armAudio(show, at);
+    if (kind === "narrate") {
+      session.synthetic = !shouldAudible();
+      session.silentHold = session.synthetic;
+      stopAudio();
+      setHostDuck(false);
+    } else armAudio(show, at);
     if (showSkip) {
       try { skipBtn.focus(); } catch (e) {}
     }
@@ -1071,6 +1103,36 @@
       return;
     }
     begin(id, show, opts, "sting");
+  }
+
+  /* Spoken captions for a recap. Pre-recorded clips cannot say who won,
+     so this uses speechSynthesis when the host voice and TV sound are on.
+     Captions and the sprite still run when they are off. */
+  function narrate(opts) {
+    var cues, i, show;
+    opts = opts || {};
+    cues = [];
+    if (opts.cues) {
+      for (i = 0; i < opts.cues.length; i++) {
+        cues.push({
+          t: Number(opts.cues[i].t) || 0,
+          pose: opts.cues[i].pose || "idle",
+          text: String(opts.cues[i].text || "")
+        });
+      }
+    }
+    if (!cues.length) {
+      if (typeof opts.onDone === "function") opts.onDone();
+      return;
+    }
+    show = {
+      kicker: opts.kicker || "Tonight",
+      dur: typeof opts.dur === "number" && opts.dur > 0 ? opts.dur : 30,
+      cues: cues,
+      file: ""
+    };
+    opts.showSkip = true;
+    begin("narrate", show, opts, "narrate");
   }
 
   function pose(name) {
@@ -1253,6 +1315,7 @@
   root.GNHost = {
     intro: intro,
     sting: sting,
+    narrate: narrate,
     pose: pose,
     speak: speak,
     dismiss: dismiss,

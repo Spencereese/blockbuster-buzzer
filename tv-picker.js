@@ -111,8 +111,8 @@
     save();
   }
 
-  /* 0 players, 1 time, 2 sound, 3 house rules. Code is 4, and Cast/AirPlay hides it. */
-  function topMax() { return window.GnTvLobby && window.GnTvLobby.noInput ? 3 : 4; }
+  /* 0 players, 1 time, 2 sound, 3 house rules, 4 end night. Code is 5, and Cast/AirPlay hides it. */
+  function topMax() { return window.GnTvLobby && window.GnTvLobby.noInput ? 4 : 5; }
 
   /* ---------- filters ---------- */
   var filter = { players: 0, time: 0 };
@@ -274,7 +274,7 @@
       list[i].className = "pk-row" + (i === zone - 2 ? " is-cur" : (i < zone - 2 ? " is-above" : ""));
     }
     var el;
-    if (zone === 0) el = col === 4 ? els.cd : col === 3 ? els.rules : col === 2 ? els.snd : (col ? els.tm : els.pl);
+    if (zone === 0) el = col === 5 ? els.cd : col === 4 ? els.end : col === 3 ? els.rules : col === 2 ? els.snd : (col ? els.tm : els.pl);
     else if (zone === 1) el = els.fav;
     else {
       var row = rows[zone - 2];
@@ -362,7 +362,8 @@
   /* ---------- actions ---------- */
   function activate() {
     if (zone === 0) {
-      if (col === 4) { if (window.GnTvLobby) window.GnTvLobby.openEnter(); return; }
+      if (col === 5) { if (window.GnTvLobby) window.GnTvLobby.openEnter(); return; }
+      if (col === 4) { if (window.GNRecap) window.GNRecap.end(); return; }
       if (col === 3) { if (window.GnHouse) window.GnHouse.openTv(); return; }
       if (col === 2) { if (window.GnSound) window.GnSound.toggle(); paintSound(); return; }
       if (col === 0) filter.players = cycle(PLAYERS, filter.players);
@@ -433,6 +434,7 @@
   /* One key path for the remote and for the host phone's lobby remote
      (tv-lobby.js passes lobby/key here). */
   function key(name) {
+    if (window.GNRecap && window.GNRecap.key(name)) return true;
     if (window.GnHouse && window.GnHouse.tvKey(name)) return true;
     if (window.GnTvLobby && window.GnTvLobby.entering()) { if (name === "back") window.GnTvLobby.closeEnter(); return true; }
     if (mode === "menu") {
@@ -477,7 +479,8 @@
     if (el === els.tm) return [0, 1];
     if (el === els.snd) return [0, 2];
     if (el === els.rules) return [0, 3];
-    if (el === els.cd) return [0, 4];
+    if (el === els.end) return [0, 4];
+    if (el === els.cd) return [0, 5];
     if (el === els.fav) return [1, 0];
     var sec = el.parentNode && el.parentNode.parentNode;
     if (sec && sec.getAttribute && sec.getAttribute("data-row") !== null) return [2 + parseInt(sec.getAttribute("data-row"), 10), parseInt(el.getAttribute("data-col"), 10)];
@@ -859,11 +862,12 @@
   window.addEventListener("pageshow", function (ev) {
     if (!ev.persisted) return;
     going = false; els.go.hidden = true; load(); cols = {}; focusHome = true; if (mode === "menu") closeMenu(); render();
+    if (window.GNRecap) window.GNRecap.refresh();
   });
 
   /* ---------- boot ---------- */
   function boot() {
-    var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", rules: "pk-rules", count: "pk-count", hero: "pk-hero",
+    var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", rules: "pk-rules", end: "pk-end", count: "pk-count", hero: "pk-hero",
       title: "pk-title", meta: "pk-meta", fav: "pk-fav", bgA: "pk-bg-a", bgB: "pk-bg-b",
       go: "pk-go", cd: "pk-cd", menu: "pk-menu", how: "pk-how", okI: "pk-ok-i" };
     for (var n in names) if (names.hasOwnProperty(n)) els[n] = $(names[n]);
@@ -874,6 +878,7 @@
     render();
     /* Same ambient music as the old menu; keys and clicks unlock audio. */
     if (window.GnSound) window.GnSound.music(true);
+    if (window.GNRecap) window.GNRecap.refresh();
     bindDrag();
   }
   boot();

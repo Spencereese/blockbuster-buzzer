@@ -1,0 +1,16 @@
+/* Phone standings for the Game Night Cup. */
+.cup-main { max-width: 440px; margin: 0 auto; padding: 8px 18px 36px; }
+.cup-kicker { margin: 8px 0 0; color: #f0c14b; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; }
+.cup-lead { margin: 6px 0 16px; font: 800 32px/1.15 var(--display, Outfit, Helvetica, Arial, sans-serif); color: var(--ink, #f7f2ea); }
+.cup-mark { width: 72px; height: 72px; display: block; margin: 4px 0 8px; }
+.cup-rows { list-style: none; margin: 0; padding: 0; }
+.cup-rows li { display: flex; align-items: center; margin: 0 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--surface, #262233); color: var(--ink, #f7f2ea); }
+.cup-rows .cup-place { width: 28px; font-weight: 800; color: #f0c14b; }
+.cup-rows .cup-name { flex: 1; font-weight: 800; }
+.cup-rows .cup-pts { font-weight: 800; }
+.cup-rows .cup-wins { display: block; font-size: 13px; font-weight: 600; color: #d9d0c2; }
+.cup-rule { margin: 14px 0; color: #d9d0c2; font-size: 14px; font-weight: 600; }
+.cup-card { display: block; width: 100%; height: auto; margin: 8px 0 14px; border-radius: 16px; background: #14101c; }
+.cup-card[hidden] { display: none !important; }
+.cup-share { width: 100%; }
+.cup-empty { color: var(--ink, #f7f2ea); font-weight: 700; }

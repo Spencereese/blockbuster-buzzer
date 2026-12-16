@@ -1,0 +1,155 @@
+/* Night recap and the cup banner on the TV picker.
+   No grid, gap, or clamp. Ink on the plate is at least 4.5:1. */
+
+.pk-cup {
+  position: absolute;
+  top: 20.4vw;
+  left: 5vw;
+  max-width: 32vw;
+  z-index: 5;
+  margin: 0;
+  padding: .4vw 1vw;
+  border-radius: .7vw;
+  background: #1c1730;
+  color: #f4efe4;
+  font-weight: 800;
+  font-size: 1.2vw;
+  line-height: 1.35;
+  box-shadow: inset 0 0 0 .12vw #f0c14b;
+}
+.pk-cup[hidden] { display: none !important; }
+
+.gn-offer, .gn-recap, .gn-flash {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 28;
+}
+.gn-offer[hidden], .gn-recap[hidden], .gn-flash[hidden] { display: none !important; }
+
+.gn-offer {
+  background: rgba(10, 8, 16, .88);
+  text-align: center;
+}
+.gn-offer-card {
+  display: inline-block;
+  margin-top: 18vw;
+  width: 46vw;
+  padding: 2.2vw 2.4vw 2vw;
+  background: #1c1730;
+  color: #f7f2ea;
+  border-radius: 1.4vw;
+  box-shadow: inset 0 0 0 .16vw #f0c14b;
+}
+.gn-offer-k {
+  margin: 0 0 .6vw;
+  color: #f0c14b;
+  font-size: 1.2vw;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.gn-offer-t {
+  margin: 0 0 1.6vw;
+  font-size: 2.4vw;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #f7f2ea;
+}
+.gn-offer-acts { white-space: nowrap; }
+.gn-offer-b {
+  display: inline-block;
+  min-width: 14vw;
+  height: 3.4vw;
+  margin: 0 .6vw;
+  padding: 0 1.4vw;
+  border-radius: 1.7vw;
+  background: #2a2438;
+  color: #f7f2ea;
+  font-weight: 800;
+  font-size: 1.25vw;
+  box-shadow: inset 0 0 0 .12vw rgba(255, 255, 255, .28);
+}
+.gn-offer-b.is-go { background: #f0c14b; color: #1a1030; box-shadow: none; }
+.gn-offer-b:focus {
+  outline: .22vw solid #fff;
+  outline-offset: .18vw;
+  background: #fff;
+  color: #15121c;
+}
+
+.gn-recap { background: #120e18; color: #f7f2ea; overflow: hidden; }
+.gn-recap-slide {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  top: 8vw;
+  bottom: 16vw;
+  opacity: 0;
+}
+.gn-recap-slide.is-on { opacity: 1; }
+.gn-recap-k {
+  margin: 0 0 1vw;
+  color: #f0c14b;
+  font-size: 1.3vw;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.gn-recap-h {
+  margin: 0 0 1.2vw;
+  max-width: 62vw;
+  font-size: 3.4vw;
+  font-weight: 800;
+  line-height: 1.12;
+  color: #f7f2ea;
+}
+.gn-recap-sub {
+  margin: 0;
+  max-width: 58vw;
+  font-size: 1.7vw;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #e4dccf;
+}
+.gn-recap-art { position: absolute; right: 2vw; top: 2vw; width: 16vw; height: 16vw; }
+.gn-recap-skip {
+  position: absolute;
+  right: 4vw;
+  bottom: 3.2vw;
+  z-index: 2;
+  min-width: 10vw;
+  height: 3.2vw;
+  padding: 0 1.6vw;
+  border-radius: 1.6vw;
+  background: #f5c518;
+  color: #1a1030;
+  font-weight: 800;
+  font-size: 1.2vw;
+  letter-spacing: .08em;
+}
+.gn-recap-skip:focus { outline: .22vw solid #fff; outline-offset: .2vw; }
+
+.gn-flash {
+  z-index: 32;
+  text-align: center;
+  background: transparent;
+  pointer-events: none;
+}
+.gn-flash p {
+  display: inline-block;
+  margin-top: 16vw;
+  padding: 1vw 1.8vw;
+  background: #1c1730;
+  color: #f7f2ea;
+  font-size: 1.8vw;
+  font-weight: 800;
+  border-radius: 1vw;
+  box-shadow: inset 0 0 0 .12vw #f0c14b;
+}
+
+.gnv.is-recap .gnv-veil { background: transparent; }
+.gnv.is-recap .gnv-figure { width: 200px; }
+.gnv.is-recap .gnv-plate { width: 70%; max-width: 880px; }

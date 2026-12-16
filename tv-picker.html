@@ -37,6 +37,7 @@
   <link rel="stylesheet" href="gn-teaser.css">
   <link rel="stylesheet" href="tv-picker.css">
   <link rel="stylesheet" href="gn-house.css">
+  <link rel="stylesheet" href="gn-recap.css">
 </noscript>
 </head>
 <!-- The TV game menu and its room (tv-lobby.js: one code + QR, the phones join it,
@@ -49,12 +50,14 @@
 <div class="pk-back" aria-hidden="true"><div class="pk-bg" id="pk-bg-a"></div><div class="pk-bg" id="pk-bg-b"></div></div>
 <header class="pk-top">
   <p class="pk-brand">Game Night</p>
+  <p class="pk-cup" id="pk-cup" hidden></p>
   <div class="pk-filters">
     <span class="pk-count" id="pk-count" aria-live="polite"></span>
     <button type="button" class="pk-f pk-pill" id="pk-pl" data-key="pl"></button>
     <button type="button" class="pk-f pk-pill" id="pk-tm" data-key="tm"></button>
     <button type="button" class="pk-f pk-pill" id="pk-snd" data-key="snd"></button>
     <button type="button" class="pk-f pk-pill" id="pk-rules" data-key="rules" aria-label="House rules"><svg class="pk-rules-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 8h8M8 12h8M8 16h5"/></svg>Rules</button>
+    <button type="button" class="pk-f pk-pill" id="pk-end" data-key="end">End night</button>
     <button type="button" class="pk-f pk-pill pk-cd" id="pk-cd" data-key="cd" aria-label="Enter a room code"><span class="pk-cd-ico" aria-hidden="true">#</span>Code</button>
   </div>
 </header>
@@ -132,9 +135,13 @@
     var cssC = document.createElement("link");
     cssC.rel = "stylesheet";
     cssC.href = "gn-house.css";
+    var cssD = document.createElement("link");
+    cssD.rel = "stylesheet";
+    cssD.href = "gn-recap.css";
     document.head.appendChild(cssA);
     document.head.appendChild(cssB);
     document.head.appendChild(cssC);
+    document.head.appendChild(cssD);
     loadSeq([
       "https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js",
       "https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js",
@@ -147,6 +154,9 @@
       "registry.js",
       "gn-life.js",
       "gn-house.js",
+      "gn-voice.js",
+      "gn-night.js",
+      "gn-recap.js",
       "pwa.js",
       "tv-lobby.js",
       "tv-picker.js"
