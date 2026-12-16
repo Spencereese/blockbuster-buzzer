@@ -1373,7 +1373,7 @@
             ".validate": "(newData.val() === data.val()) || ((newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.val() === now)"
           },
           "cfg": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid || newData.val() === data.val()",
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid || (newData.exists() && data.exists() && newData.child('turnSec').val() === data.child('turnSec').val())",
             "turnSec": {
               ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 10 && newData.val() <= 90"
             },
@@ -1442,7 +1442,7 @@
           "cfg": {
             ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.hasChildren(['pack', 'rounds', 'tw'])",
             "pack": {
-              ".validate": "newData.isString() && newData.val().matches(/^(mix|animals|space|food|history|body|family)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(mix|animals|space|food|history|body|movies|sports|everyday|weird|family)$/)"
             },
             "rounds": {
               ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 3 && newData.val() <= 15"

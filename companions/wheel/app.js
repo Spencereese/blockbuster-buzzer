@@ -1097,7 +1097,8 @@ function render() {
   els.play.classList.toggle("is-ingame", stage !== "lobby");
   paintQuick(stage);
   setHint(stage === "lobby" ? (room.tvId ? "The TV is showing this room." : "Everyone joins with this code, or scans the TV's QR code.") : "");
-  if (S && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
+  /* Anyone may buzz during a toss-up, so keep the answer box open there. */
+  if (S && S.ph !== "toss" && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
   const pzKey = S ? (S.r || "") + ":" + ((S.pz && S.pz[(S.r || 1) - 1] != null) ? S.pz[(S.r || 1) - 1] : "") : "";
   if (pzKey !== solveFor) { solveFor = pzKey; solveDraft = ""; }
   if (S && stage === "play") {
