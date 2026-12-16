@@ -14,8 +14,10 @@ button:focus { outline: none; }
 .pk-back { position: absolute; top: 5.2vw; left: 14vw; width: 64vw; height: 36vw; overflow: hidden; }
 .pk-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; opacity: 0; -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
 .pk-bg.is-on { opacity: 1; }
-.pk-backimg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
-.pk-bg.is-ready > .pk-backimg { display: block; }
+/* Keep a box so IntersectionObserver can see the image. display:none
+   never intersects, so the jpg never starts and the title card stays up. */
+.pk-backimg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.pk-bg.is-ready > .pk-backimg { opacity: 1; }
 .pk-backfall { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
 .pk-bg.needs-fall:not(.is-ready) > .pk-backfall { display: block; }
 .pk-backfall i { position: absolute; right: 8%; top: 18%; width: 34%; height: 46%; border-radius: 50%;
@@ -76,8 +78,8 @@ button:focus { outline: none; }
 .pk-card { position: relative; display: inline-block; vertical-align: top; width: 17vw; height: 9.56vw; margin: .5vw 1.4vw 0 0; border-radius: .7vw; overflow: hidden;
   background: #221e2c; box-shadow: 0 .4vw 1vw rgba(0,0,0,.35);
   -webkit-transition: -webkit-transform .18s ease, box-shadow .18s ease, opacity .25s ease; transition: transform .18s ease, box-shadow .18s ease, opacity .25s ease; }
-.pk-card img { display: none; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; user-select: none; }
-.pk-card.is-ready img { display: block; }
+.pk-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; -webkit-user-drag: none; user-select: none; }
+.pk-card.is-ready img { opacity: 1; }
 .pk-fallback { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #2a1848; }
 .pk-card.is-ready .pk-fallback { display: none; }
 .pk-fallback i { position: absolute; right: 6%; top: 10%; width: 42%; height: 58%; border-radius: 50%;
