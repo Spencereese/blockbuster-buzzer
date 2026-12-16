@@ -16,7 +16,8 @@
      room there); others open their own TV page, which creates its room. */
   var START = {
     trivia: "hub", blockbuster: "hub", take5tv: "hub", words: "hub",
-    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html"
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html",
+    roadtrip: "companions/roadtrip/tv.html"
   };
   var FALLBACK = { players: [2, 8], mins: 20 };
   var PLAYERS = [0, 2, 3, 4, 5, 6, 7, 8];
@@ -192,9 +193,36 @@
     img.onerror = function () { missImg(img); };
     img.src = src;
   }
+  var armIO = null;
+  /* Card art waits until the room code is up, then only the cards near
+     the screen load. The rest wait until they scroll into view. */
   function armImages(root) {
     var list = (root || document).querySelectorAll("img[data-src]"), i;
-    for (i = 0; i < list.length; i++) armOne(list[i]);
+    if (!window.IntersectionObserver) {
+      var n = Math.min(list.length, 4), rest = [];
+      for (i = 0; i < n; i++) armOne(list[i]);
+      for (i = n; i < list.length; i++) rest.push(list[i]);
+      window.setTimeout(function () { var j; for (j = 0; j < rest.length; j++) armOne(rest[j]); }, 4000);
+      return;
+    }
+    if (!armIO) {
+      armIO = new IntersectionObserver(function (entries) {
+        var k, img;
+        for (k = 0; k < entries.length; k++) {
+          if (!entries[k].isIntersecting) continue;
+          img = entries[k].target;
+          armIO.unobserve(img);
+          armOne(img);
+        }
+      }, { rootMargin: "40px" });
+    }
+    for (i = 0; i < list.length; i++) {
+      if (list[i].getAttribute("data-armed") === "1") continue;
+      armIO.observe(list[i]);
+    }
+  }
+  function armSoon(root, delay) {
+    window.setTimeout(function () { armImages(root); }, delay || 0);
   }
   function card(id, key, i) {
     var g = byId[id];
@@ -212,7 +240,7 @@
       html += "</div></section>";
     }
     els.rowsIn.innerHTML = html;
-    armImages(els.rowsIn);
+    armSoon(els.rowsIn, 900);
     if (focusHome) {
       focusHome = false;
       zone = allZone();
@@ -324,7 +352,7 @@
       next.innerHTML = '<img class="pk-backimg" alt="" data-src="' + g.back + '">' +
         '<span class="pk-backfall"' + toneStyle(g) + "><i></i><b>" + esc(g.title) + "</b></span>" + teaser;
       next.className = "pk-bg is-on" + (teaser ? "" : " needs-fall");
-      armImages(next);
+      armSoon(next, 1400);
       prev.className = "pk-bg";
       if (prev.innerHTML && !(window.setTimeout === undefined)) window.setTimeout(function () { if (prev.className.indexOf("is-on") === -1) prev.innerHTML = ""; }, 520);
     }

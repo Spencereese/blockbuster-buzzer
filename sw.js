@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v156";
+var CACHE = "blockbuster-hub-v157";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -286,13 +286,105 @@ var ASSETS = [
   "./assets/host/squeaky-gremlin/final-round.mp3",
   "./assets/host/squeaky-gremlin/times-up.mp3",
   "./assets/host/squeaky-gremlin/trivia-intro.mp3",
-  "./assets/host/squeaky-gremlin/wheel-intro.mp3"
+  "./assets/host/squeaky-gremlin/wheel-intro.mp3",
+  "./companions/roadtrip/index.html",
+  "./companions/roadtrip/app.js",
+  "./companions/roadtrip/road.css",
+  "./companions/roadtrip/tv.html",
+  "./companions/roadtrip/tv.js",
+  "./companions/roadtrip/tv.css",
+  "./companions/roadtrip/engine.js",
+  "./companions/roadtrip/pack.js",
+  "./picker-art/roadtrip-card.jpg",
+  "./picker-art/roadtrip-back.jpg"
 ];
+/* Installed first so one online visit can open the hub, the TV picker,
+   and the local games with no signal. The rest of ASSETS fills in after
+   activate, including the question packs Road Trip reads aloud. */
+var SHELL = [
+  "./index.html",
+  "./hub.css",
+  "./hub.js",
+  "./registry.js",
+  "./theme.js",
+  "./tile-art.js",
+  "./gn-glyphs.js",
+  "./gn-teaser.js",
+  "./gn-teaser.css",
+  "./gn-menu.css",
+  "./menu.html",
+  "./menu.js",
+  "./pwa.js",
+  "./settings.js",
+  "./chrome.js",
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./favicon-32.png",
+  "./apple-touch-icon.png",
+  "./tv-picker.html",
+  "./tv-picker.css",
+  "./tv-picker.js",
+  "./tv-lobby.js",
+  "./companions/trivia/qrcode.min.js",
+  "./gn-bridge.js",
+  "./gn-wake.js",
+  "./gn-sound.js",
+  "./gn-life.js",
+  "./fonts/outfit-500.woff2",
+  "./fonts/outfit-800.woff2",
+  "./companions/timer/index.html",
+  "./companions/timer/timer.css",
+  "./companions/timer/app.js",
+  "./companions/score/index.html",
+  "./companions/score/score.css",
+  "./companions/score/app.js",
+  "./companions/dice/index.html",
+  "./companions/dice/dice.css",
+  "./companions/dice/app.js",
+  "./companions/buzzer/index.html",
+  "./companions/buzzer/app.js",
+  "./companions/room/room.css",
+  "./gn-host.js",
+  "./stats.js",
+  "./gn-achieve.js",
+  "./companions/roadtrip/index.html",
+  "./companions/roadtrip/app.js",
+  "./companions/roadtrip/road.css",
+  "./companions/roadtrip/tv.html",
+  "./companions/roadtrip/tv.js",
+  "./companions/roadtrip/tv.css",
+  "./companions/roadtrip/engine.js",
+  "./companions/roadtrip/pack.js",
+  "./companions/trivia/packs.js",
+  "./companions/trivia/packs-plus.js",
+  "./companions/trivia/packs-six.js",
+  "./companions/trivia/party-packs.js",
+  "./companions/close/packs.js"
+];
+
+function cacheRest(cache) {
+  var pending = [], seen = {}, i, url;
+  for (i = 0; i < SHELL.length; i++) seen[SHELL[i]] = 1;
+  for (i = 0; i < ASSETS.length; i++) {
+    url = ASSETS[i];
+    if (!seen[url]) pending.push(url);
+  }
+  var n = 0, lanes = 3;
+  function step() {
+    if (n >= pending.length) return Promise.resolve();
+    var next = pending[n++];
+    return cache.add(next).catch(function () {}).then(step);
+  }
+  var jobs = [];
+  for (i = 0; i < lanes; i++) jobs.push(step());
+  return Promise.all(jobs);
+}
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(ASSETS);
+      return cache.addAll(SHELL);
     }).then(function () {
       return self.skipWaiting();
     })
@@ -301,6 +393,7 @@ self.addEventListener("install", function (event) {
 
 self.addEventListener("activate", function (event) {
   event.waitUntil(activate());
+  caches.open(CACHE).then(cacheRest).catch(function () {});
 });
 
 function ping(client) {

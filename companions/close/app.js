@@ -94,6 +94,27 @@ function goTo(game) {
   const hop = window.HUB && window.HUB.hop && window.HUB.hop(game, location.href, code, myName, EMULATOR);
   location.replace(hop || new URL("../room/index.html?room=" + code + (myName ? "&name=" + encodeURIComponent(myName) : ""), location.href).href);
 }
+/* Road Trip reuses this room shape (game stays "close") and marks the
+   blob kind "road". Send those phones to the car controller. */
+function isRoadRoom(data) {
+  try {
+    const raw = data && data.close && data.close.g && data.close.g.s;
+    if (typeof raw !== "string") return false;
+    return JSON.parse(raw).kind === "road";
+  } catch (e) { return false; }
+}
+function goRoad(data, roomCode, name) {
+  if (!isRoadRoom(data)) return false;
+  const u = new URL("../roadtrip/index.html", location.href);
+  u.search = "";
+  const c = roomCode || code || "";
+  if (c) u.searchParams.set("room", c);
+  const who = name || myName || "";
+  if (who) u.searchParams.set("name", who);
+  if (EMULATOR) u.searchParams.set("emu", "1");
+  location.replace(u.href);
+  return true;
+}
 function showCodeInUrl(next) {
   try {
     const url = new URL(location.href);
@@ -135,6 +156,7 @@ async function joinRoom(value, name, wantHost) {
   code = value;
   myName = name;
   if (data.game !== GAME) { goTo(data.game); return true; }
+  if (goRoad(data, value, name)) return true;
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
@@ -171,6 +193,7 @@ function watchRoom() {
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     if (!snap.exists()) { setError("The room closed."); return; }
     room = snap.val() || {};
+    if (goRoad(room, code, myName)) return;
     if (room.game !== GAME) { goTo(room.game); return; }
     parseState();
     pump();

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road Trip</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="road.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="roadtrip">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Road Trip</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-label="How to play">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=roadtrip" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+<main class="rt-phone">
+  <p class="rt-signal" id="rt-signal" hidden>No signal. Your tap sends when you are back.</p>
+  <form class="rt-join" id="join-form" autocomplete="off" hidden>
+    <label for="join-code">Room code</label>
+    <input id="join-code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE">
+    <label for="join-name">Your name</label>
+    <input id="join-name" maxlength="16" autocomplete="nickname" placeholder="Your name">
+    <p class="rt-err" id="rt-err" role="alert"></p>
+    <button type="submit">Join</button>
+  </form>
+  <section id="rt-play" hidden>
+    <ul class="rt-scores" id="rt-scores"></ul>
+    <p class="rt-status" id="rt-status"></p>
+    <p class="rt-q" id="rt-q"></p>
+    <div class="rt-choices" id="rt-you"></div>
+    <div class="rt-driver" id="rt-driver">
+      <h2>Answer for the driver</h2>
+      <div class="rt-choices" id="rt-drive"></div>
+      <p class="rt-covered" id="rt-covered" hidden>Driver is covered</p>
+    </div>
+  </section>
+</main>
+<script src="../../chrome.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="pack.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

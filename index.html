@@ -21,6 +21,23 @@
 <script>try{if(!(localStorage.getItem("gn-login")&&localStorage.getItem("gn-profile-set")==="1")||/[?&]welcome=1/.test(location.search)){document.documentElement.className+=" gn-wp"}}catch(e){}</script>
 </head>
 <body class="hub" data-cast-page="home">
+<div class="gn-off" id="gn-off" hidden>
+  <p class="gn-off-h">You're offline</p>
+  <p>These still work on this phone.</p>
+  <p class="gn-off-links"><a href="companions/timer/index.html">Timer</a><a href="companions/score/index.html">Score</a><a href="companions/dice/index.html">Dice</a><a href="companions/buzzer/index.html">Buzzer</a></p>
+</div>
+<script>
+(function () {
+  function paint() {
+    var el = document.getElementById("gn-off");
+    if (!el) return;
+    el.hidden = navigator.onLine !== false;
+  }
+  paint();
+  window.addEventListener("online", paint);
+  window.addEventListener("offline", paint);
+})();
+</script>
 <div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="wrap">
   <header class="hero">

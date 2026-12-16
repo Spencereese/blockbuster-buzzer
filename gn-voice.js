@@ -1205,10 +1205,56 @@
     else bootHostChrome();
   }
 
+  /* Read a line through the speakers. Used by Road Trip so the car
+     asks the question. No sprite and no caption plate: the caller
+     decides what the screen shows. onDone fires when speech ends,
+     when it is blocked, or after a cap so a round never waits forever. */
+  function speak(text, opts) {
+    var synth, utter, voices, i, pick, cap, done = false;
+    opts = opts || {};
+    function finish() {
+      if (done) return;
+      done = true;
+      if (typeof opts.onDone === "function") {
+        try { opts.onDone(); } catch (e) {}
+      }
+    }
+    text = String(text || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    if (!text || !isEnabled() || isQuiet()) { finish(); return { cancel: finish }; }
+    synth = root.speechSynthesis;
+    if (!synth || typeof root.SpeechSynthesisUtterance !== "function") { finish(); return { cancel: finish }; }
+    try { synth.cancel(); } catch (e1) {}
+    utter = new root.SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
+    utter.rate = typeof opts.rate === "number" ? opts.rate : 0.96;
+    try {
+      voices = synth.getVoices ? synth.getVoices() : [];
+      pick = null;
+      for (i = 0; i < voices.length; i++) {
+        if (!voices[i] || !voices[i].lang || voices[i].lang.indexOf("en") !== 0) continue;
+        if (!pick) pick = voices[i];
+        if (/Google|Samantha|Daniel|Natural/i.test(voices[i].name || "")) { pick = voices[i]; break; }
+      }
+      if (pick) utter.voice = pick;
+    } catch (e2) {}
+    utter.onend = finish;
+    utter.onerror = finish;
+    try {
+      if (synth.resume) synth.resume();
+      synth.speak(utter);
+    } catch (e3) { finish(); return { cancel: finish }; }
+    cap = text.length * 80;
+    if (cap < 4000) cap = 4000;
+    if (cap > 60000) cap = 60000;
+    setTimeout(finish, cap);
+    return { cancel: function () { try { synth.cancel(); } catch (e4) {} finish(); } };
+  }
+
   root.GNHost = {
     intro: intro,
     sting: sting,
     pose: pose,
+    speak: speak,
     dismiss: dismiss,
     cue: cue,
     isEnabled: isEnabled,

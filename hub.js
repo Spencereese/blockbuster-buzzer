@@ -37,6 +37,7 @@
      filters; last played per game is kept in "gn-last-played". */
   var HOME_GAMES = [
     { id: "trivia", players: [2, 8], occasion: ["party", "family", "couples"], href: "companions/trivia/index.html", blurb: "Pick a trivia game. Each one plays its own way." },
+    { id: "roadtrip", players: [1, 8], occasion: ["family"], href: "companions/roadtrip/index.html", blurb: "The car reads it. Tap your answer." },
     { id: "quiz", players: [2, 8], occasion: ["party", "family"], href: "companions/quiz/index.html", blurb: "Everyone answers on their phone. Fastest right answer scores most." },
     { id: "pursuit", players: [2, 8], occasion: ["party", "family"], href: "companions/pursuit/index.html", blurb: "Roll and move. Answer to win wedges, then race to the hub." },
     { id: "likely", players: [2, 12], occasion: ["party"], href: "companions/likely/index.html", blurb: "Vote for who fits. Matching the room scores." },
@@ -134,7 +135,7 @@
   var TV_LABEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-10zm2 .5v9h14V6H5zm3 13h8v1.6H8V19z"/></svg>';
   /* Same order as the TV picker (HUB.GAMES). Split trivia modes sit
      right after Trivia Night; they are not separate room types. */
-  var AFTER_TRIVIA = { quiz: 0.2, pursuit: 0.4, likely: 0.6, fibhunt: 0.8 };
+  var AFTER_TRIVIA = { roadtrip: 0.15, quiz: 0.2, pursuit: 0.4, likely: 0.6, fibhunt: 0.8 };
   function byHubOrder(rows) {
     var rank = {}, list = (window.HUB && window.HUB.GAMES) || [], i;
     for (i = 0; i < list.length; i++) rank[list[i]] = i;

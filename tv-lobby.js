@@ -34,7 +34,8 @@
   var KEY_ROOM = "gn-tv-lobby";
   var START = {
     trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
-    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html"
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html",
+    roadtrip: "companions/roadtrip/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
   function seed(id) {
@@ -50,7 +51,22 @@
     if (id === "wtj") return { wtj: { g: { stage: "lobby" }, cfg: { jews: 1, prompts: 2, turn: 45 } } };
     if (id === "halls") return { phase: "locked", round: 1, halls: { stage: "lobby" } };
     if (id === "dungeons") return { dungeons: { stage: "lobby" } };
+    /* Road Trip keeps game "close" (an allowed room value) and a kind
+       flag inside close/g/s. Phones that open Close Enough hop over. */
+    if (id === "roadtrip") return {
+      close: {
+        g: { stage: "lobby", s: '{"kind":"road","v":1,"ph":"wait","rounds":8,"id":0,"sc":{}}', a: 0 },
+        cfg: { pack: "mix", rounds: 8, tw: false }
+      }
+    };
     return null;
+  }
+  function roadRoom(d) {
+    try {
+      var raw = d && d.close && d.close.g && d.close.g.s;
+      if (typeof raw !== "string") return false;
+      return JSON.parse(raw).kind === "road";
+    } catch (e) { return false; }
   }
 
   function $(id) { return document.getElementById(id); }
@@ -107,6 +123,7 @@
     if (!els.card) return;
     if (!code) { els.card.className = "pk-room is-wait"; return; }
     els.card.className = "pk-room";
+    els.card.setAttribute("data-live", room ? "1" : "0");
     els.code.textContent = code;
     drawQr(joinUrl(code));
     var list = people(), html = "", i, max = Math.min(list.length, 8);
@@ -120,10 +137,12 @@
 
   /* ---------- room ---------- */
   function randomCode() { var o = ""; for (var i = 0; i < 4; i++) o += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length)); return o; }
+  var preferCode = "";
   function create(tries) {
     tries = tries || 0;
     if (tries > 8) { setTimeout(function () { create(0); }, 8000); return; }
-    var next = randomCode();
+    var next = (tries === 0 && preferCode) ? preferCode : randomCode();
+    if (tries === 0) preferCode = "";
     db.ref("rooms/" + next).transaction(function (cur) {
       if (cur !== null) return undefined;
       return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: "lobby", lobby: { stage: "lobby" } };
@@ -167,7 +186,7 @@
         return;
       }
       if (followGo(d)) return;
-      if (d.game !== "lobby") { toGame(d.game); return; }
+      if (d.game !== "lobby") { routeGame(d.game, d, code); return; }
       room = d;
       var L = d.lobby || {};
       if (L.key && typeof L.key.n === "number") {
@@ -196,9 +215,14 @@
       if (!t || t.tvId !== uid || expired(t) || (t.life && t.life.closed)) return;
       asked(""); if (closeEnter()) hush();
       if (t.game === "lobby") { watch(next); return; }
-      if (START[t.game]) go(START[t.game], next);
+      if (START[t.game] || roadRoom(t)) routeGame(t.game, t, next);
     }, function () { going = ""; });
     return true;
+  }
+  function routeGame(game, data, roomCode) {
+    if (game === "close" && roadRoom(data)) { go("companions/roadtrip/tv.html", roomCode); return; }
+    if (game === "roadtrip") { go(START.roadtrip, roomCode); return; }
+    if (START[game]) go(START[game], roomCode);
   }
   function go(page, roomCode) {
     if (leaving) return;
@@ -207,16 +231,17 @@
     var q = query();
     location.replace(baseDir() + page + "?room=" + roomCode + (q ? "&" + q : ""));
   }
-  function toGame(game) { if (START[game]) go(START[game], code); }
+  function toGame(game) { routeGame(game, room, code); }
 
-  /* OK on a game: this room becomes that game, same code. */
+  /* OK on a game: this room becomes that game, same code.
+     Road Trip writes game "close" so the rules stay as they are. */
   function start(id) {
     if (!roomRef || !room || !START[id] || leaving) return false;
     var patch = seed(id);
     if (!patch) return false;
-    patch.game = id;
+    patch.game = id === "roadtrip" ? "close" : id;
     patch.lobby = null;
-    roomRef.update(patch).then(function () { toGame(id); }, function () { leaving = false; });
+    roomRef.update(patch).then(function () { routeGame(id, patch, code); }, function () { leaving = false; });
     return true;
   }
 
@@ -246,7 +271,7 @@
     db.ref("rooms/" + c).once("value", function (s) {
       var t = s.val();
       if (!t || expired(t) || (t.life && t.life.closed)) { asked("bad"); return; }
-      if (t.tvId === uid) { closeEnter(); if (t.game === "lobby") watch(c); else if (START[t.game]) go(START[t.game], c); return; }
+      if (t.tvId === uid) { closeEnter(); if (t.game === "lobby") watch(c); else routeGame(t.game, t, c); return; }
       db.ref("rooms/" + c + "/tvAsk").set(code).then(function () {
         askTimer = setTimeout(function () { asked("bad"); }, 15000);
       }, function () { asked("bad"); });
@@ -298,7 +323,10 @@
         else e.stopPropagation();
       });
     }
+    code = normalizeCode(window.__gnEarlyCode || param("room") || param("code") || load(KEY_ROOM));
+    preferCode = code;
     paint();
+    if (els.card && code) els.card.setAttribute("data-live", "0");
     if (!window.firebase) return;
     var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(CONFIG);
     var auth = firebase.auth(app);
@@ -315,7 +343,9 @@
         db.ref("rooms/" + first).once("value", function (s) {
           var t = s.val();
           if (t && t.tvId === uid && !expired(t) && !(t.life && t.life.closed)) {
-            if (t.game === "lobby") watch(first); else if (START[t.game]) go(START[t.game], first); else openOwn();
+            if (t.game === "lobby") watch(first);
+            else if (START[t.game] || roadRoom(t)) routeGame(t.game, t, first);
+            else openOwn();
           } else openOwn();
         }, openOwn);
       } else openOwn();

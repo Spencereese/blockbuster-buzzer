@@ -1661,3 +1661,7 @@ body.has-resume .wrap { padding-bottom: 22px; }
   color: var(--accent, #f5c518);
 }
 .tile-grid .hub-group svg { width: 20px; height: 20px; }
+.gn-off { position: fixed; z-index: 210; left: 16px; right: 16px; top: 16px; margin: 0; padding: 16px 18px; border-radius: 18px; background: #1a1408; color: #ffe56a; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+.gn-off p { margin: 0 0 8px; color: #fff6ea; font-weight: 700; }
+.gn-off-h { color: #ffe56a; font-family: var(--display, "Avenir Next", sans-serif); font-size: 22px; letter-spacing: .04em; }
+.gn-off-links a { display: inline-block; margin: 4px 10px 0 0; padding: 10px 14px; border-radius: 999px; background: #ffe56a; color: #1a1408; font-weight: 800; text-decoration: none; }
