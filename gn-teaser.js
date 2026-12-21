@@ -108,7 +108,7 @@
     return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
   }
 
-  var STAGE_BASE = { trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", wtj: "#070e2a", ridgefire: "#070d22" };
+  var STAGE_BASE = { trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", wtj: "#070e2a", ridgefire: "#070d22" };
 
   /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
   /* ---------- Ridgefire: coastal radar ridge at night (drawn) ---------- */
@@ -355,6 +355,23 @@
       out += spark(560, 360, 22, "#ffe680", 0) + spark(1500, 300, 18, "#fff3c4", 900) + spark(380, 640, 16, "#ffe680", 1600);
       return out;
     },
+    ringout: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/><circle cx="1120" cy="460" r="340" fill="' + f("gl") + '"/>' +
+        '<circle cx="1120" cy="470" r="250" fill="#6a5344"/><circle cx="1120" cy="470" r="214" fill="#c4b49a"/>' +
+        '<circle cx="1120" cy="470" r="130" fill="none" stroke="#8a7058" stroke-width="8"/>' + vig(), "",
+        lin("bg", [[0, "#3a1418"], [0.55, "#1a0c10"], [1, "#12080c"]], 'x1="0" y1="0" x2="1" y2="1"') + rad("gl", [[0, "#f0b429", 0.35], [1, "#f0b429", 0]]) + VIG());
+      function fighter(x, y, col, dark) {
+        return '<g transform="translate(' + x + " " + y + ')"><ellipse cx="0" cy="18" rx="46" ry="16" fill="#000" opacity=".28"/>' +
+          '<circle cy="8" r="42" fill="' + dark + '"/><circle r="42" fill="' + col + '"/><circle cx="14" cy="4" r="10" fill="#1a1020"/></g>';
+      }
+      out += lay("gt-bob", 980, 430, 120, 120, fighter(60, 60, "#ff4d4d", "#9d1c1c"), d0(0));
+      out += lay("gt-bob", 1180, 390, 120, 120, fighter(60, 60, "#3aa0ff", "#0d4f8f"), d0(400));
+      out += lay("gt-float", 1088, 300, 90, 70, '<path d="M8 48L4 18L28 32L45 8L62 32L86 18L82 48Z" fill="#f0c14a" stroke="#7a4e08" stroke-width="3"/><rect x="12" y="46" width="66" height="10" fill="#fff3c4"/>');
+      out += lay("gt-pulse", 1040, 560, 70, 70, '<circle cx="35" cy="35" r="26" fill="#8a8f9c" stroke="#fff4e8" stroke-width="4"/><rect x="22" y="32" width="26" height="12" fill="#1a1020"/><rect x="31" y="20" width="8" height="12" fill="#1a1020"/>');
+      out += spark(860, 300, 18, "#ffe08a", 0) + spark(1420, 280, 16, "#fff4e8", 800) + spark(1500, 620, 14, "#ff8a2a", 1400);
+      return out;
+    },
     charades: function () {
       var stripes = "", y;
       for (y = -118; y <= -10; y += 27) stripes += '<path d="M-80 ' + y + 'H80" stroke="#3a0d2e" stroke-width="11"/>';
@@ -537,6 +554,7 @@
     words: { card: [640, 30, 960], stage: [620, 0, 980] },
     halls: { card: [660, 330, 940], stage: [600, 100, 1000] },
     dungeons: { card: [600, 260, 1000], stage: [600, 120, 1000] },
+    ringout: { card: [620, 180, 980], stage: [600, 80, 1000] },
     charades: { card: [560, 40, 1040], stage: [560, 0, 1040] },
     doodle: { card: [640, 120, 960], stage: [620, 60, 980] },
     punchline: { card: [640, 140, 960], stage: [620, 40, 980] },
@@ -545,7 +563,7 @@
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
-  var BACK = { trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"] };
+  var BACK = { trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"] };
   function sticker(id, n, body, defs) {
     var b = BACK[id.replace(/p\d$/, "")];
     return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
@@ -616,6 +634,11 @@
       ["Roll", function (id) { return sticker(id, 2, '<path d="M48 10L82 30V66L48 86L14 66V30Z" fill="#000" opacity=".3" transform="translate(3 4)"/><path d="M48 10L82 30V66L48 86L14 66V30Z" fill="url(#dd' + id + ')" stroke="#fff3c4" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 28L66 60H30Z" fill="#ffe680" opacity=".85"/><path d="M48 10v18M14 30l16 30M82 30L66 60M30 60l18 26 18-26" fill="none" stroke="#a87a10" stroke-width="2" stroke-linejoin="round"/>' + txt("archivo", "20", 15, "#6a4600", { x: 48, y: 52, a: "m" }), G("dd", id, "#ffe680", "#c8891a")); }],
       ["Fight", function (id) { return sticker(id, 3, '<g transform="rotate(45 48 48)"><path d="M48 8l7 10v44H41V18z" fill="#000" opacity=".28" transform="translate(3 3)"/><path d="M48 8l7 10v44H41V18z" fill="url(#bl' + id + ')"/><path d="M48 12v50" stroke="#fff" stroke-width="2" opacity=".6"/><rect x="30" y="62" width="36" height="8" rx="4" fill="#f0c14a"/><rect x="43.5" y="70" width="9" height="18" rx="3" fill="#6a3a1a"/></g><path d="M20 24l4 6 6 4-6 4-4 6-4-6-6-4 6-4z" fill="#ffe680"/>', G("bl", id, "#f2f4fa", "#8a94b0")); }]
     ],
+    ringout: [
+      ["Steer", function (id) { return sticker(id, 1, '<circle cx="48" cy="50" r="30" fill="#2a1418" stroke="#f0b429" stroke-width="4"/><circle cx="48" cy="50" r="14" fill="#ff4d4d" stroke="#fff4e8" stroke-width="3"/>'); }],
+      ["Dash", function (id) { return sticker(id, 2, '<circle cx="48" cy="50" r="28" fill="#ff4d4d" stroke="#fff4e8" stroke-width="4"/><path d="M34 50h22l-6-8m6 8l-6 8" fill="none" stroke="#fff4e8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M58 38l12 12-12 12" fill="none" stroke="#ffe08a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'); }],
+      ["Ring out", function (id) { return sticker(id, 3, '<circle cx="48" cy="54" r="28" fill="#c4b49a" stroke="#6a5344" stroke-width="5"/><circle cx="62" cy="40" r="12" fill="#3aa0ff"/><path d="M18 28L8 18M22 22L16 10" stroke="#ffe08a" stroke-width="4" stroke-linecap="round"/>'); }]
+    ],
     charades: [
       ["Act it out", function (id) { return sticker(id, 1, '<circle cx="48" cy="40" r="15" fill="#fbf3e4"/><path d="M30 88V66c0-10 8-16 18-16s18 6 18 16v22z" fill="#fbf3e4"/><path d="M30 70h36M30 78h36" stroke="#3a0d2e" stroke-width="4"/><path d="M32 58C20 50 18 36 26 24" fill="none" stroke="#fbf3e4" stroke-width="8" stroke-linecap="round"/><path d="M64 58c12-4 20-12 24-22" fill="none" stroke="#fbf3e4" stroke-width="8" stroke-linecap="round"/><path d="M32 28C34 16 62 14 66 26c-6 4-26 6-34 2z" fill="#c4213f"/>'); }],
       ["Got it", function (id) { return sticker(id, 2, '<circle cx="48" cy="48" r="32" fill="#000" opacity=".25" transform="translate(2 4)"/><circle cx="48" cy="48" r="32" fill="url(#ck' + id + ')"/>' +
@@ -674,6 +697,7 @@
     words: { href: "companions/words/index.html", accent: "#ffd54a", ink: "#1a2c70", base: "#0f1e4a" },
     halls: { href: "companions/halls/index.html", accent: "#e8b84a", ink: "#1b2412", base: "#0a1c11" },
     dungeons: { href: "companions/dungeons/index.html", accent: "#f0c14a", ink: "#2a1608", base: "#140c1c", credit: "Caleb" },
+    ringout: { href: "companions/ringout/index.html", accent: "#f0b429", ink: "#2a1608", base: "#12080c" },
     charades: { href: "companions/charades/index.html", accent: "#ffd54a", ink: "#3a0d2e", base: "#3a0d2e" },
     doodle: { href: "companions/doodle/index.html", accent: "#ffd23f", ink: "#2a1a08", base: "#1d0f33" },
     punchline: { href: "companions/punchline/index.html", accent: "#f0b429", ink: "#2a1608", base: "#16080e" },
