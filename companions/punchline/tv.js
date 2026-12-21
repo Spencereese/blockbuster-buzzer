@@ -123,19 +123,34 @@
     return out;
   }
   function joinOrder() { var l = players(), o = []; for (var i = 0; i < l.length; i++) o.push(l[i].pid); return o; }
+  function nameMap() {
+    var out = {}, list = (room && room.players) || {}, pid;
+    for (pid in list) if (list.hasOwnProperty(pid) && list[pid] && list[pid].name) out[pid] = cleanName(list[pid].name);
+    return out;
+  }
+  function stillHere(row, now) {
+    if (!row || row.on !== false) return true;
+    if (typeof row.offAt !== "number") return true;
+    return !(window.GnHost && window.GnHost.isGone(row, now));
+  }
   function liveOrder() {
     var now = serverNow(), out = [], i, pid, row;
     var list = joinOrder();
     for (i = 0; i < list.length; i++) {
       pid = list[i];
       row = room && room.players && room.players[pid];
-      if (window.GnHost && window.GnHost.isGone(row, now)) continue;
+      if (!stillHere(row, now)) continue;
       out.push(pid);
     }
     return out;
   }
   function seatedOrder() { return S ? E.present(S, liveOrder()) : liveOrder(); }
-  function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
+  function nameOf(pid) {
+    var row = room && room.players && room.players[pid];
+    if (row && row.name) return cleanName(row.name);
+    if (S && S.nm && S.nm[pid]) return S.nm[pid];
+    return "Someone";
+  }
   function avOf(pid) {
     var row = room && room.players && room.players[pid];
     var av = row && typeof row.av === "number" ? row.av : 0;
@@ -167,7 +182,7 @@
     var n = node();
     var opts = {
       order: seatedOrder(), roomOrder: liveOrder(), book: n.a || {}, votes: n.v || {}, finals: n.f || {},
-      life: room.life || {}, adv: !!adv, fast: fastMode(), fam: familyFlag()
+      life: room.life || {}, adv: !!adv, fast: fastMode(), fam: familyFlag(), names: nameMap()
     };
     roomRef.child("punchline/g").transaction(function (cur) {
       if (!cur) return;
@@ -236,8 +251,8 @@
   function pairHtml(showAuthors, showPct) {
     var m = S.ms[S.m];
     if (!m) return "";
-    var a0 = E.shownAnswer(book(), S.gid, S.m, m.a[0]);
-    var a1 = E.shownAnswer(book(), S.gid, S.m, m.a[1]);
+    var a0 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[0]);
+    var a1 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[1]);
     var res = S.res && S.res.kind === "h2h" ? S.res : null;
     var html = '<div class="pl-pair">';
     html += '<div class="pl-ans' + (showPct && res && res.win === 0 ? " is-win" : "") + '"><b>' + esc(a0) + "</b>";
@@ -252,10 +267,11 @@
   }
   function closerHtml(showAuthors) {
     var list = S ? E.present(S, liveOrder()) : [];
-    var html = '<div class="pl-closer">', i, pid, t, extra;
+    var cols = list.length === 4 ? 2 : list.length === 2 ? 2 : list.length <= 3 ? list.length : list.length <= 6 ? 3 : list.length <= 8 ? 4 : 5;
+    var html = '<div class="pl-closer is-n' + list.length + " is-c" + cols + '">', i, pid, t, extra;
     for (i = 0; i < list.length; i++) {
       pid = list[i];
-      t = E.shownAnswer(book(), S.gid, "c", pid);
+      t = E.shownAnswer(book(), E.answerGid(S), "c", pid);
       extra = "";
       if (showAuthors) {
         extra = "<span>" + esc(nameOf(pid));
@@ -274,8 +290,15 @@
       return '<div class="pl-step"><i style="background:' + avOf(pid) + '"></i><b>' + esc(nameOf(pid)) +
         '</b><em>' + ((S.sc && S.sc[pid]) || 0) + '</em><div class="pl-block pl-block-' + place + '">' + place + "</div></div>";
     }
+    var rest = "", i, pid, place;
+    for (i = 3; i < order.length; i++) {
+      pid = order[i];
+      place = i + 1;
+      rest += "<li><b>" + place + "th</b> · " + esc(nameOf(pid)) + " · " + ((S.sc && S.sc[pid]) || 0) + "</li>";
+    }
     return '<div class="pl-podium"><h2>Game Night Cup</h2><div class="pl-steps">' +
-      step(a, 2) + step(b, 1) + step(c, 3) + "</div></div>";
+      step(a, 2) + step(b, 1) + step(c, 3) + "</div>" +
+      (rest ? '<ol class="pl-rest">' + rest + "</ol>" : "") + "</div>";
   }
 
   function renderGame() {
@@ -315,7 +338,7 @@
     } else if (S.ph === "cintro") {
       setText(els["pl-round"], "The Closer");
       kind = "Final round";
-      html += '<p class="pl-kicker-tv">The Closer</p><p class="pl-prompt-tv">Everyone gets the same prompt. Double points.</p>';
+      html += '<p class="pl-kicker-tv">The Closer</p><p class="pl-prompt-tv">Rank the top three. 500, 300, and 150.</p>';
     } else if (S.ph === "cwrite") {
       setText(els["pl-round"], "The Closer");
       kind = "Write";
@@ -345,29 +368,38 @@
     for (i = 0; i < list.length; i++) {
       slots = E.slotsFor(S, list[i]);
       done = true;
-      for (s = 0; s < slots.length; s++) if (!E.answerAt(book(), S.gid, slots[s], list[i])) done = false;
+      for (s = 0; s < slots.length; s++) if (!E.answerAt(book(), E.answerGid(S), slots[s], list[i])) done = false;
       if (!done) n += 1;
     }
     return n ? n + " still writing" : "Everyone is in";
   }
   function closerWait() {
     var list = seatedOrder(), n = 0, i;
-    for (i = 0; i < list.length; i++) if (!E.answerAt(book(), S.gid, "c", list[i])) n += 1;
+    for (i = 0; i < list.length; i++) if (!E.answerAt(book(), E.answerGid(S), "c", list[i])) n += 1;
     return n ? n + " still writing" : "Everyone is in";
+  }
+  function isAutoPhase() {
+    return S && (S.ph === "intro" || S.ph === "show" || S.ph === "reveal" || S.ph === "result" || S.ph === "sweep" || S.ph === "board" || S.ph === "cintro" || S.ph === "cshow" || S.ph === "creveal");
   }
   function renderTimer() {
     var on = S && (S.ph === "write" || S.ph === "vote" || S.ph === "cwrite" || S.ph === "cvote") && S.dl;
-    if (on) addClass(els["pl-timer"], "is-on"); else delClass(els["pl-timer"], "is-on");
-    if (!on) return;
-    var key = S.ph === "vote" ? "vote" : S.ph === "cwrite" ? "cwrite" : S.ph === "cvote" ? "cvote" : "write";
-    var len = E.ms(S, key) || 1;
-    var pct = Math.max(0, Math.min(100, (S.dl - serverNow()) / len * 100));
+    var auto = isAutoPhase() && S.nx && S.at;
+    if (on || auto) addClass(els["pl-timer"], "is-on"); else delClass(els["pl-timer"], "is-on");
+    if (!on && !auto) return;
+    var pct;
+    if (on) {
+      var key = S.ph === "vote" ? "vote" : S.ph === "cwrite" ? "cwrite" : S.ph === "cvote" ? "cvote" : "write";
+      var len = E.ms(S, key) || 1;
+      pct = Math.max(0, Math.min(100, (S.dl - serverNow()) / len * 100));
+      if ((S.dl - serverNow()) <= 8000) addClass(els["pl-timer"], "is-low"); else delClass(els["pl-timer"], "is-low");
+    } else {
+      var span = Math.max(1, S.nx - S.at);
+      pct = Math.max(0, Math.min(100, (S.nx - serverNow()) / span * 100));
+      delClass(els["pl-timer"], "is-low");
+    }
     els["pl-timer-bar"].style.width = pct.toFixed(1) + "%";
-    if ((S.dl - serverNow()) <= 8000) addClass(els["pl-timer"], "is-low"); else delClass(els["pl-timer"], "is-low");
   }
-  function canAdvance() {
-    return !NOINPUT && S && stageNow() === "play" && (S.ph === "intro" || S.ph === "show" || S.ph === "reveal" || S.ph === "result" || S.ph === "sweep" || S.ph === "board" || S.ph === "cintro" || S.ph === "cshow" || S.ph === "creveal");
-  }
+  function canAdvance() { return false; }
   function paintNext() { show(els["tv-next"], canAdvance()); }
   function askAdvance() {
     if (!roomRef || !S || !canAdvance()) return;
@@ -453,7 +485,7 @@
     sounds();
     var stage = gNode().stage || "lobby";
     var stamp = stage + "|" + (S ? S.id + ":" + S.ph + ":" + S.m + ":" + JSON.stringify(S.sc || {}) : "") + "|" +
-      JSON.stringify(book()[S && S.gid] || {}) + "|" + JSON.stringify(votes()) + "|" + liveOrder().join(",");
+      JSON.stringify(book()[S && E.answerGid(S)] || {}) + "|" + JSON.stringify(votes()) + "|" + liveOrder().join(",");
     if (!force && stamp === paintKey && stage === "play") { renderTimer(); paintNext(); return; }
     paintKey = stamp;
     setText(els["tv-room"], "Room " + code);
