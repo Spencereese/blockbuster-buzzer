@@ -137,6 +137,18 @@
     return startVault(state, rng);
   }
 
+  /* Relics already flipped onto the floor but never claimed by a solo bailer
+     are lost when the vault ends. Only relics still unrevealed in the deck
+     carry over (recordUnrevealedRelics). */
+  function floorRelicNames(state) {
+    var out = [];
+    var i;
+    for (i = 0; i < state.floorRelics.length; i++) {
+      out.push(state.floorRelics[i].name);
+    }
+    return out;
+  }
+
   function startVault(state, rng) {
     var deck = buildBaseDeck();
     /* Remove one copy per previously busted trap */
@@ -298,7 +310,8 @@
       trapName: card.name,
       trapId: card.trap,
       lostTotal: lostTotal,
-      bustedNames: bustedNames
+      bustedNames: bustedNames,
+      lostRelics: floorRelicNames(state)
     };
     return { event: "bust", card: state.lastCard };
   }
@@ -388,7 +401,8 @@
         trapName: "",
         trapId: "",
         lostTotal: 0,
-        bustedNames: []
+        bustedNames: [],
+        lostRelics: floorRelicNames(state)
       };
     }
 
@@ -405,8 +419,12 @@
         trapName: "",
         trapId: "",
         lostTotal: 0,
-        bustedNames: []
+        bustedNames: [],
+        lostRelics: floorRelicNames(state)
       };
+    }
+    if (!state.lastVaultSummary.lostRelics) {
+      state.lastVaultSummary.lostRelics = floorRelicNames(state);
     }
     return { event: "vaultEnd" };
   }
@@ -449,7 +467,39 @@
       if (b.cleanVaults !== a.cleanVaults) return b.cleanVaults - a.cleanVaults;
       return a.name.localeCompare(b.name);
     });
+    /* Shared competition ranking by banked loot: equal bank = tie (1, 1, 3). */
+    for (i = 0; i < list.length; i++) {
+      if (i > 0 && list[i].bank === list[i - 1].bank) {
+        list[i].rank = list[i - 1].rank;
+      } else {
+        list[i].rank = i + 1;
+      }
+      list[i].tied = (i > 0 && list[i].bank === list[i - 1].bank) ||
+        (i + 1 < list.length && list[i + 1].bank === list[i].bank);
+    }
     return list;
+  }
+
+  /* Names of everyone sharing the top banked total. */
+  function topTiedNames(standings) {
+    var out = [];
+    var i;
+    if (!standings || !standings.length) return out;
+    for (i = 0; i < standings.length; i++) {
+      if (standings[i].bank === standings[0].bank) out.push(standings[i].name);
+    }
+    return out;
+  }
+
+  function joinNames(names) {
+    if (names.length <= 1) return names.join("");
+    return names.slice(0, names.length - 1).join(", ") + " & " + names[names.length - 1];
+  }
+
+  /* "Ruby Idol lost" / "Ruby Idol & Golden Crown lost" + fate note. */
+  function lostRelicNote(names) {
+    if (!names || !names.length) return "";
+    return joinNames(names) + " lost - revealed relics left behind do not return";
   }
 
   function computeAwards(state, standings) {
@@ -553,7 +603,7 @@
       deckLeft: state.deck.length,
       nextRelic: nextRelic,
       deadline: deadline || 0,
-      timerSec: timerSec || 15
+      timerSec: timerSec || 12
     };
   }
 
@@ -721,6 +771,9 @@
     finishVault: finishVault,
     advanceAfterVault: advanceAfterVault,
     computeStandings: computeStandings,
+    topTiedNames: topTiedNames,
+    joinNames: joinNames,
+    lostRelicNote: lostRelicNote,
     computeAwards: computeAwards,
     publicSnapshot: publicSnapshot,
     svg: {

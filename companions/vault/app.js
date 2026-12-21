@@ -43,6 +43,10 @@ const els = {
   pOutBox: $("p-out-box"),
   pOutTitle: $("p-out-title"),
   pOutSub: $("p-out-sub"),
+  pUrgency: $("p-urgency"),
+  pCampStrip: $("p-camp-strip"),
+  pLostRelic: $("p-lost-relic"),
+  pWelcome: $("p-welcome"),
   playHostBar: $("play-host-bar"),
   hostNext: $("host-next"),
   over: $("over"),
@@ -62,6 +66,11 @@ let rxSeq = 0;
 let cmdSeq = 0;
 let serverOffset = 0;
 let tickId = 0;
+let rxLastSent = 0;
+let rxCoolTimer = 0;
+let welcomeShown = false;
+let welcomeTimer = 0;
+const RX_GAP_MS = 1500;
 
 function show(el, on) {
   if (!el) return;
@@ -102,8 +111,21 @@ function sendChoice(choice) {
   }).catch(() => {});
 }
 
+function setRxDisabled(on) {
+  document.querySelectorAll(".vh-rx-btn").forEach((btn) => {
+    btn.disabled = on;
+    btn.classList.toggle("is-cool", on);
+  });
+}
+
 function sendReaction(key) {
   if (!code || !uid) return;
+  const now = Date.now();
+  if (now - rxLastSent < RX_GAP_MS) return;
+  rxLastSent = now;
+  setRxDisabled(true);
+  if (rxCoolTimer) clearTimeout(rxCoolTimer);
+  rxCoolTimer = setTimeout(() => setRxDisabled(false), RX_GAP_MS);
   rxSeq += 1;
   set(ref(db, "rooms/" + code + "/vault/rx/" + uid), {
     k: key,
@@ -113,8 +135,9 @@ function sendReaction(key) {
 
 async function joinRoom(targetCode, rawName) {
   const c = normalizeCode(targetCode);
-  const name = cleanName(rawName || displayName() || "") || "Player";
+  const name = cleanName(rawName || "");
   if (c.length !== 4) { setError("Enter a 4-letter room code."); return false; }
+  if (!name) { setStatus(""); setError("Enter your name to join."); return false; }
   setError("");
   setStatus("Joining " + c + "...");
 
@@ -194,6 +217,7 @@ function watchRoom(targetCode) {
     }
 
     if (!v.stage || v.stage === "lobby") {
+      welcomeShown = true;
       renderLobby();
     } else if (v.stage === "over" && snapState) {
       renderOver();
@@ -210,22 +234,57 @@ function renderLobby() {
   els.lobbyCode.textContent = "ROOM " + code;
 
   const players = (room && room.players) || {};
-  const names = Object.keys(players).sort().map((k) => players[k] && players[k].name).filter(Boolean);
-  els.lobbyRoster.innerHTML = names.map((n) => "<li>" + esc(n) + "</li>").join("");
+  const ids = Object.keys(players).sort().filter((k) => players[k] && players[k].name);
+  const names = ids.map((k) => players[k].name);
+  const hostId = (room && room.hostId) || "";
+  els.lobbyRoster.innerHTML = ids.map((k) =>
+    "<li>" + esc(players[k].name) + (k === hostId ? ' <span class="vh-host-pill">Host</span>' : "") + (k === uid ? ' <span class="vh-you-pill">You</span>' : "") + "</li>"
+  ).join("");
 
   const host = isHost();
   show(els.lobbyHostBar, host);
   if (host) {
     els.hostStart.disabled = names.length < 2;
-    els.lobbyNote.textContent = names.length >= 2
+    els.lobbyNote.textContent = "You're the host. " + (names.length >= 2
       ? "Crew is ready! Tap Start Heist below or press OK on the TV."
-      : "Need at least 2 players to start Vault 1.";
+      : "Need at least 2 players to start Vault 1.");
   } else {
-    els.lobbyNote.textContent = "Waiting for the host or TV to start Vault 1.";
+    const hostName = hostId && players[hostId] && players[hostId].name ? players[hostId].name : "";
+    els.lobbyNote.textContent = (hostName ? (hostName + " is the host. ") : "") + "Waiting for the host or TV to start Vault 1.";
   }
 }
 
+function relicValueOnFloor(s) {
+  let v = 0;
+  (s.floorRelics || []).forEach((r) => { v += r.val; });
+  return v;
+}
+
+function lostRelicText(s) {
+  const sum = s.lastVaultSummary;
+  let names = sum && sum.lostRelics ? sum.lostRelics : null;
+  if ((!names || !names.length) && (s.phase === "bust") && s.floorRelics && s.floorRelics.length) {
+    names = s.floorRelics.map((r) => r.name);
+  }
+  return names && names.length && E.lostRelicNote ? E.lostRelicNote(names) : "";
+}
+
+function maybeWelcomeBack(s) {
+  if (welcomeShown) return;
+  welcomeShown = true;
+  const me = s && s.players && s.players[uid];
+  if (!me || !els.pWelcome) return;
+  const msg = me.inVault
+    ? ("Welcome back — your $" + me.bag + "M bag is intact")
+    : ("Welcome back — your $" + me.bank + "M bank is safe");
+  els.pWelcome.textContent = msg;
+  show(els.pWelcome, true);
+  if (welcomeTimer) clearTimeout(welcomeTimer);
+  welcomeTimer = setTimeout(() => show(els.pWelcome, false), 4500);
+}
+
 function renderPlay() {
+  maybeWelcomeBack(snapState);
   show(els.lobby, false);
   show(els.play, true);
   show(els.over, false);
@@ -259,13 +318,16 @@ function renderPlay() {
   const lc = s.lastCard;
   if (s.phase === "vaultEnd" && s.lastVaultSummary) {
     els.pCardKicker.textContent = s.lastVaultSummary.busted ? "VAULT BUSTED" : "VAULT COMPLETE";
-    els.pCardText.textContent = s.lastVaultSummary.busted
+    els.pCardText.textContent = (s.lastVaultSummary.busted
       ? (s.lastVaultSummary.trapName + " wiped unbanked bags!")
-      : "Everyone escaped. Ready for the next vault.";
+      : "Everyone escaped. Ready for the next vault.") +
+      (lostRelicText(s) ? (" " + lostRelicText(s) + ".") : "");
   } else if (lc) {
     if (lc.kind === "loot") {
       els.pCardKicker.textContent = "LOOT $" + lc.val + "M";
-      els.pCardText.textContent = "+$" + lc.share + "M each" + (lc.rem ? (" · $" + lc.rem + "M to floor") : "");
+      els.pCardText.textContent = lc.share === 0
+        ? ("Too small to split — all $" + lc.val + "M goes to the floor")
+        : ("+$" + lc.share + "M each" + (lc.rem ? (" · $" + lc.rem + "M to floor") : ""));
     } else if (lc.kind === "relic") {
       els.pCardKicker.textContent = "RELIC ON FLOOR";
       els.pCardText.textContent = lc.name + " (+$" + lc.val + "M if you bail alone!)";
@@ -294,8 +356,14 @@ function renderPlay() {
     show(els.pChoiceZone, true);
     show(els.pLockedBox, false);
     show(els.pOutBox, false);
-    const est = bag + s.floorLoot;
-    els.bailSub.textContent = "Bank $" + bag + "M" + (s.floorLoot ? (" + floor (up to $" + est + "M)") : "");
+    const hasFloor = s.floorLoot > 0;
+    const hasRelic = !!(s.floorRelics && s.floorRelics.length);
+    let bailText;
+    if (hasFloor && hasRelic) bailText = "Bank $" + bag + "M + floor split + relic if solo";
+    else if (hasFloor) bailText = "Bank $" + bag + "M + floor split ($" + s.floorLoot + "M on floor)";
+    else if (hasRelic) bailText = "Bank $" + bag + "M + relic if solo";
+    else bailText = "Bank $" + bag + "M safely";
+    els.bailSub.textContent = bailText;
   } else if (s.phase === "choose" && inVault && hasLocked) {
     show(els.pChoiceZone, false);
     show(els.pLockedBox, true);
@@ -310,7 +378,24 @@ function renderPlay() {
     els.pOutSub.textContent = busted
       ? ("Safe bank: $" + bank + "M. Send a reaction to the TV:")
       : ("Safe bank: $" + bank + "M. Watch the greedy ones & react:");
+    const vaultLive = s.phase !== "vaultEnd" && s.phase !== "bust";
+    if (!busted && vaultLive && els.pCampStrip) {
+      const inside = s.order.filter((k) => s.players[k] && s.players[k].inVault).length;
+      const armed = (s.seenTraps || []).length;
+      const rel = relicValueOnFloor(s);
+      els.pCampStrip.textContent = inside + " still inside · $" + s.floorLoot + "M on floor" +
+        (rel ? (" + $" + rel + "M relic") : "") + " · " + armed + (armed === 1 ? " trap" : " traps") + " armed";
+      show(els.pCampStrip, true);
+    } else {
+      show(els.pCampStrip, false);
+    }
+    const lost = lostRelicText(s);
+    if (els.pLostRelic) {
+      els.pLostRelic.textContent = lost;
+      show(els.pLostRelic, !!lost && (s.phase === "bust" || s.phase === "vaultEnd" || busted));
+    }
   } else {
+    show(els.pCampStrip, false);
     show(els.pChoiceZone, false);
     show(els.pLockedBox, false);
     show(els.pOutBox, false);
@@ -329,15 +414,21 @@ function renderOver() {
   show(els.play, false);
   show(els.over, true);
   const st = (snapState && snapState.standings) || [];
-  els.overTitle.textContent = st.length ? (st[0].name + " Wins!") : "Heist Complete";
+  const rankOf = (p, i) => p.rank || (i + 1);
+  const isTied = (p, i) => p.tied || st.some((q, j) => j !== i && q.bank === p.bank);
+  const topCount = st.filter((p) => st.length && p.bank === st[0].bank).length;
+  if (!st.length) els.overTitle.textContent = "Heist Complete";
+  else if (topCount > 1) els.overTitle.textContent = "TIE! " + (E.joinNames ? E.joinNames(st.filter((p) => p.bank === st[0].bank).map((p) => p.name)) : "") + " — $" + st[0].bank + "M each";
+  else els.overTitle.textContent = st[0].name + " Wins!";
   const myIdx = st.findIndex((p) => p.uid === uid);
   if (myIdx !== -1) {
-    els.overMine.textContent = "You finished #" + (myIdx + 1) + " with $" + st[myIdx].bank + "M banked";
+    const r = rankOf(st[myIdx], myIdx);
+    els.overMine.textContent = (isTied(st[myIdx], myIdx) ? ("You tied for #" + r) : ("You finished #" + r)) + " with $" + st[myIdx].bank + "M banked";
   } else {
     els.overMine.textContent = "";
   }
   els.overList.innerHTML = st.map((p, i) =>
-    '<li class="' + (p.uid === uid ? "is-me" : "") + '"><span>#' + (i + 1) + " " + esc(p.name) + "</span><b>$" + p.bank + "M</b></li>"
+    '<li class="' + (p.uid === uid ? "is-me" : "") + '"><span>#' + rankOf(p, i) + (isTied(p, i) ? " (Tied)" : "") + " " + esc(p.name) + "</span><b>$" + p.bank + "M</b></li>"
   ).join("");
   show(els.overHostBar, isHost());
 }
@@ -346,6 +437,13 @@ function updatePhoneTimer() {
   if (!snapState || snapState.phase !== "choose" || !snapState.deadline) return;
   const left = Math.max(0, Math.ceil((snapState.deadline - (Date.now() + serverOffset)) / 1000));
   els.pTimer.textContent = left + "s";
+  els.pTimer.classList.toggle("is-low", left <= 5);
+  if (els.pUrgency) {
+    const choosing = !els.pChoiceZone.hasAttribute("hidden");
+    const urgent = choosing && left <= 5;
+    els.pUrgency.textContent = left + "s left — tap now or auto-STAY!";
+    show(els.pUrgency, urgent);
+  }
 }
 
 function esc(v) {

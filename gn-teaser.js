@@ -529,7 +529,7 @@
         '<circle cx="1120" cy="450" r="340" fill="#e8b84a" opacity="0.12"/>' +
         '<line x1="680" y1="160" x2="1520" y2="740" stroke="#ff4d5a" stroke-width="5" opacity="0.55"/>' +
         '<line x1="1520" y1="210" x2="720" y2="760" stroke="#ff4d5a" stroke-width="4" opacity="0.45"/>', "",
-        '<radialGradient id="' + id("vhbg") + '" cx="70%" cy="45%" r="75%"><stop offset="0" stop-color="#252014"/><stop offset="0.55" stop-color="#131720"/><stop offset="1" stop-color="#0d0f14"/></radialGradient>');
+        '<radialGradient id="' + u("vhbg") + '" cx="70%" cy="45%" r="75%"><stop offset="0" stop-color="#252014"/><stop offset="0.55" stop-color="#131720"/><stop offset="1" stop-color="#0d0f14"/></radialGradient>');
       out += lay("gt-f1", 860, 160, 520, 520,
         '<rect x="20" y="20" width="480" height="480" rx="64" fill="#171b24" stroke="#e8b84a" stroke-width="18"/>' +
         '<circle cx="260" cy="260" r="160" fill="#0d0f14" stroke="#e8b84a" stroke-width="14"/>' +

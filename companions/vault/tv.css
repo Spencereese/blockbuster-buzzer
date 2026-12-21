@@ -720,25 +720,37 @@ html, body {
 .vh-crew-bank { color: #e8b84a; }
 
 /* Floating reaction toast */
+.tv-head { position: relative; }
 .vh-rx-toast {
   position: absolute;
   left: 50%;
-  bottom: 8px;
+  top: 0;
+  height: 36px;
+  -webkit-transform: translateX(-50%);
   transform: translateX(-50%);
   display: -webkit-flex;
   display: flex;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-align-items: center;
+  align-items: center;
+  max-width: 600px;
+  overflow: hidden;
   pointer-events: none;
-  z-index: 5;
 }
 .vh-rx-chip {
   background: #e8b84a;
   color: #0d0f14;
   border-radius: 999px;
-  padding: 7px 16px;
-  font-size: 16px;
+  padding: 5px 14px;
+  font-size: 15px;
   font-weight: 900;
-  margin: 0 6px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  margin: 0 5px;
+  white-space: nowrap;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   animation: vhRxPop 0.25s ease-out;
 }
 @keyframes vhRxPop {
@@ -798,8 +810,9 @@ html, body {
   background: linear-gradient(90deg, #2b2312 0%, #171b24 100%);
 }
 .vh-final-rank {
-  width: 44px;
-  font-size: 24px;
+  width: 124px;
+  white-space: nowrap;
+  font-size: 20px;
   font-weight: 900;
   color: #e8b84a;
 }
