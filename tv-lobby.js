@@ -34,7 +34,7 @@
   var KEY_ROOM = "gn-tv-lobby";
   var START = {
     trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
-    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html",
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html", ringout: "companions/ringout/tv.html",
     roadtrip: "companions/roadtrip/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
@@ -52,6 +52,7 @@
     if (id === "wtj") return { wtj: { g: { stage: "lobby" }, cfg: { jews: 1, prompts: 2, turn: 45 } } };
     if (id === "halls") return { phase: "locked", round: 1, halls: { stage: "lobby" } };
     if (id === "dungeons") return { dungeons: { stage: "lobby" } };
+    if (id === "ringout") return { ringout: { stage: "lobby", bots: 0 } };
     /* Road Trip keeps game "close" (an allowed room value) and a kind
        flag inside close/g/s. Phones that open Close Enough hop over. */
     if (id === "roadtrip") return {

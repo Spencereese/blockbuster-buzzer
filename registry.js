@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.132.0",
+  version: "2.133.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1246,6 +1246,58 @@ window.HUB = {
       }
     },
     {
+      id: "ringout",
+      title: "Ring Out",
+      blurb: "Dash, bump, and knock rivals out of the ring.",
+      players: [2, 8],
+      mins: 8,
+      href: "companions/ringout/index.html",
+      mark: "RO",
+      ready: true,
+      category: "game",
+      shelf: "action",
+      needsTv: true,
+      theme: {
+        bg: "#12080c",
+        bgGlow: "#8a2430",
+        bgDeep: "#0a0507",
+        surface: "#241018",
+        surface2: "#1a0c10",
+        ink: "#fff4e8",
+        inkDim: "#d8c4b4",
+        accent: "#f0b429",
+        accentHi: "#ffe08a",
+        accentInk: "#2a1608",
+        line: "rgba(240, 180, 41, 0.55)",
+        danger: "#e23b3b",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(10, 5, 7, 0.94)",
+        barInk: "#f0b429",
+        glow: "rgba(240, 180, 41, 0.35)",
+        markFrom: "#f0b429",
+        markTo: "#8a2430",
+        markInk: "#2a1608",
+        title: "#ffe7b0",
+        focus: "#ffe7b0",
+        hot: "#ffe7b0",
+        overBg: "#4a1820",
+        overInk: "#fff4e8",
+        bannerBg: "rgba(18, 8, 12, 0.92)",
+        themeColor: "#12080c",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #8a2430 0%, #3a1820 55%, #12080c 100%)"
+      },
+      rules: {
+        summary: [
+          "Needs a TV. Open Ring Out on the TV first. It shows a room code and a QR code. Phones join that code; they cannot start a room.",
+          "Steer with the thumb stick. Tap DASH to ram rivals. Knock them out of the shrinking ring.",
+          "Best of 5 short rounds. Five arenas rotate: stone, ice, crumbling tiles, pinball bumpers, and meteor lava.",
+          "Walk over glowing orbs for Heavy Weight, Turbo Dash, or Shockwave. The leader wears a crown.",
+          "Turn on AI Bots on the TV if you want to play with one or two phones. A room expires 12 hours after it was opened."
+        ]
+      }
+    },
+    {
       id: "roadtrip",
       title: "Road Trip",
       blurb: "The car reads it. Tap your answer.",
@@ -1334,7 +1386,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";
