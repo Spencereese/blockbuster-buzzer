@@ -3,7 +3,9 @@
    intended table; 2 is a clean demo fallback). Public state is a JSON
    string at rooms/{code}/punchline/g/s. Any connected phone or the TV
    runs tick() in a transaction on rooms/{code}/punchline/g.
-   Answers: punchline/a/{gid}/{slot}/{uid} = { t }.
+   Answers: punchline/a/{answerGid}/{slot}/{uid} = { t }.
+   Round 2 uses gid+"b" so its slots do not reuse Round 1 answers.
+   The closer stays on gid, slot "c". Rules only allow slots 0-9 or c.
    Head-to-head votes: punchline/v/{uid} = { g, id, k }.
    Closer votes: punchline/f/{uid} = { g, id, gold, silver, bronze }.
 
@@ -36,7 +38,7 @@
     result: 5600, sweep: 4200, board: 2800,
     cintro: 3200, cwrite: 75000, cshow: 3600, cvote: 28000, creveal: 8000
   };
-  var PTS = { r1: 100, r2: 200, sweep: 250, gold: 1000, silver: 600, bronze: 300 };
+  var PTS = { r1: 100, r2: 200, sweep: 250, gold: 500, silver: 300, bronze: 150 };
 
   function prompts() { return root.PunchlinePrompts || []; }
   function copyG(g) { var o = {}, k; for (k in g) if (g.hasOwnProperty(k)) o[k] = g[k]; return o; }
@@ -80,24 +82,82 @@
     var row = all[ix];
     return row && row.t ? row.t : "Write the funniest thing you can.";
   }
-  function pool(S) {
-    var all = prompts(), out = [], i, row, fam = familyOn(S);
+  /* Round 2 must not read Round 1. Slot keys are only 0-9 or c. */
+  function answerGid(S) {
+    if (!S || !S.gid) return "";
+    return S.r === 2 ? S.gid + "b" : S.gid;
+  }
+  function rowOk(S, row) {
+    if (!row || !row.t) return false;
+    if (familyOn(S) && row.family === false) return false;
+    return true;
+  }
+  function collect(S, pred, ignoreUsed) {
+    var all = prompts(), out = [], i, row;
     for (i = 0; i < all.length; i++) {
       row = all[i];
-      if (!row || !row.t) continue;
-      if (fam && row.family === false) continue;
+      if (!rowOk(S, row)) continue;
+      if (pred && !pred(row)) continue;
+      if (!ignoreUsed && indexOf(S.used || [], i) !== -1) continue;
       out.push(i);
     }
-    if (!out.length) for (i = 0; i < all.length; i++) out.push(i);
     return out;
   }
+  function drawOne(list, rng) {
+    if (!list.length) return -1;
+    return list.splice(Math.floor(rng() * list.length), 1)[0];
+  }
+  /* Family off: about 3 adult prompts for every 1 family prompt.
+     Closers are held back for Round 3. */
   function pickPrompts(S, n, rng) {
-    var bag = pool(S), avail = [], i, pick;
-    for (i = 0; i < bag.length; i++) if (indexOf(S.used || [], bag[i]) === -1) avail.push(bag[i]);
-    if (avail.length < n) avail = bag.slice();
-    pick = shuffle(avail, rng).slice(0, n);
+    var adult = collect(S, function (row) { return row.family === false && !row.closer; }, false);
+    var fam = collect(S, function (row) { return row.family !== false && !row.closer; }, false);
+    var pick = [], i, want, ix, bag;
+    if (familyOn(S)) {
+      bag = fam.length >= n ? fam : collect(S, function (row) { return row.family !== false && !row.closer; }, true);
+      if (!bag.length) bag = collect(S, null, true);
+      pick = shuffle(bag, rng).slice(0, n);
+    } else {
+      want = n === 1 ? (rng() < 0.75 ? 1 : 0) : Math.round(n * 0.75);
+      for (i = 0; i < n; i++) {
+        ix = i < want ? drawOne(adult, rng) : drawOne(fam, rng);
+        if (ix < 0) ix = drawOne(i < want ? fam : adult, rng);
+        if (ix < 0) break;
+        pick.push(ix);
+      }
+      if (pick.length < n) {
+        bag = collect(S, function (row) { return !row.closer; }, true);
+        if (!bag.length) bag = collect(S, null, true);
+        pick = shuffle(bag, rng).slice(0, n);
+      }
+    }
     S.used = (S.used || []).concat(pick);
     return pick;
+  }
+  function pickCloser(S, rng) {
+    var adult = collect(S, function (row) { return !!row.closer && row.family === false; }, false);
+    var fam = collect(S, function (row) { return !!row.closer && row.family !== false; }, false);
+    var ix = -1, any;
+    if (familyOn(S)) {
+      if (!fam.length) fam = collect(S, function (row) { return !!row.closer && row.family !== false; }, true);
+      if (fam.length) ix = fam[Math.floor(rng() * fam.length)];
+    } else if ((rng() < 0.75 && adult.length) || !fam.length) {
+      if (adult.length) ix = adult[Math.floor(rng() * adult.length)];
+      else if (fam.length) ix = fam[Math.floor(rng() * fam.length)];
+    } else if (fam.length) ix = fam[Math.floor(rng() * fam.length)];
+    if (ix < 0) {
+      any = collect(S, function (row) { return !!row.closer; }, true);
+      if (familyOn(S)) any = collect(S, function (row) { return !!row.closer && row.family !== false; }, true);
+      if (any.length) ix = any[Math.floor(rng() * any.length)];
+    }
+    if (ix < 0) {
+      any = collect(S, null, false);
+      if (!any.length) any = collect(S, null, true);
+      if (any.length) ix = any[Math.floor(rng() * any.length)];
+    }
+    if (ix < 0) ix = 0;
+    S.used = (S.used || []).concat([ix]);
+    return ix;
   }
   /* Circle pairing: prompt i is answered by players i and i+1.
      Each player sits in exactly two matchups. Works for 2 players too. */
@@ -134,7 +194,7 @@
     if (!list.length) return false;
     for (i = 0; i < list.length; i++) {
       slots = slotsFor(S, list[i]);
-      for (s = 0; s < slots.length; s++) if (!answerAt(book, S.gid, slots[s], list[i])) return false;
+      for (s = 0; s < slots.length; s++) if (!answerAt(book, answerGid(S), slots[s], list[i])) return false;
     }
     return true;
   }
@@ -199,7 +259,7 @@
   function closerWrote(S, book, order) {
     var list = present(S, order), i;
     if (!list.length) return false;
-    for (i = 0; i < list.length; i++) if (!answerAt(book, S.gid, "c", list[i])) return false;
+    for (i = 0; i < list.length; i++) if (!answerAt(book, answerGid(S), "c", list[i])) return false;
     return true;
   }
   function addScore(S, uid, n) {
@@ -219,10 +279,10 @@
     return true;
   }
 
-  function newGame(order, now, rng, fast, fam) {
+  function newGame(order, now, rng, fast, fam, names) {
     var S = {
       v: 1, gid: gid(rng), o: order.slice(0, MAX), r: 1, ph: "intro",
-      id: 1, at: now, ms: [], m: 0, used: [], sc: {}, fast: !!fast, fam: fam !== false
+      id: 1, at: now, ms: [], m: 0, used: [], sc: {}, nm: names || {}, fast: !!fast, fam: fam !== false
     };
     var i;
     for (i = 0; i < S.o.length; i++) S.sc[S.o[i]] = 0;
@@ -276,7 +336,7 @@
       m: S.m,
       p: S.ms[S.m] ? S.ms[S.m].p : 0,
       a: authors.slice(),
-      ans: [shownAnswer(book, S.gid, S.m, authors[0]), shownAnswer(book, S.gid, S.m, authors[1])],
+      ans: [shownAnswer(book, answerGid(S), S.m, authors[0]), shownAnswer(book, answerGid(S), S.m, authors[1])],
       counts: t.counts,
       total: t.total,
       voters: t.voters,
@@ -312,9 +372,9 @@
     ev(S, "board");
   }
   function startCloserIntro(S, now, rng) {
-    var picks = pickPrompts(S, 1, rng);
+    var ix = pickCloser(S, rng);
     S.r = 3;
-    S.cp = picks[0];
+    S.cp = ix;
     S.ms = [];
     S.m = 0;
     S.ph = "cintro";
@@ -347,14 +407,18 @@
   function scoreCloser(S, finals, roomOrder, book) {
     var list = present(S, roomOrder);
     var voters = closerVoters(S, roomOrder);
-    var tally = {}, i, row, uid, ranked, pts;
-    for (i = 0; i < list.length; i++) tally[list[i]] = { gold: 0, silver: 0, bronze: 0, pts: 0, ans: shownAnswer(book, S.gid, "c", list[i]) };
+    var tally = {}, i, row, voter, ranked, pts, gld, slv, brz;
+    for (i = 0; i < list.length; i++) tally[list[i]] = { gold: 0, silver: 0, bronze: 0, pts: 0, ans: shownAnswer(book, answerGid(S), "c", list[i]) };
     for (i = 0; i < voters.length; i++) {
-      row = closerVote(finals, S, voters[i]);
+      voter = voters[i];
+      row = closerVote(finals, S, voter);
       if (!row) continue;
-      if (tally[row.gold]) { tally[row.gold].gold += 1; tally[row.gold].pts += PTS.gold; addScore(S, row.gold, PTS.gold); }
-      if (row.silver && tally[row.silver] && row.silver !== row.gold) { tally[row.silver].silver += 1; tally[row.silver].pts += PTS.silver; addScore(S, row.silver, PTS.silver); }
-      if (row.bronze && tally[row.bronze] && row.bronze !== row.gold && row.bronze !== row.silver) { tally[row.bronze].bronze += 1; tally[row.bronze].pts += PTS.bronze; addScore(S, row.bronze, PTS.bronze); }
+      gld = row.gold && row.gold !== voter ? row.gold : "";
+      slv = row.silver && row.silver !== voter && row.silver !== gld ? row.silver : "";
+      brz = row.bronze && row.bronze !== voter && row.bronze !== gld && row.bronze !== slv ? row.bronze : "";
+      if (tally[gld]) { tally[gld].gold += 1; tally[gld].pts += PTS.gold; addScore(S, gld, PTS.gold); }
+      if (tally[slv]) { tally[slv].silver += 1; tally[slv].pts += PTS.silver; addScore(S, slv, PTS.silver); }
+      if (tally[brz]) { tally[brz].bronze += 1; tally[brz].pts += PTS.bronze; addScore(S, brz, PTS.bronze); }
     }
     ranked = list.slice().sort(function (a, b) {
       var pa = tally[a] ? tally[a].pts : 0, pb = tally[b] ? tally[b].pts : 0;
@@ -413,7 +477,7 @@
     if ((stage === "lobby" || stage === "over") && typeof g.start === "number" && g.start > now - 60000) {
       var order = opts.order || [];
       if (order.length < MIN) return { changed: false, g: g };
-      S = newGame(order, now, rng, opts.fast, opts.fam);
+      S = newGame(order, now, rng, opts.fast, opts.fam, opts.names);
       if (life.lastPause && life.lastPause.id) S.pz = life.lastPause.id;
       out = copyG(g);
       out.stage = "play";
@@ -493,7 +557,7 @@
 
   root.PunchlineEngine = {
     AVATARS: AVATARS, MIN: MIN, MAX: MAX, ANS_MAX: ANS_MAX, FALLBACK: FALLBACK, T: T, PTS: PTS,
-    cleanAnswer: cleanAnswer, promptText: promptText, pairRound: pairRound,
+    cleanAnswer: cleanAnswer, promptText: promptText, answerGid: answerGid, pairRound: pairRound,
     slotsFor: slotsFor, answerAt: answerAt, shownAnswer: shownAnswer,
     wroteAll: wroteAll, authorsOf: authorsOf, votersFor: votersFor,
     voteOf: voteOf, votedCount: votedCount, allVoted: allVoted, tallyMatch: tallyMatch,

@@ -64,3 +64,13 @@
 .pl-score li { display: flex; justify-content: space-between; padding: 8px 10px; margin: 0 0 6px; border-radius: 10px; background: #2a1018; font-weight: 800; color: #fff6ea; }
 .pl-score b { color: #f0b429; }
 .pl-over h2 { margin: 8px 0 12px; text-align: center; color: #ffe7a8; }
+.pl-how { margin: 14px 0 0; padding: 14px 14px 6px; border-radius: 16px; background: #2a1018; border: 2px solid rgba(240, 180, 41, 0.45); text-align: left; }
+.pl-how h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: #5ee0d0; }
+.pl-how ul { margin: 0; padding: 0 0 0 18px; }
+.pl-how li { margin: 0 0 8px; color: #fff6ea; font-weight: 700; }
+.pl-auto { height: 8px; margin: 14px auto 0; max-width: 220px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.pl-auto i { display: block; height: 100%; background: #f0b429; border-radius: 999px; }
+.pl-rank.is-gold { border-color: #f0b429; box-shadow: 0 0 0 2px rgba(240, 180, 41, 0.35); }
+.pl-rank.is-silver { border-color: #d9e2ef; }
+.pl-rank.is-bronze { border-color: #e0a070; }
+.pl-rank.is-yours, .pl-card.is-yours { opacity: 0.78; }

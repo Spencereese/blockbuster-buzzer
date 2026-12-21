@@ -1,7 +1,8 @@
 /* Punchline: phone view.
    Rules live in engine.js (shared with the TV). Any connected phone or the
    TV runs due steps in a transaction on rooms/{code}/punchline/g.
-   Answers go to punchline/a/{gid}/{slot}/{uid} = { t }.
+   Answers go to punchline/a/{answerGid}/{slot}/{uid} = { t }.
+   Round 2 uses a separate book key so it cannot replay Round 1.
    Head-to-head votes: punchline/v/{uid} = { g, id, k }.
    Closer votes: punchline/f/{uid} = { g, id, gold, silver, bronze }. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
@@ -58,7 +59,23 @@ function book() { return dn().a || {}; }
 function votes() { return dn().v || {}; }
 function finals() { return dn().f || {}; }
 function isHost() { return !!(room && room.hostId === uid); }
-function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : "Someone"; }
+function nameOf(pid) {
+  const row = room && room.players && room.players[pid];
+  if (row && row.name) return row.name;
+  if (S && S.nm && S.nm[pid]) return S.nm[pid];
+  return "Someone";
+}
+function nameMap() {
+  const out = {};
+  const players = (room && room.players) || {};
+  Object.keys(players).forEach((pid) => { if (players[pid] && players[pid].name) out[pid] = players[pid].name; });
+  return out;
+}
+function stillHere(row, now) {
+  if (!row || row.on !== false) return true;
+  if (typeof row.offAt !== "number") return true;
+  return !(window.GnHost && window.GnHost.isGone(row, now));
+}
 function icoOf(pid) {
   const r = room && room.players && room.players[pid];
   return r && validIcon(r.icon) ? r.icon + " " : "";
@@ -73,7 +90,7 @@ function liveOrder() {
   const now = serverNow();
   return joinOrder().filter((pid) => {
     const row = room.players[pid];
-    return !(window.GnHost && window.GnHost.isGone(row, now));
+    return stillHere(row, now);
   });
 }
 function seatedOrder() {
@@ -183,17 +200,17 @@ async function leaveRoom() {
   if (!was || !room0 || leaving) return;
   leaving = true;
   const wasHost = room0.hostId === uid;
-  localStorage.removeItem(PLAYER_KEY);
-  if (unwatch) unwatch();
-  unwatch = null;
-  room = null;
-  code = "";
   const now = serverNow();
   try { await markLeaving(was, uid); } catch (e) {}
   try {
     if (wasHost) await handOff(was, uid, room0, now);
     await remove(ref(db, "rooms/" + was + "/players/" + uid));
   } catch (e) {}
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) unwatch();
+  unwatch = null;
+  room = null;
+  code = "";
 }
 
 function watchRoom() {
@@ -218,7 +235,7 @@ async function tick(adv) {
   const n = dn();
   const opts = {
     order: seatedOrder(), roomOrder: liveOrder(), book: n.a || {}, votes: n.v || {}, finals: n.f || {},
-    life: room.life || {}, rng: Math.random, adv: !!adv, fast: fastMode(), fam: familyFlag()
+    life: room.life || {}, rng: Math.random, adv: !!adv, fast: fastMode(), fam: familyFlag(), names: nameMap()
   };
   const now = serverNow();
   busy = true;
@@ -257,7 +274,7 @@ function pump() {
 }
 
 function mySlots() { return S ? E.slotsFor(S, uid) : []; }
-function myWrote(slot) { return !!(S && E.answerAt(book(), S.gid, slot, uid)); }
+function myWrote(slot) { return !!(S && E.answerAt(book(), E.answerGid(S), slot, uid)); }
 function isAuthor() {
   if (!S) return false;
   const a = E.authorsOf(S);
@@ -301,7 +318,7 @@ async function submitWrite() {
   try {
     const patch = {};
     slots.forEach((slot, i) => { patch[slot + "/" + uid] = { t: texts[i] }; });
-    await update(ref(db, path() + "/punchline/a/" + S.gid), patch);
+    await update(ref(db, path() + "/punchline/a/" + E.answerGid(S)), patch);
     await tick();
     setError("");
   } catch (e) {
@@ -320,7 +337,7 @@ async function submitCloser() {
   buzz([20, 30, 50]);
   if (sfx()) sfx().lock();
   try {
-    await set(ref(db, path() + "/punchline/a/" + S.gid + "/c/" + uid), { t });
+    await set(ref(db, path() + "/punchline/a/" + E.answerGid(S) + "/c/" + uid), { t });
     await tick();
     setError("");
   } catch (e) {
@@ -346,11 +363,11 @@ async function autoFill() {
       });
       if (!need) return;
       sending = true;
-      await update(ref(db, path() + "/punchline/a/" + S.gid), patch);
+      await update(ref(db, path() + "/punchline/a/" + E.answerGid(S)), patch);
     } else if (S.ph === "cwrite") {
       if (myWrote("c")) return;
       sending = true;
-      await set(ref(db, path() + "/punchline/a/" + S.gid + "/c/" + uid), { t: E.cleanAnswer(closerDraft) || E.FALLBACK });
+      await set(ref(db, path() + "/punchline/a/" + E.answerGid(S) + "/c/" + uid), { t: E.cleanAnswer(closerDraft) || E.FALLBACK });
     }
     await tick();
   } catch (e) {}
@@ -364,18 +381,29 @@ async function vote(k) {
   catch (e) { setError("That vote didn't go through."); }
   render();
 }
-function readMedals() {
-  const g = $("gold");
-  const s = $("silver");
-  const b = $("bronze");
-  if (g) medal.gold = g.value;
-  if (s) medal.silver = s.value;
-  if (b) medal.bronze = b.value;
+function rankName(pid) {
+  if (medal.gold === pid) return "gold";
+  if (medal.silver === pid) return "silver";
+  if (medal.bronze === pid) return "bronze";
+  return "";
+}
+function clearRank(pid) {
+  if (medal.gold === pid) medal.gold = "";
+  if (medal.silver === pid) medal.silver = "";
+  if (medal.bronze === pid) medal.bronze = "";
+}
+function tapRank(pid) {
+  if (!pid || pid === uid) return;
+  const had = rankName(pid);
+  if (had) { clearRank(pid); return; }
+  if (!medal.gold) medal.gold = pid;
+  else if (!medal.silver) medal.silver = pid;
+  else if (!medal.bronze) medal.bronze = pid;
 }
 async function submitCloserVote() {
   if (!S || S.ph !== "cvote") return;
-  readMedals();
-  if (!medal.gold) { setError("Pick a gold answer."); return; }
+  if (medal.gold === uid || medal.silver === uid || medal.bronze === uid) { setError("You can't rank your own line."); return; }
+  if (!medal.gold) { setError("Tap a line for gold."); return; }
   buzz(20);
   if (sfx()) sfx().vote();
   try {
@@ -387,8 +415,6 @@ async function submitCloserVote() {
   } catch (e) { setError("That vote didn't go through."); }
   render();
 }
-async function hostNext() { if (isHost()) { await tick(true); render(); } }
-
 function timePct() {
   if (!S || !S.dl) return 0;
   let key = "write";
@@ -417,12 +443,18 @@ function renderLobby() {
   const people = order.map((p) => `<li><i style="background:${avOf(p)}"></i>${icoOf(p)}${esc(nameOf(p))}${p === uid ? " (you)" : ""}${room.hostId === p ? " \u00b7 host" : ""}</li>`).join("");
   const can = isHost() || !room.hostId;
   const ok = order.length >= E.MIN && order.length <= E.MAX;
+  const hostName = room.hostId ? nameOf(room.hostId) : "The host";
+  const how = `<div class="pl-how"><h2>How to play</h2><ul>
+      <li>Write a punchline for every prompt on your phone.</li>
+      <li>The room votes. The funnier line takes the points.</li>
+      <li>The Closer is one prompt. Rank the top three.</li>
+    </ul></div>`;
+  const wait = can ? "" : `<div class="pl-wait-hud"><h2>Waiting for host</h2><p>${esc(hostName)} starts the show when the room is ready.</p></div>${how}`;
   return `<div class="pl-hero">${art().mic ? art().mic() : ""}</div>
     <p class="pl-big">Room code</p><p class="pl-room">${esc(code)}</p>
     <ul class="pl-people">${people || "<li>Nobody yet</li>"}</ul>
     <div class="pl-range"><b>${E.MIN}\u2013${E.MAX} players</b></div>
-    ${can ? `<button type="button" class="btn btn-gold pl-start" id="start" ${ok ? "" : "disabled"}>Start</button>`
-    : '<div class="pl-pulse pl-wait" aria-hidden="true"><i></i><i></i><i></i></div>'}`;
+    ${can ? `<button type="button" class="btn btn-gold pl-start" id="start" ${ok ? "" : "disabled"}>Start</button>${how}` : wait}`;
 }
 
 function resetDraft() {
@@ -465,25 +497,39 @@ function renderCloserWrite() {
   if (myWrote("c")) {
     return `<div class="pl-wait-hud"><h2>Locked in</h2><p>The closer is on its way to the stage.</p></div>`;
   }
-  return `<p class="pl-kicker">The Closer · double points</p>
+  return `<p class="pl-kicker">The Closer · one line for the room</p>
     <div class="pl-prompt"><p>${esc(E.promptText(S.cp))}</p></div>
     <label class="pl-label" for="ansc">Your punchline</label>
     <textarea class="pl-box" id="ansc" maxlength="${E.ANS_MAX}" rows="3">${esc(closerDraft)}</textarea>
     <p class="pl-count">${closerDraft.length} / ${E.ANS_MAX}</p>
     <button type="button" class="btn btn-gold pl-lock" id="lockc">Lock in</button>`;
 }
+function renderAuthorWatch() {
+  const m = S.ms[S.m];
+  if (!m) return `<div class="pl-wait-hud"><h2>Your answers are up</h2><p>Watch the TV.</p></div>`;
+  const gid = E.answerGid(S);
+  const lines = [0, 1].map((k) => {
+    const pid = m.a[k];
+    const mine = pid === uid;
+    return `<div class="pl-card${mine ? " is-yours" : ""}"><span>${mine ? "Yours" : esc(nameOf(pid))}</span><b>${esc(E.shownAnswer(book(), gid, S.m, pid))}</b></div>`;
+  }).join("");
+  const got = E.votedCount(S, votes(), liveOrder());
+  const need = E.votersFor(S, liveOrder()).length;
+  return `<p class="pl-kicker">Your matchup is up</p>
+    <div class="pl-prompt"><p>${esc(E.promptText(m.p))}</p></div>
+    <div class="pl-vote">${lines}</div>
+    <p class="pl-note">${got} of ${need} vote${need === 1 ? "" : "s"} in</p>`;
+}
 function renderVote() {
   const m = S.ms[S.m];
   const prompt = m ? E.promptText(m.p) : "";
-  if (isAuthor() && E.votersFor(S, liveOrder()).indexOf(uid) === -1) {
-    return `<div class="pl-wait-hud"><h2>Your answers are up!</h2><p>Watch the TV. The room is voting.</p></div>`;
-  }
+  if (isAuthor() && E.votersFor(S, liveOrder()).indexOf(uid) === -1) return renderAuthorWatch();
   if (!canVoteH2h()) {
     return `<div class="pl-wait-hud"><h2>Watch the stage</h2><p>This matchup is voting now.</p></div>`;
   }
   const mine = E.voteOf(votes(), S, uid);
-  const a0 = E.shownAnswer(book(), S.gid, S.m, m.a[0]);
-  const a1 = E.shownAnswer(book(), S.gid, S.m, m.a[1]);
+  const a0 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[0]);
+  const a1 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[1]);
   return `<p class="pl-kicker">Vote for the funnier line</p>
     <div class="pl-prompt"><p>${esc(prompt)}</p></div>
     <div class="pl-vote">
@@ -493,12 +539,7 @@ function renderVote() {
     <p class="pl-note">${mine === -1 ? "Tap the funnier answer." : "Vote locked. You can still switch until the reveal."}</p>`;
 }
 function closerChoices() {
-  return E.present(S, liveOrder()).map((pid) => ({ pid, t: E.shownAnswer(book(), S.gid, "c", pid) }));
-}
-function medalSelect(id, label, cls) {
-  const opts = ['<option value="">Pick one</option>'].concat(closerChoices().map((row) =>
-    `<option value="${esc(row.pid)}"${medal[id] === row.pid ? " selected" : ""}>${esc(row.t)}</option>`)).join("");
-  return `<label class="pl-medal"><em class="${cls}">${label}</em><select id="${id}">${opts}</select></label>`;
+  return E.present(S, liveOrder()).map((pid) => ({ pid, t: E.shownAnswer(book(), E.answerGid(S), "c", pid) }));
 }
 function renderCloserVote() {
   resetDraft();
@@ -506,18 +547,34 @@ function renderCloserVote() {
   if (mine) {
     return `<div class="pl-wait-hud"><h2>Picks locked</h2><p>Gold, silver, and bronze are in. Watch the TV.</p></div>`;
   }
-  return `<p class="pl-kicker">The Closer · pick gold, silver, bronze</p>
+  const cards = closerChoices().map((row) => {
+    const yours = row.pid === uid;
+    const rank = yours ? "" : rankName(row.pid);
+    const badge = yours ? "Yours" : rank === "gold" ? "Gold · 500" : rank === "silver" ? "Silver · 300" : rank === "bronze" ? "Bronze · 150" : "Tap to rank";
+    return `<button type="button" class="pl-card pl-rank${yours ? " is-yours" : ""}${rank ? " is-" + rank : ""}" data-rank="${esc(row.pid)}"${yours ? " disabled" : ""}><span>${badge}</span><b>${esc(row.t)}</b></button>`;
+  }).join("");
+  return `<p class="pl-kicker">Rank top 3 · 500 / 300 / 150</p>
     <div class="pl-prompt"><p>${esc(E.promptText(S.cp))}</p></div>
-    <div class="pl-medals">${medalSelect("gold", "Gold", "pl-gold")}${medalSelect("silver", "Silver", "pl-silver")}${medalSelect("bronze", "Bronze", "pl-bronze")}</div>
-    <button type="button" class="btn btn-gold pl-lock" id="lockf">Lock picks</button>`;
+    <div class="pl-vote">${cards}</div>
+    <button type="button" class="btn btn-gold pl-lock" id="lockf">Lock picks</button>
+    <p class="pl-note">Tap for gold, then silver, then bronze. Tap again to undo. Your own line stays out.</p>`;
 }
 function scoreList() {
   if (!S) return "";
   return `<ol class="pl-score">${E.ranked(S).map((pid) => `<li><span>${esc(nameOf(pid))}</span><b>${(S.sc && S.sc[pid]) || 0}</b></li>`).join("")}</ol>`;
 }
+function autoPhase() {
+  if (!S) return false;
+  return S.ph === "intro" || S.ph === "show" || S.ph === "reveal" || S.ph === "result" || S.ph === "sweep" || S.ph === "board" || S.ph === "cintro" || S.ph === "cshow" || S.ph === "creveal";
+}
+function autoPct() {
+  if (!S || !S.nx || !S.at) return 100;
+  const len = Math.max(1, S.nx - S.at);
+  return Math.max(0, Math.min(100, (S.nx - serverNow()) / len * 100));
+}
 function renderWait(title, line) {
-  const host = isHost() ? `<button type="button" class="btn btn-gold pl-lock" id="next">Next</button>` : "";
-  return `<div class="pl-wait-hud"><h2>${esc(title)}</h2><p>${esc(line)}</p></div>${scoreList()}${host}`;
+  const bar = autoPhase() ? `<div class="pl-auto" aria-hidden="true"><i id="pl-auto-bar" style="width:${autoPct().toFixed(1)}%"></i></div>` : "";
+  return `<div class="pl-wait-hud"><h2>${esc(title)}</h2><p>${esc(line)}</p>${bar}</div>${scoreList()}`;
 }
 function renderOver() {
   const ranked = S ? E.ranked(S) : [];
@@ -555,7 +612,7 @@ function render() {
   else if (S.ph === "vote") html = renderVote();
   else if (S.ph === "cvote") html = renderCloserVote();
   else if (S.ph === "intro") html = renderWait("Round " + S.r, S.r === 2 ? "Same game, bigger points." : "Two prompts each. Make them sting.");
-  else if (S.ph === "cintro") html = renderWait("The Closer", "Everyone gets the same prompt. Double points.");
+  else if (S.ph === "cintro") html = renderWait("The Closer", "One prompt for the room. Rank the top three.");
   else if (S.ph === "show" || S.ph === "reveal" || S.ph === "cshow") html = renderWait("Eyes on the TV", "The stage is doing the talking.");
   else if (S.ph === "result" || S.ph === "sweep" || S.ph === "creveal") html = renderWait(S.res && S.res.sweep ? "Clean Sweep" : "The reveal", "Scores are landing.");
   else if (S.ph === "board") html = renderWait("Scoreboard", "Round " + S.r + " is in the books.");
@@ -588,8 +645,15 @@ function bindView() {
   if (lockc) lockc.addEventListener("click", submitCloser);
   const lockf = $("lockf");
   if (lockf) lockf.addEventListener("click", submitCloserVote);
-  const next = $("next");
-  if (next) next.addEventListener("click", hostNext);
+  els.view.querySelectorAll("[data-rank]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      tapRank(btn.getAttribute("data-rank"));
+      setError("");
+      lastHtml = "";
+      render();
+    });
+  });
   els.view.querySelectorAll("[data-vote]").forEach((btn) => {
     btn.addEventListener("click", () => vote(parseInt(btn.getAttribute("data-vote"), 10)));
   });
@@ -646,6 +710,17 @@ async function quickHost() {
 }
 
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pump(); render(); } });
+window.addEventListener("pagehide", () => {
+  if (leaving || !code || !uid || !myName) return;
+  update(ref(db, "rooms/" + code + "/players/" + uid), { name: myName, on: true }).catch(() => {});
+});
+const backBtn = $("pl-back");
+if (backBtn) backBtn.addEventListener("click", (event) => {
+  event.preventDefault();
+  if (code && window.GnLife && window.GnLife.back && window.GnLife.back()) return;
+  if (code) return;
+  location.href = "../../index.html";
+});
 document.addEventListener("pointerdown", () => { if (sfx()) sfx().unlock(); }, { once: true });
 setInterval(() => {
   pump();
@@ -654,6 +729,8 @@ setInterval(() => {
     t.style.width = timePct() + "%";
     t.parentNode.classList.toggle("is-low", (S.dl - serverNow()) <= 8000);
   }
+  const auto = $("pl-auto-bar");
+  if (auto && autoPhase()) auto.style.width = autoPct().toFixed(1) + "%";
 }, 500);
 
 function boot() {
