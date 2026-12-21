@@ -23,6 +23,8 @@
         ? '<rect x="34" y="22" width="12" height="84" rx="3" fill="#1a1030"/><rect x="82" y="22" width="12" height="84" rx="3" fill="#1a1030"/>'
         : id === "doodle"
           ? '<path d="M40 96 L52 96 L100 28 L86 18 Z" fill="#1a1030"/>'
+          : id === "punchline"
+          ? '<rect x="54" y="22" width="20" height="48" rx="10" fill="#1a1030"/><path d="M40 62c0 16 10 26 24 26s24-10 24-26" fill="none" stroke="#1a1030" stroke-width="8"/>'
           : '<circle cx="64" cy="52" r="22" fill="#1a1030"/><rect x="56" y="84" width="16" height="14" rx="2" fill="#1a1030"/>';
     return '<svg class="gn-recap-art" viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="62" fill="#f0c14b"/>' + mark + "</svg>";
   }

@@ -1623,6 +1623,7 @@
       if (data.game === "close") { toClose(code); return; }
       if (data.game === "charades") { toCharades(code); return; }
       if (data.game === "doodle") { toDoodle(code); return; }
+      if (data.game === "punchline") { toPunchline(code); return; }
       if (data.game === "wtj") { toWtj(code); return; }
       if (data.game !== "trivia" && data.game !== "blockbuster" && data.game !== "take5tv" && data.game !== "words") {
         deadRoom("Room " + code + " is a different game.");
@@ -1669,6 +1670,9 @@
   }
   function toDoodle(roomCode) {
     location.replace(baseDir() + "companions/doodle/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
+  }
+  function toPunchline(roomCode) {
+    location.replace(baseDir() + "companions/punchline/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }
   function toWtj(roomCode) {
     location.replace(baseDir() + "companions/wtj/tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
@@ -1728,7 +1732,7 @@
       going = "";
       if (from !== code) return;
       var ok = target && target.tvId === uid && !(target.life && target.life.closed) &&
-        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close" || target.game === "charades" || target.game === "doodle" || target.game === "wtj" || target.game === "lobby") &&
+        (target.game === "trivia" || target.game === "blockbuster" || target.game === "take5tv" || target.game === "words" || target.game === "wheel" || target.game === "halls" || target.game === "close" || target.game === "charades" || target.game === "doodle" || target.game === "punchline" || target.game === "wtj" || target.game === "lobby") &&
         !(typeof target.createdAt === "number" && target.createdAt < serverNow() - TWELVE_HOURS);
       if (roomRef) roomRef.child("go").remove().catch(function () {});
       if (!ok) return;
@@ -1738,6 +1742,7 @@
       if (target.game === "close") { toClose(next); return; }
       if (target.game === "charades") { toCharades(next); return; }
       if (target.game === "doodle") { toDoodle(next); return; }
+      if (target.game === "punchline") { toPunchline(next); return; }
       if (target.game === "wtj") { toWtj(next); return; }
       saveRoom(next);
       watch(next);

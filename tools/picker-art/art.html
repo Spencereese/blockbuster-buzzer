@@ -365,6 +365,26 @@ var D = {
       '<rect x="0" y="0" width="1600" height="56" fill="#7a1028"/><path d="M0 56H1600" stroke="#ffd54a" stroke-width="8"/>',
       '<g filter="url(#sh)" font-family="Luckiest Guy"><text x="250" y="560" font-size="170" fill="#ffd6ea">CHARADES</text></g>');
   },
+  punchline: function () {
+    function mic(x, y, s) {
+      return '<g transform="translate(' + x + " " + y + ") scale(" + s + ')">' +
+        '<rect x="-28" y="-90" width="56" height="100" rx="28" fill="#f0b429" stroke="#7a5410" stroke-width="6"/>' +
+        '<path d="M-48 10c0 36 20 58 48 58s48-22 48-58" fill="none" stroke="#ffe7a8" stroke-width="10" stroke-linecap="round"/>' +
+        '<path d="M0 68v28M-28 104h56" fill="none" stroke="#ffe7a8" stroke-width="10" stroke-linecap="round"/></g>';
+    }
+    function card(x, y, rot, line) {
+      return '<g transform="translate(' + x + " " + y + ") rotate(" + rot + ')">' +
+        '<rect x="-150" y="-90" width="300" height="180" rx="22" fill="#000" opacity=".3" transform="translate(8 10)"/>' +
+        '<rect x="-150" y="-90" width="300" height="180" rx="22" fill="#fff6ea" stroke="#f0b429" stroke-width="8"/>' +
+        '<path d="M-110 -20h220M-110 20h140" stroke="' + line + '" stroke-width="14" stroke-linecap="round"/></g>';
+    }
+    return finish('<radialGradient id="bg" cx="72%" cy="42%" r="80%"><stop offset="0" stop-color="#6a1830"/><stop offset="0.5" stop-color="#2a1018"/><stop offset="1" stop-color="#16080e"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 380, 26, "rgba(255,255,255,0.045)") +
+      '<circle cx="1180" cy="380" r="330" fill="#f0b429" opacity="0.28" filter="url(#glow)"/>' +
+      '<path d="M660 40h90c-18 160-18 520 0 740H660z" fill="#6a1830"/><path d="M1450 40h90v740H1450c18-220 18-580 0-740z" fill="#6a1830"/>' +
+      '<g filter="url(#sh)">' + card(980, 300, -8, "#6a1830") + card(1280, 560, 7, "#1a6a62") + mic(1140, 430, 1.45) + "</g>",
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="620" font-size="150" fill="#fff">PUNCH</text><text x="90" y="800" font-size="170" fill="#f0b429">LINE</text></g>');
+  },
   doodle: function () {
     return finish('<radialGradient id="bg" cx="72%" cy="45%" r="80%"><stop offset="0" stop-color="#7c4dcc"/><stop offset="0.5" stop-color="#3a1d63"/><stop offset="1" stop-color="#1d0f33"/></radialGradient>',
       '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1150, 430, 26, "rgba(255,255,255,0.04)") +
@@ -562,6 +582,23 @@ var D = {
       '<circle cx="170" cy="78" r="48" fill="#1a1408"/><circle cx="170" cy="78" r="18" fill="#d5d8e6"/>' +
       '</g>',
       '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="640" font-size="150" fill="#ffe56a">ROAD</text><text x="90" y="820" font-size="170" fill="#fff">TRIP</text></g>');
+  },
+  ringout: function () {
+    function fighter(x, y, col, dark, s) {
+      return '<g transform="translate(' + x + " " + y + ") scale(" + s + ')" filter="url(#sh)">' +
+        '<ellipse cx="0" cy="28" rx="70" ry="22" fill="#000" opacity=".3"/>' +
+        '<circle cy="10" r="62" fill="' + dark + '"/><circle r="62" fill="' + col + '"/>' +
+        '<circle cx="22" cy="6" r="14" fill="#1a1020"/></g>';
+    }
+    return finish('<radialGradient id="bg" cx="70%" cy="42%" r="80%"><stop offset="0" stop-color="#8a2430"/><stop offset="0.55" stop-color="#2a1014"/><stop offset="1" stop-color="#12080c"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 430, 24, "rgba(255,255,255,0.05)") +
+      '<circle cx="1180" cy="450" r="320" fill="#f0b429" opacity="0.18" filter="url(#glow)"/>' +
+      '<circle cx="1180" cy="470" r="250" fill="#6a5344"/><circle cx="1180" cy="470" r="214" fill="#c4b49a"/>' +
+      '<circle cx="1180" cy="470" r="128" fill="none" stroke="#8a7058" stroke-width="8"/>' +
+      fighter(1040, 500, "#ff4d4d", "#9d1c1c", 1.15) + fighter(1280, 430, "#3aa0ff", "#0d4f8f", 1.25) +
+      '<g transform="translate(1280 300)" filter="url(#sh)"><path d="M-36 22L-40 -8L-16 8L0 -22L16 8L40 -8L36 22Z" fill="#f0c14a" stroke="#7a4e08" stroke-width="4"/><rect x="-30" y="20" width="60" height="10" fill="#fff3c4"/></g>' +
+      '<g transform="translate(980 360)"><circle r="28" fill="#8a8f9c" stroke="#fff4e8" stroke-width="4"/><rect x="-12" y="-2" width="24" height="12" fill="#1a1020"/><rect x="-4" y="-14" width="8" height="12" fill="#1a1020"/></g>',
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="640" font-size="140" fill="#ffe7b0">RING</text><text x="90" y="810" font-size="160" fill="#fff">OUT</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";
