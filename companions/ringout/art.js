@@ -281,48 +281,214 @@
     }
   }
 
+  function orbWord(kind) {
+    if (kind === "heavy") return "HEAVY";
+    if (kind === "turbo") return "TURBO";
+    return "BLAST";
+  }
+
+  function orbInk(kind) {
+    if (kind === "heavy") return "#d5d8e0";
+    if (kind === "turbo") return "#7af0ff";
+    return "#e7c6ff";
+  }
+
   function drawOrb(ctx, orb) {
     var pulse = 1 + Math.sin(orb.t * 6) * 0.08;
+    var word = orbWord(orb.kind);
+    var bw;
     ctx.save();
     ctx.translate(orb.x, orb.y);
     ctx.scale(pulse, pulse);
     ctx.beginPath();
-    ctx.arc(0, 0, 18, 0, Math.PI * 2);
-    if (orb.kind === "heavy") ctx.fillStyle = "#8a8f9c";
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.fillStyle = orb.kind === "heavy" ? "rgba(210, 214, 224, 0.28)" : orb.kind === "turbo" ? "rgba(80, 220, 255, 0.32)" : "rgba(210, 140, 255, 0.32)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fillStyle = orb.kind === "heavy" ? "rgba(180, 186, 198, 0.45)" : orb.kind === "turbo" ? "rgba(58, 208, 255, 0.4)" : "rgba(208, 124, 255, 0.42)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    if (orb.kind === "heavy") ctx.fillStyle = "#9aa0ae";
     else if (orb.kind === "turbo") ctx.fillStyle = "#3ad0ff";
-    else ctx.fillStyle = "#d07cff";
+    else ctx.fillStyle = "#c56bff";
     ctx.fill();
     ctx.strokeStyle = "#fff6ea";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = "#1a1020";
     if (orb.kind === "heavy") {
-      ctx.fillRect(-8, -2, 16, 8);
-      ctx.fillRect(-3, -10, 6, 8);
+      ctx.fillRect(-11, -2, 22, 11);
+      ctx.fillRect(-4, -14, 8, 12);
     } else if (orb.kind === "turbo") {
       ctx.beginPath();
-      ctx.moveTo(-2, -10);
-      ctx.lineTo(6, -1);
-      ctx.lineTo(1, -1);
-      ctx.lineTo(4, 10);
-      ctx.lineTo(-6, 0);
-      ctx.lineTo(-1, 0);
+      ctx.moveTo(-2, -14);
+      ctx.lineTo(9, -1);
+      ctx.lineTo(2, -1);
+      ctx.lineTo(5, 14);
+      ctx.lineTo(-9, 1);
+      ctx.lineTo(-2, 1);
       ctx.closePath();
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.arc(0, -2, 8, 0, Math.PI * 2);
       ctx.strokeStyle = "#1a1020";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0.2, 2.4);
+      ctx.arc(0, -2, 15, 0.3, 2.5);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-3, 8);
+      ctx.lineTo(0, 16);
+      ctx.lineTo(3, 8);
+      ctx.fill();
     }
+    ctx.font = "800 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    bw = ctx.measureText(word).width + 16;
+    ctx.fillStyle = "#12080c";
+    rr(ctx, -bw / 2, 30, bw, 20, 8);
+    ctx.fill();
+    ctx.strokeStyle = orbInk(orb.kind);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#fff6ea";
+    ctx.fillText(word, 0, 40);
     ctx.restore();
   }
 
-  function drawFighter(ctx, p, lead) {
+  function tagBox(a, crownSpace) {
+    return {
+      l: a.x - a.w / 2,
+      r: a.x + a.w / 2,
+      t: a.y - a.h / 2 - (crownSpace || 0),
+      b: a.y + a.h / 2
+    };
+  }
+
+  function tagsHit(a, b) {
+    var A = tagBox(a, 32);
+    var B = tagBox(b, 32);
+    return A.l < B.r && A.r > B.l && A.t < B.b && A.b > B.t;
+  }
+
+  function layoutTags(ctx, players, orbs) {
+    var items = [];
+    var blocks = [];
+    var i, j, pass, p, label, a, b, dx, dy, push, dist, need, block;
+    ctx.font = "800 14px sans-serif";
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      label = String(p.name || "");
+      items.push({
+        p: p,
+        x: p.x,
+        y: p.y - 42,
+        w: ctx.measureText(label).width + 18,
+        h: 20,
+        label: label
+      });
+    }
+    for (i = 0; i < (orbs || []).length; i++) {
+      if (orbs[i].taken) continue;
+      blocks.push({ x: orbs[i].x, y: orbs[i].y + 6, r: 62 });
+    }
+    for (pass = 0; pass < 8; pass++) {
+      for (i = 0; i < items.length; i++) {
+        for (j = i + 1; j < items.length; j++) {
+          a = items[i];
+          b = items[j];
+          if (!tagsHit(a, b)) continue;
+          dx = b.x - a.x;
+          dy = b.y - a.y;
+          if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+            a.y -= 12;
+            b.y += 12;
+            continue;
+          }
+          if (Math.abs(dy) >= Math.abs(dx) * 0.65) {
+            push = 10;
+            if (dy >= 0) { a.y -= push; b.y += push; }
+            else { a.y += push; b.y -= push; }
+          } else {
+            push = 10;
+            if (dx >= 0) { a.x -= push; b.x += push; }
+            else { a.x += push; b.x -= push; }
+          }
+        }
+      }
+      for (i = 0; i < items.length; i++) {
+        a = items[i];
+        for (j = 0; j < blocks.length; j++) {
+          block = blocks[j];
+          dx = a.x - block.x;
+          dy = a.y - block.y;
+          dist = Math.sqrt(dx * dx + dy * dy);
+          need = block.r + Math.max(a.w, a.h) * 0.5;
+          if (dist >= need) continue;
+          if (dist < 1) {
+            dx = a.x - eng().CX;
+            dy = a.y - eng().CY;
+            dist = Math.sqrt(dx * dx + dy * dy) || 1;
+          }
+          push = need - dist + 4;
+          a.x += dx / dist * push;
+          a.y += dy / dist * push;
+        }
+      }
+    }
+    return items;
+  }
+
+  function drawTags(ctx, players, lead, orbs) {
+    var items = layoutTags(ctx, players, orbs);
+    var i, item, crownY;
+    for (i = 0; i < items.length; i++) {
+      item = items[i];
+      ctx.globalAlpha = item.p.alive === false ? 0.4 : 1;
+      if (lead && lead.id === item.p.id) {
+        crownY = item.y - item.h / 2 - 16;
+        crown(ctx, item.x, crownY, 0.85);
+      }
+      nameLabel(ctx, item.label, item.x, item.y);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function ordinal(n) {
+    var v = n % 100;
+    if (v >= 11 && v <= 13) return n + "th";
+    v = n % 10;
+    if (v === 1) return n + "st";
+    if (v === 2) return n + "nd";
+    if (v === 3) return n + "rd";
+    return n + "th";
+  }
+
+  function standings(sim) {
+    var list = [];
+    var i, place;
+    for (i = 0; i < sim.players.length; i++) list.push(sim.players[i]);
+    list.sort(function (a, b) {
+      var d = (b.wins || 0) - (a.wins || 0);
+      if (d) return d;
+      if (a.name < b.name) return -1;
+      if (a.name > b.name) return 1;
+      return 0;
+    });
+    place = 1;
+    for (i = 0; i < list.length; i++) {
+      if (i > 0 && (list[i].wins || 0) !== (list[i - 1].wins || 0)) place = i + 1;
+      list[i].place = place;
+    }
+    return list;
+  }
+
+  function drawFighter(ctx, p) {
     var col = colorOf(p.color);
     var i, tr;
     if (!p.alive) {
@@ -356,6 +522,15 @@
       ctx.arc(p.x, p.y, 28 + Math.sin(Date.now() / 80) * 3, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (p.grace > 0 && p.alive) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 34, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 236, 190, 0.18)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 244, 220, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
     if (p.charge > 0.98 && p.alive) {
       ctx.strokeStyle = "rgba(255, 230, 140, 0.85)";
       ctx.lineWidth = 3;
@@ -375,8 +550,6 @@
     ctx.arc(p.x + Math.cos(p.face) * 8, p.y + Math.sin(p.face) * 8, 6, 0, Math.PI * 2);
     ctx.fillStyle = col.ink;
     ctx.fill();
-    nameLabel(ctx, p.name, p.x, p.y - 34);
-    if (lead && lead.id === p.id && p.alive) crown(ctx, p.x, p.y - 52, 1);
     ctx.globalAlpha = 1;
   }
 
@@ -430,7 +603,7 @@
     ctx.font = "700 13px sans-serif";
     ctx.textAlign = "left";
     ctx.fillText("Best of 5", 150, 519);
-    if (lead && sim.phase !== "lobby") {
+    if (lead && lead.wins > 0 && sim.phase !== "lobby") {
       ctx.fillStyle = "#ffe7b0";
       ctx.textAlign = "right";
       ctx.fillText("Leader: " + lead.name, 944, 519);
@@ -457,41 +630,100 @@
       ctx.textAlign = "center";
       ctx.fillText(sim.winner ? sim.winner + " holds the ring" : "Round over", eng().CX, eng().CY);
     }
-    if (sim.phase === "over") {
-      ctx.fillStyle = "rgba(8, 4, 6, 0.62)";
-      ctx.fillRect(0, 0, W, H);
-      crown(ctx, eng().CX, eng().CY - 70, 2.2);
-      ctx.fillStyle = "#ffe7b0";
-      ctx.font = "800 46px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText((sim.matchWinner || "Winner") + " wins", eng().CX, eng().CY + 10);
-      ctx.fillStyle = "#fff4e8";
-      ctx.font = "700 20px sans-serif";
-      ctx.fillText("Best of 5  ·  Game Night Cup updated", eng().CX, eng().CY + 48);
-    }
+    if (sim.phase === "over") drawVictory(ctx, sim);
     if (sim.flash > 0) {
       ctx.fillStyle = "rgba(255, 244, 220, " + (sim.flash * 0.45) + ")";
       ctx.fillRect(0, 0, W, H);
     }
   }
 
+  function drawVictory(ctx, sim) {
+    var rows = standings(sim);
+    var rowH = 28;
+    var block = 108 + rows.length * rowH + 36;
+    var top = Math.max(86, (H - block) / 2);
+    var i, row, y, col;
+    ctx.fillStyle = "rgba(8, 4, 6, 0.72)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#1a1014";
+    rr(ctx, 230, top, 500, block, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#f0c14a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    crown(ctx, eng().CX, top + 24, 1.15);
+    ctx.fillStyle = "#ffe7b0";
+    ctx.font = "800 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText((sim.matchWinner || "Winner") + " wins", eng().CX, top + 78);
+    y = top + 108;
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      col = colorOf(row.color);
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255, 244, 232, 0.06)" : "rgba(255, 244, 232, 0)";
+      ctx.fillRect(250, y - 18, 460, rowH);
+      ctx.beginPath();
+      ctx.arc(286, y - 4, 7, 0, Math.PI * 2);
+      ctx.fillStyle = col.hex;
+      ctx.fill();
+      ctx.fillStyle = "#ffe7b0";
+      ctx.font = "800 18px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(ordinal(row.place), 304, y + 2);
+      ctx.fillStyle = "#fff4e8";
+      ctx.fillText(row.name, 360, y + 2);
+      ctx.textAlign = "right";
+      ctx.fillText(String(row.wins || 0), 692, y + 2);
+      y += rowH;
+    }
+    ctx.fillStyle = "#fff4e8";
+    ctx.font = "700 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Best of 5  ·  Game Night Cup updated", eng().CX, top + block - 16);
+  }
+
   function frame(ctx, sim) {
-    var i, lead;
+    var i, lead, spark;
     drawArena(ctx, sim);
     for (i = 0; i < sim.waves.length; i++) {
-      ctx.strokeStyle = "rgba(220, 180, 255, " + sim.waves[i].t * 1.6 + ")";
-      ctx.lineWidth = 4;
+      if (sim.waves[i].power) {
+        ctx.strokeStyle = "rgba(255, 214, 90, " + Math.max(0, sim.waves[i].t * 1.8) + ")";
+        ctx.lineWidth = 7;
+      } else {
+        ctx.strokeStyle = "rgba(220, 180, 255, " + sim.waves[i].t * 1.6 + ")";
+        ctx.lineWidth = 4;
+      }
       ctx.beginPath();
       ctx.arc(sim.waves[i].x, sim.waves[i].y, sim.waves[i].r, 0, Math.PI * 2);
       ctx.stroke();
     }
     for (i = 0; i < sim.orbs.length; i++) if (!sim.orbs[i].taken) drawOrb(ctx, sim.orbs[i]);
     lead = eng().leaderOf(sim);
-    for (i = 0; i < sim.players.length; i++) drawFighter(ctx, sim.players[i], lead);
+    for (i = 0; i < sim.players.length; i++) drawFighter(ctx, sim.players[i]);
+    drawTags(ctx, sim.players, lead, sim.orbs);
     for (i = 0; i < sim.sparks.length; i++) {
-      ctx.globalAlpha = Math.max(0, sim.sparks[i].t / sim.sparks[i].life);
-      ctx.fillStyle = sim.sparks[i].kind === "boing" ? "#ffe56a" : sim.sparks[i].kind === "meteor" ? "#ff7a2a" : "#fff4e8";
-      ctx.fillRect(sim.sparks[i].x, sim.sparks[i].y, 3, 3);
+      spark = sim.sparks[i];
+      ctx.globalAlpha = Math.max(0, spark.t / spark.life);
+      if (spark.kind === "banner") {
+        ctx.font = "800 22px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#1a1020";
+        ctx.strokeText(spark.word || "", spark.x, spark.y);
+        ctx.fillStyle = "#fff6ea";
+        ctx.fillText(spark.word || "", spark.x, spark.y);
+        ctx.textBaseline = "alphabetic";
+      } else if (spark.kind === "power") {
+        ctx.fillStyle = "#ffe56a";
+        ctx.beginPath();
+        ctx.arc(spark.x, spark.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = spark.kind === "boing" ? "#ffe56a" : spark.kind === "meteor" ? "#ff7a2a" : "#fff4e8";
+        ctx.fillRect(spark.x, spark.y, 3, 3);
+      }
       ctx.globalAlpha = 1;
     }
     overlay(ctx, sim);
@@ -499,8 +731,9 @@
   }
 
   function lobby(ctx, roster, t) {
-    var i, a, dummy;
+    var i, a, dummy, bodies, fighter;
     dummy = { arena: "stone", radius: 188, time: t, tiles: [], bumps: [], meteors: [], waves: [], orbs: [], sparks: [], players: [], round: 1, roundLen: 24, phase: "lobby", flash: 0 };
+    bodies = [];
     drawStone(ctx, dummy);
     ctx.fillStyle = "#ffe7b0";
     ctx.font = "800 28px sans-serif";
@@ -508,7 +741,7 @@
     ctx.fillText("Ring Out", eng().CX, 78);
     for (i = 0; i < roster.length; i++) {
       a = t * 0.6 + i;
-      drawFighter(ctx, {
+      fighter = {
         id: roster[i].id,
         name: roster[i].name,
         color: roster[i].color,
@@ -519,10 +752,14 @@
         charge: 1,
         power: "",
         flash: 0,
+        grace: 0,
         trail: [],
         wins: 0
-      }, null);
+      };
+      bodies.push(fighter);
+      drawFighter(ctx, fighter);
     }
+    drawTags(ctx, bodies, null);
   }
 
   function bust(ctx, av) {

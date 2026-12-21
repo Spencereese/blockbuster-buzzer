@@ -76,7 +76,7 @@
       face: a + Math.PI,
       mass: 1,
       dashCd: 0,
-      dashMax: 1.35,
+      dashMax: row.bot ? 3.6 : 1.35,
       dashT: 0,
       charge: 1,
       power: "",
@@ -85,6 +85,11 @@
       wins: 0,
       kos: 0,
       flash: 0,
+      grace: 0,
+      lived: 0,
+      sx: 0,
+      sy: 0,
+      wobble: Math.random() * 6.2832,
       shockReady: false,
       trail: []
     };
@@ -194,16 +199,20 @@
       p.face = a + Math.PI;
       p.mass = 1;
       p.dashCd = 0;
-      p.dashMax = 1.35;
+      p.dashMax = p.bot ? 3.6 : 1.35;
       p.dashT = 0;
       p.charge = 1;
       p.power = "";
       p.powerT = 0;
       p.alive = true;
       p.flash = 0;
+      p.grace = 0;
+      p.sx = 0;
+      p.sy = 0;
       p.shockReady = false;
       p.trail = [];
     }
+    spawnOrb(state, true);
   }
 
   function syncPlayers(state, roster) {
@@ -220,20 +229,50 @@
           break;
         }
       }
-      if (!found && state.phase === "count" && state.round === 1) {
-        state.players.push(makePlayer(row, state.players.length, roster.length));
+      if (!found && state.phase === "count") {
+        state.players.push(makePlayer(row, state.players.length, Math.max(roster.length, state.players.length + 1)));
       }
     }
   }
 
-  function spawnOrb(state) {
-    var a = Math.random() * Math.PI * 2;
-    var rad = 30 + Math.random() * (state.radius * 0.45);
-    var kind = POWERS[Math.floor(Math.random() * POWERS.length)];
+  function orbWord(kind) {
+    if (kind === "heavy") return "HEAVY";
+    if (kind === "turbo") return "TURBO";
+    return "BLAST";
+  }
+
+  function liveOrbs(state) {
+    var i, n = 0;
+    for (i = 0; i < state.orbs.length; i++) if (!state.orbs[i].taken) n += 1;
+    return n;
+  }
+
+  function spawnOrb(state, opening) {
+    var a, rad, kind, x, y, tries, i, p, dx, dy, ok;
+    kind = POWERS[Math.floor(Math.random() * POWERS.length)];
+    x = CX;
+    y = CY + 6;
+    if (!opening) {
+      for (tries = 0; tries < 8; tries++) {
+        a = Math.random() * Math.PI * 2;
+        rad = 36 + Math.random() * Math.max(20, state.radius * 0.38);
+        x = CX + Math.cos(a) * rad;
+        y = CY + Math.sin(a) * rad;
+        ok = true;
+        for (i = 0; i < state.players.length; i++) {
+          p = state.players[i];
+          if (!p.alive) continue;
+          dx = p.x - x;
+          dy = p.y - y;
+          if (dx * dx + dy * dy < 80 * 80) ok = false;
+        }
+        if (ok) break;
+      }
+    }
     state.orbs.push({
       kind: kind,
-      x: CX + Math.cos(a) * rad,
-      y: CY + Math.sin(a) * rad,
+      x: x,
+      y: y,
       t: 0,
       taken: false
     });
@@ -258,11 +297,24 @@
   function applyPower(state, p, kind, ev) {
     p.power = kind;
     p.powerT = 8;
+    burst(state, p.x, p.y, 34, 280, 0.62, "power");
+    state.waves.push({ x: p.x, y: p.y, r: 16, t: 0.55, power: 1 });
+    state.sparks.push({
+      x: p.x,
+      y: p.y - 18,
+      vx: 0,
+      vy: -36,
+      t: 0.7,
+      life: 0.7,
+      kind: "banner",
+      word: orbWord(kind)
+    });
+    state.shake = Math.max(state.shake, 8);
     if (kind === "heavy") {
       p.mass = 2.35;
       ev.push("power");
     } else if (kind === "turbo") {
-      p.dashMax = 0.55;
+      p.dashMax = p.bot ? 2.4 : 0.55;
       ev.push("power");
     } else if (kind === "shock") {
       shockwave(state, p, ev);
@@ -280,6 +332,7 @@
       d = hypot(dx, dy) || 1;
       if (d < 150) {
         f = (1 - d / 150) * 420 / o.mass;
+        if (o.grace > 0) f *= 0.2;
         o.vx += dx / d * f;
         o.vy += dy / d * f;
       }
@@ -331,10 +384,10 @@
     if (b.dashT > 0) impulse *= 1.45 * b.mass;
     if (a.power === "heavy") impulse *= 1.35;
     if (b.power === "heavy") impulse *= 1.35;
-    a.vx -= nx * impulse / ma;
-    a.vy -= ny * impulse / ma;
-    b.vx += nx * impulse / mb;
-    b.vy += ny * impulse / mb;
+    a.vx -= nx * impulse / ma * (a.grace > 0 ? 0.2 : 1);
+    a.vy -= ny * impulse / ma * (a.grace > 0 ? 0.2 : 1);
+    b.vx += nx * impulse / mb * (b.grace > 0 ? 0.2 : 1);
+    b.vy += ny * impulse / mb * (b.grace > 0 ? 0.2 : 1);
     a.flash = 0.12;
     b.flash = 0.12;
     burst(state, (a.x + b.x) / 2, (a.y + b.y) / 2, 7, 160, 0.22, "hit");
@@ -355,8 +408,13 @@
     p.x = bump.x + nx * min;
     p.y = bump.y + ny * min;
     spd = hypot(p.vx, p.vy);
-    p.vx = nx * Math.max(280, spd * 1.25);
-    p.vy = ny * Math.max(280, spd * 1.25);
+    if (p.grace > 0) {
+      p.vx = nx * 70;
+      p.vy = ny * 70;
+    } else {
+      p.vx = nx * Math.max(280, spd * 1.25);
+      p.vy = ny * Math.max(280, spd * 1.25);
+    }
     bump.glow = 0.28;
     burst(state, bump.x, bump.y, 10, 180, 0.25, "boing");
     state.shake = Math.max(state.shake, 5);
@@ -400,7 +458,7 @@
     return { n: n, last: last };
   }
 
-  function leaderOf(state) {
+  function bestPlayer(state) {
     var i, best = null;
     for (i = 0; i < state.players.length; i++) {
       if (!best || state.players[i].wins > best.wins) best = state.players[i];
@@ -408,42 +466,55 @@
     return best;
   }
 
+  function leaderOf(state) {
+    var i, p, top = -1, n = 0, lead = null;
+    for (i = 0; i < state.players.length; i++) {
+      p = state.players[i];
+      if (p.wins > top) {
+        top = p.wins;
+        n = 1;
+        lead = p;
+      } else if (p.wins === top) n += 1;
+    }
+    if (!(top > 0) || n !== 1) return null;
+    return lead;
+  }
+
   function botInput(state, p) {
-    var i, o, best = null, bestD = 1e9, dx, dy, d, orb = null, orbD = 1e9;
-    var edge, tx, ty, mag;
+    var i, o, best = null, bestD = 1e9, dx, dy, d;
+    var edge, ang, tx, ty, mag, jitter, canDash;
     if (!p.alive) return { x: 0, y: 0, dash: false };
     edge = hypot(p.x - CX, p.y - CY);
-    if (edge > state.radius - 36) {
+    jitter = Math.sin(state.time * 1.15 + (p.wobble || 0)) * 0.72;
+    if (edge > state.radius - 40) {
       dx = CX - p.x;
       dy = CY - p.y;
-      mag = hypot(dx, dy) || 1;
-      return { x: dx / mag, y: dy / mag, dash: edge > state.radius - 22 };
-    }
-    for (i = 0; i < state.orbs.length; i++) {
-      if (state.orbs[i].taken) continue;
-      d = hypot(state.orbs[i].x - p.x, state.orbs[i].y - p.y);
-      if (d < orbD) { orbD = d; orb = state.orbs[i]; }
-    }
-    for (i = 0; i < state.players.length; i++) {
-      o = state.players[i];
-      if (!o.alive || o.id === p.id) continue;
-      d = hypot(o.x - p.x, o.y - p.y);
-      if (d < bestD) { bestD = d; best = o; }
-    }
-    if (orb && orbD < 90 && (!best || bestD > 70)) {
-      dx = orb.x - p.x;
-      dy = orb.y - p.y;
-    } else if (best) {
-      dx = best.x - p.x;
-      dy = best.y - p.y;
     } else {
-      dx = CX - p.x;
-      dy = CY - p.y;
+      for (i = 0; i < state.players.length; i++) {
+        o = state.players[i];
+        if (!o.alive || o.id === p.id) continue;
+        d = hypot(o.x - p.x, o.y - p.y);
+        if (d < bestD) { bestD = d; best = o; }
+      }
+      if (best) {
+        dx = best.x - p.x;
+        dy = best.y - p.y;
+        if (state.time < 4) jitter += bestD < 130 ? 0.45 : 0.2;
+      } else {
+        dx = CX - p.x;
+        dy = CY - p.y;
+      }
     }
     mag = hypot(dx, dy) || 1;
-    tx = dx / mag;
-    ty = dy / mag;
-    return { x: tx, y: ty, dash: best && bestD < 78 && p.dashCd <= 0 };
+    ang = Math.atan2(dy, dx) + jitter;
+    tx = Math.cos(ang);
+    ty = Math.sin(ang);
+    canDash = state.time >= 2.5 && p.grace <= 0 && p.dashCd <= 0;
+    return {
+      x: tx,
+      y: ty,
+      dash: canDash && ((best && bestD < 92 && bestD > 58) || edge > state.radius - 26)
+    };
   }
 
   function stepSparks(state, dt) {
@@ -465,7 +536,7 @@
   }
 
   function stepMeteors(state, dt, ev) {
-    var i, m, p, dx, dy, d;
+    var i, m, p, dx, dy, d, kick;
     if (state.arena !== "lava") return;
     if (state.time > 3 && state.meteors.length < 1 && Math.random() < dt * 0.55) {
       state.meteors.push({
@@ -491,8 +562,10 @@
             dy = state.players[p].y - m.y;
             d = hypot(dx, dy) || 1;
             if (d < 120) {
-              state.players[p].vx += dx / d * (1 - d / 120) * 380 / state.players[p].mass;
-              state.players[p].vy += dy / d * (1 - d / 120) * 380 / state.players[p].mass;
+              kick = (1 - d / 120) * 380 / state.players[p].mass;
+              if (state.players[p].grace > 0) kick *= 0.2;
+              state.players[p].vx += dx / d * kick;
+              state.players[p].vy += dy / d * kick;
             }
           }
         }
@@ -524,7 +597,7 @@
     state.winner = winner ? winner.name : "";
     if (winner) winner.wins += 1;
     ev.push("round");
-    lead = leaderOf(state);
+    lead = bestPlayer(state);
     for (i = 0; i < state.players.length; i++) {
       if (state.players[i].wins > most) most = state.players[i].wins;
     }
@@ -537,7 +610,7 @@
   }
 
   function stepFight(state, dt, controls, ev) {
-    var i, j, p, inp, ax, ay, fric, acc, dist, live, closest, closeD, d;
+    var i, j, p, inp, ax, ay, fric, acc, dist, live, closest, closeD, d, spd;
     var shrink;
     state.time += dt;
     shrink = clamp(state.time / state.roundLen, 0, 1);
@@ -546,22 +619,44 @@
     fric = state.arena === "ice" ? 0.985 : 0.90;
     acc = state.arena === "ice" ? 520 : 780;
 
-    if (state.time > 4 && state.orbs.length < 1 && Math.random() < dt * 0.35) spawnOrb(state);
-    if (state.time > 11 && state.orbs.length < 2 && Math.random() < dt * 0.25) spawnOrb(state);
+    if (state.time > 6 && liveOrbs(state) < 1 && Math.random() < dt * 0.4) spawnOrb(state, false);
+    if (state.time > 12 && liveOrbs(state) < 2 && Math.random() < dt * 0.22) spawnOrb(state, false);
 
     for (i = 0; i < state.players.length; i++) {
       p = state.players[i];
       if (!p.alive) continue;
+      p.lived += dt;
+      if (p.grace > 0) p.grace -= dt;
       if (p.bot) inp = botInput(state, p);
       else inp = (controls && controls[p.id]) || { x: 0, y: 0, dash: false };
       ax = clamp(inp.x || 0, -1, 1);
       ay = clamp(inp.y || 0, -1, 1);
+      if (p.bot) {
+        p.sx += (ax - p.sx) * Math.min(1, dt * 1.7);
+        p.sy += (ay - p.sy) * Math.min(1, dt * 1.7);
+        ax = p.sx;
+        ay = p.sy;
+      }
       if (ax * ax + ay * ay > 0.04) p.face = Math.atan2(ay, ax);
-      p.vx += ax * acc * dt;
-      p.vy += ay * acc * dt;
-      if (inp.dash) tryDash(state, p, ev);
+      p.vx += ax * (p.bot ? acc * 0.5 : acc) * dt;
+      p.vy += ay * (p.bot ? acc * 0.5 : acc) * dt;
+      if (inp.dash && !(p.bot && state.time < 2.5)) tryDash(state, p, ev);
       p.vx *= Math.pow(fric, dt * 60);
       p.vy *= Math.pow(fric, dt * 60);
+      if (p.bot && state.time < 2.5) {
+        spd = hypot(p.vx, p.vy);
+        if (spd > 90) {
+          p.vx *= 90 / spd;
+          p.vy *= 90 / spd;
+        }
+      }
+      if (p.grace > 0) {
+        spd = hypot(p.vx, p.vy);
+        if (spd > 130) {
+          p.vx *= 130 / spd;
+          p.vy *= 130 / spd;
+        }
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.dashCd > 0) p.dashCd -= dt;
@@ -574,7 +669,7 @@
         if (p.powerT <= 0) {
           p.power = "";
           p.mass = 1;
-          p.dashMax = 1.35;
+          p.dashMax = p.bot ? 3.6 : 1.35;
         }
       }
       p.trail.push({ x: p.x, y: p.y });
@@ -598,15 +693,7 @@
     for (i = 0; i < state.orbs.length; i++) {
       if (state.orbs[i].taken) continue;
       state.orbs[i].t += dt;
-      for (j = 0; j < state.players.length; j++) {
-        p = state.players[j];
-        if (!p.alive) continue;
-        if (hypot(p.x - state.orbs[i].x, p.y - state.orbs[i].y) < PR + 16) {
-          state.orbs[i].taken = true;
-          applyPower(state, p, state.orbs[i].kind, ev);
-          break;
-        }
-      }
+      claimOrb(state, state.orbs[i], ev);
     }
 
     stepTiles(state, dt);
@@ -616,6 +703,15 @@
       p = state.players[i];
       if (!p.alive) continue;
       dist = hypot(p.x - CX, p.y - CY);
+      if (p.grace > 0) {
+        if (dist > state.radius - 16) {
+          p.x = CX + (p.x - CX) / (dist || 1) * (state.radius - 18);
+          p.y = CY + (p.y - CY) / (dist || 1) * (state.radius - 18);
+          p.vx *= 0.45;
+          p.vy *= 0.45;
+        }
+        continue;
+      }
       if (dist > state.radius - 4) knockOut(state, p, ev);
       else if (state.arena === "tiles" && !tileUnder(state, p) && state.time > 5) knockOut(state, p, ev);
     }
@@ -660,6 +756,7 @@
       if (state.phaseT <= 0) {
         state.phase = "fight";
         state.phaseT = 0;
+        for (i = 0; i < state.players.length; i++) state.players[i].grace = 1.5;
         ev.push("go");
       }
       return ev;
@@ -677,7 +774,7 @@
         } else {
           most = 0;
           tied = 0;
-          lead = leaderOf(state);
+          lead = bestPlayer(state);
           for (i = 0; i < state.players.length; i++) if (state.players[i].wins > most) most = state.players[i].wins;
           for (i = 0; i < state.players.length; i++) if (state.players[i].wins === most) tied += 1;
           if (lead && lead.wins >= BEST && tied === 1) {
@@ -692,19 +789,48 @@
     return ev;
   }
 
-  function places(state) {
-    var list = [];
-    var i;
-    for (i = 0; i < state.players.length; i++) {
-      if (state.players[i].bot) continue;
-      list.push({ name: state.players[i].name, score: state.players[i].wins });
-    }
-    if (!list.length) {
-      for (i = 0; i < state.players.length; i++) {
-        list.push({ name: state.players[i].name, score: state.players[i].wins });
+  function claimOrb(state, orb, ev) {
+    var j, p, d, human = null, bot = null, bestH = 1e9, bestB = 1e9;
+    for (j = 0; j < state.players.length; j++) {
+      p = state.players[j];
+      if (!p.alive) continue;
+      d = hypot(p.x - orb.x, p.y - orb.y);
+      if (d >= PR + 30) continue;
+      if (p.bot) {
+        if (state.time < 7.5) continue;
+        if (d < bestB) { bestB = d; bot = p; }
+      } else if (d < bestH) {
+        bestH = d;
+        human = p;
       }
     }
-    return list;
+    p = human || bot;
+    if (!p) return;
+    orb.taken = true;
+    applyPower(state, p, orb.kind, ev);
+  }
+
+  function places(state) {
+    var humans = [];
+    var out = [];
+    var i, p, top, best;
+    for (i = 0; i < state.players.length; i++) {
+      p = state.players[i];
+      if (p.bot) continue;
+      humans.push({ name: p.name, score: p.wins || 0, lived: p.lived || 0 });
+    }
+    if (!humans.length) return out;
+    top = 0;
+    for (i = 0; i < humans.length; i++) if (humans[i].score > top) top = humans[i].score;
+    if (!(top > 0)) {
+      best = humans[0];
+      for (i = 1; i < humans.length; i++) {
+        if (humans[i].lived > best.lived || (humans[i].lived === best.lived && humans[i].name < best.name)) best = humans[i];
+      }
+      best.score = 1;
+    }
+    for (i = 0; i < humans.length; i++) out.push({ name: humans[i].name, score: humans[i].score });
+    return out;
   }
 
   root.RingEngine = {

@@ -264,6 +264,7 @@
       mw: sim ? sim.matchWinner : "",
       lead: lead ? lead.id : "",
       last: sim ? sim.lastKo : "",
+      tm: sim && sim.phase === "fight" ? Math.max(0, Math.ceil(sim.roundLen - sim.time)) : 0,
       p: list
     });
   }
@@ -285,6 +286,7 @@
     if (nightNoted || !sim || sim.phase !== "over" || !window.GNNight) return;
     nightNoted = true;
     places = E.places(sim);
+    if (!places.length) return;
     key = "ringout:" + code + ":" + matchSeq;
     if (window.GNNight.finish({ game: "ringout", title: "Ring Out", key: key, places: places }) && db) {
       window.GNNight.publish(db, code);
@@ -370,6 +372,8 @@
         winner: sim.winner,
         matchWinner: sim.matchWinner,
         orbs: sim.orbs.length,
+        orb: sim.orbs.length && !sim.orbs[0].taken ? { kind: sim.orbs[0].kind, x: Math.round(sim.orbs[0].x), y: Math.round(sim.orbs[0].y) } : null,
+        leader: (function () { var L = E.leaderOf(sim); return L ? L.name : ""; })(),
         players: ps,
         bots: botsOn,
         code: code,
@@ -377,9 +381,12 @@
       };
     };
     window.__RINGOUT_FORCE = function (kind) {
+      var n, scores, top, bot, human;
       if (!sim) return;
       if (kind === "ko" && sim.players[0]) {
-        sim.players[0].x = E.CX + sim.radius + 40;
+        sim.players[0].grace = 0;
+        sim.players[0].x = E.CX + sim.radius + 80;
+        sim.players[0].y = E.CY;
       }
       if (kind === "orb") {
         sim.orbs.push({ kind: "shock", x: E.CX, y: E.CY, t: 0, taken: false });
@@ -390,6 +397,31 @@
       if (kind === "win") {
         sim.players[0].wins = 3;
         sim.matchWinner = sim.players[0].name;
+        sim.phase = "over";
+      }
+      if (kind === "podium") {
+        scores = [3, 2, 1, 0, 0, 0, 0, 0];
+        top = sim.players[0];
+        for (n = 0; n < sim.players.length; n++) {
+          sim.players[n].wins = scores[n] || 0;
+          if (sim.players[n].wins > top.wins) top = sim.players[n];
+        }
+        sim.matchWinner = top.name;
+        sim.phase = "over";
+      }
+      if (kind === "botwin") {
+        bot = null;
+        human = null;
+        for (n = 0; n < sim.players.length; n++) {
+          sim.players[n].wins = 0;
+          if (sim.players[n].bot && !bot) bot = sim.players[n];
+          if (!sim.players[n].bot && !human) human = sim.players[n];
+        }
+        if (bot) {
+          bot.wins = 3;
+          sim.matchWinner = bot.name;
+        }
+        if (human) human.lived = 2;
         sim.phase = "over";
       }
     };
