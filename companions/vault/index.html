@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vault Heist · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="vault.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="vault">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Vault Heist</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Vault Heist">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=vault" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="vh-phone">
+  <p class="connect" id="connect" role="status">Connecting...</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section class="vh-card-box" id="gate" hidden>
+    <div class="vh-gate-art" id="gate-art"></div>
+    <p class="vh-gate-lede">Scan the TV QR code or enter the 4-letter room code to join the heist crew.</p>
+    <form id="join-form" autocomplete="off">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <button type="submit" class="vh-btn vh-btn-gold" id="join-submit">Join Heist</button>
+    </form>
+  </section>
+
+  <section class="vh-card-box" id="lobby" hidden>
+    <div class="vh-room-pill-row">
+      <span class="vh-code-pill" id="lobby-code">ROOM ABCD</span>
+      <button type="button" class="vh-leave-btn" id="leave-btn">Leave</button>
+    </div>
+    <h2 class="vh-sec-title">Crew Assembling</h2>
+    <p class="vh-sub" id="lobby-note">Waiting for the host or TV to start Vault 1.</p>
+    <ul class="vh-roster" id="lobby-roster"></ul>
+    <div class="vh-host-bar" id="lobby-host-bar" hidden>
+      <button type="button" class="vh-btn vh-btn-gold" id="host-start" disabled>Start Heist</button>
+    </div>
+  </section>
+
+  <section class="vh-play" id="play" hidden>
+    <div class="vh-top-strip">
+      <span class="vh-badge vh-badge-gold" id="p-vault">VAULT 1/5</span>
+      <span class="vh-badge" id="p-timer" hidden>15s</span>
+      <span class="vh-badge vh-badge-floor" id="p-floor">FLOOR $0M</span>
+    </div>
+
+    <div class="vh-money-grid">
+      <div class="vh-money-card is-bag">
+        <span class="vh-money-label">Unbanked Bag</span>
+        <b class="vh-money-val" id="p-bag">$0M</b>
+      </div>
+      <div class="vh-money-card is-bank">
+        <span class="vh-money-label">Safe Bank</span>
+        <b class="vh-money-val" id="p-bank">$0M</b>
+      </div>
+    </div>
+
+    <div class="vh-traps-row" id="p-traps"></div>
+    <div class="vh-relic-banner" id="p-relic-banner" hidden></div>
+
+    <div class="vh-status-card" id="p-card-summary">
+      <p class="vh-status-kicker" id="p-card-kicker">VAULT 1</p>
+      <p class="vh-status-text" id="p-card-text">Watch the TV for the next card...</p>
+    </div>
+
+    <!-- Secret Choice Buttons -->
+    <div class="vh-choice-zone" id="p-choice-zone" hidden>
+      <p class="vh-choice-prompt">Secret Choice — Tap Before Timer Ends</p>
+      <div class="vh-choice-btns">
+        <button type="button" class="vh-choice-btn is-stay" id="btn-stay">
+          <span class="vh-choice-head">STAY</span>
+          <span class="vh-choice-sub">Dive deeper · risk your bag</span>
+        </button>
+        <button type="button" class="vh-choice-btn is-bail" id="btn-bail">
+          <span class="vh-choice-head">BAIL</span>
+          <span class="vh-choice-sub" id="bail-sub">Escape &amp; bank your bag</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Locked Shield -->
+    <div class="vh-locked-box" id="p-locked-box" hidden>
+      <p class="vh-locked-title">CHOICE LOCKED</p>
+      <p class="vh-locked-sub">Keep your screen hidden — simultaneous reveal on the TV!</p>
+    </div>
+
+    <!-- Escaped / Busted Spectator + Couch Reactions -->
+    <div class="vh-out-box" id="p-out-box" hidden>
+      <p class="vh-out-title" id="p-out-title">ESCAPED SAFELY</p>
+      <p class="vh-out-sub" id="p-out-sub">Your loot is locked in the vault bank. Send a reaction to the TV:</p>
+      <div class="vh-rx-grid">
+        <button type="button" class="vh-rx-btn" data-rx="greedy">GREEDY!</button>
+        <button type="button" class="vh-rx-btn" data-rx="run">RUN!</button>
+        <button type="button" class="vh-rx-btn" data-rx="noway">NO WAY!</button>
+        <button type="button" class="vh-rx-btn" data-rx="clutch">CLUTCH!</button>
+      </div>
+    </div>
+
+    <!-- Host Next Vault Button -->
+    <div class="vh-host-bar" id="play-host-bar" hidden>
+      <button type="button" class="vh-btn vh-btn-gold" id="host-next">Next Vault</button>
+    </div>
+  </section>
+
+  <section class="vh-card-box" id="over" hidden>
+    <p class="vh-over-kicker">Final Heist Payout</p>
+    <h2 class="vh-over-title" id="over-title">Heist Complete</h2>
+    <p class="vh-over-mine" id="over-mine"></p>
+    <ol class="vh-over-list" id="over-list"></ol>
+    <div class="vh-host-bar" id="over-host-bar" hidden>
+      <button type="button" class="vh-btn vh-btn-gold" id="host-again">Play Again</button>
+    </div>
+  </section>
+</main>
+
+<script src="../../chrome.js"></script>
+<script src="../../gn-house.js"></script>
+<script src="engine.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

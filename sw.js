@@ -327,7 +327,16 @@ var ASSETS = [
   "./companions/roadtrip/engine.js",
   "./companions/roadtrip/pack.js",
   "./picker-art/roadtrip-card.jpg",
-  "./picker-art/roadtrip-back.jpg"
+  "./picker-art/roadtrip-back.jpg",
+  "./companions/vault/index.html",
+  "./companions/vault/app.js",
+  "./companions/vault/vault.css",
+  "./companions/vault/engine.js",
+  "./companions/vault/tv.html",
+  "./companions/vault/tv.js",
+  "./companions/vault/tv.css",
+  "./picker-art/vault-card.jpg",
+  "./picker-art/vault-back.jpg"
 ];
 /* Installed first so one online visit can open the hub, the TV picker,
    and the local games with no signal. The rest of ASSETS fills in after
