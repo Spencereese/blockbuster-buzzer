@@ -34,7 +34,7 @@
   var KEY_ROOM = "gn-tv-lobby";
   var START = {
     trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
-    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html",
+    wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html",
     roadtrip: "companions/roadtrip/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
@@ -47,6 +47,7 @@
     if (id === "close") return { close: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 8, tw: true } } };
     if (id === "charades") return { charades: { g: { stage: "lobby" }, cfg: { mode: "teams", secs: 60, rounds: 3, cats: "movies,actions,animals,people" } } };
     if (id === "doodle") return { doodle: { g: { stage: "lobby" } } };
+    if (id === "punchline") return { punchline: { g: { stage: "lobby" } } };
     if (id === "ridgefire") return { ridgefire: { g: { stage: "lobby" } } };
     if (id === "wtj") return { wtj: { g: { stage: "lobby" }, cfg: { jews: 1, prompts: 2, turn: 45 } } };
     if (id === "halls") return { phase: "locked", round: 1, halls: { stage: "lobby" } };

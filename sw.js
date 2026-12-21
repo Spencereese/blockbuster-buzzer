@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v162";
+var CACHE = "blockbuster-hub-v163";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -101,6 +101,8 @@ var ASSETS = [
   "./picker-art/charades-back.jpg",
   "./picker-art/doodle-card.jpg",
   "./picker-art/doodle-back.jpg",
+  "./picker-art/punchline-card.jpg",
+  "./picker-art/punchline-back.jpg",
   "./picker-art/wtj-card.jpg",
   "./picker-art/wtj-back.jpg",
   "./picker-art/ridgefire-card.jpg",
@@ -205,6 +207,16 @@ var ASSETS = [
   "./companions/doodle/tv.html",
   "./companions/doodle/tv.js",
   "./companions/doodle/tv.css",
+  "./companions/punchline/index.html",
+  "./companions/punchline/app.js",
+  "./companions/punchline/punchline.css",
+  "./companions/punchline/engine.js",
+  "./companions/punchline/prompts.js",
+  "./companions/punchline/sound.js",
+  "./companions/punchline/art.js",
+  "./companions/punchline/tv.html",
+  "./companions/punchline/tv.js",
+  "./companions/punchline/tv.css",
   "./companions/wtj/index.html",
   "./companions/wtj/app.js",
   "./companions/wtj/wtj.css",

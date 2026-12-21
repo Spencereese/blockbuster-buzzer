@@ -1,0 +1,66 @@
+/* Punchline phone view. Comedy-club velvet, gold and cyan. No emoji. */
+.ce-avs { display: flex; flex-wrap: wrap; gap: 10px; }
+.ce-avs button { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; }
+.ce-avs button.is-on { border-color: #fff6ea; box-shadow: 0 0 0 2px var(--accent, #f0b429); }
+.ce-check { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 700; }
+.ce-check input { width: 22px; height: 22px; }
+
+.pl-hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 2px 0 10px; min-height: 30px; }
+.pl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 246, 234, 0.08); border: 1px solid rgba(240, 180, 41, 0.35); font-size: 13px; font-weight: 800; white-space: nowrap; color: #fff6ea; }
+.pl-chip b { color: var(--accent, #f0b429); font-size: 15px; }
+.pl-chip-time { width: 120px; height: 22px; padding: 3px; overflow: hidden; }
+.pl-chip-time i { display: block; height: 100%; border-radius: 999px; background: #5ee0d0; transition: width 0.5s linear; }
+.pl-chip-time.is-low i { background: #ff7a6a; }
+.pl-code { font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: 0.14em; }
+
+.pl-big { margin: 10px 0 4px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #e4c4b0; }
+.pl-room { margin: 0 0 12px; text-align: center; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 800; font-size: 64px; letter-spacing: 0.12em; line-height: 1; color: #ffe7a8; }
+.pl-people { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.pl-people li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #2a1018; font-weight: 700; color: #fff6ea; }
+.pl-people li i { width: 10px; height: 10px; border-radius: 50%; }
+.pl-range { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: #e4c4b0; font-weight: 800; }
+.pl-start { width: 100%; min-height: 64px; font-size: 24px; letter-spacing: 0.08em; text-transform: uppercase; }
+.pl-row { display: flex; gap: 10px; margin-top: 10px; }
+.pl-row .btn { flex: 1; }
+.pl-wait { margin: 18px 0; text-align: center; color: #fff6ea; }
+.pl-pulse { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
+.pl-pulse i { width: 10px; height: 10px; border-radius: 50%; background: #f0b429; animation: pl-pulse 1.2s ease-in-out infinite; }
+.pl-pulse i:nth-child(2) { animation-delay: 0.2s; }
+.pl-pulse i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes pl-pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+
+.pl-ico { width: 28px; height: 28px; display: block; }
+.pl-hero { text-align: center; margin: 4px 0 12px; }
+.pl-hero .pl-ico { width: 56px; height: 56px; margin: 0 auto 8px; }
+.pl-kicker { margin: 0 0 8px; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #5ee0d0; }
+.pl-prompt { margin: 0 0 12px; padding: 14px 14px 12px; border-radius: 16px; background: #fff6ea; color: #2a1018; border: 3px solid #f0b429; }
+.pl-prompt p { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.25; }
+.pl-label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #e4c4b0; }
+.pl-box { width: 100%; min-height: 72px; margin: 0 0 12px; padding: 12px; border-radius: 14px; border: 2px solid rgba(240, 180, 41, 0.55); background: #1e0c14; color: #fff6ea; font: inherit; font-size: 18px; resize: none; }
+.pl-box:focus { outline: 3px solid #5ee0d0; outline-offset: 2px; }
+.pl-count { margin: -8px 0 12px; text-align: right; font-size: 12px; font-weight: 800; color: #e4c4b0; }
+.pl-lock { width: 100%; min-height: 56px; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; }
+.pl-note { margin: 10px 0 0; text-align: center; color: #e4c4b0; font-weight: 700; }
+
+.pl-vote { display: flex; flex-direction: column; gap: 12px; }
+.pl-card { display: block; width: 100%; text-align: left; padding: 16px 14px; border-radius: 16px; border: 3px solid rgba(240, 180, 41, 0.55); background: #2a1018; color: #fff6ea; font: inherit; }
+.pl-card b { display: block; font-size: 20px; line-height: 1.3; }
+.pl-card span { display: block; margin-top: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #5ee0d0; }
+.pl-card.is-on { border-color: #5ee0d0; box-shadow: 0 0 0 2px #5ee0d0; }
+.pl-card:disabled { opacity: 0.7; }
+
+.pl-medals { display: flex; flex-direction: column; gap: 10px; }
+.pl-medal { display: flex; align-items: center; gap: 10px; }
+.pl-medal em { flex: 0 0 72px; font-style: normal; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a8; }
+.pl-medal select { flex: 1; min-height: 48px; border-radius: 12px; border: 2px solid rgba(240, 180, 41, 0.55); background: #1e0c14; color: #fff6ea; font: inherit; font-size: 16px; padding: 0 10px; }
+.pl-gold { color: #f0b429; }
+.pl-silver { color: #d9e2ef; }
+.pl-bronze { color: #e0a070; }
+
+.pl-wait-hud { margin: 18px 8px; padding: 22px 16px; border-radius: 18px; background: #2a1018; border: 2px solid rgba(240, 180, 41, 0.45); text-align: center; }
+.pl-wait-hud h2 { margin: 0 0 8px; font-size: 26px; color: #ffe7a8; }
+.pl-wait-hud p { margin: 0; color: #fff6ea; font-weight: 700; }
+.pl-score { list-style: none; margin: 12px 0 0; padding: 0; }
+.pl-score li { display: flex; justify-content: space-between; padding: 8px 10px; margin: 0 0 6px; border-radius: 10px; background: #2a1018; font-weight: 800; color: #fff6ea; }
+.pl-score b { color: #f0b429; }
+.pl-over h2 { margin: 8px 0 12px; text-align: center; color: #ffe7a8; }
