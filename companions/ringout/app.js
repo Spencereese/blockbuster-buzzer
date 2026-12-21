@@ -18,7 +18,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "me-name", "me-code", "me-status", "portrait", "stick", "nub", "btn-dash", "dash-ring", "btn-again", "needs-tv"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "me-name", "me-code", "me-status", "portrait", "stick", "nub", "btn-dash", "dash-ring", "btn-again", "needs-tv", "ko-card", "ko-alive", "ko-time", "ranks"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -41,6 +41,7 @@
   var snap = null;
   var lastAlive = true;
   var lastPhase = "";
+  var wasLocked = false;
 
   function setError(text) { if (els.error) els.error.textContent = text || ""; }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -221,31 +222,133 @@
     return null;
   }
 
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function ordinal(n) {
+    var v = n % 100;
+    if (v >= 11 && v <= 13) return n + "th";
+    v = n % 10;
+    if (v === 1) return n + "st";
+    if (v === 2) return n + "nd";
+    if (v === 3) return n + "rd";
+    return n + "th";
+  }
+
+  function powerName(pw) {
+    if (pw === "heavy") return "Heavy";
+    if (pw === "turbo") return "Turbo";
+    if (pw === "shock") return "Blast";
+    return "";
+  }
+
+  function ranked(list) {
+    var rows = [];
+    var n, place;
+    for (n = 0; n < list.length; n++) rows.push(list[n]);
+    rows.sort(function (a, b) {
+      var d = (b.w || 0) - (a.w || 0);
+      var an, bn;
+      if (d) return d;
+      an = a.nm || "";
+      bn = b.nm || "";
+      if (an < bn) return -1;
+      if (an > bn) return 1;
+      return 0;
+    });
+    place = 1;
+    for (n = 0; n < rows.length; n++) {
+      if (n > 0 && (rows[n].w || 0) !== (rows[n - 1].w || 0)) place = n + 1;
+      rows[n].place = place;
+    }
+    return rows;
+  }
+
+  function placeOf(rows, id) {
+    var n;
+    for (n = 0; n < rows.length; n++) if (rows[n].id === id) return rows[n].place || (n + 1);
+    return 0;
+  }
+
+  function paintAlive(rows) {
+    var html = "";
+    var n, row, col;
+    if (!els["ko-alive"]) return;
+    for (n = 0; n < rows.length; n++) {
+      row = rows[n];
+      if (!row.a) continue;
+      col = A.colorOf(row.c || 0).hex;
+      html += '<li><i style="background:' + col + '"></i>' + esc(row.nm || "Fighter") + "</li>";
+    }
+    if (!html) html = '<li>Ring is clear</li>';
+    if (els["ko-alive"].innerHTML !== html) els["ko-alive"].innerHTML = html;
+  }
+
+  function paintRanks(rows) {
+    var html = "";
+    var n, row, col;
+    if (!els.ranks) return;
+    for (n = 0; n < rows.length; n++) {
+      row = rows[n];
+      col = A.colorOf(row.c || 0).hex;
+      html += '<li><span class="ro-rank-place">' + ordinal(row.place) + '</span><i class="ro-rank-dot" style="background:' + col + '"></i><span class="ro-rank-name">' + esc(row.nm || "Fighter") + '</span><span class="ro-rank-score">' + (row.w || 0) + "</span></li>";
+    }
+    if (els.ranks.innerHTML !== html) els.ranks.innerHTML = html;
+  }
+
+  function lockControls(on) {
+    if (els["btn-dash"]) els["btn-dash"].disabled = !!on;
+    if (els.stick) els.stick.setAttribute("aria-disabled", on ? "true" : "false");
+    if (on && !wasLocked) stickReset();
+    wasLocked = !!on;
+  }
+
   function renderPlay() {
     var node = (room && room.ringout) || {};
     var raw = node.s;
-    var mine;
-    var phase, cd, status;
+    var mine, rows, place;
+    var phase, cd, status, knocked, waiting, locked;
     if (typeof raw === "string" && raw) {
       try { snap = JSON.parse(raw); } catch (e) { snap = snap; }
     }
     mine = mineFromSnap();
+    rows = snap && snap.p ? ranked(snap.p) : [];
     phase = snap && snap.ph ? snap.ph : "lobby";
+    place = mine ? placeOf(rows, mine.id) : 0;
     cd = mine && typeof mine.cd === "number" ? mine.cd : 0;
-    if (els["dash-ring"]) els["dash-ring"].setAttribute("stroke-dashoffset", String(Math.round(CIRC * cd)));
+    knocked = phase === "fight" && !!(mine && !mine.a);
+    waiting = !mine && (phase === "fight" || phase === "count" || phase === "roundover");
+    locked = knocked || waiting;
+    if (els["dash-ring"]) els["dash-ring"].setAttribute("stroke-dashoffset", String(Math.round(CIRC * (locked ? 1 : cd))));
     if (els["btn-dash"]) {
-      if (cd < 0.04) els["btn-dash"].className = "ro-dash is-ready";
+      if (!locked && cd < 0.04) els["btn-dash"].className = "ro-dash is-ready";
       else els["btn-dash"].className = "ro-dash";
     }
     status = "Watch the TV";
     if (phase === "lobby") status = "Waiting in the lobby";
+    else if (waiting) status = "Joining next round";
     else if (phase === "count") status = "Get ready";
-    else if (phase === "fight" && mine && !mine.a) status = "Knocked out. Spectating.";
-    else if (phase === "fight") status = mine && mine.pw ? "Power: " + mine.pw : "Stay in the ring";
+    else if (knocked) status = "Knocked out. Spectating.";
+    else if (phase === "fight") status = mine && mine.pw ? "Power: " + powerName(mine.pw) : "Stay in the ring";
     else if (phase === "roundover") status = snap.win ? snap.win + " holds the ring" : "Round over";
-    else if (phase === "over") status = (snap.mw || "Winner") + " wins the match";
+    else if (phase === "over") {
+      if (mine && snap.mw && mine.nm === snap.mw) status = "You won!";
+      else if (mine && place) status = "You placed " + ordinal(place);
+      else status = (snap.mw || "Winner") + " wins the match";
+    }
     setText(els["me-status"], status);
-    els.play.className = "ro-pad" + (mine && !mine.a && phase === "fight" ? " is-ko" : "") + (phase === "over" ? " is-win" : "");
+    els.play.className = "ro-pad" + (knocked ? " is-ko" : "") + (waiting ? " is-wait" : "") + (phase === "over" ? " is-win" : "");
+    lockControls(locked);
+    show(els["ko-card"], knocked);
+    if (knocked) {
+      paintAlive(snap.p || []);
+      setText(els["ko-time"], snap && typeof snap.tm === "number" ? String(snap.tm) : "0");
+    }
+    show(els.ranks, phase === "over" && rows.length > 0);
+    if (phase === "over") paintRanks(rows);
     show(els["btn-again"], phase === "over");
     applyMe();
     if (mine && typeof mine.c === "number" && mine.c !== av) {
@@ -360,6 +463,7 @@
 
   els["btn-dash"].addEventListener("pointerdown", function (ev) {
     ev.preventDefault();
+    if (els.play.className.indexOf("is-ko") !== -1 || els.play.className.indexOf("is-wait") !== -1) return;
     dashCount += 1;
     sendInput(true);
     buzz(14);
