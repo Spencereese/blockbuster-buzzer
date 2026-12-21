@@ -136,6 +136,7 @@
       var v = m.votes || 0;
       return "Best doodle: " + m.name + (v ? ", " + v + (v === 1 ? " vote." : " votes.") : ".");
     }
+    if (m.kind === "punchline") return "Punchline winner: " + m.name + (m.n ? ", " + m.n + "." : ".");
     return m.line || "";
   }
   function joinNames(list) {
@@ -158,6 +159,7 @@
     if (next.kind === "bankrupt") return (Number(next.amt) || 0) > (Number(cur.amt) || 0);
     if (next.kind === "close") return (Number(next.dist) || 0) < (Number(cur.dist) || 1e15);
     if (next.kind === "doodle") return (Number(next.votes) || 0) > (Number(cur.votes) || 0);
+    if (next.kind === "punchline") return (Number(next.n) || 0) > (Number(cur.n) || 0);
     if (next.kind === "road") return (Number(next.n) || 0) > (Number(cur.n) || 0);
     return true;
   }
@@ -382,6 +384,15 @@
       ctx.lineTo(8, -22);
       ctx.closePath();
       ctx.fill();
+    } else if (id === "punchline") {
+      ctx.beginPath();
+      ctx.rect(-8, -22, 16, 28);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 14, 10, 0, Math.PI);
+      ctx.strokeStyle = "#1a1030";
+      ctx.lineWidth = 5;
+      ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.arc(0, -4, 14, 0, Math.PI * 2);

@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.131.0",
+  version: "2.132.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -748,6 +748,58 @@ window.HUB = {
       }
     },
     {
+      id: "punchline",
+      title: "Punchline",
+      blurb: "Write the funnier line. The room votes.",
+      players: [3, 10],
+      mins: 12,
+      href: "companions/punchline/index.html",
+      mark: "PL",
+      ready: true,
+      category: "game",
+      shelf: "party",
+      theme: {
+        bg: "#16080e",
+        bgGlow: "#6a1830",
+        bgDeep: "#0c0408",
+        surface: "#2a1018",
+        surface2: "#1e0c14",
+        ink: "#fff6ea",
+        inkDim: "#e4c4b0",
+        accent: "#f0b429",
+        accentHi: "#ffd56a",
+        accentInk: "#2a1608",
+        line: "rgba(240, 180, 41, 0.55)",
+        danger: "#ff7a6a",
+        dangerHi: "#ffb3a8",
+        bar: "rgba(12, 4, 8, 0.94)",
+        barInk: "#f0b429",
+        glow: "rgba(240, 180, 41, 0.35)",
+        markFrom: "#f0b429",
+        markTo: "#6a1830",
+        markInk: "#2a1608",
+        title: "#ffe7a8",
+        focus: "#ffe7a8",
+        hot: "#ffe7a8",
+        overBg: "#5a1830",
+        overInk: "#fff6ea",
+        bannerBg: "rgba(22, 8, 14, 0.92)",
+        themeColor: "#16080e",
+        scheme: "dark",
+        motif: "stage",
+        cardBg: "linear-gradient(160deg, #6a1830 0%, #2a1018 55%, #16080e 100%)"
+      },
+      rules: {
+        summary: [
+          "3 to 10 players. Open Punchline on the TV, or host from a phone. Everyone scans the QR code. The first phone in hosts and still plays.",
+          "Rounds 1 and 2: each player gets two prompts and writes a short punchline for each. Every prompt is a head-to-head between two players.",
+          "The TV shows one matchup at a time. Everyone else votes for the funnier answer. Authors wait while their lines are up.",
+          "Each vote scores. A unanimous vote is a Clean Sweep and pays a bonus.",
+          "Round 3, the Closer: everyone gets the same prompt. Vote gold, silver, and bronze for double points. Highest score wins."
+        ]
+      }
+    },
+    {
       id: "wtj",
       title: "Who's the Jew?",
       blurb: "Secret roles. Blend in, or spot who doesn't fit.",
@@ -1282,7 +1334,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

@@ -46,6 +46,7 @@
     { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/close/index.html", blurb: "Guess the weird number. Closest without going over wins." },
     { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act the clue. No talking. Your team guesses." },
     { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write it, draw it, guess it. See how it goes wrong." },
+    { id: "punchline", players: [3, 10], occasion: ["party", "family"], href: "companions/punchline/index.html", blurb: "Write the funnier line. The room votes." },
     { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot who doesn't fit." },
     { id: "ridgefire", players: [1, 4], occasion: ["party", "family"], href: "companions/ridgefire/index.html", blurb: "Co-op run-and-gun. Hold your phone sideways." },
     { id: "blockbuster", players: [2, 12], occasion: ["party", "family"], href: "companions/blockbuster/index.html", blurb: "Teams buzz movie titles, then clue the cards they win." },
