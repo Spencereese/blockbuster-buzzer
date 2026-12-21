@@ -17,7 +17,8 @@
   var START = {
     trivia: "hub", blockbuster: "hub", take5tv: "hub", words: "hub",
     wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html", ringout: "companions/ringout/tv.html",
-    roadtrip: "companions/roadtrip/tv.html"
+    roadtrip: "companions/roadtrip/tv.html",
+    vault: "companions/vault/tv.html"
   };
   var FALLBACK = { players: [2, 8], mins: 20 };
   var PLAYERS = [0, 2, 3, 4, 5, 6, 7, 8];

@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.133.0",
+  version: "2.134.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1337,6 +1337,54 @@ window.HUB = {
       }
     },
     {
+      id: "vault",
+      title: "Vault Heist",
+      blurb: "Push your luck across 5 vaults. Split the gold, bail before a second trap, and steal relics solo.",
+      players: [2, 10],
+      mins: 12,
+      href: "companions/vault/index.html",
+      mark: "VH",
+      icon: "tv",
+      ready: true,
+      needsTv: true,
+      category: "game",
+      shelf: "strategy",
+      theme: {
+        bg: "#0d0f14",
+        bgGlow: "#262012",
+        bgDeep: "#07080b",
+        surface: "#171b24",
+        surface2: "#10131b",
+        ink: "#f4efe6",
+        inkDim: "#b7c0d1",
+        accent: "#e8b84a",
+        accentHi: "#ffe399",
+        accentInk: "#0d0f14",
+        line: "rgba(232, 184, 74, 0.45)",
+        danger: "#ff4d5a",
+        dangerHi: "#ff8a93",
+        bar: "rgba(13, 15, 20, 0.94)",
+        barInk: "#e8b84a",
+        glow: "rgba(232, 184, 74, 0.35)",
+        markFrom: "#e8b84a",
+        markTo: "#8a6214",
+        markInk: "#0d0f14",
+        title: "#ffe399",
+        themeColor: "#0d0f14",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #252015 0%, #141822 58%, #0d0f14 100%)"
+      },
+      rules: {
+        summary: [
+          "Crack 5 high-security vaults. Each step flips a Loot, Relic, or Trap card on the TV.",
+          "Loot splits evenly among everyone still inside; leftovers drop to the Vault Floor.",
+          "Secretly tap STAY or BAIL on your phone. Bailers bank their bag plus an equal split of floor loot.",
+          "Relics are claimed only if a single player bails alone.",
+          "Hit a second matching trap in the same vault and everyone still inside busts and loses their unbanked bag."
+        ]
+      }
+    },
+    {
       id: "timer",
       title: "Timer",
       blurb: "A countdown.",
@@ -1386,7 +1434,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

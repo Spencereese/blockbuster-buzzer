@@ -142,6 +142,17 @@
       motif: svg("0 0 100 100", '<rect x="12" y="18" width="42" height="62" rx="6" fill="#f2fffc" transform="rotate(-12 33 49)"/>' +
         '<rect x="42" y="16" width="44" height="64" rx="6" fill="#d2fff4" stroke="#5ee0c5" stroke-width="3"/>' +
         '<path d="M54 36h22M54 48h16M54 64l6 6 12-14" fill="none" stroke="#0e6e68" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
+    },
+    vault: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#0d0f14"/>' +
+        '<rect x="6" y="6" width="36" height="36" rx="8" fill="#171b24" stroke="#e8b84a" stroke-width="2.5"/>' +
+        '<circle cx="24" cy="24" r="11" fill="none" stroke="#e8b84a" stroke-width="2.6"/>' +
+        '<path d="M24 14v20M14 24h20" stroke="#e8b84a" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<circle cx="24" cy="24" r="4" fill="#38d39f"/>'),
+      motif: svg("0 0 100 100", '<rect x="12" y="12" width="76" height="76" rx="16" fill="#171b24" stroke="#e8b84a" stroke-width="6"/>' +
+        '<circle cx="50" cy="50" r="24" fill="none" stroke="#e8b84a" stroke-width="6"/>' +
+        '<path d="M50 28v44M28 50h44" stroke="#e8b84a" stroke-width="6" stroke-linecap="round"/>' +
+        '<circle cx="50" cy="50" r="9" fill="#38d39f"/>')
     }
   };
 })();
