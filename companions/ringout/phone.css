@@ -1,0 +1,122 @@
+/* Phone controller. The player's color is --me, set from the TV roster. */
+.ro-needs {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--accent, #f0b429);
+  background: rgba(240, 180, 41, 0.16);
+  text-align: center;
+}
+.ro-needs b {
+  display: block;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--title, #ffe7b0);
+}
+.ro-needs span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink, #fff4e8);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.ro-avs { display: flex; flex-wrap: wrap; }
+.ro-avs button {
+  width: 44px;
+  height: 44px;
+  margin: 0 8px 8px 0;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  padding: 0;
+}
+.ro-avs button.is-on { border-color: #fff4e8; box-shadow: 0 0 0 2px #2a1608; }
+.ro-avs button.is-taken { opacity: 0.28; }
+.ro-pad {
+  --me: #ff4d4d;
+  --me-dark: #9d1c1c;
+  --me-ink: #3a0909;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 72px);
+  padding: 8px 16px 20px;
+  touch-action: none;
+  user-select: none;
+}
+.ro-me { display: flex; align-items: center; }
+.ro-portrait {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 3px solid var(--me);
+}
+.ro-who { margin-left: 12px; }
+.ro-who strong { display: block; font-size: 22px; color: var(--ink, #fff4e8); }
+.ro-who span {
+  display: inline-block;
+  margin-top: 2px;
+  letter-spacing: 0.22em;
+  font-weight: 800;
+  color: var(--me);
+}
+.ro-status {
+  margin: 8px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--title, #ffe7b0);
+}
+.ro-controls {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-top: 12px;
+}
+.ro-stick {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  border: 4px solid var(--me);
+  touch-action: none;
+}
+.ro-nub {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  margin-left: -37px;
+  margin-top: -37px;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: var(--me);
+  border: 3px solid #fff4e8;
+  box-shadow: 0 6px 0 var(--me-dark);
+}
+.ro-dash {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 4px solid #fff4e8;
+  background: var(--me);
+  color: #fff4e8;
+  box-shadow: 0 8px 0 var(--me-dark);
+  overflow: hidden;
+  touch-action: none;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.ro-dash.is-ready { box-shadow: 0 8px 0 var(--me-dark), 0 0 18px rgba(255, 230, 140, 0.85); }
+.ro-cd {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 112px;
+  height: 112px;
+}
+.ro-dash-word { position: relative; z-index: 1; font-size: 22px; }
+.ro-pad.is-ko { filter: grayscale(0.7); }
+.ro-pad.is-win { background: radial-gradient(circle at 50% 0%, rgba(240, 180, 41, 0.35), transparent 60%); }
+.ro-again { margin-top: 16px; width: 100%; }
