@@ -41,6 +41,25 @@
     ctx.closePath();
   }
 
+  function nameLabel(ctx, text, x, y) {
+    var label = String(text || "");
+    var w, h;
+    ctx.font = "800 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    w = ctx.measureText(label).width + 14;
+    h = 20;
+    ctx.fillStyle = "#12080c";
+    rr(ctx, x - w / 2, y - h / 2, w, h, 8);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#12080c";
+    ctx.strokeText(label, x, y);
+    ctx.fillStyle = "#fff6ea";
+    ctx.fillText(label, x, y);
+    ctx.textBaseline = "alphabetic";
+  }
+
   function crown(ctx, x, y, s) {
     ctx.save();
     ctx.translate(x, y);
@@ -356,11 +375,8 @@
     ctx.arc(p.x + Math.cos(p.face) * 8, p.y + Math.sin(p.face) * 8, 6, 0, Math.PI * 2);
     ctx.fillStyle = col.ink;
     ctx.fill();
-    ctx.fillStyle = "#fff6ea";
-    ctx.font = "700 13px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(p.name, p.x, p.y - 30);
-    if (lead && lead.id === p.id && p.alive) crown(ctx, p.x, p.y - 46, 1);
+    nameLabel(ctx, p.name, p.x, p.y - 34);
+    if (lead && lead.id === p.id && p.alive) crown(ctx, p.x, p.y - 52, 1);
     ctx.globalAlpha = 1;
   }
 
