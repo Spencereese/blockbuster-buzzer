@@ -14,7 +14,11 @@
     messagingSenderId: "364430667607"
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
-  var BASE_CHOICE_SEC = 15;
+  var BASE_CHOICE_SEC = 12;
+  var LATE_CHOICE_SEC = 10;
+  var RX_GAP_MS = 1500;
+  var RX_MAX_BUBBLES = 4;
+  var RX_SHOW_MS = 2600;
   var REVEAL_MS = 2800;
   var BUST_MS = 3400;
   var FLIP_MS = 950;
@@ -49,6 +53,8 @@
   var publicState = null;
   var lastCmdN = 0;
   var seenRx = {};
+  var rxLastAt = {};
+  var rxChips = {};
   var phaseTimer = 0;
   var tickTimer = 0;
   var muted = false;
@@ -177,10 +183,14 @@
   }
 
   /* ---------- House Rules Timer ---------- */
+  /* 12s per card, 10s once 2+ traps are already out in this vault, scaled by House Rules. */
   function choiceSeconds() {
-    var sec = BASE_CHOICE_SEC;
+    var base = BASE_CHOICE_SEC;
+    var sec;
+    if (state && state.seenTraps && state.seenTraps.length >= 2) base = LATE_CHOICE_SEC;
+    sec = base;
     if (window.GnHouse && typeof window.GnHouse.scaleSec === "function") {
-      sec = window.GnHouse.scaleSec(BASE_CHOICE_SEC);
+      sec = window.GnHouse.scaleSec(base);
     }
     return Math.max(8, Math.round(sec));
   }
@@ -330,11 +340,24 @@
     return true;
   }
 
+  /* Active players who never locked a choice before the deadline (auto-STAY). */
+  function timedOutIds(ch) {
+    var out = [];
+    var active = state ? E.activeIds(state) : [];
+    var i;
+    for (i = 0; i < active.length; i++) {
+      if (!ch[active[i]]) out.push(active[i]);
+    }
+    return out;
+  }
+
   function resolveTurnFromRoom() {
     if (!state || !isAuthority() || state.phase !== "choose") return;
     clearPhaseTimer();
     var ch = collectTurnChoices();
+    var timedOut = timedOutIds(ch);
     var rev = E.resolveChoices(state, ch);
+    rev.timedOut = timedOut;
     if (rev.bailers.length > 0) playSfx("bail");
     else playSfx("flip");
     syncSnapshot(0, choiceSeconds());
@@ -382,7 +405,7 @@
       places.push({
         name: snap.standings[i].name,
         score: snap.standings[i].bank,
-        place: i + 1
+        place: snap.standings[i].rank || (i + 1)
       });
     }
     if (window.GNNight.finish({ game: "vault", title: "Vault Heist", key: key, places: places }) && db) {
@@ -398,31 +421,56 @@
     el.className = "vh-bust-flash is-on";
   }
 
-  /* ---------- Reactions Toast ---------- */
+  /* ---------- Reactions Toast ----------
+     One bubble per player (a new reaction replaces that player's bubble),
+     max 4 bubbles, shown in the header strip so they never cover the card
+     or the reveal bar. TV also ignores repeats from one player < 1.5s apart. */
   function checkReactions(rxMap, playersMap) {
     if (!rxMap || !playersMap) return;
-    var k, rec, name, label;
+    var k, rec, name, label, now;
     for (k in rxMap) {
       if (!rxMap.hasOwnProperty(k)) continue;
       rec = rxMap[k];
       if (!rec || !rec.n || seenRx[k] === rec.n) continue;
       seenRx[k] = rec.n;
+      now = Date.now();
+      if (rxLastAt[k] && now - rxLastAt[k] < RX_GAP_MS) continue;
+      rxLastAt[k] = now;
       name = playersMap[k] && playersMap[k].name ? playersMap[k].name : "Crew";
       label = E.REACTIONS[rec.k] || "";
-      if (label) popReaction(name, label);
+      if (label) popReaction(k, name, label);
     }
   }
 
-  function popReaction(name, label) {
+  function dropChip(uidKey) {
     var box = els["vh-rx-toast"];
+    var chip = rxChips[uidKey];
+    if (chip && box && chip.parentNode === box) box.removeChild(chip);
+    delete rxChips[uidKey];
+  }
+
+  function popReaction(uidKey, name, label) {
+    var box = els["vh-rx-toast"];
+    var chip;
     if (!box) return;
-    var chip = document.createElement("div");
+    dropChip(uidKey);
+    while (box.children.length >= RX_MAX_BUBBLES && box.firstChild) {
+      var first = box.firstChild;
+      var fk;
+      for (fk in rxChips) {
+        if (rxChips.hasOwnProperty(fk) && rxChips[fk] === first) delete rxChips[fk];
+      }
+      box.removeChild(first);
+    }
+    chip = document.createElement("div");
     chip.className = "vh-rx-chip";
+    chip.setAttribute("data-uid", uidKey);
     chip.textContent = name + ": " + label;
     box.appendChild(chip);
+    rxChips[uidKey] = chip;
     setTimeout(function () {
-      if (chip.parentNode === box) box.removeChild(chip);
-    }, 2400);
+      if (rxChips[uidKey] === chip) dropChip(uidKey);
+    }, RX_SHOW_MS);
   }
 
   /* ---------- Rendering ---------- */
@@ -539,6 +587,15 @@
       var sub = rev.soloRelicVal > 0
         ? ("SOLO RELIC STEAL: " + rev.soloRelicNames.join(", ") + " (+$" + rev.soloRelicVal + "M)!")
         : (rev.stayers.length ? (rev.stayers.length + " pushing deeper into Vault " + snap.vault + "...") : "Vault cleared! Moving to summary...");
+      var timedNames = [];
+      var timedOut = rev.timedOut || [];
+      for (i = 0; i < timedOut.length; i++) {
+        if (snap.players[timedOut[i]]) timedNames.push(snap.players[timedOut[i]].name + " timed out -> STAY");
+      }
+      if (timedNames.length) {
+        if (!rev.bailers.length && timedOut.length === rev.stayers.length) title = "NOBODY BAILED — CREW STAYS";
+        sub = timedNames.join(" · ") + " · " + sub;
+      }
       setHtml(els["vh-reveal-bar"], '<div class="vh-reveal-van">' + E.svg.getawayVan() + '</div><div class="vh-reveal-copy"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>');
       show(els["vh-reveal-bar"], true);
     } else {
@@ -568,7 +625,7 @@
         badgeText = "BAIL +$" + p.lastGain + "M";
         badgeCls += " is-bail";
       } else if (snap.phase === "reveal" && p.lastChoice === "stay") {
-        badgeText = "STAY";
+        badgeText = (snap.lastReveal && snap.lastReveal.timedOut && snap.lastReveal.timedOut.indexOf(pid) !== -1) ? "TIMED OUT" : "STAY";
         badgeCls += " is-stay";
       } else if (p.lastChoice === "bust") {
         rowCls += " is-bust";
@@ -610,12 +667,14 @@
         art = E.svg.trap(sum.trapId);
         title = sum.trapName + " Triggered!";
         sub = "$" + sum.lostTotal + "M in unbanked bags lost. One " + sum.trapName + " card permanently disarmed.";
+        if (sum.lostRelics && sum.lostRelics.length) sub += " " + E.lostRelicNote(sum.lostRelics) + ".";
       } else {
         cls += " is-relic";
         tag = "VAULT " + sum.vault + " COMPLETE";
         art = E.svg.getawayVan();
         title = "Clean Getaway!";
         sub = snap.vault >= snap.maxVaults ? "All 5 vaults cracked. Ready for the final payout." : ("Ready to crack Vault " + (snap.vault + 1) + ".");
+        if (sum.lostRelics && sum.lostRelics.length) sub += " " + E.lostRelicNote(sum.lostRelics) + ".";
       }
     } else if (lc) {
       if (lc.kind === "loot") {
@@ -623,7 +682,11 @@
         tag = "LOOT FOUND";
         art = E.svg.loot(lc.val);
         title = "$" + lc.val + "M Haul";
-        sub = "+$" + lc.share + "M to each of " + lc.activeCount + " inside" + (lc.rem > 0 ? (" · $" + lc.rem + "M drops to floor") : " · clean split");
+        if (lc.share === 0) {
+          sub = "Too small to split — all $" + lc.val + "M goes to the floor";
+        } else {
+          sub = "+$" + lc.share + "M to each of " + lc.activeCount + " inside" + (lc.rem > 0 ? (" · $" + lc.rem + "M drops to floor") : " · clean split");
+        }
       } else if (lc.kind === "relic") {
         cls += " is-relic";
         tag = "RARE RELIC";
@@ -642,6 +705,12 @@
         art = E.svg.trap(lc.trap);
         title = lc.name + "!";
         sub = "Everyone still inside loses their unbanked bag ($" + lc.lostTotal + "M wiped)!";
+        if (snap.floorRelics && snap.floorRelics.length) {
+          var lostNow = [];
+          var li;
+          for (li = 0; li < snap.floorRelics.length; li++) lostNow.push(snap.floorRelics[li].name);
+          sub += " " + E.lostRelicNote(lostNow) + ".";
+        }
       }
     }
 
@@ -663,7 +732,12 @@
     setText(els["tv-room"], "ROOM " + code);
     var st = snap.standings || [];
     if (st.length) {
-      setText(els["vh-winner"], st[0].name + " Wins with $" + st[0].bank + "M!");
+      var topNames = E.topTiedNames(st);
+      if (topNames.length > 1) {
+        setText(els["vh-winner"], "TIE! " + E.joinNames(topNames) + " — $" + st[0].bank + "M each");
+      } else {
+        setText(els["vh-winner"], st[0].name + " Wins with $" + st[0].bank + "M!");
+      }
     } else {
       setText(els["vh-winner"], "Heist Complete!");
     }
@@ -672,8 +746,9 @@
     var i, p;
     for (i = 0; i < st.length; i++) {
       p = st[i];
-      listHtml += '<li class="vh-final-row' + (i === 0 ? " is-first" : "") + '">' +
-        '<span class="vh-final-rank">#' + (i + 1) + '</span>' +
+      var rk = p.rank || (i + 1);
+      listHtml += '<li class="vh-final-row' + (rk === 1 ? " is-first" : "") + '">' +
+        '<span class="vh-final-rank">#' + rk + (p.tied ? " (Tied)" : "") + '</span>' +
         '<span class="vh-final-name">' + esc(p.name) + '</span>' +
         '<span class="vh-final-meta">' + p.cleanVaults + ' escapes · ' + p.relics + ' relics · ' + p.busts + ' busts</span>' +
         '<span class="vh-final-score">$' + p.bank + 'M</span>' +
@@ -686,7 +761,7 @@
     for (i = 0; i < aw.length; i++) {
       awHtml += '<div class="vh-award-card">' +
         '<p class="vh-award-title">' + esc(aw[i].title) + '</p>' +
-        '<p class="vh-award-winner">' + esc(aw[i].winner) + '<span class="vh-award-detail">' + esc(aw[i].detail) + '</span></p>' +
+        '<p class="vh-award-winner">' + esc(aw[i].winner) + ' · <span class="vh-award-detail">' + esc(aw[i].detail) + '</span></p>' +
         '</div>';
     }
     setHtml(els["vh-awards-list"], awHtml);
@@ -807,7 +882,6 @@
     if (els["tv-change"]) {
       els["tv-change"].onclick = function () {
         var q = [];
-        if (code) q.push("room=" + code);
         if (EMU) q.push("emu=1");
         if (VIA) q.push("via=" + VIA);
         location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));

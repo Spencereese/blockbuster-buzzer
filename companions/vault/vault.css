@@ -345,3 +345,66 @@
   font-weight: 700;
 }
 .vh-over-list li.is-me { border-color: #e8b84a; }
+
+
+/* Vault Heist polish */
+.vh-host-pill, .vh-you-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.vh-host-pill { background: #e8b84a; color: #0d0f14; }
+.vh-you-pill { border: 1px solid #38d39f; color: #38d39f; }
+.vh-urgency {
+  margin: 0 0 10px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #ff4d5a;
+  color: #0d0f14;
+  font-weight: 900;
+  text-align: center;
+  animation: vhUrgencyPulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes vhUrgencyPulse { from { opacity: 0.75; } to { opacity: 1; } }
+#p-timer.is-low { background: #ff4d5a; color: #0d0f14; }
+.vh-camp-strip {
+  margin: 6px 0 8px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0d0f14;
+  border: 1px solid rgba(232, 184, 74, 0.45);
+  color: #f4efe6;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+}
+.vh-lost-relic {
+  margin: 4px 0 8px 0;
+  color: #ffb3b8;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+}
+.vh-rx-btn:disabled, .vh-rx-btn.is-cool { opacity: 0.45; }
+.vh-welcome {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #38d39f;
+  color: #0d0f14;
+  font-weight: 900;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  max-width: 92vw;
+  text-align: center;
+}

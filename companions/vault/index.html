@@ -73,7 +73,7 @@
   <section class="vh-play" id="play" hidden>
     <div class="vh-top-strip">
       <span class="vh-badge vh-badge-gold" id="p-vault">VAULT 1/5</span>
-      <span class="vh-badge" id="p-timer" hidden>15s</span>
+      <span class="vh-badge" id="p-timer" hidden>12s</span>
       <span class="vh-badge vh-badge-floor" id="p-floor">FLOOR $0M</span>
     </div>
 
@@ -99,6 +99,7 @@
     <!-- Secret Choice Buttons -->
     <div class="vh-choice-zone" id="p-choice-zone" hidden>
       <p class="vh-choice-prompt">Secret Choice — Tap Before Timer Ends</p>
+      <p class="vh-urgency" id="p-urgency" role="status" hidden></p>
       <div class="vh-choice-btns">
         <button type="button" class="vh-choice-btn is-stay" id="btn-stay">
           <span class="vh-choice-head">STAY</span>
@@ -120,6 +121,8 @@
     <!-- Escaped / Busted Spectator + Couch Reactions -->
     <div class="vh-out-box" id="p-out-box" hidden>
       <p class="vh-out-title" id="p-out-title">ESCAPED SAFELY</p>
+      <p class="vh-camp-strip" id="p-camp-strip" hidden></p>
+      <p class="vh-lost-relic" id="p-lost-relic" hidden></p>
       <p class="vh-out-sub" id="p-out-sub">Your loot is locked in the vault bank. Send a reaction to the TV:</p>
       <div class="vh-rx-grid">
         <button type="button" class="vh-rx-btn" data-rx="greedy">GREEDY!</button>
@@ -144,6 +147,7 @@
       <button type="button" class="vh-btn vh-btn-gold" id="host-again">Play Again</button>
     </div>
   </section>
+  <div class="vh-welcome" id="p-welcome" role="status" hidden></div>
 </main>
 
 <script src="../../chrome.js"></script>
