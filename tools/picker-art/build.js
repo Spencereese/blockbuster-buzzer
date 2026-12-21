@@ -5,7 +5,7 @@ const fs = require("fs");
 const pw = require(process.env.PW || "playwright");
 const ROOT = path.resolve(__dirname, "../..");
 const OUT = path.join(ROOT, "picker-art");
-const IDS = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "quiz", "pursuit", "likely", "fibhunt", "buzzer", "spontuneous", "lobby", "roadtrip"];
+const IDS = ["trivia", "halls", "blockbuster", "take5tv", "words", "wheel", "close", "charades", "doodle", "wtj", "ridgefire", "quiz", "pursuit", "likely", "fibhunt", "buzzer", "spontuneous", "lobby", "roadtrip", "vault"];
 const ONLY = process.argv.slice(2);
 const LIST = ONLY.length ? IDS.filter(function (id) { return ONLY.indexOf(id) !== -1; }) : IDS;
 (async () => {
