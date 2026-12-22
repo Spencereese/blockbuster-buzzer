@@ -161,6 +161,14 @@
         '<rect x="42" y="16" width="44" height="64" rx="6" fill="#d2fff4" stroke="#5ee0c5" stroke-width="3"/>' +
         '<path d="M54 36h22M54 48h16M54 64l6 6 12-14" fill="none" stroke="#0e6e68" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
     },
+    blitz: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#0d111a"/>' +
+        '<circle cx="24" cy="25" r="17" fill="#1a2030" stroke="#f5b82e" stroke-width="2.6"/>' +
+        '<path d="M19 14h10v3l-3 1v12l3 1v3H19v-3l3-1V18l-3-1z" fill="#f5b82e"/>'),
+      motif: svg("0 0 100 100", '<circle cx="50" cy="52" r="38" fill="#1a2030" stroke="#f5b82e" stroke-width="6"/>' +
+        '<rect x="43" y="6" width="14" height="12" rx="3" fill="#ff5a5f"/>' +
+        '<path d="M38 30h24v7l-7 2v26l7 2v7H38v-7l7-2V39l-7-2z" fill="#f5b82e"/>')
+    },
     vault: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#0d0f14"/>' +
         '<rect x="6" y="6" width="36" height="36" rx="8" fill="#171b24" stroke="#e8b84a" stroke-width="2.5"/>' +
