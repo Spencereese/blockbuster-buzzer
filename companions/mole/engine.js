@@ -58,7 +58,7 @@
   function ms(S, key) {
     var n = T[key] || 0;
     if (key === "clue") n = ((S && S.timer) || 120) * 1000;
-    if (S && S.fast) n = Math.round(n * FAST);
+    if (S && S.fast && key !== "flip") n = Math.round(n * FAST);
     if (key === "clue" || key === "talk" || key === "vote" || key === "steal" || key === "spoken") n = Math.round(n * houseMul());
     return n;
   }

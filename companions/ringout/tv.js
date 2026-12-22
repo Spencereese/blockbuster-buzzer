@@ -260,11 +260,18 @@
       ph: phase,
       rd: sim ? sim.round : 0,
       ar: sim ? sim.arena : "stone",
+      an: sim ? (E.ARENA_NAMES[sim.arena] || "Ring") : "Classic Stone Ring",
       win: sim ? sim.winner : "",
       mw: sim ? sim.matchWinner : "",
+      tie: sim && sim.matchTie ? 1 : 0,
+      tw: sim ? (sim.matchTie || "") : "",
+      hd: sim && sim.phase === "over" ? E.matchHeadline(sim) : "",
       lead: lead ? lead.id : "",
       last: sim ? sim.lastKo : "",
       tm: sim && sim.phase === "fight" ? Math.max(0, Math.ceil(sim.roundLen - sim.time)) : 0,
+      al: sim ? E.living(sim).n : 0,
+      sh: sim && sim.phase === "fight" && sim.time > 1 ? 1 : 0,
+      sd: sim && sim.phase === "fight" && sim.radius <= 92 ? 1 : 0,
       p: list
     });
   }
@@ -288,6 +295,9 @@
     places = E.places(sim);
     if (!places.length) return;
     key = "ringout:" + code + ":" + matchSeq;
+    if (window.GNNight.noteMoment && E.nightLine(sim)) {
+      window.GNNight.noteMoment("ringout", { kind: "ringout", name: (E.leadersOf(sim)[0] && E.leadersOf(sim)[0].name) || "Ring Out", line: E.nightLine(sim) });
+    }
     if (window.GNNight.finish({ game: "ringout", title: "Ring Out", key: key, places: places }) && db) {
       window.GNNight.publish(db, code);
     }
@@ -319,8 +329,8 @@
     resize();
     ctx.clearRect(-40, -40, A.W + 80, A.H + 80);
     if (sim && sim.shake > 0.4) {
-      shakeX = (Math.random() - 0.5) * sim.shake;
-      shakeY = (Math.random() - 0.5) * sim.shake;
+      shakeX = (Math.random() - 0.5) * sim.shake * 0.72;
+      shakeY = (Math.random() - 0.5) * sim.shake * 0.72;
       ctx.translate(shakeX, shakeY);
     }
     if (!sim || sim.phase === "lobby") A.lobby(ctx, roster(), Date.now() / 1000);
@@ -371,6 +381,8 @@
         time: sim.time,
         winner: sim.winner,
         matchWinner: sim.matchWinner,
+        matchTie: sim.matchTie || "",
+        headline: E.matchHeadline(sim),
         orbs: sim.orbs.length,
         orb: sim.orbs.length && !sim.orbs[0].taken ? { kind: sim.orbs[0].kind, x: Math.round(sim.orbs[0].x), y: Math.round(sim.orbs[0].y) } : null,
         leader: (function () { var L = E.leaderOf(sim); return L ? L.name : ""; })(),
@@ -397,7 +409,21 @@
       if (kind === "win") {
         sim.players[0].wins = 3;
         sim.matchWinner = sim.players[0].name;
+        sim.matchTie = "";
         sim.phase = "over";
+      }
+      if (kind === "tie") {
+        if (sim.players[0]) sim.players[0].wins = 2;
+        if (sim.players[1]) sim.players[1].wins = 2;
+        sim.matchWinner = "";
+        sim.matchTie = E.joinAmp(E.leadersOf(sim));
+        sim.phase = "over";
+      }
+      if (kind === "roundwin") {
+        sim.phase = "roundover";
+        sim.phaseT = 3.2;
+        sim.winner = sim.players[0] ? sim.players[0].name : "";
+        sim.winFlash = 1;
       }
       if (kind === "podium") {
         scores = [3, 2, 1, 0, 0, 0, 0, 0];
@@ -420,6 +446,7 @@
         if (bot) {
           bot.wins = 3;
           sim.matchWinner = bot.name;
+          sim.matchTie = "";
         }
         if (human) human.lived = 2;
         sim.phase = "over";

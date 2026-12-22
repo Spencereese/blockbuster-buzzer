@@ -361,25 +361,25 @@
     ctx.restore();
   }
 
-  function tagBox(a, crownSpace) {
+  function tagBox(a) {
     return {
       l: a.x - a.w / 2,
       r: a.x + a.w / 2,
-      t: a.y - a.h / 2 - (crownSpace || 0),
+      t: a.y - a.h / 2,
       b: a.y + a.h / 2
     };
   }
 
   function tagsHit(a, b) {
-    var A = tagBox(a, 32);
-    var B = tagBox(b, 32);
-    return A.l < B.r && A.r > B.l && A.t < B.b && A.b > B.t;
+    var A = tagBox(a);
+    var B = tagBox(b);
+    return A.l < B.r + 4 && A.r + 4 > B.l && A.t < B.b + 3 && A.b + 3 > B.t;
   }
 
   function layoutTags(ctx, players, orbs) {
     var items = [];
     var blocks = [];
-    var i, j, pass, p, label, a, b, dx, dy, push, dist, need, block;
+    var i, j, pass, p, label, a, b, dx, dy, push, dist, need, block, overlapX, overlapY;
     ctx.font = "800 14px sans-serif";
     for (i = 0; i < players.length; i++) {
       p = players[i];
@@ -387,7 +387,7 @@
       items.push({
         p: p,
         x: p.x,
-        y: p.y - 42,
+        y: p.y - 50,
         w: ctx.measureText(label).width + 18,
         h: 20,
         label: label
@@ -397,7 +397,7 @@
       if (orbs[i].taken) continue;
       blocks.push({ x: orbs[i].x, y: orbs[i].y + 6, r: 62 });
     }
-    for (pass = 0; pass < 8; pass++) {
+    for (pass = 0; pass < 14; pass++) {
       for (i = 0; i < items.length; i++) {
         for (j = i + 1; j < items.length; j++) {
           a = items[i];
@@ -405,17 +405,21 @@
           if (!tagsHit(a, b)) continue;
           dx = b.x - a.x;
           dy = b.y - a.y;
+          overlapX = (a.w + b.w) / 2 + 6 - Math.abs(dx);
+          overlapY = (a.h + b.h) / 2 + 4 - Math.abs(dy);
           if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
-            a.y -= 12;
-            b.y += 12;
+            a.x -= 14;
+            b.x += 14;
+            a.y -= 8;
+            b.y += 8;
             continue;
           }
-          if (Math.abs(dy) >= Math.abs(dx) * 0.65) {
-            push = 10;
+          if (overlapY > 0 && (overlapX <= 0 || overlapY <= overlapX || Math.abs(dy) >= Math.abs(dx) * 0.45)) {
+            push = Math.max(8, overlapY / 2 + 2);
             if (dy >= 0) { a.y -= push; b.y += push; }
             else { a.y += push; b.y -= push; }
           } else {
-            push = 10;
+            push = Math.max(8, overlapX / 2 + 2);
             if (dx >= 0) { a.x -= push; b.x += push; }
             else { a.x += push; b.x -= push; }
           }
@@ -439,6 +443,10 @@
           a.x += dx / dist * push;
           a.y += dy / dist * push;
         }
+        if (a.x < 28) a.x = 28;
+        if (a.x > W - 28) a.x = W - 28;
+        if (a.y < 96) a.y = 96;
+        if (a.y > H - 36) a.y = H - 36;
       }
     }
     return items;
@@ -446,14 +454,10 @@
 
   function drawTags(ctx, players, lead, orbs) {
     var items = layoutTags(ctx, players, orbs);
-    var i, item, crownY;
+    var i, item;
     for (i = 0; i < items.length; i++) {
       item = items[i];
       ctx.globalAlpha = item.p.alive === false ? 0.4 : 1;
-      if (lead && lead.id === item.p.id) {
-        crownY = item.y - item.h / 2 - 16;
-        crown(ctx, item.x, crownY, 0.85);
-      }
       nameLabel(ctx, item.label, item.x, item.y);
       ctx.globalAlpha = 1;
     }
@@ -488,19 +492,26 @@
     return list;
   }
 
-  function drawFighter(ctx, p) {
+  function drawFighter(ctx, p, lead) {
     var col = colorOf(p.color);
-    var i, tr;
+    var i, tr, rad;
     if (!p.alive) {
       ctx.globalAlpha = 0.35;
     }
     for (i = 0; i < p.trail.length; i++) {
       tr = p.trail[i];
-      ctx.globalAlpha = (p.alive ? 0.18 : 0.08) * (i / p.trail.length);
+      rad = tr.dash ? 13 : 10;
+      ctx.globalAlpha = (p.alive ? (tr.dash ? 0.42 : 0.18) : 0.08) * ((i + 1) / p.trail.length);
       ctx.fillStyle = col.hex;
       ctx.beginPath();
-      ctx.arc(tr.x, tr.y, 10, 0, Math.PI * 2);
+      ctx.arc(tr.x, tr.y, rad, 0, Math.PI * 2);
       ctx.fill();
+      if (tr.dash) {
+        ctx.globalAlpha = 0.28 * ((i + 1) / p.trail.length);
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = p.alive ? 1 : 0.35;
     if (p.power === "heavy") {
@@ -550,29 +561,39 @@
     ctx.arc(p.x + Math.cos(p.face) * 8, p.y + Math.sin(p.face) * 8, 6, 0, Math.PI * 2);
     ctx.fillStyle = col.ink;
     ctx.fill();
+    if (lead && lead.id === p.id && p.alive) {
+      crown(ctx, p.x, p.y - 20, 0.72);
+    }
     ctx.globalAlpha = 1;
   }
 
   function drawHud(ctx, sim) {
-    var i, p, x, lead, remain, t;
-    ctx.fillStyle = "rgba(12, 8, 10, 0.72)";
-    rr(ctx, 16, 12, 280, 78, 12);
+    var i, p, lead, remain, t, pipX, n, w, col;
+    n = sim.players.length;
+    w = Math.max(320, 36 + n * 52);
+    ctx.fillStyle = "rgba(12, 8, 10, 0.78)";
+    rr(ctx, 16, 10, w, 100, 12);
     ctx.fill();
     ctx.fillStyle = "#ffe7b0";
-    ctx.font = "800 16px sans-serif";
+    ctx.font = "800 18px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText((eng().ARENA_NAMES[sim.arena] || "Ring") + "  Round " + sim.round + "/5", 28, 36);
+    ctx.fillText((eng().ARENA_NAMES[sim.arena] || "Ring") + "   Round " + sim.round + "/5", 28, 36);
     lead = eng().leaderOf(sim);
     for (i = 0; i < sim.players.length; i++) {
       p = sim.players[i];
-      ctx.fillStyle = colorOf(p.color).hex;
+      col = colorOf(p.color);
+      pipX = 40 + i * 52;
+      ctx.fillStyle = col.hex;
       ctx.beginPath();
-      ctx.arc(34 + i * 32, 62, 8, 0, Math.PI * 2);
+      ctx.arc(pipX, 64, 13, 0, Math.PI * 2);
       ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#fff4e8";
+      ctx.stroke();
       ctx.fillStyle = "#fff4e8";
-      ctx.font = "700 12px sans-serif";
+      ctx.font = "800 22px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(String(p.wins), 34 + i * 32, 80);
+      ctx.fillText(String(p.wins), pipX, 96);
     }
     remain = Math.max(0, sim.roundLen - sim.time);
     t = sim.phase === "fight" ? remain / sim.roundLen : 1;
@@ -603,11 +624,71 @@
     ctx.font = "700 13px sans-serif";
     ctx.textAlign = "left";
     ctx.fillText("Best of 5", 150, 519);
-    if (lead && lead.wins > 0 && sim.phase !== "lobby") {
-      ctx.fillStyle = "#ffe7b0";
-      ctx.textAlign = "right";
-      ctx.fillText("Leader: " + lead.name, 944, 519);
+    if (sim.phase !== "lobby") {
+      var leads = eng().leadersOf(sim);
+      if (leads.length === 1) {
+        ctx.fillStyle = "#ffe7b0";
+        ctx.textAlign = "right";
+        ctx.fillText("Leader: " + leads[0].name, 944, 519);
+      } else if (leads.length > 1) {
+        ctx.fillStyle = "#ffe7b0";
+        ctx.textAlign = "right";
+        ctx.fillText("Tied: " + eng().joinAmp(leads), 944, 519);
+      }
     }
+  }
+
+  function findWinner(sim) {
+    var i;
+    if (!sim || !sim.winner) return null;
+    for (i = 0; i < sim.players.length; i++) if (sim.players[i].name === sim.winner) return sim.players[i];
+    return null;
+  }
+
+  function drawRoundWin(ctx, sim) {
+    var win = findWinner(sim);
+    var col = win ? colorOf(win.color) : { hex: "#f0b429", dark: "#a36d00", ink: "#2c1c04" };
+    var age = Math.max(0, 3.4 - (sim.phaseT || 0));
+    var pop = age < 0.28 ? 0.72 + 0.38 * (age / 0.28) : 1;
+    var plateW = 520;
+    var plateH = 92;
+    var label = sim.winner ? sim.winner + " holds the ring" : "Round over";
+    ctx.fillStyle = "rgba(8, 4, 6, 0.38)";
+    ctx.fillRect(0, 0, W, H);
+    if (sim.winFlash > 0) {
+      ctx.strokeStyle = "rgba(255, 236, 170, " + Math.min(0.9, sim.winFlash) + ")";
+      ctx.lineWidth = 10 + (1 - sim.winFlash) * 18;
+      ctx.beginPath();
+      ctx.arc(eng().CX, eng().CY, sim.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (win) {
+      ctx.fillStyle = "rgba(255, 236, 170, 0.22)";
+      ctx.beginPath();
+      ctx.arc(win.x, win.y, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = col.hex;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(win.x, win.y, 40, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(eng().CX, eng().CY);
+    ctx.scale(pop, pop);
+    ctx.fillStyle = col.hex;
+    rr(ctx, -plateW / 2, -plateH / 2, plateW, plateH, 18);
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#fff4e8";
+    ctx.stroke();
+    ctx.fillStyle = col.ink;
+    ctx.font = "800 34px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, 0, 2);
+    ctx.restore();
+    ctx.textBaseline = "alphabetic";
   }
 
   function overlay(ctx, sim) {
@@ -615,21 +696,14 @@
     if (sim.phase === "count") {
       n = Math.ceil(sim.phaseT);
       if (n > 3) n = 3;
-      ctx.fillStyle = "rgba(8, 4, 6, 0.35)";
+      ctx.fillStyle = "rgba(8, 4, 6, 0.28)";
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = "#fff4e8";
       ctx.font = "800 92px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(n > 0 ? String(n) : "GO", eng().CX, eng().CY + 28);
+      ctx.fillText(n > 0 ? String(n) : "GO", eng().CX, eng().CY - 78);
     }
-    if (sim.phase === "roundover") {
-      ctx.fillStyle = "rgba(8, 4, 6, 0.45)";
-      ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#ffe7b0";
-      ctx.font = "800 42px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(sim.winner ? sim.winner + " holds the ring" : "Round over", eng().CX, eng().CY);
-    }
+    if (sim.phase === "roundover") drawRoundWin(ctx, sim);
     if (sim.phase === "over") drawVictory(ctx, sim);
     if (sim.flash > 0) {
       ctx.fillStyle = "rgba(255, 244, 220, " + (sim.flash * 0.45) + ")";
@@ -656,7 +730,8 @@
     ctx.font = "800 36px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText((sim.matchWinner || "Winner") + " wins", eng().CX, top + 78);
+    ctx.font = (eng().leadersOf(sim).length > 1 ? "800 28px sans-serif" : "800 36px sans-serif");
+    ctx.fillText(eng().matchHeadline(sim), eng().CX, top + 78);
     y = top + 108;
     for (i = 0; i < rows.length; i++) {
       row = rows[i];
@@ -690,6 +765,10 @@
       if (sim.waves[i].power) {
         ctx.strokeStyle = "rgba(255, 214, 90, " + Math.max(0, sim.waves[i].t * 1.8) + ")";
         ctx.lineWidth = 7;
+      } else if (sim.waves[i].dash || sim.waves[i].fall) {
+        ctx.strokeStyle = colorOf(sim.waves[i].col || 0).hex;
+        ctx.globalAlpha = Math.max(0, sim.waves[i].t * 2.2);
+        ctx.lineWidth = sim.waves[i].fall ? 6 : 5;
       } else {
         ctx.strokeStyle = "rgba(220, 180, 255, " + sim.waves[i].t * 1.6 + ")";
         ctx.lineWidth = 4;
@@ -697,10 +776,11 @@
       ctx.beginPath();
       ctx.arc(sim.waves[i].x, sim.waves[i].y, sim.waves[i].r, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     for (i = 0; i < sim.orbs.length; i++) if (!sim.orbs[i].taken) drawOrb(ctx, sim.orbs[i]);
     lead = eng().leaderOf(sim);
-    for (i = 0; i < sim.players.length; i++) drawFighter(ctx, sim.players[i]);
+    for (i = 0; i < sim.players.length; i++) drawFighter(ctx, sim.players[i], lead);
     drawTags(ctx, sim.players, lead, sim.orbs);
     for (i = 0; i < sim.sparks.length; i++) {
       spark = sim.sparks[i];
@@ -715,10 +795,20 @@
         ctx.fillStyle = "#fff6ea";
         ctx.fillText(spark.word || "", spark.x, spark.y);
         ctx.textBaseline = "alphabetic";
-      } else if (spark.kind === "power") {
-        ctx.fillStyle = "#ffe56a";
+      } else if (spark.kind === "power" || spark.kind === "cheer") {
+        ctx.fillStyle = spark.kind === "cheer" ? "#ffe56a" : "#ffe56a";
         ctx.beginPath();
-        ctx.arc(spark.x, spark.y, 4, 0, Math.PI * 2);
+        ctx.arc(spark.x, spark.y, spark.kind === "cheer" ? 5 : 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (spark.kind === "hit") {
+        ctx.fillStyle = "#fff4e8";
+        ctx.fillRect(spark.x, spark.y, 4, 4);
+        ctx.fillStyle = "#f0b429";
+        ctx.fillRect(spark.x + 2, spark.y - 2, 3, 3);
+      } else if (spark.kind === "fall" || spark.kind === "splash" || spark.kind === "ko") {
+        ctx.fillStyle = spark.kind === "splash" ? "#9fd4ea" : spark.kind === "fall" ? "#ffe7b0" : "#fff4e8";
+        ctx.beginPath();
+        ctx.arc(spark.x, spark.y, spark.kind === "fall" ? 5 * (spark.t / spark.life) : 3.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.fillStyle = spark.kind === "boing" ? "#ffe56a" : spark.kind === "meteor" ? "#ff7a2a" : "#fff4e8";

@@ -231,7 +231,11 @@
         if (e.k === "brief") snd.brief();
         else if (e.k === "clue" || e.k === "spoken") snd.lock();
         else if (e.k === "vote") { snd.tension(); }
-        else if (e.k === "flip" || e.k === "split") snd.reveal();
+        else if (e.k === "flip" || e.k === "split") {
+          snd.tension();
+          setTimeout(function () { if (sfx()) sfx().reveal(); }, 700);
+          setTimeout(function () { if (sfx() && sfx().stamp) sfx().stamp(); }, 1280);
+        }
         else if (e.k === "steal") snd.steal();
         else if (e.k === "escape") snd.escape();
         else if (e.k === "agents" || e.k === "stealwin") snd.reveal();
@@ -314,40 +318,47 @@
     return map;
   }
   function podiumHtml() {
-    var order = S ? E.ranked(S) : [];
-    var ranks = rankMap();
-    var a = order[1], b = order[0], c = order[2];
-    var showCrown = S && E.topScore(S) > 0;
-    function step(pid, slot) {
-      var row, label, crown;
-      if (!pid) return '<div class="mo-step"></div>';
-      row = ranks[pid] || { place: slot, label: String(slot), score: (S.sc && S.sc[pid]) || 0 };
-      label = row.label || String(slot);
-      crown = showCrown && row.place === 1 && ART.crown ? ART.crown("mo-crown") : "";
-      return '<div class="mo-step">' + crown +
-        '<i style="background:' + avOf(pid) + '"></i><b>' + esc(nameOf(pid)) +
-        "</b><em>" + row.score + '</em><div class="mo-block mo-block-' + slot + (row.tied ? " is-tied" : "") + '">' + esc(label) + "</div></div>";
+    var rows = S && E.rankRows ? E.rankRows(S) : [];
+    var html = '<div class="mo-podium"><h2>Game Night Cup</h2><div class="mo-podium-cards">';
+    var i, row, pid;
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      pid = row.pid;
+      html += '<div class="mo-place-card' + (row.place === 1 ? " is-first" : "") + '">';
+      html += '<span class="mo-rank-badge">' + esc(row.label) + "</span>";
+      html += '<i style="background:' + avOf(pid) + '"></i>';
+      html += "<b>" + esc(nameOf(pid)) + "</b>";
+      html += "<em>" + row.score + "</em></div>";
     }
-    var rest = "", i, pid, row;
-    for (i = 3; i < order.length; i++) {
-      pid = order[i];
-      row = ranks[pid] || { label: String(i + 1), score: (S.sc && S.sc[pid]) || 0 };
-      rest += "<li><b>" + esc(row.label) + "</b> · " + esc(nameOf(pid)) + " · " + row.score + "</li>";
-    }
-    return '<div class="mo-podium"><h2>Game Night Cup</h2><div class="mo-steps">' +
-      step(a, 2) + step(b, 1) + step(c, 3) + "</div>" +
-      (rest ? '<ol class="mo-rest">' + rest + "</ol>" : "") + "</div>";
+    return html + "</div></div>";
   }
   function scoreHtml() {
-    var order = S ? E.ranked(S) : [], html = '<ol class="mo-rest">', i, pid, d, ranks = rankMap(), row;
+    var order = S ? E.ranked(S) : [], html = '<div class="mo-scoreboard">', i, pid, d, ranks = rankMap(), row, total;
     for (i = 0; i < order.length; i++) {
       pid = order[i];
       d = (S.delta && S.delta[pid]) || 0;
+      if (!(d > 0)) d = 0;
+      total = (S.sc && S.sc[pid]) || 0;
       row = ranks[pid];
-      html += "<li>" + (row ? esc(row.label) + " · " : "") + esc(nameOf(pid)) + " · " + ((S.sc && S.sc[pid]) || 0) +
-        (d ? " (+" + d + ")" : "") + tagsHtml(pid) + "</li>";
+      html += '<div class="mo-score-row"><i class="mo-dot" style="background:' + avOf(pid) + '"></i>';
+      html += "<b>" + esc(nameOf(pid)) + "</b>";
+      html += '<em>' + total + "</em>";
+      if (d > 0) html += '<span class="mo-gain">+' + d + "</span>";
+      html += tagsHtml(pid);
+      html += "</div>";
     }
-    return html + "</ol>";
+    return html + "</div>";
+  }
+  function sealCardsHtml() {
+    var list = seatedOrder(), html = '<div class="mo-seals">', i, pid, readyNow;
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      readyNow = E.readyOf(S, ready(), pid);
+      html += '<div class="mo-seal' + (readyNow ? " is-ready" : "") + '"><i style="background:' + avOf(pid) + '"></i>';
+      html += "<b>" + esc(nameOf(pid)) + "</b>";
+      html += '<span class="mo-ready-stamp">' + (readyNow ? "READY" : "SEALED") + "</span></div>";
+    }
+    return html + "</div>";
   }
 
   function renderGame() {
@@ -357,27 +368,26 @@
     if (S.ph === "brief") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Briefing";
+      html += '<div class="mo-folder"><p class="mo-folder-tab">Briefing</p>';
       html += '<p class="mo-kicker-tv">Check your phones</p><p class="mo-prompt-tv">Roles are dealt. Keep your card covered.</p>';
-      html += '<p class="mo-waitline">' + readyLine() + "</p>";
+      html += sealCardsHtml();
+      html += '<p class="mo-waitline">' + readyLine() + "</p></div>";
     } else if (S.ph === "clue") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = S.catName || "Category";
-      html += '<p class="mo-kicker-tv">' + esc(S.catName || "") + "</p>";
       html += gridHtml(false);
       html += '<div class="mo-prompt-card">' + esc(S.prompt || "") + "</div>";
       html += '<p class="mo-waitline">' + clueWait() + "</p>";
     } else if (S.ph === "spoken") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
-      kind = "Spoken clues";
+      kind = S.catName || "Spoken clues";
       who = S.o[S.speaker] || "";
-      html += '<p class="mo-kicker-tv">' + esc(S.catName || "") + "</p>";
       html += '<p class="mo-prompt-tv">' + esc(nameOf(who)) + " speaks</p>";
       html += gridHtml(false);
       html += '<div class="mo-prompt-card">' + esc(S.prompt || "") + "</div>";
     } else if (S.ph === "show" || S.ph === "talk") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
-      kind = S.ph === "talk" ? "Discuss" : "Clues";
-      html += '<p class="mo-kicker-tv">' + esc(S.catName || "") + "</p>";
+      kind = S.ph === "talk" ? "Discuss" : (S.catName || "Clues");
       html += gridHtml(false);
       html += clueCards();
       if (S.ph === "talk") {
@@ -390,18 +400,26 @@
       kind = "Vote";
       html += '<p class="mo-kicker-tv">Who is the Mole?</p>';
       html += gridHtml(false);
+      html += clueCards();
       html += '<p class="mo-waitline">Votes locked: ' + E.votedCount(S, votes(), liveOrder()) + " / " + seatedOrder().length + "</p>";
     } else if (S.ph === "flip") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Reveal";
-      html += '<div class="mo-reveal">';
-      html += '<div class="mo-stamp-wrap">' + (ART.stamp ? ART.stamp("mo-stamp") : "") + "</div>";
+      html += '<div class="mo-reveal mo-reveal-stage">';
       if (S.split) {
+        html += '<div class="mo-flip is-split"><div class="mo-flip-inner">';
+        html += '<div class="mo-flip-face mo-flip-back"><em>CLASSIFIED</em><b>Split dossier</b></div>';
+        html += '<div class="mo-flip-face mo-flip-front"><b>No majority</b><span class="mo-rubber is-split">SPLIT VOTE</span></div>';
+        html += "</div></div>";
         html += '<p class="mo-banner is-bad">Split Vote! No one caught. The Mole escapes!</p>';
       } else {
         html += '<p class="mo-kicker-tv">The room accused</p>';
-        html += '<div class="mo-dossier' + (S.caughtMole ? " is-mole" : " is-agent") + '"><b>' + esc(nameOf(S.suspect)) +
-          "</b><span>" + (S.caughtMole ? "THE MOLE" : "AGENT") + "</span></div>";
+        html += '<div class="mo-flip"><div class="mo-flip-inner">';
+        html += '<div class="mo-flip-face mo-flip-back"><em>CLASSIFIED</em><b>Suspect dossier</b><span>Eyes only</span></div>';
+        html += '<div class="mo-flip-face mo-flip-front' + (S.caughtMole ? " is-mole" : " is-agent") + '"><b>' +
+          esc(nameOf(S.suspect)) + '</b><span class="mo-rubber ' + (S.caughtMole ? "is-mole" : "is-agent") + '">' +
+          (S.caughtMole ? "THE MOLE" : "AGENT") + "</span></div>";
+        html += "</div></div>";
       }
       html += voteTallyHtml();
       html += "</div>";
@@ -430,7 +448,7 @@
     } else if (S.ph === "board") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Scores";
-      html += '<p class="mo-kicker-tv">Scoreboard</p>' + scoreHtml();
+      html += '<div class="mo-folder"><p class="mo-folder-tab">Scoreboard</p>' + scoreHtml() + "</div>";
     } else {
       html += '<p class="mo-prompt-tv">The Mole</p>';
     }
@@ -438,6 +456,10 @@
     setText(els["mo-kind"], kind);
     setHtml(els["mo-stage"], html);
     setHtml(els["mo-board"], boardHtml());
+    if (els["tv-game"]) {
+      if (S.ph === "board" || S.ph === "result") els["tv-game"].className = "tv-panel mo-game is-scorephase";
+      else els["tv-game"].className = "tv-panel mo-game";
+    }
     renderTimer();
     paintHost();
   }
@@ -459,7 +481,7 @@
   }
   function renderTimer() {
     var on = S && S.dl && (S.ph === "brief" || S.ph === "clue" || S.ph === "talk" || S.ph === "vote" || S.ph === "steal" || S.ph === "spoken");
-    var auto = S && S.nx && S.at && (S.ph === "show" || S.ph === "flip" || S.ph === "result" || S.ph === "board");
+    var auto = S && S.nx && S.at && (S.ph === "show" || S.ph === "flip" || S.ph === "result");
     var left, stealEl, talkEl;
     if (on || auto) els["mo-timer"].className = "mo-timer is-on"; else els["mo-timer"].className = "mo-timer";
     if (els["mo-timer-num"]) {

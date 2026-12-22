@@ -18,7 +18,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "me-name", "me-code", "me-status", "portrait", "stick", "nub", "btn-dash", "dash-ring", "btn-again", "needs-tv", "ko-card", "ko-alive", "ko-time", "ranks"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "me-name", "me-code", "me-status", "portrait", "stick", "nub", "btn-dash", "dash-ring", "btn-again", "needs-tv", "ko-card", "ko-alive", "ko-time", "ranks", "match-hud", "hud-round", "hud-arena", "hud-wins", "hud-ring", "controls"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -310,7 +310,8 @@
     var node = (room && room.ringout) || {};
     var raw = node.s;
     var mine, rows, place;
-    var phase, cd, status, knocked, waiting, locked;
+    var phase, cd, status, knocked, waiting, locked, hidePad, aliveN, ringWord, E;
+    E = window.RingEngine;
     if (typeof raw === "string" && raw) {
       try { snap = JSON.parse(raw); } catch (e) { snap = snap; }
     }
@@ -322,6 +323,7 @@
     knocked = phase === "fight" && !!(mine && !mine.a);
     waiting = !mine && (phase === "fight" || phase === "count" || phase === "roundover");
     locked = knocked || waiting;
+    hidePad = locked || phase === "over";
     if (els["dash-ring"]) els["dash-ring"].setAttribute("stroke-dashoffset", String(Math.round(CIRC * (locked ? 1 : cd))));
     if (els["btn-dash"]) {
       if (!locked && cd < 0.04) els["btn-dash"].className = "ro-dash is-ready";
@@ -335,13 +337,30 @@
     else if (phase === "fight") status = mine && mine.pw ? "Power: " + powerName(mine.pw) : "Stay in the ring";
     else if (phase === "roundover") status = snap.win ? snap.win + " holds the ring" : "Round over";
     else if (phase === "over") {
-      if (mine && snap.mw && mine.nm === snap.mw) status = "You won!";
+      if (snap.tie) {
+        if (mine && place === 1) status = "Tied for 1st!";
+        else status = snap.hd || ("Tie for 1st: " + (snap.tw || ""));
+      } else if (mine && snap.mw && mine.nm === snap.mw) status = "You won!";
       else if (mine && place) status = "You placed " + ordinal(place);
-      else status = (snap.mw || "Winner") + " wins the match";
+      else status = snap.hd || ((snap.mw || "Winner") + " wins");
     }
     setText(els["me-status"], status);
+    aliveN = 0;
+    if (snap && snap.p) {
+      for (i = 0; i < snap.p.length; i++) if (snap.p[i].a) aliveN += 1;
+    }
+    ringWord = "Waiting";
+    if (phase === "fight") ringWord = (snap && snap.sd) ? "Sudden Death" : (aliveN + " alive · " + ((snap && snap.sh) ? "Shrinking" : "Open ring"));
+    else if (phase === "count") ringWord = "Get ready";
+    else if (phase === "roundover") ringWord = "Round over";
+    else if (phase === "over") ringWord = "Match over";
+    setText(els["hud-round"], "Round " + ((snap && snap.rd) || 1) + " / 5");
+    setText(els["hud-arena"], (snap && snap.an) || "Classic Stone Ring");
+    setText(els["hud-wins"], "Wins " + (mine && typeof mine.w === "number" ? mine.w : 0));
+    setText(els["hud-ring"], ringWord);
     els.play.className = "ro-pad" + (knocked ? " is-ko" : "") + (waiting ? " is-wait" : "") + (phase === "over" ? " is-win" : "");
-    lockControls(locked);
+    lockControls(locked || hidePad);
+    if (els.controls) els.controls.style.display = hidePad ? "none" : "";
     show(els["ko-card"], knocked);
     if (knocked) {
       paintAlive(snap.p || []);

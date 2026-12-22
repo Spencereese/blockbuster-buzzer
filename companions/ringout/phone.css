@@ -42,6 +42,30 @@
   touch-action: none;
   user-select: none;
 }
+.ro-hud {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #1a1014;
+  border: 2px solid #f0c14a;
+}
+.ro-hud span {
+  display: inline-block;
+  margin: 3px 8px 3px 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff4e8;
+}
+.ro-hud-round { color: #ffe7b0; }
+.ro-hud-arena { color: #f0b429; }
+.ro-hud-ring {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #2a1418;
+  border: 2px solid #f0c14a;
+}
 .ro-me { display: flex; align-items: center; }
 .ro-portrait {
   width: 84px;
@@ -118,10 +142,9 @@
 }
 .ro-dash-word { position: relative; z-index: 1; font-size: 22px; }
 .ro-pad.is-ko .ro-controls,
-.ro-pad.is-wait .ro-controls {
-  opacity: 0.22;
-  pointer-events: none;
-  filter: grayscale(1);
+.ro-pad.is-wait .ro-controls,
+.ro-pad.is-win .ro-controls {
+  display: none;
 }
 .ro-pad.is-ko .ro-dash,
 .ro-pad.is-wait .ro-dash {

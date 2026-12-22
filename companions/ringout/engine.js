@@ -49,6 +49,8 @@
       seq: 1,
       winner: "",
       matchWinner: "",
+      matchTie: "",
+      winFlash: 0,
       lastKo: "",
       players: [],
       orbs: [],
@@ -76,7 +78,7 @@
       face: a + Math.PI,
       mass: 1,
       dashCd: 0,
-      dashMax: row.bot ? 3.6 : 1.35,
+      dashMax: row.bot ? 4.15 : 1.35,
       dashT: 0,
       charge: 1,
       power: "",
@@ -167,7 +169,9 @@
     }
     state.round = 0;
     state.matchWinner = "";
+    state.matchTie = "";
     state.winner = "";
+    state.winFlash = 0;
     state.roundLen = opts.roundLen || ROUND_SEC;
     beginRound(state);
   }
@@ -199,7 +203,7 @@
       p.face = a + Math.PI;
       p.mass = 1;
       p.dashCd = 0;
-      p.dashMax = p.bot ? 3.6 : 1.35;
+      p.dashMax = p.bot ? 4.15 : 1.35;
       p.dashT = 0;
       p.charge = 1;
       p.power = "";
@@ -212,7 +216,6 @@
       p.shockReady = false;
       p.trail = [];
     }
-    spawnOrb(state, true);
   }
 
   function syncPlayers(state, roster) {
@@ -314,7 +317,7 @@
       p.mass = 2.35;
       ev.push("power");
     } else if (kind === "turbo") {
-      p.dashMax = p.bot ? 2.4 : 0.55;
+      p.dashMax = p.bot ? 2.85 : 0.55;
       ev.push("power");
     } else if (kind === "shock") {
       shockwave(state, p, ev);
@@ -354,7 +357,8 @@
     p.dashT = 0.16;
     p.dashCd = p.dashMax;
     p.charge = 0;
-    burst(state, p.x, p.y, 8, 140, 0.28, "dash");
+    burst(state, p.x, p.y, 10, 160, 0.32, "dash");
+    state.waves.push({ x: p.x, y: p.y, r: 10, t: 0.22, dash: 1, col: p.color });
     ev.push("dash");
     if (p.shockReady || p.power === "shock") shockwave(state, p, ev);
   }
@@ -390,9 +394,13 @@
     b.vy += ny * impulse / mb * (b.grace > 0 ? 0.2 : 1);
     a.flash = 0.12;
     b.flash = 0.12;
-    burst(state, (a.x + b.x) / 2, (a.y + b.y) / 2, 7, 160, 0.22, "hit");
-    state.hitstop = 0.045;
-    state.shake = Math.max(state.shake, 6 + Math.min(10, Math.abs(rel) / 40));
+    burst(state, (a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(rel) > 180 ? 16 : 9, Math.abs(rel) > 180 ? 240 : 170, 0.28, "hit");
+    if (Math.abs(rel) > 140 || a.dashT > 0 || b.dashT > 0) {
+      state.hitstop = 0.045;
+      state.shake = Math.max(state.shake, 7 + Math.min(12, Math.abs(rel) / 32));
+    } else {
+      state.shake = Math.max(state.shake, 4 + Math.min(6, Math.abs(rel) / 50));
+    }
     ev.push("hit");
   }
 
@@ -443,7 +451,9 @@
     state.slow = 0.55;
     state.flash = 0.35;
     state.shake = Math.max(state.shake, 12);
-    burst(state, p.x, p.y, 16, 200, 0.5, state.arena === "lava" ? "lava" : "ko");
+    burst(state, p.x, p.y, 22, 240, 0.62, state.arena === "lava" ? "lava" : (state.arena === "ice" ? "splash" : "ko"));
+    burst(state, p.x, p.y, 10, 90, 0.7, "fall");
+    state.waves.push({ x: p.x, y: p.y, r: 8, t: 0.48, fall: 1, col: p.color });
     ev.push(state.arena === "ice" ? "splash" : "ko");
   }
 
@@ -466,6 +476,72 @@
     return best;
   }
 
+  function topWins(state) {
+    var i, most = 0;
+    for (i = 0; i < state.players.length; i++) {
+      if ((state.players[i].wins || 0) > most) most = state.players[i].wins || 0;
+    }
+    return most;
+  }
+
+  function leadersOf(state) {
+    var i, most = topWins(state), out = [];
+    if (!(most > 0)) return out;
+    for (i = 0; i < state.players.length; i++) {
+      if ((state.players[i].wins || 0) === most) out.push(state.players[i]);
+    }
+    out.sort(function (a, b) {
+      if (a.name < b.name) return -1;
+      if (a.name > b.name) return 1;
+      return 0;
+    });
+    return out;
+  }
+
+  function joinAmp(list) {
+    var names = [];
+    var i;
+    for (i = 0; i < list.length; i++) names.push(list[i].name || list[i]);
+    if (!names.length) return "";
+    if (names.length === 1) return names[0];
+    if (names.length === 2) return names[0] + " & " + names[1];
+    return names.slice(0, -1).join(", ") + " & " + names[names.length - 1];
+  }
+
+  function matchHeadline(state) {
+    var leads = leadersOf(state);
+    if (leads.length > 1) return "Tie for 1st: " + joinAmp(leads);
+    if (leads.length === 1) return leads[0].name + " wins";
+    if (state && state.matchWinner) return state.matchWinner + " wins";
+    return "Match over";
+  }
+
+  function phoneHeadline(state, mineName) {
+    var leads = leadersOf(state);
+    var i;
+    if (leads.length > 1) {
+      for (i = 0; i < leads.length; i++) if (mineName && leads[i].name === mineName) return "Tied for 1st!";
+      return "Tie for 1st: " + joinAmp(leads);
+    }
+    if (leads.length === 1 && mineName && leads[0].name === mineName) return "You won!";
+    if (leads.length === 1) return leads[0].name + " wins";
+    return "Match over";
+  }
+
+  function settleMatch(state) {
+    var leads = leadersOf(state);
+    if (leads.length > 1) {
+      state.matchWinner = "";
+      state.matchTie = joinAmp(leads);
+    } else if (leads.length === 1) {
+      state.matchWinner = leads[0].name;
+      state.matchTie = "";
+    } else {
+      state.matchWinner = "";
+      state.matchTie = "";
+    }
+  }
+
   function leaderOf(state) {
     var i, p, top = -1, n = 0, lead = null;
     for (i = 0; i < state.players.length; i++) {
@@ -485,8 +561,8 @@
     var edge, ang, tx, ty, mag, jitter, canDash;
     if (!p.alive) return { x: 0, y: 0, dash: false };
     edge = hypot(p.x - CX, p.y - CY);
-    jitter = Math.sin(state.time * 1.15 + (p.wobble || 0)) * 0.72;
-    if (edge > state.radius - 40) {
+    jitter = Math.sin(state.time * 1.05 + (p.wobble || 0)) * 0.92;
+    if (edge > state.radius - 32) {
       dx = CX - p.x;
       dy = CY - p.y;
     } else {
@@ -509,11 +585,11 @@
     ang = Math.atan2(dy, dx) + jitter;
     tx = Math.cos(ang);
     ty = Math.sin(ang);
-    canDash = state.time >= 2.5 && p.grace <= 0 && p.dashCd <= 0;
+    canDash = state.time >= 3.1 && p.grace <= 0 && p.dashCd <= 0;
     return {
       x: tx,
       y: ty,
-      dash: canDash && ((best && bestD < 92 && bestD > 58) || edge > state.radius - 26)
+      dash: canDash && ((best && bestD < 84 && bestD > 62) || edge > state.radius - 20)
     };
   }
 
@@ -591,21 +667,22 @@
   }
 
   function endRound(state, winner, ev) {
-    var i, lead, most = 0, tied = 0;
+    var lead, most, tied, i;
     state.phase = "roundover";
     state.phaseT = 3.4;
     state.winner = winner ? winner.name : "";
-    if (winner) winner.wins += 1;
+    state.winFlash = 1;
+    if (winner) {
+      winner.wins += 1;
+      burst(state, winner.x, winner.y, 28, 260, 0.7, "cheer");
+    }
     ev.push("round");
     lead = bestPlayer(state);
-    for (i = 0; i < state.players.length; i++) {
-      if (state.players[i].wins > most) most = state.players[i].wins;
-    }
+    most = topWins(state);
+    tied = 0;
     for (i = 0; i < state.players.length; i++) if (state.players[i].wins === most) tied += 1;
     if ((lead && lead.wins >= BEST) || state.round >= MAX_ROUNDS) {
-      if (tied === 1 || state.round >= MAX_ROUNDS) {
-        state.matchWinner = lead ? lead.name : "";
-      }
+      if (tied === 1 || state.round >= MAX_ROUNDS) settleMatch(state);
     }
   }
 
@@ -632,15 +709,15 @@
       ax = clamp(inp.x || 0, -1, 1);
       ay = clamp(inp.y || 0, -1, 1);
       if (p.bot) {
-        p.sx += (ax - p.sx) * Math.min(1, dt * 1.7);
-        p.sy += (ay - p.sy) * Math.min(1, dt * 1.7);
+        p.sx += (ax - p.sx) * Math.min(1, dt * 1.35);
+        p.sy += (ay - p.sy) * Math.min(1, dt * 1.35);
         ax = p.sx;
         ay = p.sy;
       }
       if (ax * ax + ay * ay > 0.04) p.face = Math.atan2(ay, ax);
-      p.vx += ax * (p.bot ? acc * 0.5 : acc) * dt;
-      p.vy += ay * (p.bot ? acc * 0.5 : acc) * dt;
-      if (inp.dash && !(p.bot && state.time < 2.5)) tryDash(state, p, ev);
+      p.vx += ax * (p.bot ? acc * 0.46 : acc) * dt;
+      p.vy += ay * (p.bot ? acc * 0.46 : acc) * dt;
+      if (inp.dash && !(p.bot && state.time < 3.1)) tryDash(state, p, ev);
       p.vx *= Math.pow(fric, dt * 60);
       p.vy *= Math.pow(fric, dt * 60);
       if (p.bot && state.time < 2.5) {
@@ -669,11 +746,11 @@
         if (p.powerT <= 0) {
           p.power = "";
           p.mass = 1;
-          p.dashMax = p.bot ? 3.6 : 1.35;
+          p.dashMax = p.bot ? 4.15 : 1.35;
         }
       }
-      p.trail.push({ x: p.x, y: p.y });
-      if (p.trail.length > 10) p.trail.shift();
+      p.trail.push({ x: p.x, y: p.y, dash: p.dashT > 0 ? 1 : 0 });
+      if (p.trail.length > (p.dashT > 0 ? 16 : 10)) p.trail.shift();
     }
 
     for (i = 0; i < state.players.length; i++) {
@@ -747,8 +824,9 @@
       state.slow -= dt;
       dt *= 0.38;
     }
-    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
     if (state.flash > 0) state.flash -= dt;
+    if (state.winFlash > 0) state.winFlash = Math.max(0, state.winFlash - dt * 0.85);
     stepSparks(state, dt);
 
     if (state.phase === "count") {
@@ -757,6 +835,7 @@
         state.phase = "fight";
         state.phaseT = 0;
         for (i = 0; i < state.players.length; i++) state.players[i].grace = 1.5;
+        if (!liveOrbs(state)) spawnOrb(state, true);
         ev.push("go");
       }
       return ev;
@@ -768,7 +847,7 @@
     if (state.phase === "roundover") {
       state.phaseT -= dt;
       if (state.phaseT <= 0) {
-        if (state.matchWinner) {
+        if (state.matchWinner || state.matchTie) {
           state.phase = "over";
           ev.push("win");
         } else {
@@ -778,7 +857,7 @@
           for (i = 0; i < state.players.length; i++) if (state.players[i].wins > most) most = state.players[i].wins;
           for (i = 0; i < state.players.length; i++) if (state.players[i].wins === most) tied += 1;
           if (lead && lead.wins >= BEST && tied === 1) {
-            state.matchWinner = lead.name;
+            settleMatch(state);
             state.phase = "over";
             ev.push("win");
           } else beginRound(state);
@@ -797,7 +876,7 @@
       d = hypot(p.x - orb.x, p.y - orb.y);
       if (d >= PR + 30) continue;
       if (p.bot) {
-        if (state.time < 7.5) continue;
+        if (state.time < 8.4) continue;
         if (d < bestB) { bestB = d; bot = p; }
       } else if (d < bestH) {
         bestH = d;
@@ -810,26 +889,73 @@
     applyPower(state, p, orb.kind, ev);
   }
 
-  function places(state) {
+  function nightLine(state) {
+    var leads = leadersOf(state);
     var humans = [];
-    var out = [];
-    var i, p, top, best;
+    var bots = [];
+    var i, p, top = 0, best = [], label;
     for (i = 0; i < state.players.length; i++) {
       p = state.players[i];
-      if (p.bot) continue;
-      humans.push({ name: p.name, score: p.wins || 0, lived: p.lived || 0 });
+      if (p.bot) bots.push(p);
+      else humans.push(p);
     }
-    if (!humans.length) return out;
+    if (!bots.length || !leads.length) return "";
+    for (i = 0; i < leads.length; i++) if (!leads[i].bot) return "";
+    if (leads.length === 1) label = leads[0].name + " (bot) won Ring Out.";
+    else {
+      label = "";
+      for (i = 0; i < leads.length; i++) {
+        if (i) label += i === leads.length - 1 ? " & " : ", ";
+        label += leads[i].name + " (bot)";
+      }
+      label += " won Ring Out.";
+    }
+    for (i = 0; i < humans.length; i++) if ((humans[i].wins || 0) > top) top = humans[i].wins || 0;
+    for (i = 0; i < humans.length; i++) if ((humans[i].wins || 0) === top) best.push(humans[i]);
+    best.sort(function (a, b) {
+      if (a.name < b.name) return -1;
+      if (a.name > b.name) return 1;
+      return 0;
+    });
+    if (!best.length) return label;
+    if (best.length === 1) return label + " Best human: " + best[0].name + ".";
+    return label + " Best human: " + joinAmp(best) + " (tie).";
+  }
+
+  function places(state) {
+    var humans = [];
+    var bots = [];
+    var out = [];
+    var i, p, top, best, botTop, leads;
+    leads = leadersOf(state);
+    botTop = 0;
+    for (i = 0; i < state.players.length; i++) {
+      p = state.players[i];
+      if (p.bot) {
+        bots.push({ name: String(p.name || "Bot") + " (bot)", score: p.wins || 0, lived: p.lived || 0 });
+        if ((p.wins || 0) > botTop) botTop = p.wins || 0;
+      } else {
+        humans.push({ name: p.name, score: p.wins || 0, lived: p.lived || 0 });
+      }
+    }
     top = 0;
     for (i = 0; i < humans.length; i++) if (humans[i].score > top) top = humans[i].score;
-    if (!(top > 0)) {
+    if (humans.length && !(top > 0) && !(botTop > 0)) {
       best = humans[0];
       for (i = 1; i < humans.length; i++) {
         if (humans[i].lived > best.lived || (humans[i].lived === best.lived && humans[i].name < best.name)) best = humans[i];
       }
       best.score = 1;
     }
+    if (leads.length && leads[0].bot && botTop > 0) {
+      for (i = 0; i < bots.length; i++) {
+        if (bots[i].score === botTop) out.push({ name: bots[i].name, score: bots[i].score + 20 });
+      }
+    }
     for (i = 0; i < humans.length; i++) out.push({ name: humans[i].name, score: humans[i].score });
+    if (!out.length) {
+      for (i = 0; i < bots.length; i++) out.push({ name: bots[i].name, score: bots[i].score });
+    }
     return out;
   }
 
@@ -846,7 +972,12 @@
     syncPlayers: syncPlayers,
     step: step,
     leaderOf: leaderOf,
+    leadersOf: leadersOf,
     living: living,
-    places: places
+    places: places,
+    matchHeadline: matchHeadline,
+    phoneHeadline: phoneHeadline,
+    nightLine: nightLine,
+    joinAmp: joinAmp
   };
 })(window);
