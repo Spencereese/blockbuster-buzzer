@@ -89,10 +89,9 @@ export const EMULATOR = (function () {
     return false;
   }
 })();
-/* Email and password sign-in is built but stays hidden until the Email/Password
-   provider is switched on for game-night-hub-sr in the Firebase console
-   (it answers PASSWORD_LOGIN_DISABLED today). Flip this to true after. */
-export const EMAIL_SIGNIN_ENABLED = EMULATOR || false;
+/* Email and password sign-in. The Email/Password provider is on for
+   game-night-hub-sr (passwordless email link stays off). */
+export const EMAIL_SIGNIN_ENABLED = true;
 if (EMULATOR) {
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
   connectDatabaseEmulator(db, "127.0.0.1", 9000);
