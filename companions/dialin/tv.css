@@ -75,6 +75,8 @@ body.tv {
 .di-scores .is-outer { background: #7aa2ff; }
 .di-scores .is-miss { background: #ffb4a8; color: #2a100c; }
 .di-next { position: absolute; right: 0; bottom: 0; }
+.di-reveal { position: absolute; left: 0; bottom: 0; }
+.is-noinput #tv-reveal { display: none !important; }
 .di-winner { margin: 0 0 1rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 5rem; text-transform: uppercase; color: #ffe08a; }
 .di-final { list-style: none; margin: 0 0 1.4rem; padding: 0; min-width: 28rem; }
 .di-final li { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 2rem; font-weight: 800; padding: 0.35rem 0; border-bottom: 2px solid rgba(246, 241, 230, 0.2); }

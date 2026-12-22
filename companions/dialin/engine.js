@@ -392,10 +392,24 @@
       s += '<line x1="' + n1(a.x) + '" y1="' + n1(a.y) + '" x2="' + n1(b.x) + '" y2="' + n1(b.y) + '" stroke="#f6f1e6" stroke-opacity="0.55" stroke-width="' + (tick % 5 ? 2 : 3) + '" stroke-linecap="round"/>';
     }
     var marks = o.markers || [];
+    var placed = [];
     for (i = 0; i < marks.length; i++) {
       if (typeof marks[i].pos !== "number") continue;
       a = pt(cx, cy, Ro + 22, marks[i].pos);
       s += '<circle cx="' + n1(a.x) + '" cy="' + n1(a.y) + '" r="9" fill="' + (marks[i].color || "#f6f1e6") + '" stroke="#12161f" stroke-width="3"/>';
+      if (marks[i].label) placed.push({ x: a.x, y: a.y, pos: marks[i].pos, label: String(marks[i].label) });
+    }
+    placed.sort(function (a, b) { return a.pos - b.pos; });
+    var lane = 0, prev = -999;
+    for (i = 0; i < placed.length; i++) {
+      if (placed[i].pos - prev < 14) lane = (lane + 1) % 3;
+      else lane = 0;
+      prev = placed[i].pos;
+      var ly = placed[i].y - 16 - lane * 16;
+      var anchor = placed[i].pos < 8 ? "start" : placed[i].pos > 92 ? "end" : "middle";
+      var lx = placed[i].pos < 8 ? Math.max(8, placed[i].x - 6) : placed[i].pos > 92 ? Math.min(W - 8, placed[i].x + 6) : placed[i].x;
+      var lab = placed[i].label.length > 10 ? placed[i].label.slice(0, 9) + "..." : placed[i].label;
+      s += '<text x="' + n1(lx) + '" y="' + n1(ly) + '" text-anchor="' + anchor + '" font-size="15" font-weight="800" font-family="sans-serif" fill="#f6f1e6" stroke="#12161f" stroke-width="3" paint-order="stroke">' + lab.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</text>";
     }
     if (typeof o.needle === "number") {
       var tip = pt(cx, cy, Ri - 4, o.needle);

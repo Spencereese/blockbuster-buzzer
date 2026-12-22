@@ -78,6 +78,7 @@ ok(miss && miss.pts === 0 && miss.band === "miss", "a far lock misses");
 ok(S.sc.b === 4 && S.sc.c === 0 && S.sc.a === 0, "points land on the guesser");
 var shown = JSON.parse(E.publish(S));
 ok(shown.target === S.target && shown.ph === "reveal", "the reveal publishes the target");
+ok(E.act(S, { k: "next", by: "c" }, { host: "a" }) === false && S.ph === "reveal", "the last guesser cannot advance the reveal");
 ok(E.act(S, { k: "next", by: "a" }, { rng: seqRng([0.3, 0.5, 0.7, 0.9]) }) === true, "next starts another round");
 ok(S.r === 2 && S.giver === "b" && S.ph === "peek" && S.locks && !S.locks.b, "the giver rotates and the locks clear");
 ok(E.giverFor(S.o, S.r) === "b", "round index matches the giver");
@@ -110,6 +111,15 @@ var shown = E.dialSvg({ needle: 40, showZones: true, target: 70, markers: [{ pos
 ok(hidden.indexOf("<svg") === 0 && hidden.indexOf("#ffe08a") === -1, "a hidden dial draws the needle without the bullseye wedge");
 ok(shown.indexOf("#ffe08a") !== -1 && shown.indexOf("#3ecfb8") !== -1 && shown.indexOf("#7aa2ff") !== -1, "a reveal dial draws every scoring wedge");
 ok(shown.indexOf("aria-valuenow") !== -1, "the dial exposes a slider value");
+var labeled = E.dialSvg({ showZones: true, target: 50, markers: [{ pos: 4, color: "#4dabf7", label: "Ann" }, { pos: 8, color: "#f783ac", label: "Bea" }] });
+ok(labeled.indexOf(">Ann<") !== -1 && labeled.indexOf(">Bea<") !== -1, "reveal markers can carry player names");
+
+console.log("skip missing");
+var skip = E.begin(["a", "b", "c"], { rounds: 4, pack: "classics", mode: "ffa" }, seqRng([0.2, 0.4, 0.6]));
+E.act(skip, { k: "ready", by: "a" }, {});
+E.act(skip, { k: "lock", by: "b", v: skip.target }, {});
+ok(skip.ph === "guess", "one missing lock keeps the round open");
+ok(E.act(skip, { k: "reveal", by: "a" }, {}) === true && skip.ph === "reveal" && skip.res.length === 1, "the giver can reveal without the missing guess");
 
 console.log(fails ? fails + " failed" : "all ok");
 process.exit(fails ? 1 : 0);

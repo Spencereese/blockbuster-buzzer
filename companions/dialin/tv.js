@@ -26,11 +26,11 @@
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big",
     "tv-chips", "tv-qr", "tv-start", "tv-gear", "di-gear", "di-opt-pack", "di-opt-rounds", "di-opt-mode",
     "di-cfg", "tv-game", "di-round", "di-who", "di-clue", "di-left", "di-right", "di-stage", "di-slot",
-    "di-scores", "tv-next", "tv-over", "di-winner", "di-final", "tv-again"
+    "di-scores", "tv-next", "tv-reveal", "tv-over", "di-winner", "di-final", "tv-again"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null, offset = 0, code = "", roomRef = null, room = null, S = null, sRaw = "", uid = "";
-  var creating = false, qrFor = "", seenMark = "", opened = "";
+  var creating = false, qrFor = "", seenMark = "", seenFailed = "", seeing = false, opened = "";
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -149,14 +149,14 @@
     setText(els["tv-room"], code);
     if (!S) return;
     setText(els["di-round"], "Round " + Math.min(S.r, S.n) + " / " + S.n);
-    setText(els["di-who"], nameOf(S.giver));
-    setText(els["di-clue"], S.ph === "peek" ? "" : (S.clue || ""));
+    setText(els["di-who"], S.ph === "peek" ? (nameOf(S.giver) + " is thinking of a clue") : nameOf(S.giver));
+    setText(els["di-clue"], S.ph === "peek" ? "" : (S.clue || (S.ph === "guess" ? "Spoken clue" : "")));
     setText(els["di-left"], S.spec ? S.spec.L : "");
     setText(els["di-right"], S.spec ? S.spec.R : "");
     var reveal = S.ph === "reveal";
     var marks = [], k;
     if (reveal && S.locks) {
-      for (k in S.locks) if (S.locks.hasOwnProperty(k) && typeof S.locks[k] === "number") marks.push({ pos: S.locks[k], color: colorOf(k) });
+      for (k in S.locks) if (S.locks.hasOwnProperty(k) && typeof S.locks[k] === "number") marks.push({ pos: S.locks[k], color: colorOf(k), label: nameOf(k) });
     }
     els["di-slot"].innerHTML = E.dialSvg({
       w: 900, h: 460,
@@ -173,6 +173,7 @@
     }
     els["di-scores"].innerHTML = rows;
     show(els["tv-next"], reveal && !NOINPUT);
+    show(els["tv-reveal"], S.ph === "guess" && !NOINPUT);
     var stageEl = els["di-stage"];
     if (!reveal) {
       stageEl.className = "di-stage is-shut";
@@ -201,7 +202,8 @@
     for (i = 0; i < rows.length; i++) if (rows[i].pts === top && top > 0) win.push(rows[i].p);
     setText(els["di-winner"], win.length > 1 ? "Tie" : win.length === 1 ? nameOf(win[0]) : "Done");
     for (i = 0; i < rows.length; i++) {
-      html += '<li class="' + (win.indexOf(rows[i].p) !== -1 ? "is-win" : "") + '"><span>' + esc(nameOf(rows[i].p)) + "</span><b>" + rows[i].pts + "</b></li>";
+      var tied = win.length > 1 && win.indexOf(rows[i].p) !== -1;
+      html += '<li class="' + (win.indexOf(rows[i].p) !== -1 ? "is-win" : "") + '"><span>' + esc(nameOf(rows[i].p)) + (tied ? " · Tie" : "") + "</span><b>" + rows[i].pts + "</b></li>";
     }
     els["di-final"].innerHTML = html;
   }
@@ -215,11 +217,24 @@
   }
 
   function markSeen() {
-    if (!S || !S.id || !roomRef) return;
+    if (seeing || !S || !S.id || !roomRef) return;
     var key = S.id + ":" + S.ph;
-    if ((gNode().tvSeen || "") === key || seenMark === key) return;
+    if ((gNode().tvSeen || "") === key || seenMark === key || seenFailed === key) return;
     seenMark = key;
-    roomRef.child("dialin/g/tvSeen").set(key).catch(function () {});
+    seeing = true;
+    /* Firebase can deliver the local write before set() returns. A sync
+       listener would call render() and markSeen() again and overflow the stack. */
+    setTimeout(function () {
+      seeing = false;
+      if (!roomRef || !S) return;
+      var nowKey = S.id + ":" + S.ph;
+      if (nowKey !== key || seenFailed === key) return;
+      if ((gNode().tvSeen || "") === key) return;
+      roomRef.child("dialin/g/tvSeen").set(key).catch(function () {
+        seenFailed = key;
+      });
+    }, 0);
+    seeing = false;
   }
 
   function tickGame(move) {
@@ -323,13 +338,13 @@
   }
   function leaveNow() {
     if (roomRef) roomRef.off();
-    roomRef = null; room = null; S = null; sRaw = ""; code = ""; qrFor = "";
+    roomRef = null; room = null; S = null; sRaw = ""; code = ""; qrFor = ""; seenMark = ""; seenFailed = "";
     goHubMenu();
   }
 
   function watch(next) {
     if (roomRef) roomRef.off();
-    code = next; room = null; S = null; sRaw = ""; seenMark = ""; opened = "";
+    code = next; room = null; S = null; sRaw = ""; seenMark = ""; seenFailed = ""; opened = "";
     try { history.replaceState(null, "", location.pathname + "?room=" + code + emuQuery() + viaQuery()); } catch (e) {}
     roomRef = db.ref("rooms/" + code);
     roomRef.on("value", function (snap) {
@@ -418,7 +433,10 @@
   if (els["tv-start"]) els["tv-start"].addEventListener("click", askStart);
   if (els["tv-again"]) els["tv-again"].addEventListener("click", askStart);
   if (els["tv-next"]) els["tv-next"].addEventListener("click", function () {
-    tickGame({ k: "next", by: (room && room.hostId) || "" });
+    tickGame({ k: "next", by: (room && room.hostId) || (S && S.giver) || "" });
+  });
+  if (els["tv-reveal"]) els["tv-reveal"].addEventListener("click", function () {
+    tickGame({ k: "reveal", by: (S && S.giver) || (room && room.hostId) || "" });
   });
   if (els["tv-gear"]) els["tv-gear"].addEventListener("click", function () {
     var open = els["di-gear"].hasAttribute("hidden");
@@ -459,7 +477,7 @@
     setText(els["di-right"], spec.R);
     els["di-slot"].innerHTML = E.dialSvg({
       w: 900, h: 460, needle: target, showZones: true, target: target,
-      markers: [{ pos: 36, color: "#4dabf7" }, { pos: 70, color: "#f783ac" }]
+      markers: [{ pos: 36, color: "#4dabf7", label: "Sam" }, { pos: 70, color: "#f783ac", label: "Alex" }]
     });
     els["di-scores"].innerHTML = '<li class="is-bull">Sam  4</li><li class="is-miss">Alex  0</li>';
     show(els["tv-next"], true);

@@ -2,9 +2,9 @@
    Rules live in engine.js. The target stays in dialin/g/hid until reveal.
    The TV writes dialin/g/tvSeen when that step is on the screen. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
-import { joinHost } from "../hostsync.js";
+import { joinHost, handOff, markLeaving } from "../hostsync.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp, runTransaction
+  ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const E = window.DialInEngine;
@@ -18,7 +18,7 @@ const NAMES = { classics: "Party Classics", pop: "Pop Culture", food: "Food and 
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "pass-gate",
+["error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "join-hint", "pass-gate",
   "play", "hud", "view", "sheet"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -35,6 +35,8 @@ let sheet = "";
 let sending = false;
 let needle = 50;
 let local = null;
+let leaving = false;
+let clueHint = false;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function show(el, on) { if (el) el.hidden = !on; }
@@ -114,7 +116,17 @@ function showGate(prefCode) {
   if (!els["join-name"].value) els["join-name"].value = (saved && saved.name) || displayName() || "";
   try { avPref = parseInt(localStorage.getItem(AV_KEY) || "0", 10) || 0; } catch (e) { avPref = 0; }
   paintAvatars();
-  els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
+  paintJoinHint();
+}
+function paintJoinHint() {
+  const codeOk = normalizeCode(els["join-code"].value).length === 4;
+  const nameOk = !!cleanName(els["join-name"].value);
+  els["join-submit"].disabled = !(codeOk && nameOk);
+  if (!els["join-hint"]) return;
+  if (!codeOk && !nameOk) els["join-hint"].textContent = "Enter the 4-letter room code and your name.";
+  else if (!codeOk) els["join-hint"].textContent = "Enter the 4-letter room code.";
+  else if (!nameOk) els["join-hint"].textContent = "Enter your name.";
+  else els["join-hint"].textContent = "";
 }
 
 async function joinRoom(value, name) {
@@ -200,6 +212,26 @@ async function tick(move) {
   return !!(result && result.committed);
 }
 
+async function leaveLobby() {
+  if (leaving || local || !code) return;
+  leaving = true;
+  const was = code;
+  const room0 = room;
+  try { await markLeaving(was, uid); } catch (e) {}
+  try {
+    if (room0 && room0.hostId === uid) await handOff(was, uid, room0, serverNow());
+    await remove(ref(db, "rooms/" + was + "/players/" + uid));
+  } catch (e) {}
+  localStorage.removeItem(PLAYER_KEY);
+  if (unwatch) { unwatch(); unwatch = null; }
+  room = null;
+  code = "";
+  S = null;
+  leaving = false;
+  show(els.play, false);
+  showGate("");
+}
+
 async function startGame() {
   try { await set(ref(db, path() + "/dialin/g/start"), serverTimestamp()); } catch (e) { setError("Couldn't start. Try again."); return; }
   tick();
@@ -273,24 +305,28 @@ function renderLobby() {
     <p class="di-cfg">${esc(NAMES[c.pack] || "Mix")} · ${c.rounds} rounds · ${c.mode === "teams" ? "Teams" : "Everyone guesses"}</p>
     ${isHost() ? `<button type="button" class="btn btn-gold di-start" id="start" ${ready ? "" : "disabled"}>Start</button>
       <div class="di-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button><button type="button" class="btn btn-ghost" id="pass">On this phone</button></div>`
-    : `<div class="di-row"><button type="button" class="btn btn-ghost" id="pass">On this phone</button></div>`}`;
+    : `<div class="di-row"><button type="button" class="btn btn-ghost" id="pass">On this phone</button></div>`}
+    <button type="button" class="btn btn-ghost di-leave" id="leave">Leave</button>`;
 }
 
 function renderPeek() {
   return `<div class="di-play">${poles(S.spec)}${stageHtml(null)}
-    <div class="di-actions"><input class="di-clue-in" id="clue" maxlength="${E.CLUE_MAX}" placeholder="Clue" autocomplete="off" enterkeyhint="done">
+    <div class="di-actions"><input class="di-clue-in" id="clue" maxlength="${E.CLUE_MAX}" placeholder="Type a clue, or leave blank to say it out loud" autocomplete="off" enterkeyhint="done">
+    <p class="di-hint" id="clue-hint"${clueHint ? "" : " hidden"}>Giving a spoken clue?</p>
     <button type="button" class="btn btn-gold di-go" id="ready">Clue Ready</button></div></div>`;
 }
 function renderWaitPeek() {
-  return `<div class="di-play">${poles(S.spec)}<div class="di-cover"><b>${esc(nameOf(S.giver))}</b></div></div>`;
+  return `<div class="di-play">${poles(S.spec)}<div class="di-wait"><p>${esc(nameOf(S.giver))} is thinking of a clue...</p></div>${stageHtml(null)}</div>`;
 }
 function renderGuess() {
   const mine = myKey();
   const locked = mine && S.locks && typeof S.locks[mine] === "number";
   const clue = S.clue ? `<p class="di-clue">${esc(S.clue)}</p>` : "";
-  if (!mine) return `<div class="di-play">${poles(S.spec)}${clue}${stageHtml(null)}</div>`;
+  const canReveal = amGiver() || isHost() || !!local;
+  const revealBtn = canReveal ? '<button type="button" class="btn btn-ghost di-go" id="reveal-now">Reveal now</button>' : "";
+  if (!mine) return `<div class="di-play">${poles(S.spec)}${clue || '<p class="di-wait">Waiting for guesses...</p>'}${stageHtml(null)}${revealBtn}</div>`;
   return `<div class="di-play">${poles(S.spec)}${clue}${stageHtml(null)}
-    <div class="di-actions"><button type="button" class="btn btn-gold di-lock" id="lock" ${locked ? "disabled" : ""}>${locked ? "Locked" : "Lock in"}</button></div></div>`;
+    <div class="di-actions"><button type="button" class="btn btn-gold di-lock" id="lock" ${locked ? "disabled" : ""}>${locked ? "Locked" : "Lock in"}</button>${revealBtn}</div></div>`;
 }
 function renderReveal() {
   const clue = S.clue ? `<p class="di-clue">${esc(S.clue)}</p>` : "";
@@ -306,7 +342,8 @@ function renderOver() {
   return `<p class="di-win">${esc(title)}</p>
     <ol class="di-final">${rows.map((r) => {
       const label = r.p === "gold" ? "Gold" : r.p === "blue" ? "Blue" : nameOf(r.p);
-      return `<li class="${winners.some((w) => w.p === r.p) ? "is-win" : ""}"><span>${esc(label)}</span><b>${r.pts}</b></li>`;
+      const tied = winners.length > 1 && winners.some((w) => w.p === r.p);
+      return `<li class="${winners.some((w) => w.p === r.p) ? "is-win" : ""}"><span>${esc(label)}${tied ? " · Tie" : ""}</span><b>${r.pts}</b></li>`;
     }).join("")}</ol>
     ${(local || isHost()) ? '<button type="button" class="btn btn-gold di-start" id="again">Play again</button>' : ""}`;
 }
@@ -321,7 +358,13 @@ function renderPassSetup() {
     <button type="button" class="btn btn-gold di-start" id="pass-start">Start</button>`;
 }
 function renderCover() {
-  return `<div class="di-cover"><b>${esc(local.cover)}</b><button type="button" class="btn btn-gold di-go" id="uncover">Ready</button></div>`;
+  const psychic = !!(S && S.ph === "peek" && local && local.who === S.giver);
+  const name = local.cover;
+  if (psychic) {
+    return `<div class="di-cover"><p class="di-pass">Pass to ${esc(name)}</p><b>${esc(name)}</b>
+      <button type="button" class="btn btn-gold di-go" id="uncover">I'm ${esc(name)}, show target</button></div>`;
+  }
+  return `<div class="di-cover"><p class="di-pass">Pass to ${esc(name)}</p><b>${esc(name)}</b><button type="button" class="btn btn-gold di-go" id="uncover">Ready</button></div>`;
 }
 
 function hudHtml() {
@@ -450,7 +493,14 @@ els.view.addEventListener("click", async (ev) => {
   if (t.id === "ready") { await sendClue(); return; }
   if (t.id === "uncover") { local.cover = ""; lastHtml = ""; render(); return; }
   if (t.id === "lock") { await sendLock(); return; }
-  if (t.id === "next") { buzz(15); await send({ k: "next", by: viewer() }); return; }
+  if (t.id === "reveal-now") { buzz(15); await send({ k: "reveal", by: local ? (S && S.giver) || local.order[0] : viewer() }); return; }
+  if (t.id === "next") {
+    buzz(15);
+    const by = local ? ((S && S.giver) || local.order[0]) : viewer();
+    await send({ k: "next", by });
+    return;
+  }
+  if (t.id === "leave") { await leaveLobby(); return; }
   if (t.dataset.teamFor) { setTeam(t.dataset.teamFor, t.dataset.team); return; }
 });
 els.view.addEventListener("input", (ev) => {
@@ -490,6 +540,15 @@ async function send(move) {
 async function sendClue() {
   const input = $("clue");
   const text = input ? input.value : "";
+  if (!text.trim() && !clueHint) {
+    clueHint = true;
+    lastHtml = "";
+    render();
+    const again = $("clue");
+    if (again) again.value = text;
+    return;
+  }
+  clueHint = false;
   buzz(20);
   const move = text.trim() ? { k: "clue", by: viewer(), text } : { k: "ready", by: viewer() };
   await send(move);
@@ -523,7 +582,7 @@ function launchPass() {
   local.setup = false;
   local.who = order[0];
   S = E.begin(order, { rounds: local.rounds, pack: local.pack, mode: "ffa" }, Math.random);
-  local.cover = "";
+  local.cover = nameOf(S.giver);
   needle = 50;
   lastHtml = "";
   render();
@@ -531,7 +590,7 @@ function launchPass() {
 function localAgain() {
   S = E.begin(local.order, { rounds: local.rounds, pack: local.pack, mode: "ffa" }, Math.random);
   local.who = S.giver;
-  local.cover = "";
+  local.cover = nameOf(S.giver);
   needle = 50;
   lastHtml = "";
   render();
@@ -565,7 +624,7 @@ els["join-av"].addEventListener("click", (event) => {
       const next = normalizeCode(els[id].value);
       if (els[id].value !== next) els[id].value = next;
     }
-    els["join-submit"].disabled = !(normalizeCode(els["join-code"].value).length === 4 && cleanName(els["join-name"].value));
+    paintJoinHint();
   });
 });
 els["join-form"].addEventListener("submit", async (event) => {
