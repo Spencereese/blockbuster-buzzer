@@ -19,7 +19,7 @@
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var ROLL_MS = 3200;
   var WRITE_SEC = 60;
-  var REVIEW_SEC = 12;
+  var REVIEW_SEC = 20;
   var VOTE_SEC = 8;
   var VOTE_RESULT_MS = 2600;
   var SUMMARY_SEC = 9;
@@ -633,7 +633,6 @@
         qrFor = url;
       } catch (e) {}
     }
-    setHtml(els["lb-lobby-art"], E.svg.drum("B"));
   }
 
   function startSpin() {
@@ -667,6 +666,11 @@
     return "UNIQUE";
   }
 
+  function ptsText(n, plus) {
+    var v = Number(n) || 0;
+    return (plus ? "+" : "") + v + (v === 1 ? " pt" : " pts");
+  }
+
   function ptsLabel(row) {
     if (row.pts === 2) return "+2 PTS";
     if (row.pts === 1) return "+1 PT";
@@ -684,7 +688,7 @@
       row = rows[i];
       struck = row.status === "dupe" || row.status === "votedout" || row.status === "wrong";
       cls = "lb-ans is-" + row.status + (row.allowed ? " is-allowed" : "");
-      html += '<li class="' + cls + '" style="-webkit-animation-delay:' + (i * 0.12) + 's;animation-delay:' + (i * 0.12) + 's">' +
+      html += '<li class="' + cls + '" style="-webkit-animation-delay:' + (i * 0.05) + 's;animation-delay:' + (i * 0.05) + 's">' +
         '<span class="lb-ans-name">' + esc(row.name) + "</span>" +
         '<span class="lb-ans-text' + (struck ? " is-struck" : "") + '">' + (row.text ? esc(row.text) : "(blank)") + "</span>" +
         '<span class="lb-ans-status">' + (row.status === "allit" ? '<span class="lb-star">' + E.svg.star() + "</span>" : "") +
@@ -721,7 +725,7 @@
     setText(els["lb-summary-kicker"], "ROUND " + snap.round + " RESULTS - LETTER " + snap.letter);
     for (i = 0; i < rows.length; i++) {
       html += '<li><span class="lb-rank">#' + rows[i].rank + (rows[i].tied ? " (Tied)" : "") + '</span><span class="lb-stand-name">' + esc(rows[i].name) +
-        '</span><span class="lb-delta">+' + (deltas[rows[i].id] || 0) + '</span><span class="lb-stand-score">' + rows[i].score + " pts</span></li>";
+        '</span><span class="lb-delta">' + ptsText(deltas[rows[i].id] || 0, true) + '</span><span class="lb-stand-score">' + ptsText(rows[i].score) + "</span></li>";
     }
     setHtml(els["lb-summary-list"], html);
   }
@@ -739,7 +743,7 @@
         label = p[i].ok && snap.phase === "reveal" ? "LOOKS GOOD" : "reviewing";
         if (p[i].ok) cls += " is-locked";
       } else {
-        label = (snap.players[p[i].id] ? snap.players[p[i].id].score : 0) + " pts";
+        label = ptsText(snap.players[p[i].id] ? snap.players[p[i].id].score : 0);
       }
       html += '<li class="' + cls + '">' + esc(p[i].name) + " <b>" + esc(label) + "</b></li>";
     }
@@ -813,7 +817,7 @@
     setText(els["lb-winner"], snap.winner || E.winnerLine(rows));
     for (i = 0; i < rows.length; i++) {
       html += '<li class="' + (rows[i].rank === 1 ? "is-top" : "") + '"><span class="lb-rank">#' + rows[i].rank + (rows[i].tied ? " (Tied)" : "") +
-        '</span><span class="lb-stand-name">' + esc(rows[i].name) + '</span><span class="lb-stand-score">' + rows[i].score + " pts</span></li>";
+        '</span><span class="lb-stand-name">' + esc(rows[i].name) + '</span><span class="lb-stand-score">' + ptsText(rows[i].score) + "</span></li>";
     }
     setHtml(els["lb-final-list"], html);
     for (i = 0; i < (snap.awards || []).length; i++) {

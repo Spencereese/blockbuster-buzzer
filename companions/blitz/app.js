@@ -207,6 +207,9 @@ async function joinRoom(targetCode, rawName) {
   try {
     localStorage.setItem("gn-last-room", JSON.stringify({ code: c, game: "blitz", name: name, at: Date.now() }));
   } catch (e) {}
+  try {
+    localStorage.setItem("blitz-session", JSON.stringify({ code: c, name: name, at: Date.now() }));
+  } catch (e) {}
   watchRoom(c);
   return true;
 }
@@ -246,6 +249,21 @@ function watchRoom(targetCode) {
   });
 }
 
+/* Saved name for this room from our own blitz-session or the hub's gn-last-room. */
+function savedNameFor(c) {
+  const keys = ["blitz-session", "gn-last-room"];
+  for (const key of keys) {
+    try {
+      const rec = JSON.parse(localStorage.getItem(key) || "null");
+      if (rec && normalizeCode(rec.code) === c && (!rec.game || rec.game === "blitz") && rec.name) {
+        const n = cleanName(rec.name);
+        if (n) return n;
+      }
+    } catch (e) {}
+  }
+  return "";
+}
+
 function renderLobby() {
   show(els.lobby, true);
   show(els.play, false);
@@ -275,7 +293,7 @@ function maybeWelcomeBack(s) {
   welcomeShown = true;
   const me = s && s.players && s.players[uid];
   if (!me || !els.pWelcome) return;
-  els.pWelcome.textContent = "Welcome back, " + me.name + " - your " + me.score + " pts are safe";
+  els.pWelcome.textContent = "Welcome back, " + me.name + " - your " + ptsText(me.score) + " are safe";
   show(els.pWelcome, true);
   if (welcomeTimer) clearTimeout(welcomeTimer);
   welcomeTimer = setTimeout(() => show(els.pWelcome, false), 4500);
@@ -343,10 +361,15 @@ function renderVote(s) {
   }
 }
 
+function ptsText(n, plus) {
+  const v = Number(n) || 0;
+  return (plus ? "+" : "") + v + (v === 1 ? " pt" : " pts");
+}
+
 function standingsHtml(rows) {
   return (rows || []).map((r) =>
     "<li" + (r.id === uid ? ' class="is-me"' : "") + '><span class="lb-rank">#' + r.rank + (r.tied ? " (Tied)" : "") + "</span> " +
-    esc(r.name) + " - " + r.score + " pts</li>").join("");
+    esc(r.name) + " - " + ptsText(r.score) + "</li>").join("");
 }
 
 function renderPlay() {
@@ -359,7 +382,7 @@ function renderPlay() {
   els.pRound.textContent = "ROUND " + s.round + "/" + s.rounds;
   els.pLetter.textContent = s.phase === "roll" ? "?" : (s.letter || "?");
   const me = s.players && s.players[uid];
-  els.pScore.textContent = (me ? me.score : 0) + " pts";
+  els.pScore.textContent = ptsText(me ? me.score : 0);
   show(els.pTimer, !!s.deadline && s.phase !== "roll");
 
   if (s.phase === "roll") {
@@ -396,7 +419,7 @@ function renderPlay() {
     show(els.pSummary, true);
     els.pSummaryKicker.textContent = "ROUND " + s.round + " RESULTS - LETTER " + s.letter;
     const mineRow = (s.roundScores || []).filter((r) => r.id === uid)[0];
-    els.pSummaryMine.textContent = mineRow ? ("You scored +" + mineRow.delta + " this round (" + mineRow.score + " pts total)") : "";
+    els.pSummaryMine.textContent = mineRow ? ("You scored " + ptsText(mineRow.delta, true) + " this round (" + ptsText(mineRow.score) + " total)") : "";
     els.pSummaryList.innerHTML = standingsHtml(s.standings);
   }
 
@@ -413,7 +436,7 @@ function renderOver() {
   show(els.over, true);
   els.overTitle.textContent = s.winner || "";
   const mine = (s.standings || []).filter((r) => r.id === uid)[0];
-  els.overMine.textContent = mine ? ("You finished #" + mine.rank + (mine.tied ? " (Tied)" : "") + " with " + mine.score + " pts") : "Thanks for watching!";
+  els.overMine.textContent = mine ? ("You finished #" + mine.rank + (mine.tied ? " (Tied)" : "") + " with " + ptsText(mine.score)) : "Thanks for watching!";
   els.overList.innerHTML = standingsHtml(s.standings);
   els.overAwards.innerHTML = (s.awards || []).map((a) => '<div class="lb-award"><b>' + esc(a.title) + "</b><span>" + esc(a.text) + "</span></div>").join("");
   show(els.overHostBar, isHost());
@@ -500,7 +523,8 @@ async function boot() {
   }
   uid = user.uid;
   const urlCode = normalizeCode(param("room") || param("code"));
-  const urlName = cleanName(param("name") || displayName() || "");
+  let urlName = cleanName(param("name") || displayName() || "");
+  if (!urlName && urlCode.length === 4) urlName = savedNameFor(urlCode);
   if (urlName && els.joinName) els.joinName.value = urlName;
   if (urlCode.length === 4) {
     if (els.joinCode) els.joinCode.value = urlCode;
