@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.138.0",
+  version: "2.140.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -748,6 +748,57 @@ window.HUB = {
       }
     },
     {
+      id: "mole",
+      title: "The Mole",
+      blurb: "One secret word. One hidden mole. Blend in or catch the bluff.",
+      players: [3, 10],
+      mins: 10,
+      href: "companions/mole/index.html",
+      mark: "Spy",
+      ready: true,
+      category: "game",
+      shelf: "party",
+      theme: {
+        bg: "#0d111a",
+        bgGlow: "#1a2438",
+        bgDeep: "#080b12",
+        surface: "#161c2a",
+        surface2: "#10151f",
+        ink: "#f7f3e8",
+        inkDim: "#d9d0bc",
+        accent: "#f5b841",
+        accentHi: "#ffd27a",
+        accentInk: "#1a1408",
+        line: "rgba(245, 184, 65, 0.55)",
+        danger: "#e5484d",
+        dangerHi: "#ff8a8e",
+        bar: "rgba(13, 17, 26, 0.94)",
+        barInk: "#f5b841",
+        glow: "rgba(245, 184, 65, 0.35)",
+        markFrom: "#f5b841",
+        markTo: "#1a2438",
+        markInk: "#1a1408",
+        title: "#f5b841",
+        focus: "#f7f3e8",
+        hot: "#f7f3e8",
+        overBg: "#3a1820",
+        overInk: "#f7f3e8",
+        bannerBg: "rgba(13, 17, 26, 0.92)",
+        themeColor: "#0d111a",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #1a2438 0%, #161c2a 55%, #0d111a 100%)"
+      },
+      rules: {
+        summary: [
+          "3 to 10 players. Open The Mole on the TV, or host from a phone. Everyone scans the QR code.",
+          "Agents see the secret word on a 4 by 4 grid. The Mole only sees the grid and must blend in.",
+          "Each player gives a short clue. Then the room votes. A split vote lets the Mole escape.",
+          "If the Mole is caught, they get 15 seconds to guess the secret word and steal the round.",
+          "Play 3 or 5 rounds. Highest score wins the Game Night Cup points."
+        ]
+      }
+    },
+    {
       id: "punchline",
       title: "Punchline",
       blurb: "Write the funnier line. The room votes.",
@@ -1434,7 +1485,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "doodle", "punchline", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

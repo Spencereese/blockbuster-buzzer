@@ -821,7 +821,7 @@
           }
         },
         "game": {
-          ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|buzzer|spontuneous|room|halls|take5tv|vault|words|wheel|close|charades|wtj|lobby|dungeons|doodle|punchline|ridgefire|ringout)$/) && (newData.val() === data.val() || !data.exists() || newData.parent().child('tvId').val() === auth.uid || newData.parent().child('hostId').val() === auth.uid)"
+          ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|buzzer|spontuneous|room|halls|take5tv|vault|words|wheel|close|charades|wtj|lobby|dungeons|doodle|punchline|mole|ridgefire|ringout)$/) && (newData.val() === data.val() || !data.exists() || newData.parent().child('tvId').val() === auth.uid || newData.parent().child('hostId').val() === auth.uid)"
         },
         "blockbuster": {
           "stage": {
@@ -1684,6 +1684,116 @@
               },
               "bronze": {
                 ".validate": "newData.isString() && newData.val().length <= 128"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "mole": {
+          ".validate": "newData.hasChildren() || !newData.exists()",
+          "g": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('players').child(auth.uid).child('name').exists())",
+            "stage": {
+              ".validate": "newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
+            },
+            "s": {
+              ".validate": "newData.isString() && newData.val().length <= 20000"
+            },
+            "a": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+            },
+            "start": {
+              ".validate": "newData.val() === data.val() || newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "cfg": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.hasChildren(['rounds', 'clues', 'timer'])",
+            "rounds": {
+              ".validate": "newData.isNumber() && (newData.val() === 3 || newData.val() === 5)"
+            },
+            "clues": {
+              ".validate": "newData.isString() && newData.val().matches(/^(typed|spoken)$/)"
+            },
+            "timer": {
+              ".validate": "newData.isNumber() && (newData.val() === 90 || newData.val() === 120 || newData.val() === 180)"
+            },
+            "two": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "bots": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "c": {
+            "$gid": {
+              ".validate": "$gid.length >= 1 && $gid.length <= 24",
+              "$uid": {
+                ".validate": "$uid === auth.uid && newData.hasChildren(['t']) && newData.parent().parent().parent().parent().child('players').child($uid).child('name').exists()",
+                "t": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 28"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          },
+          "v": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['g', 'id', 't']) && newData.parent().parent().parent().child('players').child($uid).child('name').exists()",
+              "g": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+              },
+              "id": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+              },
+              "t": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128 && newData.val() !== $uid"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "in": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['g', 'id', 'k']) && newData.parent().parent().parent().child('players').child($uid).child('name').exists()",
+              "g": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+              },
+              "id": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+              },
+              "k": {
+                ".validate": "newData.isString() && newData.val().matches(/^(ready)$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "k": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['g', 'id', 'w']) && newData.parent().parent().parent().child('players').child($uid).child('name').exists()",
+              "g": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+              },
+              "id": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000"
+              },
+              "w": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
               },
               "$other": {
                 ".validate": false
