@@ -1840,6 +1840,7 @@
               ".validate": "newData.isString() && newData.val().length <= 200"
             },
             "tvSeen": {
+              ".write": "newData.parent().parent().parent().child('tvId').val() === auth.uid",
               ".validate": "newData.isString() && newData.val().length <= 40"
             },
             "start": {
@@ -2179,7 +2180,7 @@
             ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|vault|words|wheel|halls|close|charades|dialin|wtj|lobby|dungeons|doodle|punchline|mole|ridgefire|ringout)$/) && newData.parent().parent().child('tvId').val() === auth.uid"
           },
           "pause": {
-            ".validate": "newData.hasChildren(['at', 'by']) && auth != null",
+            ".validate": "!newData.exists() || (newData.hasChildren(['at', 'by']) && auth != null)",
             "at": {
               ".validate": "newData.isNumber() && newData.val() <= now + 120000"
             },
