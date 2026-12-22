@@ -59,8 +59,41 @@
       '<path d="M42 12v8h8" fill="#e8dcb8"/>' +
       '<path d="M20 28h24M20 36h18M20 44h20" stroke="#3a3224" stroke-width="2" stroke-linecap="round"/>');
   }
+  function moleCover(cls) {
+    return svg(cls,
+      '<rect x="8" y="10" width="48" height="44" rx="6" fill="#1a1408" stroke="#e5484d" stroke-width="2.4"/>' +
+      '<path d="M16 22h32M16 30h22M16 38h26" stroke="#f5b841" stroke-width="2" stroke-linecap="round"/>' +
+      '<circle cx="44" cy="42" r="8" fill="#e5484d"/>' +
+      '<path d="M41 42h6M44 39v6" stroke="#f7f3e8" stroke-width="1.8" stroke-linecap="round"/>');
+  }
+  function agentMark(cls) {
+    return svg(cls,
+      '<path d="M32 8l20 8v14c0 14-8 22-20 26C20 52 12 44 12 30V16z" fill="#143024" stroke="#2ecc71" stroke-width="2.4"/>' +
+      '<circle cx="32" cy="28" r="7" fill="#f7f3e8"/>' +
+      '<path d="M20 46c3-8 8-12 12-12s9 4 12 12" fill="#f7f3e8"/>');
+  }
+  function partner(cls) {
+    return svg(cls,
+      '<circle cx="24" cy="26" r="8" fill="#f7f3e8" stroke="#e5484d" stroke-width="2"/>' +
+      '<circle cx="40" cy="26" r="8" fill="#f7f3e8" stroke="#e5484d" stroke-width="2"/>' +
+      '<path d="M12 48c2-8 7-12 12-12s10 4 12 12M28 48c2-8 7-12 12-12s10 4 12 12" fill="none" stroke="#f5b841" stroke-width="2.2" stroke-linecap="round"/>');
+  }
+  function tension(cls) {
+    return svg(cls,
+      '<rect x="6" y="10" width="52" height="44" rx="5" fill="#161c2a" stroke="#e5484d" stroke-width="2.4"/>' +
+      '<path d="M12 18h40M12 46h40" stroke="#f5b841" stroke-width="1.8"/>' +
+      '<circle cx="32" cy="32" r="10" fill="none" stroke="#e5484d" stroke-width="2.4"/>' +
+      '<path d="M32 26v8l5 3" fill="none" stroke="#f7f3e8" stroke-width="2" stroke-linecap="round"/>');
+  }
+  function lockMark(cls) {
+    return svg(cls,
+      '<rect x="18" y="28" width="28" height="22" rx="4" fill="#f5b841"/>' +
+      '<path d="M24 28v-6a8 8 0 0 1 16 0v6" fill="none" stroke="#f7f3e8" stroke-width="3"/>' +
+      '<circle cx="32" cy="39" r="3" fill="#1a1408"/>');
+  }
   root.MoleArt = {
     fedora: fedora, stamp: stamp, radar: radar, glass: glass, eye: eye,
-    crown: crown, shield: shield, dossier: dossier
+    crown: crown, shield: shield, dossier: dossier, moleCover: moleCover,
+    agentMark: agentMark, partner: partner, tension: tension, lockMark: lockMark
   };
 })(typeof window !== "undefined" ? window : this);

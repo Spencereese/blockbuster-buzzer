@@ -163,7 +163,12 @@
     S.botk = "";
     S.res = null;
     S.delta = {};
-    for (i = 0; i < S.o.length; i++) S.delta[S.o[i]] = 0;
+    S.tags = {};
+    S.vsnap = {};
+    for (i = 0; i < S.o.length; i++) {
+      S.delta[S.o[i]] = 0;
+      S.tags[S.o[i]] = [];
+    }
   }
   function clueOf(S, clues, uid) {
     if (isBot(uid)) return cleanClue(S.botc && S.botc[uid]);
@@ -191,8 +196,22 @@
   function voteOf(S, votes, uid) {
     if (isBot(uid)) return (S.botv && S.botv[uid]) || "";
     var row = votes && votes[uid];
-    if (!row || row.g !== S.gid || row.id !== S.id) return "";
+    if (!row || row.g !== S.gid) return "";
+    /* Vote rows keep the step id from the vote phase. Later phases bump
+       S.id, so scoring and the reveal tally match on gid (one vote per
+       round) and, while still voting, also on the current step id. */
+    if (S.ph === "vote" && row.id !== S.id) return "";
     return row.t || "";
+  }
+  function voteSnapOf(S, votes, uid) {
+    if (S && S.vsnap && Object.prototype.hasOwnProperty.call(S.vsnap, uid)) return S.vsnap[uid] || "";
+    return voteOf(S, votes, uid);
+  }
+  function snapVotes(S, votes, order) {
+    var list = present(S, order), i, out = {};
+    for (i = 0; i < list.length; i++) out[list[i]] = voteOf(S, votes, list[i]);
+    S.vsnap = out;
+    return out;
   }
   function allVoted(S, votes, order) {
     var list = present(S, order), i, t;
@@ -229,6 +248,21 @@
     if (!uid || !n) return;
     S.sc[uid] = (S.sc[uid] || 0) + n;
     S.delta[uid] = (S.delta[uid] || 0) + n;
+  }
+  function addTag(S, uid, text) {
+    if (!uid || !text) return;
+    S.tags = S.tags || {};
+    S.tags[uid] = S.tags[uid] || [];
+    S.tags[uid].push(text);
+  }
+  function clearRoundScore(S) {
+    var i;
+    S.delta = {};
+    S.tags = {};
+    for (i = 0; i < S.o.length; i++) {
+      S.delta[S.o[i]] = 0;
+      S.tags[S.o[i]] = [];
+    }
   }
   function pickBotClue(S, uid, rng) {
     var pool, i, word = S.word, pick;
@@ -328,6 +362,7 @@
   }
   function startFlip(S, now, votes, order) {
     var t = tallyVotes(S, votes, order);
+    snapVotes(S, votes, order);
     S.tally = t;
     S.split = !!t.split;
     S.suspect = t.split ? "" : t.leaders[0];
@@ -349,24 +384,35 @@
   }
   function scoreEscape(S, why) {
     var i, uid;
-    S.delta = {};
-    for (i = 0; i < S.o.length; i++) S.delta[S.o[i]] = 0;
-    for (i = 0; i < S.moles.length; i++) addScore(S, S.moles[i], 2);
+    clearRoundScore(S);
+    for (i = 0; i < S.moles.length; i++) {
+      uid = S.moles[i];
+      addScore(S, uid, 2);
+      addTag(S, uid, "+2 Mole escaped");
+    }
     S.res = { kind: why || "escape", moles: S.moles.slice(), word: S.word, suspect: S.suspect || "", split: !!S.split };
   }
   function scoreSteal(S, ok) {
-    var i, uid, votes = S._votes || {}, order = S._order || S.o;
-    S.delta = {};
-    for (i = 0; i < S.o.length; i++) S.delta[S.o[i]] = 0;
+    var i, uid, votes = S._votes || {};
+    var caught = S.caught || S.suspect || "";
+    clearRoundScore(S);
     if (ok) {
-      for (i = 0; i < S.moles.length; i++) addScore(S, S.moles[i], 1);
+      for (i = 0; i < S.moles.length; i++) {
+        uid = S.moles[i];
+        addScore(S, uid, 1);
+        addTag(S, uid, "+1 Mole stole the round");
+      }
       S.res = { kind: "steal", moles: S.moles.slice(), word: S.word, suspect: S.suspect, guess: S.guess || "" };
     } else {
       for (i = 0; i < S.o.length; i++) {
         uid = S.o[i];
         if (isMole(S, uid)) continue;
         addScore(S, uid, 2);
-        if (voteOf(S, votes, uid) === S.suspect) addScore(S, uid, 1);
+        addTag(S, uid, "+2 Agents win");
+        if (caught && voteSnapOf(S, votes, uid) === caught) {
+          addScore(S, uid, 1);
+          addTag(S, uid, "+1 Spotted the Mole");
+        }
       }
       S.res = { kind: "agents", moles: S.moles.slice(), word: S.word, suspect: S.suspect, guess: S.guess || "" };
     }
@@ -528,6 +574,39 @@
     });
     return list;
   }
+  function placeWord(n) {
+    var m = n % 100, d = n % 10;
+    if (m >= 11 && m <= 13) return n + "th";
+    if (d === 1) return n + "st";
+    if (d === 2) return n + "nd";
+    if (d === 3) return n + "rd";
+    return n + "th";
+  }
+  function rankRows(S) {
+    var order = ranked(S), rows = [], i, pid, score, place, ties, j, other;
+    for (i = 0; i < order.length; i++) {
+      pid = order[i];
+      score = (S.sc && S.sc[pid]) || 0;
+      place = 1;
+      ties = 0;
+      for (j = 0; j < order.length; j++) {
+        other = (S.sc && S.sc[order[j]]) || 0;
+        if (other > score) place += 1;
+        if (other === score) ties += 1;
+      }
+      rows.push({
+        pid: pid,
+        score: score,
+        place: place,
+        tied: ties > 1,
+        label: (ties > 1 ? "T-" : "") + placeWord(place)
+      });
+    }
+    return rows;
+  }
+  function tagsOf(S, uid) {
+    return (S && S.tags && S.tags[uid]) ? S.tags[uid] : [];
+  }
   function topScore(S) {
     var list = ranked(S), best = 0, i, n;
     for (i = 0; i < list.length; i++) {
@@ -551,9 +630,9 @@
     ROUND_OPTS: ROUND_OPTS, TIMER_OPTS: TIMER_OPTS, MODE_OPTS: MODE_OPTS,
     cleanCfg: cleanCfg, cleanClue: cleanClue, clueOk: clueOk, leaksWord: leaksWord,
     isBot: isBot, isMole: isMole, present: present, fillBots: fillBots, humansOf: humansOf,
-    clueOf: clueOf, allClued: allClued, voteOf: voteOf, allVoted: allVoted, votedCount: votedCount,
+    clueOf: clueOf, allClued: allClued, voteOf: voteOf, voteSnapOf: voteSnapOf, allVoted: allVoted, votedCount: votedCount,
     tallyVotes: tallyVotes, readyOf: readyOf, allReady: allReady, guessOf: guessOf,
-    newGame: newGame, tick: tick, ranked: ranked, topScore: topScore, partnerName: partnerName,
+    newGame: newGame, tick: tick, ranked: ranked, rankRows: rankRows, tagsOf: tagsOf, topScore: topScore, partnerName: partnerName,
     ms: ms, nameOfBot: nameOfBot, moleCount: moleCount
   };
 })(typeof window !== "undefined" ? window : this);

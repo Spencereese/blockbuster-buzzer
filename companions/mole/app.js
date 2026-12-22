@@ -21,13 +21,13 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit", "play", "hud", "view"].forEach(function (id) {
+  ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit", "host-phone", "play", "hud", "view"].forEach(function (id) {
     els[id] = $(id);
   });
 
   var db = null, auth = null, uid = "", code = "", room = null, S = null, sRaw = "";
   var myName = "", avPref = 0, offset = 0, lastHtml = "", sending = false, leaving = false;
-  var peek = false, draft = "", keptStep = "";
+  var peek = false, draft = "", keptStep = "", peekKey = "", holdBound = false;
 
   function setError(text) { if (els.error) els.error.textContent = text || ""; }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -68,7 +68,8 @@
       fast: fastMode()
     });
   }
-  function isHost() { return !!(room && (room.hostId === uid || (!room.hostId && room.tvId !== uid))); }
+  function canHost() { return !!(room && (room.hostId === uid || (!room.tvId && !room.hostId))); }
+  function isHost() { return canHost(); }
   function nameOf(pid) {
     var row = room && room.players && room.players[pid];
     if (row && row.name) return row.name;
@@ -112,6 +113,14 @@
     if (typeof raw !== "string" || !raw) { S = null; sRaw = ""; return; }
     if (raw === sRaw) return;
     try { S = JSON.parse(raw); sRaw = raw; } catch (e) { S = null; sRaw = ""; }
+    syncPeek();
+  }
+  function syncPeek() {
+    var key = S ? (String(S.gid || "") + ":" + String(S.r || "")) : "";
+    if (key !== peekKey) {
+      peek = false;
+      peekKey = key;
+    }
   }
   function buzz(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
   function sfx() { return window.MoleSound || null; }
@@ -192,6 +201,7 @@
         setError("");
         show(els.gate, false);
         show(els.play, true);
+        markOnline();
         watchRoom();
       });
     }, function () { setError("Couldn't reach the room."); els["join-submit"].disabled = false; });
@@ -249,7 +259,26 @@
       write: function (patch) { return db.ref(path()).update(patch); }
     });
   }
+  function markOnline() {
+    var base;
+    if (!db || !code || !uid) return;
+    base = db.ref(path() + "/players/" + uid);
+    try {
+      base.child("on").onDisconnect().set(false);
+      base.child("offAt").onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+    } catch (e) {}
+    base.update({ on: true, offAt: null });
+  }
+  function markGone() {
+    if (!db || !code || !uid) return;
+    db.ref(path() + "/players/" + uid).update({
+      on: false,
+      offAt: firebase.database.ServerValue.TIMESTAMP
+    });
+  }
   function leaveRoom() {
+    if (leaving) return;
+    markGone();
     leaving = true;
     try { localStorage.removeItem(PLAYER_KEY); } catch (e) {}
     location.href = "../../index.html";
@@ -292,14 +321,14 @@
   }
 
   function writeCfg(next) {
-    if (!(room && (room.hostId === uid || room.tvId))) return;
-    if (room.hostId && room.hostId !== uid) return;
+    if (!canHost()) return;
     var c = E.cleanCfg(next);
     db.ref(path() + "/mole/cfg").set({
       rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0
-    });
+    }).catch(function () {});
   }
   function startGame() {
+    if (!canHost()) return;
     var c = cfgNow();
     var n = E.fillBots(liveOrder(), c.bots).length;
     if (n < E.MIN || n > E.MAX) return;
@@ -307,7 +336,7 @@
     tick();
   }
   function resetLobby() {
-    if (!(room && room.hostId === uid)) return;
+    if (!canHost()) return;
     db.ref(path() + "/mole").update({ "g/stage": "lobby", "g/s": null, "g/start": null });
   }
 
@@ -323,17 +352,48 @@
   }
   function scoreList() {
     if (!S) return "";
-    var html = '<ol class="mo-score">', order = E.ranked(S), i, pid;
-    for (i = 0; i < order.length; i++) {
-      pid = order[i];
-      html += "<li><span>" + esc(nameOf(pid)) + "</span><b>" + ((S.sc && S.sc[pid]) || 0) + "</b></li>";
+    var html = '<ol class="mo-score">', rows = E.rankRows ? E.rankRows(S) : [], i, row, tags, t;
+    if (!rows.length) {
+      var order = E.ranked(S), pid;
+      for (i = 0; i < order.length; i++) {
+        pid = order[i];
+        html += "<li><span>" + esc(nameOf(pid)) + "</span><b>" + ((S.sc && S.sc[pid]) || 0) + "</b></li>";
+      }
+      return html + "</ol>";
+    }
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      tags = E.tagsOf ? E.tagsOf(S, row.pid) : [];
+      html += "<li><span>" + esc(row.label) + " · " + esc(nameOf(row.pid));
+      if (tags.length) {
+        html += '<em class="mo-tags">';
+        for (t = 0; t < tags.length; t++) html += '<i>' + esc(tags[t]) + "</i>";
+        html += "</em>";
+      }
+      html += "</span><b>" + row.score + "</b></li>";
     }
     return html + "</ol>";
+  }
+  function holdBtn(id) {
+    return '<button type="button" class="btn mo-peek mo-hold" id="' + id + '">' + (peek ? "Release to Hide" : "Hold to Peek") + "</button>";
+  }
+  function voteWaitHtml() {
+    var list = seatedOrder(), n = E.votedCount(S, votes(), liveOrder()), html = "", i, pid, locked;
+    html += '<div class="mo-wait mo-wait-vote"><div class="mo-hero">' + (ART.lockMark ? ART.lockMark() : "") + "</div>";
+    html += "<h2>Vote locked</h2><p>Votes locked: " + n + " / " + list.length + "</p>";
+    html += '<ul class="mo-pills">';
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      locked = !!E.voteOf(S, votes(), pid);
+      html += '<li class="' + (locked ? "is-in" : "") + '">' + esc(nameOf(pid)) + (locked ? " locked" : "") + "</li>";
+    }
+    html += "</ul></div>";
+    return html;
   }
 
   function renderLobby() {
     var order = liveOrder(), c = cfgNow(), seats = E.fillBots(order, c.bots);
-    var people = "", i, can = !!(room && (room.hostId === uid || !room.hostId));
+    var people = "", i, can = canHost();
     var ok = seats.length >= E.MIN && seats.length <= E.MAX;
     for (i = 0; i < order.length; i++) {
       people += '<li><i style="background:' + avOf(order[i]) + '"></i>' + esc(nameOf(order[i])) + (order[i] === uid ? " (you)" : "") + (room.hostId === order[i] ? " · host" : "") + "</li>";
@@ -367,11 +427,12 @@
     var mole = E.isMole(S, uid);
     var partner = mole ? E.partnerName(S, uid) : "";
     var html = '<div class="mo-card ' + (mole ? "is-mole" : "is-agent") + '">';
+    html += '<div class="mo-card-art">' + (mole ? (ART.moleCover ? ART.moleCover() : "") : (ART.agentMark ? ART.agentMark() : (ART.shield ? ART.shield() : ""))) + "</div>";
     html += "<h2>" + (mole ? "COVER: THE MOLE" : "CLEARANCE: AGENT") + "</h2>";
-    if (mole) html += "<p>Blend in — figure out the secret word!</p>";
+    if (mole) html += "<p>Blend in and figure out the secret word.</p>";
     else html += '<span class="mo-word">' + esc(S.word) + "</span>";
     html += "<p>" + esc(S.catName || "") + "</p>";
-    if (partner) html += '<span class="mo-badge">Partner: ' + esc(partner) + "</span>";
+    if (partner) html += '<span class="mo-badge">' + (ART.partner ? ART.partner() : "") + " Partner: " + esc(partner) + "</span>";
     html += "</div>" + gridHtml(false);
     return html;
   }
@@ -382,24 +443,25 @@
     }
     if (!peek) {
       return '<div class="mo-cover" id="peek-card"><div>' + (ART.eye ? ART.eye("", false) : "") +
-        "</div><h2>Tap / Hold to Reveal Role</h2><p>Keep the dossier covered from the couch.</p></div>" +
+        "</div><h2>Hold to Peek</h2><p>Keep the dossier covered from the couch.</p>" +
+        holdBtn("peek-hold") + "</div>" +
         '<button type="button" class="btn btn-gold mo-lock" id="ready">Ready</button>';
     }
-    return '<button type="button" class="btn mo-peek" id="hide-card">Cover dossier</button>' + roleCard() +
+    return holdBtn("peek-hold") + roleCard() +
       (E.readyOf(S, ready(), uid) ? '<div class="mo-wait"><h2>Ready</h2><p>Waiting for the rest of the team.</p></div>' :
         '<button type="button" class="btn btn-gold mo-lock" id="ready">Ready</button>');
   }
   function renderClue() {
     if (S.cluesMode === "spoken") {
       return '<div class="mo-wait"><h2>Spoken clues</h2><p>Watch the TV. Speak when you are in the spotlight.</p></div>' +
-        '<button type="button" class="btn mo-peek" id="peek-toggle">Peek role</button>' + (peek ? roleCard() : "");
+        holdBtn("peek-hold") + (peek ? roleCard() : "");
     }
     if (E.clueOf(S, clues(), uid)) {
       return '<div class="mo-wait"><h2>Clue locked</h2><p>Waiting for the rest of the room.</p></div>' +
-        '<button type="button" class="btn mo-peek" id="peek-toggle">Peek role</button>' + (peek ? roleCard() : "");
+        holdBtn("peek-hold") + (peek ? roleCard() : "");
     }
     return '<p class="mo-kicker">1 to 3 words. Do not say the secret word.</p>' +
-      '<button type="button" class="btn mo-peek" id="peek-toggle">Peek role</button>' + (peek ? roleCard() : "") +
+      holdBtn("peek-hold") + (peek ? roleCard() : "") +
       '<label class="mo-label" for="clue">Your clue</label>' +
       '<input class="mo-box" id="clue" maxlength="' + E.CLUE_MAX + '" value="' + esc(draft) + '">' +
       '<button type="button" class="btn btn-gold mo-lock" id="send-clue">Submit Clue</button>';
@@ -407,7 +469,7 @@
   function renderVote() {
     var mine = E.voteOf(S, votes(), uid);
     var list = seatedOrder(), html = '<p class="mo-kicker">Accuse the Mole</p><div class="mo-vote">', i, pid;
-    if (mine) return '<div class="mo-wait"><h2>Vote locked</h2><p>Waiting for the rest of the room.</p></div>';
+    if (mine) return voteWaitHtml();
     for (i = 0; i < list.length; i++) {
       pid = list[i];
       if (pid === uid) continue;
@@ -425,7 +487,7 @@
     var ranked = S ? E.ranked(S) : [];
     var win = ranked[0] ? nameOf(ranked[0]) : "";
     var html = '<div class="mo-over"><div class="mo-hero">' + (ART.crown ? ART.crown() : "") + "</div><h2>" + esc(win) + " takes the night</h2>" + scoreList() + "</div>";
-    if (room && room.hostId === uid) html += '<button type="button" class="btn btn-gold mo-start" id="again">Play again</button><div class="mo-row"><button type="button" class="btn" id="lobby">Lobby</button></div>';
+    if (canHost()) html += '<button type="button" class="btn btn-gold mo-start" id="again">Play again</button><div class="mo-row"><button type="button" class="btn" id="lobby">Lobby</button></div>';
     html += '<p class="mo-note"><a href="../../index.html">Back to Hub</a></p>';
     return html;
   }
@@ -458,6 +520,8 @@
     else if (S.ph === "vote") html = renderVote();
     else if (S.ph === "steal") html = renderSteal();
     else if (S.ph === "result" || S.ph === "board") html = '<div class="mo-wait"><h2>Eyes on the TV</h2><p>Scores are landing.</p></div>' + scoreList();
+    else if (S.ph === "flip") html = '<div class="mo-wait"><div class="mo-hero">' + (ART.stamp ? ART.stamp() : "") + "</div><h2>The reveal</h2><p>Watch the TV for the vote tally.</p></div>";
+    else if (S.ph === "talk" || S.ph === "show") html = '<div class="mo-wait"><h2>Discuss</h2><p>Talk it out. The TV calls the vote when time is up.</p></div>';
     else html = '<div class="mo-wait"><h2>Watch the TV</h2><p>The dossier is on the big screen.</p></div>';
     if (html !== lastHtml) {
       var box = $("clue");
@@ -486,14 +550,8 @@
       db.ref(path() + "/mole/in/" + uid).set({ g: S.gid, id: S.id, k: "ready" });
       tick();
     });
-    var peekCard = $("peek-card");
-    if (peekCard) {
-      peekCard.addEventListener("click", function () { peek = true; lastHtml = ""; render(); });
-    }
-    var hide = $("hide-card");
-    if (hide) hide.addEventListener("click", function () { peek = false; lastHtml = ""; render(); });
-    var tog = $("peek-toggle");
-    if (tog) tog.addEventListener("click", function () { peek = !peek; lastHtml = ""; render(); });
+    bindHold($("peek-hold"));
+    bindHold($("peek-card"));
     var send = $("send-clue");
     var box = $("clue");
     if (box) box.addEventListener("input", function () { draft = box.value; });
@@ -527,6 +585,33 @@
         if (key === "two") c.two = !c.two;
         if (key === "bots") c.bots = !c.bots;
         writeCfg(c);
+      });
+    }
+  }
+
+  function setPeek(on) {
+    if (peek === !!on) return;
+    peek = !!on;
+    lastHtml = "";
+    render();
+  }
+  function bindHold(el) {
+    if (!el) return;
+    function down(ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      setPeek(true);
+    }
+    function up() { setPeek(false); }
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("touchstart", down);
+    el.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    if (!holdBound) {
+      holdBound = true;
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", up);
+      document.addEventListener("touchend", up);
+      document.addEventListener("pointerleave", function (ev) {
+        if (ev.target === document || ev.target === document.documentElement) setPeek(false);
       });
     }
   }
@@ -568,6 +653,13 @@
   els["join-host"].addEventListener("change", function () {
     els["join-submit"].disabled = !(cleanName(els["join-name"].value) && (normalizeCode(els["join-code"].value).length === 4 || els["join-host"].checked));
   });
+  if (els["host-phone"]) els["host-phone"].addEventListener("click", function () {
+    var name = cleanName(els["join-name"].value);
+    if (!name) { setError("Enter your name to host."); return; }
+    els["join-host"].checked = true;
+    els["join-submit"].disabled = true;
+    hostRoom();
+  });
   els["join-form"].addEventListener("submit", function (event) {
     event.preventDefault();
     var value = normalizeCode(els["join-code"].value);
@@ -583,9 +675,11 @@
   if (backBtn) backBtn.addEventListener("click", function (event) {
     event.preventDefault();
     if (code && window.GnLife && window.GnLife.back && window.GnLife.back()) return;
-    if (code) return;
+    if (code) { leaveRoom(); return; }
     location.href = "../../index.html";
   });
+  window.addEventListener("pagehide", function () { markGone(); });
+  window.addEventListener("pageshow", function () { if (code && uid) markOnline(); });
   document.addEventListener("pointerdown", function () { if (sfx()) sfx().unlock(); });
   setInterval(function () { pump(); }, 500);
 

@@ -24,7 +24,8 @@
   var els = {};
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-game", "mo-round", "mo-kind", "mo-stage", "mo-timer", "mo-timer-bar", "mo-board", "tv-over",
-    "mo-over-stage", "tv-again", "tv-again-note", "tv-bots", "tv-rules", "tv-prompt", "tv-speaker", "tv-vote"
+    "mo-over-stage", "tv-again", "tv-again-note", "tv-bots", "tv-rules", "tv-prompt", "tv-speaker", "tv-vote",
+    "mo-timer-num", "tv-hub"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -38,6 +39,7 @@
   var creating = false;
   var qrFor = "";
   var startAsked = 0;
+  var foreignTv = false;
   var ROOM_KEY = "gn-mole-tv-room";
   var cfg = { rounds: 3, clues: "typed", timer: 120, two: true, bots: false };
 
@@ -88,7 +90,11 @@
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], !NOINPUT);
   }
-  function message(text) { setText(els["tv-msg-text"], text); screen("tv-msg"); }
+  function message(text) {
+    setText(els["tv-msg-text"], text);
+    show(els["tv-hub"], !!foreignTv);
+    screen("tv-msg");
+  }
 
   function drawQr(text) {
     var box = els["tv-qr"];
@@ -178,9 +184,13 @@
   function sfx() { return window.MoleSound || null; }
 
   var tickBusy = false;
+  function isTvOwner() {
+    return !!(room && uid && room.tvId === uid);
+  }
   function tickGame(extra) {
     extra = extra || {};
-    if (!roomRef || tickBusy || !room) return;
+    if (!roomRef || tickBusy || !room || foreignTv) return;
+    if (room.tvId && room.tvId !== uid) return;
     if (window.GnLife && window.GnLife.paused()) return;
     if (room.life && room.life.closed) return;
     var g = gNode();
@@ -239,14 +249,39 @@
     } else lastVoteN = -1;
   }
 
-  function gridHtml(hit) {
-    var html = '<div class="mo-grid">', i, word;
+  function gridHtml(hit, dim) {
+    var html = '<div class="mo-grid' + (dim ? " is-dim" : "") + '">', i, word;
     var grid = (S && S.grid) || [];
     for (i = 0; i < grid.length; i++) {
       word = grid[i];
-      html += '<div class="mo-cell' + (hit && word === S.word ? " is-hit" : "") + '">' + esc(word) + "</div>";
+      html += '<div class="mo-cell' + (hit && word === S.word ? " is-hit" : "") + (dim ? " is-pulse" : "") + '">' + esc(word) + "</div>";
     }
     return html + "</div>";
+  }
+  function voteTallyHtml() {
+    var list = seatedOrder(), html = '<ul class="mo-tally">', i, pid, target, counts = (S.tally && S.tally.counts) || {};
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      target = E.voteSnapOf ? E.voteSnapOf(S, votes(), pid) : E.voteOf(S, votes(), pid);
+      html += "<li><b>" + esc(nameOf(pid)) + "</b> accused " + esc(target ? nameOf(target) : "nobody") + "</li>";
+    }
+    html += "</ul><ul class=\"mo-tally mo-tally-counts\">";
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      html += "<li>" + esc(nameOf(pid)) + " · " + (counts[pid] || 0) + "</li>";
+    }
+    return html + "</ul>";
+  }
+  function tagsHtml(pid) {
+    var tags = E.tagsOf ? E.tagsOf(S, pid) : [], html = "", i;
+    if (!tags.length) return "";
+    html = '<span class="mo-tags">';
+    for (i = 0; i < tags.length; i++) html += "<i>" + esc(tags[i]) + "</i>";
+    return html + "</span>";
+  }
+  function leftSec() {
+    if (!S || !S.dl) return 0;
+    return Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
   }
   function clueCards() {
     var list = seatedOrder(), html = '<div class="mo-clues">', i, pid, t;
@@ -273,32 +308,44 @@
     }
     return html;
   }
+  function rankMap() {
+    var rows = E.rankRows ? E.rankRows(S) : [], map = {}, i;
+    for (i = 0; i < rows.length; i++) map[rows[i].pid] = rows[i];
+    return map;
+  }
   function podiumHtml() {
     var order = S ? E.ranked(S) : [];
+    var ranks = rankMap();
     var a = order[1], b = order[0], c = order[2];
     var showCrown = S && E.topScore(S) > 0;
-    function step(pid, place) {
+    function step(pid, slot) {
+      var row, label, crown;
       if (!pid) return '<div class="mo-step"></div>';
-      return '<div class="mo-step">' + (showCrown && place === 1 && ART.crown ? ART.crown("mo-crown") : "") +
+      row = ranks[pid] || { place: slot, label: String(slot), score: (S.sc && S.sc[pid]) || 0 };
+      label = row.label || String(slot);
+      crown = showCrown && row.place === 1 && ART.crown ? ART.crown("mo-crown") : "";
+      return '<div class="mo-step">' + crown +
         '<i style="background:' + avOf(pid) + '"></i><b>' + esc(nameOf(pid)) +
-        "</b><em>" + ((S.sc && S.sc[pid]) || 0) + '</em><div class="mo-block mo-block-' + place + '">' + place + "</div></div>";
+        "</b><em>" + row.score + '</em><div class="mo-block mo-block-' + slot + (row.tied ? " is-tied" : "") + '">' + esc(label) + "</div></div>";
     }
-    var rest = "", i, pid, place;
+    var rest = "", i, pid, row;
     for (i = 3; i < order.length; i++) {
       pid = order[i];
-      place = i + 1;
-      rest += "<li><b>" + place + "</b> · " + esc(nameOf(pid)) + " · " + ((S.sc && S.sc[pid]) || 0) + "</li>";
+      row = ranks[pid] || { label: String(i + 1), score: (S.sc && S.sc[pid]) || 0 };
+      rest += "<li><b>" + esc(row.label) + "</b> · " + esc(nameOf(pid)) + " · " + row.score + "</li>";
     }
     return '<div class="mo-podium"><h2>Game Night Cup</h2><div class="mo-steps">' +
       step(a, 2) + step(b, 1) + step(c, 3) + "</div>" +
       (rest ? '<ol class="mo-rest">' + rest + "</ol>" : "") + "</div>";
   }
   function scoreHtml() {
-    var order = S ? E.ranked(S) : [], html = '<ol class="mo-rest">', i, pid, d;
+    var order = S ? E.ranked(S) : [], html = '<ol class="mo-rest">', i, pid, d, ranks = rankMap(), row;
     for (i = 0; i < order.length; i++) {
       pid = order[i];
       d = (S.delta && S.delta[pid]) || 0;
-      html += "<li>" + esc(nameOf(pid)) + " · " + ((S.sc && S.sc[pid]) || 0) + (d ? " (+" + d + ")" : "") + "</li>";
+      row = ranks[pid];
+      html += "<li>" + (row ? esc(row.label) + " · " : "") + esc(nameOf(pid)) + " · " + ((S.sc && S.sc[pid]) || 0) +
+        (d ? " (+" + d + ")" : "") + tagsHtml(pid) + "</li>";
     }
     return html + "</ol>";
   }
@@ -333,40 +380,53 @@
       html += '<p class="mo-kicker-tv">' + esc(S.catName || "") + "</p>";
       html += gridHtml(false);
       html += clueCards();
-      if (S.ph === "talk") html += '<p class="mo-waitline">Talk it out, then call the vote.</p>';
+      if (S.ph === "talk") {
+        left = leftSec();
+        html += '<p class="mo-count' + (left <= 5 ? " is-low" : "") + '" id="mo-talk-count">' + left + "s</p>";
+        html += '<p class="mo-waitline">Talk it out, then call the vote.</p>';
+      }
     } else if (S.ph === "vote") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Vote";
       html += '<p class="mo-kicker-tv">Who is the Mole?</p>';
       html += gridHtml(false);
-      html += '<p class="mo-waitline">' + E.votedCount(S, votes(), liveOrder()) + " votes locked</p>";
+      html += '<p class="mo-waitline">Votes locked: ' + E.votedCount(S, votes(), liveOrder()) + " / " + seatedOrder().length + "</p>";
     } else if (S.ph === "flip") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Reveal";
+      html += '<div class="mo-reveal">';
+      html += '<div class="mo-stamp-wrap">' + (ART.stamp ? ART.stamp("mo-stamp") : "") + "</div>";
       if (S.split) {
-        html += '<p class="mo-banner is-bad">Split Vote! No one caught — The Mole escapes!</p>';
+        html += '<p class="mo-banner is-bad">Split Vote! No one caught. The Mole escapes!</p>';
       } else {
         html += '<p class="mo-kicker-tv">The room accused</p>';
         html += '<div class="mo-dossier' + (S.caughtMole ? " is-mole" : " is-agent") + '"><b>' + esc(nameOf(S.suspect)) +
-          "</b><span>" + (S.caughtMole ? "THE MOLE!" : "AGENT") + "</span></div>";
+          "</b><span>" + (S.caughtMole ? "THE MOLE" : "AGENT") + "</span></div>";
       }
+      html += voteTallyHtml();
+      html += "</div>";
     } else if (S.ph === "steal") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Last chance";
-      left = Math.max(0, Math.ceil((S.dl - serverNow()) / 1000));
-      html += '<p class="mo-banner">MOLE\'S LAST-CHANCE STEAL!</p>';
+      left = leftSec();
+      html += '<div class="mo-steal-frame">';
+      html += '<div class="mo-stamp-wrap">' + (ART.tension ? ART.tension("mo-stamp") : "") + "</div>";
+      html += '<p class="mo-banner">MOLE\'S LAST-CHANCE STEAL</p>';
+      html += '<p class="mo-count' + (left <= 5 ? " is-low" : "") + '" id="mo-steal-count">' + left + "s</p>";
       html += '<p class="mo-prompt-tv">' + esc(nameOf(S.caught)) + " has " + left + "s to tap the secret word.</p>";
-      html += gridHtml(false);
+      html += gridHtml(false, true);
+      html += "</div>";
     } else if (S.ph === "result") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Result";
-      if (S.res && S.res.kind === "steal") html += '<p class="mo-banner">MOLE STEALS THE ROUND!</p>';
-      else if (S.res && S.res.kind === "agents") html += '<p class="mo-banner is-good">AGENTS WIN THE ROUND!</p>';
-      else if (S.res && S.res.kind === "split") html += '<p class="mo-banner is-bad">Split Vote! No one caught — The Mole escapes!</p>';
+      if (S.res && S.res.kind === "steal") html += '<p class="mo-banner">MOLE STEALS THE ROUND</p>';
+      else if (S.res && S.res.kind === "agents") html += '<p class="mo-banner is-good">AGENTS WIN THE ROUND</p>';
+      else if (S.res && S.res.kind === "split") html += '<p class="mo-banner is-bad">Split Vote! No one caught. The Mole escapes!</p>';
       else html += '<p class="mo-banner is-bad">The Mole escapes!</p>';
       html += '<p class="mo-prompt-tv">Secret word: ' + esc(S.word || "") + "</p>";
       html += gridHtml(true);
       html += '<p class="mo-waitline">Mole: ' + moleNames() + "</p>";
+      html += scoreHtml();
     } else if (S.ph === "board") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Scores";
@@ -400,13 +460,36 @@
   function renderTimer() {
     var on = S && S.dl && (S.ph === "brief" || S.ph === "clue" || S.ph === "talk" || S.ph === "vote" || S.ph === "steal" || S.ph === "spoken");
     var auto = S && S.nx && S.at && (S.ph === "show" || S.ph === "flip" || S.ph === "result" || S.ph === "board");
+    var left, stealEl, talkEl;
     if (on || auto) els["mo-timer"].className = "mo-timer is-on"; else els["mo-timer"].className = "mo-timer";
+    if (els["mo-timer-num"]) {
+      if (on) {
+        left = leftSec();
+        setText(els["mo-timer-num"], left + "s");
+        els["mo-timer-num"].className = "mo-timer-num is-on" + (left <= 5 ? " is-low" : "");
+      } else {
+        setText(els["mo-timer-num"], "");
+        els["mo-timer-num"].className = "mo-timer-num";
+      }
+    }
+    stealEl = $("mo-steal-count");
+    talkEl = $("mo-talk-count");
+    if (stealEl && S && S.ph === "steal") {
+      left = leftSec();
+      setText(stealEl, left + "s");
+      stealEl.className = "mo-count" + (left <= 5 ? " is-low" : "");
+    }
+    if (talkEl && S && S.ph === "talk") {
+      left = leftSec();
+      setText(talkEl, left + "s");
+      talkEl.className = "mo-count" + (left <= 5 ? " is-low" : "");
+    }
     if (!on && !auto) return;
     var pct, len;
     if (on) {
       len = Math.max(1, S.ph === "clue" ? E.ms(S, "clue") : E.ms(S, S.ph === "brief" ? "brief" : S.ph));
       pct = Math.max(0, Math.min(100, (S.dl - serverNow()) / len * 100));
-      if ((S.dl - serverNow()) <= 8000) els["mo-timer"].className = "mo-timer is-on is-low";
+      if ((S.dl - serverNow()) <= 5000) els["mo-timer"].className = "mo-timer is-on is-low";
     } else {
       len = Math.max(1, S.nx - S.at);
       pct = Math.max(0, Math.min(100, (S.nx - serverNow()) / len * 100));
@@ -414,9 +497,10 @@
     els["mo-timer-bar"].style.width = pct.toFixed(1) + "%";
   }
   function paintHost() {
-    show(els["tv-prompt"], S && (S.ph === "clue" || S.ph === "spoken" || S.ph === "talk"));
-    show(els["tv-speaker"], S && S.ph === "spoken");
-    show(els["tv-vote"], S && (S.ph === "talk" || S.ph === "spoken" || S.ph === "show"));
+    var mine = isTvOwner() && !foreignTv;
+    show(els["tv-prompt"], mine && S && (S.ph === "clue" || S.ph === "spoken" || S.ph === "talk"));
+    show(els["tv-speaker"], mine && S && S.ph === "spoken");
+    show(els["tv-vote"], mine && S && (S.ph === "talk" || S.ph === "spoken" || S.ph === "show"));
   }
 
   function paintRules() {
@@ -435,7 +519,7 @@
     }
   }
   function writeCfg(next) {
-    if (!roomRef) return;
+    if (!roomRef || !isTvOwner()) return;
     var c = E.cleanCfg(next);
     roomRef.child("mole/cfg").set({
       rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0
@@ -525,8 +609,15 @@
   }
 
   var paintKey = "";
+  function showForeignTv() {
+    foreignTv = true;
+    message("This room is hosted on another TV");
+    show(els["tv-hub"], true);
+    show(els["tv-change"], false);
+  }
   function render(force) {
     if (!room) return;
+    if (foreignTv) return;
     parseState();
     if (force) tickGame();
     sounds();
@@ -654,6 +745,8 @@
       }
       clearTimeout(deadTimer);
       if (followGo(data)) return;
+      if (data.tvId && data.tvId !== uid) { showForeignTv(); return; }
+      foreignTv = false;
       room = data;
       if (window.GnHouse) window.GnHouse.adopt(data.house);
       if (data.life && data.life.closed) {
@@ -736,6 +829,9 @@
     event.preventDefault();
   });
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-hub"]) els["tv-hub"].addEventListener("click", function () {
+    location.replace("../../tv-picker.html");
+  });
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
   els["tv-bots"].addEventListener("click", function () {
@@ -770,8 +866,8 @@
   });
   window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
   document.addEventListener("pointerdown", function () { if (sfx()) sfx().unlock(); });
-  setInterval(function () { if (room) { tickGame(); sounds(); if (S && stageNow() === "play") renderTimer(); } }, 500);
-  setInterval(function () { if (room) render(false); }, 2000);
+  setInterval(function () { if (room && !foreignTv) { tickGame(); sounds(); if (S && stageNow() === "play") renderTimer(); } }, 500);
+  setInterval(function () { if (room && !foreignTv) render(false); }, 2000);
 
   function watchNet() {
     var note = document.createElement("p");
