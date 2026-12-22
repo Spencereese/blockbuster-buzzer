@@ -62,22 +62,45 @@ body.tv {
 .di-stage { position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 #di-slot { height: 100%; }
 #di-slot svg { display: block; width: 100%; height: 100%; }
-.di-shade { position: absolute; top: 0; bottom: 0; width: 51%; background: #0b0e14; -webkit-transition: -webkit-transform 0.95s cubic-bezier(0.2, 0.8, 0.2, 1); transition: transform 0.95s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.di-shade { position: absolute; top: 0; bottom: 0; width: 51%; background: #0b0e14; -webkit-transition: -webkit-transform 1.05s cubic-bezier(0.2, 0.8, 0.2, 1); transition: transform 1.05s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .di-shade-l { left: 0; }
 .di-shade-r { right: 0; }
 .di-stage.is-open .di-shade-l { -webkit-transform: translateX(-105%); transform: translateX(-105%); }
 .di-stage.is-open .di-shade-r { -webkit-transform: translateX(105%); transform: translateX(105%); }
 .di-stage.is-shut .di-shade { display: none; }
-.di-scores { list-style: none; margin: 0.2rem 0 0; padding: 0; text-align: center; }
-.di-scores li { display: inline-block; margin: 0 0.45rem; padding: 0.25rem 0.9rem; border-radius: 999px; font-weight: 800; font-size: 1.35rem; color: #1a1408; }
+.di-locks { list-style: none; margin: 0.3rem 0 0; padding: 0; text-align: center; min-height: 2.4rem; }
+.di-locks li { display: inline-block; margin: 0.2rem 0.35rem; padding: 0.35rem 0.95rem; border-radius: 999px; background: #1c2230; border: 2px solid rgba(246, 241, 230, 0.28); font-size: 1.3rem; font-weight: 800; color: #f6f1e6; }
+.di-locks li i, .di-scores li i { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border-radius: 50%; vertical-align: 0.05rem; }
+.di-locks .is-in { border-color: #3ecfb8; color: #d8fff8; }
+.di-locks .is-wait { border-color: #f0b429; color: #ffe08a; }
+.di-scores { list-style: none; margin: 0.2rem 0 0; padding: 0; text-align: center; min-height: 2.6rem; }
+.di-scores li { display: inline-block; margin: 0 0.45rem; padding: 0.35rem 1rem; border-radius: 999px; font-weight: 800; font-size: 1.45rem; color: #1a1408; opacity: 0; -webkit-transform: translateY(0.8rem); transform: translateY(0.8rem); }
+.di-scores.is-in li { opacity: 1; -webkit-transform: none; transform: none; -webkit-animation: di-pop 0.45s ease-out both; animation: di-pop 0.45s ease-out both; }
+.di-scores.is-in li:nth-child(2) { -webkit-animation-delay: 0.08s; animation-delay: 0.08s; }
+.di-scores.is-in li:nth-child(3) { -webkit-animation-delay: 0.16s; animation-delay: 0.16s; }
 .di-scores .is-bull { background: #ffe08a; }
 .di-scores .is-inner { background: #3ecfb8; }
 .di-scores .is-outer { background: #7aa2ff; }
 .di-scores .is-miss { background: #ffb4a8; color: #2a100c; }
+@-webkit-keyframes di-pop { 0% { opacity: 0; -webkit-transform: translateY(1rem) scale(0.86); } 100% { opacity: 1; -webkit-transform: none; } }
+@keyframes di-pop { 0% { opacity: 0; transform: translateY(1rem) scale(0.86); } 100% { opacity: 1; transform: none; } }
 .di-next { position: absolute; right: 0; bottom: 0; }
-.di-reveal { position: absolute; left: 0; bottom: 0; }
+.di-reveal { position: absolute; left: 0; bottom: 0; min-width: 12rem; min-height: 3.4rem; font-size: 1.35rem; }
 .is-noinput #tv-reveal { display: none !important; }
-.di-winner { margin: 0 0 1rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 5rem; text-transform: uppercase; color: #ffe08a; }
+.di-winner { margin: 0 0 1rem; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; font-size: 3.6rem; text-transform: uppercase; color: #ffe08a; }
+.di-trophy { width: 5.4rem; height: 5.4rem; display: block; margin: 0 auto 0.4rem; }
+.di-podium { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: flex-end; align-items: flex-end; margin: 0 0 1rem; }
+.di-step { width: 14rem; margin: 0 0.7rem; text-align: center; }
+.di-step i { display: block; width: 3.4rem; height: 3.4rem; margin: 0 auto 0.4rem; border-radius: 50%; }
+.di-step b { display: block; font-size: 1.5rem; color: #f6f1e6; }
+.di-step em { display: block; font-style: normal; color: #f0b429; font-weight: 800; font-size: 1.3rem; }
+.di-block { margin: 0.5rem auto 0; background: #1c2230; border: 2px solid #f0b429; color: #ffe08a; font-weight: 800; }
+.di-step-1 .di-block { height: 6.4rem; line-height: 6.4rem; font-size: 2rem; }
+.di-step-2 .di-block { height: 4.6rem; line-height: 4.6rem; font-size: 1.7rem; }
+.di-step-3 .di-block { height: 3.4rem; line-height: 3.4rem; font-size: 1.5rem; }
+.tv-over.is-in .di-trophy, .tv-over.is-in .di-podium, .tv-over.is-in .di-winner { -webkit-animation: di-rise 0.55s ease-out both; animation: di-rise 0.55s ease-out both; }
+@-webkit-keyframes di-rise { 0% { opacity: 0; -webkit-transform: translateY(1.2rem); } 100% { opacity: 1; -webkit-transform: none; } }
+@keyframes di-rise { 0% { opacity: 0; transform: translateY(1.2rem); } 100% { opacity: 1; transform: none; } }
 .di-final { list-style: none; margin: 0 0 1.4rem; padding: 0; min-width: 28rem; }
-.di-final li { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 2rem; font-weight: 800; padding: 0.35rem 0; border-bottom: 2px solid rgba(246, 241, 230, 0.2); }
+.di-final li { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 1.8rem; font-weight: 800; padding: 0.35rem 0; border-bottom: 2px solid rgba(246, 241, 230, 0.2); }
 .di-final .is-win { color: #ffe08a; }

@@ -80,7 +80,12 @@
   function promptText(ix) {
     var all = prompts();
     var row = all[ix];
-    return row && row.t ? row.t : "Write the funniest thing you can.";
+    var t = row && row.t ? String(row.t) : "Write the funniest thing you can.";
+    t = t.replace(/"{2,}/g, '"');
+    t = t.replace(/"{2,}(______)"{2,}/g, '"$1"');
+    t = t.replace(/"\s+______/g, '"______');
+    t = t.replace(/______\s+"/g, '______"');
+    return t;
   }
   /* Round 2 must not read Round 1. Slot keys are only 0-9 or c. */
   function answerGid(S) {
@@ -554,6 +559,51 @@
     });
     return list;
   }
+  function places(S) {
+    var order = ranked(S), out = [], i, pid, score, place = 1, prev = null, counts = {}, n;
+    for (i = 0; i < order.length; i++) {
+      pid = order[i];
+      score = (S && S.sc && S.sc[pid]) || 0;
+      if (prev === null || score !== prev) place = i + 1;
+      prev = score;
+      out.push({ pid: pid, score: score, place: place, tied: false });
+    }
+    for (i = 0; i < out.length; i++) counts[out[i].place] = (counts[out[i].place] || 0) + 1;
+    for (i = 0; i < out.length; i++) {
+      n = counts[out[i].place] || 0;
+      out[i].tied = n > 1;
+    }
+    return out;
+  }
+  function placeLabel(place, tied) {
+    var n = place | 0, mod = n % 100, suf = "th";
+    if (mod < 11 || mod > 13) {
+      if (n % 10 === 1) suf = "st";
+      else if (n % 10 === 2) suf = "nd";
+      else if (n % 10 === 3) suf = "rd";
+    }
+    return (tied ? "T-" : "") + n + suf;
+  }
+  function winnerIds(S) {
+    var rows = places(S), top, out = [], i;
+    if (!rows.length) return out;
+    top = rows[0].score;
+    for (i = 0; i < rows.length; i++) if (rows[i].score === top) out.push(rows[i].pid);
+    return out;
+  }
+  function winnerHeadline(S, nameFn) {
+    var ids = winnerIds(S), names = [], i, name;
+    nameFn = nameFn || function (pid) { return pid; };
+    for (i = 0; i < ids.length; i++) {
+      name = nameFn(ids[i]) || "Player";
+      names.push(name);
+    }
+    if (!names.length) return "That's a wrap";
+    if (names.length === 1) return names[0] + " takes the night";
+    if (names.length >= 4) return names.length + "-way tie!";
+    if (names.length === 2) return names[0] + " & " + names[1] + " tie!";
+    return names[0] + ", " + names[1] + " & " + names[2] + " tie!";
+  }
 
   root.PunchlineEngine = {
     AVATARS: AVATARS, MIN: MIN, MAX: MAX, ANS_MAX: ANS_MAX, FALLBACK: FALLBACK, T: T, PTS: PTS,
@@ -562,6 +612,7 @@
     wroteAll: wroteAll, authorsOf: authorsOf, votersFor: votersFor,
     voteOf: voteOf, votedCount: votedCount, allVoted: allVoted, tallyMatch: tallyMatch,
     closerVote: closerVote, allCloserVoted: allCloserVoted, closerWrote: closerWrote,
-    present: present, newGame: newGame, tick: tick, ranked: ranked, ms: ms
+    present: present, newGame: newGame, tick: tick, ranked: ranked, ms: ms,
+    places: places, placeLabel: placeLabel, winnerIds: winnerIds, winnerHeadline: winnerHeadline
   };
 })(typeof window !== "undefined" ? window : this);
