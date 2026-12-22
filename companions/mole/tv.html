@@ -26,6 +26,7 @@
 
   <section class="tv-panel" id="tv-msg" hidden>
     <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+    <button type="button" class="tv-btn tv-gold tv-focus" id="tv-hub" hidden>Back to Hub</button>
   </section>
 
   <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
@@ -55,7 +56,10 @@
       <p class="mo-round" id="mo-kind"></p>
     </div>
     <div class="mo-stage" id="mo-stage"></div>
-    <div class="mo-timer" id="mo-timer"><i id="mo-timer-bar"></i></div>
+    <div class="mo-timer-row">
+      <p class="mo-timer-num" id="mo-timer-num"></p>
+      <div class="mo-timer" id="mo-timer"><i id="mo-timer-bar"></i></div>
+    </div>
     <ol class="mo-board" id="mo-board"></ol>
     <div class="mo-host">
       <button type="button" class="tv-btn tv-focus" id="tv-prompt" hidden>Next prompt</button>

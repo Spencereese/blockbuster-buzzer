@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.141.0",
+  version: "2.141.1",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
