@@ -35,7 +35,7 @@
     "vh-removed-val", "vh-card", "vh-card-tag", "vh-card-art", "vh-card-title",
     "vh-card-sub", "vh-reveal-bar", "vh-action-row", "vh-next-btn", "vh-crew-list",
     "vh-rx-toast", "tv-over", "vh-winner", "vh-cup-note", "vh-final-list",
-    "vh-awards-list", "tv-again", "vh-bust-flash"
+    "vh-awards-list", "tv-again", "vh-bust-flash", "vh-flipper", "vh-podium", "vh-confetti", "vh-trophy"
   ];
   var idx;
   for (idx = 0; idx < ids.length; idx++) {
@@ -131,6 +131,34 @@
       g.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+
+  /* Card whoosh: short filtered noise sweep for the 3D flip. */
+  function playWhoosh() {
+    var ctx = getAudio();
+    var len, buf, data, i, src, filt, g, now;
+    if (!ctx || !ctx.createBuffer) return;
+    try {
+      now = ctx.currentTime;
+      len = Math.floor(ctx.sampleRate * 0.32);
+      buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      data = buf.getChannelData(0);
+      for (i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      src = ctx.createBufferSource();
+      src.buffer = buf;
+      filt = ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.frequency.setValueAtTime(500, now);
+      filt.frequency.exponentialRampToValueAtTime(2200, now + 0.26);
+      g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.31);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(ctx.destination);
+      src.start(now);
     } catch (e) {}
   }
 
@@ -419,6 +447,12 @@
     el.className = "vh-bust-flash";
     void el.offsetWidth;
     el.className = "vh-bust-flash is-on";
+    var safe = document.querySelector(".tv-safe");
+    if (safe) {
+      safe.className = "tv-safe";
+      void safe.offsetWidth;
+      safe.className = "tv-safe is-shake";
+    }
   }
 
   /* ---------- Reactions Toast ----------
@@ -553,11 +587,15 @@
     /* Vault Floor panel */
     setText(els["vh-floor-loot"], "$" + snap.floorLoot + "M");
     var relHtml = "";
+    var relicLost = (snap.phase === "bust") ||
+      (snap.phase === "vaultEnd" && snap.lastVaultSummary && snap.lastVaultSummary.lostRelics && snap.lastVaultSummary.lostRelics.length > 0);
     if (snap.floorRelics && snap.floorRelics.length) {
       for (i = 0; i < snap.floorRelics.length; i++) {
         var r = snap.floorRelics[i];
-        relHtml += '<div class="vh-relic-item"><div class="vh-relic-ico">' + E.svg.relic(r.id) + '</div>' +
-          '<div class="vh-relic-info"><b>' + esc(r.name) + '</b><span>+$' + r.val + 'M SOLO</span></div></div>';
+        relHtml += '<div class="vh-relic-item' + (relicLost ? " is-lost" : "") + '"><div class="vh-relic-ico">' + E.svg.relic(r.id) + '</div>' +
+          '<div class="vh-relic-info"><b>' + esc(r.name) + '</b>' +
+          (relicLost ? '<span class="vh-lost-badge">LOST</span><span>Lost in the bust</span>' : '<span>+$' + r.val + 'M SOLO</span>') +
+          '</div></div>';
       }
     } else {
       relHtml = '<p class="vh-empty-note">None on the floor yet</p>';
@@ -575,28 +613,37 @@
     /* Center Card */
     renderCenterCard(snap);
 
-    /* Reveal Bar */
+    /* Reveal Bar: headline + per-player chips + status sub-line */
     if (snap.phase === "reveal" && snap.lastReveal) {
       var rev = snap.lastReveal;
-      var bailNames = [];
-      for (i = 0; i < rev.bailers.length; i++) {
-        var bp = snap.players[rev.bailers[i]];
-        if (bp) bailNames.push(bp.name + " (+$" + bp.lastGain + "M)");
-      }
-      var title = rev.bailers.length ? ("GETAWAY: " + bailNames.join(", ")) : "NOBODY BAILED — FULL CREW STAYS!";
-      var sub = rev.soloRelicVal > 0
-        ? ("SOLO RELIC STEAL: " + rev.soloRelicNames.join(", ") + " (+$" + rev.soloRelicVal + "M)!")
-        : (rev.stayers.length ? (rev.stayers.length + " pushing deeper into Vault " + snap.vault + "...") : "Vault cleared! Moving to summary...");
-      var timedNames = [];
       var timedOut = rev.timedOut || [];
-      for (i = 0; i < timedOut.length; i++) {
-        if (snap.players[timedOut[i]]) timedNames.push(snap.players[timedOut[i]].name + " timed out -> STAY");
+      var chips = "";
+      var head, bp;
+      if (rev.bailers.length === 0) {
+        head = timedOut.length ? "NOBODY BAILED - CREW STAYS" : "FULL CREW STAYS";
+      } else {
+        head = "CREW GETAWAY";
       }
-      if (timedNames.length) {
-        if (!rev.bailers.length && timedOut.length === rev.stayers.length) title = "NOBODY BAILED — CREW STAYS";
-        sub = timedNames.join(" · ") + " · " + sub;
+      for (i = 0; i < rev.bailers.length; i++) {
+        bp = snap.players[rev.bailers[i]];
+        if (bp) chips += '<span class="vh-rv-chip is-bail">' + esc(bp.name) + ' &middot; BAILED +$' + bp.lastGain + 'M</span>';
       }
-      setHtml(els["vh-reveal-bar"], '<div class="vh-reveal-van">' + E.svg.getawayVan() + '</div><div class="vh-reveal-copy"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>');
+      for (i = 0; i < rev.stayers.length; i++) {
+        var sp = snap.players[rev.stayers[i]];
+        if (!sp) continue;
+        if (timedOut.indexOf(rev.stayers[i]) !== -1) {
+          chips += '<span class="vh-rv-chip is-timeout">' + esc(sp.name) + ' &middot; Timed out (STAY)</span>';
+        } else {
+          chips += '<span class="vh-rv-chip is-stay">' + esc(sp.name) + ' &middot; STAY</span>';
+        }
+      }
+      if (rev.soloRelicVal > 0) {
+        chips += '<span class="vh-rv-chip is-relic">SOLO RELIC STEAL: ' + esc(rev.soloRelicNames.join(", ")) + ' +$' + rev.soloRelicVal + 'M</span>';
+      }
+      var subLine = rev.stayers.length
+        ? (rev.stayers.length + " pushing deeper into Vault " + snap.vault)
+        : "Vault cleared! Moving to summary...";
+      setHtml(els["vh-reveal-bar"], '<div class="vh-reveal-van">' + E.svg.getawayVan() + '</div><div class="vh-reveal-copy"><b class="vh-reveal-head">' + esc(head) + '</b><div class="vh-reveal-chips">' + chips + '</div><span class="vh-reveal-sub">' + esc(subLine) + '</span></div>');
       show(els["vh-reveal-bar"], true);
     } else {
       show(els["vh-reveal-bar"], false);
@@ -639,7 +686,16 @@
         badgeCls += " is-locked";
       }
 
-      crewHtml += '<li class="' + rowCls + '">' +
+      var lostChip = "";
+      if ((snap.phase === "bust" || (snap.phase === "vaultEnd" && snap.lastVaultSummary && snap.lastVaultSummary.busted)) &&
+          p.lastChoice === "bust" && snap.lastCard && snap.lastCard.busted) {
+        for (var bi = 0; bi < snap.lastCard.busted.length; bi++) {
+          if (snap.lastCard.busted[bi].uid === pid) {
+            lostChip = '<span class="vh-lost-chip">-$' + snap.lastCard.busted[bi].lost + 'M</span>';
+          }
+        }
+      }
+      crewHtml += '<li class="' + rowCls + '">' + lostChip +
         '<span class="vh-crew-dot" style="background:' + esc(p.color) + '"></span>' +
         '<span class="vh-crew-name">' + esc(p.name) + '</span>' +
         '<span class="' + badgeCls + '">' + esc(badgeText) + '</span>' +
@@ -648,6 +704,14 @@
         '</li>';
     }
     setHtml(els["vh-crew-list"], crewHtml);
+  }
+
+  function triggerFlip() {
+    var fl = els["vh-flipper"];
+    if (!fl) return;
+    fl.className = "vh-flipper";
+    void fl.offsetWidth;
+    fl.className = "vh-flipper is-flipping";
   }
 
   function renderCenterCard(snap) {
@@ -714,16 +778,64 @@
       }
     }
 
-    var flipKey = snap.vault + ":" + snap.step + ":" + snap.phase;
+    var flipKey = snap.vault + ":" + snap.step + ":" + (snap.phase === "vaultEnd" ? "end" : (snap.phase === "bust" ? "bust" : "card"));
     if (flipKey !== lastFlipKey) {
+      var firstDraw = lastFlipKey === "";
       lastFlipKey = flipKey;
-      cls += " is-flip";
+      triggerFlip();
+      if (!firstDraw && snap.phase !== "bust") playWhoosh();
     }
     if (card) card.className = cls;
     setText(els["vh-card-tag"], tag);
     setHtml(els["vh-card-art"], art);
     setText(els["vh-card-title"], title);
     setText(els["vh-card-sub"], sub);
+  }
+
+  var overShownKey = "";
+  function trophySvg() {
+    return '<svg viewBox="0 0 120 100" role="img" aria-label="Open vault trophy">' +
+      '<rect x="8" y="10" width="70" height="80" rx="8" fill="#1b1f2b" stroke="#e8b84a" stroke-width="4"/>' +
+      '<path d="M78 14l32-8v84l-32-6z" fill="#2b2312" stroke="#e8b84a" stroke-width="4" stroke-linejoin="round"/>' +
+      '<circle cx="40" cy="50" r="18" fill="#0d0f14" stroke="#e8b84a" stroke-width="3"/>' +
+      '<path d="M40 36v28M26 50h28" stroke="#f7d984" stroke-width="3"/>' +
+      '<rect x="20" y="74" width="18" height="8" rx="2" fill="#f7d984"/>' +
+      '<rect x="40" y="72" width="18" height="8" rx="2" fill="#e8b84a"/>' +
+      '</svg>';
+  }
+  function burstConfetti(box) {
+    var html = "";
+    var i, colors = ["#e8b84a", "#f7d984", "#38d39f", "#f4efe6", "#ff9f43"];
+    if (!box) return;
+    for (i = 0; i < 46; i++) {
+      var left = Math.round(Math.random() * 98);
+      var delay = (Math.random() * 1.6).toFixed(2);
+      var dur = (2.4 + Math.random() * 1.8).toFixed(2);
+      if (i % 3 === 0) {
+        html += '<i class="is-bar" style="left:' + left + '%;animation-delay:' + delay + 's;-webkit-animation-delay:' + delay + 's;animation-duration:' + dur + 's;-webkit-animation-duration:' + dur + 's"></i>';
+      } else {
+        var w = 8 + Math.round(Math.random() * 6);
+        html += '<i style="left:' + left + '%;width:' + w + 'px;height:' + Math.round(w * 0.55) + 'px;background:' + colors[i % colors.length] + ';animation-delay:' + delay + 's;-webkit-animation-delay:' + delay + 's;animation-duration:' + dur + 's;-webkit-animation-duration:' + dur + 's"></i>';
+      }
+    }
+    box.innerHTML = html;
+  }
+  function countUpAll(root, suffix, prefix) {
+    if (!root) return;
+    var nodes = root.querySelectorAll("[data-count]");
+    var start = Date.now();
+    var dur = 1100;
+    function step() {
+      var t = Math.min(1, (Date.now() - start) / dur);
+      var e = 1 - Math.pow(1 - t, 3);
+      var k;
+      for (k = 0; k < nodes.length; k++) {
+        var target = Number(nodes[k].getAttribute("data-count")) || 0;
+        nodes[k].textContent = prefix + Math.round(target * e) + suffix;
+      }
+      if (t < 1) setTimeout(step, 40);
+    }
+    step();
   }
 
   function renderOver(snap) {
@@ -744,17 +856,75 @@
 
     var listHtml = "";
     var i, p;
+    var groups = [];
     for (i = 0; i < st.length; i++) {
       p = st[i];
-      var rk = p.rank || (i + 1);
-      listHtml += '<li class="vh-final-row' + (rk === 1 ? " is-first" : "") + '">' +
-        '<span class="vh-final-rank">#' + rk + (p.tied ? " (Tied)" : "") + '</span>' +
-        '<span class="vh-final-name">' + esc(p.name) + '</span>' +
-        '<span class="vh-final-meta">' + p.cleanVaults + ' escapes · ' + p.relics + ' relics · ' + p.busts + ' busts</span>' +
-        '<span class="vh-final-score">$' + p.bank + 'M</span>' +
-        '</li>';
+      if (groups.length && groups[groups.length - 1][0].bank === p.bank) groups[groups.length - 1].push(p);
+      else groups.push([p]);
+    }
+    function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+    function metaText(q) {
+      return plural(q.cleanVaults, "escape", "escapes") + " &middot; " + plural(q.relics, "relic", "relics") + " &middot; " + plural(q.busts, "bust", "busts");
+    }
+    /* Stepped podium: slot order left=2nd, center=1st, right=3rd */
+    var podHtml = "";
+    var slots = [1, 0, 2];
+    var si, g, names, metas;
+    for (si = 0; si < 3; si++) {
+      g = groups[slots[si]];
+      var place = slots[si] + 1;
+      if (!g) {
+        podHtml += '<div class="vh-pod vh-pod-' + place + ' vh-pod-empty"></div>';
+        continue;
+      }
+      names = "";
+      metas = "";
+      if (g.length > 2) {
+        var nm = [];
+        for (i = 0; i < g.length; i++) nm.push(esc(g[i].name));
+        names = '<span class="vh-pod-name is-many">' + E.joinNames(nm) + '</span>';
+      } else {
+        for (i = 0; i < g.length; i++) {
+          names += '<span class="vh-pod-name">' + esc(g[i].name) + '</span>';
+          metas += '<span class="vh-pod-meta">' + metaText(g[i]) + '</span>';
+        }
+      }
+      var rk = g[0].rank || place;
+      podHtml += '<div class="vh-pod vh-pod-' + place + '"><div class="vh-pod-people">' +
+        '<span class="vh-pod-rank">#' + rk + (g.length > 1 || g[0].tied ? " (Tied)" : "") + '</span>' +
+        names +
+        '<span class="vh-pod-score" data-count="' + g[0].bank + '">$' + g[0].bank + 'M</span>' +
+        metas +
+        '</div><div class="vh-pod-block">' + rk + '</div></div>';
+    }
+    setHtml(els["vh-podium"], podHtml);
+    /* Full standings in rank order (kept in the DOM for standings readers; podium rows are visually hidden) */
+    for (var ai = 0; ai < st.length; ai++) {
+      var ap = st[ai];
+      var onPod = false;
+      for (var gj = 0; gj < Math.min(3, groups.length) && !onPod; gj++) {
+        if (groups[gj].indexOf(ap) !== -1) onPod = true;
+      }
+      if (onPod) {
+        listHtml += '<li class="vh-final-row is-podium-dup" hidden>' +
+          '<span class="vh-final-rank">#' + (ap.rank || (ai + 1)) + (ap.tied ? " (Tied)" : "") + '</span>' +
+          '<span class="vh-final-name">' + esc(ap.name) + '</span>' +
+          '<span class="vh-final-score">$' + ap.bank + 'M</span></li>';
+      }
+    }
+    for (var gi = 3; gi < groups.length; gi++) {
+      for (i = 0; i < groups[gi].length; i++) {
+        p = groups[gi][i];
+        listHtml += '<li class="vh-final-row">' +
+          '<span class="vh-final-rank">#' + (p.rank || (gi + 1)) + (p.tied ? " (Tied)" : "") + '</span>' +
+          '<span class="vh-final-name">' + esc(p.name) + '</span>' +
+          '<span class="vh-final-meta">' + metaText(p) + '</span>' +
+          '<span class="vh-final-score" data-count="' + p.bank + '">$' + p.bank + 'M</span>' +
+          '</li>';
+      }
     }
     setHtml(els["vh-final-list"], listHtml);
+    show(els["vh-final-list"], listHtml !== "");
 
     var aw = snap.awards || [];
     var awHtml = "";
@@ -765,6 +935,14 @@
         '</div>';
     }
     setHtml(els["vh-awards-list"], awHtml);
+
+    var overKey = code + ":" + st.map(function (q) { return q.name + q.bank; }).join(",");
+    if (overKey !== overShownKey) {
+      overShownKey = overKey;
+      setHtml(els["vh-trophy"], trophySvg());
+      burstConfetti(els["vh-confetti"]);
+      countUpAll(els["tv-over"], "M", "$");
+    }
   }
 
   function updateTimerDisplay(snap) {

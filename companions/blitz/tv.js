@@ -19,10 +19,10 @@
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var ROLL_MS = 3200;
   var WRITE_SEC = 60;
-  var REVIEW_SEC = 20;
+  var REVIEW_SEC = 60;   /* safety fallback only: reveals are host/room paced */
   var VOTE_SEC = 8;
   var VOTE_RESULT_MS = 2600;
-  var SUMMARY_SEC = 9;
+  var SUMMARY_SEC = 90;  /* safety fallback only: standings wait for host Next */
   var E = window.BlitzEngine;
 
   function $(id) { return document.getElementById(id); }
@@ -36,7 +36,7 @@
     "lb-cats", "lb-reveal", "lb-reveal-letter", "lb-reveal-kicker", "lb-reveal-cat",
     "lb-answers", "lb-vote", "lb-reveal-hint", "lb-summary", "lb-summary-kicker",
     "lb-summary-list", "lb-progress", "lb-action-row", "lb-next-btn", "tv-over",
-    "lb-crown", "lb-winner", "lb-final-list", "lb-awards-list", "tv-again"
+    "lb-crown", "lb-winner", "lb-final-list", "lb-awards-list", "tv-again", "lb-rest-list", "lb-confetti"
   ];
   var idx;
   for (idx = 0; idx < ids.length; idx++) {
@@ -635,24 +635,103 @@
     }
   }
 
-  function startSpin() {
-    if (spinTimer) return;
-    spinTimer = setInterval(function () {
-      var L = E.LETTERS[Math.floor(Math.random() * E.LETTERS.length)];
-      setHtml(els["lb-drum"], E.svg.drum(L));
+  /* Vertical spinning letter reel: a strip of letters scrolls through an
+     overflow-hidden drum window, decelerates (ease-out) and snaps onto the
+     rolled letter with a spring bounce. */
+  var REEL_H = 196;
+  var reelBuilt = false;
+  var reelKey = "";
+  var reelTickTimer = 0;
+  function reelEnsure() {
+    var d = els["lb-drum"];
+    if (!d || reelBuilt) return;
+    reelBuilt = true;
+    d.innerHTML = E.svg.drum(" ") +
+      '<div class="lb-reel-window" id="lb-reel-window"><div class="lb-reel-strip" id="lb-reel-strip"></div></div>' +
+      '<span class="lb-reel-pin" aria-hidden="true"></span>';
+  }
+  function reelStripHtml(list) {
+    var html = "";
+    var i;
+    for (i = 0; i < list.length; i++) html += '<div class="lb-reel-item">' + esc(list[i]) + '</div>';
+    return html;
+  }
+  function reelRand() { return E.LETTERS[Math.floor(Math.random() * E.LETTERS.length)]; }
+  function startSpin(snap) {
+    var strip, list, i;
+    reelEnsure();
+    if (!snap) return;
+    var key = snap.round + ":" + snap.letter;
+    if (reelKey === "spin:" + key) return;
+    reelKey = "spin:" + key;
+    strip = $("lb-reel-strip");
+    if (!strip) return;
+    list = [];
+    for (i = 0; i < 26; i++) list.push(reelRand());
+    list.push(snap.letter);
+    strip.style.webkitTransition = "none";
+    strip.style.transition = "none";
+    strip.style.webkitTransform = "translateY(0px)";
+    strip.style.transform = "translateY(0px)";
+    strip.innerHTML = reelStripHtml(list);
+    strip.className = "lb-reel-strip";
+    void strip.offsetHeight;
+    strip.style.webkitTransition = "-webkit-transform 2.9s cubic-bezier(0.12, 0.62, 0.08, 1)";
+    strip.style.transition = "transform 2.9s cubic-bezier(0.12, 0.62, 0.08, 1)";
+    strip.style.webkitTransform = "translateY(-" + (26 * REEL_H) + "px)";
+    strip.style.transform = "translateY(-" + (26 * REEL_H) + "px)";
+    if (reelTickTimer) clearInterval(reelTickTimer);
+    var ticks = 0;
+    reelTickTimer = setInterval(function () {
+      ticks += 1;
       playSfx("drum");
-    }, 110);
+      if (ticks >= 14 && reelTickTimer) { clearInterval(reelTickTimer); reelTickTimer = 0; }
+    }, 190);
   }
 
-  function stopSpin() {
+  function stopSpin(snap) {
+    var strip, key;
     if (spinTimer) { clearInterval(spinTimer); spinTimer = 0; }
+    reelEnsure();
+    if (!snap || !snap.letter) return;
+    key = snap.round + ":" + snap.letter;
+    if (reelKey === "land:" + key) return;
+    var wasSpinning = reelKey === "spin:" + key;
+    reelKey = "land:" + key;
+    if (reelTickTimer) { clearInterval(reelTickTimer); reelTickTimer = 0; }
+    strip = $("lb-reel-strip");
+    if (!strip) return;
+    strip.style.webkitTransition = "none";
+    strip.style.transition = "none";
+    strip.innerHTML = reelStripHtml([snap.letter]);
+    strip.style.webkitTransform = "translateY(0px)";
+    strip.style.transform = "translateY(0px)";
+    strip.className = "lb-reel-strip";
+    if (wasSpinning) {
+      void strip.offsetHeight;
+      strip.className = "lb-reel-strip is-landed";
+    }
+  }
+
+  /* Per-slot category accents + badge icons (slots 1-5). */
+  var CAT_COLORS = ["#f5b82e", "#2dd4bf", "#ff6b6b", "#38bdf8", "#c084fc"];
+  var CAT_ICONS = [
+    '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    '<path d="M4 5h16v11H9l-5 4z"/>',
+    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="#182033"/>',
+    '<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>',
+    '<path d="M12 2l9 10-9 10-9-10z"/>'
+  ];
+  function catIcon(i) {
+    var c = CAT_COLORS[i % 5];
+    return '<span class="lb-cat-ico"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><g fill="' + c + '" stroke="' + c + '" stroke-width="1.5" stroke-linejoin="round">' + CAT_ICONS[i % 5] + '</g></svg></span>';
   }
 
   function renderCats(snap, spinning) {
     var html = "";
     var i;
     for (i = 0; i < snap.cats.length; i++) {
-      html += '<li class="lb-cat' + (spinning ? " is-wait" : "") + '"><span class="lb-cat-num">' + (i + 1) + '</span><span class="lb-cat-text">' + (spinning ? "..." : esc(snap.cats[i])) + "</span></li>";
+      html += '<li class="lb-cat lb-cat-c' + (i % 5) + (spinning ? " is-wait" : "") + '"><span class="lb-cat-num">' + (i + 1) + '</span>' + catIcon(i) + '<span class="lb-cat-text">' + (spinning ? "..." : esc(snap.cats[i])) + "</span></li>";
     }
     setHtml(els["lb-cats"], html);
   }
@@ -683,7 +762,11 @@
     var i, row, struck, cls;
     setText(els["lb-reveal-letter"], snap.letter);
     setText(els["lb-reveal-kicker"], "CATEGORY " + (snap.cat + 1) + " / 5");
-    setText(els["lb-reveal-cat"], snap.cats[snap.cat] || "");
+    var catIdx = snap.cat || 0;
+    setHtml(els["lb-reveal-cat"], catIcon(catIdx) + '<span class="lb-reveal-cat-text">' + esc(snap.cats[snap.cat] || "") + "</span>");
+    if (els["lb-reveal-cat"]) els["lb-reveal-cat"].style.color = CAT_COLORS[catIdx % 5];
+    var rb = document.querySelector(".lb-reveal-head");
+    if (rb) rb.className = "lb-reveal-head lb-cat-c" + (catIdx % 5);
     for (i = 0; i < rows.length; i++) {
       row = rows[i];
       struck = row.status === "dupe" || row.status === "votedout" || row.status === "wrong";
@@ -713,7 +796,32 @@
     } else {
       show(els["lb-vote"], false);
     }
-    setText(els["lb-reveal-hint"], snap.phase === "vote" ? "Review timer paused during the vote." : "Tap Looks Good on your phone, or Next Category, to move on.");
+    setText(els["lb-reveal-hint"], snap.phase === "vote" ? "Review timer paused during the vote." : "Tap Next or Looks Good to continue - host: Next Category, or everyone taps Looks Good.");
+  }
+
+  var summaryAnimKey = "";
+  function blitzCountUp(root, dur) {
+    if (!root) return;
+    var nodes = root.querySelectorAll("[data-count]");
+    var bars = root.querySelectorAll("[data-bar]");
+    var start = Date.now();
+    var k;
+    for (k = 0; k < bars.length; k++) bars[k].style.width = "0%";
+    function step() {
+      var t = Math.min(1, (Date.now() - start) / dur);
+      var e = 1 - Math.pow(1 - t, 3);
+      var j, target;
+      for (j = 0; j < nodes.length; j++) {
+        target = Number(nodes[j].getAttribute("data-count")) || 0;
+        var plus = nodes[j].getAttribute("data-plus") === "1";
+        nodes[j].textContent = ptsText(Math.round(target * e), plus);
+      }
+      for (j = 0; j < bars.length; j++) {
+        bars[j].style.width = ((Number(bars[j].getAttribute("data-bar")) || 0) * e).toFixed(1) + "%";
+      }
+      if (t < 1) setTimeout(step, 40);
+    }
+    step();
   }
 
   function renderSummary(snap) {
@@ -721,13 +829,23 @@
     var rows = (snap.standings || []).slice();
     var deltas = {};
     var i;
+    var leader = 0;
     for (i = 0; i < (snap.roundScores || []).length; i++) deltas[snap.roundScores[i].id] = snap.roundScores[i].delta;
-    setText(els["lb-summary-kicker"], "ROUND " + snap.round + " RESULTS - LETTER " + snap.letter);
+    for (i = 0; i < rows.length; i++) if (rows[i].score > leader) leader = rows[i].score;
+    setText(els["lb-summary-kicker"], "ROUND " + snap.round + " RESULTS - LETTER " + snap.letter + (snap.round >= snap.rounds ? " - HOST: TAP FINAL PODIUM" : " - HOST: TAP NEXT ROUND"));
     for (i = 0; i < rows.length; i++) {
-      html += '<li><span class="lb-rank">#' + rows[i].rank + (rows[i].tied ? " (Tied)" : "") + '</span><span class="lb-stand-name">' + esc(rows[i].name) +
-        '</span><span class="lb-delta">' + ptsText(deltas[rows[i].id] || 0, true) + '</span><span class="lb-stand-score">' + ptsText(rows[i].score) + "</span></li>";
+      var d = deltas[rows[i].id] || 0;
+      var pct = leader > 0 ? Math.round(rows[i].score / leader * 100) : 0;
+      html += '<li class="lb-stand-row' + (rows[i].rank === 1 ? " is-top" : "") + '"><div class="lb-stand-main"><span class="lb-rank">#' + rows[i].rank + (rows[i].tied ? " (Tied)" : "") + '</span><span class="lb-stand-name">' + esc(rows[i].name) +
+        '</span><span class="lb-delta" data-count="' + d + '" data-plus="1">' + ptsText(d, true) + '</span><span class="lb-stand-score" data-count="' + rows[i].score + '">' + ptsText(rows[i].score) + "</span></div>" +
+        '<span class="lb-stand-bar"><span class="lb-stand-fill" data-bar="' + pct + '" style="width:' + pct + '%"></span></span></li>';
     }
     setHtml(els["lb-summary-list"], html);
+    var key = snap.round + ":" + rows.map(function (r) { return r.id + r.score; }).join(",");
+    if (key !== summaryAnimKey) {
+      summaryAnimKey = key;
+      blitzCountUp(els["lb-summary-list"], 1100);
+    }
   }
 
   function renderProgress(snap) {
@@ -773,15 +891,14 @@
 
     if (snap.phase === "roll") {
       setText(els["lb-letter-kicker"], "ROLLING THE LETTER...");
-      startSpin();
+      startSpin(snap);
       renderCats(snap, true);
     } else if (snap.phase === "write") {
-      stopSpin();
+      stopSpin(snap);
       setText(els["lb-letter-kicker"], "THE LETTER IS");
-      setHtml(els["lb-drum"], E.svg.drum(snap.letter));
       renderCats(snap, false);
     } else {
-      stopSpin();
+      stopSpin(snap);
     }
     if (snap.phase === "reveal" || snap.phase === "vote") renderReveal(snap);
     if (snap.phase === "summary") renderSummary(snap);
@@ -806,24 +923,78 @@
     updateTimer(snap);
   }
 
+  var podiumKey = "";
+  function blitzConfetti(box) {
+    var html = "";
+    var i;
+    var colors = ["#f5b82e", "#2dd4bf", "#ff6b6b", "#38bdf8", "#c084fc", "#ffffff"];
+    if (!box) return;
+    for (i = 0; i < 60; i++) {
+      var left = Math.round(Math.random() * 98);
+      var delay = (Math.random() * 1.8).toFixed(2);
+      var dur = (2.6 + Math.random() * 1.8).toFixed(2);
+      var w = 8 + Math.round(Math.random() * 8);
+      html += '<i style="left:' + left + '%;width:' + w + 'px;height:' + Math.round(w * (i % 2 ? 0.5 : 1.4)) + 'px;background:' + colors[i % colors.length] + ';animation-delay:' + delay + 's;-webkit-animation-delay:' + delay + 's;animation-duration:' + dur + 's;-webkit-animation-duration:' + dur + 's"></i>';
+    }
+    box.innerHTML = html;
+  }
+
   function renderOver(snap) {
     var html = "";
     var rows = snap.standings || [];
     var i, aw = "";
     showScreen("over");
-    stopSpin();
     setText(els["tv-room"], "ROOM " + code);
     setHtml(els["lb-crown"], E.svg.crown());
     setText(els["lb-winner"], snap.winner || E.winnerLine(rows));
+
+    var groups = [];
     for (i = 0; i < rows.length; i++) {
-      html += '<li class="' + (rows[i].rank === 1 ? "is-top" : "") + '"><span class="lb-rank">#' + rows[i].rank + (rows[i].tied ? " (Tied)" : "") +
-        '</span><span class="lb-stand-name">' + esc(rows[i].name) + '</span><span class="lb-stand-score">' + ptsText(rows[i].score) + "</span></li>";
+      if (groups.length && groups[groups.length - 1][0].score === rows[i].score) groups[groups.length - 1].push(rows[i]);
+      else groups.push([rows[i]]);
+    }
+    var slots = [1, 0, 2];
+    var si, g, k;
+    for (si = 0; si < 3; si++) {
+      g = groups[slots[si]];
+      var place = slots[si] + 1;
+      if (!g) {
+        html += '<li class="lb-pod lb-pod-' + place + ' lb-pod-empty" aria-hidden="true"></li>';
+        continue;
+      }
+      var names = "";
+      if (g.length > 2) {
+        var nm = [];
+        for (k = 0; k < g.length; k++) nm.push(esc(g[k].name));
+        names = '<span class="lb-pod-name is-many">' + nm.slice(0, nm.length - 1).join(", ") + " &amp; " + nm[nm.length - 1] + '</span>';
+      } else {
+        for (k = 0; k < g.length; k++) names += '<span class="lb-pod-name">' + esc(g[k].name) + '</span>';
+      }
+      html += '<li class="lb-pod lb-pod-' + place + (g[0].rank === 1 ? " is-top" : "") + '"><div class="lb-pod-people">' +
+        '<span class="lb-rank">#' + g[0].rank + (g.length > 1 || g[0].tied ? " (Tied)" : "") + '</span>' + names +
+        '<span class="lb-stand-score lb-pod-score" data-count="' + g[0].score + '">' + ptsText(g[0].score) + '</span>' +
+        '</div><div class="lb-pod-block">' + g[0].rank + '</div></li>';
     }
     setHtml(els["lb-final-list"], html);
+    var rest = "";
+    for (var gi = 3; gi < groups.length; gi++) {
+      for (k = 0; k < groups[gi].length; k++) {
+        rest += '<li class="lb-rest-row"><span class="lb-rank">#' + groups[gi][k].rank + (groups[gi][k].tied ? " (Tied)" : "") +
+          '</span><span class="lb-stand-name">' + esc(groups[gi][k].name) + '</span><span class="lb-stand-score" data-count="' + groups[gi][k].score + '">' + ptsText(groups[gi][k].score) + '</span></li>';
+      }
+    }
+    setHtml(els["lb-rest-list"], rest);
+    show(els["lb-rest-list"], rest !== "");
     for (i = 0; i < (snap.awards || []).length; i++) {
       aw += '<div class="lb-award-card"><b>' + esc(snap.awards[i].title) + "</b><span>" + esc(snap.awards[i].text) + "</span></div>";
     }
     setHtml(els["lb-awards-list"], aw || '<p class="lb-empty">No awards this game.</p>');
+    var key = code + ":" + rows.map(function (r) { return r.name + r.score; }).join(",");
+    if (key !== podiumKey) {
+      podiumKey = key;
+      blitzConfetti(els["lb-confetti"]);
+      blitzCountUp(els["tv-over"], 1200);
+    }
   }
 
   function updateTimer(snap) {

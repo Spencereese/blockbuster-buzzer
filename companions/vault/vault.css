@@ -408,3 +408,12 @@
   max-width: 92vw;
   text-align: center;
 }
+
+/* Phone finale award badges */
+.vh-over-awards { margin: 4px 0 14px; }
+.vh-over-awards-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #e8b84a; }
+.vh-over-award { display: flex; align-items: center; justify-content: space-between; background: #1d1a12; border: 2px solid #e8b84a; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; }
+.vh-over-award b { color: #f7d984; font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; }
+.vh-over-award span { color: #8af2ce; font-weight: 800; font-size: 14px; margin-left: 10px; }
+
+.vh-welcome { width: -webkit-max-content; width: max-content; max-width: calc(100% - 24px); border-radius: 18px; }

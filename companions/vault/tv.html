@@ -102,11 +102,32 @@
 
       <div class="vh-center">
         <div class="vh-card-wrap" id="vh-card-wrap">
+          <div class="vh-flip-stage" id="vh-flip-stage">
+          <div class="vh-flipper" id="vh-flipper">
+          <div class="vh-card-back" id="vh-card-back" aria-hidden="true">
+            <div class="vh-card-back-inner">
+              <svg viewBox="0 0 200 240" width="100%" height="100%" role="img" aria-label="Vault card back">
+                <rect x="6" y="6" width="188" height="228" rx="16" fill="#12151d" stroke="#e8b84a" stroke-width="4"/>
+                <rect x="18" y="18" width="164" height="204" rx="10" fill="none" stroke="#8a6a22" stroke-width="2"/>
+                <path d="M18 40L40 18M160 18l22 22M18 200l22 22M160 222l22-22" stroke="#e8b84a" stroke-width="2"/>
+                <circle cx="100" cy="120" r="58" fill="#1b1f2b" stroke="#e8b84a" stroke-width="5"/>
+                <circle cx="100" cy="120" r="44" fill="#0d0f14" stroke="#8a6a22" stroke-width="2"/>
+                <g stroke="#e8b84a" stroke-width="5" stroke-linecap="round">
+                  <path d="M100 62v18M100 160v18M42 120h18M140 120h18M59 79l13 13M128 148l13 13M59 161l13-13M128 92l13-13"/>
+                </g>
+                <circle cx="100" cy="120" r="16" fill="#e8b84a"/>
+                <rect x="95" y="118" width="10" height="18" rx="3" fill="#3a2a08"/>
+                <text x="100" y="212" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="16" letter-spacing="4" fill="#f7d984">VAULT HEIST</text>
+              </svg>
+            </div>
+          </div>
           <div class="vh-card" id="vh-card">
             <p class="vh-card-tag" id="vh-card-tag">VAULT 1</p>
             <div class="vh-card-art" id="vh-card-art"></div>
             <h2 class="vh-card-title" id="vh-card-title">Opening Vault...</h2>
             <p class="vh-card-sub" id="vh-card-sub">Get ready for the first draw.</p>
+          </div>
+          </div>
           </div>
         </div>
         <div class="vh-reveal-bar" id="vh-reveal-bar" hidden></div>
@@ -127,13 +148,20 @@
   </section>
 
   <section class="tv-panel tv-over" id="tv-over" hidden>
+    <div class="vh-confetti" id="vh-confetti" aria-hidden="true"></div>
     <div class="vh-over-head">
+      <div class="vh-trophy" id="vh-trophy" aria-hidden="true"></div>
+      <div class="vh-over-head-copy">
       <p class="tv-kicker">Final Heist Payout</p>
       <h1 class="vh-winner" id="vh-winner"></h1>
       <p class="vh-cup-note" id="vh-cup-note">Standings recorded to Game Night Cup.</p>
+      </div>
     </div>
     <div class="vh-over-body">
-      <ol class="vh-final-list" id="vh-final-list"></ol>
+      <div class="vh-podium-col">
+        <div class="vh-podium" id="vh-podium"></div>
+        <ol class="vh-final-list" id="vh-final-list"></ol>
+      </div>
       <div class="vh-awards-col">
         <p class="vh-panel-kicker">Heist Awards</p>
         <div class="vh-awards-list" id="vh-awards-list"></div>
