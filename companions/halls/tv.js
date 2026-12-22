@@ -2145,7 +2145,7 @@
   }
 
   /* Another game's room: tv.html (the main TV page) shows it. */
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, wheel: 1, close: 1, lobby: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, wheel: 1, close: 1, lobby: 1, dialin: 1 };
   function toRootTv(roomCode) {
     location.replace("tv.html?room=" + roomCode + (EMU ? "&emu=1" : "") + viaQuery());
   }

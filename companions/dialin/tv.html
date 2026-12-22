@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dial In · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12161f">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Dial In. ES5 script, Firebase 8, no CSS grid/gap/clamp.
+     Remote: arrows + OK. ?via=cast|airplay|firetv|browser.
+     ?demo=reveal paints the curtain reveal with no room. -->
+<body class="tv">
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Dial In</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text"></p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <h1 class="di-logo">Dial <em>In</em></h1>
+      <p class="di-sub">Read the clue. Slide the dial.</p>
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <p class="di-cfg" id="di-cfg"></p>
+      <div class="di-gear" id="di-gear" hidden>
+        <button type="button" class="tv-btn tv-focus di-opt" id="di-opt-pack"></button>
+        <button type="button" class="tv-btn tv-focus di-opt" id="di-opt-rounds"></button>
+        <button type="button" class="tv-btn tv-focus di-opt" id="di-opt-mode"></button>
+      </div>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+        <button type="button" class="tv-btn tv-focus di-gear-btn" id="tv-gear" aria-expanded="false" aria-label="Game settings">Settings</button>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap">Scan to join</p>
+    </div>
+  </section>
+
+  <section class="tv-panel di-game" id="tv-game" hidden>
+    <div class="di-top">
+      <p class="di-round" id="di-round"></p>
+      <p class="di-who" id="di-who"></p>
+    </div>
+    <p class="di-clue" id="di-clue"></p>
+    <div class="di-poles"><p id="di-left"></p><p id="di-right"></p></div>
+    <div class="di-stage" id="di-stage">
+      <div id="di-slot"></div>
+      <div class="di-shade di-shade-l"></div>
+      <div class="di-shade di-shade-r"></div>
+    </div>
+    <ul class="di-scores" id="di-scores"></ul>
+    <button type="button" class="tv-btn tv-gold tv-focus di-next" id="tv-next" hidden>Next</button>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <p class="tv-kicker">Final</p>
+    <h1 class="di-winner" id="di-winner"></h1>
+    <ol class="di-final" id="di-final"></ol>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+    </div>
+  </section>
+</div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="packs.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
