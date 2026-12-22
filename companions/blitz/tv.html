@@ -109,6 +109,7 @@
   </section>
 
   <section class="tv-panel tv-over" id="tv-over" hidden>
+    <div class="lb-confetti" id="lb-confetti" aria-hidden="true"></div>
     <div class="lb-over-head">
       <span class="lb-crown" id="lb-crown"></span>
       <div>
@@ -118,7 +119,10 @@
       <p class="lb-cup-note" id="lb-cup-note">Standings recorded to Game Night Cup.</p>
     </div>
     <div class="lb-over-body">
-      <ol class="lb-final-list" id="lb-final-list"></ol>
+      <div class="lb-podium-col">
+        <ol class="lb-final-list lb-podium" id="lb-final-list"></ol>
+        <ol class="lb-rest-list" id="lb-rest-list" hidden></ol>
+      </div>
       <div class="lb-awards-col">
         <p class="lb-kicker">Blitz Awards</p>
         <div class="lb-awards-list" id="lb-awards-list"></div>

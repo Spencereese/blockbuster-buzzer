@@ -181,7 +181,10 @@ async function joinRoom(targetCode, rawName) {
   }
   await update(ref(db), updates);
   try {
-    localStorage.setItem("gn-last-room", JSON.stringify({ code: c, game: "vault", name: name, at: Date.now() }));
+    localStorage.setItem("gn-last-room", JSON.stringify({ code: c, game: "vault", name: name, uid: uid, at: Date.now() }));
+  } catch (e) {}
+  try {
+    localStorage.setItem("vh-session", JSON.stringify({ code: c, game: "vault", name: name, uid: uid, at: Date.now() }));
   } catch (e) {}
 
   watchRoom(c);
@@ -225,6 +228,22 @@ function watchRoom(targetCode) {
       renderPlay();
     }
   });
+}
+
+/* Saved name for this room from our own vh-session or the hub's gn-last-room. */
+function savedNameFor(c) {
+  const keys = ["vh-session", "gn-last-room"];
+  for (const key of keys) {
+    try {
+      const rec = JSON.parse(localStorage.getItem(key) || "null");
+      if (rec && normalizeCode(rec.code) === c && (!rec.game || rec.game === "vault") && rec.name) {
+        if (rec.uid && uid && rec.uid !== uid) continue;
+        const n = cleanName(rec.name);
+        if (n) return n;
+      }
+    } catch (e) {}
+  }
+  return "";
 }
 
 function renderLobby() {
@@ -275,8 +294,8 @@ function maybeWelcomeBack(s) {
   const me = s && s.players && s.players[uid];
   if (!me || !els.pWelcome) return;
   const msg = me.inVault
-    ? ("Welcome back — your $" + me.bag + "M bag is intact")
-    : ("Welcome back — your $" + me.bank + "M bank is safe");
+    ? ("Welcome back, " + me.name + " — your $" + me.bag + "M bag is intact")
+    : ("Welcome back, " + me.name + " — your $" + me.bank + "M bank is safe");
   els.pWelcome.textContent = msg;
   show(els.pWelcome, true);
   if (welcomeTimer) clearTimeout(welcomeTimer);
@@ -358,11 +377,21 @@ function renderPlay() {
     show(els.pOutBox, false);
     const hasFloor = s.floorLoot > 0;
     const hasRelic = !!(s.floorRelics && s.floorRelics.length);
+    const inside = s.order.filter((k) => s.players[k] && s.players[k].inVault).length;
+    const minSplit = Math.floor(s.floorLoot / Math.max(1, inside));
+    const maxSplit = s.floorLoot;
     let bailText;
-    if (hasFloor && hasRelic) bailText = "Bank $" + bag + "M + floor split + relic if solo";
-    else if (hasFloor) bailText = "Bank $" + bag + "M + floor split ($" + s.floorLoot + "M on floor)";
-    else if (hasRelic) bailText = "Bank $" + bag + "M + relic if solo";
-    else bailText = "Bank $" + bag + "M safely";
+    if (hasFloor && inside > 1) {
+      bailText = "Bank $" + bag + "M (+$" + minSplit + "M if all bail … +$" + maxSplit + "M if solo)";
+      if (hasRelic) bailText += " + relic if solo";
+    } else if (hasFloor) {
+      bailText = "Bank $" + bag + "M (+$" + maxSplit + "M floor)";
+      if (hasRelic) bailText += " + relic";
+    } else if (hasRelic) {
+      bailText = "Bank $" + bag + "M + relic if solo";
+    } else {
+      bailText = "Bank $" + bag + "M safely";
+    }
     els.bailSub.textContent = bailText;
   } else if (s.phase === "choose" && inVault && hasLocked) {
     show(els.pChoiceZone, false);
@@ -379,12 +408,16 @@ function renderPlay() {
       ? ("Safe bank: $" + bank + "M. Send a reaction to the TV:")
       : ("Safe bank: $" + bank + "M. Watch the greedy ones & react:");
     const vaultLive = s.phase !== "vaultEnd" && s.phase !== "bust";
-    if (!busted && vaultLive && els.pCampStrip) {
+    if (els.pCampStrip && (vaultLive || busted || s.phase === "vaultEnd")) {
       const inside = s.order.filter((k) => s.players[k] && s.players[k].inVault).length;
       const armed = (s.seenTraps || []).length;
       const rel = relicValueOnFloor(s);
-      els.pCampStrip.textContent = inside + " still inside · $" + s.floorLoot + "M on floor" +
-        (rel ? (" + $" + rel + "M relic") : "") + " · " + armed + (armed === 1 ? " trap" : " traps") + " armed";
+      if (!vaultLive) {
+        els.pCampStrip.textContent = s.vault >= s.maxVaults ? "All vaults closed — final payout loading" : "Vault closed — next vault loading";
+      } else {
+        els.pCampStrip.textContent = inside + " still inside · $" + s.floorLoot + "M on floor" +
+          (rel ? (" + $" + rel + "M relic") : "") + " · " + armed + (armed === 1 ? " trap" : " traps") + " armed";
+      }
       show(els.pCampStrip, true);
     } else {
       show(els.pCampStrip, false);
@@ -430,6 +463,19 @@ function renderOver() {
   els.overList.innerHTML = st.map((p, i) =>
     '<li class="' + (p.uid === uid ? "is-me" : "") + '"><span>#' + rankOf(p, i) + (isTied(p, i) ? " (Tied)" : "") + " " + esc(p.name) + "</span><b>$" + p.bank + "M</b></li>"
   ).join("");
+  const overAwards = document.getElementById("over-awards");
+  const overAwardsList = document.getElementById("over-awards-list");
+  if (overAwards && overAwardsList) {
+    const meRow = myIdx !== -1 ? st[myIdx] : null;
+    const mine = meRow ? (snapState.awards || []).filter((a) => {
+      const w = String(a.winner || "");
+      return w === meRow.name || w.split(/, | & /).indexOf(meRow.name) !== -1;
+    }) : [];
+    overAwardsList.innerHTML = mine.map((a) =>
+      '<div class="vh-over-award"><b>' + esc(a.title) + '</b><span>' + esc(a.detail) + "</span></div>"
+    ).join("");
+    show(overAwards, mine.length > 0);
+  }
   show(els.overHostBar, isHost());
 }
 
@@ -467,6 +513,7 @@ function bindEvents() {
       await remove(ref(db, "rooms/" + code + "/players/" + uid)).catch(() => {});
     }
     try { localStorage.removeItem("gn-last-room"); } catch (e) {}
+    try { localStorage.removeItem("vh-session"); } catch (e) {}
     location.href = "../../index.html";
   });
 
@@ -496,7 +543,8 @@ async function boot() {
   uid = user.uid;
 
   const urlCode = normalizeCode(param("room") || param("code"));
-  const urlName = cleanName(param("name") || displayName() || "");
+  let urlName = cleanName(param("name") || displayName() || "");
+  if (!urlName && urlCode.length === 4) urlName = savedNameFor(urlCode);
   if (urlName && els.joinName) els.joinName.value = urlName;
 
   if (urlCode.length === 4) {

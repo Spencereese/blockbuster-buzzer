@@ -110,7 +110,7 @@ function buildRows(letter) {
   for (let i = 0; i < 5; i++) {
     html += '<label class="lb-row" for="ans-' + i + '">' +
       '<span class="lb-row-letter" aria-hidden="true">' + esc(letter) + "</span>" +
-      '<span class="lb-row-body"><span class="lb-row-cat">' + (i + 1) + ". " + esc(cats[i] || "") + "</span>" +
+      '<span class="lb-row-body"><span class="lb-row-cat lb-cat-c' + i + '"><span class="lb-cat-dot" aria-hidden="true"></span>' + (i + 1) + ". " + esc(cats[i] || "") + "</span>" +
       '<input class="lb-input" id="ans-' + i + '" data-i="' + i + '" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" ' +
       'enterkeyhint="' + (i < 4 ? "next" : "done") + '" placeholder="Starts with ' + esc(letter) + '"></span></label>';
   }
@@ -293,7 +293,7 @@ function maybeWelcomeBack(s) {
   welcomeShown = true;
   const me = s && s.players && s.players[uid];
   if (!me || !els.pWelcome) return;
-  els.pWelcome.textContent = "Welcome back, " + me.name + " - your " + ptsText(me.score) + " are safe";
+  els.pWelcome.textContent = "Welcome back, " + me.name + " \u00b7 " + ptsText(me.score) + " safe";
   show(els.pWelcome, true);
   if (welcomeTimer) clearTimeout(welcomeTimer);
   welcomeTimer = setTimeout(() => show(els.pWelcome, false), 4500);
@@ -320,6 +320,7 @@ function renderReview(s) {
   show(els.pReview, true);
   els.pReviewKicker.textContent = "CATEGORY " + (s.cat + 1) + " / 5 - LETTER " + s.letter;
   els.pReviewCat.textContent = s.cats[s.cat] || "";
+  els.pReviewCat.className = "lb-review-cat lb-cat-c" + (s.cat || 0);
   const rows = s.rows || [];
   els.pReviewList.innerHTML = rows.map((row) => {
     const challengeable = (row.status === "unique" || row.status === "allit") && row.id !== uid && s.phase === "reveal" && !s.vote;
@@ -421,6 +422,9 @@ function renderPlay() {
     const mineRow = (s.roundScores || []).filter((r) => r.id === uid)[0];
     els.pSummaryMine.textContent = mineRow ? ("You scored " + ptsText(mineRow.delta, true) + " this round (" + ptsText(mineRow.score) + " total)") : "";
     els.pSummaryList.innerHTML = standingsHtml(s.standings);
+    if (isHost()) {
+      els.pSummaryMine.textContent += (els.pSummaryMine.textContent ? " " : "") + (s.round >= s.rounds ? "Host: tap Final Podium." : "Host: tap Next Round.");
+    }
   }
 
   const host = isHost();
@@ -448,6 +452,7 @@ function updatePhoneTimer() {
   const left = Math.max(0, Math.ceil((s.deadline - serverNow()) / 1000));
   els.pTimer.textContent = left + "s";
   els.pTimer.classList.toggle("is-low", s.phase === "write" && left <= 10);
+  els.pTimer.classList.toggle("is-warn", s.phase === "write" && left <= 20 && left > 10);
   if (s.phase === "write" && left <= 10 && left > 0 && !draftLocked) {
     els.pUrgency.textContent = left + " seconds left - finish and check your answers!";
     show(els.pUrgency, true);
