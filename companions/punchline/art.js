@@ -29,5 +29,15 @@
       '<path d="' + (left ? "M20 0c-8 90-8 230 0 400" : "M100 0c8 90 8 230 0 400") + '" fill="none" stroke="#8a2440" stroke-width="10" opacity=".7"/>' +
       '<path d="' + (left ? "M48 0c-6 90-6 230 0 400" : "M72 0c6 90 6 230 0 400") + '" fill="none" stroke="#4a1020" stroke-width="8" opacity=".55"/></svg>';
   }
-  root.PunchlineArt = { mic: mic, bulb: bulb, trophy: trophy, curtain: curtain };
+  function medal(kind, cls) {
+    var fill = kind === "silver" ? "#d9e2ef" : kind === "bronze" ? "#e0a070" : "#f0b429";
+    var ink = kind === "silver" ? "#3a4454" : kind === "bronze" ? "#6a3418" : "#7a5410";
+    var label = kind === "silver" ? "2" : kind === "bronze" ? "3" : "1";
+    return '<svg class="pl-medal ' + (cls || "") + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+      '<path d="M22 6h8l2 14h-8zM34 6h8l-2 14h-8z" fill="' + fill + '" stroke="' + ink + '" stroke-width="2"/>' +
+      '<circle cx="32" cy="40" r="16" fill="' + fill + '" stroke="' + ink + '" stroke-width="2.6"/>' +
+      '<circle cx="32" cy="40" r="10" fill="none" stroke="' + ink + '" stroke-width="2"/>' +
+      '<text x="32" y="45" text-anchor="middle" font-size="14" font-weight="800" font-family="sans-serif" fill="' + ink + '">' + label + "</text></svg>";
+  }
+  root.PunchlineArt = { mic: mic, bulb: bulb, trophy: trophy, curtain: curtain, medal: medal };
 })(typeof window !== "undefined" ? window : this);

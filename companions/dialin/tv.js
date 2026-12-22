@@ -26,7 +26,7 @@
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big",
     "tv-chips", "tv-qr", "tv-start", "tv-gear", "di-gear", "di-opt-pack", "di-opt-rounds", "di-opt-mode",
     "di-cfg", "tv-game", "di-round", "di-who", "di-clue", "di-left", "di-right", "di-stage", "di-slot",
-    "di-scores", "tv-next", "tv-reveal", "tv-over", "di-winner", "di-final", "tv-again"
+    "di-scores", "di-locks", "tv-next", "tv-reveal", "tv-over", "di-winner", "di-final", "di-podium", "di-over-art", "tv-again"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null, offset = 0, code = "", roomRef = null, room = null, S = null, sRaw = "", uid = "";
@@ -106,11 +106,31 @@
     var row = players()[pid];
     return row && row.name ? row.name : "Player";
   }
+  function colorMap() {
+    var ids = order(), p = players(), used = {}, assigned = {}, i, c, row, av;
+    for (i = 0; i < ids.length; i++) {
+      row = p[ids[i]];
+      av = row && typeof row.av === "number" ? row.av : -1;
+      if (av >= 0 && av < E.AVATARS.length && !used[av]) {
+        used[av] = true;
+        assigned[ids[i]] = av;
+      }
+    }
+    for (i = 0; i < ids.length; i++) {
+      if (assigned[ids[i]] != null) continue;
+      for (c = 0; c < E.AVATARS.length; c++) {
+        if (!used[c]) { used[c] = true; assigned[ids[i]] = c; break; }
+      }
+      if (assigned[ids[i]] == null) assigned[ids[i]] = i % E.AVATARS.length;
+    }
+    return assigned;
+  }
   function colorOf(pid) {
     if (pid === "gold") return "#f0b429";
     if (pid === "blue") return "#3f7fe0";
-    var row = players()[pid];
-    var i = row && typeof row.av === "number" ? row.av : 0;
+    var map = colorMap();
+    var i = map[pid];
+    if (typeof i !== "number") i = 0;
     return E.AVATARS[i] || E.AVATARS[0];
   }
   function parseState() {
@@ -154,58 +174,142 @@
     setText(els["di-left"], S.spec ? S.spec.L : "");
     setText(els["di-right"], S.spec ? S.spec.R : "");
     var reveal = S.ph === "reveal";
-    var marks = [], k;
-    if (reveal && S.locks) {
-      for (k in S.locks) if (S.locks.hasOwnProperty(k) && typeof S.locks[k] === "number") marks.push({ pos: S.locks[k], color: colorOf(k), label: nameOf(k) });
-    }
-    els["di-slot"].innerHTML = E.dialSvg({
-      w: 900, h: 460,
-      needle: reveal ? S.target : null,
-      showZones: reveal,
-      target: reveal ? S.target : null,
-      markers: marks
-    });
+    paintDial(reveal ? 0 : 1);
+    paintLocks();
     var rows = "", res = S.res || [], i;
     if (reveal) {
       for (i = 0; i < res.length; i++) {
-        rows += '<li class="is-' + esc(res[i].band) + '">' + esc(nameOf(res[i].p)) + "  " + res[i].pts + "</li>";
+        rows += '<li class="is-' + esc(res[i].band) + '"><i style="background:' + colorOf(res[i].p) + '"></i>' +
+          esc(nameOf(res[i].p)) + ' <b>+' + res[i].pts + "</b></li>";
       }
     }
     els["di-scores"].innerHTML = rows;
+    els["di-scores"].className = "di-scores" + (reveal ? "" : "");
     show(els["tv-next"], reveal && !NOINPUT);
     show(els["tv-reveal"], S.ph === "guess" && !NOINPUT);
     var stageEl = els["di-stage"];
     if (!reveal) {
       stageEl.className = "di-stage is-shut";
+      stopRevealAnim();
     } else if (opened === S.id) {
       stageEl.className = "di-stage is-open";
+      paintDial(1);
+      els["di-scores"].className = "di-scores is-in";
     } else {
       stageEl.className = "di-stage";
-      var openId = S.id;
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          if (S && S.id === openId && S.ph === "reveal") {
-            stageEl.className = "di-stage is-open";
-            opened = openId;
-          }
-        });
-      });
+      startRevealAnim(S.id);
     }
     markSeen();
   }
+  var animId = "";
+  var animStart = 0;
+  var animRaf = 0;
+  function stopRevealAnim() {
+    if (animRaf && window.cancelAnimationFrame) cancelAnimationFrame(animRaf);
+    animRaf = 0;
+    animId = "";
+  }
+  function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3); }
+  function paintDial(progress) {
+    var reveal = S && S.ph === "reveal";
+    var marks = [], needles = [], k, lock, pos, t = ease(progress);
+    if (reveal && S.locks) {
+      for (k in S.locks) if (S.locks.hasOwnProperty(k) && typeof S.locks[k] === "number") {
+        lock = S.locks[k];
+        pos = 50 + (lock - 50) * t;
+        needles.push({ pos: pos, color: colorOf(k) });
+        if (t > 0.72) marks.push({ pos: lock, color: colorOf(k), label: nameOf(k) });
+      }
+    }
+    var target = reveal && typeof S.target === "number" ? S.target : null;
+    els["di-slot"].innerHTML = E.dialSvg({
+      w: 900, h: 460,
+      needle: reveal ? (50 + ((target == null ? 50 : target) - 50) * t) : null,
+      showZones: reveal && t > 0.18,
+      target: target,
+      markers: marks,
+      needles: needles
+    });
+  }
+  function startRevealAnim(id) {
+    stopRevealAnim();
+    animId = id;
+    animStart = Date.now();
+    opened = "";
+    function frame() {
+      if (!S || S.id !== animId || S.ph !== "reveal") return;
+      var p = Math.min(1, (Date.now() - animStart) / 1100);
+      paintDial(p);
+      if (p > 0.08) els["di-stage"].className = "di-stage is-open";
+      if (p > 0.62) els["di-scores"].className = "di-scores is-in";
+      if (p < 1) animRaf = requestAnimationFrame(frame);
+      else opened = animId;
+    }
+    paintDial(0);
+    animRaf = requestAnimationFrame(frame);
+  }
+  function paintLocks() {
+    var box = els["di-locks"];
+    if (!box) return;
+    if (!S || S.ph !== "guess") { box.innerHTML = ""; return; }
+    var keys = E.guesserKeys(S, teams()), html = "", i, locked;
+    for (i = 0; i < keys.length; i++) {
+      locked = S.locks && typeof S.locks[keys[i]] === "number";
+      html += '<li class="' + (locked ? "is-in" : "is-wait") + '"><i style="background:' + colorOf(keys[i]) + '"></i>' +
+        esc(nameOf(keys[i])) + (locked ? " locked in" : " dialing...") + "</li>";
+    }
+    box.innerHTML = html;
+  }
 
+  function trophySvg() {
+    return '<svg class="di-trophy" viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+      '<path d="M18 10h28v10c0 12-6 20-14 20s-14-8-14-20V10z" fill="#f0b429" stroke="#7a5410" stroke-width="2.4"/>' +
+      '<path d="M18 16H10c0 10 6 14 10 14M46 16h8c0 10-6 14-10 14" fill="none" stroke="#f0b429" stroke-width="3"/>' +
+      '<rect x="28" y="40" width="8" height="8" fill="#c9a24a"/>' +
+      '<rect x="20" y="48" width="24" height="6" rx="2" fill="#f0b429"/></svg>';
+  }
+  function placeWord(i, tied) {
+    var n = i + 1, suf = n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th";
+    return (tied ? "T-" : "") + n + suf;
+  }
   function renderOver() {
     screen("tv-over");
     var rows = S && S.mode === "teams" ? E.rankedTeams(S, teams()) : E.ranked(S || { o: order(), sc: {} });
     var top = rows.length ? rows[0].pts : 0;
-    var win = [], i, html = "";
+    var win = [], i, html = "", places = [], place = 1, prev = null;
     for (i = 0; i < rows.length; i++) if (rows[i].pts === top && top > 0) win.push(rows[i].p);
-    setText(els["di-winner"], win.length > 1 ? "Tie" : win.length === 1 ? nameOf(win[0]) : "Done");
     for (i = 0; i < rows.length; i++) {
-      var tied = win.length > 1 && win.indexOf(rows[i].p) !== -1;
-      html += '<li class="' + (win.indexOf(rows[i].p) !== -1 ? "is-win" : "") + '"><span>' + esc(nameOf(rows[i].p)) + (tied ? " · Tie" : "") + "</span><b>" + rows[i].pts + "</b></li>";
+      if (prev === null || rows[i].pts !== prev) place = i + 1;
+      prev = rows[i].pts;
+      places.push(place);
+    }
+    var title = "Done";
+    if (win.length === 1) title = nameOf(win[0]) + " takes it";
+    else if (win.length === 2) title = nameOf(win[0]) + " & " + nameOf(win[1]) + " tie!";
+    else if (win.length === 3) title = nameOf(win[0]) + ", " + nameOf(win[1]) + " & " + nameOf(win[2]) + " tie!";
+    else if (win.length > 3) title = win.length + "-way tie!";
+    setText(els["di-winner"], title);
+    if (els["di-over-art"]) els["di-over-art"].innerHTML = trophySvg();
+    var podium = "", slot, row, tied;
+    var orderSlots = [1, 0, 2];
+    for (i = 0; i < 3; i++) {
+      slot = orderSlots[i];
+      row = rows[slot];
+      if (!row) { podium += '<div class="di-step"></div>'; continue; }
+      tied = false;
+      for (var j = 0; j < places.length; j++) if (places[j] === places[slot] && j !== slot) tied = true;
+      podium += '<div class="di-step di-step-' + (slot + 1) + '"><i style="background:' + colorOf(row.p) + '"></i><b>' +
+        esc(nameOf(row.p)) + "</b><em>" + row.pts + '</em><div class="di-block">' + placeWord(places[slot] - 1, tied) + "</div></div>";
+    }
+    if (els["di-podium"]) els["di-podium"].innerHTML = podium;
+    for (i = 3; i < rows.length; i++) {
+      tied = false;
+      for (j = 0; j < places.length; j++) if (places[j] === places[i] && j !== i) tied = true;
+      html += '<li class="' + (win.indexOf(rows[i].p) !== -1 ? "is-win" : "") + '"><span>' +
+        placeWord(places[i] - 1, tied) + " · " + esc(nameOf(rows[i].p)) + "</span><b>" + rows[i].pts + "</b></li>";
     }
     els["di-final"].innerHTML = html;
+    els["tv-over"].className = "tv-panel tv-over is-in";
   }
 
   function render() {
@@ -246,11 +350,13 @@
     if (!move) {
       if (!((st === "lobby" || st === "over") && typeof g.start === "number")) return;
     }
-    roomRef.child("dialin/g").transaction(function (nodeG) {
+    var tx = roomRef.child("dialin/g").transaction(function (nodeG) {
       if (!nodeG) return nodeG;
-      var res = E.tick(nodeG, serverNow(), opts);
-      return res.changed ? res.g : undefined;
-    });
+      var copy = JSON.parse(JSON.stringify(nodeG));
+      var res = E.tick(copy, serverNow(), opts);
+      return res.changed ? res.g : copy;
+    }, function () {}, false);
+    if (tx && typeof tx.catch === "function") tx.catch(function () {});
   }
 
   function askStart() {
@@ -467,7 +573,7 @@
   function paintDemo() {
     var spec = { L: "Underrated", R: "Overrated" };
     var target = 34;
-    S = { ph: "reveal", r: 2, n: 6, giver: "sam", spec: spec, clue: "Cult classic", target: target, locks: { sam: 36, alex: 70 }, res: [{ p: "sam", band: "bull", pts: 4 }, { p: "alex", band: "miss", pts: 0 }] };
+    S = { id: "demo", ph: "reveal", r: 2, n: 6, giver: "sam", spec: spec, clue: "Cult classic", target: target, locks: { sam: 36, alex: 70 }, res: [{ p: "sam", band: "bull", pts: 4 }, { p: "alex", band: "miss", pts: 0 }] };
     room = { players: { sam: { name: "Sam", av: 5 }, alex: { name: "Alex", av: 0 } } };
     screen("tv-game");
     setText(els["di-round"], "Round 2 / 6");
@@ -475,15 +581,10 @@
     setText(els["di-clue"], "Cult classic");
     setText(els["di-left"], spec.L);
     setText(els["di-right"], spec.R);
-    els["di-slot"].innerHTML = E.dialSvg({
-      w: 900, h: 460, needle: target, showZones: true, target: target,
-      markers: [{ pos: 36, color: "#4dabf7", label: "Sam" }, { pos: 70, color: "#f783ac", label: "Alex" }]
-    });
-    els["di-scores"].innerHTML = '<li class="is-bull">Sam  4</li><li class="is-miss">Alex  0</li>';
+    opened = "";
+    startRevealAnim("demo");
+    els["di-scores"].innerHTML = '<li class="is-bull"><i style="background:#4dabf7"></i>Sam <b>+4</b></li><li class="is-miss"><i style="background:#f783ac"></i>Alex <b>+0</b></li>';
     show(els["tv-next"], true);
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { els["di-stage"].className = "di-stage is-open"; });
-    });
   }
 
   function boot() {

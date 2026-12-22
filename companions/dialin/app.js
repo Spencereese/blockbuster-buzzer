@@ -58,10 +58,45 @@ function nameOf(pid) {
   const row = room && room.players && room.players[pid];
   return row && row.name ? row.name : "Someone";
 }
+function colorMap() {
+  const ids = joinOrder();
+  const used = {};
+  const assigned = {};
+  ids.forEach((pid) => {
+    const row = local ? local.people[pid] : (room && room.players && room.players[pid]);
+    const av = row && typeof row.av === "number" ? row.av : -1;
+    if (av >= 0 && av < AVATARS.length && !used[av]) {
+      used[av] = true;
+      assigned[pid] = av;
+    }
+  });
+  ids.forEach((pid, i) => {
+    if (assigned[pid] != null) return;
+    for (let c = 0; c < AVATARS.length; c += 1) {
+      if (!used[c]) { used[c] = true; assigned[pid] = c; return; }
+    }
+    assigned[pid] = i % AVATARS.length;
+  });
+  return assigned;
+}
 function avOf(pid) {
-  if (local) return AVATARS[local.people[pid] ? local.people[pid].av : 0];
-  const row = room && room.players && room.players[pid];
-  return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0];
+  if (pid === "gold") return "#f0b429";
+  if (pid === "blue") return "#3f7fe0";
+  const map = colorMap();
+  const i = typeof map[pid] === "number" ? map[pid] : 0;
+  return AVATARS[i] || AVATARS[0];
+}
+function freeAv(players, want) {
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => {
+    const r = players[pid];
+    if (pid !== uid && r && typeof r.av === "number") used[r.av] = true;
+  });
+  for (let i = 0; i < AVATARS.length; i += 1) {
+    const c = (want + i) % AVATARS.length;
+    if (!used[c]) return c;
+  }
+  return want;
 }
 function joinOrder() {
   if (local) return local.order;
@@ -141,10 +176,12 @@ async function joinRoom(value, name) {
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
+  const seated = (await get(ref(db, "rooms/" + value + "/players"))).val() || data.players || {};
+  const av = previous && typeof previous.av === "number" ? previous.av : freeAv(seated, avPref);
   await set(mineRef, {
     name, score: previous && typeof previous.score === "number" ? previous.score : 0,
     joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: avPref, ...iconField()
+    av, ...iconField()
   });
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
@@ -205,8 +242,9 @@ async function tick(move) {
   try {
     result = await runTransaction(ref(db, path() + "/dialin/g"), (g) => {
       if (!g) return g;
-      const res = E.tick(g, serverNow(), opts);
-      return res.changed ? res.g : undefined;
+      const copy = g ? JSON.parse(JSON.stringify(g)) : g;
+      const res = E.tick(copy, serverNow(), opts);
+      return res.changed ? res.g : copy;
     });
   } catch (e) { console.warn(e); }
   return !!(result && result.committed);
@@ -250,20 +288,51 @@ function guessers() { return S ? E.guesserKeys(S, teamsNow()) : []; }
 function myKey() { return S ? E.canLock(S, viewer(), teamsNow()) : ""; }
 function amGiver() { return !!(S && viewer() === S.giver); }
 
+let revealT = 1;
+let revealAnimId = "";
+let revealRaf = 0;
+function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3); }
 function dialOpts() {
   const viewS = seenState() || S;
   const reveal = viewS && viewS.ph === "reveal";
+  const t = reveal ? ease(revealT) : 1;
   const marks = [];
+  const needles = [];
   if (reveal && viewS.locks) {
     Object.keys(viewS.locks).forEach((k) => {
-      marks.push({ pos: viewS.locks[k], color: k === "gold" ? "#f0b429" : k === "blue" ? "#3f7fe0" : avOf(k) });
+      const lock = viewS.locks[k];
+      const color = k === "gold" ? "#f0b429" : k === "blue" ? "#3f7fe0" : avOf(k);
+      needles.push({ pos: 50 + (lock - 50) * t, color });
+      if (t > 0.72) marks.push({ pos: lock, color, label: k === "gold" ? "Gold" : k === "blue" ? "Blue" : nameOf(k) });
     });
   }
   const peek = !!(amGiver() && viewS && viewS.ph === "peek" && typeof viewS.target === "number");
   const show = reveal || peek;
   const guessing = !!(viewS && viewS.ph === "guess" && myKey());
-  const at = show && typeof viewS.target === "number" ? viewS.target : guessing ? needle : null;
-  return { needle: at, showZones: !!show, target: show ? viewS.target : null, markers: marks };
+  const target = show && typeof viewS.target === "number" ? viewS.target : null;
+  const at = reveal && target != null ? 50 + (target - 50) * t : peek ? target : guessing ? needle : null;
+  return { needle: at, showZones: peek || (reveal && t > 0.18), target: target, markers: marks, needles };
+}
+function startRevealAnim() {
+  if (!S || S.ph !== "reveal") { revealT = 1; return; }
+  if (revealAnimId === S.id && revealT >= 1) return;
+  if (revealAnimId === S.id && revealRaf) return;
+  revealAnimId = S.id;
+  revealT = 0;
+  const started = Date.now();
+  const tickAnim = () => {
+    if (!S || S.ph !== "reveal" || S.id !== revealAnimId) return;
+    revealT = Math.min(1, (Date.now() - started) / 1100);
+    paintDial();
+    const stageEl = $("di-stage");
+    if (stageEl && revealT > 0.08) stageEl.classList.add("is-open");
+    const rows = document.querySelector(".di-results");
+    if (rows && revealT > 0.62) rows.classList.add("is-in");
+    if (revealT < 1) revealRaf = requestAnimationFrame(tickAnim);
+    else revealRaf = 0;
+  };
+  paintDial();
+  revealRaf = requestAnimationFrame(tickAnim);
 }
 
 function paintDial() {
@@ -285,7 +354,7 @@ function resultRows() {
   return `<ul class="di-results">${rows.map((r) => {
     const label = r.p === "gold" ? "Gold" : r.p === "blue" ? "Blue" : nameOf(r.p);
     const color = r.p === "gold" ? "#f0b429" : r.p === "blue" ? "#3f7fe0" : avOf(r.p);
-    return `<li class="is-${esc(r.band)}"><i style="background:${color}"></i><span>${esc(label)}</span><b>${r.pts}</b></li>`;
+    return `<li class="is-${esc(r.band)}"><i style="background:${color}"></i><span>${esc(label)}</span><b class="di-delta">+${r.pts}</b></li>`;
   }).join("")}</ul>`;
 }
 
@@ -311,7 +380,7 @@ function renderLobby() {
 
 function renderPeek() {
   return `<div class="di-play">${poles(S.spec)}${stageHtml(null)}
-    <div class="di-actions"><input class="di-clue-in" id="clue" maxlength="${E.CLUE_MAX}" placeholder="Type a clue, or leave blank to say it out loud" autocomplete="off" enterkeyhint="done">
+    <div class="di-actions"><input class="di-clue-in" id="clue" maxlength="${E.CLUE_MAX}" placeholder="Type your clue" autocomplete="off" enterkeyhint="done">
     <p class="di-hint" id="clue-hint"${clueHint ? "" : " hidden"}>Giving a spoken clue?</p>
     <button type="button" class="btn btn-gold di-go" id="ready">Clue Ready</button></div></div>`;
 }
@@ -324,8 +393,8 @@ function renderGuess() {
   const clue = S.clue ? `<p class="di-clue">${esc(S.clue)}</p>` : "";
   const canReveal = amGiver() || isHost() || !!local;
   const revealBtn = canReveal ? '<button type="button" class="btn btn-ghost di-go" id="reveal-now">Reveal now</button>' : "";
-  if (!mine) return `<div class="di-play">${poles(S.spec)}${clue || '<p class="di-wait">Waiting for guesses...</p>'}${stageHtml(null)}${revealBtn}</div>`;
-  return `<div class="di-play">${poles(S.spec)}${clue}${stageHtml(null)}
+  if (!mine) return `<div class="di-play is-guess">${poles(S.spec)}${clue || '<p class="di-wait">Waiting for guesses...</p>'}${stageHtml(null)}${revealBtn}</div>`;
+  return `<div class="di-play is-guess">${poles(S.spec)}${clue}${stageHtml(null)}
     <div class="di-actions"><button type="button" class="btn btn-gold di-lock" id="lock" ${locked ? "disabled" : ""}>${locked ? "Locked" : "Lock in"}</button>${revealBtn}</div></div>`;
 }
 function renderReveal() {
@@ -334,18 +403,55 @@ function renderReveal() {
   return `<div class="di-play">${poles(S.spec)}${clue}${stageHtml(false)}${resultRows()}
     ${next ? '<button type="button" class="btn btn-gold di-go" id="next">Next</button>' : ""}</div>`;
 }
+function trophySvg() {
+  return `<svg class="di-trophy" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 10h28v10c0 12-6 20-14 20s-14-8-14-20V10z" fill="#f0b429" stroke="#7a5410" stroke-width="2.4"/><path d="M18 16H10c0 10 6 14 10 14M46 16h8c0 10-6 14-10 14" fill="none" stroke="#f0b429" stroke-width="3"/><rect x="28" y="40" width="8" height="8" fill="#c9a24a"/><rect x="20" y="48" width="24" height="6" rx="2" fill="#f0b429"/></svg>`;
+}
+function placeWord(place, tied) {
+  const n = place, mod = n % 100;
+  let suf = "th";
+  if (mod < 11 || mod > 13) {
+    if (n % 10 === 1) suf = "st";
+    else if (n % 10 === 2) suf = "nd";
+    else if (n % 10 === 3) suf = "rd";
+  }
+  return `${tied ? "T-" : ""}${n}${suf}`;
+}
 function renderOver() {
   const rows = S && S.mode === "teams" ? E.rankedTeams(S, teamsNow()) : E.ranked(S || { o: [], sc: {} });
+  const places = [];
+  let place = 1, prev = null;
+  rows.forEach((r, i) => {
+    if (prev === null || r.pts !== prev) place = i + 1;
+    prev = r.pts;
+    places.push(place);
+  });
   const top = rows.length ? rows[0].pts : 0;
   const winners = rows.filter((r) => r.pts === top && top > 0);
-  const title = winners.length > 1 ? "Tie" : winners.length === 1 ? (winners[0].p === "gold" ? "Gold" : winners[0].p === "blue" ? "Blue" : nameOf(winners[0].p)) : "Done";
-  return `<p class="di-win">${esc(title)}</p>
-    <ol class="di-final">${rows.map((r) => {
-      const label = r.p === "gold" ? "Gold" : r.p === "blue" ? "Blue" : nameOf(r.p);
-      const tied = winners.length > 1 && winners.some((w) => w.p === r.p);
-      return `<li class="${winners.some((w) => w.p === r.p) ? "is-win" : ""}"><span>${esc(label)}${tied ? " · Tie" : ""}</span><b>${r.pts}</b></li>`;
-    }).join("")}</ol>
-    ${(local || isHost()) ? '<button type="button" class="btn btn-gold di-start" id="again">Play again</button>' : ""}`;
+  const names = winners.map((w) => w.p === "gold" ? "Gold" : w.p === "blue" ? "Blue" : nameOf(w.p));
+  let title = "Done";
+  if (names.length === 1) title = names[0] + " takes it";
+  else if (names.length === 2) title = names[0] + " & " + names[1] + " tie!";
+  else if (names.length === 3) title = names[0] + ", " + names[1] + " & " + names[2] + " tie!";
+  else if (names.length > 3) title = names.length + "-way tie!";
+  const slot = [1, 0, 2];
+  const podium = slot.map((ix) => {
+    const r = rows[ix];
+    if (!r) return `<div class="di-step"></div>`;
+    const tied = places.filter((p) => p === places[ix]).length > 1;
+    const label = r.p === "gold" ? "Gold" : r.p === "blue" ? "Blue" : nameOf(r.p);
+    const color = r.p === "gold" ? "#f0b429" : r.p === "blue" ? "#3f7fe0" : avOf(r.p);
+    return `<div class="di-step di-step-${ix + 1}"><i style="background:${color}"></i><b>${esc(label)}</b><em>${r.pts}</em><div class="di-block">${placeWord(places[ix], tied)}</div></div>`;
+  }).join("");
+  const rest = rows.slice(3).map((r, i) => {
+    const ix = i + 3;
+    const tied = places.filter((p) => p === places[ix]).length > 1;
+    const label = r.p === "gold" ? "Gold" : r.p === "blue" ? "Blue" : nameOf(r.p);
+    return `<li><span>${placeWord(places[ix], tied)} · ${esc(label)}</span><b>${r.pts}</b></li>`;
+  }).join("");
+  return `<div class="di-over">${trophySvg()}<p class="di-win">${esc(title)}</p>
+    <div class="di-podium">${podium}</div>
+    ${rest ? `<ol class="di-final">${rest}</ol>` : ""}
+    ${(local || isHost()) ? '<button type="button" class="btn btn-gold di-start" id="again">Play again</button>' : ""}</div>`;
 }
 
 function renderPassSetup() {
@@ -361,10 +467,10 @@ function renderCover() {
   const psychic = !!(S && S.ph === "peek" && local && local.who === S.giver);
   const name = local.cover;
   if (psychic) {
-    return `<div class="di-cover"><p class="di-pass">Pass to ${esc(name)}</p><b>${esc(name)}</b>
-      <button type="button" class="btn btn-gold di-go" id="uncover">I'm ${esc(name)}, show target</button></div>`;
+    return `<div class="di-cover"><h2 class="di-pass-h">Pass to ${esc(name)}</h2>
+      <button type="button" class="btn btn-gold di-go" id="uncover">Show Target</button></div>`;
   }
-  return `<div class="di-cover"><p class="di-pass">Pass to ${esc(name)}</p><b>${esc(name)}</b><button type="button" class="btn btn-gold di-go" id="uncover">Ready</button></div>`;
+  return `<div class="di-cover"><h2 class="di-pass-h">Pass to ${esc(name)}</h2><button type="button" class="btn btn-gold di-go" id="uncover">Ready</button></div>`;
 }
 
 function hudHtml() {
@@ -398,7 +504,8 @@ function bodyHtml() {
 let qh = null;
 function paintQuick(stage) {
   const slotEl = $("qh-slot");
-  if (local || !slotEl) return;
+  if (!slotEl) return;
+  if (local) { slotEl.hidden = true; return; }
   const on = isHost() && stage === "lobby" && room && !room.tvId;
   if (!on) { slotEl.hidden = true; return; }
   const go = (mod) => mod.paintTvSlot(slotEl, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId) });
@@ -417,12 +524,7 @@ function render() {
     lastHtml = html;
     if (draft != null && $("clue")) $("clue").value = draft;
     paintDial();
-    if (S && S.ph === "reveal") {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const stageEl = $("di-stage");
-        if (stageEl) stageEl.classList.add("is-open");
-      }));
-    }
+    if (S && S.ph === "reveal") startRevealAnim();
   }
   const hud = hudHtml();
   if (els.hud.innerHTML !== hud) els.hud.innerHTML = hud;

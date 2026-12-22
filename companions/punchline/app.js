@@ -474,7 +474,7 @@ function renderWrite() {
     return `<div class="pl-wait-hud"><h2>Audience seat</h2><p>You joined mid-show. Vote when the matchups hit the stage.</p></div>`;
   }
   if (slots.length && slots.every((slot) => myWrote(slot))) {
-    return `<div class="pl-wait-hud"><h2>Locked in</h2><p>Waiting for the rest of the room.</p><div class="pl-pulse" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+    return waitHud("Locked in", waitingWriteLine(), waitingWriteNames());
   }
   let html = `<p class="pl-kicker">Round ${S.r} · write both</p>`;
   slots.forEach((slot, i) => {
@@ -495,7 +495,7 @@ function renderCloserWrite() {
     return `<div class="pl-wait-hud"><h2>Audience seat</h2><p>Vote on the closer when the answers hit the TV.</p></div>`;
   }
   if (myWrote("c")) {
-    return `<div class="pl-wait-hud"><h2>Locked in</h2><p>The closer is on its way to the stage.</p></div>`;
+    return waitHud("Locked in", waitingCloserLine(), waitingCloserNames());
   }
   return `<p class="pl-kicker">The Closer · one line for the room</p>
     <div class="pl-prompt"><p>${esc(E.promptText(S.cp))}</p></div>
@@ -518,14 +518,15 @@ function renderAuthorWatch() {
   return `<p class="pl-kicker">Your matchup is up</p>
     <div class="pl-prompt"><p>${esc(E.promptText(m.p))}</p></div>
     <div class="pl-vote">${lines}</div>
-    <p class="pl-note">${got} of ${need} vote${need === 1 ? "" : "s"} in</p>`;
+    <p class="pl-note">${got} of ${need} ${need === 1 ? "vote" : "votes"} in</p>
+    ${waitHud("Votes coming in", waitingVoteLine(false), waitingVoteNames(false))}`;
 }
 function renderVote() {
   const m = S.ms[S.m];
   const prompt = m ? E.promptText(m.p) : "";
   if (isAuthor() && E.votersFor(S, liveOrder()).indexOf(uid) === -1) return renderAuthorWatch();
   if (!canVoteH2h()) {
-    return `<div class="pl-wait-hud"><h2>Watch the stage</h2><p>This matchup is voting now.</p></div>`;
+    return waitHud("Watch the stage", waitingVoteLine(false), waitingVoteNames(false));
   }
   const mine = E.voteOf(votes(), S, uid);
   const a0 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[0]);
@@ -536,7 +537,8 @@ function renderVote() {
       <button type="button" class="pl-card${mine === 0 ? " is-on" : ""}" data-vote="0"><span>Answer A</span><b>${esc(a0)}</b></button>
       <button type="button" class="pl-card${mine === 1 ? " is-on" : ""}" data-vote="1"><span>Answer B</span><b>${esc(a1)}</b></button>
     </div>
-    <p class="pl-note">${mine === -1 ? "Tap the funnier answer." : "Vote locked. You can still switch until the reveal."}</p>`;
+    <p class="pl-note">${mine === -1 ? "Tap the funnier answer." : "Vote locked. You can still switch until the reveal."}</p>
+    ${mine === -1 ? "" : waitHud("Vote locked", waitingVoteLine(false), waitingVoteNames(false))}`;
 }
 function closerChoices() {
   return E.present(S, liveOrder()).map((pid) => ({ pid, t: E.shownAnswer(book(), E.answerGid(S), "c", pid) }));
@@ -545,7 +547,7 @@ function renderCloserVote() {
   resetDraft();
   const mine = E.closerVote(finals(), S, uid);
   if (mine) {
-    return `<div class="pl-wait-hud"><h2>Picks locked</h2><p>Gold, silver, and bronze are in. Watch the TV.</p></div>`;
+    return waitHud("Picks locked", waitingVoteLine(true), waitingVoteNames(true));
   }
   const cards = closerChoices().map((row) => {
     const yours = row.pid === uid;
@@ -559,10 +561,6 @@ function renderCloserVote() {
     <button type="button" class="btn btn-gold pl-lock" id="lockf">Lock picks</button>
     <p class="pl-note">Tap for gold, then silver, then bronze. Tap again to undo. Your own line stays out.</p>`;
 }
-function scoreList() {
-  if (!S) return "";
-  return `<ol class="pl-score">${E.ranked(S).map((pid) => `<li><span>${esc(nameOf(pid))}</span><b>${(S.sc && S.sc[pid]) || 0}</b></li>`).join("")}</ol>`;
-}
 function autoPhase() {
   if (!S) return false;
   return S.ph === "intro" || S.ph === "show" || S.ph === "reveal" || S.ph === "result" || S.ph === "sweep" || S.ph === "board" || S.ph === "cintro" || S.ph === "cshow" || S.ph === "creveal";
@@ -572,16 +570,99 @@ function autoPct() {
   const len = Math.max(1, S.nx - S.at);
   return Math.max(0, Math.min(100, (S.nx - serverNow()) / len * 100));
 }
+function waitHud(title, line, names) {
+  const chips = (names && names.length) ? `<ul class="pl-wait-list">${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
+  return `<div class="pl-wait-hud"><h2>${esc(title)}</h2><p>${esc(line)}</p>${chips}<div class="pl-pulse" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+}
+function waitingWriteNames() {
+  return seatedOrder().filter((pid) => {
+    const slots = E.slotsFor(S, pid);
+    return slots.some((slot) => !E.answerAt(book(), E.answerGid(S), slot, pid));
+  }).map(nameOf);
+}
+function waitingWriteLine() {
+  const names = waitingWriteNames();
+  if (!names.length) return "Everyone is in.";
+  if (names.length === 1) return "Waiting on " + names[0] + ".";
+  return "Waiting on " + names.length + " players.";
+}
+function waitingCloserNames() {
+  return seatedOrder().filter((pid) => !E.answerAt(book(), E.answerGid(S), "c", pid)).map(nameOf);
+}
+function waitingCloserLine() {
+  const names = waitingCloserNames();
+  if (!names.length) return "Everyone is in.";
+  if (names.length === 1) return "Waiting on " + names[0] + ".";
+  return "Waiting on " + names.length + " players.";
+}
+function waitingVoteNames(closer) {
+  const list = closer ? liveOrder() : E.votersFor(S, liveOrder());
+  return list.filter((pid) => closer ? !E.closerVote(finals(), S, pid) : E.voteOf(votes(), S, pid) === -1).map(nameOf);
+}
+function waitingVoteLine(closer) {
+  const names = waitingVoteNames(closer);
+  if (!names.length) return "Every vote is in.";
+  if (names.length === 1) return "Waiting on " + names[0] + ".";
+  return "Waiting on " + names.length + " players.";
+}
 function renderWait(title, line) {
   const bar = autoPhase() ? `<div class="pl-auto" aria-hidden="true"><i id="pl-auto-bar" style="width:${autoPct().toFixed(1)}%"></i></div>` : "";
   return `<div class="pl-wait-hud"><h2>${esc(title)}</h2><p>${esc(line)}</p>${bar}</div>${scoreList()}`;
 }
+function myRevealCopy() {
+  if (!S || !S.res) return { title: "The reveal", line: "Scores are landing." };
+  if (S.res.kind === "closer") {
+    const ranked = S.res.ranked || [];
+    const at = ranked.indexOf(uid);
+    if (at === 0) return { title: "Gold for you", line: "Your closer took the top rank." };
+    if (at === 1) return { title: "Silver for you", line: "Your closer landed second." };
+    if (at === 2) return { title: "Bronze for you", line: "Your closer made the podium." };
+    return { title: "Closer scores", line: "The medals are on the TV." };
+  }
+  const authors = S.res.a || [];
+  const side = authors[0] === uid ? 0 : authors[1] === uid ? 1 : -1;
+  const win = S.res.win;
+  if (S.res.sweep && side === win) return { title: "Clean sweep", line: "Every vote came your way." };
+  if (S.res.sweep && side !== -1) return { title: "Swept", line: "The room went the other way." };
+  if (S.res.sweep) return { title: "Unanimous room", line: "Every vote landed on one line." };
+  if (side === win) return { title: "You won the matchup", line: "+" + ((S.res.pts && S.res.pts[side]) || 0) + " points." };
+  if (side !== -1 && win === -1) return { title: "Split decision", line: "The votes tied this matchup." };
+  if (side !== -1) return { title: "They took this one", line: "Your line still scored +" + ((S.res.pts && S.res.pts[side]) || 0) + "." };
+  const mine = E.voteOf(votes(), S, uid);
+  if (mine === win) return { title: "With the majority", line: "You picked the winning line." };
+  if (mine !== -1 && win === -1) return { title: "Split vote", line: "The room could not separate them." };
+  if (mine !== -1) return { title: "Against the room", line: "Your pick came up short." };
+  return { title: "The reveal", line: "Scores are landing." };
+}
+function renderRevealPhone() {
+  const copy = myRevealCopy();
+  const res = S && S.res;
+  let cards = "";
+  if (res && res.kind === "h2h") {
+    cards = `<div class="pl-vote pl-reveal-phone">${[0, 1].map((k) => {
+      const pid = res.a[k];
+      return `<div class="pl-card${res.win === k ? " is-on" : ""}"><span>${esc(nameOf(pid))}</span><b>${esc(res.ans[k])}</b>
+        <i class="pl-bar"><i style="--pl-pct:${res.pct[k]}%"></i></i>
+        <span class="pl-pop">+${res.pts[k]} · ${res.pct[k]}%</span></div>`;
+    }).join("")}</div>`;
+  }
+  return `<div class="pl-wait-hud"><h2>${esc(copy.title)}</h2><p>${esc(copy.line)}</p></div>${cards}${scoreList()}`;
+}
+function scoreList() {
+  if (!S) return "";
+  return `<ol class="pl-score">${E.places(S).map((row) => `<li class="${row.tied ? "is-tie" : ""}"><span>${esc(E.placeLabel(row.place, row.tied))} · ${esc(nameOf(row.pid))}</span><b>${row.score}</b></li>`).join("")}</ol>`;
+}
 function renderOver() {
-  const ranked = S ? E.ranked(S) : [];
-  const win = ranked[0] ? nameOf(ranked[0]) : "";
-  let html = `<div class="pl-over"><div class="pl-hero">${art().trophy ? art().trophy() : ""}</div><h2>${esc(win)} takes the night</h2>${scoreList()}</div>`;
+  const headline = S ? E.winnerHeadline(S, nameOf) : "That's a wrap";
+  let html = `<div class="pl-over"><div class="pl-hero">${art().trophy ? art().trophy() : ""}</div><h2>${esc(headline)}</h2>${scoreList()}</div>`;
   if (isHost()) html += '<button type="button" class="btn btn-gold pl-start" id="again">Play again</button><div class="pl-row"><button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>';
   return html;
+}
+function tuckNudge() {
+  const n = document.getElementById("gn-nudge");
+  const over = !!(S && (gn().stage === "over" || S.ph === "podium"));
+  document.body.classList.toggle("pl-finale", over);
+  if (n && over && els.view && n.parentNode !== els.view) els.view.appendChild(n);
 }
 
 function paintQuick(stage) {
@@ -614,7 +695,7 @@ function render() {
   else if (S.ph === "intro") html = renderWait("Round " + S.r, S.r === 2 ? "Same game, bigger points." : "Two prompts each. Make them sting.");
   else if (S.ph === "cintro") html = renderWait("The Closer", "One prompt for the room. Rank the top three.");
   else if (S.ph === "show" || S.ph === "reveal" || S.ph === "cshow") html = renderWait("Eyes on the TV", "The stage is doing the talking.");
-  else if (S.ph === "result" || S.ph === "sweep" || S.ph === "creveal") html = renderWait(S.res && S.res.sweep ? "Clean Sweep" : "The reveal", "Scores are landing.");
+  else if (S.ph === "result" || S.ph === "sweep" || S.ph === "creveal") html = renderRevealPhone();
   else if (S.ph === "board") html = renderWait("Scoreboard", "Round " + S.r + " is in the books.");
   else html = renderWait("Punchline", "Watch the TV.");
   if (html !== lastHtml) {
@@ -630,6 +711,7 @@ function render() {
   }
   const hud = hudHtml(stage);
   if (els.hud.__h !== hud) { els.hud.innerHTML = hud; els.hud.__h = hud; }
+  tuckNudge();
 }
 
 function bindView() {
@@ -734,6 +816,24 @@ setInterval(() => {
 }, 500);
 
 function boot() {
+  const demo = param("demo");
+  if (demo === "reveal" || demo === "podium" || demo === "wait") {
+    show(els.connect, false);
+    show(els.gate, false);
+    show(els.play, true);
+    uid = "b";
+    code = "DEMO";
+    room = { hostId: "a", players: { a: { name: "Tester1", av: 0 }, b: { name: "Tester2", av: 1 }, c: { name: "Tester3", av: 2 }, d: { name: "Tester4", av: 3 } }, punchline: { g: { stage: demo === "podium" ? "over" : "play" } } };
+    S = {
+      gid: "demo", r: 1, m: 0, ph: demo === "podium" ? "podium" : demo === "wait" ? "write" : "result",
+      o: ["a", "b", "c", "d"], sc: { a: 400, b: 400, c: 400, d: 80 },
+      ms: [{ p: 0, a: ["a", "b"] }],
+      res: { kind: "h2h", a: ["a", "b"], ans: ["A tidy roast", "A louder roast"], win: 0, pct: [67, 33], pts: [200, 100], sweep: false }
+    };
+    sRaw = "demo";
+    render();
+    return;
+  }
   show(els.connect, true);
   let started = false;
   onUser((user) => {

@@ -254,51 +254,86 @@
     var a0 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[0]);
     var a1 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[1]);
     var res = S.res && S.res.kind === "h2h" ? S.res : null;
-    var html = '<div class="pl-pair">';
+    var html = '<div class="pl-pair' + (showPct ? " is-reveal" : "") + '">';
     html += '<div class="pl-ans' + (showPct && res && res.win === 0 ? " is-win" : "") + '"><b>' + esc(a0) + "</b>";
     if (showAuthors) html += "<span>" + esc(nameOf(m.a[0])) + "</span>";
-    if (showPct && res) html += '<span class="pl-pct">' + res.pct[0] + "% · +" + res.pts[0] + "</span>";
+    if (showPct && res) {
+      html += '<span class="pl-bar"><i style="--pl-pct:' + res.pct[0] + '%"></i></span>';
+      html += '<span class="pl-pct">' + res.pct[0] + "% · +" + res.pts[0] + "</span>";
+      html += '<b class="pl-pop">+' + res.pts[0] + "</b>";
+    }
     html += "</div>";
     html += '<div class="pl-ans' + (showPct && res && res.win === 1 ? " is-win" : "") + '"><b>' + esc(a1) + "</b>";
     if (showAuthors) html += "<span>" + esc(nameOf(m.a[1])) + "</span>";
-    if (showPct && res) html += '<span class="pl-pct">' + res.pct[1] + "% · +" + res.pts[1] + "</span>";
+    if (showPct && res) {
+      html += '<span class="pl-bar"><i style="--pl-pct:' + res.pct[1] + '%"></i></span>';
+      html += '<span class="pl-pct">' + res.pct[1] + "% · +" + res.pts[1] + "</span>";
+      html += '<b class="pl-pop">+' + res.pts[1] + "</b>";
+    }
     html += "</div></div>";
     return html;
+  }
+  function medalKind(pid) {
+    var ranked = S && S.res && S.res.ranked ? S.res.ranked : [];
+    if (ranked[0] === pid) return "gold";
+    if (ranked[1] === pid) return "silver";
+    if (ranked[2] === pid) return "bronze";
+    return "";
   }
   function closerHtml(showAuthors) {
     var list = S ? E.present(S, liveOrder()) : [];
     var cols = list.length === 4 ? 2 : list.length === 2 ? 2 : list.length <= 3 ? list.length : list.length <= 6 ? 3 : list.length <= 8 ? 4 : 5;
-    var html = '<div class="pl-closer is-n' + list.length + " is-c" + cols + '">', i, pid, t, extra;
+    var html = '<div class="pl-closer is-n' + list.length + " is-c" + cols + '">', i, pid, t, extra, kind, art;
     for (i = 0; i < list.length; i++) {
       pid = list[i];
       t = E.shownAnswer(book(), E.answerGid(S), "c", pid);
       extra = "";
+      kind = showAuthors ? medalKind(pid) : "";
       if (showAuthors) {
-        extra = "<span>" + esc(nameOf(pid));
+        art = window.PunchlineArt && window.PunchlineArt.medal ? window.PunchlineArt.medal(kind) : "";
+        extra = "<span>" + (kind ? art : "") + esc(nameOf(pid));
         if (S.res && S.res.tally && S.res.tally[pid]) extra += " · +" + (S.res.tally[pid].pts || 0);
         extra += "</span>";
       }
-      html += '<div class="pl-closer-card"><b>' + esc(t) + "</b>" + extra + "</div>";
+      html += '<div class="pl-closer-card' + (kind ? " is-" + kind : "") + '"><b>' + esc(t) + "</b>" + extra + "</div>";
     }
     return html + "</div>";
   }
+  function placeRow(pid) {
+    var rows = S ? E.places(S) : [], i;
+    for (i = 0; i < rows.length; i++) if (rows[i].pid === pid) return rows[i];
+    return { pid: pid, score: 0, place: 0, tied: false };
+  }
   function podiumHtml() {
-    var order = S ? E.ranked(S) : [];
-    var a = order[1], b = order[0], c = order[2];
-    function step(pid, place) {
-      if (!pid) return '<div class="pl-step"></div>';
-      return '<div class="pl-step"><i style="background:' + avOf(pid) + '"></i><b>' + esc(nameOf(pid)) +
-        '</b><em>' + ((S.sc && S.sc[pid]) || 0) + '</em><div class="pl-block pl-block-' + place + '">' + place + "</div></div>";
+    var rows = S ? E.places(S) : [];
+    var a = rows[1], b = rows[0], c = rows[2];
+    function step(row, slot) {
+      if (!row) return '<div class="pl-step"></div>';
+      return '<div class="pl-step"><i style="background:' + avOf(row.pid) + '"></i><b>' + esc(nameOf(row.pid)) +
+        '</b><em>' + row.score + '</em><div class="pl-block pl-block-' + slot + '">' + E.placeLabel(row.place, row.tied) + "</div></div>";
     }
-    var rest = "", i, pid, place;
-    for (i = 3; i < order.length; i++) {
-      pid = order[i];
-      place = i + 1;
-      rest += "<li><b>" + place + "th</b> · " + esc(nameOf(pid)) + " · " + ((S.sc && S.sc[pid]) || 0) + "</li>";
+    var rest = "", i, row;
+    for (i = 3; i < rows.length; i++) {
+      row = rows[i];
+      rest += "<li><b>" + E.placeLabel(row.place, row.tied) + "</b> · " + esc(nameOf(row.pid)) + " · " + row.score + "</li>";
     }
-    return '<div class="pl-podium"><h2>Game Night Cup</h2><div class="pl-steps">' +
+    return '<div class="pl-podium"><h2>' + esc(E.winnerHeadline(S, nameOf)) + '</h2><div class="pl-steps">' +
       step(a, 2) + step(b, 1) + step(c, 3) + "</div>" +
       (rest ? '<ol class="pl-rest">' + rest + "</ol>" : "") + "</div>";
+  }
+  function statusChips(kind) {
+    var list = seatedOrder(), html = '<ul class="pl-status">', i, pid, done, slots, s;
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      done = true;
+      if (kind === "cwrite") done = !!E.answerAt(book(), E.answerGid(S), "c", pid);
+      else {
+        slots = E.slotsFor(S, pid);
+        for (s = 0; s < slots.length; s++) if (!E.answerAt(book(), E.answerGid(S), slots[s], pid)) done = false;
+      }
+      html += '<li class="' + (done ? "is-in" : "is-wait") + '">' + esc(nameOf(pid)) + (done ? " locked in" : " writing...") + "</li>";
+    }
+    return html + "</ul>";
   }
 
   function renderGame() {
@@ -313,7 +348,7 @@
       setText(els["pl-round"], "Round " + S.r);
       kind = "Write";
       html += '<p class="pl-kicker-tv">Phones out</p><p class="pl-prompt-tv">Write your punchlines.</p>' +
-        '<p class="pl-waitline">' + writeWait() + "</p>";
+        '<p class="pl-waitline">' + writeWait() + "</p>" + statusChips("write");
     } else if (S.ph === "show") {
       setText(els["pl-round"], "Matchup " + (S.m + 1) + " / " + S.ms.length);
       kind = "Round " + S.r;
@@ -322,7 +357,10 @@
       setText(els["pl-round"], "Matchup " + (S.m + 1) + " / " + S.ms.length);
       kind = S.ph === "vote" ? "Vote" : "The answers";
       html += '<p class="pl-prompt-tv">' + esc(promptNow()) + "</p>" + pairHtml(false, false);
-      if (S.ph === "vote") html += '<p class="pl-votes">' + E.votedCount(S, votes(), liveOrder()) + " votes in</p>";
+      if (S.ph === "vote") {
+        var vn = E.votedCount(S, votes(), liveOrder());
+        html += '<p class="pl-votes">' + vn + (vn === 1 ? " vote in" : " votes in") + "</p>";
+      }
     } else if (S.ph === "result") {
       setText(els["pl-round"], "Matchup " + (S.m + 1) + " / " + S.ms.length);
       kind = "Reveal";
@@ -343,7 +381,7 @@
       setText(els["pl-round"], "The Closer");
       kind = "Write";
       html += '<p class="pl-kicker-tv">The Closer</p><p class="pl-prompt-tv">' + esc(promptNow()) + "</p>" +
-        '<p class="pl-waitline">' + closerWait() + "</p>";
+        '<p class="pl-waitline">' + closerWait() + "</p>" + statusChips("cwrite");
     } else if (S.ph === "cshow" || S.ph === "cvote") {
       setText(els["pl-round"], "The Closer");
       kind = S.ph === "cvote" ? "Gold, silver, bronze" : "The answers";
@@ -445,10 +483,13 @@
   }
 
   var confettiOn = false;
+  var confettiTimer = 0;
   function confetti(on) {
     if (on === confettiOn) return;
     confettiOn = on;
     var box = els["pl-confetti"];
+    clearTimeout(confettiTimer);
+    delClass(box, "is-out");
     if (!on) { box.innerHTML = ""; return; }
     var colors = ["#f0b429", "#5ee0d0", "#ff7a6a", "#ffe7a8", "#ffffff"];
     var html = "";
@@ -457,6 +498,7 @@
       html += '<i style="left:' + ((i * 37) % 100) + "%;background:" + colors[i % colors.length] + ";-webkit-animation-delay:" + d + "s;animation-delay:" + d + 's"></i>';
     }
     box.innerHTML = html;
+    confettiTimer = setTimeout(function () { addClass(box, "is-out"); }, 2600);
   }
 
   function noteNight(stage) {
@@ -469,9 +511,9 @@
       places.push({ name: nameOf(pid), score: (S.sc && S.sc[pid]) || 0 });
     }
     if (places.length) {
-      topName = places[0].name;
+      topName = E.winnerHeadline(S, nameOf);
       topScore = places[0].score;
-      window.GNNight.noteMoment("punchline", { kind: "punchline", name: topName, n: topScore, line: "Punchline winner: " + topName + ", " + topScore + "." });
+      window.GNNight.noteMoment("punchline", { kind: "punchline", name: places[0].name, n: topScore, line: "Punchline: " + topName + " " + topScore + "." });
     }
     key = "punchline:" + code + ":" + (S.gid || 0);
     if (window.GNNight.finish({ game: "punchline", title: "Punchline", key: key, places: places }) && db) window.GNNight.publish(db, code);
@@ -725,7 +767,36 @@
     });
   }
 
+  function paintDemo(kind) {
+    var names = { a: "Tester1", b: "Tester2", c: "Tester3", d: "Tester4" };
+    room = { players: {
+      a: { name: names.a, av: 0, joined: 1 },
+      b: { name: names.b, av: 1, joined: 2 },
+      c: { name: names.c, av: 2, joined: 3 },
+      d: { name: names.d, av: 3, joined: 4 }
+    } };
+    S = {
+      r: 1, m: 0, ph: kind === "podium" ? "podium" : kind === "closer" ? "creveal" : kind === "write" ? "write" : "result",
+      ms: [{ p: 0, a: ["a", "b"] }],
+      sc: { a: 400, b: 400, c: 400, d: 120 },
+      res: kind === "closer"
+        ? { kind: "closer", ranked: ["c", "a", "b", "d"], tally: { a: { pts: 300 }, b: { pts: 150 }, c: { pts: 500 }, d: { pts: 0 } } }
+        : { kind: "h2h", win: 0, pct: [67, 33], pts: [650, 300], sweep: false },
+      o: ["a", "b", "c", "d"], gid: "demo", cp: 0
+    };
+    if (kind === "podium") {
+      renderOver();
+      screen("tv-over");
+      confetti(true);
+      return;
+    }
+    renderGame();
+    screen("tv-game");
+  }
+
   function boot() {
+    var demo = param("demo");
+    if (demo === "reveal" || demo === "podium" || demo === "write" || demo === "closer") { paintDemo(demo); return; }
     if (!window.firebase || !E) { message("Couldn't load. Check the TV's internet, then reload."); return; }
     var app = firebase.initializeApp(CONFIG);
     var auth = firebase.auth(app);

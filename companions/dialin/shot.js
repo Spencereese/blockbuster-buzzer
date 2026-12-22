@@ -29,31 +29,51 @@
     var clue = q === "dial" ? '<p class="di-clue">Soup</p>' : "";
     var actions = "";
     if (q === "clue") {
-      actions = '<div class="di-actions"><input class="di-clue-in" id="clue" maxlength="40" placeholder="Clue" autocomplete="off"><button type="button" class="btn btn-gold di-go" id="ready">Clue Ready</button></div>';
+      actions = '<div class="di-actions"><input class="di-clue-in" id="clue" maxlength="40" placeholder="Type your clue" autocomplete="off"><button type="button" class="btn btn-gold di-go" id="ready">Clue Ready</button></div>';
     } else if (q === "dial") {
       actions = '<div class="di-actions"><button type="button" class="btn btn-gold di-lock" id="lock">Lock in</button></div>';
     } else {
-      actions = '<ul class="di-results"><li class="is-bull"><i style="background:#4dabf7"></i><span>Sam</span><b>4</b></li><li class="is-miss"><i style="background:#f783ac"></i><span>Alex</span><b>0</b></li></ul>';
+      actions = '<ul class="di-results"><li class="is-bull"><i style="background:#4dabf7"></i><span>Sam</span><b class="di-delta">+4</b></li><li class="is-miss"><i style="background:#f783ac"></i><span>Alex</span><b class="di-delta">+0</b></li></ul>';
     }
     var shades = q === "reveal" ? '<div class="di-shade di-shade-l"></div><div class="di-shade di-shade-r"></div>' : "";
     return '<div class="di-play"><div class="di-poles"><p class="di-pole">' + esc(spec.L) + '</p><p class="di-pole">' + esc(spec.R) + '</p></div>' +
       clue + '<div class="di-stage' + (open ? " is-open" : "") + '" id="stage"><div class="di-svg-slot" id="slot"></div>' + shades + "</div>" + actions + "</div>";
   }
-  function paint(open) {
-    view.innerHTML = frame(!!open);
+  function paint(progress) {
+    var t = progress == null ? 1 : progress;
+    view.innerHTML = frame(t > 0.08);
     var slot = document.getElementById("slot");
-    var marks = q === "reveal" ? [{ pos: 30, color: "#4dabf7" }, { pos: 78, color: "#f783ac" }] : [];
-    slot.innerHTML = E.dialSvg({ needle: q === "reveal" ? target : needle, showZones: showZones, target: target, markers: marks });
+    var marks = [];
+    var needles = [];
+    if (q === "reveal") {
+      needles = [{ pos: 50 + (30 - 50) * t, color: "#4dabf7" }, { pos: 50 + (78 - 50) * t, color: "#f783ac" }];
+      if (t > 0.72) marks = [{ pos: 30, color: "#4dabf7", label: "Sam" }, { pos: 78, color: "#f783ac", label: "Alex" }];
+    }
+    var n = q === "reveal" ? 50 + (target - 50) * t : needle;
+    slot.innerHTML = E.dialSvg({ needle: n, showZones: q === "reveal" ? t > 0.18 : showZones, target: target, markers: marks, needles: needles });
+    var rows = view.querySelector(".di-results");
+    if (rows && t > 0.62) rows.className += " is-in";
   }
-  paint(false);
   if (q === "reveal") {
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        var stage = document.getElementById("stage");
-        if (stage) stage.className += " is-open";
-      });
-    });
-  }
+    var started = Date.now();
+    paint(0);
+    var step = function () {
+      var t = Math.min(1, (Date.now() - started) / 1100);
+      var stage = document.getElementById("stage");
+      var slot = document.getElementById("slot");
+      if (!slot) { paint(t); }
+      else {
+        if (stage && t > 0.08) stage.className = "di-stage is-open";
+        var needles = [{ pos: 50 + (30 - 50) * t, color: "#4dabf7" }, { pos: 50 + (78 - 50) * t, color: "#f783ac" }];
+        var marks = t > 0.72 ? [{ pos: 30, color: "#4dabf7", label: "Sam" }, { pos: 78, color: "#f783ac", label: "Alex" }] : [];
+        slot.innerHTML = E.dialSvg({ needle: 50 + (target - 50) * t, showZones: t > 0.18, target: target, markers: marks, needles: needles });
+        var rows = view.querySelector(".di-results");
+        if (rows && t > 0.62) rows.className = "di-results is-in";
+      }
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  } else paint(1);
 
   function posFrom(svg, ev) {
     var r = svg.getBoundingClientRect();

@@ -289,6 +289,7 @@
     opts = opts || {};
     var life = opts.life || {};
     if (life.pause || life.closed) return { g: g, changed: false };
+    g = JSON.parse(JSON.stringify(g));
     var rng = opts.rng || Math.random;
     var order = opts.order || [];
     var cfg = cleanCfg(opts.cfg);
@@ -410,6 +411,15 @@
       var lx = placed[i].pos < 8 ? Math.max(8, placed[i].x - 6) : placed[i].pos > 92 ? Math.min(W - 8, placed[i].x + 6) : placed[i].x;
       var lab = placed[i].label.length > 10 ? placed[i].label.slice(0, 9) + "..." : placed[i].label;
       s += '<text x="' + n1(lx) + '" y="' + n1(ly) + '" text-anchor="' + anchor + '" font-size="15" font-weight="800" font-family="sans-serif" fill="#f6f1e6" stroke="#12161f" stroke-width="3" paint-order="stroke">' + lab.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</text>";
+    }
+    var needles = o.needles || [];
+    var n, ncol, ntip, nmid;
+    for (n = 0; n < needles.length; n++) {
+      if (typeof needles[n].pos !== "number") continue;
+      ncol = needles[n].color || "#f6f1e6";
+      ntip = pt(cx, cy, Ri - 8, needles[n].pos);
+      s += '<line x1="' + n1(cx) + '" y1="' + n1(cy) + '" x2="' + n1(ntip.x) + '" y2="' + n1(ntip.y) + '" stroke="#12161f" stroke-width="8" stroke-linecap="round"/>';
+      s += '<line x1="' + n1(cx) + '" y1="' + n1(cy) + '" x2="' + n1(ntip.x) + '" y2="' + n1(ntip.y) + '" stroke="' + ncol + '" stroke-width="4.5" stroke-linecap="round"/>';
     }
     if (typeof o.needle === "number") {
       var tip = pt(cx, cy, Ri - 4, o.needle);
