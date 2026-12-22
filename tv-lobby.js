@@ -36,7 +36,8 @@
     trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
     wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", dialin: "companions/dialin/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html", ringout: "companions/ringout/tv.html",
     roadtrip: "companions/roadtrip/tv.html",
-    vault: "companions/vault/tv.html"
+    vault: "companions/vault/tv.html",
+    blitz: "companions/blitz/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
   function seed(id) {
@@ -56,6 +57,7 @@
     if (id === "dungeons") return { dungeons: { stage: "lobby" } };
     if (id === "ringout") return { ringout: { stage: "lobby", bots: 0 } };
     if (id === "vault") return { vault: { stage: "lobby" } };
+    if (id === "blitz") return { blitz: { stage: "lobby" } };
     /* Road Trip keeps game "close" (an allowed room value) and a kind
        flag inside close/g/s. Phones that open Close Enough hop over. */
     if (id === "roadtrip") return {

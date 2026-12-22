@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.140.1",
+  version: "2.141.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1490,6 +1490,54 @@ window.HUB = {
       }
     },
     {
+      id: "blitz",
+      title: "Letter Blitz",
+      blurb: "Roll a letter, beat the clock, cancel duplicates.",
+      players: [2, 10],
+      mins: 10,
+      href: "companions/blitz/index.html",
+      mark: "LB",
+      icon: "tv",
+      ready: true,
+      needsTv: true,
+      category: "game",
+      shelf: "word",
+      theme: {
+        bg: "#0d111a",
+        bgGlow: "#2a2412",
+        bgDeep: "#070a10",
+        surface: "#182033",
+        surface2: "#131a2a",
+        ink: "#ffffff",
+        inkDim: "#c9d2e3",
+        accent: "#f5b82e",
+        accentHi: "#ffe08a",
+        accentInk: "#0d111a",
+        line: "rgba(245, 184, 46, 0.45)",
+        danger: "#ff5a5f",
+        dangerHi: "#ff8a8e",
+        bar: "rgba(13, 17, 26, 0.94)",
+        barInk: "#f5b82e",
+        glow: "rgba(245, 184, 46, 0.35)",
+        markFrom: "#f5b82e",
+        markTo: "#b97f0c",
+        markInk: "#0d111a",
+        title: "#ffe08a",
+        themeColor: "#0d111a",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #2a2412 0%, #182033 58%, #0d111a 100%)"
+      },
+      rules: {
+        summary: [
+          "3 rounds. Each round the TV rolls a letter and shows 5 categories.",
+          "Write one answer per category on your phone in 60 seconds. Every answer must start with the letter.",
+          "A unique answer scores +1. An alliteration like Spicy Salsa scores +2.",
+          "If two or more players write the same answer, it is a DUPE and scores 0.",
+          "Think an answer is sketchy? Tap Challenge and the room votes ALLOW or REJECT."
+        ]
+      }
+    },
+    {
       id: "timer",
       title: "Timer",
       blurb: "A countdown.",
@@ -1539,7 +1587,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Letter Blitz · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d111a">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="blitz.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="blitz">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Letter Blitz</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Letter Blitz">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=blitz" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="lb-phone">
+  <p class="connect" id="connect" role="status">Connecting...</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section class="lb-card-box" id="gate" hidden>
+    <p class="lb-gate-lede">Scan the TV QR code or enter the 4-letter room code to join Letter Blitz.</p>
+    <form id="join-form" autocomplete="off" novalidate>
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <p class="lb-field-error" id="join-name-error" role="alert" hidden></p>
+      <button type="submit" class="lb-btn lb-btn-gold" id="join-submit">Join Blitz</button>
+    </form>
+  </section>
+
+  <section class="lb-card-box" id="lobby" hidden>
+    <div class="lb-room-pill-row">
+      <span class="lb-code-pill" id="lobby-code">ROOM ABCD</span>
+      <button type="button" class="lb-leave-btn" id="leave-btn">Leave</button>
+    </div>
+    <h2 class="lb-sec-title">Players Ready</h2>
+    <p class="lb-sub" id="lobby-note">Waiting for the host or TV to start.</p>
+    <ul class="lb-roster" id="lobby-roster"></ul>
+    <div class="lb-host-bar" id="lobby-host-bar" hidden>
+      <button type="button" class="lb-btn lb-btn-gold" id="host-start" disabled>Start Blitz</button>
+    </div>
+  </section>
+
+  <section class="lb-play" id="play" hidden>
+    <div class="lb-top-strip">
+      <span class="lb-badge lb-badge-gold" id="p-round">ROUND 1/3</span>
+      <span class="lb-letter-badge" id="p-letter">?</span>
+      <span class="lb-badge" id="p-timer" hidden>60s</span>
+      <span class="lb-badge lb-badge-score" id="p-score">0 pts</span>
+    </div>
+
+    <div class="lb-write-zone" id="p-write" hidden>
+      <p class="lb-write-head" id="p-write-head">Write an answer for each category. Every answer must start with the letter.</p>
+      <p class="lb-urgency" id="p-urgency" role="status" hidden></p>
+      <form id="answer-form" autocomplete="off" novalidate>
+        <div class="lb-rows" id="p-rows"></div>
+      </form>
+      <p class="lb-save-note" id="p-save-note">Answers save automatically.</p>
+      <button type="button" class="lb-btn lb-btn-gold" id="btn-lock">Lock In Early</button>
+    </div>
+
+    <div class="lb-locked-box" id="p-locked" hidden>
+      <p class="lb-locked-title" id="p-locked-title">LOCKED IN</p>
+      <p class="lb-locked-sub" id="p-locked-sub">Waiting for the other players. Watch the TV.</p>
+      <ul class="lb-mine" id="p-locked-list"></ul>
+    </div>
+
+    <div class="lb-review" id="p-review" hidden>
+      <p class="lb-review-kicker" id="p-review-kicker">CATEGORY 1 / 5</p>
+      <h2 class="lb-review-cat" id="p-review-cat"></h2>
+      <ul class="lb-review-list" id="p-review-list"></ul>
+      <p class="lb-review-note" id="p-review-note"></p>
+      <button type="button" class="lb-btn lb-btn-mint" id="btn-ok">Looks Good</button>
+    </div>
+
+    <div class="lb-vote-box" id="p-vote" hidden>
+      <p class="lb-vote-kicker">ROOM VOTE</p>
+      <p class="lb-vote-title" id="p-vote-title"></p>
+      <p class="lb-vote-answer" id="p-vote-answer"></p>
+      <div class="lb-vote-btns" id="p-vote-btns">
+        <button type="button" class="lb-vote-btn is-allow" id="btn-allow">ALLOW</button>
+        <button type="button" class="lb-vote-btn is-reject" id="btn-reject">REJECT</button>
+      </div>
+      <p class="lb-vote-note" id="p-vote-note"></p>
+    </div>
+
+    <div class="lb-summary-box" id="p-summary" hidden>
+      <p class="lb-review-kicker" id="p-summary-kicker">ROUND RESULTS</p>
+      <p class="lb-summary-mine" id="p-summary-mine"></p>
+      <ol class="lb-over-list" id="p-summary-list"></ol>
+    </div>
+
+    <div class="lb-host-bar" id="play-host-bar" hidden>
+      <button type="button" class="lb-btn lb-btn-gold" id="host-next">Next Category</button>
+    </div>
+  </section>
+
+  <section class="lb-card-box" id="over" hidden>
+    <p class="lb-over-kicker">Final Podium</p>
+    <h2 class="lb-over-title" id="over-title"></h2>
+    <p class="lb-over-mine" id="over-mine"></p>
+    <ol class="lb-over-list" id="over-list"></ol>
+    <div class="lb-awards" id="over-awards"></div>
+    <div class="lb-host-bar" id="over-host-bar" hidden>
+      <button type="button" class="lb-btn lb-btn-gold" id="host-again">Play Again</button>
+    </div>
+  </section>
+  <div class="lb-welcome" id="p-welcome" role="status" hidden></div>
+</main>
+
+<script src="../../chrome.js"></script>
+<script src="../../gn-house.js"></script>
+<script src="engine.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

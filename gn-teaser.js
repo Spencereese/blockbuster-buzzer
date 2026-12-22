@@ -108,7 +108,7 @@
     return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
   }
 
-  var STAGE_BASE = { trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", vault: "#0d0f14", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", mole: "#0d111a", wtj: "#070e2a", ridgefire: "#070d22", dialin: "#12161f" };
+  var STAGE_BASE = { blitz: "#0d111a", trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", vault: "#0d0f14", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", mole: "#0d111a", wtj: "#070e2a", ridgefire: "#070d22", dialin: "#12161f" };
 
   /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
   /* ---------- Ridgefire: coastal radar ridge at night (drawn) ---------- */
@@ -543,6 +543,24 @@
         '<polygon points="240,20 295,60 270,135 215,135 190,60" fill="#38d39f" stroke="#c7ffe9" stroke-width="5"/>', "0 0 320 220");
       return out;
     },
+    blitz: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("lbbg") + '"/>' +
+        '<circle cx="1120" cy="440" r="340" fill="#f5b82e" opacity="0.10"/>' +
+        '<rect x="640" y="660" width="900" height="14" rx="7" fill="#2dd4bf" opacity="0.55"/>',
+        "",
+        '<radialGradient id="' + u("lbbg") + '" cx="70%" cy="45%" r="75%"><stop offset="0" stop-color="#232a3d"/><stop offset="0.55" stop-color="#151b2a"/><stop offset="1" stop-color="#0d111a"/></radialGradient>');
+      out += lay("gt-f1", 880, 150, 500, 500,
+        '<circle cx="250" cy="250" r="232" fill="#1a2030" stroke="#f5b82e" stroke-width="20"/>' +
+        '<circle cx="250" cy="250" r="180" fill="#0d111a" stroke="#3a4358" stroke-width="10"/>' +
+        '<rect x="228" y="4" width="44" height="52" rx="10" fill="#ff5a5f"/>' +
+        txt("anton", "B", 250, "#f5b82e", { x: 250, y: 340, a: "m" }), "0 0 500 500");
+      out += lay("gt-f2", 640, 520, 330, 260,
+        '<rect x="20" y="20" width="290" height="220" rx="22" fill="#ffffff" stroke="#0d111a" stroke-width="8"/>' +
+        '<path d="M60 80h210M60 130h170M60 180h190" stroke="#1c2436" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M40 150L300 110" stroke="#ff5a5f" stroke-width="18" stroke-linecap="round"/>', "0 0 330 260");
+      return out;
+    },
     roadtrip: function () {
       var out = lay("", 0, 0, 1600, 900,
         '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(1180, 280, 24, "rgba(255,255,255,0.05)") +
@@ -640,12 +658,13 @@
     mole: { card: [640, 140, 960], stage: [620, 40, 980] },
     ridgefire: { card: [520, 140, 1040], stage: [500, 40, 1080] },
     vault: { card: [560, 100, 1020], stage: [520, 20, 1060] },
+    blitz: { card: [560, 100, 1020], stage: [520, 20, 1060] },
     wtj: { card: [640, 180, 960], stage: [620, 0, 980] },
     dialin: { card: [700, 240, 900], stage: [660, 180, 940] }
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
-  var BACK = { trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], vault: ["#2c2414", "#0d0f14"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], mole: ["#1a2438", "#0d111a"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"], dialin: ["#5b4bdb", "#12161f"] };
+  var BACK = { blitz: ["#2a2412", "#0d111a"], trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], vault: ["#2c2414", "#0d0f14"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], mole: ["#1a2438", "#0d111a"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"], dialin: ["#5b4bdb", "#12161f"] };
   function sticker(id, n, body, defs) {
     var b = BACK[id.replace(/p\d$/, "")];
     return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
@@ -753,6 +772,11 @@
       ["Stay or bail", function (id) { return sticker(id, 2, '<rect x="14" y="28" width="31" height="40" rx="8" fill="#122921" stroke="#38d39f" stroke-width="3"/><rect x="51" y="28" width="31" height="40" rx="8" fill="#e8b84a" stroke="#fff4cc" stroke-width="3"/>' + txt("archivo", "STAY", 10, "#38d39f", { x: 29.5, y: 52, a: "m" }) + txt("archivo", "BAIL", 10, "#0d0f14", { x: 66.5, y: 52, a: "m" })); }],
       ["Dodge traps", function (id) { return sticker(id, 3, '<line x1="16" y1="24" x2="80" y2="72" stroke="#ff4d5a" stroke-width="5" stroke-linecap="round"/><line x1="16" y1="72" x2="80" y2="24" stroke="#ff4d5a" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="48" r="10" fill="#ff4d5a" stroke="#fff" stroke-width="2.5"/>'); }]
     ],
+    blitz: [
+      ["Roll a letter", function (id) { return sticker(id, 1, '<circle cx="48" cy="50" r="32" fill="#1a2030" stroke="#f5b82e" stroke-width="4"/>' + txt("anton", "B", 40, "#f5b82e", { x: 48, y: 64, a: "m" })); }],
+      ["Beat the clock", function (id) { return sticker(id, 2, '<circle cx="48" cy="52" r="30" fill="#0d111a" stroke="#f5b82e" stroke-width="4"/><rect x="42" y="12" width="12" height="8" rx="2" fill="#f5b82e"/><path d="M48 52V30" stroke="#ff5a5f" stroke-width="5" stroke-linecap="round"/><path d="M48 52l12 7" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>'); }],
+      ["Cancel dupes", function (id) { return sticker(id, 3, '<rect x="16" y="18" width="64" height="60" rx="6" fill="#ffffff"/><path d="M26 34h44M26 48h34M26 62h40" stroke="#1c2436" stroke-width="4" stroke-linecap="round"/><path d="M18 70L78 26" stroke="#ff5a5f" stroke-width="6" stroke-linecap="round"/>'); }]
+    ],
     ridgefire: [
       ["Hold sideways", function (id) { return sticker(id, 1, '<g transform="rotate(-90 48 50)"><rect x="30" y="12" width="36" height="70" rx="7" fill="#000" opacity=".3" transform="translate(2 3)"/><rect x="30" y="12" width="36" height="70" rx="7" fill="#1b2238" stroke="#c9ced8" stroke-width="2.5"/><rect x="34" y="19" width="28" height="54" rx="3" fill="#142a5a"/><circle cx="44" cy="46" r="6" fill="#ff9f43"/><circle cx="55" cy="40" r="3.5" fill="#2aa6e0"/><circle cx="57" cy="52" r="4.5" fill="#f04a3a"/></g>' + '<path d="M22 80A34 34 0 0 0 74 80" fill="none" stroke="#ffd27a" stroke-width="5" stroke-linecap="round"/><path d="M72 70l6 12-13 2z" fill="#ffd27a"/>'); }],
       ["Run and shoot", function (id) { return sticker(id, 2, '<ellipse cx="40" cy="82" rx="26" ry="5" fill="#000" opacity=".3"/>' + '<g transform="translate(0 4)">' + rfScout(36, 78, 0.62, "#ff6a3d", "#b83a18") + '</g>' + rfMuzzle(70, 33, 0.55, 0) + rfBullets(76, 33, 8, 0, 2, "#fff3b0")); }],
@@ -808,7 +832,8 @@
     wtj: { href: "companions/wtj/index.html", accent: "#f2c14e", ink: "#14204a", base: "#0b1430" },
     ridgefire: { href: "companions/ridgefire/index.html", accent: "#ff9f43", ink: "#2a1608", base: "#070d22" },
     vault: { href: "companions/vault/index.html", accent: "#e8b84a", ink: "#0d0f14", base: "#0d0f14" },
-    dialin: { href: "companions/dialin/index.html", accent: "#f0b429", ink: "#1a1408", base: "#12161f" }
+    dialin: { href: "companions/dialin/index.html", accent: "#f0b429", ink: "#1a1408", base: "#12161f" },
+    blitz: { href: "companions/blitz/index.html", accent: "#f5b82e", ink: "#0d111a", base: "#0d111a" }
   };
   function meta(id) { return META[id] || null; }
   function has(id) { return !!SCENES[id]; }
