@@ -73,6 +73,11 @@
       setTimeout(function () { tone(116, 0.45, "sawtooth", 0.05, 98); }, 220);
     },
     reveal: function () { chord([220, 277, 330], 0.32, 0.08); noise(0.16, 0.05, 1400); },
+    stamp: function () {
+      noise(0.08, 0.12, 280);
+      tone(90, 0.16, "square", 0.1, 60);
+      tone(180, 0.12, "triangle", 0.07);
+    },
     steal: function () { tone(180, 0.2, "square", 0.07, 420); tone(420, 0.18, "triangle", 0.06); },
     tick: function () { tone(880, 0.06, "square", 0.05); },
     win: function () { chord([392, 523, 659, 784], 0.7, 0.09); },

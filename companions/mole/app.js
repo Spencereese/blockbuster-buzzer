@@ -27,7 +27,7 @@
 
   var db = null, auth = null, uid = "", code = "", room = null, S = null, sRaw = "";
   var myName = "", avPref = 0, offset = 0, lastHtml = "", sending = false, leaving = false;
-  var peek = false, draft = "", keptStep = "", peekKey = "", holdBound = false;
+  var peek = false, draft = "", keptStep = "", peekKey = "", holdBound = false, clueErr = "", gridOpen = false;
 
   function setError(text) { if (els.error) els.error.textContent = text || ""; }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -462,8 +462,11 @@
     }
     return '<p class="mo-kicker">1 to 3 words. Do not say the secret word.</p>' +
       holdBtn("peek-hold") + (peek ? roleCard() : "") +
+      '<button type="button" class="btn mo-grid-toggle" id="grid-toggle">' + (gridOpen ? "Hide word grid" : "Show word grid") + "</button>" +
+      (gridOpen ? '<p class="mo-label">' + esc(S.catName || "Category") + "</p>" + gridHtml(false) : "") +
       '<label class="mo-label" for="clue">Your clue</label>' +
-      '<input class="mo-box" id="clue" maxlength="' + E.CLUE_MAX + '" value="' + esc(draft) + '">' +
+      '<input class="mo-box' + (clueErr ? " is-bad" : "") + '" id="clue" maxlength="' + E.CLUE_MAX + '" value="' + esc(draft) + '">' +
+      '<p class="mo-clue-err' + (clueErr ? " is-on" : "") + '" id="clue-err" role="alert">' + esc(clueErr) + "</p>" +
       '<button type="button" class="btn btn-gold mo-lock" id="send-clue">Submit Clue</button>';
   }
   function renderVote() {
@@ -473,7 +476,7 @@
     for (i = 0; i < list.length; i++) {
       pid = list[i];
       if (pid === uid) continue;
-      html += '<button type="button" class="mo-pick" data-vote="' + esc(pid) + '">' + esc(nameOf(pid)) + "</button>";
+      html += '<button type="button" class="mo-pick" data-vote="' + esc(pid) + '"><i class="mo-pick-dot" style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</button>";
     }
     return html + "</div>";
   }
@@ -554,8 +557,14 @@
     bindHold($("peek-card"));
     var send = $("send-clue");
     var box = $("clue");
-    if (box) box.addEventListener("input", function () { draft = box.value; });
+    var gridBtn = $("grid-toggle");
+    if (box) box.addEventListener("input", function () { draft = box.value; clueErr = ""; });
     if (send) send.addEventListener("click", submitClue);
+    if (gridBtn) gridBtn.addEventListener("click", function () {
+      gridOpen = !gridOpen;
+      lastHtml = "";
+      render();
+    });
     var picks = els.view.querySelectorAll("[data-vote]");
     var i;
     for (i = 0; i < picks.length; i++) {
@@ -621,9 +630,13 @@
     var t = E.cleanClue(box ? box.value : draft);
     var mole = E.isMole(S, uid);
     if (!E.clueOk(t, S.word, mole)) {
-      setError(E.leaksWord(t, S.word) && !mole ? "Don't say the secret word." : "Use 1 to 3 words.");
+      clueErr = !t ? "Write a clue first." : (E.leaksWord(t, S.word) && !mole ? "Don't say the secret word." : "Use 1 to 3 words.");
+      setError("");
+      lastHtml = "";
+      render();
       return;
     }
+    clueErr = "";
     sending = true;
     buzz(20);
     if (sfx()) sfx().lock();
