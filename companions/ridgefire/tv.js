@@ -17,7 +17,7 @@
   };
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var GAME = "ridgefire";
-  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1 };
+  var ROOT_GAMES = { trivia: 1, blockbuster: 1, take5tv: 1, words: 1, halls: 1, dialin: 1 };
   var E = window.RidgeEngine;
   var A = window.RidgeArt;
   var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";

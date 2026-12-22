@@ -669,7 +669,7 @@ function enterHost(code) {
 
 /* Blockbuster basics: the same room can switch to the app-run game or
    go up on a TV (the TV version is the app-run game). */
-const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "vault", "words", "wheel", "close", "charades", "doodle", "punchline", "wtj", "ridgefire", "dungeons", "ringout"];
+const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "vault", "words", "wheel", "close", "charades", "dialin", "doodle", "punchline", "wtj", "ridgefire", "dungeons", "ringout"];
 function gameUrl(game, code, name) {
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
