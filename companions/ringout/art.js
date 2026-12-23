@@ -397,6 +397,8 @@
       if (orbs[i].taken) continue;
       blocks.push({ x: orbs[i].x, y: orbs[i].y + 6, r: 62 });
     }
+    blocks.push({ x: 210, y: 70, r: 118 });
+    blocks.push({ x: 900, y: 58, r: 46 });
     for (pass = 0; pass < 14; pass++) {
       for (i = 0; i < items.length; i++) {
         for (j = i + 1; j < items.length; j++) {
@@ -570,70 +572,76 @@
   function drawHud(ctx, sim) {
     var i, p, lead, remain, t, pipX, n, w, col;
     n = sim.players.length;
-    w = Math.max(320, 36 + n * 52);
-    ctx.fillStyle = "rgba(12, 8, 10, 0.78)";
-    rr(ctx, 16, 10, w, 100, 12);
+    w = Math.max(420, 48 + n * 78);
+    ctx.fillStyle = "rgba(12, 8, 10, 0.88)";
+    rr(ctx, 14, 8, w, 128, 16);
     ctx.fill();
+    ctx.strokeStyle = "rgba(240, 180, 41, 0.7)";
+    ctx.lineWidth = 3;
+    rr(ctx, 14, 8, w, 128, 16);
+    ctx.stroke();
     ctx.fillStyle = "#ffe7b0";
-    ctx.font = "800 18px sans-serif";
+    ctx.font = "800 24px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText((eng().ARENA_NAMES[sim.arena] || "Ring") + "   Round " + sim.round + "/5", 28, 36);
+    ctx.fillText((eng().ARENA_NAMES[sim.arena] || "Ring") + "   Round " + sim.round + "/5", 28, 38);
     lead = eng().leaderOf(sim);
     for (i = 0; i < sim.players.length; i++) {
       p = sim.players[i];
       col = colorOf(p.color);
-      pipX = 40 + i * 52;
+      pipX = 48 + i * 78;
       ctx.fillStyle = col.hex;
       ctx.beginPath();
-      ctx.arc(pipX, 64, 13, 0, Math.PI * 2);
+      ctx.arc(pipX, 78, 20, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.strokeStyle = "#fff4e8";
       ctx.stroke();
       ctx.fillStyle = "#fff4e8";
-      ctx.font = "800 22px sans-serif";
+      ctx.font = "800 28px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(String(p.wins), pipX, 96);
+      ctx.fillText(String(p.wins), pipX, 122);
     }
     remain = Math.max(0, sim.roundLen - sim.time);
     t = sim.phase === "fight" ? remain / sim.roundLen : 1;
     ctx.strokeStyle = "#3a2a22";
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.arc(900, 52, 28, 0, Math.PI * 2);
+    ctx.arc(900, 58, 36, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = "#f0b429";
     ctx.beginPath();
-    ctx.arc(900, 52, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
+    ctx.arc(900, 58, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
     ctx.stroke();
     ctx.fillStyle = "#fff4e8";
-    ctx.font = "800 16px sans-serif";
+    ctx.font = "800 22px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(sim.phase === "fight" ? String(Math.ceil(remain)) : "", 900, 58);
+    ctx.fillText(sim.phase === "fight" ? String(Math.ceil(remain)) : "", 900, 66);
 
-    ctx.fillStyle = "rgba(12, 8, 10, 0.7)";
-    rr(ctx, 16, 500, 220, 28, 8);
+    ctx.fillStyle = "rgba(12, 8, 10, 0.82)";
+    rr(ctx, 16, 492, 268, 36, 10);
     ctx.fill();
     for (i = 0; i < 5; i++) {
       ctx.beginPath();
-      ctx.arc(36 + i * 22, 514, 7, 0, Math.PI * 2);
+      ctx.arc(40 + i * 28, 510, 10, 0, Math.PI * 2);
       ctx.fillStyle = i < sim.round ? "#f0b429" : "#5a4638";
       ctx.fill();
     }
     ctx.fillStyle = "#ffe7b0";
-    ctx.font = "700 13px sans-serif";
+    ctx.font = "800 18px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Best of 5", 150, 519);
+    ctx.fillText("Best of 5", 184, 516);
     if (sim.phase !== "lobby") {
       var leads = eng().leadersOf(sim);
       if (leads.length === 1) {
         ctx.fillStyle = "#ffe7b0";
         ctx.textAlign = "right";
-        ctx.fillText("Leader: " + leads[0].name, 944, 519);
+        ctx.font = "800 18px sans-serif";
+        ctx.fillText("Leader: " + leads[0].name, 944, 516);
       } else if (leads.length > 1) {
         ctx.fillStyle = "#ffe7b0";
         ctx.textAlign = "right";
-        ctx.fillText("Tied: " + eng().joinAmp(leads), 944, 519);
+        ctx.font = "800 18px sans-serif";
+        ctx.fillText("Tied: " + eng().joinAmp(leads), 944, 516);
       }
     }
   }

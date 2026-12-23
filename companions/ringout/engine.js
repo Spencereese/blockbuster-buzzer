@@ -392,14 +392,14 @@
     a.vy -= ny * impulse / ma * (a.grace > 0 ? 0.2 : 1);
     b.vx += nx * impulse / mb * (b.grace > 0 ? 0.2 : 1);
     b.vy += ny * impulse / mb * (b.grace > 0 ? 0.2 : 1);
-    a.flash = 0.12;
-    b.flash = 0.12;
-    burst(state, (a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(rel) > 180 ? 16 : 9, Math.abs(rel) > 180 ? 240 : 170, 0.28, "hit");
+    a.flash = 0.22;
+    b.flash = 0.22;
+    burst(state, (a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(rel) > 180 ? 28 : 16, Math.abs(rel) > 180 ? 320 : 230, 0.38, "hit");
     if (Math.abs(rel) > 140 || a.dashT > 0 || b.dashT > 0) {
-      state.hitstop = 0.045;
-      state.shake = Math.max(state.shake, 7 + Math.min(12, Math.abs(rel) / 32));
+      state.hitstop = 0.08;
+      state.shake = Math.max(state.shake, 12 + Math.min(16, Math.abs(rel) / 24));
     } else {
-      state.shake = Math.max(state.shake, 4 + Math.min(6, Math.abs(rel) / 50));
+      state.shake = Math.max(state.shake, 7 + Math.min(10, Math.abs(rel) / 40));
     }
     ev.push("hit");
   }
@@ -448,12 +448,14 @@
     p.vx = 0;
     p.vy = 0;
     state.lastKo = p.name;
-    state.slow = 0.55;
-    state.flash = 0.35;
-    state.shake = Math.max(state.shake, 12);
-    burst(state, p.x, p.y, 22, 240, 0.62, state.arena === "lava" ? "lava" : (state.arena === "ice" ? "splash" : "ko"));
-    burst(state, p.x, p.y, 10, 90, 0.7, "fall");
-    state.waves.push({ x: p.x, y: p.y, r: 8, t: 0.48, fall: 1, col: p.color });
+    state.slow = 0.7;
+    state.flash = 0.5;
+    state.hitstop = Math.max(state.hitstop, 0.09);
+    state.shake = Math.max(state.shake, 18);
+    burst(state, p.x, p.y, 36, 320, 0.78, state.arena === "lava" ? "lava" : (state.arena === "ice" ? "splash" : "ko"));
+    burst(state, p.x, p.y, 18, 140, 0.85, "fall");
+    state.waves.push({ x: p.x, y: p.y, r: 10, t: 0.62, fall: 1, col: p.color });
+    state.waves.push({ x: p.x, y: p.y, r: 18, t: 0.5, fall: 1, col: p.color });
     ev.push(state.arena === "ice" ? "splash" : "ko");
   }
 
