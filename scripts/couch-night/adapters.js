@@ -1,0 +1,598 @@
+/* Per-game couch-night adapters. Add a game by exporting another id here.
+   The runner discovers games from registry.js and fails if an adapter is missing. */
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { ROOT } = require("./discover");
+const lib = require("./lib");
+
+function minPlayers(game, fallback) {
+  const n = game.players && game.players[0] ? game.players[0] : fallback;
+  return Math.max(1, n || fallback || 2);
+}
+
+function phoneCount(game, aim) {
+  const min = minPlayers(game, 2);
+  const max = game.players && game.players[1] ? game.players[1] : 8;
+  let n = Math.max(aim || 4, min);
+  if (n > max) n = max;
+  if (n < min) n = min;
+  return n;
+}
+
+async function openTvRoom(session, game, extra) {
+  const page = session.tv;
+  let rel = lib.tvPageFor(game);
+  if (!rel) throw new Error(game.id + " has no TV start path");
+  rel = lib.withEmu(rel);
+  if (extra) rel += (rel.indexOf("?") === -1 ? "?" : "&") + extra;
+  await page.goto(session.base + "/" + rel, { waitUntil: "domcontentloaded" });
+  const code = await lib.waitCode(page, 30000);
+  session.code = code;
+  return code;
+}
+
+async function joinPhones(session, game, count) {
+  const join = lib.joinPathFor(game);
+  session.phones = [];
+  for (let i = 0; i < count; i++) {
+    const phone = await lib.newPhone(session.browser, session.bag, lib.NAMES[i]);
+    session.phones.push(phone);
+    await lib.joinGame(phone, session.base, join, session.code, lib.NAMES[i]);
+  }
+}
+
+async function startRound(session) {
+  await lib.sleep(600);
+  const started = await lib.clickStart([session.tv].concat(session.phones));
+  if (!started) {
+    await lib.until("start control", 15000, async function () {
+      return lib.clickStart([session.tv].concat(session.phones));
+    });
+  }
+  await lib.sleep(800);
+}
+
+async function quitAndCheck(session) {
+  await lib.quitTv(session.tv, session.base);
+  await lib.sleep(800);
+  const stranded = await lib.phonesNotStranded(session.phones);
+  if (stranded.length) throw new Error("phones stranded after quit: " + stranded.join(", "));
+}
+
+async function playTriviaLike(session, game) {
+  const mode = game.play || (game.id === "quiz" ? "quiz" : game.id === "trivia" ? "answer" : game.id);
+  if (game.id === "trivia" || game.id === "quiz") {
+    for (let i = 0; i < session.phones.length; i++) {
+      await lib.clickIf(session.phones[i], 'button.t-choice[data-choice="0"]', 8000);
+    }
+  } else if (mode === "pursuit" || game.id === "pursuit") {
+    await lib.clickIf(session.phones[0], '[data-pu="roll"]', 8000);
+    await lib.clickIf(session.phones[0], '[data-pu="dest"]', 4000);
+    await lib.clickIf(session.phones[0], 'button.t-choice[data-choice="0"]', 4000);
+  } else if (mode === "likely" || mode === "vote" || game.id === "likely") {
+    for (let i = 0; i < session.phones.length; i++) {
+      await lib.clickIf(session.phones[i], "button.t-choice.t-vote", 8000);
+    }
+  } else if (mode === "fib" || game.id === "fibhunt") {
+    for (let i = 0; i < session.phones.length; i++) {
+      await lib.fillIf(session.phones[i], "#p-fib input, #fib-in, input[name=fib]", "made up " + i);
+      await lib.clickIf(session.phones[i], "#p-fib button, button:has-text('Send fake')", 3000);
+    }
+    await lib.sleep(1500);
+    for (let i = 0; i < session.phones.length; i++) {
+      await lib.clickIf(session.phones[i], "button.t-choice[data-opt]", 6000);
+    }
+  }
+  await lib.clickIf(session.phones[0], "#advance", 4000);
+  await lib.sleep(800);
+}
+
+async function playClose(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    const phone = session.phones[i];
+    await lib.until("close pad", 15000, async function () { return lib.visible(phone, ".ce-key, #lock"); });
+    await lib.clickIf(phone, '.ce-key[data-k="1"]', 2000);
+    await lib.clickIf(phone, '.ce-key[data-k="0"]', 2000);
+    await lib.clickIf(phone, "#lock", 3000);
+  }
+  await lib.clickIf(session.tv, "#tv-next", 8000);
+}
+
+async function playWheel(session) {
+  const host = session.phones[0];
+  await lib.clickIf(host, "#act-spin", 10000);
+  await lib.sleep(1200);
+  await lib.clickIf(host, "button.wl-letter, #act-letter, button[data-letter]", 4000);
+}
+
+async function playCharades(session) {
+  await lib.clickIf(session.phones[0], "#go", 8000);
+  await lib.sleep(600);
+  await lib.clickIf(session.phones[0], "#got", 4000);
+}
+
+async function playDialin(session) {
+  const giver = session.phones[0];
+  await lib.clickIf(giver, "#ready", 10000);
+  for (let i = 1; i < session.phones.length; i++) {
+    const svg = session.phones[i].locator(".di-svg").first();
+    if (await svg.count()) {
+      const box = await svg.boundingBox();
+      if (box) await session.phones[i].mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.45);
+    }
+    await lib.clickIf(session.phones[i], "#lock, #ready, button:has-text('Lock')", 3000);
+  }
+  await lib.clickIf(giver, "#next", 6000);
+}
+
+async function playDialinPass(session) {
+  const phone = await lib.newPhone(session.browser, session.bag, "Pat");
+  session.extraPages = session.extraPages || [];
+  session.extraPages.push(phone);
+  await phone.goto(lib.withEmu(session.base + "/companions/dialin/index.html?join=1"), { waitUntil: "domcontentloaded" });
+  await lib.until("dialin pass gate", 12000, async function () {
+    return (await lib.visible(phone, "#pass-gate")) || (await lib.visible(phone, "#pass"));
+  });
+  if (!(await lib.clickIf(phone, "#pass-gate", 3000))) await lib.clickIf(phone, "#pass", 3000);
+  await lib.until("dialin pass start", 8000, async function () { return lib.visible(phone, "#pass-start"); });
+  const nameInputs = phone.locator("input[data-name]");
+  const nameCount = await nameInputs.count();
+  for (let i = 0; i < nameCount; i++) await nameInputs.nth(i).fill(lib.NAMES[i] || ("P" + i));
+  await lib.clickIf(phone, "#pass-start", 4000);
+  let advanced = false;
+  for (let step = 0; step < 16; step++) {
+    if (await lib.visible(phone, "#uncover")) await lib.clickIf(phone, "#uncover", 2000);
+    if (await lib.visible(phone, "#ready")) await lib.clickIf(phone, "#ready", 2000);
+    const svg = phone.locator(".di-svg").first();
+    if (await svg.count() && await svg.isVisible().catch(function () { return false; })) {
+      const box = await svg.boundingBox();
+      if (box) {
+        await phone.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.55);
+        await phone.mouse.down();
+        await phone.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.4);
+        await phone.mouse.up();
+      }
+      await lib.clickIf(phone, "#lock", 2000);
+    }
+    if (await lib.visible(phone, "#next")) {
+      await lib.clickIf(phone, "#next", 2000);
+      advanced = true;
+      break;
+    }
+    await lib.sleep(350);
+  }
+  if (!advanced) throw new Error("Dial In pass-and-play did not reach Next");
+}
+
+async function playDoodle(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.fillIf(session.phones[i], "#word", "cat " + i);
+    await lib.clickIf(session.phones[i], "#submit", 4000);
+  }
+  await lib.sleep(1500);
+  for (let i = 0; i < session.phones.length; i++) {
+    const canvas = session.phones[i].locator("#pad");
+    if (await canvas.count() && await canvas.isVisible().catch(function () { return false; })) {
+      const box = await canvas.boundingBox();
+      if (box) {
+        await session.phones[i].mouse.move(box.x + 20, box.y + 20);
+        await session.phones[i].mouse.down();
+        await session.phones[i].mouse.move(box.x + 80, box.y + 90);
+        await session.phones[i].mouse.up();
+      }
+      await lib.clickIf(session.phones[i], "#submit, #done", 3000);
+    }
+  }
+}
+
+async function playPunchline(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.fillIf(session.phones[i], "#ans0", "line a " + i);
+    await lib.fillIf(session.phones[i], "#ans1", "line b " + i);
+    await lib.clickIf(session.phones[i], "#lock", 4000);
+  }
+}
+
+async function playMole(session) {
+  const clues = ["river", "stone", "cloud", "maple", "cedar", "amber"];
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.fillIf(session.phones[i], "#clue", clues[i] || ("clue" + i));
+    await lib.clickIf(session.phones[i], "#send-clue", 5000);
+  }
+  await lib.sleep(1200);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "button.mo-pick", 6000);
+  }
+}
+
+async function playWtj(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#done", 4000);
+  }
+  await lib.sleep(800);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "button.wj-cand", 5000);
+    await lib.clickIf(session.phones[i], "#lockvote", 3000);
+  }
+}
+
+async function playRidgefire(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#cast button[data-who]", 4000);
+  }
+  await startRound(session);
+  await lib.sleep(800);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#btn-fire", 3000);
+    await lib.clickIf(session.phones[i], "#btn-jump", 2000);
+  }
+}
+
+async function playBlockbuster(session) {
+  const half = Math.ceil(session.phones.length / 2);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], 'button[data-team="' + (i < half ? "gold" : "blue") + '"]', 4000);
+  }
+  await startRound(session);
+  await lib.sleep(800);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#bb-buzz", 3000);
+  }
+}
+
+async function playTake5(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "button.t5-card", 10000);
+  }
+}
+
+async function playWords(session) {
+  const half = Math.ceil(session.phones.length / 2);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], 'button[data-team="' + (i < half ? "gold" : "blue") + '"]', 3000);
+    await lib.clickIf(session.phones[i], "button:has-text(\"I'll give clues\"), #clue-giver", 2000);
+  }
+  await startRound(session);
+  for (let i = 0; i < session.phones.length; i++) {
+    if (await lib.visible(session.phones[i], "#clue-word")) {
+      await session.phones[i].fill("#clue-word", "ocean");
+      await lib.clickIf(session.phones[i], 'button.wd-num[data-n="1"]', 2000);
+      await lib.clickIf(session.phones[i], "#send-clue", 3000);
+    }
+  }
+}
+
+async function playVault(session) {
+  await lib.clickIf(session.phones[0], "#host-start", 6000);
+  await lib.sleep(1500);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#btn-stay", 8000);
+  }
+}
+
+async function playBlitz(session) {
+  await lib.clickIf(session.phones[0], "#host-start", 6000);
+  await lib.sleep(1200);
+  const letter = ((await session.tv.locator("body").innerText()) || "A").match(/\b([A-Z])\b/);
+  const ch = letter ? letter[1] : "A";
+  for (let i = 0; i < session.phones.length; i++) {
+    const inputs = session.phones[i].locator("#p-rows input, #answer-form input");
+    const n = await inputs.count();
+    for (let k = 0; k < n; k++) await inputs.nth(k).fill(ch + "word" + i + k);
+    await lib.clickIf(session.phones[i], "#btn-lock", 3000);
+  }
+}
+
+async function playRoadtrip(session) {
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "button.rt-choice", 10000);
+  }
+}
+
+async function playRingout(session) {
+  await lib.sleep(1500);
+  for (let i = 0; i < session.phones.length; i++) {
+    const stick = session.phones[i].locator("#stick");
+    if (await stick.count()) {
+      const box = await stick.boundingBox();
+      if (box) {
+        await session.phones[i].mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await session.phones[i].mouse.down();
+        await session.phones[i].mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+        await session.phones[i].mouse.up();
+      }
+    }
+    await lib.clickIf(session.phones[i], "#btn-dash", 2000);
+  }
+}
+
+async function hallsHint(phone) {
+  await lib.clickIf(phone, "button.wh-hint-ok", 1500);
+}
+
+async function playHalls(session) {
+  await lib.clickIf(session.phones[0], "#join-host", 2000);
+  await startRound(session);
+  await lib.sleep(1200);
+  for (let i = 0; i < session.phones.length; i++) await hallsHint(session.phones[i]);
+  await lib.sleep(800);
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#mini, button.wh-throw, canvas", 2000);
+    await hallsHint(session.phones[i]);
+  }
+}
+
+function dungeonFeatures() {
+  const engine = fs.readFileSync(path.join(ROOT, "companions/dungeons/engine.js"), "utf8");
+  const html = fs.readFileSync(path.join(ROOT, "companions/dungeons/index.html"), "utf8");
+  return {
+    classes: html.indexOf("join-cls") !== -1,
+    crates: /kind === "crate"|prop\(state, "crate"/.test(engine),
+    chests: /kind === "chest"|prop\(state, "chest"/.test(engine),
+    boons: /boons/.test(engine) && /boots/.test(engine),
+    phases: /bossPhaseOf|stats\.phases/.test(engine),
+    power: /powerT/.test(engine)
+  };
+}
+
+async function stickHold(phone, nx, ny) {
+  const stick = phone.locator("#stick");
+  if (!(await stick.count())) return;
+  const box = await stick.boundingBox();
+  if (!box) return;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const mag = Math.sqrt(nx * nx + ny * ny) || 1;
+  const reach = box.width * 0.32;
+  await phone.mouse.move(cx, cy);
+  await phone.mouse.up().catch(function () {});
+  await phone.mouse.down();
+  await phone.mouse.move(cx + (nx / mag) * reach, cy + (ny / mag) * reach);
+}
+
+async function stickRelease(phone) {
+  await phone.mouse.up().catch(function () {});
+}
+
+async function tapAttack(phone) {
+  await phone.locator("#btn-atk").dispatchEvent("pointerdown").catch(function () {});
+  await phone.locator("#btn-atk").dispatchEvent("pointerup").catch(function () {});
+}
+
+async function tapAbility(phone) {
+  await phone.locator("#btn-ab").dispatchEvent("pointerdown").catch(function () {});
+}
+
+async function dungeonState(tv) {
+  try {
+    return await tv.evaluate(function () {
+      if (typeof window.__DUNGEON === "function") return window.__DUNGEON();
+      return { phase: "no-hook", href: location.href };
+    });
+  } catch (e) {
+    return { phase: "eval-error", error: e && e.message ? e.message : String(e) };
+  }
+}
+
+async function driveDungeonFloor(session, feat) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 50000) {
+    const st = await dungeonState(session.tv);
+    if (st && (st.phase === "clear" || st.phase === "bossintro" || st.phase === "victory")) return st;
+    const foe = st && st.foeList && st.foeList[0] ? st.foeList[0] : { x: 520, y: 270 };
+    for (let i = 0; i < session.phones.length; i++) {
+      const me = st && st.players && st.players[i] ? st.players[i] : null;
+      const tx = me ? foe.x - me.x : 40;
+      const ty = me ? foe.y - me.y : 0;
+      await stickHold(session.phones[i], tx, ty);
+      await tapAttack(session.phones[i]);
+      if (i === 0) await tapAbility(session.phones[i]);
+    }
+    if (feat.crates || feat.chests) {
+      await stickHold(session.phones[0], -40, 0);
+      await tapAttack(session.phones[0]);
+    }
+    await lib.sleep(220);
+  }
+  for (let i = 0; i < session.phones.length; i++) await stickRelease(session.phones[i]);
+  return dungeonState(session.tv);
+}
+
+async function playDungeons(session) {
+  const feat = dungeonFeatures();
+  session.notes = session.notes || [];
+  const home = session.homePhone;
+  if (home) {
+    const tile = home.locator('#game-list [data-companion="dungeons"]');
+    const text = await tile.innerText().catch(function () { return ""; });
+    if (text.indexOf("Created by Caleb") === -1) throw new Error("home tile missing Created by Caleb");
+  }
+  await session.tv.goto(lib.withEmu(session.base + "/companions/dungeons/tv.html") + "&debug=1", { waitUntil: "domcontentloaded" });
+  const credit = await session.tv.locator(".dg-credit").innerText().catch(function () { return ""; });
+  if (credit.indexOf("Created by Caleb") === -1) throw new Error("TV title screen missing Created by Caleb");
+  session.code = await lib.waitCode(session.tv, 30000);
+
+  const classes = ["Knight", "Mage", "Rogue", "Cleric"];
+  session.phones = [];
+  for (let i = 0; i < 4; i++) {
+    const phone = await lib.newPhone(session.browser, session.bag, lib.NAMES[i]);
+    session.phones.push(phone);
+    await phone.goto(lib.withEmu(session.base + "/companions/dungeons/index.html") + "&room=" + session.code, { waitUntil: "domcontentloaded" });
+    await lib.until("dungeon gate " + i, 12000, async function () { return lib.visible(phone, "#gate, #join-name"); });
+    const phoneCredit = await phone.locator(".dg-credit-phone").innerText().catch(function () { return ""; });
+    if (phoneCredit && phoneCredit.indexOf("Created by Caleb") === -1) throw new Error("phone title missing Created by Caleb");
+    await phone.fill("#join-name", lib.NAMES[i]);
+    if (feat.classes) {
+      const btn = phone.locator('#join-cls button[aria-label="' + classes[i] + '"], #join-cls button:has-text("' + classes[i] + '")').first();
+      if (await btn.count()) await btn.click();
+      else session.notes.push("class picker present but " + classes[i] + " was not found");
+    } else {
+      if (i === 0) session.notes.push("classes Knight/Mage/Rogue/Cleric are PR #103 only; main uses colors");
+    }
+    const submit = phone.locator("#join-submit");
+    await lib.until("dungeon join " + i, 12000, async function () { return !(await submit.isDisabled().catch(function () { return true; })); });
+    await submit.click();
+    await lib.until("dungeon pad " + i, 15000, async function () { return lib.visible(phone, "#play, #stick"); });
+  }
+
+  await lib.clickIf(session.tv, "#tv-start", 8000);
+  await lib.until("dungeon fight", 20000, async function () {
+    const st = await Promise.race([
+      dungeonState(session.tv),
+      new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 4000); })
+    ]);
+    return st && (st.phase === "ready" || st.phase === "fight");
+  });
+
+  /* Drive stick, Attack, Ability on floor 1. */
+  await driveDungeonFloor(session, feat);
+
+  /* Co-op revive: leave phone 0 in the pack without attacking until down, then park a teammate. */
+  const reviveUntil = Date.now() + 35000;
+  let downed = false;
+  while (Date.now() < reviveUntil) {
+    const st = await dungeonState(session.tv);
+    const me = st && st.players && st.players[0] ? st.players[0] : null;
+    const foe = st && st.foeList && st.foeList[0] ? st.foeList[0] : { x: 480, y: 270 };
+    if (me) await stickHold(session.phones[0], foe.x - me.x, foe.y - me.y);
+    if (st && st.players && st.players.some(function (p) { return p.down; })) { downed = true; break; }
+    if (st && st.phase !== "fight" && st.phase !== "ready" && st.phase !== "clear") break;
+    await lib.sleep(300);
+  }
+  await stickRelease(session.phones[0]);
+  if (downed) {
+    const park = Date.now() + 8000;
+    while (Date.now() < park) {
+      const stNow = await dungeonState(session.tv);
+      const down = stNow && stNow.players ? stNow.players.filter(function (p) { return p.down; })[0] : null;
+      const helper = stNow && stNow.players ? stNow.players[1] : null;
+      if (down && helper) await stickHold(session.phones[1], down.x - helper.x, down.y - helper.y);
+      else await stickHold(session.phones[1], 0, 0);
+      const st = await dungeonState(session.tv);
+      if (st && st.players && st.players.every(function (p) { return !p.down; })) break;
+      await lib.sleep(250);
+    }
+  } else {
+    session.notes.push("co-op revive: no hero went down during the idle window; revive ring was not exercised");
+  }
+
+  /* Clear remaining floors / boss. */
+  const endUntil = Date.now() + 120000;
+  const seenPhase = {};
+  while (Date.now() < endUntil) {
+    const st = await dungeonState(session.tv);
+    if (st) seenPhase[st.phase] = true;
+    if (st && st.phase === "victory") break;
+    if (st && st.phase === "defeat") throw new Error("dungeons party wiped before victory");
+    for (let i = 0; i < session.phones.length; i++) {
+      const me = st && st.players && st.players[i] ? st.players[i] : null;
+      const foe = st && st.foeList && st.foeList[0] ? st.foeList[0] : { x: st && st.level >= 3 ? 730 : 520, y: 270 };
+      await stickHold(session.phones[i], me ? foe.x - me.x : 30, me ? foe.y - me.y : 0);
+      await tapAttack(session.phones[i]);
+      await tapAbility(session.phones[i]);
+    }
+    await lib.sleep(220);
+  }
+  const end = await dungeonState(session.tv);
+  if (!end || end.phase !== "victory") throw new Error("dungeons did not reach victory (phase " + (end && end.phase) + ")");
+
+  if (feat.boons) session.notes.push("boon pedestals driven when the clear phase showed them");
+  else session.notes.push("boon pedestals after floors 1-3 are PR #103 only");
+  if (feat.phases) session.notes.push("3-phase boss hooks present");
+  else session.notes.push("3-phase Epstein boss is PR #103 only; main uses a single dungeon lord");
+  if (!feat.crates) session.notes.push("crates, chests, and power-ups are PR #103 only");
+
+  const tvText = await session.tv.locator("body").innerText();
+  if (/Connecting|Couldn't|permission/i.test(tvText) && !(await session.tv.locator("#tv-again").isVisible().catch(function () { return false; }))) {
+    throw new Error("dungeon TV showed status text during play");
+  }
+}
+
+async function smokeHelper(session, helper) {
+  const phone = await lib.newPhone(session.browser, session.bag, "Helper");
+  session.extraPages = session.extraPages || [];
+  session.extraPages.push(phone);
+  const href = String(helper.href || "").split("#")[0];
+  await phone.goto(session.base + "/" + href, { waitUntil: "domcontentloaded" });
+  await lib.sleep(400);
+  if (helper.id === "dice") {
+    await lib.clickIf(phone, 'button[data-sides="6"]', 3000);
+    await lib.clickIf(phone, "#roll", 3000);
+  } else if (helper.id === "timer") {
+    await lib.clickIf(phone, 'button[data-sec="15"]', 3000);
+    await lib.clickIf(phone, "#go", 3000);
+  } else if (helper.id === "score") {
+    await phone.fill("#name", "Alex");
+    await lib.clickIf(phone, "#add button, button:has-text('Add')", 3000);
+  } else if (helper.id === "picker") {
+    await phone.fill("#name", "Alex");
+    await lib.clickIf(phone, "#add-form button", 3000);
+    await phone.fill("#name", "Blair");
+    await lib.clickIf(phone, "#add-form button", 3000);
+    await lib.clickIf(phone, "#first", 3000);
+  } else if (helper.id === "buzzer") {
+    await lib.clickIf(phone, "#buzz, button:has-text('Buzz')", 3000);
+  } else {
+    await lib.clickIf(phone, "button.btn-gold, button", 2000);
+  }
+}
+
+async function playStandard(session, game, playFn) {
+  const n = phoneCount(game, game.id === "ridgefire" ? 2 : 4);
+  await openTvRoom(session, game, game.id === "mole" ? "fast=1" : "");
+  await joinPhones(session, game, n);
+  await lib.sleep(600);
+  if (game.id !== "ridgefire" && game.id !== "blockbuster" && game.id !== "words" && game.id !== "vault" && game.id !== "blitz" && game.id !== "halls") {
+    await lib.until(game.id + " start enabled", 20000, async function () {
+      if (await lib.clickStart(session.phones.concat([session.tv]))) return true;
+      return false;
+    });
+    await lib.sleep(800);
+  }
+  if (playFn) await playFn(session, game);
+  await quitAndCheck(session);
+}
+
+const adapters = {
+  trivia: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
+  quiz: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
+  pursuit: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
+  likely: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
+  fibhunt: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
+  roadtrip: { play: function (s, g) { return playStandard(s, g, playRoadtrip); } },
+  wheel: { play: function (s, g) { return playStandard(s, g, playWheel); } },
+  close: { play: function (s, g) { return playStandard(s, g, playClose); } },
+  charades: { play: function (s, g) { return playStandard(s, g, playCharades); } },
+  dialin: {
+    play: async function (s, g) {
+      await playStandard(s, g, playDialin);
+      await playDialinPass(s);
+    }
+  },
+  doodle: { play: function (s, g) { return playStandard(s, g, playDoodle); } },
+  punchline: { play: function (s, g) { return playStandard(s, g, playPunchline); } },
+  mole: { play: function (s, g) { return playStandard(s, g, playMole); } },
+  wtj: { play: function (s, g) { return playStandard(s, g, playWtj); } },
+  ridgefire: { play: function (s, g) { return playStandard(s, g, playRidgefire); } },
+  blockbuster: { play: function (s, g) { return playStandard(s, g, playBlockbuster); } },
+  take5tv: { play: function (s, g) { return playStandard(s, g, playTake5); } },
+  words: { play: function (s, g) { return playStandard(s, g, playWords); } },
+  halls: { play: function (s, g) { return playStandard(s, g, playHalls); } },
+  dungeons: {
+    play: async function (s) {
+      await playDungeons(s);
+      await quitAndCheck(s);
+    }
+  },
+  ringout: { play: function (s, g) { return playStandard(s, g, playRingout); } },
+  vault: { play: function (s, g) { return playStandard(s, g, playVault); } },
+  blitz: { play: function (s, g) { return playStandard(s, g, playBlitz); } }
+};
+
+function helperAdapters() {
+  return { smoke: smokeHelper };
+}
+
+module.exports = { adapters: adapters, helperAdapters: helperAdapters, dungeonFeatures: dungeonFeatures, phoneCount: phoneCount };

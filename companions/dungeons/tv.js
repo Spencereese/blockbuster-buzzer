@@ -302,16 +302,19 @@
   function expose() {
     window.__DUNGEON = function () {
       var ps = [];
-      var n, p, bossHp = 0, bossMax = 0;
-      if (!sim) return { phase: "lobby", level: 0, players: ps, foes: 0, bossHp: 0, bossMax: 0, theme: "moss" };
+      var fs = [];
+      var n, p, f, bossHp = 0, bossMax = 0;
+      if (!sim) return { phase: "lobby", level: 0, players: ps, foes: 0, foeList: fs, bossHp: 0, bossMax: 0, theme: "moss" };
       for (n = 0; n < sim.players.length; n++) {
         p = sim.players[n];
         ps.push({ id: p.id, name: p.name, x: Math.round(p.x), y: Math.round(p.y), hp: Math.round(p.hp), down: !!p.down, color: p.color });
       }
       for (n = 0; n < sim.foes.length; n++) {
-        if (sim.foes[n].kind === "boss") {
-          bossHp = Math.round(sim.foes[n].hp);
-          bossMax = sim.foes[n].maxHp;
+        f = sim.foes[n];
+        fs.push({ kind: f.kind, x: Math.round(f.x), y: Math.round(f.y), hp: Math.round(f.hp) });
+        if (f.kind === "boss") {
+          bossHp = Math.round(f.hp);
+          bossMax = f.maxHp;
         }
       }
       return {
@@ -320,6 +323,7 @@
         theme: sim.theme,
         players: ps,
         foes: sim.foes.length,
+        foeList: fs,
         bossHp: bossHp,
         bossMax: bossMax
       };

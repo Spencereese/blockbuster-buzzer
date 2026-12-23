@@ -1140,6 +1140,24 @@ async function main() {
   failed += report("registry companions", checkRegistry(ROOT));
   failed += report("HTML and CSS paths", checkPaths(ROOT));
   failed += report("HUB.GAMES join routing", checkJoin(ROOT));
+  const couch = spawnSync(process.execPath, [path.join("scripts", "couch-night", "run.js"), "--smoke"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 180000,
+    maxBuffer: 8 * 1024 * 1024
+  });
+  if (couch.error) {
+    failed += 1;
+    console.log("FAIL couch-night smoke did not finish: " + couch.error.message);
+  } else if (couch.status !== 0) {
+    failed += 1;
+    console.log("FAIL couch-night smoke exited " + couch.status);
+    ((couch.stdout || "") + (couch.stderr || "")).trim().split("\n").slice(-30).forEach(function (line) {
+      console.log("  " + line);
+    });
+  } else {
+    console.log("ok   couch-night hub wiring smoke");
+  }
   const syntax = await checkSyntax(ROOT);
   const syntaxLabel = "syntax (" + (syntax.counts ? syntax.counts.js : "?") + " js, " + (syntax.counts ? syntax.counts.json : "?") + " json)";
   failed += report(syntaxLabel, syntax);
