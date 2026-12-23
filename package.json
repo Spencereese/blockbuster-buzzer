@@ -2,6 +2,8 @@
   "private": true,
   "scripts": {
     "preflight": "node scripts/preflight.js",
-    "preflight:smoke": "node scripts/preflight.js --smoke"
+    "preflight:smoke": "node scripts/preflight.js --smoke",
+    "couch-night": "node scripts/couch-night/run.js",
+    "couch-night:smoke": "node scripts/couch-night/run.js --smoke"
   }
 }

@@ -12,6 +12,8 @@ node scripts/preflight.js --self-test
 
 `--self-test` builds tiny fixtures and checks that a broken asset list, version, registry entry, path, join route, and syntax error each fail. The default run includes this too.
 
+The default run also shells `node scripts/couch-night/run.js --smoke`. That headless Chrome pass opens the home menu and the TV picker and fails if a registry game is missing from either list. The full couch-night play-through is `node scripts/couch-night/run.js` (see `scripts/couch-night/README.md`).
+
 ## What it checks
 
 - `tools/menu-kit-test.js`, `tools/check-packs.js`, `tools/close-fmt-test.js`, `tools/close-hilo-test.js`, and `tools/check-syntax.js` (their exit codes).

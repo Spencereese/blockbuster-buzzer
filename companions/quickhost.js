@@ -130,7 +130,15 @@ export async function quickHostRoom(game, expectMode) {
       if (isOpenRoom(data) && !isFinishedRoom(data) && data.hostId === uid && data.game === kind && modeOk && !(typeof data.createdAt === "number" && data.createdAt < Date.now() - TWELVE_HOURS + 600000)) return last;
     } catch (e) {}
   }
-  const next = await createHostRoom(uid, kind, INIT[kind]);
+  let init = INIT[kind];
+  if (kind === "trivia" && expectMode) {
+    init = {
+      phase: "locked",
+      round: 1,
+      trivia: { mode: expectMode, stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: expectMode === "answer" ? "Quiz" : "Movie Night" }
+    };
+  }
+  const next = await createHostRoom(uid, kind, init);
   try { localStorage.setItem(key, next); } catch (e) {}
   return next;
 }

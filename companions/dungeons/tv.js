@@ -374,8 +374,9 @@
   function expose() {
     window.__DUNGEON = function () {
       var ps = [];
-      var n, p, b, bossHp = 0, bossMax = 0, bossPhase = 0, bossSlam = 0, bossStun = 0;
-      if (!sim) return { phase: "lobby", level: 0, players: ps, foes: 0, bossHp: 0, bossMax: 0, theme: "crypt" };
+      var fs = [];
+      var n, p, f, b, bossHp = 0, bossMax = 0, bossPhase = 0, bossSlam = 0, bossStun = 0;
+      if (!sim) return { phase: "lobby", level: 0, players: ps, foes: 0, foeList: fs, bossHp: 0, bossMax: 0, theme: "crypt" };
       for (n = 0; n < sim.players.length; n++) {
         p = sim.players[n];
         ps.push({
@@ -392,20 +393,37 @@
           pips: p.pips || 5,
           swift: p.swift || 0,
           relic: p.relic || 0,
+          boonLv: typeof p.boonLv === "number" ? p.boonLv : -1,
           kills: p.kills || 0,
           saves: p.saves || 0,
           maxHp: p.maxHp
         });
       }
       for (n = 0; n < sim.foes.length; n++) {
-        if (sim.foes[n].kind === "boss") {
-          b = sim.foes[n];
+        f = sim.foes[n];
+        fs.push({ kind: f.kind, x: Math.round(f.x), y: Math.round(f.y), hp: Math.round(f.hp) });
+        if (f.kind === "boss") {
+          b = f;
           bossHp = Math.round(b.hp);
           bossMax = b.maxHp;
           bossPhase = b.phase || 1;
           bossSlam = b.slamT > 0 ? 1 : 0;
           bossStun = b.stun > 0 ? 1 : 0;
         }
+      }
+      var props = [];
+      var drops = [];
+      var boons = [];
+      if (sim.props) {
+        for (n = 0; n < sim.props.length; n++) {
+          if (sim.props[n].hp > 0) props.push({ kind: sim.props[n].kind, x: Math.round(sim.props[n].x), y: Math.round(sim.props[n].y) });
+        }
+      }
+      if (sim.drops) {
+        for (n = 0; n < sim.drops.length; n++) drops.push({ kind: sim.drops[n].kind, x: Math.round(sim.drops[n].x), y: Math.round(sim.drops[n].y) });
+      }
+      if (sim.boons) {
+        for (n = 0; n < sim.boons.length; n++) boons.push({ kind: sim.boons[n].kind, x: Math.round(sim.boons[n].x), y: Math.round(sim.boons[n].y) });
       }
       return {
         phase: sim.phase,
@@ -414,6 +432,10 @@
         theme: sim.theme,
         players: ps,
         foes: sim.foes.length,
+        foeList: fs,
+        propList: props,
+        dropList: drops,
+        boonList: boons,
         shots: sim.shots.length,
         props: sim.props.length,
         drops: sim.drops.length,

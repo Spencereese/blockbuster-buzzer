@@ -3,7 +3,8 @@
     "rules": "database.rules.json"
   },
   "emulators": {
-    "database": { "host": "127.0.0.1", "port": 9100 },
+    "auth": { "host": "127.0.0.1", "port": 9099 },
+    "database": { "host": "127.0.0.1", "port": 9000 },
     "hub": { "port": 4410 },
     "logging": { "port": 4510 },
     "ui": { "enabled": false }
