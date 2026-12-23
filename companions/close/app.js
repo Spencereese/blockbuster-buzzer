@@ -82,7 +82,30 @@ function icoOf(pid) {
   const r = room && room.players && room.players[pid];
   return r && validIcon(r.icon) ? r.icon + " " : "";
 }
-function avOf(pid) { const row = room && room.players && room.players[pid]; return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0]; }
+function freeAvClose(players, want) {
+  const n = AVATARS.length;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => { const r = players[pid]; if (pid !== uid && r && typeof r.av === "number") used[r.av] = true; });
+  for (let i = 0; i < n; i += 1) { const c = (want + i) % n; if (!used[c]) return c; }
+  return want;
+}
+function avOf(pid) {
+  const order = joinOrder();
+  const seen = {};
+  let clash = false;
+  order.forEach((id) => {
+    const row = room && room.players && room.players[id];
+    const av = row && typeof row.av === "number" ? row.av : 0;
+    if (seen[av]) clash = true;
+    seen[av] = true;
+  });
+  if (clash) {
+    const at = order.indexOf(pid);
+    if (at >= 0) return AVATARS[at % AVATARS.length];
+  }
+  const row = room && room.players && room.players[pid];
+  return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0];
+}
 function joinOrder() {
   const players = (room && room.players) || {};
   return Object.keys(players).filter((pid) => players[pid] && players[pid].name)
@@ -168,7 +191,8 @@ async function joinRoom(value, name, wantHost) {
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
   if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
-  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
+  const av = previous && typeof previous.av === "number" ? previous.av : freeAvClose(data.players, avPref);
+  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av, ...iconField() });
   /* First phone in hosts; a join never replaces a host who is still here. */
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });

@@ -285,6 +285,16 @@
     if (game) {
       store("gn-qh-" + game, null);
       store("gn-player-" + game, null);
+      if (game === "trivia") {
+        store("gn-qh-trivia-answer", null);
+        store("gn-qh-trivia-pursuit", null);
+        store("gn-qh-trivia-vote", null);
+        store("gn-qh-trivia-fib", null);
+        store("gn-player-trivia-answer", null);
+        store("gn-player-trivia-pursuit", null);
+        store("gn-player-trivia-vote", null);
+        store("gn-player-trivia-fib", null);
+      }
       store("gn-host-code-" + game, null);
       if (game === "room" || game === "buzzer" || game === "spontuneous") {
         store("gn-player", null);
@@ -380,6 +390,11 @@
   function placeNudge(el) {
     var main = document.querySelector("main");
     if (main) {
+      /* Dial In's finale trophy sits at the top of main; park the card after it. */
+      if (document.body && document.body.getAttribute("data-companion") === "dialin") {
+        main.appendChild(el);
+        return;
+      }
       if (main.firstChild) main.insertBefore(el, main.firstChild);
       else main.appendChild(el);
       return;

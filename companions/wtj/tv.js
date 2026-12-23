@@ -156,8 +156,17 @@
       '<path d="M25 46c4 4 10 4 14 0" fill="none" stroke="#1a1408" stroke-width="2.4" stroke-linecap="round"/></svg>';
   }
   function avOf(pid) {
+    var list = players(), i, seen = {}, clash = false, av;
+    for (i = 0; i < list.length; i++) {
+      av = list[i].av;
+      if (seen[av]) clash = true;
+      seen[av] = true;
+    }
+    if (clash) {
+      for (i = 0; i < list.length; i++) if (list[i].pid === pid) return E.AVATARS[i % E.AVATARS.length];
+    }
     var row = room && room.players && room.players[pid];
-    var av = row && typeof row.av === "number" ? row.av : 0;
+    av = row && typeof row.av === "number" ? row.av : 0;
     return E.AVATARS[av] || E.AVATARS[0];
   }
   function parseState() {
@@ -531,7 +540,7 @@
     }
     var win = E.winners(S), names = [], i;
     for (i = 0; i < win.length; i++) names.push(esc(nameOf(win[i])));
-    setHtml(els["wj-winner"], names.join(" &amp; "));
+    setHtml(els["wj-winner"], names.join(" &amp; ") + (win.length > 1 ? " TIE!" : " WINS!"));
     var r = E.ranked(S), html = "";
     for (i = 0; i < r.length; i++) {
       html += '<li class="' + (win.indexOf(r[i]) !== -1 ? "is-win" : "") + '"><span>' + (i + 1) + ". " + dot(r[i]) + esc(nameOf(r[i])) + "</span><b>" + ((S.sc || {})[r[i]] || 0) + "</b></li>";

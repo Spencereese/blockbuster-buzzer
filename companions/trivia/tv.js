@@ -568,11 +568,12 @@
     if (layer.childNodes.length >= 14) return;
     var who = room && room.players && room.players[snap.key];
     if (!who) return;
-    /* Spread reactions across 10 lanes so bursts don't stack on each other. */
-    reactLane = (reactLane + 3 + Math.floor(Math.random() * 4)) % 10;
+    /* Keep bursts on the left or right edge, never over the board. */
+    reactLane = (reactLane + 1) % 4;
     var el = document.createElement("div");
     el.className = "tv-react";
-    el.style.left = (3 + reactLane * 9 + Math.random() * 3).toFixed(1) + "%";
+    if (reactLane < 2) el.style.left = (1.2 + reactLane * 3.4) + "%";
+    else el.style.left = (90.2 + (reactLane - 2) * 3.4) + "%";
     var icon = window.TRIVIA_REACTION_SVG ? window.TRIVIA_REACTION_SVG(info.id) : "";
     el.innerHTML = '<span class="tv-react-emoji">' + icon + '</span><span class="tv-react-name">' + esc(cleanName(who && who.name)) + "</span>";
     layer.appendChild(el);

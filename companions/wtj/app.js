@@ -529,7 +529,9 @@ function renderReveal(final) {
     return `<li class="${j ? "is-jew " : ""}${p === uid ? "is-me" : ""}"><span class="wj-mini">${cardSvg(j ? "jew" : "not")}</span><span class="wj-rname"><i style="background:${avOf(p)}"></i>${esc(nameOf(p))}</span><span class="wj-votes">${voteDots(p, res)}</span>${j ? `<span class="wj-tag${c ? " is-caught" : " is-safe"}">${c ? "Caught" : "Safe"}</span>` : "<span class=\"wj-tag\"></span>"}<b>${got ? "+" + got : "0"}</b></li>`;
   }).join("");
   const hero = inGame() ? `<div class="wj-hero${pts > 0 ? " is-win" : ""}"><span class="wj-mini">${cardSvg(meJew ? "jew" : "not")}</span><span class="wj-pts">${pts > 0 ? "+" + pts : "0"}</span>${meJew ? `<span class="wj-tag ${caught ? "is-caught" : "is-safe"}">${caught ? "Caught" : "Safe"}</span>` : ""}</div>` : "";
-  const board = final ? `<ol class="wj-final">${E.ranked(S).map((p, i) => `<li class="${E.winners(S).indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. <i style="background:${avOf(p)}"></i>${esc(nameOf(p))}</span><b>${(S.sc || {})[p] || 0}</b></li>`).join("")}</ol>` : "";
+  const win = final ? E.winners(S) : [];
+  const winLine = final ? `<p class="wj-winline">${win.map(nameOf).map(esc).join(" &amp; ")} ${win.length > 1 ? "TIE!" : "WINS!"}</p>` : "";
+  const board = final ? `${winLine}<ol class="wj-final">${E.ranked(S).map((p, i) => `<li class="${E.winners(S).indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. <i style="background:${avOf(p)}"></i>${esc(nameOf(p))}</span><b>${(S.sc || {})[p] || 0}</b></li>`).join("")}</ol>` : "";
   const short = final && joinOrder().length < E.MIN_PLAYERS;
   const need = short ? `<p class="wj-needline">Need 4 players. Wait for another, or end the game.</p>` : "";
   const hostBtns = final && isHost() ? `${need}<div class="wj-row"><button type="button" class="btn btn-gold" id="again" ${short ? "disabled" : ""}>Play again</button><button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>` : (final ? need : "");

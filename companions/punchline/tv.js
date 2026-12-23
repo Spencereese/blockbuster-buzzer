@@ -152,8 +152,17 @@
     return "Someone";
   }
   function avOf(pid) {
+    var list = players(), i, seen = {}, clash = false, av;
+    for (i = 0; i < list.length; i++) {
+      av = list[i].av;
+      if (seen[av]) clash = true;
+      seen[av] = true;
+    }
+    if (clash) {
+      for (i = 0; i < list.length; i++) if (list[i].pid === pid) return E.AVATARS[i % E.AVATARS.length];
+    }
     var row = room && room.players && room.players[pid];
-    var av = row && typeof row.av === "number" ? row.av : 0;
+    av = row && typeof row.av === "number" ? row.av : 0;
     return E.AVATARS[av] || E.AVATARS[0];
   }
   function parseState() {
@@ -254,7 +263,7 @@
     var a0 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[0]);
     var a1 = E.shownAnswer(book(), E.answerGid(S), S.m, m.a[1]);
     var res = S.res && S.res.kind === "h2h" ? S.res : null;
-    var html = '<div class="pl-pair' + (showPct ? " is-reveal" : "") + '">';
+    var html = '<div class="pl-pair' + ((showAuthors || showPct) ? " is-reveal" : "") + '">';
     html += '<div class="pl-ans' + (showPct && res && res.win === 0 ? " is-win" : "") + '"><b>' + esc(a0) + "</b>";
     if (showAuthors) html += "<span>" + esc(nameOf(m.a[0])) + "</span>";
     if (showPct && res) {
@@ -356,7 +365,8 @@
     } else if (S.ph === "reveal" || S.ph === "vote") {
       setText(els["pl-round"], "Matchup " + (S.m + 1) + " / " + S.ms.length);
       kind = S.ph === "vote" ? "Vote" : "The answers";
-      html += '<p class="pl-prompt-tv">' + esc(promptNow()) + "</p>" + pairHtml(false, false);
+      html += '<p class="pl-prompt-tv">' + esc(promptNow()) + "</p>" + pairHtml(S.ph === "reveal", false);
+      html += '<div class="pl-reveal-foot">' + boardHtml() + "</div>";
       if (S.ph === "vote") {
         var vn = E.votedCount(S, votes(), liveOrder());
         html += '<p class="pl-votes">' + vn + (vn === 1 ? " vote in" : " votes in") + "</p>";

@@ -937,7 +937,11 @@ async function buzz() {
 
 async function challenge() {
   if (bb().stage !== "h2h" || bb().challenge || !bb().turn) return;
-  await set(ref(db, path() + "/blockbuster/challenge"), { by: uid, at: serverTimestamp() });
+  try {
+    await set(ref(db, path() + "/blockbuster/challenge"), { by: uid, at: serverTimestamp() });
+  } catch (e) {
+    setError("Couldn't send that challenge. Try again.");
+  }
 }
 
 async function submitDeal(keep, give) {

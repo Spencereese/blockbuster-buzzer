@@ -384,7 +384,7 @@ function cardHtml(c, k, extra, attrs) {
     <div class="dr-card-foot">${kind === "word" ? wordIcon("dr-mini") : pencilIcon("dr-mini")}${whoTag(authorOf(c, k))}</div></div>`;
 }
 function dots(list, done) {
-  return `<div class="dr-dots" aria-hidden="true">${list.map((p) => `<i class="${done.indexOf(p) !== -1 ? "is-on" : ""}" style="background:${avOf(p)}"></i>`).join("")}</div>`;
+  return `<div class="dr-dots">${list.map((p) => `<span class="dr-waitwho${done.indexOf(p) !== -1 ? " is-on" : ""}"><i style="background:${avOf(p)}">${esc((nameOf(p) || "?").charAt(0).toUpperCase())}</i><b>${esc(nameOf(p))}</b></span>`).join("")}</div>`;
 }
 
 /* ---------- render ---------- */
@@ -440,7 +440,7 @@ function canvasTools() {
   return `<div class="dr-tools"><div class="dr-colors">${colors}</div>
     <button type="button" class="dr-tool" id="undo" aria-label="Undo" ${strokes.length ? "" : "disabled"}>${undoIcon()}</button>
     <button type="button" class="dr-tool" id="clear" aria-label="Clear" ${strokes.length ? "" : "disabled"}>${clearIcon()}</button>
-    <button type="button" class="dr-tool dr-done" id="done" aria-label="Done" ${strokes.length && !sending ? "" : "disabled"}>${checkIcon()}</button></div>`;
+    <button type="button" class="dr-tool dr-done" id="done" aria-label="Done" ${strokes.length && !sending ? "" : "disabled"}>Done</button></div>`;
 }
 
 function promptHtml() {
@@ -484,7 +484,7 @@ function renderTurn() {
   return `${line}${promptHtml()}
     <div class="dr-wordbox"><input id="word" type="text" maxlength="${E.WORD_MAX}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="${esc(hint)}" value="${esc(word)}" aria-label="${esc(taskCopy(task))}">
     ${task === "write" ? `<button type="button" class="dr-idea" id="idea" aria-label="Give me an idea">${diceIcon()}</button>` : ""}</div>
-    <button type="button" class="btn btn-gold dr-submit" id="submit" aria-label="Done" ${E.cleanWord(word) && !sending ? "" : "disabled"}>${checkIcon()}</button>`;
+    <button type="button" class="btn btn-gold dr-submit" id="submit" aria-label="Submit" ${E.cleanWord(word) && !sending ? "" : "disabled"}>Submit</button>`;
 }
 
 function chainSteps(c) { return E.visibleSteps(S, book(), liveOrder(), c); }
@@ -525,16 +525,23 @@ function renderReveal() {
 
 function renderOver() {
   const favs = E.favorites(S, votes());
-  let html = `<div class="dr-over-h">${starIcon("dr-star-h")}</div>`;
-  if (favs.length) {
-    html += '<div class="dr-vgrid">';
-    favs.slice(0, 3).forEach((f) => {
-      let stars = "";
-      for (let i = 0; i < Math.min(f.n, 6); i++) stars += starIcon("dr-star");
-      html += `<div class="dr-vcell">${cardHtml(f.c, f.k, "is-fav")}<div class="dr-stars">${stars}</div></div>`;
-    });
-    html += "</div>";
+  let html = `<div class="dr-over-h"><p class="dr-over-kicker">Game over</p><h2>Highlights</h2></div>`;
+  html += '<div class="dr-vgrid">';
+  const seenChain = {};
+  favs.forEach((f) => {
+    let stars = "";
+    for (let i = 0; i < Math.min(f.n, 6); i++) stars += starIcon("dr-star");
+    html += `<div class="dr-vcell">${cardHtml(f.c, f.k, "is-fav")}<div class="dr-stars">${stars}</div><p>${esc(nameOf(S.o[f.c]))}</p></div>`;
+    seenChain[f.c] = true;
+  });
+  for (let c = 0; c < S.n; c++) {
+    if (seenChain[c]) continue;
+    const steps = chainSteps(c);
+    const last = steps.length ? steps[steps.length - 1] : -1;
+    if (last < 0) continue;
+    html += `<div class="dr-vcell">${cardHtml(c, last, "")}<p>${esc(nameOf(S.o[c]))}</p></div>`;
   }
+  html += "</div>";
   if (isHost()) html += '<button type="button" class="btn btn-gold dr-start" id="again">Play again</button><div class="dr-row"><button type="button" class="btn btn-ghost" id="lobby">Lobby</button></div>';
   return html;
 }

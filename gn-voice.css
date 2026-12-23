@@ -384,7 +384,11 @@
   min-width: 0;
   padding: 0 12px;
   font-size: 13px;
+  margin-top: 6px;
+  position: relative;
+  z-index: 2;
 }
+.gnv.is-corner .gnv-line { padding-right: 4px; }
 /* Trivia's scores fill the right side. The card sits in the top of the
    question column; tv.css pads that column so the question starts below it. */
 .gnv.is-corner.is-corner-left .gnv-spot {

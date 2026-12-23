@@ -122,7 +122,7 @@
   var COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
   function people() {
     var out = [], p = (room && room.players) || {}, k;
-    for (k in p) if (p.hasOwnProperty(k) && p[k] && p[k].name) out.push({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 });
+    for (k in p) if (p.hasOwnProperty(k) && p[k] && p[k].name && p[k].name !== "Driver") out.push({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 });
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.id < b.id ? -1 : 1); });
     return out;
   }
@@ -163,11 +163,40 @@
       watch(next);
     }, false);
   }
+  /* Copy hostId and seats onto the new lobby so the host badge cannot
+     jump to whichever phone reconnects first. */
+  function adoptPrevRoom(prev, next, done) {
+    db.ref("rooms/" + prev).once("value", function (s) {
+      var old = s.val() || {};
+      var patch = {};
+      var players = {}, k, row;
+      if (typeof old.hostId === "string" && old.hostId) patch.hostId = old.hostId;
+      if (old.house) patch.house = old.house;
+      if (old.players) {
+        for (k in old.players) {
+          if (!old.players.hasOwnProperty(k)) continue;
+          row = old.players[k];
+          if (!row || !row.name || row.name === "Driver") continue;
+          players[k] = row;
+        }
+        patch.players = players;
+      }
+      var finish = function () {
+        db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "lobby" }).catch(function () {});
+        if (done) done();
+      };
+      if (!patch.hostId && !patch.players) { finish(); return; }
+      db.ref("rooms/" + next).update(patch).then(finish, finish);
+    }, function () {
+      db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "lobby" }).catch(function () {});
+      if (done) done();
+    });
+  }
   /* The TV came back from a game: phones in that ended room follow here. */
   function callPhonesOver(next) {
     var prev = "";
     try { prev = sessionStorage.getItem("gn-tv-prev") || ""; sessionStorage.removeItem("gn-tv-prev"); } catch (e) {}
-    if (/^[A-Z]{4}$/.test(prev) && prev !== next) db.ref("rooms/" + prev + "/life").update({ next: next, nextGame: "lobby" }).catch(function () {});
+    if (/^[A-Z]{4}$/.test(prev) && prev !== next) adoptPrevRoom(prev, next);
   }
   function alive(d) { return d && d.tvId === uid && d.game === "lobby" && !expired(d) && !(d.life && d.life.closed); }
   function openOwn() {

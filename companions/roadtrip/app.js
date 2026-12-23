@@ -149,15 +149,30 @@
       return res.g;
     }, function () { tickBusy = false; }, false);
   }
+  function savedName() {
+    var n = "";
+    try { n = localStorage.getItem(NAME_KEY) || localStorage.getItem("gn-display-name") || ""; } catch (e) {}
+    return cleanName(n);
+  }
+  function lobbyHref(c, name) {
+    var n = cleanName(name) || savedName();
+    var host = !!(room && room.hostId === uid);
+    return "../lobby/index.html?room=" + c + (n ? "&name=" + encodeURIComponent(n) : "") + (host ? "&host=1" : "") + (EMU ? "&emu=1" : "");
+  }
+  function dropDriverSeat() {
+    if (!driverUid || !driverDb || !code) return;
+    try { driverDb.ref("rooms/" + code + "/players/" + driverUid).remove(); } catch (e) {}
+  }
   function followOut() {
     if (!room) return false;
     if (room.game === "lobby") {
-      location.replace("../lobby/index.html?room=" + code + (EMU ? "&emu=1" : ""));
+      dropDriverSeat();
+      location.replace(lobbyHref(code));
       return true;
     }
     if (room.game === "close" && isRoad(room)) return false;
     if (window.HUB && window.HUB.hop) {
-      var hop = window.HUB.hop(room.game, location.href, code, "", EMU);
+      var hop = window.HUB.hop(room.game, location.href, code, savedName(), EMU);
       if (hop) { location.replace(hop); return true; }
     }
     return false;
@@ -224,7 +239,7 @@
       var data = snap.val();
       if (!data) { text("rt-err", "No room with that code."); return; }
       if (data.game === "lobby") {
-        location.replace("../lobby/index.html?room=" + value + (EMU ? "&emu=1" : ""));
+        location.replace(lobbyHref(value, name));
         return;
       }
       if (!(data.game === "close" && isRoad(data))) {
@@ -301,11 +316,8 @@
       if (qCode.length === 4 && n) join(qCode, n);
     });
     auth.signInAnonymously().catch(function () { text("rt-err", "Couldn't connect."); show("join-form", true); });
-    try {
-      fetch("pack.js").catch(function () {});
-      fetch("../trivia/packs.js").catch(function () {});
-      fetch("../close/packs.js").catch(function () {});
-    } catch (e2) {}
+    /* Packs load with the page scripts. Extra fetches here abort on the
+       lobby hop and show up as net::ERR_FAILED. */
   }
   boot();
 })();

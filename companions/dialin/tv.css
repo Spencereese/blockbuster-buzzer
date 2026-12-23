@@ -62,11 +62,11 @@ body.tv {
 .di-stage { position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 #di-slot { height: 100%; }
 #di-slot svg { display: block; width: 100%; height: 100%; }
-.di-shade { position: absolute; top: 0; bottom: 0; width: 51%; background: #0b0e14; -webkit-transition: -webkit-transform 1.05s cubic-bezier(0.2, 0.8, 0.2, 1); transition: transform 1.05s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.di-shade { position: absolute; top: 0; bottom: 0; width: 51%; background: #121826; border-bottom: 0.35rem solid #f0b429; -webkit-transition: -webkit-transform 1.15s cubic-bezier(0.2, 0.8, 0.2, 1); transition: transform 1.15s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .di-shade-l { left: 0; }
 .di-shade-r { right: 0; }
-.di-stage.is-open .di-shade-l { -webkit-transform: translateX(-105%); transform: translateX(-105%); }
-.di-stage.is-open .di-shade-r { -webkit-transform: translateX(105%); transform: translateX(105%); }
+.di-stage.is-open .di-shade-l { -webkit-transform: translateX(-108%) translateY(-12%); transform: translateX(-108%) translateY(-12%); }
+.di-stage.is-open .di-shade-r { -webkit-transform: translateX(108%) translateY(-12%); transform: translateX(108%) translateY(-12%); }
 .di-stage.is-shut .di-shade { display: none; }
 .di-locks { list-style: none; margin: 0.3rem 0 0; padding: 0; text-align: center; min-height: 2.4rem; }
 .di-locks li { display: inline-block; margin: 0.2rem 0.35rem; padding: 0.35rem 0.95rem; border-radius: 999px; background: #1c2230; border: 2px solid rgba(246, 241, 230, 0.28); font-size: 1.3rem; font-weight: 800; color: #f6f1e6; }

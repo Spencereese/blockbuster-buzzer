@@ -40,7 +40,7 @@
 @keyframes t5-flip { 0% { transform: perspective(400px) rotateY(90deg); opacity: 0; } 100% { transform: perspective(400px) rotateY(0); opacity: 1; } }
 
 /* Revealed cards and lock-ins */
-.t5-lane { list-style: none; margin: 0.2rem 0 0.4rem; padding: 0.3rem 0 0 0.3rem; height: 7.2rem; -webkit-flex-shrink: 0; flex-shrink: 0; white-space: nowrap; overflow: hidden; font-size: 0; }
+.t5-lane { list-style: none; margin: 0.2rem 0 0.4rem; padding: 0.3rem 0 0 0.3rem; height: 7.2rem; -webkit-flex-shrink: 0; flex-shrink: 0; white-space: nowrap; overflow: hidden; font-size: 0; position: relative; z-index: 2; }
 .t5-lane-card {
   display: inline-block; vertical-align: top; width: 4.6rem; margin: 0 0.7rem 0 0; text-align: center;
   -webkit-animation: t5-flip 0.5s ease-out both; animation: t5-flip 0.5s ease-out both;
@@ -61,11 +61,11 @@
 .t5-lane.is-choose .t5-lane-card.is-live .t5-lane-name { font-size: 1.35rem; color: #fff; }
 .t5-lock.is-left { opacity: 0.45; }
 .t5-lock.is-left .t5-lock-mark { color: #ff8a7a; }
-.t5-lane.is-locks { white-space: normal; }
+.t5-lane.is-locks { white-space: nowrap; height: auto; min-height: 3.4rem; overflow: visible; }
 .t5-lock {
-  display: inline-block; vertical-align: top; margin: 0 0.6rem 0.5rem 0; padding: 0.35rem 0.9rem 0.35rem 0.9rem;
+  display: inline-block; vertical-align: top; margin: 0 0.4rem 0.35rem 0; padding: 0.28rem 0.7rem 0.28rem 0.55rem;
   border-radius: 999px; border: 2px solid rgba(255, 176, 140, 0.25); background: #262233;
-  font-size: 1.2rem; font-weight: 700; color: #cbbfae; opacity: 0.7;
+  font-size: 1.1rem; font-weight: 700; color: #cbbfae; opacity: 0.7;
 }
 .t5-lock .tv-av-chip { width: 2rem; height: 2rem; line-height: 2rem; font-size: 1rem; margin: -0.2rem 0.5rem -0.2rem -0.5rem; }
 .t5-lock.is-on { opacity: 1; color: #f7f2ea; border-color: #69db7c; }
