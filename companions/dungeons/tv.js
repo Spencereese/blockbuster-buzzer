@@ -150,9 +150,13 @@
   /* A phone is here only while it keeps saying so. A name left over from an
      older visit, or a phone still sitting on the Join form, does not count. */
   function isLive(row, now) {
-    if (!row || !row.name || row.on !== true) return false;
+    if (!row || !row.name) return false;
+    if (row.on === false) return false;
+    if (row.on !== true) {
+      return typeof row.joined === "number" && now - row.joined < 45000;
+    }
     if (typeof row.beat === "number" && now - row.beat < 15000) return true;
-    if (typeof row.joined === "number" && now - row.joined < 8000) return true;
+    if (typeof row.joined === "number" && now - row.joined < 20000) return true;
     return false;
   }
 

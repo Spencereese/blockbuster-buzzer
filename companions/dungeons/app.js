@@ -17,7 +17,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-cls", "dg-needs", "dg-end", "dg-end-title", "btn-again", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-av", "play-cls", "dg-needs", "dg-end", "dg-end-title", "btn-again", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico", "atk-label", "ab-label", "st-room", "st-floor", "st-hero"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -84,10 +84,10 @@
   } catch (eCls) {}
 
   var ATK_SVG = [
-    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M30 4h4l2 32h-8zm-14 32h36v7H16zm13 7h6v12h-6z"/><circle cx="32" cy="58" r="4.5" fill="currentColor"/></svg>',
-    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M8 34 L40 8 l6 6 L20 40z"/><circle cx="46" cy="18" r="8" fill="currentColor"/></svg>',
-    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M14 8h6l18 28h-6zm22 20h6L28 56h-6z"/></svg>',
-    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="40" cy="18" r="10" fill="currentColor"/><rect x="36" y="26" width="8" height="28" rx="3" fill="currentColor"/></svg>'
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M29 3h6l3 30h-12z"/><rect x="14" y="32" width="36" height="8" rx="2" fill="currentColor"/><rect x="28" y="40" width="8" height="14" rx="2" fill="currentColor"/><circle cx="32" cy="57" r="4" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M18 50 L42 10 l8 5 L28 54z"/><circle cx="46" cy="16" r="7" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M16 8h7l16 26h-7zm24 18h7L30 56h-7z"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="16" r="10" fill="currentColor"/><rect x="28" y="24" width="8" height="30" rx="3" fill="currentColor"/></svg>'
   ];
   var AB_SVG = [
     '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M8 18h28v28H8z"/><path fill="currentColor" d="M36 28h16l-8 20z"/></svg>',
@@ -95,6 +95,7 @@
     '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="24" cy="34" r="12" fill="currentColor"/><circle cx="40" cy="28" r="10" fill="currentColor"/></svg>',
     '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="26" y="10" width="12" height="44" rx="3" fill="currentColor"/><rect x="10" y="26" width="44" height="12" rx="3" fill="currentColor"/></svg>'
   ];
+  var AB_NAMES = ["SHIELD", "FIREBALL", "DASH", "HEAL"];
 
   function paintClasses() {
     var boxes = [els["join-cls"], els["play-cls"]];
@@ -120,6 +121,9 @@
     if (n < 0 || n > 3) n = 0;
     if (els["atk-ico"]) els["atk-ico"].innerHTML = ATK_SVG[n];
     if (els["ab-ico"]) els["ab-ico"].innerHTML = AB_SVG[n];
+    if (els["atk-label"]) els["atk-label"].textContent = "ATTACK";
+    if (els["ab-label"]) els["ab-label"].textContent = AB_NAMES[n] || "ABILITY";
+    if (els["btn-ab"]) els["btn-ab"].setAttribute("aria-label", AB_NAMES[n] || "Ability");
   }
 
   function chooseClass(n) {
@@ -149,17 +153,21 @@
   }
 
   function paintColors() {
-    var box = els["join-av"];
-    var html = "";
-    var n, col, mark;
-    if (!box || !A) return;
-    for (n = 0; n < A.COLORS.length; n++) {
-      col = A.COLORS[n].hex;
-      mark = n === av ? "is-on" : "";
-      if (taken[n]) mark += " is-taken";
-      html += '<button type="button" data-av="' + n + '" class="' + mark + '" style="background:' + col + '" aria-label="Color ' + (n + 1) + '"></button>';
+    var boxes = [els["join-av"], els["play-av"]];
+    var b, box, html, n, col, mark;
+    if (!A) return;
+    for (b = 0; b < boxes.length; b++) {
+      box = boxes[b];
+      if (!box) continue;
+      html = "";
+      for (n = 0; n < A.COLORS.length; n++) {
+        col = A.COLORS[n].hex;
+        mark = n === av ? "is-on" : "";
+        if (taken[n]) mark += " is-taken";
+        html += '<button type="button" data-av="' + n + '" class="' + mark + '" style="background:' + col + '" aria-label="Color ' + (n + 1) + '"></button>';
+      }
+      box.innerHTML = html;
     }
-    box.innerHTML = html;
   }
 
   function firstFree() {
@@ -219,6 +227,48 @@
     }
     if (taken[av]) av = firstFree();
     paintColors();
+  }
+
+  function seatIndex(players) {
+    var ids = [];
+    var pid, row, n;
+    players = players || {};
+    for (pid in players) {
+      if (!players.hasOwnProperty(pid)) continue;
+      row = players[pid] || {};
+      if (!row.name) continue;
+      ids.push(pid);
+    }
+    if (ids.indexOf(uid) < 0) ids.push(uid);
+    ids.sort(function (a, b) {
+      var ja = (players[a] && players[a].joined) || 0;
+      var jb = (players[b] && players[b].joined) || 0;
+      return (ja - jb) || (a < b ? -1 : 1);
+    });
+    for (n = 0; n < ids.length; n++) if (ids[n] === uid) return n;
+    return 0;
+  }
+
+  function firstFreeClass(players) {
+    var used = {};
+    var pid, row, n;
+    if (players) {
+      for (pid in players) {
+        if (!players.hasOwnProperty(pid) || pid === uid) continue;
+        row = players[pid] || {};
+        if (!row.name || row.on === false) continue;
+        if (typeof row.cls === "number") used[row.cls] = true;
+      }
+    }
+    if (!used[cls]) return cls;
+    for (n = 0; n < 4; n++) if (!used[n]) return n;
+    return cls;
+  }
+
+  function pickHubDefaults(players) {
+    noteTaken(players || {});
+    cls = firstFreeClass(players || {});
+    paintClasses();
   }
 
   function peekColors(value) {
@@ -328,6 +378,11 @@
     applyMe();
     paintWeapons();
     if (els["play-cls"]) show(els["play-cls"], phase === "lobby" || phase === "win" || phase === "lose");
+    if (els["play-av"]) show(els["play-av"], phase === "lobby" || phase === "win" || phase === "lose");
+    if (els["st-room"]) setText(els["st-room"], code || "");
+    if (els["st-floor"]) setText(els["st-floor"], "Floor " + (((snap && snap.lv) || 0) + 1));
+    if (els["st-hero"]) setText(els["st-hero"], (A.CLASSES && A.CLASSES[cls] ? A.CLASSES[cls].name : "Hero"));
+    if (room && room.players) noteTaken(room.players);
     if (els["dg-end"]) {
       var ended = phase === "lose" || phase === "win";
       show(els["dg-end"], ended);
@@ -357,10 +412,10 @@
     }
   }
 
-  function joinRoom(value, name) {
+  function joinRoom(value, name, auto) {
     uid = (auth.currentUser && auth.currentUser.uid) || uid;
     db.ref("rooms/" + value).once("value", function (snapRoom) {
-      var data, ref;
+      var data, ref, mine;
       if (!snapRoom.exists()) {
         setError("No room with that code.");
         return;
@@ -371,15 +426,29 @@
         return;
       }
       if (data.game && data.game !== GAME) {
+        var hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMU);
+        if (hop) { location.replace(hop); return; }
         setError("That code is a different game.");
         return;
       }
-      code = value;
+      mine = data.players && data.players[uid];
+      noteTaken(data.players || {});
+      if (auto) {
+        if (mine && typeof mine.av === "number" && !taken[mine.av]) av = mine.av;
+        else av = seatIndex(data.players || {}) % A.COLORS.length;
+        if (mine && typeof mine.cls === "number") cls = mine.cls;
+        else cls = seatIndex(data.players || {}) % 4;
+        paintColors();
+        paintClasses();
+      } else if (taken[av]) {
+        av = firstFree();
+        paintColors();
+      }
       myName = name;
       ref = db.ref("rooms/" + value + "/players/" + uid);
         ref.set({
         name: name,
-        score: 0,
+        score: mine && typeof mine.score === "number" ? mine.score : 0,
         joined: firebase.database.ServerValue.TIMESTAMP,
         av: av,
         cls: cls,
@@ -390,6 +459,31 @@
           setError("Couldn't join. " + (err.message || ""));
           return;
         }
+        code = value;
+        db.ref("rooms/" + value + "/players").once("value", function (snapPlayers) {
+          var players = snapPlayers.val() || {};
+          var pid, row, clashAv = false, clashCls = false;
+          for (pid in players) {
+            if (!players.hasOwnProperty(pid) || pid === uid) continue;
+            row = players[pid] || {};
+            if (!row.name) continue;
+            if (row.av === av) clashAv = true;
+            if (row.cls === cls) clashCls = true;
+          }
+          if (clashAv) {
+            noteTaken(players);
+            av = firstFree();
+            db.ref("rooms/" + value + "/players/" + uid + "/av").set(av);
+            paintColors();
+            applyMe();
+          }
+          if (clashCls) {
+            cls = firstFreeClass(players);
+            db.ref("rooms/" + value + "/players/" + uid + "/cls").set(cls);
+            paintClasses();
+            paintWeapons();
+          }
+        });
         try { localStorage.setItem("gn-display-name", name); } catch (e) {}
         try { history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : "")); } catch (e2) {}
         markOnline();
@@ -399,6 +493,7 @@
         setText(els["me-name"], name);
         setText(els["me-code"], value);
         applyMe();
+        paintWeapons();
         document.title = name + " · " + value;
         sendInput(true);
         watch();
@@ -484,16 +579,27 @@
 
   if (els["join-cls"]) els["join-cls"].addEventListener("click", onClassClick);
   if (els["play-cls"]) els["play-cls"].addEventListener("click", onClassClick);
-  els["join-av"].addEventListener("click", function (ev) {
+  function onColorClick(ev) {
     var btn = ev.target;
-    var n;
-    if (!btn || !btn.getAttribute) return;
-    if (!btn.getAttribute("data-av")) return;
+    var n, ph;
+    while (btn && btn !== els["join-av"] && btn !== els["play-av"]) {
+      if (btn.getAttribute && btn.getAttribute("data-av")) break;
+      btn = btn.parentNode;
+    }
+    if (!btn || !btn.getAttribute || !btn.getAttribute("data-av")) return;
     n = parseInt(btn.getAttribute("data-av"), 10);
     if (isNaN(n) || taken[n]) return;
+    if (els.play && !els.play.hidden) {
+      ph = snap && snap.ph ? snap.ph : "lobby";
+      if (ph !== "lobby" && ph !== "win" && ph !== "lose") return;
+    }
     av = n;
     paintColors();
-  });
+    applyMe();
+    if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/av").set(av);
+  }
+  els["join-av"].addEventListener("click", onColorClick);
+  if (els["play-av"]) els["play-av"].addEventListener("click", onColorClick);
   els["join-code"].addEventListener("input", function () {
     var next = normalizeCode(els["join-code"].value);
     if (els["join-code"].value !== next) els["join-code"].value = next;
@@ -516,7 +622,7 @@
       setError("Still connecting. Try again in a moment.");
       return;
     }
-    joinRoom(value, name);
+    joinRoom(value, name, false);
   });
 
   function loopPortrait() {
@@ -574,8 +680,16 @@
       uid = user.uid;
       showGate(pref);
       if (named) els["join-name"].value = named;
+      else if (!els["join-name"].value) els["join-name"].value = savedName();
       refreshSubmit();
       if (pref.length === 4) peekColors(pref);
+      if (pref.length === 4) {
+        db.ref("rooms/" + pref + "/players/" + uid).once("value", function (snapMe) {
+          var mine = snapMe.val() || {};
+          var useName = named || cleanName(mine.name);
+          if (useName) joinRoom(pref, useName, true);
+        }, function () { if (named) joinRoom(pref, named, true); });
+      }
     });
     auth.signInAnonymously()["catch"](function () {
       show(els.connect, false);

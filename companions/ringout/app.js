@@ -18,7 +18,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "me-name", "me-code", "me-status", "portrait", "stick", "nub", "btn-dash", "dash-ring", "btn-again", "needs-tv", "ko-card", "ko-alive", "ko-time", "ranks", "match-hud", "hud-round", "hud-arena", "hud-wins", "hud-ring", "controls"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-submit", "play", "play-av", "me-name", "me-code", "me-status", "portrait", "stick", "nub", "btn-dash", "dash-ring", "btn-again", "needs-tv", "ko-card", "ko-alive", "ko-time", "ranks", "match-hud", "hud-round", "hud-arena", "hud-wins", "hud-ring", "controls"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -84,22 +84,46 @@
   }
 
   function paintColors() {
-    var box = els["join-av"];
-    var html = "";
-    var n, col, cls;
-    if (!box || !A) return;
-    for (n = 0; n < A.COLORS.length; n++) {
-      col = A.COLORS[n].hex;
-      cls = n === av ? "is-on" : "";
-      if (taken[n]) cls += " is-taken";
-      html += '<button type="button" data-av="' + n + '" class="' + cls + '" style="background:' + col + '" aria-label="Color ' + (n + 1) + '"></button>';
+    var boxes = [els["join-av"], els["play-av"]];
+    var b, box, html, n, col, cls;
+    if (!A) return;
+    for (b = 0; b < boxes.length; b++) {
+      box = boxes[b];
+      if (!box) continue;
+      html = "";
+      for (n = 0; n < A.COLORS.length; n++) {
+        col = A.COLORS[n].hex;
+        cls = n === av ? "is-on" : "";
+        if (taken[n]) cls += " is-taken";
+        html += '<button type="button" data-av="' + n + '" class="' + cls + '" style="background:' + col + '" aria-label="Color ' + (n + 1) + '"></button>';
+      }
+      box.innerHTML = html;
     }
-    box.innerHTML = html;
   }
 
   function firstFree() {
     var n;
     for (n = 0; n < A.COLORS.length; n++) if (!taken[n]) return n;
+    return 0;
+  }
+
+  function seatIndex(players) {
+    var ids = [];
+    var pid, row, n;
+    players = players || {};
+    for (pid in players) {
+      if (!players.hasOwnProperty(pid)) continue;
+      row = players[pid] || {};
+      if (!row.name) continue;
+      ids.push(pid);
+    }
+    if (ids.indexOf(uid) < 0) ids.push(uid);
+    ids.sort(function (a, b) {
+      var ja = (players[a] && players[a].joined) || 0;
+      var jb = (players[b] && players[b].joined) || 0;
+      return (ja - jb) || (a < b ? -1 : 1);
+    });
+    for (n = 0; n < ids.length; n++) if (ids[n] === uid) return n;
     return 0;
   }
 
@@ -369,6 +393,8 @@
     show(els.ranks, phase === "over" && rows.length > 0);
     if (phase === "over") paintRanks(rows);
     show(els["btn-again"], phase === "over");
+    if (els["play-av"]) show(els["play-av"], phase === "lobby" || phase === "over");
+    if (room && room.players) noteTaken(room.players);
     applyMe();
     if (mine && typeof mine.c === "number" && mine.c !== av) {
       av = mine.c;
@@ -380,10 +406,10 @@
     lastPhase = phase;
   }
 
-  function joinRoom(value, name) {
+  function joinRoom(value, name, auto) {
     uid = (auth.currentUser && auth.currentUser.uid) || uid;
     db.ref("rooms/" + value).once("value", function (snapRoom) {
-      var data, ref, block;
+      var data, ref, block, mine;
       if (!snapRoom.exists()) {
         setError("No room with that code.");
         return;
@@ -394,6 +420,8 @@
         return;
       }
       if (data.game && data.game !== GAME) {
+        var hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMU);
+        if (hop) { location.replace(hop); return; }
         setError("That code is a different game.");
         return;
       }
@@ -407,12 +435,21 @@
         setError("That name is taken.");
         return;
       }
-      code = value;
+      mine = data.players && data.players[uid];
+      noteTaken(data.players || {});
+      if (auto) {
+        if (mine && typeof mine.av === "number" && !taken[mine.av]) av = mine.av;
+        else av = seatIndex(data.players || {}) % A.COLORS.length;
+        paintColors();
+      } else if (taken[av]) {
+        av = firstFree();
+        paintColors();
+      }
       myName = name;
       ref = db.ref("rooms/" + value + "/players/" + uid);
       ref.set({
         name: name,
-        score: 0,
+        score: mine && typeof mine.score === "number" ? mine.score : 0,
         joined: firebase.database.ServerValue.TIMESTAMP,
         av: av,
         on: true,
@@ -422,6 +459,23 @@
           setError("Couldn't join. " + (err.message || ""));
           return;
         }
+        code = value;
+        db.ref("rooms/" + value + "/players").once("value", function (snapPlayers) {
+          var players = snapPlayers.val() || {};
+          var pid, row, clash = false;
+          for (pid in players) {
+            if (!players.hasOwnProperty(pid) || pid === uid) continue;
+            row = players[pid] || {};
+            if (row.name && row.av === av) clash = true;
+          }
+          if (clash) {
+            noteTaken(players);
+            av = firstFree();
+            db.ref("rooms/" + value + "/players/" + uid + "/av").set(av);
+            paintColors();
+            applyMe();
+          }
+        });
         try { localStorage.setItem("gn-display-name", name); } catch (e) {}
         try { history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : "")); } catch (e2) {}
         markOnline();
@@ -492,16 +546,27 @@
     sendInput(true);
   });
 
-  els["join-av"].addEventListener("click", function (ev) {
+  function onColorClick(ev) {
     var btn = ev.target;
-    var n;
-    if (!btn || !btn.getAttribute) return;
-    if (!btn.getAttribute("data-av")) return;
+    var n, phase;
+    while (btn && btn !== els["join-av"] && btn !== els["play-av"]) {
+      if (btn.getAttribute && btn.getAttribute("data-av")) break;
+      btn = btn.parentNode;
+    }
+    if (!btn || !btn.getAttribute || !btn.getAttribute("data-av")) return;
     n = parseInt(btn.getAttribute("data-av"), 10);
     if (isNaN(n) || taken[n]) return;
+    if (els.play && !els.play.hidden) {
+      phase = snap && snap.ph ? snap.ph : "lobby";
+      if (phase !== "lobby" && phase !== "over") return;
+    }
     av = n;
     paintColors();
-  });
+    applyMe();
+    if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/av").set(av);
+  }
+  els["join-av"].addEventListener("click", onColorClick);
+  if (els["play-av"]) els["play-av"].addEventListener("click", onColorClick);
   els["join-code"].addEventListener("input", function () {
     var next = normalizeCode(els["join-code"].value);
     if (els["join-code"].value !== next) els["join-code"].value = next;
@@ -523,7 +588,7 @@
       setError("Still connecting. Try again in a moment.");
       return;
     }
-    joinRoom(value, name);
+    joinRoom(value, name, false);
   });
 
   function loopPortrait() {
@@ -557,8 +622,16 @@
       uid = user.uid;
       showGate(pref);
       if (named) els["join-name"].value = named;
+      else if (!els["join-name"].value) els["join-name"].value = savedName();
       refreshSubmit();
       if (pref.length === 4) peekColors(pref);
+      if (pref.length === 4) {
+        db.ref("rooms/" + pref + "/players/" + uid).once("value", function (snapMe) {
+          var mine = snapMe.val() || {};
+          var useName = named || cleanName(mine.name);
+          if (useName) joinRoom(pref, useName, true);
+        }, function () { if (named) joinRoom(pref, named, true); });
+      }
     });
     auth.signInAnonymously()["catch"](function () {
       show(els.connect, false);
