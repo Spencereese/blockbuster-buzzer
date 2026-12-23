@@ -1159,10 +1159,10 @@
     var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1) * (np > 1 ? G.pw : 1) * (S.mod === "bold" ? 1.2 : 1) * (S.mod === "kind" ? 0.9 : 1));
     /* v5c: big Wild groups that coordinate were winning ~95%; push them toward 70-85%.
        Mostly with keeper power, not hp, so fights get tenser rather than longer. */
-    if (S.cfg.d === "wild" && np >= 4 && S.cfg.m !== "first") {
+    if (S.cfg.d === "wild" && np >= 3 && S.cfg.m !== "first") {
       /* keeper hp multiplier by [players][trail length]; tuned with sim5 at TEAMP 0.7 */
-      var WG = W.WG || { 4: { 4: [1.08, 1.2], 6: [1.2, 1.4] }, 5: { 4: [1.05, 1.2], 6: [1.17, 1.4] }, 6: { 4: [1, 1.2], 6: [1.12, 1.4] } };
-      var wr = WG[Math.min(6, np)] || WG[6];
+      var WG = W.WG || { 3: { 4: [1.04, 1.08], 6: [1.06, 1.12] }, 4: { 4: [1.06, 1.16], 6: [1.1, 1.22] }, 5: { 4: [1.05, 1.16], 6: [1.1, 1.22] }, 6: { 4: [1.04, 1.16], 6: [1.08, 1.22] } };
+      var wr = WG[Math.min(6, np)] || WG[6] || 1;
       var wv = wr[S.cfg.l === 6 ? 6 : 4] || 1;
       /* an entry is an hp multiplier, or [hp, power] multipliers */
       if (typeof wv === "number") wv = [wv, 1];
@@ -1170,6 +1170,8 @@
       pw = Math.round(pw * wv[1]);
     }
     if (np > 1 && n > 1) pw = Math.round(pw * (V8().pwg || 1));
+    /* Two-player tables land fewer combos, so keepers hit a little softer. */
+    if (np === 2) pw = Math.max(2, Math.round(pw * (W.PAIR_PW || 0.9)));
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
@@ -1772,17 +1774,17 @@
       }
       if (kind === "thicket") { thicket = true; p.st.guard += 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " grows " + name + "!" }); return; }
       if (kind === "prism") { b.fx.daze = 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " casts " + name + "! " + b.name + " is dazed." }); return; }
-      if (kind === "blast") mult = 2;
-      else if (kind === "drain") mult = 1.3;
-      else if (kind === "pierce") mult = 1.4 * (b.chg ? 2 : 1);
-      else if (kind === "snare") mult = 0.7;
-      else if (kind === "soak") mult = 0.9;
-      else if (kind === "daze") mult = 0.8;
-      else if (kind === "burn") mult = 1;
-      else if (kind === "lull") mult = 0.8;
-      else if (kind === "blight") mult = 0.9;
-      else if (kind === "sunflare") mult = 2.8;
-      else if (kind === "eclipse") mult = 2;
+      if (kind === "blast") mult = 1.85;
+      else if (kind === "drain") mult = 1.35;
+      else if (kind === "pierce") mult = 1.35 * (b.chg ? 2 : 1);
+      else if (kind === "snare") mult = 0.8;
+      else if (kind === "soak") mult = 1;
+      else if (kind === "daze") mult = 0.9;
+      else if (kind === "burn") mult = 1.05;
+      else if (kind === "lull") mult = 0.9;
+      else if (kind === "blight") mult = 1;
+      else if (kind === "sunflare") mult = 2.55;
+      else if (kind === "eclipse") mult = 1.9;
       if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazed and misses." }); return; }
       var sBoost = p.sb ? 1.2 : 1;
       if (p.sb) { delete p.sb; a.sb = 1; }
