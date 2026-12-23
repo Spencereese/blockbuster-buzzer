@@ -44,6 +44,7 @@
   var holdingAtk = false;
   var atkTimer = 0;
   var snap = null;
+  var hubAuto = false;
 
   function setError(text) { if (els.error) els.error.textContent = text || ""; }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -249,6 +250,64 @@
     return 0;
   }
 
+  function settleFromRoom(players) {
+    var pid, row, clashAv = false, clashCls = false, idx, nextAv, nextCls;
+    for (pid in players) {
+      if (!players.hasOwnProperty(pid) || pid === uid) continue;
+      row = players[pid] || {};
+      if (!row.name) continue;
+      if (row.av === av) clashAv = true;
+      if (row.cls === cls) clashCls = true;
+    }
+    if (!clashAv && !clashCls) return;
+    idx = seatIndex(players);
+    nextAv = idx % A.COLORS.length;
+    nextCls = idx % 4;
+    if (clashAv) {
+      noteTaken(players);
+      nextAv = firstFree();
+      if (nextAv !== av) {
+        av = nextAv;
+        if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/av").set(av);
+        paintColors();
+        applyMe();
+      }
+    }
+    if (clashCls) {
+      nextCls = firstFreeClass(players);
+      if (nextCls !== cls) {
+        cls = nextCls;
+        if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/cls").set(cls);
+        paintClasses();
+        paintWeapons();
+      }
+    }
+  }
+
+  function settleHubLooks(value) {
+    window.setTimeout(function () {
+      if (!db || !uid) return;
+      db.ref("rooms/" + value + "/players").once("value", function (snapPlayers) {
+        var players = snapPlayers.val() || {};
+        var idx = seatIndex(players);
+        var nextAv = idx % A.COLORS.length;
+        var nextCls = idx % 4;
+        if (nextAv !== av) {
+          av = nextAv;
+          db.ref("rooms/" + value + "/players/" + uid + "/av").set(av);
+          paintColors();
+          applyMe();
+        }
+        if (nextCls !== cls) {
+          cls = nextCls;
+          db.ref("rooms/" + value + "/players/" + uid + "/cls").set(cls);
+          paintClasses();
+          paintWeapons();
+        }
+      });
+    }, 450);
+  }
+
   function firstFreeClass(players) {
     var used = {};
     var pid, row, n;
@@ -382,7 +441,10 @@
     if (els["st-room"]) setText(els["st-room"], code || "");
     if (els["st-floor"]) setText(els["st-floor"], "Floor " + (((snap && snap.lv) || 0) + 1));
     if (els["st-hero"]) setText(els["st-hero"], (A.CLASSES && A.CLASSES[cls] ? A.CLASSES[cls].name : "Hero"));
-    if (room && room.players) noteTaken(room.players);
+    if (room && room.players) {
+      noteTaken(room.players);
+      if ((phase === "lobby" || phase === "win" || phase === "lose") && hubAuto) settleFromRoom(room.players);
+    }
     if (els["dg-end"]) {
       var ended = phase === "lose" || phase === "win";
       show(els["dg-end"], ended);
@@ -413,6 +475,7 @@
   }
 
   function joinRoom(value, name, auto) {
+    hubAuto = !!auto;
     uid = (auth.currentUser && auth.currentUser.uid) || uid;
     db.ref("rooms/" + value).once("value", function (snapRoom) {
       var data, ref, mine;
@@ -436,6 +499,7 @@
       if (auto) {
         if (mine && typeof mine.av === "number" && !taken[mine.av]) av = mine.av;
         else av = seatIndex(data.players || {}) % A.COLORS.length;
+        if (taken[av]) av = firstFree();
         if (mine && typeof mine.cls === "number") cls = mine.cls;
         else cls = seatIndex(data.players || {}) % 4;
         paintColors();
@@ -449,7 +513,7 @@
         ref.set({
         name: name,
         score: mine && typeof mine.score === "number" ? mine.score : 0,
-        joined: firebase.database.ServerValue.TIMESTAMP,
+        joined: mine && typeof mine.joined === "number" ? mine.joined : firebase.database.ServerValue.TIMESTAMP,
         av: av,
         cls: cls,
         on: true,
@@ -460,30 +524,7 @@
           return;
         }
         code = value;
-        db.ref("rooms/" + value + "/players").once("value", function (snapPlayers) {
-          var players = snapPlayers.val() || {};
-          var pid, row, clashAv = false, clashCls = false;
-          for (pid in players) {
-            if (!players.hasOwnProperty(pid) || pid === uid) continue;
-            row = players[pid] || {};
-            if (!row.name) continue;
-            if (row.av === av) clashAv = true;
-            if (row.cls === cls) clashCls = true;
-          }
-          if (clashAv) {
-            noteTaken(players);
-            av = firstFree();
-            db.ref("rooms/" + value + "/players/" + uid + "/av").set(av);
-            paintColors();
-            applyMe();
-          }
-          if (clashCls) {
-            cls = firstFreeClass(players);
-            db.ref("rooms/" + value + "/players/" + uid + "/cls").set(cls);
-            paintClasses();
-            paintWeapons();
-          }
-        });
+        settleHubLooks(value);
         try { localStorage.setItem("gn-display-name", name); } catch (e) {}
         try { history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : "")); } catch (e2) {}
         markOnline();
