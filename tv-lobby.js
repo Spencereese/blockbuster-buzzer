@@ -179,7 +179,13 @@
           if (!old.players.hasOwnProperty(k)) continue;
           row = old.players[k];
           if (!row || !row.name || row.name === "Driver") continue;
-          players[k] = row;
+          /* Presence fields can only be written by that phone. Copy the seat, not on/offAt. */
+          players[k] = { name: row.name };
+          if (typeof row.score === "number") players[k].score = row.score;
+          if (typeof row.joined === "number") players[k].joined = row.joined;
+          if (typeof row.av === "number") players[k].av = row.av;
+          if (typeof row.cls === "number") players[k].cls = row.cls;
+          if (typeof row.icon === "string") players[k].icon = row.icon;
         }
         patch.players = players;
       }

@@ -240,6 +240,8 @@ async function joinGame(page, base, joinPath, code, name) {
     await submit.click({ timeout: 8000 }).catch(function () {});
   }
   await until("joined " + name, 20000, async function () {
+    const err = await page.locator("#error, .error, #join-error").first().innerText().catch(function () { return ""; });
+    if (/different game|No room|expired|ended/i.test(err)) throw new Error(name + " could not join: " + err);
     const gate = await visible(page, "#gate");
     const joinForm = await visible(page, "#join-form");
     const nameForm = await visible(page, "#name-form");

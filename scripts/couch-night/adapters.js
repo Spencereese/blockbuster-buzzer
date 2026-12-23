@@ -301,6 +301,8 @@ async function playRingout(session) {
         await session.phones[i].mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await session.phones[i].mouse.down();
         await session.phones[i].mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+        await lib.sleep(100);
+        await session.phones[i].mouse.move(box.x + box.width * 0.8 + 1, box.y + box.height / 2);
         await session.phones[i].mouse.up();
       }
     }
@@ -346,10 +348,14 @@ async function stickHold(phone, nx, ny) {
   const cy = box.y + box.height / 2;
   const mag = Math.sqrt(nx * nx + ny * ny) || 1;
   const reach = box.width * 0.32;
+  const tx = cx + (nx / mag) * reach;
+  const ty = cy + (ny / mag) * reach;
   await phone.mouse.move(cx, cy);
-  await phone.mouse.up().catch(function () {});
   await phone.mouse.down();
-  await phone.mouse.move(cx + (nx / mag) * reach, cy + (ny / mag) * reach);
+  await phone.mouse.move(tx, ty);
+  /* The phone drops stick writes that land inside 80ms, and it only sends on pointer events. */
+  await lib.sleep(100);
+  await phone.mouse.move(tx + 1, ty);
 }
 
 async function stickRelease(phone) {
@@ -432,7 +438,7 @@ async function playDungeons(session) {
       if (await btn.count()) await btn.click();
       else session.notes.push("class picker present but " + classes[i] + " was not found");
     } else {
-      if (i === 0) session.notes.push("classes Knight/Mage/Rogue/Cleric are PR #103 only; main uses colors");
+      if (i === 0) session.notes.push("classes Knight/Mage/Rogue/Cleric are not in this dungeon build");
     }
     const submit = phone.locator("#join-submit");
     await lib.until("dungeon join " + i, 12000, async function () { return !(await submit.isDisabled().catch(function () { return true; })); });
@@ -449,59 +455,66 @@ async function playDungeons(session) {
     return st && (st.phase === "ready" || st.phase === "fight");
   });
 
-  /* Drive stick, Attack, Ability on floor 1. */
-  await driveDungeonFloor(session, feat);
-
-  /* Co-op revive: leave phone 0 in the pack without attacking until down, then park a teammate. */
-  const reviveUntil = Date.now() + 35000;
+  /* Co-op revive on floor 1, before the room is cleared: phone 0 walks into a foe and does not attack. */
+  const reviveUntil = Date.now() + 40000;
   let downed = false;
   while (Date.now() < reviveUntil) {
     const st = await dungeonState(session.tv);
     const me = st && st.players && st.players[0] ? st.players[0] : null;
     const foe = st && st.foeList && st.foeList[0] ? st.foeList[0] : { x: 480, y: 270 };
-    if (me) await stickHold(session.phones[0], foe.x - me.x, foe.y - me.y);
+    if (me && st && (st.phase === "fight" || st.phase === "ready")) await stickHold(session.phones[0], foe.x - me.x, foe.y - me.y);
     if (st && st.players && st.players.some(function (p) { return p.down; })) { downed = true; break; }
-    if (st && st.phase !== "fight" && st.phase !== "ready" && st.phase !== "clear") break;
-    await lib.sleep(300);
+    if (st && st.phase !== "fight" && st.phase !== "ready") break;
+    await lib.sleep(200);
   }
   await stickRelease(session.phones[0]);
   if (downed) {
-    const park = Date.now() + 8000;
+    const park = Date.now() + 10000;
+    let revived = false;
     while (Date.now() < park) {
       const stNow = await dungeonState(session.tv);
       const down = stNow && stNow.players ? stNow.players.filter(function (p) { return p.down; })[0] : null;
       const helper = stNow && stNow.players ? stNow.players[1] : null;
       if (down && helper) await stickHold(session.phones[1], down.x - helper.x, down.y - helper.y);
-      else await stickHold(session.phones[1], 0, 0);
       const st = await dungeonState(session.tv);
-      if (st && st.players && st.players.every(function (p) { return !p.down; })) break;
-      await lib.sleep(250);
+      if (st && st.players && st.players.every(function (p) { return !p.down; })) { revived = true; break; }
+      await lib.sleep(200);
     }
+    await stickRelease(session.phones[1]);
+    if (!revived) throw new Error("downed hero was not revived");
   } else {
     session.notes.push("co-op revive: no hero went down during the idle window; revive ring was not exercised");
   }
+
+  /* Drive stick, Attack, Ability on floor 1. */
+  await driveDungeonFloor(session, feat);
 
   /* Clear remaining floors, claim boons, take the exit, then the boss. */
   const endUntil = Date.now() + 180000;
   const seenBoss = {};
   let opens = 0;
   let picks = 0;
+  let boonStuck = false;
   while (Date.now() < endUntil) {
     const st = await dungeonState(session.tv);
     if (st && st.bossPhase) seenBoss[st.bossPhase] = true;
     if (st && typeof st.opens === "number") opens = st.opens;
     if (st && typeof st.picks === "number") picks = st.picks;
+    if (st && st.phase === "clear" && st.players && st.players.some(function (p) { return p.boonLv === st.level; })) boonStuck = true;
     if (st && st.phase === "victory") break;
     if (st && st.phase === "defeat") throw new Error("dungeons party wiped before victory");
     if (st && st.phase === "clear") {
+      const boonAge = Date.now() - (session.clearAt || (session.clearAt = Date.now()));
       for (let i = 0; i < session.phones.length; i++) {
         const me = st.players && st.players[i] ? st.players[i] : null;
         if (!me || me.down) continue;
         const claimed = me.boonLv === st.level;
-        const boon = !claimed && st.boonList && st.boonList[i % st.boonList.length] ? st.boonList[i % st.boonList.length] : { x: 480, y: 160 };
-        await stickHold(session.phones[i], boon.x - me.x, boon.y - me.y);
+        const seekBoon = !claimed && boonAge < 8000 && st.boonList && st.boonList[i % st.boonList.length];
+        const goal = seekBoon ? st.boonList[i % st.boonList.length] : { x: 480, y: 150 };
+        await stickHold(session.phones[i], goal.x - me.x, goal.y - me.y);
       }
     } else {
+      session.clearAt = 0;
       for (let i = 0; i < session.phones.length; i++) {
         const me = st && st.players && st.players[i] ? st.players[i] : null;
         let tx = st && st.level >= 3 ? 700 : 520;
@@ -531,10 +544,7 @@ async function playDungeons(session) {
       if (label && label.indexOf(classes[i]) === -1) throw new Error(lib.NAMES[i] + " did not keep class " + classes[i]);
     }
   }
-  if (feat.boons) {
-    const claimed = end.players && end.players.some(function (p) { return (p.swift || 0) + (p.relic || 0) > 0 || (p.maxHp && p.maxHp > 120); });
-    if (!claimed) throw new Error("boon pedestals did not stick on any hero");
-  }
+  if (feat.boons && !boonStuck) throw new Error("boon pedestals did not stick on any hero");
   if (feat.phases && !(seenBoss[1] && seenBoss[2] && seenBoss[3])) {
     throw new Error("boss phases seen: " + Object.keys(seenBoss).join(","));
   }
@@ -580,10 +590,43 @@ async function smokeHelper(session, helper) {
   }
 }
 
+async function hostTriviaMode(session, game, count) {
+  const join = lib.joinPathFor(game);
+  const host = await lib.newPhone(session.browser, session.bag, lib.NAMES[0]);
+  session.phones = [host];
+  await host.goto(lib.withEmu(session.base + "/" + join), { waitUntil: "domcontentloaded" });
+  session.code = await lib.until("quiz host room", 25000, async function () {
+    const text = ((await host.locator("#room-code").innerText().catch(function () { return ""; })) || "").toUpperCase().replace(/[^A-Z]/g, "");
+    return /^[A-Z]{4}$/.test(text) ? text : "";
+  });
+  for (let i = 1; i < count; i++) {
+    const phone = await lib.newPhone(session.browser, session.bag, lib.NAMES[i]);
+    session.phones.push(phone);
+    await lib.joinGame(phone, session.base, join, session.code, lib.NAMES[i]);
+  }
+  await session.tv.goto(session.base + "/tv-picker.html?emu=1", { waitUntil: "domcontentloaded" });
+  await lib.waitCode(session.tv, 30000);
+  await lib.until("picker ready", 15000, async function () {
+    return session.tv.evaluate(function () { return !!(window.GnTvLobby && window.GnTvLobby.openEnter); });
+  });
+  await session.tv.click("#pk-cd");
+  await lib.until("picker code entry", 8000, async function () { return lib.visible(session.tv, "#pk-enter-code"); });
+  await session.tv.fill("#pk-enter-code", session.code);
+  await lib.until("tv paired " + game.id, 20000, async function () {
+    const url = session.tv.url();
+    if (!/tv\.html/.test(url)) return false;
+    const shown = ((await session.tv.locator("#tv-code-big").innerText().catch(function () { return ""; })) || "").toUpperCase().replace(/[^A-Z]/g, "");
+    return shown === session.code;
+  });
+}
+
 async function playStandard(session, game, playFn) {
   const n = phoneCount(game, game.id === "ridgefire" ? 2 : 4);
-  await openTvRoom(session, game, game.id === "mole" ? "fast=1" : "");
-  await joinPhones(session, game, n);
+  if (game.engine === "trivia" && game.play) await hostTriviaMode(session, game, n);
+  else {
+    await openTvRoom(session, game, game.id === "mole" ? "fast=1" : "");
+    await joinPhones(session, game, n);
+  }
   await lib.sleep(600);
   if (game.id !== "ridgefire" && game.id !== "blockbuster" && game.id !== "words" && game.id !== "vault" && game.id !== "blitz" && game.id !== "halls") {
     await lib.until(game.id + " start enabled", 20000, async function () {
