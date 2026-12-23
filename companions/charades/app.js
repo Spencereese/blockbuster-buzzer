@@ -68,7 +68,30 @@ function cfg() { return E.cleanCfg(cn().cfg); }
 function custom() { return PK.parseCustom(cn().custom); }
 function isHost() { return !!(room && room.hostId === uid); }
 function nameOf(pid) { const row = room && room.players && room.players[pid]; return row && row.name ? row.name : "Someone"; }
-function avOf(pid) { const row = room && room.players && room.players[pid]; return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0]; }
+function freeAvCharades(players, want) {
+  const n = AVATARS.length;
+  const used = {};
+  Object.keys(players || {}).forEach((pid) => { const r = players[pid]; if (pid !== uid && r && typeof r.av === "number") used[r.av] = true; });
+  for (let i = 0; i < n; i += 1) { const c = (want + i) % n; if (!used[c]) return c; }
+  return want;
+}
+function avOf(pid) {
+  const order = joinOrder();
+  const seen = {};
+  let clash = false;
+  order.forEach((id) => {
+    const row = room && room.players && room.players[id];
+    const av = row && typeof row.av === "number" ? row.av : 0;
+    if (seen[av]) clash = true;
+    seen[av] = true;
+  });
+  if (clash) {
+    const at = order.indexOf(pid);
+    if (at >= 0) return AVATARS[at % AVATARS.length];
+  }
+  const row = room && room.players && room.players[pid];
+  return AVATARS[row && typeof row.av === "number" ? row.av : 0] || AVATARS[0];
+}
 function faceMark(pid, cls) {
   const row = room && room.players && room.players[pid];
   let n = row && typeof row.av === "number" ? row.av : 0;
@@ -154,7 +177,8 @@ async function joinRoom(value, name, wantHost) {
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
   if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
-  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av: avPref, ...iconField() });
+  const av = previous && typeof previous.av === "number" ? previous.av : freeAvCharades(data.players, avPref);
+  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av, ...iconField() });
   markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });

@@ -475,27 +475,30 @@
   function renderOver() {
     var box = els["dr-over-stage"];
     var favs = E.favorites(S, votes());
-    var html = '<div class="dr-over"><div class="dr-over-title">' + starIcon("dr-big") + "</div>";
+    var html = '<div class="dr-over"><p class="dr-over-kicker">Game over</p><h2 class="dr-over-title">Highlights</h2>';
+    html += '<div class="dr-favs">';
+    var shown = 0, c, steps, last, f, i, j;
     if (favs.length) {
-      html += '<div class="dr-favs">';
-      for (var i = 0; i < Math.min(favs.length, 3); i++) {
-        var f = favs[i];
+      for (i = 0; i < favs.length; i++) {
+        f = favs[i];
         html += '<div class="dr-fav"><div class="dr-fav-card">' + cardHtml(f.c, f.k, "is-fav") + '</div><div class="dr-fav-n">';
-        for (var j = 0; j < Math.min(f.n, 6); j++) html += starIcon("dr-star");
-        html += "</div></div>";
+        for (j = 0; j < Math.min(f.n, 6); j++) html += starIcon("dr-star");
+        html += "</div><p class=\"dr-fav-who\">" + esc(nameOf(S.o[f.c])) + "</p></div>";
+        shown++;
       }
-      html += "</div>";
-    } else {
-      /* No votes: show the last real card of a few chains. */
-      html += '<div class="dr-favs">';
-      for (var c = 0; c < Math.min(S.n, 3); c++) {
-        var steps = E.visibleSteps(S, book(), liveOrder(), c);
-        var last = steps.length ? steps[steps.length - 1] : -1;
-        if (last < 0) continue;
-        html += '<div class="dr-fav"><div class="dr-fav-card">' + cardHtml(c, last, "") + "</div></div>";
-      }
-      html += "</div>";
     }
+    for (c = 0; c < S.n; c++) {
+      var already = false;
+      for (i = 0; i < favs.length; i++) if (favs[i].c === c) already = true;
+      if (already) continue;
+      steps = E.visibleSteps(S, book(), liveOrder(), c);
+      last = steps.length ? steps[steps.length - 1] : -1;
+      if (last < 0) continue;
+      html += '<div class="dr-fav"><div class="dr-fav-card">' + cardHtml(c, last, "") + '</div><p class="dr-fav-who">' + esc(nameOf(S.o[c])) + "</p></div>";
+      shown++;
+    }
+    html += "</div>";
+    if (shown < S.n) html += '<p class="dr-over-note">Showing ' + shown + " of " + S.n + " chains.</p>";
     html += "</div>";
     setHtml(box, html);
     var ids = liveOrder();

@@ -10,10 +10,10 @@
    (lobby/key) for the TV picker, since a Cast/AirPlay screen has no remote. */
 import { db, auth, ensureUser, displayName, cleanName, iconField, EMULATOR } from "../../auth.js";
 import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
-import { autoHost } from "../hostsync.js";
+import { autoHost, joinHost } from "../hostsync.js";
 import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
 
-const GAMES = ["trivia", "wheel", "close", "charades", "dialin", "doodle", "punchline", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout"];
+const GAMES = ["trivia", "wheel", "close", "charades", "dialin", "doodle", "punchline", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout"];
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,7 @@ let room = null;
 let myName = "";
 let offset = 0;
 let leaving = false;
+let wantHost = false;
 onValue(ref(db, ".info/serverTimeOffset"), (s) => { const v = s.val(); offset = typeof v === "number" ? v : 0; });
 const now = () => Date.now() + offset;
 const isHost = () => !!(room && room.hostId === uid);
@@ -114,7 +115,7 @@ function follow(game) {
 /* ---------- render ---------- */
 function players() {
   const p = (room && room.players) || {};
-  return Object.keys(p).filter((k) => p[k] && p[k].name).map((k) => ({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 }))
+  return Object.keys(p).filter((k) => p[k] && p[k].name && p[k].name !== "Driver").map((k) => ({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 }))
     .sort((a, b) => (a.joined - b.joined) || (a.id < b.id ? -1 : 1));
 }
 let gamesFor = "";
@@ -216,6 +217,7 @@ function watch() {
       return;
     }
     claimHost();
+    if (wantHost && room && room.hostId !== uid) takeReservedHost();
     render();
   });
 }
@@ -269,6 +271,10 @@ async function claimHost() {
   claiming = true;
   try { await autoHost(code, uid, room, now()); } catch (e) {} finally { claiming = false; }
 }
+async function takeReservedHost() {
+  if (!wantHost || !room || !code || !uid) return;
+  try { await joinHost(code, uid, room); } catch (e) {}
+}
 async function enter(c) {
   const snap = await get(ref(db, "rooms/" + c));
   const d = snap.val();
@@ -305,7 +311,17 @@ async function boot() {
   const p = new URLSearchParams(location.search);
   const c = normalizeCode(p.get("room") || p.get("code"));
   myName = cleanName(p.get("name") || displayName() || "");
+  if (!myName) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("gn-player-lobby") || "null");
+      if (saved && saved.name) myName = cleanName(saved.name);
+    } catch (e) {}
+  }
+  if (!myName) {
+    try { myName = cleanName(localStorage.getItem("gn-road-name") || localStorage.getItem("gn-display-name") || ""); } catch (e2) {}
+  }
   if (!myName) myName = await askName();
+  wantHost = p.get("host") === "1";
   try {
     if (c.length === 4) await enter(c);
     else {

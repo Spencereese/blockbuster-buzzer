@@ -661,9 +661,12 @@
   /* The game board is on screen. The host then sits in a corner instead of
      over the question, puzzle, scores, or letter tray. */
   function boardUp() {
-    var el = document.getElementById("tv-game");
-    if (!el || el.hidden) return false;
-    return el.offsetWidth > 8 && el.offsetHeight > 8;
+    var ids = ["tv-game", "tv-round", "tv-t5", "tv-bb", "tv-words"], i, el;
+    for (i = 0; i < ids.length; i++) {
+      el = document.getElementById(ids[i]);
+      if (el && !el.hidden && el.offsetWidth > 8 && el.offsetHeight > 8) return true;
+    }
+    return false;
   }
   /* Drop the corner card just under the header so Full screen and Back stay visible. */
   function pinCorner() {
