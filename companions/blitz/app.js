@@ -1,7 +1,7 @@
 /* Letter Blitz phone controller (ES module, Firebase 13.4.0). */
 import { db, ensureUser, displayName, cleanName, EMULATOR } from "../../auth.js";
 import {
-  ref, get, set, update, onValue, serverTimestamp
+  ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import {
   wantsQuickHost, createHostRoom, INIT, normalizeCode
@@ -41,6 +41,8 @@ let okSeq = 0;
 let serverOffset = 0;
 let welcomeShown = false;
 let welcomeTimer = 0;
+let hopping = false;
+let leaving = false;
 
 /* Local answer draft for the current round. */
 let draftRound = 0;
@@ -178,7 +180,7 @@ async function joinRoom(targetCode, rawName) {
   }
   if (data.game && data.game !== "blitz" && window.HUB && window.HUB.hop) {
     const hopUrl = window.HUB.hop(data.game, location.href, c, name, EMULATOR);
-    if (hopUrl) { location.replace(hopUrl); return true; }
+    if (hopUrl) { hopping = true; location.replace(hopUrl); return true; }
   }
   if (window.GnHouse && typeof window.GnHouse.blockJoin === "function") {
     const blocked = window.GnHouse.blockJoin(name, data.players, uid, data.house);
@@ -214,12 +216,77 @@ async function joinRoom(targetCode, rawName) {
   return true;
 }
 
+function hopTo(game, roomCode) {
+  if (hopping) return true;
+  const dest = game || "lobby";
+  const next = roomCode || code;
+  const name = displayName() || savedNameFor(next) || savedNameFor(code) || "";
+  const hopUrl = window.HUB && window.HUB.hop && window.HUB.hop(dest, location.href, next, name, EMULATOR);
+  if (!hopUrl) return false;
+  hopping = true;
+  location.replace(hopUrl);
+  return true;
+}
+
+function stageNow() {
+  const b = room && room.blitz;
+  return (b && b.stage) || "lobby";
+}
+
+function lifeSync() {
+  if (!window.GnLife || !room || !code) return;
+  const st = stageNow();
+  window.GnLife.sync(room, {
+    side: "phone",
+    code: code,
+    uid: uid,
+    game: "blitz",
+    stage: st,
+    inGame: st === "play",
+    over: st === "over",
+    isHost: isHost(),
+    hostQuit: true,
+    onLeave: () => leaveRoom(),
+    onQuit: () => closeRoomForAll("quit"),
+    name: displayName() || savedNameFor(code) || "",
+    anon: true,
+    now: () => Date.now() + serverOffset,
+    followUrl: (next, game) => {
+      const dest = game || "lobby";
+      const name = displayName() || savedNameFor(code) || "";
+      return (window.HUB && window.HUB.hop && window.HUB.hop(dest, location.href, next, name, EMULATOR)) ||
+        ("../lobby/index.html?room=" + next + (name ? "&name=" + encodeURIComponent(name) : "") + (EMULATOR ? "&emu=1" : ""));
+    },
+    write: (patch) => update(ref(db, "rooms/" + code), patch)
+  });
+}
+
+async function leaveRoom() {
+  if (leaving) return;
+  leaving = true;
+  if (code && uid) {
+    await remove(ref(db, "rooms/" + code + "/players/" + uid)).catch(() => {});
+  }
+  try { localStorage.removeItem("gn-last-room"); } catch (e) {}
+  try { localStorage.removeItem("blitz-session"); } catch (e) {}
+}
+
+async function closeRoomForAll(why) {
+  if (!code) return;
+  await update(ref(db, "rooms/" + code + "/life"), {
+    closed: Date.now() + serverOffset,
+    why: why || "done",
+    pause: null
+  }).catch(() => {});
+}
+
 function watchRoom(targetCode) {
   if (unsub) { unsub(); unsub = null; }
   code = targetCode;
   setStatus("");
   show(els.gate, false);
   unsub = onValue(ref(db, "rooms/" + code), (snap) => {
+    if (hopping || leaving) return;
     room = snap.val();
     if (!room) {
       setError("Room " + code + " closed.");
@@ -229,9 +296,15 @@ function watchRoom(targetCode) {
       show(els.gate, true);
       return;
     }
-    if (room.game && room.game !== "blitz" && window.HUB && window.HUB.hop) {
-      const hopUrl = window.HUB.hop(room.game, location.href, code, displayName() || "", EMULATOR);
-      if (hopUrl) { location.replace(hopUrl); return; }
+    /* Closed rooms follow the TV's next lobby once. Skip the game-hop
+       path so a stage/game reset and life.next cannot both navigate. */
+    if (room.life && room.life.closed) {
+      if (room.life.next && hopTo(room.life.nextGame || "lobby", room.life.next)) return;
+      setStatus("Waiting for the TV to pick the next game...");
+      return;
+    }
+    if (room.game && room.game !== "blitz") {
+      if (hopTo(room.game, code)) return;
     }
     if (window.GnHouse && room.house) window.GnHouse.adopt(room.house);
     const b = room.blitz || { stage: "lobby" };
@@ -246,6 +319,7 @@ function watchRoom(targetCode) {
     } else if (snapState) {
       renderPlay();
     }
+    lifeSync();
   });
 }
 
@@ -473,7 +547,19 @@ function bindEvents() {
   els.joinName.addEventListener("input", () => {
     if (els.joinName.value.trim()) show(els.joinNameError, false);
   });
-  els.leaveBtn.addEventListener("click", () => { location.href = "../../index.html"; });
+  els.leaveBtn.addEventListener("click", async () => {
+    await leaveRoom();
+    location.href = "../../index.html";
+  });
+  const homeLink = document.querySelector('.game-bar-start a[href$="index.html"]');
+  if (homeLink) {
+    homeLink.addEventListener("click", (ev) => {
+      if (!code || hopping || leaving) return;
+      if (window.GnLife && window.GnLife.back && window.GnLife.back()) {
+        ev.preventDefault();
+      }
+    });
+  }
   els.hostStart.addEventListener("click", () => sendCmd("start"));
   els.hostAgain.addEventListener("click", () => sendCmd("again"));
   els.hostNext.addEventListener("click", () => sendCmd("next"));

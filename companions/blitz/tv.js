@@ -67,6 +67,7 @@
   var lastTickSec = -1;
   var lastSfxKey = "";
   var spinTimer = 0;
+  var leaving = false;
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -105,6 +106,9 @@
   function emuQuery() { return EMU ? "&emu=1" : ""; }
   function baseDir() { return location.href.replace(/[?#].*$/, "").replace(/[^\/]*$/, ""); }
   function joinUrl(roomCode) { return baseDir() + "index.html?room=" + roomCode + emuQuery(); }
+  function roomUrl(roomCode) {
+    return location.pathname + "?room=" + roomCode + emuQuery() + (VIA ? "&via=" + VIA : "");
+  }
 
   /* ---------- Synthesized Web Audio SFX ---------- */
   function getAudio() {
@@ -1039,6 +1043,7 @@
     if (roomRef) roomRef.off();
     clearPhaseTimer();
     code = normalizeCode(roomCode);
+    try { history.replaceState(null, "", roomUrl(code)); } catch (e) {}
     roomRef = db.ref("rooms/" + code);
     roomRef.on("value", function (snap) {
       var b, parsed, found;
@@ -1049,6 +1054,11 @@
       }
       if (window.GnHouse && room.house) window.GnHouse.adopt(room.house);
       if (!room.tvId && uid) roomRef.child("tvId").set(uid).catch(function () {});
+      if (room.life && room.life.closed) {
+        leaveRoom("");
+        return;
+      }
+      if (window.GnLife) window.GnLife.sync(room, lifeCtx());
       b = room.blitz || { stage: "lobby" };
 
       if (isAuthority() && b.cmd && b.cmd.n && b.cmd.n > lastCmdN) {
@@ -1108,6 +1118,65 @@
     });
   }
 
+  function stageNow() {
+    var b = room && room.blitz;
+    return (b && b.stage) || "lobby";
+  }
+  function lifeCtx() {
+    var st = stageNow();
+    return {
+      side: "tv", code: code, uid: uid, game: "blitz", stage: st,
+      inGame: st === "play", over: st === "over", isHost: false, now: serverNow,
+      write: function (patch) { return roomRef ? roomRef.update(patch) : null; },
+      onQuit: function () { leaveRoom("quit"); }
+    };
+  }
+  function goHubMenu(roomCode) {
+    var q = [];
+    if (roomCode) q.push("room=" + roomCode);
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
+  }
+  function leaveRoom(why) {
+    if (leaving) return;
+    leaving = true;
+    var from = code;
+    var ref = roomRef;
+    var done = false;
+    var go = function () {
+      if (done) return;
+      done = true;
+      if (from && window.GnLife) window.GnLife.tvLeft(from);
+      leaveNow();
+    };
+    if (ref && room && !(room.life && room.life.closed)) {
+      ref.child("life").update({
+        closed: serverNow(),
+        why: why || (stageNow() === "over" ? "done" : "menu"),
+        pause: null
+      }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
+  }
+  function leave() {
+    if (window.GnLife && room && window.GnLife.back()) return;
+    leaveRoom("");
+  }
+  function leaveNow() {
+    var from = code;
+    if (roomRef) roomRef.off();
+    roomRef = null;
+    room = null;
+    state = null;
+    publicState = null;
+    code = "";
+    qrFor = "";
+    clearPhaseTimer();
+    setText(els["tv-room"], "");
+    goHubMenu(from);
+  }
+
   /* Track lock order for Speed Demon from phone writes. */
   function bindEvents() {
     if (els["tv-new"]) els["tv-new"].onclick = function () { openRoom(); };
@@ -1144,16 +1213,18 @@
       };
     }
     if (els["tv-change"]) {
-      els["tv-change"].onclick = function () {
-        var q = [];
-        if (EMU) q.push("emu=1");
-        if (VIA) q.push("via=" + VIA);
-        location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
-      };
+      els["tv-change"].onclick = function () { leave(); };
     }
     document.addEventListener("keydown", function (ev) {
       var k = ev.key || "";
+      var kc = ev.keyCode;
+      var isBack = kc === 461 || kc === 10009 || kc === 27 || k === "Escape" || k === "GoBack" || k === "BrowserBack";
       unlockAudio();
+      if (isBack && !ev.defaultPrevented) {
+        var lifeOpen = document.getElementById("gn-life") && !document.getElementById("gn-life").hidden;
+        if (!lifeOpen) { ev.preventDefault(); leave(); }
+        return;
+      }
       if (k === "Enter" || k === " ") {
         if (els["tv-lobby"] && !els["tv-lobby"].hasAttribute("hidden") && els["tv-start"] && !els["tv-start"].disabled) {
           ev.preventDefault();

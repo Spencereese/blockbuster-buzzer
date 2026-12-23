@@ -1286,21 +1286,24 @@ body.tv {
   -webkit-animation: whMote 8s linear infinite;
   animation: whMote 8s linear infinite;
 }
-.wh-title-crew { position: absolute; left: 0; right: 0; bottom: 4%; height: 26%; }
+/* Keep the crew in the open floor left of the 17.5rem join card.
+   The title scene hangs 5vw past the safe area, so the crew stops
+   short of the card plus a gap on 1280x720 and other TV sizes. */
+.wh-title-crew { position: absolute; left: 3%; right: 26rem; bottom: 4%; height: 26%; }
 .wh-wander {
   position: absolute;
   bottom: 0;
-  width: 9.5%;
+  width: 12%;
   -webkit-animation: whWander 9s ease-in-out infinite;
   animation: whWander 9s ease-in-out infinite;
 }
 .wh-wander .wh-art, .wh-wander svg { width: 100%; height: auto; display: block; }
-.wh-wander-0 { left: 6%; -webkit-animation-duration: 11s; animation-duration: 11s; }
-.wh-wander-1 { left: 20%; -webkit-animation-duration: 8s; animation-duration: 8s; -webkit-animation-delay: -2s; animation-delay: -2s; }
-.wh-wander-2 { left: 38%; width: 8%; -webkit-animation-duration: 10s; animation-duration: 10s; }
-.wh-wander-3 { left: 58%; width: 11%; -webkit-animation-duration: 12s; animation-duration: 12s; -webkit-animation-delay: -4s; animation-delay: -4s; }
-.wh-wander-4 { left: 74%; -webkit-animation-duration: 9s; animation-duration: 9s; }
-.wh-wander-5 { left: 86%; width: 8%; -webkit-animation-duration: 13s; animation-duration: 13s; }
+.wh-wander-0 { left: 1%; -webkit-animation-duration: 11s; animation-duration: 11s; }
+.wh-wander-1 { left: 17%; -webkit-animation-duration: 8s; animation-duration: 8s; -webkit-animation-delay: -2s; animation-delay: -2s; }
+.wh-wander-2 { left: 34%; width: 11%; -webkit-animation-duration: 10s; animation-duration: 10s; }
+.wh-wander-3 { left: 50%; width: 13%; -webkit-animation-duration: 12s; animation-duration: 12s; -webkit-animation-delay: -4s; animation-delay: -4s; }
+.wh-wander-4 { left: 68%; -webkit-animation-duration: 9s; animation-duration: 9s; }
+.wh-wander-5 { left: 84%; width: 12%; -webkit-animation-duration: 13s; animation-duration: 13s; }
 
 @-webkit-keyframes whGlow { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
 @keyframes whGlow { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
@@ -1318,11 +1321,11 @@ body.tv {
 }
 @-webkit-keyframes whWander {
   0%, 100% { -webkit-transform: translateX(0); }
-  50% { -webkit-transform: translateX(18%); }
+  50% { -webkit-transform: translateX(8%); }
 }
 @keyframes whWander {
   0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(18%); }
+  50% { transform: translateX(8%); }
 }
 .wh-title-scene.is-lite .wh-title-shafts, .wh-title-scene.is-lite .wh-title-motes { display: none; }
 .wh-title-scene.is-still .wh-title-glow,
