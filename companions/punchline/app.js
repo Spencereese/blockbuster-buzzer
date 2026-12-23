@@ -572,7 +572,7 @@ function autoPct() {
 }
 function waitHud(title, line, names) {
   const chips = (names && names.length) ? `<ul class="pl-wait-list">${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
-  return `<div class="pl-wait-hud"><h2>${esc(title)}</h2><p>${esc(line)}</p>${chips}<div class="pl-pulse" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+  return `<div class="pl-wait-hud"><h2>${esc(title)}</h2><p>${esc(line)}</p>${chips}<div class="pl-pulse" aria-hidden="true"><i></i><i></i><i></i></div>${scoreList()}</div>`;
 }
 function waitingWriteNames() {
   return seatedOrder().filter((pid) => {

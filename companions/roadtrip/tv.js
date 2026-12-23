@@ -45,7 +45,7 @@
   }
   function players() {
     var p = (room && room.players) || {}, out = [], k;
-    for (k in p) if (Object.prototype.hasOwnProperty.call(p, k) && p[k] && p[k].name) {
+    for (k in p) if (Object.prototype.hasOwnProperty.call(p, k) && p[k] && p[k].name && p[k].name !== "Driver") {
       out.push({ id: k, name: String(p[k].name), joined: p[k].joined || 0 });
     }
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.id < b.id ? -1 : 1); });
@@ -55,6 +55,25 @@
     var list = players(), ids = [], i;
     for (i = 0; i < list.length; i++) ids.push(list[i].id);
     return ids;
+  }
+  function dropDrivers(done) {
+    var p = (room && room.players) || {}, k, left = 0, finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (done) done();
+    }
+    if (!roomRef) { finish(); return; }
+    for (k in p) {
+      if (!Object.prototype.hasOwnProperty.call(p, k) || !p[k] || p[k].name !== "Driver") continue;
+      left++;
+      roomRef.child("players/" + k).remove(function () {
+        left--;
+        if (left <= 0) finish();
+      });
+    }
+    if (!left) finish();
+    setTimeout(finish, 1200);
   }
   function nameOf(id) {
     var list = players(), i;
@@ -296,9 +315,11 @@
     });
     $("rt-menu").addEventListener("click", function () {
       if (!roomRef) { location.href = "../../tv-picker.html"; return; }
-      roomRef.update({ game: "lobby", lobby: { stage: "lobby" } }).then(function () {
-        location.href = "../../tv-picker.html?room=" + code + (EMU ? "&emu=1" : "");
-      }, function () { location.href = "../../tv-picker.html"; });
+      dropDrivers(function () {
+        roomRef.update({ game: "lobby", lobby: { stage: "lobby" } }).then(function () {
+          location.href = "../../tv-picker.html?room=" + code + (EMU ? "&emu=1" : "");
+        }, function () { location.href = "../../tv-picker.html"; });
+      });
     });
     $("rt-start").addEventListener("click", function () {
       unlockVoice();

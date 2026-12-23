@@ -920,6 +920,7 @@
             }
           },
           "challenge": {
+            ".write": "auth != null && newData.exists() && newData.child('by').val() === auth.uid && newData.parent().child('stage').val() === 'h2h' && newData.parent().parent().child('players').child(auth.uid).exists() && !data.exists()",
             ".validate": "newData.hasChildren(['by','at']) && newData.child('by').val() === auth.uid && newData.parent().child('stage').val() === 'h2h' && newData.parent().parent().child('players').child(auth.uid).exists() && !data.exists()",
             "by": {
               ".validate": "newData.isString() && newData.val() === auth.uid"

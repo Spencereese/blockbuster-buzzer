@@ -373,8 +373,8 @@ function renderLobby() {
     <ul class="di-people">${people || "<li>Nobody yet</li>"}</ul>
     <p class="di-cfg">${esc(NAMES[c.pack] || "Mix")} · ${c.rounds} rounds · ${c.mode === "teams" ? "Teams" : "Everyone guesses"}</p>
     ${isHost() ? `<button type="button" class="btn btn-gold di-start" id="start" ${ready ? "" : "disabled"}>Start</button>
-      <div class="di-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button><button type="button" class="btn btn-ghost" id="pass">On this phone</button></div>`
-    : `<div class="di-row"><button type="button" class="btn btn-ghost" id="pass">On this phone</button></div>`}
+      <div class="di-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button>${room && room.tvId ? "" : '<button type="button" class="btn btn-ghost" id="pass">On this phone</button>'}</div>`
+    : (room && room.tvId ? "" : `<div class="di-row"><button type="button" class="btn btn-ghost" id="pass">On this phone</button></div>`)}
     <button type="button" class="btn btn-ghost di-leave" id="leave">Leave</button>`;
 }
 
@@ -440,7 +440,8 @@ function renderOver() {
     const tied = places.filter((p) => p === places[ix]).length > 1;
     const label = r.p === "gold" ? "Gold" : r.p === "blue" ? "Blue" : nameOf(r.p);
     const color = r.p === "gold" ? "#f0b429" : r.p === "blue" ? "#3f7fe0" : avOf(r.p);
-    return `<div class="di-step di-step-${ix + 1}"><i style="background:${color}"></i><b>${esc(label)}</b><em>${r.pts}</em><div class="di-block">${placeWord(places[ix], tied)}</div></div>`;
+    const stepN = (tied && places[ix] === 1) ? 1 : (ix + 1);
+    return `<div class="di-step di-step-${stepN}"><i style="background:${color}"></i><b>${esc(label)}</b><em>${r.pts}</em><div class="di-block">${placeWord(places[ix], tied)}</div></div>`;
   }).join("");
   const rest = rows.slice(3).map((r, i) => {
     const ix = i + 3;

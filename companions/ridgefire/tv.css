@@ -23,8 +23,8 @@ body.tv {
 }
 .tv-safe { position: absolute; top: 4vh; left: 4vw; right: 4vw; bottom: 4vh; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 .tv-head { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; min-height: 3rem; padding-bottom: 0.7rem; border-bottom: 2px solid rgba(255, 176, 82, 0.45); }
-body.is-playing .tv-head { display: none; }
-body.is-playing .tv-safe { top: 0; }
+body.is-playing .tv-head { display: -webkit-flex; display: flex; }
+body.is-playing .tv-safe { top: 4vh; }
 .tv-brand, .tv-room { margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
 .tv-brand { color: #ffe2b8; font-size: 1.3rem; -webkit-flex: 1; flex: 1; }
 .tv-brand span { color: #ff9f43; margin-left: 0.6rem; }

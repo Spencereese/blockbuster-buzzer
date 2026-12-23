@@ -303,6 +303,7 @@ body.t-sheet-open { overflow: hidden; }
 .t-host-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .t-host-actions .btn { width: 100%; min-height: 48px; }
 .t-host-sheet .new-confirm span { color: var(--ink); font-weight: 700; }
+body.t-sheet-open #gn-tip { display: none !important; }
 #remote[hidden] { display: none; }
 
 /* Slim remote bar + folded panels */

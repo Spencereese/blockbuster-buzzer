@@ -26,12 +26,15 @@ export async function casHost(code, expect, value) {
   return { ok: now === value, hostId: typeof now === "string" ? now : "" };
 }
 
-/* Joining: take the host seat only if nobody holds it (no host, or the host
-   already left). Never replaces a host who is still in the room. Returns the
+/* Joining: take the host seat only if nobody holds it. A reserved hostId
+   stays put even if that player's seat has not landed yet (game hop /
+   room copy), so the badge cannot silently jump to whoever reconnects
+   first. Never replaces a host who is still in the room. Returns the
    host id now in the database. */
 export async function joinHost(code, uid, data) {
   const h = G().host(data);
   if (h.id && h.seat) return h.id;
+  if (h.id && h.id !== uid) return h.id;
   try { return (await casHost(code, h.id, uid)).hostId; } catch (e) { return h.id; }
 }
 
@@ -67,6 +70,14 @@ export async function handOff(code, uid, data, now) {
    another screen keeps the seat. Returns true if this phone claimed it. */
 export async function autoHost(code, uid, data, now) {
   const g = G();
+  const reserved = g.host(data);
+  /* Keep a reserved hostId while that phone is hopping back in. Only
+     claim when the seat is gone for real (or hostId is empty). */
+  if (reserved.id && reserved.id !== uid) {
+    const row = data && data.players && data.players[reserved.id];
+    if (!row) return false;
+    if (!g.isGone(row, now)) return false;
+  }
   if (!g.hostAbsent(data)) return false;
   const line = g.order(data, now, "");
   const place = line.indexOf(uid);
