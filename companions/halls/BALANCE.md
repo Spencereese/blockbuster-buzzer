@@ -34,6 +34,8 @@ Party sizes are 2 through 6, the co-op sizes the TV game supports. Modes:
 
 Catch, shop, camp, map votes, and gym turns all go through `E.newRun` and `E.tick`. Seeded engine RNG plus a seeded bot RNG make a rerun repeatable.
 
+Combo, stagger, and Team Burst labels on the TV and phones read `E.comboBonusPct()`, `E.staggerBonusPct()`, and `E.burstGain()`. Those helpers use the same `W.V8` values as the engine, so a later tune cannot leave the UI on the old +30% / +50% text.
+
 ## What the first 3,200 runs showed
 
 Headline before numbers, seed 1, 40 runs per cell:
@@ -54,15 +56,18 @@ Party-size win rates across the whole grid were 79.2% (2p), 86.9% (3p), 83.6% (4
 
 The sharper fairness check is **Standard mixed**, 40 runs per party size:
 
-| Party | Before win | After win |
-| --- | --- | --- |
-| 2p | 87.5% | 80.0% |
-| 3p | 97.5% | 82.5% |
-| 4p | 97.5% | 77.5% |
-| 5p | 97.5% | 87.5% |
-| 6p | 97.5% | 85.0% |
+| Party | Before win | Before KO | First tune win | First tune KO | Revised win | Revised KO |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2p | 87.5% | 10.75 | 80.0% | 13.18 | 80.0% | 9.68 |
+| 3p | 97.5% | 11.88 | 82.5% | 22.88 | 87.5% | 16.27 |
+| 4p | 97.5% | 20.20 | 77.5% | 34.85 | 85.0% | 25.05 |
+| 5p | 97.5% | 23.82 | 87.5% | 44.25 | 85.0% | 35.58 |
+| 6p | 97.5% | 23.95 | 85.0% | 39.45 | 85.0% | 34.60 |
+| All | 95.5% | 18.12 | 82.5% | 30.92 | 84.5% | 24.24 |
 
-Before tuning, a mixed Standard table of 3–6 players almost never lost. Two-player tables were 10 points behind. Halls 2–5 cleared at 96–99%. A coordinated table won 99.8% of all runs.
+Before tuning, a mixed Standard table of 3–6 players almost never lost. The first keeper pass dropped Standard mixed wins into a tighter band, but stacked HP and power: Standard hall 2 for 4 players went from about 216 HP / 13 power to about 368 / 18, Standard mixed KOs rose from 18.1 to 30.9, and 5-player KOs rose from 23.8 to 44.3. Fights also stretched from 46.2 to 59.6 turns.
+
+The revised pass keeps creature and move tuning, then eases keeper HP and power. Standard hall 2 for 4 players is now 287 HP / 14 power. Standard mixed turns are 56.0. Every party size lands in the 80–88% win band. Average KOs fell from 30.9 to 24.2, closer to the old 18.1, though still above a 20% band because fights remain longer than the original trail and 5–6 player halls still KO more bodies.
 
 ### Dead weight and damage kings (before)
 
@@ -93,48 +98,79 @@ Blast 2.0 → 1.85, Pierce 1.4 → 1.35, Sunflare 2.8 → 2.55, Eclipse 2.0 → 
 
 ### Combos and Team Burst
 
-Elemental combo bonus 30% → 22%. Team Burst multiplier 2.2 → 2.05. Stagger bonus 1.5 → 1.45. Combos still fire and still show on the TV (`CONDUCT! +22%` in the post-tune screenshots). They no longer erase a gym by themselves.
+Elemental combo bonus 30% → 22%. Team Burst multiplier 2.2 → 2.05. Stagger bonus 1.5 → 1.45. Combos still fire. The TV chip and banner now print the live V8 percent (`STATUS COMBO! +22%` in the refreshed screenshots).
 
 ### Gyms and party scaling
 
-Halls 2–6 gained HP and a little power so a mixed table has to actually fight. Hall 1 stays a teaching gym (power still capped). Standard difficulty HP/power went from 1.00 / 1.10 to 1.08 / 1.22. Wild came down from 1.30 / 1.45 to 1.16 / 1.28 after the gym HP bump, so Wild stayed hard without becoming a wipe.
+Hall 1 is back to the original teaching stats (power 2.4, base 11, per 8). Halls 2–6 keep a modest HP and power bump over the original trail, well below the first stacked pass:
 
-Two-player keepers now use 68% of the usual HP (`OPEN_HP`) and 90% power (`PAIR_PW`), because a pair lands far fewer combos. Wild party multipliers for 4–6 players were eased, and 3-player Wild now gets a small bump so 3p is not the easy Wild table.
+| Hall | Original power / base / per | First tune | Revised |
+| --- | --- | --- | --- |
+| 2 Spray House | 4 / 18 / 22 | 4.7 / 28 / 28 | 4.45 / 24 / 25 |
+| 3 Lantern Loft | 5.25 / 20 / 25 | 5.9 / 32 / 31 | 5.6 / 27 / 28 |
+| 4 Kiln Hall | 5.25 / 22 / 27 | 5.9 / 34 / 33 | 5.6 / 29 / 30 |
+| 5 Hollow Stair | 6.5 / 25 / 30 | 7.1 / 38 / 36 | 6.85 / 33 / 34 |
+| 6 Wild Crown | 6.25 / 46 / 52 | 6.7 / 58 / 58 | 6.55 / 60 / 60 |
 
-## After: 3,200 runs on the tuned numbers
+Standard difficulty HP/power: original 1.00 / 1.10, first tune 1.08 / 1.22, revised 1.04 / 1.16. Wild: original 1.30 / 1.45, first tune 1.16 / 1.28, revised 1.22 / 1.36.
+
+Two-player keepers use `PAIR_PW` 0.9. Larger parties get extra HP through `OPEN_HP` so 5–6 player tables do not sit above the 88% win cap.
+
+### V8, GRP, and OPEN_HP
+
+Original engine defaults, before this lab:
+
+- `GRP`: `{ h0: 1.25, hn: 0.14, p0: 1.0, pn: 0.2 }`
+- `OPEN_HP`: `{ 1: 0.8, 2: 0.9, 3: 0.94, 4: 0.94, 5: 0.97, 6: 1 }`
+- `V8`: `{ hpg: 1.2, pwg: 1.2, combo: 0.3, burst: 2.2, cap: 40, stg: 1.5, p2: 1.1, hp: 1 }`
+
+First tune on this PR:
+
+- `GRP`: `{ h0: 1.22, hn: 0.12, p0: 1.0, pn: 0.18 }`
+- `OPEN_HP`: `{ 1: 0.8, 2: 0.68, 3: 0.9, 4: 0.97, 5: 1, 6: 1.02 }`
+- `V8`: `{ hpg: 1.32, pwg: 1.26, combo: 0.22, burst: 2.05, cap: 40, stg: 1.45, p2: 1.12, hp: 1.12 }`
+
+Revised values now in `bestiary.js`:
+
+- `GRP`: `{ h0: 1.24, hn: 0.135, p0: 1.0, pn: 0.175 }`
+- `OPEN_HP`: `{ 1: 0.8, 2: 0.78, 3: 0.96, 4: 0.97, 5: 1.22, 6: 1.22 }`
+- `V8`: `{ hpg: 1.26, pwg: 1.2, combo: 0.22, burst: 2.05, cap: 40, stg: 1.45, p2: 1.1, hp: 1.02 }`
+- `PAIR_PW`: `0.9`
+
+`hpg` and `hp` came down from 1.32 / 1.12 to 1.26 / 1.02. `pwg` is back to the original 1.2. Combo, burst, and stagger stay at the first-tune combat values.
+
+## After: 3,200 runs on the revised numbers
 
 Same seed, same grid.
 
-| Slice | Before win | After win | After turns | After KO |
-| --- | --- | --- | --- | --- |
-| All runs | 83.9% | 74.7% | 38.3 | 20.41 |
-| First Trail | 99.9% | 99.9% | 8.6 | 0.13 |
-| Standard | 90.6% | 71.6% | 53.6 | 28.04 |
-| Quick | 84.5% | 69.9% | 37.1 | 20.29 |
-| Wild | 60.6% | 57.5% | 53.9 | 33.18 |
-| random | 55.5% | 33.9% | | |
-| greedy | 92.1% | 85.5% | | |
-| coop | 99.8% | 99.6% | | |
-| mixed | 88.3% | 79.9% | | |
+| Slice | Before win | First tune win | Revised win | Revised turns | Revised KO |
+| --- | --- | --- | --- | --- | --- |
+| All runs | 83.9% | 74.7% | 77.8% | 38.4 | 18.91 |
+| First Trail | 99.9% | 99.9% | 99.9% | 7.9 | 0.12 |
+| Standard | 90.6% | 71.6% | 79.4% | 54.0 | 24.85 |
+| Quick | 84.5% | 69.9% | 75.5% | 36.6 | 18.18 |
+| Wild | 60.6% | 57.5% | 56.4% | 55.0 | 32.47 |
+| random | 55.5% | 33.9% | 40.6% | | |
+| greedy | 92.1% | 85.5% | 88.1% | | |
+| coop | 99.8% | 99.6% | 99.4% | | |
+| mixed | 88.3% | 79.9% | 83.0% | | |
 
-Party-size win rates after tuning: 73.3% (2p), 73.4% (3p), 74.5% (4p), 76.1% (5p), 76.3% (6p). The spread across the full grid is 3 points, down from 7.7.
+Party-size win rates after the revision: 79.8% (2p), 80.0% (3p), 77.7% (4p), 74.8% (5p), 76.6% (6p). The Standard mixed slice is the fairness check that now sits inside 80–88% for every party size.
 
-Standard mixed party spread is 77.5–87.5%, down from 87.5–97.5%. Two-player Standard mixed is 80.0%, in line with the rest of the table.
-
-Gym clear rates after tuning: Burr Gate 99.3%, Spray House 90.6%, Lantern Loft 96.1%, Kiln Hall 97.5%, Hollow Stair 95.0%, Wild Crown 80.4%. Spray House and the Crown are the real checks. Fights last longer (Spray House 8.1 → 10.6 turns).
+Gym clear rates after the revision: Burr Gate 99.4%, Spray House 95.0%, Lantern Loft 97.6%, Kiln Hall 98.5%, Hollow Stair 95.4%, Wild Crown 79.4%. Spray House turns are 9.8, down from 10.6 on the first tune and up from 8.1 before any change.
 
 ### Creatures after
 
-Lowest damage per fielded turn: Wishling 4.24, Prismouse 4.96, Dawnmote 5.11, Halowl 5.28, Dimsnail 5.56. The old 3.1–3.8 floor is gone. Wishling is still a Rally support, so it stays at the bottom of the damage list on purpose.
+Lowest damage per fielded turn on the revised grid: Wishling 4.25, Prismouse 4.89, Dawnmote 5.26, Halowl 5.32, Dimsnail 5.50. The old 3.1–3.8 floor is gone. Wishling is still a Rally support, so it stays at the bottom of the damage list on purpose.
 
-Highest: Cinderroost 16.39, Duskmantle 15.76, Rillfin 15.58, Kilnbeetle 15.53, Ashmane 15.18, Hushowl 15.18. Pricklenut fell from 17.33 to 13.07.
+Highest: Cinderroost 16.41, Rillfin 16.15, Kilnbeetle 15.93, Duskmantle 15.75, Ashmane 15.11. Pricklenut is 13.61, down from 17.33.
 
 ### Combos after
 
-ECLIPSE! 21,825, WILDFIRE! 16,204, STATUS COMBO! 12,415, STEAM BURST! 11,588, CONDUCT! 9,149, TEAM BURST 4,102. Counts rose because fights last longer, not because combos hit harder. ECLIPSE is still the most common named combo because it works in both directions.
+ECLIPSE! 21,995, WILDFIRE! 16,334, STATUS COMBO! 12,260, STEAM BURST! 11,492, CONDUCT! 9,243, TEAM BURST 3,894. ECLIPSE is still the most common named combo because it works in both directions.
 
 ## What did not change
 
-First Trail still clears about every time. That is the teaching run. A fully coordinated coop table still wins almost every Standard run: the bots answer every team move and fire every Burst. Mixed tables, the closer stand-in for a living room, now lose often enough that gyms matter. Random-only tables drop to 33.9%; a table that never guards or swaps should struggle.
+First Trail still clears about every time. That is the teaching run. A fully coordinated coop table still wins almost every Standard run: the bots answer every team move and fire every Burst. Mixed tables, the closer stand-in for a living room, now lose often enough that gyms matter, and every Standard mixed party size sits between 80% and 88%.
 
 No hub version bump, no service-worker cache bump, no Firebase deploy, no `database.rules.json` change. The simulator lives in `tools/` so it is not a shipped TV asset.

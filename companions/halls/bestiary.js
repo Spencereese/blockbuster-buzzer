@@ -279,7 +279,7 @@
   /* Keepers. pat: intent pattern per phase. ph: phase thresholds (share of
      max HP) and what happens when one is crossed. */
   var HALLS = [
-    { n: 1, id: "burr-gate", name: "Burr Gate", keeper: "Old Burr", typ: "bramble", power: 2.5, base: 12, per: 9,
+    { n: 1, id: "burr-gate", name: "Burr Gate", keeper: "Old Burr", typ: "bramble", power: 2.4, base: 11, per: 8,
       line: "A hedge with a door in it, and a boss who has all day.",
       trick: "A gentle first boss. Watch the Next move line: on a Thorns turn, strikers get pricked, so Guard or Cheer instead.",
       pat: [["swipe", "sweep", "swipe", "thorns"], ["thorns", "charge", "swipe", "sweep"]],
@@ -291,7 +291,7 @@
         phase: ["Hedges grow back. Mine grow back angry."], low: ["My leaves... are falling...", "Fine, FINE, you are strong."],
         lose: ["The gate is open. Go on, then.", "Good. Come back and tell me stories."], win: ["Come back when you have grown some roots."] },
       dna: { b: "block", f: "antlers", t: "leaf", e: "sleepy", m: "flat", k: "rings", c: ["#6a5a3a", "#5a9a3a", "#b8a070"] } },
-    { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 4.7, base: 28, per: 28, mech: "mirror",
+    { n: 2, id: "spray-house", name: "Spray House", keeper: "The Spraywarden", typ: "brine", power: 4.45, base: 24, per: 25, mech: "mirror",
       line: "The floor is a shallow pool. Watch your step, and your throw.",
       trick: "Tides: high tide every other turn makes its hits 30% stronger. At high tide it turns into whatever resists your best hitter, so swap creatures!",
       pat: [["swipe", "hex", "sweep", "swipe"], ["sweep", "ward", "hex", "charge", "swipe", "mend"]],
@@ -303,7 +303,7 @@
         phase: ["HIGH TIDE! Everybody swim!"], low: ["I'm... leaking..."],
         lose: ["You're soaked and you won. Respect."], win: ["Dry off and try again."] },
       dna: { b: "tall", f: "crest", t: "fishtail", e: "mask", m: "flat", k: "stripes", c: ["#2a5a98", "#8ad0f0", "#c0e0f8"] } },
-    { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5.9, base: 32, per: 31,
+    { n: 3, id: "lantern-loft", name: "Lantern Loft", keeper: "The Lampwright", typ: "glimmer", power: 5.6, base: 27, per: 28,
       line: "A loft full of lanterns that brighten when you hesitate.",
       trick: "Daze: dazed creatures may miss. At half health it splits: pop the Lantern Twin first and the boss reels.",
       pat: [["hex", "swipe", "sweep", "swipe"], ["charge", "hex", "ward", "sweep", "charge", "swipe"]],
@@ -315,7 +315,7 @@
         phase: ["ALL LAMPS: BLAZE!"], low: ["Flicker... flicker..."],
         lose: ["You outshone me. Take the stairs up."], win: ["The dark is cozy. Stay a while."] },
       dna: { b: "tall", f: "bulb", t: "wisp", e: "one", m: "smile", k: "stars", c: ["#e8c860", "#fff4c0", "#fff8e0"] } },
-    { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5.9, base: 34, per: 33, mech: "steal",
+    { n: 4, id: "kiln-hall", name: "Kiln Hall", keeper: "The Kilnkeeper", typ: "ember", power: 5.6, base: 29, per: 30, mech: "steal",
       line: "A warm, bright oven of a room with a stubborn boss.",
       trick: "Burn: burned creatures lose HP each turn. It grabs creatures into its oven: Guard when it reaches for you, or hit it hard together to rescue them.",
       pat: [["hex", "swipe", "sweep", "charge"], ["charge", "ward", "hex", "sweep", "swipe"]],
@@ -327,7 +327,7 @@
         phase: ["STOKE THE FIRE!"], low: ["My embers are going grey..."],
         lose: ["You held the heat. Go on up."], win: ["Back to the oven with you."] },
       dna: { b: "block", f: "flame", t: "flame", e: "mask", m: "fang", k: "rings", c: ["#8a3020", "#ffa030", "#e09060"] } },
-    { n: 5, id: "hollow-stair", name: "Hollow Stair", keeper: "The Hushmother", typ: "gloam", power: 7.1, base: 38, per: 36,
+    { n: 5, id: "hollow-stair", name: "Hollow Stair", keeper: "The Hushmother", typ: "gloam", power: 6.85, base: 33, per: 34,
       line: "A stairway that goes down longer than it should.",
       trick: "Hush: she drains your spirit and silences moves. Later she changes type each turn.",
       pat: [["drain", "hex", "swipe", "sweep"], ["drain", "ward", "swipe", "charge", "sweep", "hex"]],
@@ -339,7 +339,7 @@
         phase: ["I am many shapes. Guess which."], low: ["The quiet is breaking..."],
         lose: ["Fine. Be loud. Climb."], win: ["Sleep... sleep..."] },
       dna: { b: "wisp", f: "hood", t: "wisp", e: "sleepy", m: "flat", k: "stars", c: ["#3a2a6a", "#a07ae0", "#6a5a9a"] } },
-    { n: 6, id: "wild-crown", name: "The Wild Crown", keeper: "The Wildheart", typ: "ember", power: 6.7, base: 58, per: 58, final: 1,
+    { n: 6, id: "wild-crown", name: "The Wild Crown", keeper: "The Wildheart", typ: "ember", power: 6.55, base: 60, per: 60, final: 1,
       line: "The top of the world, where every wild thing comes from.",
       trick: "THE RAID: every creature you caught fights here. Benched creatures chip in each turn. Three forms: it changes type at two-thirds and one-third health. Then the CROWN FINALE: rally, brace and break it all together.",
       pat: [["swipe", "sweep", "hex", "charge"], ["sweep", "hex", "ward", "swipe", "charge", "drain"], ["charge", "ward", "sweep", "thorns", "swipe", "mend"]],
@@ -507,8 +507,8 @@
   var FIRST = { name: "First Trail", text: "A short first game (about 6 minutes): two quick catch rounds, a minigame, a team huddle, and one friendly boss." };
   var DIFFS = {
     cozy: { id: "cozy", name: "Cozy", hp: 0.75, pw: 0.8, catchBonus: 0.08, shimmer: 18 },
-    standard: { id: "standard", name: "Standard", hp: 1.08, pw: 1.22, catchBonus: 0, shimmer: 14 },
-    wild: { id: "wild", name: "Wild", hp: 1.16, pw: 1.28, catchBonus: -0.05, shimmer: 10 }
+    standard: { id: "standard", name: "Standard", hp: 1.04, pw: 1.16, catchBonus: 0, shimmer: 14 },
+    wild: { id: "wild", name: "Wild", hp: 1.22, pw: 1.36, catchBonus: -0.05, shimmer: 10 }
   };
 
   function typeInfo(id) { return TYPES[id] || TYPES.ember; }
@@ -697,10 +697,10 @@
     MAX_LV: 6,
     XP_AT: [0, 3, 7, 12, 18, 25],
     /* Balance lab: group HP/power, 2-player ease, Wild party curve, combo/burst. */
-    GRP: { h0: 1.22, hn: 0.12, p0: 1.0, pn: 0.18 },
+    GRP: { h0: 1.24, hn: 0.135, p0: 1.0, pn: 0.175 },
     PAIR_PW: 0.9,
-    OPEN_HP: { 1: 0.8, 2: 0.68, 3: 0.9, 4: 0.97, 5: 1, 6: 1.02 },
-    WG: { 3: { 4: [1.05, 1.1], 6: [1.08, 1.14] }, 4: { 4: [1.06, 1.14], 6: [1.1, 1.2] }, 5: { 4: [1.05, 1.14], 6: [1.1, 1.2] }, 6: { 4: [1.04, 1.14], 6: [1.08, 1.18] } },
-    V8: { hpg: 1.32, pwg: 1.26, combo: 0.22, burst: 2.05, cap: 40, stg: 1.45, p2: 1.12, hp: 1.12, gain: { crit: 20, combo: 25, status: 15, spirit: 15, hit: 10, scheer: 15, sbreak: 10 } }
+    OPEN_HP: { 1: 0.8, 2: 0.78, 3: 0.96, 4: 0.97, 5: 1.22, 6: 1.22 },
+    WG: { 3: { 4: [1.04, 1.08], 6: [1.06, 1.12] }, 4: { 4: [1.06, 1.16], 6: [1.12, 1.24] }, 5: { 4: [1.05, 1.16], 6: [1.12, 1.24] }, 6: { 4: [1.02, 1.16], 6: [1.1, 1.22] } },
+    V8: { hpg: 1.26, pwg: 1.2, combo: 0.22, burst: 2.05, cap: 40, stg: 1.45, p2: 1.1, hp: 1.02, gain: { crit: 20, combo: 25, status: 15, spirit: 15, hit: 10, scheer: 15, sbreak: 10 } }
   };
 })(this);

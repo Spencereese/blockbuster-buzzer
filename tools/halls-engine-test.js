@@ -17,6 +17,8 @@ var W = loaded.W, E = loaded.E;
 assert(W.CREATURES.length >= 60, "roster has the full creature list");
 assert(W.HALLS.length === 6, "six halls");
 assert(typeof E.tick === "function" && typeof E.newRun === "function", "engine exports tick and newRun");
+assert(E.comboBonusPct && E.comboBonusPct() === 22, "combo label percent comes from V8.combo");
+assert(E.staggerBonusPct && E.staggerBonusPct() === 45, "stagger label percent comes from V8.stg");
 
 var a = sim.playRun(W, E, { n: 3, seed: 99, strat: "coop", cfg: sim.MODES.standard.cfg, mode: "standard" });
 var b = sim.playRun(W, E, { n: 3, seed: 99, strat: "coop", cfg: sim.MODES.standard.cfg, mode: "standard" });
