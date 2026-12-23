@@ -1159,10 +1159,10 @@
     var pw = Math.round(hallPower(S, hall) * (np === 1 ? 0.72 : 0.65 + 0.2 * np) * (mul > 1 ? 3 : 1) * (np > 1 ? G.pw : 1) * (S.mod === "bold" ? 1.2 : 1) * (S.mod === "kind" ? 0.9 : 1));
     /* v5c: big Wild groups that coordinate were winning ~95%; push them toward 70-85%.
        Mostly with keeper power, not hp, so fights get tenser rather than longer. */
-    if (S.cfg.d === "wild" && np >= 4 && S.cfg.m !== "first") {
+    if (S.cfg.d === "wild" && np >= 3 && S.cfg.m !== "first") {
       /* keeper hp multiplier by [players][trail length]; tuned with sim5 at TEAMP 0.7 */
-      var WG = W.WG || { 4: { 4: [1.08, 1.2], 6: [1.2, 1.4] }, 5: { 4: [1.05, 1.2], 6: [1.17, 1.4] }, 6: { 4: [1, 1.2], 6: [1.12, 1.4] } };
-      var wr = WG[Math.min(6, np)] || WG[6];
+      var WG = W.WG || { 3: { 4: [1.04, 1.08], 6: [1.06, 1.12] }, 4: { 4: [1.06, 1.16], 6: [1.1, 1.22] }, 5: { 4: [1.05, 1.16], 6: [1.1, 1.22] }, 6: { 4: [1.04, 1.16], 6: [1.08, 1.22] } };
+      var wr = WG[Math.min(6, np)] || WG[6] || 1;
       var wv = wr[S.cfg.l === 6 ? 6 : 4] || 1;
       /* an entry is an hp multiplier, or [hp, power] multipliers */
       if (typeof wv === "number") wv = [wv, 1];
@@ -1170,6 +1170,8 @@
       pw = Math.round(pw * wv[1]);
     }
     if (np > 1 && n > 1) pw = Math.round(pw * (V8().pwg || 1));
+    /* Two-player tables land fewer combos, so keepers hit a little softer. */
+    if (np === 2) pw = Math.max(2, Math.round(pw * (W.PAIR_PW || 0.9)));
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
@@ -1317,8 +1319,15 @@
   var STATUS_BY_TYPE = { ember: "burn", brine: "soak", bramble: "blight", glimmer: "daze", gloam: "lull" };
   var STATUS_NAME = { burn: "burned", soak: "soaked", snare: "stunned", daze: "dazed", hush: "silenced", lull: "asleep", blight: "poisoned" };
   /* ---------- v8 co-op combat: Elemental Combos, Team Burst, Stagger Break, Phase 2 ---------- */
-  var V8D = { hpg: 1.2, pwg: 1.2, combo: 0.3, burst: 2.2, cap: 40, stg: 1.5, p2: 1.1, hp: 1, gain: { crit: 20, combo: 25, status: 15, spirit: 15, hit: 10 } };
+  var V8D = { hpg: 1.2, pwg: 1.2, combo: 0.3, burst: 2.2, cap: 40, stg: 1.5, p2: 1.1, hp: 1, gain: { crit: 20, combo: 25, status: 15, spirit: 15, hit: 10, scheer: 15, sbreak: 10 } };
   function V8() { return W.V8 || V8D; }
+  function v8Pct(mul) { return Math.round(((mul || 1) - 1) * 100); }
+  function comboBonusPct() { return Math.round(((V8().combo) || 0.3) * 100); }
+  function staggerBonusPct() { return v8Pct(V8().stg || 1.5); }
+  function burstGain(k, fallback) {
+    var g = V8().gain || {};
+    return typeof g[k] === "number" ? g[k] : fallback;
+  }
   /* setup type > finisher type */
   var ECOMBO = { "brine>glimmer": "CONDUCT!", "bramble>ember": "WILDFIRE!", "gloam>glimmer": "ECLIPSE!", "glimmer>gloam": "ECLIPSE!", "ember>brine": "STEAM BURST!" };
   var STATUS_TYPE = { burn: "ember", blight: "bramble", lull: "gloam" };
@@ -1338,7 +1347,7 @@
     var c = comboOf(b, typ, uid, kind || "strike");
     return c ? c.n : "";
   }
-  /* ---------- v8.2: the team plan forming live (TV move badges, COMBO READY / LOCKED, phone COMBO +30%) ---------- */
+  /* ---------- v8.2: the team plan forming live (TV move badges, COMBO READY / LOCKED, phone COMBO +N%) ---------- */
   var STATUS_SET = { burn: "ember", blight: "bramble" };
   function leadSlot(p, btyp) {
     if (!p || !p.team) return -1;
@@ -1372,7 +1381,7 @@
     return { k: "strike", t: typ, s: s, kind: kind };
   }
   function comboPlan(S, inputs) {
-    var out = { picks: {}, combos: [], ready: {}, bonus: Math.round(((V8().combo) || 0.3) * 100) };
+    var out = { picks: {}, combos: [], ready: {}, bonus: comboBonusPct() };
     var b = S && S.boss;
     if (!b || !S.P) return out;
     var cand = [];
@@ -1690,14 +1699,14 @@
             hits.push({ u: a.uid, d: chipB, spk: 1 });
             tbGain += (V.gain && V.gain.sbreak) || 10;
             spOut.push({ u: a.uid, k: "break", d: chipB });
-            lines.push({ t: "spiritbreak", u: a.uid, txt: "SPIRIT BREAK! " + p.n + "'s spirit hits " + b.name + " for " + chipB + ". TEAM BURST +10%." });
+            lines.push({ t: "spiritbreak", u: a.uid, txt: "SPIRIT BREAK! " + p.n + "'s spirit hits " + b.name + " for " + chipB + ". TEAM BURST +" + burstGain("sbreak", 10) + "%." });
           }
           return;
         }
         if (a.sc) {
           p.st.sas = (p.st.sas || 0) + 1;
           spOut.push({ u: a.uid, k: "cheer", to: a.to || "" });
-          lines.push({ t: "spiritboost", u: a.uid, txt: "SPIRIT BOOST! " + p.n + (a.to ? " cheers on " + S.P[a.to].n + ": next Strike +20%." : " cheers on the team.") + " TEAM BURST +15%." });
+          lines.push({ t: "spiritboost", u: a.uid, txt: "SPIRIT BOOST! " + p.n + (a.to ? " cheers on " + S.P[a.to].n + ": next Strike +20%." : " cheers on the team.") + " TEAM BURST +" + burstGain("scheer", 15) + "%." });
         }
         if (a.act === "wisp" || a.q >= 35) gainTb("spirit");
         if (a.act === "wisp") p.st.wisp = (p.st.wisp || 0) + 1;
@@ -1772,17 +1781,17 @@
       }
       if (kind === "thicket") { thicket = true; p.st.guard += 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " grows " + name + "!" }); return; }
       if (kind === "prism") { b.fx.daze = 2; lines.push({ t: "bloom", u: a.uid, txt: p.n + "'s " + label(c) + " casts " + name + "! " + b.name + " is dazed." }); return; }
-      if (kind === "blast") mult = 2;
-      else if (kind === "drain") mult = 1.3;
-      else if (kind === "pierce") mult = 1.4 * (b.chg ? 2 : 1);
-      else if (kind === "snare") mult = 0.7;
-      else if (kind === "soak") mult = 0.9;
-      else if (kind === "daze") mult = 0.8;
-      else if (kind === "burn") mult = 1;
-      else if (kind === "lull") mult = 0.8;
-      else if (kind === "blight") mult = 0.9;
-      else if (kind === "sunflare") mult = 2.8;
-      else if (kind === "eclipse") mult = 2;
+      if (kind === "blast") mult = 1.85;
+      else if (kind === "drain") mult = 1.35;
+      else if (kind === "pierce") mult = 1.35 * (b.chg ? 2 : 1);
+      else if (kind === "snare") mult = 0.8;
+      else if (kind === "soak") mult = 1;
+      else if (kind === "daze") mult = 0.9;
+      else if (kind === "burn") mult = 1.05;
+      else if (kind === "lull") mult = 0.9;
+      else if (kind === "blight") mult = 1;
+      else if (kind === "sunflare") mult = 2.55;
+      else if (kind === "eclipse") mult = 1.9;
       if (c.fx && c.fx.daze > 0 && r() < 0.4) { lines.push({ t: "miss", u: a.uid, txt: p.n + "'s " + label(c) + " is dazed and misses." }); return; }
       var sBoost = p.sb ? 1.2 : 1;
       if (p.sb) { delete p.sb; a.sb = 1; }
@@ -1988,7 +1997,7 @@
       return amt;
     }
     var stgCancel = stgNow && !bossDown && !(team && team.k === "crown") && !(it && it.k === "grab");
-    if (stgNow) lines.push({ t: "stagger", txt: "STAGGERED! " + b.name + "'s guard breaks." + (stgCancel ? " Its " + intentName(it, b) + " is canceled." : "") + " +" + Math.round((V.stg - 1) * 100) + "% DMG next turn!" });
+    if (stgNow) lines.push({ t: "stagger", txt: "STAGGERED! " + b.name + "'s guard breaks." + (stgCancel ? " Its " + intentName(it, b) + " is canceled." : "") + " +" + staggerBonusPct() + "% DMG next turn!" });
     if (!bossDown) {
       if (b.fx.stun > 0 && !(team && team.k === "crown")) {
         lines.push({ t: "status", txt: b.name + " is stuck and loses its turn." });
@@ -2493,6 +2502,10 @@
     hallsTotal: hallsTotal,
     STATUS_BY_TYPE: STATUS_BY_TYPE,
     ECOMBO: ECOMBO,
-    V8D: V8D
+    V8D: V8D,
+    v8: V8,
+    comboBonusPct: comboBonusPct,
+    staggerBonusPct: staggerBonusPct,
+    burstGain: burstGain
   };
 })(this);

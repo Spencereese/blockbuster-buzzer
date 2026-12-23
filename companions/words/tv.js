@@ -281,13 +281,14 @@
     if (!on) return;
     var len = w.tlen * 1000;
     var left = Math.max(0, w.tend - ctx.serverNow());
-    ctx.setText(num, left <= 0 ? "0" : String(Math.ceil(left / 1000)));
+    var shown = left <= 0 ? "0" : String(Math.ceil(left / 1000));
+    ctx.setText(num, shown);
     var frac = Math.max(0, Math.min(1, left / len));
     if (ring) {
       ring.setAttribute("stroke-dasharray", RING.toFixed(1));
       ring.setAttribute("stroke-dashoffset", (RING * (1 - frac)).toFixed(1));
     }
-    el.className = "tv-clock" + (left <= 10000 ? " is-urgent" : "");
+    el.className = "tv-clock" + (left <= 10000 ? " is-urgent" : "") + (shown.length >= 3 ? " is-wide" : "");
   }
 
   function paintOver(ctx, w) {

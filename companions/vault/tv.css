@@ -872,17 +872,24 @@ html, body {
 .vh-bust-flash {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(255, 77, 90, 0.32);
+  background: rgba(255, 56, 68, 0.78);
   pointer-events: none;
   opacity: 0;
   z-index: 20;
 }
 .vh-bust-flash.is-on {
-  animation: vhBustFlash 0.65s ease-out;
+  -webkit-animation: vhBustFlash 0.52s ease-out;
+  animation: vhBustFlash 0.52s ease-out;
+}
+@-webkit-keyframes vhBustFlash {
+  0% { opacity: 1; background: rgba(255, 48, 62, 0.82); }
+  32% { opacity: 0.9; background: rgba(232, 140, 40, 0.62); }
+  100% { opacity: 0; background: rgba(232, 140, 40, 0); }
 }
 @keyframes vhBustFlash {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
+  0% { opacity: 1; background: rgba(255, 48, 62, 0.82); }
+  32% { opacity: 0.9; background: rgba(232, 140, 40, 0.62); }
+  100% { opacity: 0; background: rgba(232, 140, 40, 0); }
 }
 
 /* ===== Polish wave 2 ===== */
@@ -935,14 +942,24 @@ html, body {
 
 /* Bust moment */
 .tv-safe.is-shake {
-  -webkit-animation: vhShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-  animation: vhShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  -webkit-animation: vhShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation: vhShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@-webkit-keyframes vhShake {
+  8%, 92% { -webkit-transform: translate(-12px, 4px); }
+  16%, 84% { -webkit-transform: translate(16px, -5px); }
+  24%, 76% { -webkit-transform: translate(-18px, 3px); }
+  32%, 68% { -webkit-transform: translate(18px, -3px); }
+  40%, 60% { -webkit-transform: translate(-14px, 4px); }
+  48%, 52% { -webkit-transform: translate(12px, -2px); }
 }
 @keyframes vhShake {
-  10%, 90% { transform: translateX(-4px); }
-  20%, 80% { transform: translateX(7px); }
-  30%, 50%, 70% { transform: translateX(-10px); }
-  40%, 60% { transform: translateX(10px); }
+  8%, 92% { transform: translate(-12px, 4px); }
+  16%, 84% { transform: translate(16px, -5px); }
+  24%, 76% { transform: translate(-18px, 3px); }
+  32%, 68% { transform: translate(18px, -3px); }
+  40%, 60% { transform: translate(-14px, 4px); }
+  48%, 52% { transform: translate(12px, -2px); }
 }
 .vh-card.is-bust .vh-card-art {
   -webkit-animation: vhSlam 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
@@ -1133,3 +1150,7 @@ html, body {
 .vh-pod-block { font-size: 36px; }
 .vh-pod { -webkit-flex-shrink: 0; flex-shrink: 0; }
 .vh-podium-col { padding-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .vh-bust-flash.is-on, .tv-safe.is-shake { -webkit-animation: none; animation: none; }
+  .vh-bust-flash.is-on { opacity: 0.55; }
+}

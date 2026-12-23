@@ -98,21 +98,39 @@ export function isOpenRoom(data) {
   return !!(data && !(data.life && data.life.closed));
 }
 
+function roomGameOf(slot) {
+  return String(slot || "").indexOf("trivia") === 0 ? "trivia" : slot;
+}
+
+function playModeOf(data) {
+  const t = data && data.trivia;
+  return (t && t.mode) || "";
+}
+
+function isFinishedRoom(data) {
+  if (!data) return true;
+  if (data.trivia && data.trivia.stage === "over") return true;
+  return false;
+}
+
 /* This phone's own room for `game`: the last one if it is still ours and
-   still open, else a fresh one. */
-export async function quickHostRoom(game) {
+   still open, else a fresh one. Home-only tiles pass trivia-answer,
+   trivia-pursuit, trivia-vote, trivia-fib so Quiz never reuses Pursuit. */
+export async function quickHostRoom(game, expectMode) {
   const uid = await settledUid();
   if (!uid) throw new Error("Couldn't connect. Check your internet.");
+  const kind = roomGameOf(game);
   const key = "gn-qh-" + game;
   let last = "";
   try { last = localStorage.getItem(key) || ""; } catch (e) {}
   if (/^[A-Z]{4}$/.test(last)) {
     try {
       const data = (await get(ref(db, "rooms/" + last))).val();
-      if (isOpenRoom(data) && data.hostId === uid && data.game === game && !(typeof data.createdAt === "number" && data.createdAt < Date.now() - TWELVE_HOURS + 600000)) return last;
+      const modeOk = !expectMode || !playModeOf(data) || playModeOf(data) === expectMode || (data.trivia && data.trivia.stage === "lobby");
+      if (isOpenRoom(data) && !isFinishedRoom(data) && data.hostId === uid && data.game === kind && modeOk && !(typeof data.createdAt === "number" && data.createdAt < Date.now() - TWELVE_HOURS + 600000)) return last;
     } catch (e) {}
   }
-  const next = await createHostRoom(uid, game, INIT[game]);
+  const next = await createHostRoom(uid, kind, INIT[kind]);
   try { localStorage.setItem(key, next); } catch (e) {}
   return next;
 }

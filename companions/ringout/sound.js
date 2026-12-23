@@ -17,9 +17,9 @@
     if (ctx) return ctx;
     try { ctx = new C(); } catch (e) { return null; }
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.9;
+    master.gain.value = muted ? 0 : 1;
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = 0.9;
+    sfxGain.gain.value = 1;
     sfxGain.connect(master);
     master.connect(ctx.destination);
     return ctx;
@@ -100,23 +100,25 @@
     if (!unlocked) return;
     if (!context()) return;
     t = ctx.currentTime;
-    if (name === "dash") noiseBurst(t, 0.12, 0.16, 700);
+    if (name === "dash") noiseBurst(t, 0.14, 0.22, 700);
     else if (name === "hit") {
-      tone("square", 180, t, 0.08, 0.14);
-      noiseBurst(t, 0.08, 0.12, 400);
+      tone("square", 160, t, 0.1, 0.22);
+      tone("square", 90, t, 0.12, 0.16);
+      noiseBurst(t, 0.12, 0.22, 380);
     } else if (name === "boing") {
-      tone("sine", 420, t, 0.12, 0.12);
-      tone("sine", 640, t + 0.06, 0.14, 0.1);
+      tone("sine", 420, t, 0.12, 0.16);
+      tone("sine", 640, t + 0.06, 0.14, 0.14);
     } else if (name === "meteor") {
-      tone("sawtooth", 70, t, 0.35, 0.12);
-      noiseBurst(t, 0.3, 0.18, 180);
-    } else if (name === "warn") tone("sine", 880, t, 0.08, 0.06);
+      tone("sawtooth", 70, t, 0.35, 0.16);
+      noiseBurst(t, 0.3, 0.22, 180);
+    } else if (name === "warn") tone("sine", 880, t, 0.08, 0.08);
     else if (name === "ko" || name === "splash") {
-      tone("triangle", 520, t, 0.12, 0.1);
-      tone("triangle", 220, t + 0.1, 0.28, 0.12);
+      tone("triangle", 520, t, 0.14, 0.16);
+      tone("triangle", 180, t + 0.08, 0.34, 0.2);
+      noiseBurst(t, 0.22, 0.2, 220);
     } else if (name === "shock") {
-      tone("sine", 240, t, 0.2, 0.12);
-      tone("sine", 480, t + 0.05, 0.18, 0.08);
+      tone("sine", 240, t, 0.2, 0.16);
+      tone("sine", 480, t + 0.05, 0.18, 0.12);
     } else if (name === "power") {
       tone("sine", 660, t, 0.1, 0.1);
       tone("sine", 990, t + 0.08, 0.12, 0.08);

@@ -1,10 +1,12 @@
 /* Road Trip on the car screen. 1280x720. No grid or clamp.
    Driving: huge scores, almost no words. Parked: the question and choices. */
-html, body { margin: 0; height: 100%; background: #0b0a10; color: #f4f7ff; }
+html, body { margin: 0; height: 100%; background: #10182a; color: #f4f7ff; }
+body { background: radial-gradient(ellipse at 50% 0%, #243656 0%, #10182a 55%, #0b1220 100%); }
 body { font: 700 22px/1.2 "Avenir Next", "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 [hidden] { display: none !important; }
 .rt { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.rt:before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 0; height: 18%; background: #1a2740; border-radius: 40% 40% 0 0; pointer-events: none; }
 .rt-top { position: absolute; top: 18px; left: 28px; right: 28px; height: 56px; }
 .rt-brand { float: left; margin: 0; font-size: 22px; letter-spacing: .08em; color: #ffe56a; line-height: 56px; }
 .rt-menu { float: right; height: 52px; padding: 0 22px; border-radius: 26px; background: #ffe56a; color: #1a1408; font-weight: 800; }

@@ -119,7 +119,13 @@ import { joinHost, takeHost, handOff, autoHost, markOnline as presenceOn, markLe
 import { isRevealStep, showForward, forwardLabel, skipsRoundCard } from "./forward.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-const PLAYER_KEY = "gn-player-trivia";
+const PLAYER_KEY = (function () {
+  try {
+    const p = new URLSearchParams(location.search).get("play");
+    const map = { quiz: "answer", answer: "answer", pursuit: "pursuit", likely: "vote", vote: "vote", fib: "fib" };
+    return map[p] ? "gn-player-trivia-" + map[p] : "gn-player-trivia";
+  } catch (e) { return "gn-player-trivia"; }
+})();
 const CUSTOM_KEY = "gn-trivia-custom";
 const DECK_KEY = "gn-trivia-deck";
 const PREFS_KEY = "gn-trivia-prefs";
@@ -1146,6 +1152,7 @@ function lifeSync() {
 /* One short tip per mode, once per phone (tips.js). */
 function triviaTip() {
   if (!window.TriviaTips || !room || !code) return;
+  if (els["host-sheet"] && !els["host-sheet"].hidden) return;
   /* While answering, the tip sits at the bottom, clear of the question. */
   const answering = ["question", "pcard", "vote", "fwrite", "fvote", "wager"].indexOf(trivia().stage) !== -1;
   const open = document.getElementById("gn-tip");
@@ -1589,6 +1596,10 @@ async function joinRoom(value, name, wantHost, was) {
     if (hop) { location.replace(hop); return true; }
     location.replace(new URL("../" + data.game + "/index.html?room=" + value + "&name=" + encodeURIComponent(name), location.href).href);
     return true;
+  }
+  if (PLAY_LOCK && data.trivia && data.trivia.mode && data.trivia.mode !== PLAY_LOCK) {
+    setError("That room is a different game. Start a new one from Home.");
+    return false;
   }
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
@@ -4100,7 +4111,8 @@ async function quickHost() {
     qh = mod;
     if (!mod.wantsQuickHost()) return false;
     els.connect.hidden = false;
-    const next = await mod.quickHostRoom("trivia");
+    const slot = PLAY_LOCK ? "trivia-" + PLAY_LOCK : "trivia";
+    const next = await mod.quickHostRoom(slot, PLAY_LOCK || "");
     syncUid();
     const ok = await joinRoom(next, mod.hostName(), true);
     els.connect.hidden = true;
@@ -4284,6 +4296,10 @@ function openHost(on) {
     els["end-confirm"].hidden = true;
   }
   els["host-sheet"].hidden = !hostOpen;
+  if (hostOpen) {
+    const tip = document.getElementById("gn-tip");
+    if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+  }
   els["host-open"].setAttribute("aria-expanded", String(hostOpen));
   document.body.classList.toggle("t-sheet-open", hostOpen || !els.settings.hidden);
   if (hostOpen) els["host-done"].focus();
@@ -6324,6 +6340,14 @@ async function resume() {
         localStorage.removeItem(PLAYER_KEY);
         return false;
       }
+      if (PLAY_LOCK && data && data.trivia && data.trivia.mode && data.trivia.mode !== PLAY_LOCK) {
+        localStorage.removeItem(PLAYER_KEY);
+        return false;
+      }
+      if (PLAY_LOCK && data && data.trivia && data.trivia.stage === "over") {
+        localStorage.removeItem(PLAYER_KEY);
+        return false;
+      }
       if (await joinRoom(saved.code, cleanName(saved.name))) return true;
     } catch (e) {}
     localStorage.removeItem(PLAYER_KEY);
@@ -6413,7 +6437,9 @@ function boot() {
         const isHost = snap.exists() && data && data.hostId === uid;
         const name = query.name || (saved && saved.code === query.code ? cleanName(saved.name) : "") ||
           (isHost ? cleanName(displayName()) || "Host" : "");
-        if (name && await joinRoom(query.code, name)) return;
+        if (PLAY_LOCK && data && data.trivia && data.trivia.mode && data.trivia.mode !== PLAY_LOCK && data.trivia.stage === "over") {
+          localStorage.removeItem(PLAYER_KEY);
+        } else if (name && await joinRoom(query.code, name)) return;
       } catch (e) {
         setError(friendlyError(e));
       }

@@ -588,12 +588,26 @@ function extraBars(b) {
   return h;
 }
 /* v8: Stagger pips and the shared Team Burst gauge, one compact row. */
+function v8cfg() { return E.v8 ? E.v8() : (W.V8 || E.V8D || {}); }
+function comboBonusPct() {
+  if (E.comboBonusPct) return E.comboBonusPct();
+  return Math.round(((v8cfg().combo) || 0.3) * 100);
+}
+function staggerBonusPct() {
+  if (E.staggerBonusPct) return E.staggerBonusPct();
+  return Math.round((((v8cfg().stg) || 1.5) - 1) * 100);
+}
+function burstGain(k, fallback) {
+  if (E.burstGain) return E.burstGain(k, fallback);
+  const g = v8cfg().gain || {};
+  return typeof g[k] === "number" ? g[k] : fallback;
+}
 function v8Row(b) {
   if (!b || !b.gm) return "";
   let gp = "";
   for (let i = 0; i < b.gm; i++) gp += `<i class="gp${i < (b.gd || 0) && !b.sw ? " on" : ""}"></i>`;
   const tb = Math.max(0, Math.min(100, Math.round(S.tb || 0)));
-  return `<p class="v8-row"><span class="v8-guard${b.sw ? " is-broken" : ""}">${ico("shield")}${b.sw ? "STAGGERED +50% DMG" : gp}</span>` +
+  return `<p class="v8-row"><span class="v8-guard${b.sw ? " is-broken" : ""}">${ico("shield")}${b.sw ? `STAGGERED +${staggerBonusPct()}% DMG` : gp}</span>` +
     `<span class="v8-tb${tb >= 100 ? " is-ready" : ""}"><b>TEAM BURST</b><span class="v8-tb-bar"><span style="width:${tb}%"></span></span>${tb >= 100 ? "READY" : tb + "%"}</span></p>`;
 }
 function comboBadge(typ, kind) {
@@ -608,7 +622,7 @@ function liveCombo(plan) {
   if (!n) return null;
   const c = plan.combos.find((x) => !x.lk && x.n === n && (x.a === uid || x.b === uid));
   const mate = c ? (c.a === uid ? c.b : c.a) : "";
-  return { n, mate: mate && mate !== uid ? mate : "", bonus: plan.bonus || 30 };
+  return { n, mate: mate && mate !== uid ? mate : "", bonus: plan.bonus || comboBonusPct() };
 }
 function spiritTarget(plan) {
   let best = "", bestPw = -1, bestStrike = false;
@@ -1124,8 +1138,8 @@ function spiritMoves(want) {
   const to = spiritTarget(livePlan());
   const hotBreak = !want && pips;
   return `<div class="spirit-row act-row spirit-moves">` +
-    `<button type="button" class="btn btn-gold act scheer-btn${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Spirit Cheer</b><small>${to ? "→ " + esc(nameOf(to)) + " · " : ""}Strike +20% · BURST +15%</small></button>` +
-    `<button type="button" class="btn btn-gold act sbreak-btn${hotBreak ? " is-team" : ""}" data-do="act:sbreak">${ico("bolt", "act-ico")}<b>Spirit Break</b><small>${pips ? "-1 GUARD pip" : "Chip hit · BURST +10%"}</small></button></div>` +
+    `<button type="button" class="btn btn-gold act scheer-btn${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Spirit Cheer</b><small>${to ? "→ " + esc(nameOf(to)) + " · " : ""}Strike +20% · BURST +${burstGain("scheer", 15)}%</small></button>` +
+    `<button type="button" class="btn btn-gold act sbreak-btn${hotBreak ? " is-team" : ""}" data-do="act:sbreak">${ico("bolt", "act-ico")}<b>Spirit Break</b><small>${pips ? "-1 GUARD pip" : `Chip hit · BURST +${burstGain("sbreak", 10)}%`}</small></button></div>` +
     `<div class="spirit-row act-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp">${ico("shield", "act-ico")}<b>Guard</b><small>Shield the team</small></button></div>`;
 }
 /* v5d: what a Spirit should do this turn, from the keeper's telegraph. */

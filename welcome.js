@@ -160,11 +160,25 @@ function stepSetup() {
     me.textContent = icon;
   });
   const go = el.querySelector("#wl-go");
+  let err = el.querySelector("#wl-error");
+  if (!err) {
+    err = document.createElement("p");
+    err.className = "error";
+    err.id = "wl-error";
+    err.setAttribute("role", "alert");
+    go.parentNode.insertBefore(err, go);
+  }
   go.addEventListener("click", function () {
-    go.disabled = true;
     const name = cleanName(input.value);
+    if (!name) {
+      err.textContent = "Add your name.";
+      try { input.focus(); } catch (e) {}
+      return;
+    }
+    go.disabled = true;
+    err.textContent = "";
     setMyIcon(icon);
-    if (name) setDisplayName(name);
+    setDisplayName(name);
     setProfileSet(true);
     finish();
   });

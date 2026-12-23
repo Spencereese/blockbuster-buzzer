@@ -319,18 +319,28 @@
   }
   function podiumHtml() {
     var rows = S && E.rankRows ? E.rankRows(S) : [];
-    var html = '<div class="mo-podium"><h2>Game Night Cup</h2><div class="mo-podium-cards">';
-    var i, row, pid;
+    var html = '<div class="mo-podium"><div class="mo-hero-cup">' + (ART.crown ? ART.crown("mo-crown") : "") + "</div>";
+    html += "<h2>Game Night Cup</h2><div class=\"mo-steps\">";
+    var order = [1, 0, 2], i, row, pid, slot;
+    for (i = 0; i < order.length; i++) {
+      slot = order[i];
+      row = rows[slot];
+      if (!row) continue;
+      pid = row.pid;
+      html += '<div class="mo-step mo-step-' + (slot + 1) + '">';
+      if (slot === 0 && ART.crown) html += ART.crown("mo-crown");
+      html += '<i style="background:' + avOf(pid) + '"></i>';
+      html += "<b>" + esc(nameOf(pid)) + "</b>";
+      html += "<em>" + row.score + "</em>";
+      html += '<div class="mo-block mo-block-' + (slot + 1) + (row.tied ? " is-tied" : "") + '">' + esc(row.label) + "</div></div>";
+    }
+    html += '</div><ol class="mo-rest">';
     for (i = 0; i < rows.length; i++) {
       row = rows[i];
       pid = row.pid;
-      html += '<div class="mo-place-card' + (row.place === 1 ? " is-first" : "") + '">';
-      html += '<span class="mo-rank-badge">' + esc(row.label) + "</span>";
-      html += '<i style="background:' + avOf(pid) + '"></i>';
-      html += "<b>" + esc(nameOf(pid)) + "</b>";
-      html += "<em>" + row.score + "</em></div>";
+      html += "<li><span class=\"mo-rank-badge\">" + esc(row.label) + "</span> " + esc(nameOf(pid)) + " · " + row.score + "</li>";
     }
-    return html + "</div></div>";
+    return html + "</ol></div>";
   }
   function scoreHtml() {
     var order = S ? E.ranked(S) : [], html = '<div class="mo-scoreboard">', i, pid, d, ranks = rankMap(), row, total;
@@ -340,7 +350,8 @@
       if (!(d > 0)) d = 0;
       total = (S.sc && S.sc[pid]) || 0;
       row = ranks[pid];
-      html += '<div class="mo-score-row"><i class="mo-dot" style="background:' + avOf(pid) + '"></i>';
+      html += '<div class="mo-score-row"><span class="mo-rank-badge">' + esc(row && row.label ? row.label : String(i + 1)) + "</span>";
+      html += '<i class="mo-dot" style="background:' + avOf(pid) + '"></i>';
       html += "<b>" + esc(nameOf(pid)) + "</b>";
       html += '<em>' + total + "</em>";
       if (d > 0) html += '<span class="mo-gain">+' + d + "</span>";
@@ -399,19 +410,20 @@
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Vote";
       html += '<p class="mo-kicker-tv">Who is the Mole?</p>';
-      html += gridHtml(false);
       html += clueCards();
+      html += gridHtml(false);
       html += '<p class="mo-waitline">Votes locked: ' + E.votedCount(S, votes(), liveOrder()) + " / " + seatedOrder().length + "</p>";
     } else if (S.ph === "flip") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Reveal";
       html += '<div class="mo-reveal mo-reveal-stage">';
+      html += '<p class="mo-suspense">The votes are in. Unsealing the dossier…</p>';
       if (S.split) {
         html += '<div class="mo-flip is-split"><div class="mo-flip-inner">';
         html += '<div class="mo-flip-face mo-flip-back"><em>CLASSIFIED</em><b>Split dossier</b></div>';
         html += '<div class="mo-flip-face mo-flip-front"><b>No majority</b><span class="mo-rubber is-split">SPLIT VOTE</span></div>';
         html += "</div></div>";
-        html += '<p class="mo-banner is-bad">Split Vote! No one caught. The Mole escapes!</p>';
+        html += '<p class="mo-banner is-bad mo-outcome">Split Vote! No one caught. The Mole escapes!</p>';
       } else {
         html += '<p class="mo-kicker-tv">The room accused</p>';
         html += '<div class="mo-flip"><div class="mo-flip-inner">';
@@ -420,6 +432,8 @@
           esc(nameOf(S.suspect)) + '</b><span class="mo-rubber ' + (S.caughtMole ? "is-mole" : "is-agent") + '">' +
           (S.caughtMole ? "THE MOLE" : "AGENT") + "</span></div>";
         html += "</div></div>";
+        html += '<p class="mo-banner mo-outcome ' + (S.caughtMole ? "is-good" : "is-bad") + '">' +
+          (S.caughtMole ? "Caught! " + esc(nameOf(S.suspect)) + " is the Mole." : esc(nameOf(S.suspect)) + " is an Agent. The Mole is still hidden.") + "</p>";
       }
       html += voteTallyHtml();
       html += "</div>";
@@ -759,7 +773,18 @@
       if (!snap.exists()) { room = null; deadRoom("No room " + code + "."); return; }
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
-      if (data.game === "lobby") { goHubMenu(); return; }
+      if (data.game === "lobby") {
+        if (data.tvId === uid) {
+          roomRef.update({
+            game: GAME,
+            lobby: null,
+            mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } }
+          }).catch(function () {});
+          return;
+        }
+        goHubMenu();
+        return;
+      }
       if (data.game !== GAME) {
         if (ROOT_GAMES[data.game]) { toRootTv(code); return; }
         deadRoom("Room " + code + " is a different game.");

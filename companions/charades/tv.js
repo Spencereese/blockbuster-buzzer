@@ -146,8 +146,17 @@
     return Math.abs(n) % 8;
   }
   function avOf(pid) {
+    var list = players(), i, seen = {}, clash = false, av;
+    for (i = 0; i < list.length; i++) {
+      av = list[i].av;
+      if (seen[av]) clash = true;
+      seen[av] = true;
+    }
+    if (clash) {
+      for (i = 0; i < list.length; i++) if (list[i].pid === pid) return E.AVATARS[i % E.AVATARS.length];
+    }
     var row = room && room.players && room.players[pid];
-    var av = row && typeof row.av === "number" ? row.av : 0;
+    av = row && typeof row.av === "number" ? row.av : 0;
     return E.AVATARS[av] || E.AVATARS[0];
   }
   function faceHtml(av, pid) {

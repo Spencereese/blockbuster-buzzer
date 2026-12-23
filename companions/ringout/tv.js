@@ -135,9 +135,13 @@
   }
 
   function isLive(row, now) {
-    if (!row || !row.name || row.on !== true) return false;
+    if (!row || !row.name) return false;
+    if (row.on === false) return false;
+    if (row.on !== true) {
+      return typeof row.joined === "number" && now - row.joined < 45000;
+    }
     if (typeof row.beat === "number" && now - row.beat < 15000) return true;
-    if (typeof row.joined === "number" && now - row.joined < 8000) return true;
+    if (typeof row.joined === "number" && now - row.joined < 20000) return true;
     return false;
   }
 
@@ -329,8 +333,8 @@
     resize();
     ctx.clearRect(-40, -40, A.W + 80, A.H + 80);
     if (sim && sim.shake > 0.4) {
-      shakeX = (Math.random() - 0.5) * sim.shake * 0.72;
-      shakeY = (Math.random() - 0.5) * sim.shake * 0.72;
+      shakeX = (Math.random() - 0.5) * sim.shake * 1.05;
+      shakeY = (Math.random() - 0.5) * sim.shake * 1.05;
       ctx.translate(shakeX, shakeY);
     }
     if (!sim || sim.phase === "lobby") A.lobby(ctx, roster(), Date.now() / 1000);

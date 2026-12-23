@@ -75,6 +75,11 @@ body[data-companion="mole"] label[for="join-host"] { display: flex !important; a
   80% { transform: translateX(5px); }
 }
 .mo-wait { margin: 18px 8px; padding: 22px 16px; border-radius: 18px; background: #161c2a; border: 2px solid rgba(245, 184, 65, 0.45); text-align: center; }
+.mo-wait-live { box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.18); }
+.mo-clues-phone { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 12px; }
+.mo-clue-phone { flex: 1 1 42%; min-width: 120px; padding: 8px 8px 7px; border-radius: 12px; background: #f7f3e8; color: #1a1f2b; border: 2px solid #c9a24a; text-align: center; }
+.mo-clue-phone b { display: block; font-size: 15px; }
+.mo-clue-phone span { display: block; margin-top: 3px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #5a4a28; }
 .mo-wait h2 { margin: 0 0 8px; font-size: 26px; color: #f5b841; }
 .mo-wait p { margin: 0; color: #f7f3e8; font-weight: 700; }
 .mo-pills { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }

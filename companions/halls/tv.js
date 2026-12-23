@@ -1009,13 +1009,22 @@
     var icon = t && W.typeIcon ? '<span class="ar-intent-ico">' + W.typeIcon(pk.t) + "</span>" : ico(INTENT_ICO[k] || "check");
     return '<span class="ar-intent is-' + k + (cmb ? " is-combo" : "") + '"' + (t ? ' style="background:' + esc(t.color) + ";color:" + esc(t.ink) + '"' : "") + ">" + icon + "<b>" + esc(word) + "</b></span>";
   }
+  function v8cfg() { return E.v8 ? E.v8() : (W.V8 || E.V8D || {}); }
+  function comboBonusPct() {
+    if (E.comboBonusPct) return E.comboBonusPct();
+    return Math.round(((v8cfg().combo) || 0.3) * 100);
+  }
+  function staggerBonusPct() {
+    if (E.staggerBonusPct) return E.staggerBonusPct();
+    return Math.round((((v8cfg().stg) || 1.5) - 1) * 100);
+  }
   function comboChip(plan) {
     var c = plan && plan.combos[0];
     if (!c) return "";
     function tn(ty) { return typeDot(ty, "is-mini") + "<i>" + esc(String(typeInfo(ty).name).toUpperCase()) + "</i>"; }
     var who = c.lk ? "" : ' <span class="tv-combo-who">' + (c.a && !(plan.picks[c.a] && plan.picks[c.a].k === "strike") ? dot(c.a) + esc(nameOf(c.a)) : c.b ? dot(c.b) + esc(nameOf(c.b)) : "") + " · Strike!</span>";
     return '<div class="tv-combo-live' + (c.lk ? " is-locked" : "") + '"><span class="tv-combo-k">' + (c.lk ? "LOCKED:" : "COMBO READY:") + "</span>" +
-      (c.ta ? tn(c.ta) + '<span class="tv-combo-plus">+</span>' : "") + (c.tb ? tn(c.tb) : "") + '<span class="tv-combo-arrow">→</span><b class="tv-combo-n">' + esc(c.n) + '</b><span class="tv-combo-pct">+' + esc(plan.bonus) + "%</span>" + who + "</div>";
+      (c.ta ? tn(c.ta) + '<span class="tv-combo-plus">+</span>' : "") + (c.tb ? tn(c.tb) : "") + '<span class="tv-combo-arrow">→</span><b class="tv-combo-n">' + esc(c.n) + '</b><span class="tv-combo-pct">+' + esc(plan.bonus || comboBonusPct()) + "%</span>" + who + "</div>";
   }
   function hpBar(b, mode) {
     var pct = b.mx ? Math.max(0, Math.min(100, Math.round((b.hp / b.mx) * 100))) : 0;
@@ -1487,7 +1496,7 @@
       t += 1700;
     } else if (c.ec && c.ec.length) {
       later(t, function () {
-        J.banner(c.ec[0].n, "COMBO · +30% DMG", "#ffd166", "");
+        J.banner(c.ec[0].n, "COMBO · +" + comboBonusPct() + "% DMG", "#ffd166", "");
         J.ring(pt.x, pt.y, "#ffd166"); J.burst("spark", pt.x, pt.y, 30, { speed: 800, life: 0.8 }); J.kick("crit");
         playSfx("combo", "ec" + S.a);
       });
@@ -1506,7 +1515,7 @@
     }
     if (c.stg) {
       later(t, function () {
-        J.kick("big"); J.slam("STAGGERED!", "stagger"); jClass(art, "hj-hit-crit");
+        J.kick("big"); J.slam("STAGGERED! +" + staggerBonusPct() + "% DMG", "stagger"); jClass(art, "hj-hit-crit");
         J.burst("sparkw", pt.x, pt.y, 36, { speed: 1000, g: 300, life: 1 }); J.ring(pt.x, pt.y, "#bfe6ff");
         playSfx("stagger", "sg" + S.a);
       });

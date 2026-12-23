@@ -581,8 +581,10 @@ body.is-couch .tv-av-ring {
   -webkit-justify-content: center;
   justify-content: center;
   height: 80vh;
+  padding-top: 8vh;
+  box-sizing: border-box;
 }
-.tv-round-card { text-align: center; }
+.tv-round-card { text-align: center; position: relative; z-index: 1; }
 .tv-round-num {
   margin: 0;
   font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
@@ -664,13 +666,14 @@ body.is-couch .tv-av-ring {
 @-webkit-keyframes tv-fall { 0% { -webkit-transform: translateY(0) rotate(0deg); } 100% { -webkit-transform: translateY(110vh) rotate(720deg); } }
 @keyframes tv-fall { 0% { transform: translateY(0) rotate(0deg); } 100% { transform: translateY(110vh) rotate(720deg); } }
 
-/* Reactions float up inside the safe area */
-.tv-react-layer { position: fixed; left: 5vw; right: 5vw; top: 5vh; bottom: 5vh; overflow: hidden; pointer-events: none; }
+/* Reactions stay in the side margins so they never cover scores or questions. */
+.tv-react-layer { position: fixed; left: 0; right: 0; top: 5vh; bottom: 5vh; overflow: hidden; pointer-events: none; z-index: 4; }
 .tv-react {
   position: absolute;
-  bottom: 0;
+  bottom: 6%;
   text-align: center;
   opacity: 0;
+  width: 7.2rem;
   -webkit-animation: tv-float 3.4s ease-out forwards;
   animation: tv-float 3.4s ease-out forwards;
 }

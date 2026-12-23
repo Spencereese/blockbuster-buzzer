@@ -377,10 +377,20 @@
   function holdBtn(id) {
     return '<button type="button" class="btn mo-peek mo-hold" id="' + id + '">' + (peek ? "Release to Hide" : "Hold to Peek") + "</button>";
   }
+  function clueCardsHtml() {
+    var list = seatedOrder(), html = '<div class="mo-clues-phone">', i, pid, t;
+    for (i = 0; i < list.length; i++) {
+      pid = list[i];
+      t = E.clueOf(S, clues(), pid) || "...";
+      html += '<div class="mo-clue-phone"><b>' + esc(t) + "</b><span>" + esc(nameOf(pid)) + "</span></div>";
+    }
+    return html + "</div>";
+  }
   function voteWaitHtml() {
     var list = seatedOrder(), n = E.votedCount(S, votes(), liveOrder()), html = "", i, pid, locked;
     html += '<div class="mo-wait mo-wait-vote"><div class="mo-hero">' + (ART.lockMark ? ART.lockMark() : "") + "</div>";
     html += "<h2>Vote locked</h2><p>Votes locked: " + n + " / " + list.length + "</p>";
+    html += clueCardsHtml();
     html += '<ul class="mo-pills">';
     for (i = 0; i < list.length; i++) {
       pid = list[i];
@@ -471,7 +481,7 @@
   }
   function renderVote() {
     var mine = E.voteOf(S, votes(), uid);
-    var list = seatedOrder(), html = '<p class="mo-kicker">Accuse the Mole</p><div class="mo-vote">', i, pid;
+    var list = seatedOrder(), html = '<p class="mo-kicker">Accuse the Mole</p>' + clueCardsHtml() + '<div class="mo-vote">', i, pid;
     if (mine) return voteWaitHtml();
     for (i = 0; i < list.length; i++) {
       pid = list[i];
@@ -489,7 +499,7 @@
   function renderOver() {
     var ranked = S ? E.ranked(S) : [];
     var win = ranked[0] ? nameOf(ranked[0]) : "";
-    var html = '<div class="mo-over"><div class="mo-hero">' + (ART.crown ? ART.crown() : "") + "</div><h2>" + esc(win) + " takes the night</h2>" + scoreList() + "</div>";
+    var html = '<div class="mo-over"><div class="mo-hero">' + (ART.crown ? ART.crown() : "") + "</div><h2>" + esc(win) + " takes the night</h2><p class=\"mo-note\">Final dossier scores</p>" + scoreList() + "</div>";
     if (canHost()) html += '<button type="button" class="btn btn-gold mo-start" id="again">Play again</button><div class="mo-row"><button type="button" class="btn" id="lobby">Lobby</button></div>';
     html += '<p class="mo-note"><a href="../../index.html">Back to Hub</a></p>';
     return html;
@@ -522,10 +532,10 @@
     else if (S.ph === "clue" || S.ph === "spoken") html = renderClue();
     else if (S.ph === "vote") html = renderVote();
     else if (S.ph === "steal") html = renderSteal();
-    else if (S.ph === "result" || S.ph === "board") html = '<div class="mo-wait"><h2>Eyes on the TV</h2><p>Scores are landing.</p></div>' + scoreList();
-    else if (S.ph === "flip") html = '<div class="mo-wait"><div class="mo-hero">' + (ART.stamp ? ART.stamp() : "") + "</div><h2>The reveal</h2><p>Watch the TV for the vote tally.</p></div>";
-    else if (S.ph === "talk" || S.ph === "show") html = '<div class="mo-wait"><h2>Discuss</h2><p>Talk it out. The TV calls the vote when time is up.</p></div>';
-    else html = '<div class="mo-wait"><h2>Watch the TV</h2><p>The dossier is on the big screen.</p></div>';
+    else if (S.ph === "result" || S.ph === "board") html = '<div class="mo-wait mo-wait-live"><div class="mo-hero">' + (ART.dossier ? ART.dossier() : "") + "</div><h2>Eyes on the TV</h2><p>Scores are landing.</p>" + clueCardsHtml() + "</div>" + scoreList();
+    else if (S.ph === "flip") html = '<div class="mo-wait mo-wait-live"><div class="mo-hero">' + (ART.stamp ? ART.stamp() : "") + "</div><h2>The reveal</h2><p>" + (S.split ? "Split vote. The Mole may escape." : ("The room accused " + esc(nameOf(S.suspect)) + ".")) + "</p>" + clueCardsHtml() + "</div>";
+    else if (S.ph === "talk" || S.ph === "show") html = '<div class="mo-wait mo-wait-live"><div class="mo-hero">' + (ART.glass ? ART.glass() : "") + "</div><h2>Discuss</h2><p>Talk it out. The TV calls the vote when time is up.</p>" + clueCardsHtml() + "</div>";
+    else html = '<div class="mo-wait mo-wait-live"><div class="mo-hero">' + (ART.radar ? ART.radar() : "") + "</div><h2>Watch the TV</h2><p>The dossier is on the big screen.</p></div>";
     if (html !== lastHtml) {
       var box = $("clue");
       var stamp = S ? S.gid + ":" + S.ph + ":" + S.id : "lobby";
@@ -719,6 +729,13 @@
       var saved = savedPlayer();
       var name = qName || cleanName(saved && saved.code === qCode ? saved.name : "");
       if (qCode.length === 4 && name) joinRoom(qCode, name, false);
+      else if (qCode.length === 4) {
+        db.ref("rooms/" + qCode + "/players/" + uid).once("value", function (snapMe) {
+          var mine = snapMe.val() || {};
+          var useName = cleanName(mine.name);
+          if (useName) joinRoom(qCode, useName, false);
+        });
+      }
     });
     auth.signInAnonymously()["catch"](function () {
       show(els.connect, false);

@@ -161,11 +161,11 @@
 .bb-tix { list-style: none; margin: 0; padding: 0; font-size: 0; }
 .bb-tix li {
   display: inline-block;
-  width: 22%;
+  width: 47%;
   margin: 0 3% 0.45rem 0;
-  padding: 0.35rem 0.2rem;
+  padding: 0.4rem 0.25rem;
   border-radius: 0.35rem;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1.2;
@@ -173,8 +173,8 @@
   background: #121c32;
   color: #e8edf8;
   box-sizing: border-box;
-  overflow: visible;
-  white-space: normal;
+  overflow: hidden;
+  white-space: nowrap;
   vertical-align: top;
 }
 .bb-tix li.is-on { color: #0a1224; }
@@ -184,7 +184,7 @@
 @media (max-height: 800px) {
   .bb-rack { margin: 0 0 0.55rem; }
   .bb-rack-name { margin-bottom: 0.2rem; font-size: 1.15rem; }
-  .bb-tix li { margin-bottom: 0.28rem; padding: 0.32rem 0.2rem; font-size: 1.2rem; }
+  .bb-tix li { margin-bottom: 0.28rem; padding: 0.32rem 0.2rem; font-size: 1.15rem; }
   .bb-racks.is-mega .bb-tix li { font-size: 1.05rem; }
 }
 .bb-steal {

@@ -132,6 +132,14 @@
   function joinOrder() { var l = players(), o = []; for (var i = 0; i < l.length; i++) o.push(l[i].pid); return o; }
   function nameOf(pid) { var row = room && room.players && room.players[pid]; return row && row.name ? cleanName(row.name) : "Someone"; }
   function avOf(pid) {
+    var list = players(), i, seen = {}, clash = false;
+    for (i = 0; i < list.length; i++) {
+      if (seen[list[i].av]) clash = true;
+      seen[list[i].av] = true;
+    }
+    if (clash) {
+      for (i = 0; i < list.length; i++) if (list[i].pid === pid) return E.AVATARS[i % E.AVATARS.length];
+    }
     var row = room && room.players && room.players[pid];
     var av = row && typeof row.av === "number" ? row.av : 0;
     return E.AVATARS[av] || E.AVATARS[0];
@@ -308,7 +316,7 @@
   }
 
   var BLURB = {
-    guess: "Lock a number. Closest without going over wins. An exact hit pays extra.",
+    guess: "Lock a number. An exact hit pays extra.",
     range: "Set a low and a high. The tightest range that holds the answer wins.",
     hilo: "Higher or lower than the number up here. A streak pays more.",
     show: ""

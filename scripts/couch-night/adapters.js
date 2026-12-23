@@ -390,9 +390,12 @@ async function driveDungeonFloor(session, feat) {
       await tapAttack(session.phones[i]);
       if (i === 0) await tapAbility(session.phones[i]);
     }
-    if (feat.crates || feat.chests) {
-      await stickHold(session.phones[0], -40, 0);
+    if ((feat.crates || feat.chests) && st && st.propList && st.propList[0] && st.players && st.players[0]) {
+      await stickHold(session.phones[0], st.propList[0].x - st.players[0].x, st.propList[0].y - st.players[0].y);
       await tapAttack(session.phones[0]);
+    }
+    if (st && st.dropList && st.dropList[0] && st.players && st.players[1]) {
+      await stickHold(session.phones[1], st.dropList[0].x - st.players[1].x, st.dropList[0].y - st.players[1].y);
     }
     await lib.sleep(220);
   }
@@ -478,31 +481,69 @@ async function playDungeons(session) {
     session.notes.push("co-op revive: no hero went down during the idle window; revive ring was not exercised");
   }
 
-  /* Clear remaining floors / boss. */
-  const endUntil = Date.now() + 120000;
-  const seenPhase = {};
+  /* Clear remaining floors, claim boons, take the exit, then the boss. */
+  const endUntil = Date.now() + 180000;
+  const seenBoss = {};
+  let opens = 0;
+  let picks = 0;
   while (Date.now() < endUntil) {
     const st = await dungeonState(session.tv);
-    if (st) seenPhase[st.phase] = true;
+    if (st && st.bossPhase) seenBoss[st.bossPhase] = true;
+    if (st && typeof st.opens === "number") opens = st.opens;
+    if (st && typeof st.picks === "number") picks = st.picks;
     if (st && st.phase === "victory") break;
     if (st && st.phase === "defeat") throw new Error("dungeons party wiped before victory");
-    for (let i = 0; i < session.phones.length; i++) {
-      const me = st && st.players && st.players[i] ? st.players[i] : null;
-      const foe = st && st.foeList && st.foeList[0] ? st.foeList[0] : { x: st && st.level >= 3 ? 730 : 520, y: 270 };
-      await stickHold(session.phones[i], me ? foe.x - me.x : 30, me ? foe.y - me.y : 0);
-      await tapAttack(session.phones[i]);
-      await tapAbility(session.phones[i]);
+    if (st && st.phase === "clear") {
+      for (let i = 0; i < session.phones.length; i++) {
+        const me = st.players && st.players[i] ? st.players[i] : null;
+        if (!me || me.down) continue;
+        const claimed = me.boonLv === st.level;
+        const boon = !claimed && st.boonList && st.boonList[i % st.boonList.length] ? st.boonList[i % st.boonList.length] : { x: 480, y: 160 };
+        await stickHold(session.phones[i], boon.x - me.x, boon.y - me.y);
+      }
+    } else {
+      for (let i = 0; i < session.phones.length; i++) {
+        const me = st && st.players && st.players[i] ? st.players[i] : null;
+        let tx = st && st.level >= 3 ? 700 : 520;
+        let ty = 270;
+        if (st && st.propList && st.propList[0] && i === 0) {
+          tx = st.propList[0].x;
+          ty = st.propList[0].y;
+        } else if (st && st.dropList && st.dropList[0] && i === 1) {
+          tx = st.dropList[0].x;
+          ty = st.dropList[0].y;
+        } else if (st && st.foeList && st.foeList[0]) {
+          tx = st.foeList[0].x;
+          ty = st.foeList[0].y;
+        }
+        await stickHold(session.phones[i], me ? tx - me.x : 30, me ? ty - me.y : 0);
+        await tapAttack(session.phones[i]);
+        await tapAbility(session.phones[i]);
+      }
     }
     await lib.sleep(220);
   }
   const end = await dungeonState(session.tv);
   if (!end || end.phase !== "victory") throw new Error("dungeons did not reach victory (phase " + (end && end.phase) + ")");
-
-  if (feat.boons) session.notes.push("boon pedestals driven when the clear phase showed them");
-  else session.notes.push("boon pedestals after floors 1-3 are PR #103 only");
-  if (feat.phases) session.notes.push("3-phase boss hooks present");
-  else session.notes.push("3-phase Epstein boss is PR #103 only; main uses a single dungeon lord");
-  if (!feat.crates) session.notes.push("crates, chests, and power-ups are PR #103 only");
+  if (feat.classes) {
+    for (let i = 0; i < session.phones.length; i++) {
+      const label = await session.phones[i].locator("#st-hero").innerText().catch(function () { return ""; });
+      if (label && label.indexOf(classes[i]) === -1) throw new Error(lib.NAMES[i] + " did not keep class " + classes[i]);
+    }
+  }
+  if (feat.boons) {
+    const claimed = end.players && end.players.some(function (p) { return (p.swift || 0) + (p.relic || 0) > 0 || (p.maxHp && p.maxHp > 120); });
+    if (!claimed) throw new Error("boon pedestals did not stick on any hero");
+  }
+  if (feat.phases && !(seenBoss[1] && seenBoss[2] && seenBoss[3])) {
+    throw new Error("boss phases seen: " + Object.keys(seenBoss).join(","));
+  }
+  if ((feat.crates || feat.chests) && opens < 1) throw new Error("no crate or chest was opened");
+  if (feat.power && picks < 1) session.notes.push("power-up drops were not picked up");
+  if (!feat.classes) session.notes.push("classes Knight/Mage/Rogue/Cleric are not in this dungeon build");
+  if (!feat.boons) session.notes.push("boon pedestals are not in this dungeon build");
+  if (!feat.phases) session.notes.push("3-phase boss is not in this dungeon build");
+  if (!feat.crates) session.notes.push("crates, chests, and power-ups are not in this dungeon build");
 
   const tvText = await session.tv.locator("body").innerText();
   if (/Connecting|Couldn't|permission/i.test(tvText) && !(await session.tv.locator("#tv-again").isVisible().catch(function () { return false; }))) {

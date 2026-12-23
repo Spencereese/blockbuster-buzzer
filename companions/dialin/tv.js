@@ -298,7 +298,8 @@
       if (!row) { podium += '<div class="di-step"></div>'; continue; }
       tied = false;
       for (var j = 0; j < places.length; j++) if (places[j] === places[slot] && j !== slot) tied = true;
-      podium += '<div class="di-step di-step-' + (slot + 1) + '"><i style="background:' + colorOf(row.p) + '"></i><b>' +
+      var stepN = (tied && places[slot] === 1) ? 1 : (slot + 1);
+      podium += '<div class="di-step di-step-' + stepN + '"><i style="background:' + colorOf(row.p) + '"></i><b>' +
         esc(nameOf(row.p)) + "</b><em>" + row.pts + '</em><div class="di-block">' + placeWord(places[slot] - 1, tied) + "</div></div>";
     }
     if (els["di-podium"]) els["di-podium"].innerHTML = podium;
