@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.141.5",
+  version: "2.141.6",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1300,7 +1300,7 @@ window.HUB = {
     {
       id: "dungeons",
       title: "Epstein Dungeons",
-      blurb: "Move together, swing, and clear the rooms.",
+      blurb: "Needs a TV. Created by Caleb",
       players: [1, 8],
       mins: 15,
       href: "companions/dungeons/index.html",
