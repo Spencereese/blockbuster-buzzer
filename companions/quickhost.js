@@ -14,7 +14,7 @@ import {
 import "../gn-bridge.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-export const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "vault", "blitz", "words", "wheel", "close", "charades", "dialin", "doodle", "punchline", "wtj", "ridgefire"];
+export const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "vault", "blitz", "words", "wheel", "close", "charades", "dialin", "doodle", "punchline", "priorities", "wtj", "ridgefire"];
 
 export function normalizeCode(value) {
   return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -60,6 +60,7 @@ export const INIT = {
   dialin: { dialin: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 6, mode: "ffa" } } },
   doodle: { doodle: { g: { stage: "lobby" } } },
   punchline: { punchline: { g: { stage: "lobby" } } },
+  priorities: { priorities: { g: { stage: "lobby" }, cfg: { pack: "mix", laps: 1 } } },
   wtj: { wtj: { g: { stage: "lobby" }, cfg: { jews: 1, prompts: 2, turn: 45 } } },
   ridgefire: { ridgefire: { g: { stage: "lobby" } } },
   vault: { vault: { stage: "lobby" } },

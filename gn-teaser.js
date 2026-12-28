@@ -108,7 +108,7 @@
     return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
   }
 
-  var STAGE_BASE = { blitz: "#0d111a", trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", vault: "#0d0f14", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", mole: "#0d111a", wtj: "#070e2a", ridgefire: "#070d22", dialin: "#12161f" };
+  var STAGE_BASE = { blitz: "#0d111a", trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", vault: "#0d0f14", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", priorities: "#0c1a1c", mole: "#0d111a", wtj: "#070e2a", ridgefire: "#070d22", dialin: "#12161f" };
 
   /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
   /* ---------- Ridgefire: coastal radar ridge at night (drawn) ---------- */
@@ -636,6 +636,23 @@
       out += lay("gt-pulse", 0, 0, 1600, 900, zones);
       out += lay("gt-beam", 0, 0, 1600, 900, needle, "transform-origin:73.75% 91.11%;");
       return out;
+    },
+    priorities: function () {
+      function row(y, n, fill, ink) {
+        return '<g transform="translate(0 ' + y + ')">' +
+          '<rect x="0" y="0" width="520" height="88" rx="18" fill="' + fill + '"/>' +
+          '<circle cx="48" cy="44" r="26" fill="#e8b84a"/>' +
+          '<text x="48" y="54" text-anchor="middle" font-size="28" font-weight="800" font-family="sans-serif" fill="#1a1408">' + n + "</text>" +
+          '<rect x="92" y="32" width="280" height="24" rx="8" fill="' + ink + '"/></g>';
+      }
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(1180, 400, 24, "rgba(255,255,255,0.045)") + '<circle cx="1180" cy="400" r="420" fill="' + f("gl") + '"/>' + vig(), "",
+        rad("bg", [[0, "#1a6a62"], [0.5, "#143034"], [1, "#0c1a1c"]], 'cx="72%" cy="42%" r="80%"') + rad("gl", [[0, "#e8b84a", 0.32], [1, "#e8b84a", 0]]) + VIG());
+      out += lay("gt-float", 820, 120, 620, 640,
+        row(0, "1", "#f4f0e4", "#1a6a62") + row(110, "2", "#d8fff8", "#1a4a52") + row(220, "3", "#f4f0e4", "#1a6a62") +
+        row(330, "4", "#ffe7a8", "#7a5410") + row(440, "5", "#f4c4bc", "#6a2418"));
+      out += spark(760, 140, 20, "#e8b84a", 0) + spark(1480, 680, 16, "#7ad0c8", 800);
+      return out;
     }
   };
 
@@ -655,6 +672,7 @@
     charades: { card: [560, 40, 1040], stage: [560, 0, 1040] },
     doodle: { card: [640, 120, 960], stage: [620, 60, 980] },
     punchline: { card: [640, 140, 960], stage: [620, 40, 980] },
+    priorities: { card: [640, 140, 960], stage: [620, 40, 980] },
     mole: { card: [640, 140, 960], stage: [620, 40, 980] },
     ridgefire: { card: [520, 140, 1040], stage: [500, 40, 1080] },
     vault: { card: [560, 100, 1020], stage: [520, 20, 1060] },
@@ -664,7 +682,7 @@
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
-  var BACK = { blitz: ["#2a2412", "#0d111a"], trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], vault: ["#2c2414", "#0d0f14"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], mole: ["#1a2438", "#0d111a"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"], dialin: ["#5b4bdb", "#12161f"] };
+  var BACK = { blitz: ["#2a2412", "#0d111a"], trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], vault: ["#2c2414", "#0d0f14"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], priorities: ["#1a6a62", "#0c1a1c"], mole: ["#1a2438", "#0d111a"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"], dialin: ["#5b4bdb", "#12161f"] };
   function sticker(id, n, body, defs) {
     var b = BACK[id.replace(/p\d$/, "")];
     return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
@@ -752,6 +770,11 @@
       ["Vote", function (id) { return sticker(id, 2, '<rect x="10" y="22" width="34" height="52" rx="8" fill="#fff6ea"/><rect x="52" y="22" width="34" height="52" rx="8" fill="#fff6ea"/><path d="M18 40h18M60 40h18" stroke="#6a1830" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="78" r="8" fill="#5ee0d0"/>'); }],
       ["Reveal", function (id) { return sticker(id, 3, '<rect x="14" y="28" width="68" height="44" rx="8" fill="#fff6ea"/><path d="M24 46h48" stroke="#6a1830" stroke-width="5" stroke-linecap="round"/><path d="' + starPath(48, 18, 12, 5) + '" fill="#f0b429"/>'); }]
     ],
+    priorities: [
+      ["See five", function (id) { return sticker(id, 1, '<rect x="18" y="16" width="60" height="14" rx="4" fill="#f4f0e4"/><rect x="18" y="36" width="60" height="14" rx="4" fill="#d8fff8"/><rect x="18" y="56" width="60" height="14" rx="4" fill="#ffe7a8"/><circle cx="28" cy="23" r="5" fill="#e8b84a"/><circle cx="28" cy="43" r="5" fill="#e8b84a"/><circle cx="28" cy="63" r="5" fill="#e8b84a"/>'); }],
+      ["Rank them", function (id) { return sticker(id, 2, '<rect x="16" y="18" width="64" height="60" rx="8" fill="#f4f0e4"/><path d="M28 34h40M28 48h32M28 62h24" stroke="#1a6a62" stroke-width="5" stroke-linecap="round"/><path d="M68 28v12M68 40l-6-6M68 40l6-6" fill="none" stroke="#e8b84a" stroke-width="3" stroke-linecap="round"/>'); }],
+      ["Lock in", function (id) { return sticker(id, 3, '<rect x="22" y="28" width="52" height="40" rx="8" fill="#e8b84a"/><path d="M34 48l8 8 16-18" fill="none" stroke="#1a1408" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'); }]
+    ],
     mole: [
       ["Peek", function (id) { return sticker(id, 1, '<rect x="18" y="16" width="60" height="64" rx="8" fill="#f7f3e8"/><path d="M28 34h40M28 48h28" stroke="#1a2438" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="68" r="8" fill="#f5b841"/>'); }],
       ["Clue", function (id) { return sticker(id, 2, '<rect x="12" y="20" width="72" height="56" rx="8" fill="#f7f3e8"/><path d="M22 38h52M22 52h34" stroke="#1a2438" stroke-width="5" stroke-linecap="round"/><circle cx="70" cy="28" r="8" fill="#2ecc71"/>'); }],
@@ -828,6 +851,7 @@
     charades: { href: "companions/charades/index.html", accent: "#ffd54a", ink: "#3a0d2e", base: "#3a0d2e" },
     doodle: { href: "companions/doodle/index.html", accent: "#ffd23f", ink: "#2a1a08", base: "#1d0f33" },
     punchline: { href: "companions/punchline/index.html", accent: "#f0b429", ink: "#2a1608", base: "#16080e" },
+    priorities: { href: "companions/priorities/index.html", accent: "#e8b84a", ink: "#1a1408", base: "#0c1a1c" },
     mole: { href: "companions/mole/index.html", accent: "#f5b841", ink: "#1a1408", base: "#0d111a" },
     wtj: { href: "companions/wtj/index.html", accent: "#f2c14e", ink: "#14204a", base: "#0b1430" },
     ridgefire: { href: "companions/ridgefire/index.html", accent: "#ff9f43", ink: "#2a1608", base: "#070d22" },

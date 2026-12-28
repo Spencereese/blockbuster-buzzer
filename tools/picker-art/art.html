@@ -671,6 +671,20 @@ var D = {
         '<rect x="78" y="164" width="124" height="18" rx="6" fill="#f5b841"/>' +
       '</g>',
       '<g filter="url(#sh)" font-family="Anton"><text x="90" y="640" font-size="150" fill="#f7f3e8">THE</text><text x="90" y="800" font-size="180" fill="#f5b841">MOLE</text></g>');
+  },
+  priorities: function () {
+    function row(y, n, fill) {
+      return '<g transform="translate(860 ' + y + ')" filter="url(#sh)">' +
+        '<rect x="0" y="0" width="560" height="92" rx="20" fill="' + fill + '"/>' +
+        '<circle cx="52" cy="46" r="28" fill="#e8b84a"/>' +
+        '<text x="52" y="56" text-anchor="middle" font-size="30" font-weight="800" font-family="sans-serif" fill="#1a1408">' + n + "</text>" +
+        '<rect x="100" y="34" width="300" height="24" rx="8" fill="#1a6a62"/></g>';
+    }
+    return finish('<radialGradient id="bg" cx="72%" cy="42%" r="80%"><stop offset="0" stop-color="#1a6a62"/><stop offset="0.5" stop-color="#143034"/><stop offset="1" stop-color="#0c1a1c"/></radialGradient>',
+      '<rect width="1600" height="900" fill="url(#bg)"/>' + rays(1180, 400, 24, "rgba(255,255,255,0.045)") +
+      '<circle cx="1180" cy="400" r="330" fill="#e8b84a" opacity="0.26" filter="url(#glow)"/>' +
+      row(140, "1", "#f4f0e4") + row(250, "2", "#d8fff8") + row(360, "3", "#f4f0e4") + row(470, "4", "#ffe7a8") + row(580, "5", "#f4c4bc"),
+      '<g filter="url(#sh)" font-family="Titan One"><text x="90" y="700" font-size="120" fill="#fff">PRIORITIES</text></g>');
   }
 };
 document.body.innerHTML = D[G] ? D[G]() : "unknown game";

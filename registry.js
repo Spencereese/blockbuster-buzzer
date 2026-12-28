@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.141.11",
+  version: "2.142.0",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -853,6 +853,57 @@ window.HUB = {
       }
     },
     {
+      id: "priorities",
+      title: "Priorities",
+      blurb: "Rank five items. Guess the VIP.",
+      players: [3, 10],
+      mins: 12,
+      href: "companions/priorities/index.html",
+      mark: "Rank",
+      ready: true,
+      category: "game",
+      shelf: "party",
+      theme: {
+        bg: "#0c1a1c",
+        bgGlow: "#1a4a52",
+        bgDeep: "#071012",
+        surface: "#143034",
+        surface2: "#0f2428",
+        ink: "#f4f0e4",
+        inkDim: "#c5d4d0",
+        accent: "#e8b84a",
+        accentHi: "#ffe7a8",
+        accentInk: "#1a1408",
+        line: "rgba(232, 184, 74, 0.6)",
+        danger: "#e07a6a",
+        dangerHi: "#ffb4a8",
+        bar: "rgba(7, 16, 18, 0.94)",
+        barInk: "#e8b84a",
+        glow: "rgba(232, 184, 74, 0.35)",
+        markFrom: "#1a6a62",
+        markTo: "#0c1a1c",
+        markInk: "#ffe7a8",
+        title: "#ffe7a8",
+        focus: "#ffe7a8",
+        hot: "#7ad0c8",
+        overBg: "#1a3a38",
+        overInk: "#f4f0e4",
+        bannerBg: "rgba(12, 26, 28, 0.92)",
+        themeColor: "#0c1a1c",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #1a6a62 0%, #143034 55%, #0c1a1c 100%)"
+      },
+      rules: {
+        summary: [
+          "3 to 10 players. One player is the VIP each round. The VIP rotates.",
+          "Five items appear. The VIP ranks them from 1 Love It to 5 Hate It.",
+          "Everyone else guesses that same order on their phone, then locks in.",
+          "Each exact slot is 1 point. A 5 of 5 is a Perfect sweep.",
+          "The host can run one or two rounds per player. Highest score wins."
+        ]
+      }
+    },
+    {
       id: "punchline",
       title: "Punchline",
       blurb: "Write the funnier line. The room votes.",
@@ -1587,7 +1638,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

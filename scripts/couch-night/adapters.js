@@ -187,6 +187,20 @@ async function playDoodle(session) {
   }
 }
 
+async function playPriorities(session) {
+  await lib.until("priorities rank", 25000, async function () {
+    for (let i = 0; i < session.phones.length; i++) {
+      if (await lib.visible(session.phones[i], "#lock")) return true;
+    }
+    return false;
+  });
+  for (let i = 0; i < session.phones.length; i++) {
+    await lib.clickIf(session.phones[i], "#lock", 6000);
+  }
+  await lib.sleep(1200);
+  await lib.clickIf(session.tv, "#tv-reveal", 2000);
+}
+
 async function playPunchline(session) {
   for (let i = 0; i < session.phones.length; i++) {
     await lib.fillIf(session.phones[i], "#ans0", "line a " + i);
@@ -657,6 +671,7 @@ const adapters = {
   },
   doodle: { play: function (s, g) { return playStandard(s, g, playDoodle); } },
   punchline: { play: function (s, g) { return playStandard(s, g, playPunchline); } },
+  priorities: { play: function (s, g) { return playStandard(s, g, playPriorities); } },
   mole: { play: function (s, g) { return playStandard(s, g, playMole); } },
   wtj: { play: function (s, g) { return playStandard(s, g, playWtj); } },
   ridgefire: { play: function (s, g) { return playStandard(s, g, playRidgefire); } },
