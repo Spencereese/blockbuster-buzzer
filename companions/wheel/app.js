@@ -40,6 +40,7 @@ let offset = 0;
 let mode = "";
 let solveDraft = "";
 let solveFor = "";
+let solvePh = "";
 let lastHtml = "";
 let sending = false;
 let sendingA = -1;
@@ -599,7 +600,10 @@ async function doMove(k, v) {
   /* Stay on the vowel keys after a buy so you can buy another, but Spin
      stays available on that screen too. */
   if (k !== "vowel") mode = "";
-  if (k === "solve") solveDraft = "";
+  if (k === "solve") {
+    solveDraft = "";
+    solveHoldWanted = false;
+  }
   if (navigator.vibrate) { try { navigator.vibrate(k === "spin" ? [20, 30, 40] : 15); } catch (e) {} }
   if (k === "spin") { restRot = null; landHold = 0; }
   sending = true;
@@ -767,7 +771,7 @@ function turnHtml() {
     if (!locked && mode === "solve") {
       return `<p class="wl-waitbig">Toss-up</p>${tip}
         <label class="field wl-field" for="solve-text"><span>Your answer</span>
-        <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" value="${esc(solveDraft)}"></label>
+        <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle"></label>
         <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Buzz</button>
         <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>`;
     }
@@ -778,7 +782,7 @@ function turnHtml() {
     if (!me) return `<p class="wl-waitbig">${esc(who)}'s bonus</p><p class="bb-status">10 seconds. One solve.</p>`;
     return `${ringMarkup("wl-ring")}<p class="wl-waitbig">Bonus puzzle</p><p class="bb-status">10 seconds. One solve.</p>${tip}
       <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
-      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" value="${esc(solveDraft)}"></label>
+      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle"></label>
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button></div>`;
   }
   if (S.spd && S.ph === "turn") {
@@ -820,7 +824,7 @@ function turnHtml() {
   if (mode === "solve") {
     return `${ringMarkup("wl-ring")}<p class="bb-status">Solve the puzzle.</p>${tip}
       <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
-      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" value="${esc(solveDraft)}"></label>
+      <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle"></label>
       <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
       <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>${waiting}`;
   }
@@ -895,6 +899,118 @@ function noteAnnounce() {
 function isSpinMoment() {
   if (S && (S.spd || S.ph === "toss" || S.ph === "bonus")) return false;
   return !!(S && !mode && myTurn() && ((S.ph === "turn" && !announcing()) || S.ph === "spun" || (landHold && Date.now() < landHold)));
+}
+
+function solveStillValid() {
+  if (!S || !room || (wn().stage || "lobby") !== "play") return false;
+  if (S.ph === "bonus") return myTurn();
+  if (S.ph === "toss") {
+    if ((S.out || "").indexOf(uid + ",") !== -1) return false;
+    return mode === "solve";
+  }
+  return S.ph === "turn" && myTurn() && mode === "solve" && !S.spd;
+}
+
+function liveSolveInput() {
+  const input = $("solve-text");
+  return !!(input && els.view && els.view.contains(input));
+}
+
+function swapNode(oldEl, html) {
+  if (!oldEl || !html) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = html;
+  const next = wrap.firstElementChild;
+  if (next) oldEl.replaceWith(next);
+}
+
+/* While Solve is open, rewrite the board, scores, and status in place.
+   Replacing #view.innerHTML would destroy the focused input and drop the
+   iOS keyboard, and a later focus() from Firebase cannot reopen it. */
+function patchSolveView() {
+  if (!S || !els.view) return;
+  const play = els.view;
+  const mine = (S.rb || {})[uid] || 0;
+  const total = (S.tot || {})[uid] || 0;
+  const round = play.querySelector(".wl-round");
+  if (round) {
+    round.innerHTML = `Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""} · This round <b>${E.money(mine)}</b> · Total <b>${E.money(total)}</b>`;
+  }
+  const cat = play.querySelector(".wl-cat");
+  const board = play.querySelector(".wl-board");
+  if (cat || board) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = boardHtml();
+    const nextCat = wrap.querySelector(".wl-cat");
+    const nextBoard = wrap.querySelector(".wl-board");
+    if (cat && nextCat) cat.textContent = nextCat.textContent;
+    if (board && nextBoard) {
+      board.setAttribute("aria-label", nextBoard.getAttribute("aria-label") || "");
+      board.innerHTML = nextBoard.innerHTML;
+    }
+  }
+  const bhtml = bannerHtml();
+  const banner = play.querySelector(".wl-banner");
+  if (banner && bhtml) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = bhtml;
+    const next = wrap.firstElementChild;
+    if (next) {
+      banner.className = next.className;
+      banner.textContent = next.textContent;
+    }
+  }
+  const scores = play.querySelector(".wl-scores");
+  if (scores) swapNode(scores, scoresHtml());
+  const used = play.querySelector(".wl-used");
+  if (used) swapNode(used, usedHtml());
+  const turn = play.querySelector(".wl-turn");
+  if (!turn) return;
+  let noteEl = turn.querySelector(".wl-note");
+  if (note) {
+    if (!noteEl) {
+      noteEl = document.createElement("p");
+      noteEl.className = "wl-note";
+      noteEl.setAttribute("role", "alert");
+      const anchor = turn.querySelector(".bb-status") || turn.querySelector(".wl-waitbig");
+      if (anchor) anchor.after(noteEl);
+      else turn.insertBefore(noteEl, turn.firstChild);
+    }
+    noteEl.textContent = note;
+  } else if (noteEl) noteEl.remove();
+  let waitEl = turn.querySelector(".fine.t-left");
+  if (sending) {
+    if (!waitEl) {
+      waitEl = document.createElement("p");
+      waitEl.className = "fine t-left";
+      waitEl.textContent = "Sending\u2026";
+      turn.appendChild(waitEl);
+    }
+  } else if (waitEl) waitEl.remove();
+}
+
+let solveHoldWanted = false;
+async function writeSolveHold(on) {
+  if (!code || !room || !S) return;
+  if (on && (S.ph !== "turn" || !myTurn() || S.spd || !E.timerOn(S))) return;
+  const now = serverNow();
+  try {
+    await runTransaction(ref(db, path() + "/wheel"), (w) => {
+      if (!w || typeof w.s !== "string") return;
+      let state;
+      try { state = JSON.parse(w.s); } catch (e) { return; }
+      if (!state || state.opt === 1) return;
+      const next = on ? E.holdSolve(state, uid, now) : E.releaseSolve(state, uid, now);
+      if (!next || next === state) return;
+      const out = {};
+      Object.keys(w).forEach((k) => { out[k] = w[k]; });
+      out.s = JSON.stringify(next);
+      out.a = (typeof w.a === "number" ? w.a : 0) + 1;
+      if (out.hb !== undefined) delete out.hb;
+      return out;
+    });
+  } catch (e) { console.warn(e); }
+  if (on && !solveHoldWanted) await writeSolveHold(false);
 }
 
 function renderPlay() {
@@ -1115,10 +1231,26 @@ function render() {
   els.play.classList.toggle("is-ingame", stage !== "lobby");
   paintQuick(stage);
   setHint(stage === "lobby" ? (room.tvId ? "The TV is showing this room." : "Everyone joins with this code, or scans the TV's QR code.") : "");
+  /* Toss-up ending (solved, timed out, or letters done) must close the box
+     even when this phone now has the spin. */
+  if (S && solvePh === "toss" && S.ph !== "toss") {
+    mode = "";
+    solveDraft = "";
+  }
+  if (S) solvePh = S.ph;
+  else solvePh = "";
   /* Anyone may buzz during a toss-up, so keep the answer box open there. */
-  if (S && S.ph !== "toss" && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
-  const pzKey = S ? (S.r || "") + ":" + ((S.pz && S.pz[(S.r || 1) - 1] != null) ? S.pz[(S.r || 1) - 1] : "") : "";
-  if (pzKey !== solveFor) { solveFor = pzKey; solveDraft = ""; }
+  if (S && S.ph !== "toss" && S.ph !== "bonus" && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
+  if (S && S.ph === "toss" && (S.out || "").indexOf(uid + ",") !== -1) {
+    mode = "";
+    solveDraft = "";
+  }
+  const pzKey = S ? (S.r || "") + ":" + ((S.pz && S.pz[(S.r || 1) - 1] != null) ? S.pz[(S.r || 1) - 1] : "") + ":" + (S.ph === "bonus" ? "b" + S.bz : "") : "";
+  if (pzKey !== solveFor) { solveFor = pzKey; solveDraft = ""; if (mode === "solve") mode = ""; }
+  if (!solveStillValid()) {
+    if (mode === "solve") mode = "";
+    solveDraft = "";
+  }
   if (S && stage === "play") {
     const buzz = myTurn() && S.ph === "turn" ? S.r + ":" + S.e.id : "";
     if (buzz && buzz !== lastTurnBuzz && navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }
@@ -1126,20 +1258,22 @@ function render() {
   }
   noteAnnounce();
   noteCue(stage);
-  let html = "";
-  if (stage === "lobby") { html = renderLobby(); if (isHost()) publishOpt(); }
-  else if (stage === "over") html = renderOver();
-  else html = renderPlay();
-  const focused = document.activeElement && document.activeElement.id === "solve-text";
-  if (html !== lastHtml) {
+  const keepSolve = solveStillValid() && liveSolveInput();
+  let html = lastHtml;
+  if (!keepSolve) {
+    html = "";
+    if (stage === "lobby") { html = renderLobby(); if (isHost()) publishOpt(); }
+    else if (stage === "over") html = renderOver();
+    else html = renderPlay();
+  }
+  if (keepSolve) {
+    patchSolveView();
+  } else if (html !== lastHtml) {
     els.view.innerHTML = html;
     lastHtml = html;
     bindView();
-    if (focused && $("solve-text")) {
-      const input = $("solve-text");
-      input.focus();
-      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
-    }
+    const input = $("solve-text");
+    if (input && solveDraft && !input.value) input.value = solveDraft;
   }
   paintHostTools();
   paintRowLeave();
@@ -1372,8 +1506,25 @@ function bindView() {
   on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
-  on("act-solve", () => { mode = "solve"; note = ""; render(); setTimeout(() => { const i = $("solve-text"); if (i) i.focus(); }, 0); });
-  on("cancel", () => { mode = ""; note = ""; render(); });
+  on("act-solve", () => {
+    mode = "solve";
+    note = "";
+    render();
+    if (S && S.ph === "turn") {
+      solveHoldWanted = true;
+      writeSolveHold(true);
+    }
+    setTimeout(() => { const i = $("solve-text"); if (i) i.focus(); }, 0);
+  });
+  on("cancel", () => {
+    const held = solveHoldWanted || !!(S && S.ph === "turn" && S.svl);
+    solveHoldWanted = false;
+    mode = "";
+    solveDraft = "";
+    note = "";
+    render();
+    if (held) writeSolveHold(false);
+  });
   on("solve-go", () => doMove("solve", solveDraft));
   on("take-over", () => takeOver());
   on("wl-leave", () => askLeave());
