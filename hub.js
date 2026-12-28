@@ -48,6 +48,7 @@
     { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act the clue. No talking. Your team guesses." },
     { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write it, draw it, guess it. See how it goes wrong." },
     { id: "punchline", players: [3, 10], occasion: ["party", "family"], href: "companions/punchline/index.html", blurb: "Write the funnier line. The room votes." },
+    { id: "priorities", players: [3, 10], occasion: ["party", "family"], href: "companions/priorities/index.html", blurb: "Rank five items. Guess the VIP." },
     { id: "dialin", players: [2, 10], occasion: ["party", "family", "couples"], href: "companions/dialin/index.html", blurb: "Spectrum clues. Slide the dial." },
     { id: "mole", players: [3, 10], occasion: ["party", "family"], href: "companions/mole/index.html", blurb: "One secret word. One hidden mole. Blend in or catch the bluff." },
     { id: "wtj", players: [4, 10], occasion: ["party", "family"], href: "companions/wtj/index.html", blurb: "Secret roles. Blend in, or spot who doesn't fit." },
