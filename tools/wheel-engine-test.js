@@ -156,6 +156,20 @@ var started = JSON.parse(ticked.wheel.s);
 ok(ticked.wheel.stage === "play" && started.n === 2 && started.tm === 0 && started.pk === "easy", "host settings travel with the start");
 ok(E.describe({ k: "time", p: "a" }, names).text.indexOf("Time's up") === 0, "a timeout says whose clock ran out");
 
+s = E.newGame(["a", "b"], [0], 1000, 30);
+var held = E.holdSolve(s, "a", 8000);
+ok(held.svl === 1 && held.svlLeft === 23000 && held.td === 8000 + E.SOLVE_HOLD_MS, "opening Solve holds the turn clock for a long type");
+ok(E.expireTurn(held, 1000 + 30000) === held, "the original 30s deadline does not boot a player who is solving");
+ok(E.holdSolve(held, "b", 9000) === held, "only the current player can hold the Solve clock");
+var released = E.releaseSolve(held, "a", 12000);
+ok(!released.svl && released.td === 12000 + 23000, "canceling Solve restores the time that was left");
+var heldOut = E.expireTurn(held, held.td);
+ok(heldOut.e.k === "time" && E.current(heldOut) === "b" && !heldOut.svl, "a Solve hold still ends if the generous window runs out");
+var bonusHold = E.newGame(["a", "b"], [0, 1], 1000, 30, { bonus: 1, toss: 0 });
+bonusHold.ph = "bonus";
+bonusHold.td = 11000;
+ok(E.holdSolve(bonusHold, "a", 2000) === bonusHold, "bonus keeps its own 10 second clock");
+
 /* ---------- wheel lands on a wedge center ---------- */
 var coast = E.coastFromVel(12, 0.03);
 ok(coast.ms >= 2400 && E.wedgeAt(coast.rot) === coast.w, "a light flick still spins and stops on a wedge center");

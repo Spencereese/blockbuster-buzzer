@@ -385,6 +385,7 @@
     for (i = 0; i < state.o.length; i++) state.rb[state.o[i]] = 0;
     state.ph = "solved";
     state.nx = now + NEXT_MS;
+    clearSolveHold(state);
     event(state, { k: "solve", p: pid, amt: amt, last: state.r >= state.n }, now);
   }
 
@@ -463,11 +464,43 @@
   }
 
   var DEFAULT_TURN_SEC = 30;
+  /* Generous window so a long puzzle can be typed without the turn clock
+     booting the player. Other phones and the TV honor the same deadline. */
+  var SOLVE_HOLD_MS = 90000;
   function turnSec(v) {
     var n = typeof v === "number" && isFinite(v) ? v : DEFAULT_TURN_SEC;
     return clamp(Math.round(n), 10, 90);
   }
   function timerOn(state) { return !state || state.tm !== 0; }
+  function clearSolveHold(state) {
+    if (!state) return state;
+    if (state.svl) delete state.svl;
+    if (state.svlLeft != null) delete state.svlLeft;
+    return state;
+  }
+  /* Pause the turn clock while the current player is typing a Solve.
+     The deadline moves out to SOLVE_HOLD_MS so a disconnect cannot stall
+     the table forever. Toss-up and bonus keep their own clocks. */
+  function holdSolve(state, pid, now) {
+    if (!state || current(state) !== pid) return state;
+    if (state.ph !== "turn" || state.spd) return state;
+    if (!timerOn(state) || typeof state.td !== "number" || !state.td) return state;
+    if (state.svl) return state;
+    var s = clone(state);
+    s.svl = 1;
+    s.svlLeft = Math.max(0, s.td - now);
+    s.td = now + SOLVE_HOLD_MS;
+    return s;
+  }
+  function releaseSolve(state, pid, now) {
+    if (!state || !state.svl) return state;
+    if (current(state) !== pid) return state;
+    var s = clone(state);
+    var left = typeof s.svlLeft === "number" ? s.svlLeft : 0;
+    clearSolveHold(s);
+    if (timerOn(s) && s.ph === "turn") s.td = now + Math.max(0, left);
+    return s;
+  }
   function houseMul() {
     var h = window.GnHouse;
     var m = h && h.mul ? h.mul() : 1;
@@ -476,6 +509,7 @@
   function armTurn(state, now) {
     var base;
     if (!state) return state;
+    clearSolveHold(state);
     if (!timerOn(state)) { state.ts = 0; state.td = 0; return state; }
     base = state.opt && typeof state.opt.timer === "number" ? state.opt.timer : (state.ts || DEFAULT_TURN_SEC);
     if (!base) { state.ts = 0; state.td = 0; return state; }
@@ -709,6 +743,7 @@
         } else event(s, { k: "bmiss", p: pid }, now);
         s.ph = "over";
         s.td = 0;
+        clearSolveHold(s);
         return { ok: true, state: s };
       }
       if (letters(v) === letters(answer)) finishRound(s, pid, now);
@@ -810,6 +845,7 @@
     var s = clone(state);
     s.ph = "over";
     s.td = 0;
+    clearSolveHold(s);
     event(s, { k: "bmiss", p: pid || current(s) }, now);
     return s;
   }
@@ -927,6 +963,7 @@
     if (!timerOn(state) || (state.ph !== "turn" && state.ph !== "letter")) return state;
     if (typeof state.td !== "number" || !state.td || now < state.td) return state;
     var s = clone(state);
+    clearSolveHold(s);
     event(s, { k: "time", p: current(s) }, now);
     pass(s, now);
     return s;
@@ -1334,7 +1371,7 @@
     PACKS: PACKS, ROUND_CHOICES: ROUND_CHOICES, TIMER_CHOICES: TIMER_CHOICES,
     SPIN_MS: SPIN_MS, VOWEL_COST: VOWEL_COST, MIN_SOLVE: MIN_SOLVE, GIFT: GIFT, NEXT_MS: NEXT_MS, STEP: STEP,
     TOSS_BONUS: TOSS_BONUS, BONUS_PAY: BONUS_PAY, SPEED_PAY: SPEED_PAY, SPEED_MS: SPEED_MS,
-    DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, turnSec: turnSec, timerOn: timerOn, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn,
+    DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, SOLVE_HOLD_MS: SOLVE_HOLD_MS, turnSec: turnSec, timerOn: timerOn, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn, holdSolve: holdSolve, releaseSolve: releaseSolve,
     isLetter: isLetter, isVowel: isVowel, isConsonant: isConsonant, letters: letters, count: count,
     hidden: hidden, allShown: allShown, layout: layout, boardFits: boardFits, puzzleOf: puzzleOf, current: current,
     packId: packId, roundCount: roundCount, timerChoice: timerChoice, normalizeOpt: normalizeOpt, optionsOf: optionsOf, settingsLine: settingsLine, inPack: inPack,
