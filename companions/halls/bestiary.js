@@ -700,6 +700,13 @@
     GRP: { h0: 1.24, hn: 0.135, p0: 1.0, pn: 0.175 },
     PAIR_PW: 0.9,
     OPEN_HP: { 1: 0.8, 2: 0.78, 3: 0.96, 4: 0.97, 5: 1.22, 6: 1.22 },
+    /* Standard 5–6p: PR #159 raised OPEN_HP to 1.22 to hold win rates, which
+       stretched fights and spiked KOs. Ease HP/power/sweeps on Standard only
+       so Wild stays on the original large-party curve. */
+    STD_OPEN_HP: { 5: 1.08, 6: 1.22 },
+    OPEN_PW: { 5: 0.80, 6: 1.06 },
+    OPEN_SWEEP: { 5: 0.62, 6: 0.62 },
+    OPEN_AOE: { 6: 0.77 },
     WG: { 3: { 4: [1.04, 1.08], 6: [1.06, 1.12] }, 4: { 4: [1.06, 1.16], 6: [1.12, 1.24] }, 5: { 4: [1.05, 1.16], 6: [1.12, 1.24] }, 6: { 4: [1.02, 1.16], 6: [1.1, 1.22] } },
     V8: { hpg: 1.26, pwg: 1.2, combo: 0.22, burst: 2.05, cap: 40, stg: 1.45, p2: 1.1, hp: 1.02, gain: { crit: 20, combo: 25, status: 15, spirit: 15, hit: 10, scheer: 15, sbreak: 10 } }
   };

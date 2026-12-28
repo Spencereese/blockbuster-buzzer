@@ -1172,13 +1172,23 @@
     if (np > 1 && n > 1) pw = Math.round(pw * (V8().pwg || 1));
     /* Two-player tables land fewer combos, so keepers hit a little softer. */
     if (np === 2) pw = Math.max(2, Math.round(pw * (W.PAIR_PW || 0.9)));
+    /* 5–6 player Standard tables field more bodies, so the same keeper power
+       KOs more creatures per sweep. Ease large-party power on Standard only
+       so Wild stays challenging. 2–4p keepers are unchanged. */
+    var largeStd = np >= 5 && S.cfg.d === "standard" && S.cfg.m !== "first";
+    if (largeStd) {
+      var OP = W.OPEN_PW || { 5: 0.80, 6: 1.06 };
+      pw = Math.max(2, Math.round(pw * (typeof OP === "number" ? OP : OP[Math.min(6, np)] || 1)));
+    }
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
        at new-player pace (solo has no team-move beat, so its keeper gets a bit more). */
     /* v5g: the secret weak spot (a free x1.5 for one type) is gone; keepers give a little HP back so win rates hold. */
     var OH = W.OPEN_HP || { 1: 0.8, 2: 0.9, 3: 0.94, 4: 0.94, 5: 0.97, 6: 1 };
-    hp = Math.round(hp * (typeof OH === "number" ? OH : OH[Math.min(6, Math.max(1, np))] || 1));
+    var oh = typeof OH === "number" ? OH : OH[Math.min(6, Math.max(1, np))] || 1;
+    if (largeStd && W.STD_OPEN_HP && W.STD_OPEN_HP[np]) oh = W.STD_OPEN_HP[np];
+    hp = Math.round(hp * oh);
     if (S.cfg.m === "first") { pw = Math.min(pw, np === 1 ? 3 : 4); hp = Math.round(hp * (np === 1 ? 1.75 : 1.6)); }
     /* v8: combos, stagger and Team Burst add team damage, so group keepers get a little more HP (tuned with sim8). */
     hp = Math.round(hp * (V8().hp || 1) * (np > 1 ? V8().hpg || 1 : 1));
@@ -1236,7 +1246,16 @@
         if (others.length) it.u2 = pick(r, others);
       }
     }
-    else if (k === "sweep") it.n = Math.max(1, Math.round(pw * 0.8 * m));
+    else if (k === "sweep") {
+      /* Large parties field more creatures, so a full-table sweep KOs more
+         bodies even when the run still wins. Ease sweep damage at 5–6p. */
+      var sweepMul = 0.8;
+      if ((b.np || 1) >= 5 && S.cfg.d === "standard" && S.cfg.m !== "first") {
+        var OS = W.OPEN_SWEEP || { 5: 0.62, 6: 0.62 };
+        sweepMul = typeof OS === "number" ? OS : (OS[Math.min(6, b.np)] || 0.8);
+      }
+      it.n = Math.max(1, Math.round(pw * sweepMul * m));
+    }
     else if (k === "blast") it.n = Math.round(pw * 2.6 * m);
     else if (k === "thorns") it.n = Math.max(1, Math.round(pw * 0.5 * m));
     else if (k === "hex") { it.u = targetFor(S, ctx, r); it.n = Math.max(1, Math.round(pw * 0.7 * m)); it.t = b.typ; }
@@ -1265,6 +1284,14 @@
     }
     if (it.need && S.cfg.m === "first") { it.tut = 1; it.n = Math.max(1, Math.round(pw * 0.6)); }
     if (k === "grab") { it.u = grabTarget(S, ctx); it.n = 0; }
+    /* 6-player tables take every AoE hit on more bodies. Ease those hits so a
+       winning run does not pile up KOs, and leave Crown Quake / swipe as the
+       late-run wipe threat. */
+    if ((b.np || 1) >= 6 && S.cfg.d === "standard" && S.cfg.m !== "first" && it.n && k !== "crown" && k !== "swipe" && k !== "hex" && k !== "pincer" && k !== "mend" && k !== "charge" && k !== "grab") {
+      var OA = W.OPEN_AOE || { 6: 0.77 };
+      var aoeMul = typeof OA === "number" ? OA : (OA[6] || 1);
+      if (aoeMul !== 1) it.n = Math.max(1, Math.round(it.n * aoeMul));
+    }
     if (hall.id === "hollow-stair" && b.ph >= 1) {
       var tri = ["ember", "brine", "bramble"];
       it.nt = tri[(tri.indexOf(b.typ) + 1) % 3];

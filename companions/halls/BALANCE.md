@@ -130,7 +130,7 @@ First tune on this PR:
 - `OPEN_HP`: `{ 1: 0.8, 2: 0.68, 3: 0.9, 4: 0.97, 5: 1, 6: 1.02 }`
 - `V8`: `{ hpg: 1.32, pwg: 1.26, combo: 0.22, burst: 2.05, cap: 40, stg: 1.45, p2: 1.12, hp: 1.12 }`
 
-Revised values now in `bestiary.js`:
+Revised values from the PR #159 pass:
 
 - `GRP`: `{ h0: 1.24, hn: 0.135, p0: 1.0, pn: 0.175 }`
 - `OPEN_HP`: `{ 1: 0.8, 2: 0.78, 3: 0.96, 4: 0.97, 5: 1.22, 6: 1.22 }`
@@ -174,3 +174,67 @@ ECLIPSE! 21,995, WILDFIRE! 16,334, STATUS COMBO! 12,260, STEAM BURST! 11,492, CO
 First Trail still clears about every time. That is the teaching run. A fully coordinated coop table still wins almost every Standard run: the bots answer every team move and fire every Burst. Mixed tables, the closer stand-in for a living room, now lose often enough that gyms matter, and every Standard mixed party size sits between 80% and 88%.
 
 No hub version bump, no service-worker cache bump, no Firebase deploy, no `database.rules.json` change. The simulator lives in `tools/` so it is not a shipped TV asset.
+
+## Large-party KO pass
+
+PR #159 left 2p–4p Standard mixed in a good place, but 5p and 6p winning runs still piled up KOs: **35.58** and **34.60** KOs/run versus about 23.8 / 24.0 before that pass.
+
+### Why 5p and 6p spiked
+
+The simulator and keeper math pointed at three stacked Standard effects, not at `WG` (that table only applies on Wild):
+
+1. **`OPEN_HP` jumped from 0.97 at 4p to 1.22 at 5p and 6p.** Standard hall 2 went from 287 HP at 4p to 465 at 5p and 582 at 6p. Hall 6 went from 691 to 1,125 and 1,403. Extra HP made halls longer, so more bodies stayed in the fight.
+2. **`GRP` power still climbs with party size** (`pn: 0.175`). Standard hall 6 power was 24 at 4p, 30 at 5p, and 36 at 6p. A sweep is `0.8 × power` to every fielded creature, so 6p sweeps hit harder *and* hit more creatures.
+3. **Swipe already hits two seats at 4p+.** Combined with Crown Quake on hall 6, a mixed table can win the run and still lose a pile of creatures.
+
+Cutting only `OPEN_HP` made 5p–6p too easy and barely moved 5p KOs. Cutting only power did the same. The KO spike needed shorter Standard halls *and* softer full-table hits, while Wild kept the old large-party curve so it stayed challenging.
+
+### What changed
+
+These knobs apply only on Standard, and not on First Trail. 2p–4p keepers are unchanged. Wild still uses `OPEN_HP` 1.22 at 5p–6p and the original sweep / AoE numbers.
+
+- `STD_OPEN_HP`: `{ 5: 1.08, 6: 1.22 }` — 5p Standard HP comes down from 1.22; 6p HP stays 1.22 so mixed 6p tables still lose often enough.
+- `OPEN_PW`: `{ 5: 0.80, 6: 1.06 }` — 5p power eases; 6p power ticks up a little so Crown Quake and swipe can still wipe a sloppy table after AoE is softer.
+- `OPEN_SWEEP`: `{ 5: 0.62, 6: 0.62 }` — Standard 5p–6p sweeps use 0.62 instead of 0.8.
+- `OPEN_AOE`: `{ 6: 0.77 }` — other 6p Standard AoE hits (blast, drain, stampede, and the already-eased sweep) take another 0.77. Crown Quake, swipe, hex, and pincer stay full strength.
+
+Standard hall 2 / hall 6 after this pass: 4p 287/14 and 691/24 (unchanged), 5p 413/14 and 995/24, 6p 582/24 and 1,403/38.
+
+`GRP`, `WG`, `V8`, creature stats, and move power are unchanged. Combo / stagger / Team Burst labels still read the engine helpers.
+
+### After: 3,200 runs, seed 1
+
+Same grid as the earlier lab. Before is the PR #159 revised grid.
+
+| Slice | Before win | After win | After turns | After KO |
+| --- | --- | --- | --- | --- |
+| All runs | 77.8% | 79.3% | 38.1 | 17.71 |
+| First Trail | 99.9% | 99.9% | 7.9 | 0.12 |
+| Standard | 79.4% | 82.1% | 53.3 | 21.91 |
+| Quick | 75.5% | 78.9% | 36.1 | 16.33 |
+| Wild | 56.4% | 56.4% | 55.0 | 32.47 |
+| random | 40.6% | 44.1% | | |
+| greedy | 88.1% | 89.1% | | |
+| coop | 99.4% | 99.5% | | |
+| mixed | 83.0% | 84.5% | | |
+
+Party-size win rates after this pass: 79.8% (2p), 80.0% (3p), 77.7% (4p), 79.5% (5p), 79.5% (6p). 2p–4p match the PR #159 grid exactly.
+
+Standard mixed, 40 runs per party size, seed 1 (`--mode standard --strat mixed`):
+
+| Party | Before win | Before KO | Before turns | After win | After KO | After turns |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2p | 80.0% | 9.68 | 51.9 | 80.0% | 9.68 | 51.9 |
+| 3p | 87.5% | 16.27 | 56.0 | 87.5% | 16.27 | 56.0 |
+| 4p | 85.0% | 25.05 | 55.7 | 85.0% | 25.05 | 55.7 |
+| 5p | 85.0% | 35.58 | 59.6 | 85.0% | 26.30 | 53.7 |
+| 6p | 85.0% | 34.60 | 56.7 | 87.5% | 27.45 | 56.5 |
+| All | 84.5% | 24.24 | 56.0 | 85.0% | 20.95 | 54.8 |
+
+5p Standard mixed KOs fell from 35.58 to 26.30. 6p fell from 34.60 to 27.45, next to the 22–27 band, with the win rate still inside 80–88%. 6p KOs stay a little higher than 5p because six seats still take every remaining AoE hit.
+
+Gym clear rates after this pass: Burr Gate 99.4%, Spray House 95.3%, Lantern Loft 97.6%, Kiln Hall 98.7%, Hollow Stair 96.0%, Wild Crown 81.0%.
+
+Lowest damage per fielded turn: Wishling 4.29, Prismouse 4.95, Dawnmote 5.18, Halowl 5.34, Dimsnail 5.51. Highest: Cinderroost 16.84, Rillfin 16.36, Kilnbeetle 15.98, Duskmantle 15.72, Ashmane 15.37.
+
+Combo, stagger, and Team Burst percents are unchanged, so TV and phone labels stay on the live helper values.
