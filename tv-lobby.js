@@ -66,7 +66,7 @@
     if (id === "roadtrip") return {
       close: {
         g: { stage: "lobby", s: '{"kind":"road","v":1,"ph":"wait","rounds":8,"id":0,"sc":{}}', a: 0 },
-        cfg: { pack: "mix", rounds: 8, tw: false }
+        cfg: { pack: "mix", rounds: 8, tw: true }
       }
     };
     return null;

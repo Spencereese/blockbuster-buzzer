@@ -35,7 +35,7 @@ const TIMERS = [20, 30, 45, 60];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
-  "play", "room-code", "t5-me", "view", "remote"].forEach((id) => { els[id] = $(id); });
+  "play", "room-code", "t5-me", "view", "remote", "sheet"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -66,6 +66,7 @@ let handoffBusy = false;
 let holdRemain = null;
 let engineAgain = false;
 let lastStart = 0;
+let sheet = "";
 let armedKey = "";
 let armedTimer = 0;
 const done = {};
@@ -716,17 +717,12 @@ function renderLobby() {
   const ids = Object.keys(players).sort((a, b) => ((players[a] || {}).joined || 0) - ((players[b] || {}).joined || 0));
   const roster = ids.map((id) => `<li>${faceOf(id)}<span>${esc(nameOf(id))}</span>${id === room.hostId ? '<span class="t5-host">Host</span>' : ""}</li>`).join("");
   const host = isHost();
-  const chips = (key, values, now, unit) => values.map((v) =>
-    `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}" ${host ? "" : "disabled"}>${v}${unit}</button>`
-  ).join("");
   return `<div class="t5-screen">
     <ul class="t5-roster">${roster || "<li>Waiting</li>"}</ul>
     ${ids.length > MAX_SEATS ? `<p class="fine t-left">Up to ${MAX_SEATS} play. The first ${MAX_SEATS} in get seats.</p>` : ""}
-    <h2 class="section-label">Play to</h2>
-    <div class="t5-chips">${chips("target", TARGETS, target(), "")}</div>
-    <h2 class="section-label">Turn timer</h2>
-    <div class="t5-chips">${chips("secs", TIMERS, secs(), "s")}</div>
+    <p class="fine t-left">Play to ${target()} · ${secs()}s turns</p>
     ${host ? `<button type="button" class="btn btn-gold t5-go" id="start" ${ids.length >= 2 ? "" : "disabled"}>Start game</button>
+      <button type="button" class="btn btn-ghost" id="gear">Settings</button>
       ${ids.length < 2 ? `<p class="fine">Need at least 2 players.</p>` : ""}`
       : `<p class="t5-pad">Waiting for the host to start.</p>`}</div>`;
 }
@@ -791,8 +787,8 @@ function renderOver() {
   const list = sorted.map((id) => `<li${id === uid ? ' class="is-me"' : ""}><span>${esc(nameOf(id))}</span><b>${bullsOf(id)}</b></li>`).join("");
   return `<p class="t5-head">${esc(winners.join(" & "))} win${winners.length === 1 ? "s" : ""}!</p>
     <ol class="t5-board">${list}</ol>
-    ${isHost() ? `<h2 class="section-label">Play to</h2><div class="t5-chips">${TARGETS.map((v) => `<button type="button" class="t5-chip${v === target() ? " is-on" : ""}" data-opt="target" data-val="${v}">${v}</button>`).join("")}</div>
-      <button type="button" class="btn btn-gold t5-go" id="start">Play again</button>` : `<p class="t5-status">The host can start another game.</p>`}`;
+    ${isHost() ? `<button type="button" class="btn btn-gold t5-go" id="start">Play again</button>
+      <button type="button" class="btn btn-ghost" id="gear">Settings</button>` : `<p class="t5-status">The host can start another game.</p>`}`;
 }
 
 function remoteHtml() {
@@ -881,12 +877,41 @@ function render() {
     if ($("h-end")) $("h-end").addEventListener("click", () => { if (confirm("End the game for everyone?")) finish(); });
   }
   show(els.remote, !!remote);
+  const sh = sheetHtml();
+  if (els.sheet && els.sheet.dataset.html !== sh) {
+    els.sheet.innerHTML = sh;
+    els.sheet.dataset.html = sh;
+    bindSheet();
+  }
+  if (els.sheet) els.sheet.hidden = !sh;
+}
+
+function sheetHtml() {
+  if (sheet !== "gear" || !isHost()) return "";
+  const chips = (key, values, now, unit) => values.map((v) =>
+    `<button type="button" class="t5-chip${v === now ? " is-on" : ""}" data-opt="${key}" data-val="${v}">${v}${unit}</button>`
+  ).join("");
+  return `<div class="t5-sheet-in"><h2>Settings</h2>
+    <h2 class="section-label">Play to</h2>
+    <div class="t5-chips">${chips("target", TARGETS, target(), "")}</div>
+    <h2 class="section-label">Turn timer</h2>
+    <div class="t5-chips">${chips("secs", TIMERS, secs(), "s")}</div>
+    <button type="button" class="btn btn-gold" id="sheet-close" style="width:100%">Done</button></div>`;
+}
+
+function bindSheet() {
+  if (!els.sheet) return;
+  els.sheet.querySelectorAll("[data-opt]").forEach((btn) => {
+    btn.addEventListener("click", () => setOption(btn.getAttribute("data-opt"), parseInt(btn.getAttribute("data-val"), 10)));
+  });
+  if ($("sheet-close")) $("sheet-close").addEventListener("click", () => { sheet = ""; render(); });
 }
 
 function bindView() {
   els.view.querySelectorAll("[data-opt]").forEach((btn) => {
     btn.addEventListener("click", () => setOption(btn.getAttribute("data-opt"), parseInt(btn.getAttribute("data-val"), 10)));
   });
+  if ($("gear")) $("gear").addEventListener("click", () => { sheet = "gear"; render(); });
   if ($("start")) $("start").addEventListener("click", () => askStart());
   const hand = $("hand");
   if (hand && !hand.classList.contains("is-wait")) {
