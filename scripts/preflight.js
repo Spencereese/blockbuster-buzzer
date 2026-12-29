@@ -60,7 +60,8 @@ const RELEASE_SCRIPTS = [
   "tools/close-hilo-test.js",
   "tools/check-syntax.js",
   "tools/ridgefire-reach-test.js",
-  "tools/ridgefire-awards-test.js"
+  "tools/ridgefire-awards-test.js",
+  "tools/wave1-party-proof-test.js"
 ];
 const SMOKE_PAGES = [
   "index.html",

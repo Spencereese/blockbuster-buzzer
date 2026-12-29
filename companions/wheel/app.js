@@ -1083,6 +1083,10 @@ function focusBonusSolve(firstMount) {
 
 async function endNight() {
   if (!isHost() || !code) return;
+  if ((wn().stage || "lobby") === "play") {
+    setError("Finish or quit this game first.");
+    return;
+  }
   try {
     await update(ref(db, path()), { "lobby/stage": "endnight" });
   } catch (e) {
@@ -1204,6 +1208,7 @@ function paintHostTools() {
   if (!gone && els["h-drop-ask"]) els["h-drop-ask"].hidden = true;
   if (els["h-drop"]) els["h-drop"].textContent = gone ? "Remove " + who : "Remove player";
   if (els["h-drop-ask-text"]) els["h-drop-ask-text"].textContent = "Remove " + who + "?";
+  if (els["h-endnight"]) els["h-endnight"].hidden = wn().stage === "play";
 }
 
 let qh = null;

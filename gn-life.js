@@ -100,11 +100,21 @@
   function sstore(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
   function sload(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function write(patch) {
-    if (!ctx || !ctx.write) return;
+    if (!ctx || !ctx.write) return null;
     try {
       var p = ctx.write(patch);
       if (p && p.then) p.then(null, function (e) { if (window.console) console.warn("GnLife write", e); });
-    } catch (e) {}
+      return p;
+    } catch (e) { return null; }
+  }
+  function closedAt() {
+    try { if (ctx && typeof ctx.stamp === "function") return ctx.stamp(); } catch (e) {}
+    try {
+      if (window.firebase && firebase.database && firebase.database.ServerValue) {
+        return firebase.database.ServerValue.TIMESTAMP;
+      }
+    } catch (e2) {}
+    return now();
   }
   function rid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -227,12 +237,21 @@
   function quit() {
     if (!canRun()) return;
     var c = ctx;
-    close("quit");
-    if (c && c.onQuit) c.onQuit("quit");
+    var gone = false;
+    var go = function () {
+      if (gone) return;
+      gone = true;
+      if (c && c.onQuit) c.onQuit("quit");
+    };
+    var p = close("quit");
+    if (p && p.then) {
+      p.then(go, go);
+      setTimeout(go, 2500);
+    } else go();
   }
   function close(why) {
-    if (!ctx || life().closed) return;
-    write({ "life/closed": now(), "life/why": why || "done", "life/pause": null });
+    if (!ctx || life().closed) return null;
+    return write({ "life/closed": closedAt(), "life/why": why || "done", "life/pause": null });
   }
 
   function act(name) {

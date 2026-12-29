@@ -43,6 +43,8 @@
 .wd-cell.is-long { font-size: 9.5px; letter-spacing: -0.03em; line-height: 1.05; overflow-wrap: normal; word-break: normal; }
 .wd-grid.is-key .wd-cell.is-rev span { text-decoration: line-through; opacity: 0.55; }
 .wd-field input { font-size: 20px; }
+.wd-clue-err { min-height: 1.2em; margin: 4px 0 8px; color: #ffb4a8; font-size: 14px; font-weight: 700; }
+.wd-clue-err:empty { display: none; }
 .wd-label { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
 .wd-nums { display: flex; gap: 5px; margin: 0 0 14px; }
 .wd-num {
@@ -71,8 +73,17 @@
 .wd #play.is-ingame .wd-grid {
   flex: 1 1 auto;
   align-content: stretch;
-  grid-template-rows: repeat(5, minmax(52px, 1fr));
-  min-height: 58vh;
+  grid-template-rows: repeat(5, minmax(44px, 1fr));
+  min-height: 0;
+  max-height: 52vh;
+}
+.wd #play.is-ingame .wd-confirm {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: 8px;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg, #050814);
 }
 .wd #play.is-ingame .wd-cell {
   min-height: 0;

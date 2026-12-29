@@ -283,6 +283,7 @@ function lifeSync() {
     side: "phone", code, uid, game: "blockbuster", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
     isHost: isHost(), hostQuit: true, onLeave: () => leaveRoom(), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "blockbuster",
     write: (patch) => update(ref(db, path()), patch),
+    stamp: () => serverTimestamp(),
     hostPause: () => {
       const s = bb();
       if (!s.paused && s.timer && s.timer.status === "run") { lifeOwnPause = true; pauseToggle().catch(() => {}); }

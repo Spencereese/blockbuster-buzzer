@@ -1137,6 +1137,7 @@ function lifeSync() {
     side: "phone", code, uid, game: "trivia", stage: st, inGame: st !== "lobby" && st !== "over", over: st === "over",
     isHost: role === "host", onLeave: () => leaveRoom(true), name: myName, anon: !auth.currentUser || !!auth.currentUser.isAnonymous, now: serverNow, node: "trivia",
     write: (patch) => update(ref(db, roomPath()), patch),
+    stamp: () => serverTimestamp(),
     hostPause: () => { if (!trivia().paused) { lifeOwnPause = true; togglePause().catch(() => {}); } },
     shift: (lp) => {
       if (lifeOwnPause && trivia().paused) { lifeOwnPause = false; togglePause().catch(() => {}); return {}; }
@@ -1153,11 +1154,9 @@ function lifeSync() {
 function triviaTip() {
   if (!window.TriviaTips || !room || !code) return;
   if (els["host-sheet"] && !els["host-sheet"].hidden) return;
-  /* While answering, the tip sits at the bottom, clear of the question. */
+  /* Keep the tip in normal flow above the scores so it never covers them. */
   const answering = ["question", "pcard", "vote", "fwrite", "fvote", "wager"].indexOf(trivia().stage) !== -1;
-  const open = document.getElementById("gn-tip");
-  if (open && answering) open.classList.remove("is-top");
-  window.TriviaTips.show(trivia(), uid, { bottom: true, ms: answering ? 5000 : 7000 });
+  window.TriviaTips.show(trivia(), uid, { bottom: false, ms: answering ? 5000 : 7000 });
 }
 
 function watchRoom() {
@@ -5086,7 +5085,6 @@ async function openFibVote() {
       if (!f || typeof f.t !== "string") return;
       const k = fibKey(f.t);
       const real = k === realK || typedMatches(f.t, item.a);
-      if (real && k && deck.custom) kn.push(row.pid);
       if (!k || real) return;
       let g = groups.find((x) => x.k === k);
       if (!g) {
@@ -5204,8 +5202,8 @@ function partyReveal() {
   else if (stage === "fvote") revealFib();
 }
 
-/* Host phone: if a fake matches the real answer, award points and skip
-   that player ahead. Move on to voting once every remaining fake is in. */
+/* Host phone: if a fake matches the real answer, bounce it so the player
+   writes a bluff. Move on to voting once every remaining fake is in. */
 async function fibCheck() {
   const t = trivia();
   const deck = readDeck();
@@ -5230,13 +5228,10 @@ async function fibCheck() {
         return;
       }
       fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt] = true;
-      if (typedMatches(f.t, item.a)) {
-        const row = playerRows(false).find((r) => r.pid === pid);
+      if (fibKey(f.t) === fibKey(item.a) || typedMatches(f.t, item.a)) {
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
-        patch["rooms/" + code + "/trivia/fhit/" + pid] = true;
-        patch["rooms/" + code + "/trivia/fvoted/" + pid] = true;
-        if (typeof (t.redo || {})[pid] === "number") patch["rooms/" + code + "/trivia/redo/" + pid] = null;
-        /* Points wait for the reveal (revealFib); the star shows it is pending. */
+        patch["rooms/" + code + "/trivia/fdone/" + pid] = null;
+        patch["rooms/" + code + "/trivia/redo/" + pid] = n;
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
@@ -5291,15 +5286,25 @@ async function submitFake(text) {
   const clean = cleanText(text, 40);
   const k = fibKey(clean);
   if (!clean || !k) {
+    partyNote = "Write a fake answer first.";
     const form = els[(role === "host" ? "h" : "p") + "-fib"];
     if (form) {
       form.classList.remove("is-shake");
       void form.offsetWidth;
       form.classList.add("is-shake");
     }
+    render();
     return;
   }
-  if (partySending || t.stage !== "fwrite" || !t.open || (t.fdone || {})[uid]) return;
+  const deck = readDeck();
+  const item = deck && deck.items ? deck.items[n] : null;
+  if (item && item.a && (k === fibKey(item.a) || typedMatches(clean, item.a))) {
+    partyNote = "That's the real answer — write a fake!";
+    render();
+    return;
+  }
+  const bounced = typeof (t.redo || {})[uid] === "number";
+  if (partySending || t.stage !== "fwrite" || !t.open || ((t.fdone || {})[uid] && !bounced)) return;
   partySending = true;
   partyNote = "";
   render();
@@ -5313,7 +5318,7 @@ async function submitFake(text) {
   } catch (e) {
     const now = trivia();
     partyNote = now.stage === "fwrite" && now.open && now.n === n
-      ? "That's the real answer! Nice, but write a fake one instead."
+      ? "That's the real answer — write a fake!"
       : "Too late, the fakes are in.";
   } finally {
     partySending = false;
@@ -5412,12 +5417,14 @@ function paintPartyPad(prefix, t, stage) {
   } else if ((stage === "fwrite" || stage === "fvote") && (t.kn || {})[uid]) {
     html = '<div class="k-nailed" role="img" aria-label="Got it">\u2B50</div>';
   } else if (stage === "fwrite") {
-    if ((t.fhit || {})[uid]) {
+    const bounced = typeof (t.redo || {})[uid] === "number";
+    if ((t.fhit || {})[uid] && !bounced) {
       mark = "ready";
-    } else if ((t.fdone || {})[uid]) {
+    } else if ((t.fdone || {})[uid] && !bounced) {
       mark = "in";
     } else if (t.open) {
       form.hidden = false;
+      if (bounced && !partyNote) partyNote = "That's the real answer — write a fake!";
       if (partySending) mark = "pending";
     }
   } else if (stage === "fvote") {

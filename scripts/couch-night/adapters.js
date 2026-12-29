@@ -57,6 +57,13 @@ async function startRound(session) {
 async function quitAndCheck(session) {
   await lib.quitTv(session.tv, session.base);
   await lib.sleep(800);
+  await lib.until("phones leave after quit", 12000, async function () {
+    const stranded = await lib.phonesNotStranded(session.phones);
+    return stranded.length ? false : true;
+  }).catch(async function () {
+    const stranded = await lib.phonesNotStranded(session.phones);
+    if (stranded.length) throw new Error("phones stranded after quit: " + stranded.join(", "));
+  });
   const stranded = await lib.phonesNotStranded(session.phones);
   if (stranded.length) throw new Error("phones stranded after quit: " + stranded.join(", "));
 }

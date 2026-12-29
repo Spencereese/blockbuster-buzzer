@@ -9,7 +9,7 @@
     pursuit: ["Pursuit", "Roll, move and answer on your phone. Win a wedge at each HQ, then roll into the hub for the final."],
     vote: ["Most Likely To", "Vote for who fits best, yourself included. Vote with the room for +50."],
     fib: ["Fib Hunt", "Write a fake answer, then find the real one. +100 for the truth, +50 per player you fool."],
-    bluff: ["Bluff round", "Write a fake answer, then spot the truth. +600 for the truth, +300 per player you fool."],
+    bluff: ["Bluff", "Write a fake answer, then spot the truth. +600 for the truth, +300 per player you fool."],
     ghost: ["Ghost final", "Double points. Miss once and you're a ghost: half points from then on. Survive for +1000."],
     double: ["Double final", "The last question counts double."],
     wager: ["Final wager", "Bet up to your score. Right adds it, wrong takes it away."],
@@ -22,7 +22,7 @@
     if (st === "lobby" || st === "over") return "";
     if (uid && t.tok && t.tok[uid]) return "screw";
     if (st === "wager") return "wager";
-    if (t.rkind === "bluff" || (t.mode === "answer" && (st === "fwrite" || st === "fvote"))) return "bluff";
+    if (t.bluff || t.rkind === "bluff" || (t.mode === "answer" && (st === "fwrite" || st === "fvote"))) return "bluff";
     if (t.gf || t.rkind === "ghost") return "ghost";
     if (t.x2) return "double";
     if (t.mode === "wedges" || t.mode === "pursuit" || t.mode === "vote" || t.mode === "fib" || t.mode === "answer" || t.mode === "buzz") return t.mode;

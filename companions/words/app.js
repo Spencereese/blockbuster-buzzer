@@ -36,6 +36,7 @@ let expireFor = 0;
 let engineBusy = false;
 let pick = -1;
 let clueDraft = { w: "", n: 0 };
+let clueNote = "";
 let lastHtml = "";
 let leaving = false;
 
@@ -493,10 +494,13 @@ function boardWords() {
 }
 
 function clueProblem(word, n) {
-  if (!/^[A-Za-z][A-Za-z'-]{0,19}$/.test(word)) return "One word, letters only.";
+  const raw = String(word || "");
+  if (!raw.trim()) return "Write a clue first.";
+  if (/\s/.test(raw)) return "One word only. No spaces.";
+  if (!/^[A-Za-z][A-Za-z'-]{0,19}$/.test(raw.trim())) return "One word, letters only.";
   if (!(n >= 1 && n <= 9)) return "Pick a number.";
-  const low = word.toLowerCase();
-  if (boardWords().some((b) => b === low || b.indexOf(low) !== -1 || low.indexOf(b) !== -1)) return "That's too close to a word on the board.";
+  const low = raw.trim().toLowerCase();
+  if (boardWords().some((b) => b === low || b.indexOf(low) !== -1 || low.indexOf(b) !== -1)) return "That word is on the board.";
   return "";
 }
 
@@ -504,8 +508,9 @@ async function sendClue() {
   const w = wd();
   if (teamShort(w.turn || "gold")) return;
   const word = clueDraft.w.trim();
-  const problem = clueProblem(word, clueDraft.n);
-  if (problem) { setError(problem); return; }
+  const problem = clueProblem(clueDraft.w, clueDraft.n);
+  if (problem) { clueNote = problem; lastHtml = ""; render(); return; }
+  clueNote = "";
   setError("");
   try {
     await set(ref(db, path() + "/words/clue"), { w: word, n: clueDraft.n, team: w.turn, at: serverTimestamp() });
@@ -654,6 +659,7 @@ function renderPlay() {
         ${key ? gridHtml("key") : `<p class="fine t-left">Loading the key…</p>`}
         <label class="field wd-field" for="clue-word"><span>One-word clue</span>
           <input id="clue-word" type="text" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Clue" value="${esc(clueDraft.w)}"></label>
+        <p class="wd-clue-err" id="clue-err" role="alert">${esc(clueNote)}</p>
         <p class="wd-label">How many words?</p>
         <div class="wd-nums">${nums}</div>
         <button type="button" class="btn btn-gold" id="send-clue">Send clue</button>`;
@@ -670,7 +676,7 @@ function renderPlay() {
       const label = pick >= 0 && !(w.rev || {})[pick] ? `Guess ${esc(String(grid[pick] || "").toUpperCase())}` : "Tap a word";
       body = `${clueLine()}<p class="bb-status">You're the captain. Tap a word, then confirm. Numbers are your team's picks.</p>
         ${gridHtml("cap")}
-        <div class="bb-actions"><button type="button" class="btn btn-gold" id="confirm-guess" ${pick >= 0 ? "" : "disabled"}>${label}</button>
+        <div class="bb-actions wd-confirm"><button type="button" class="btn btn-gold" id="confirm-guess" ${pick >= 0 ? "" : "disabled"}>${label}</button>
         <button type="button" class="btn btn-ghost" id="pass">End turn</button></div>`;
     } else if (mineTurn) {
       body = `${clueLine()}<p class="bb-status">Tap a word to suggest it. ${esc(playerName(capOf(turn)))} confirms.</p>${gridHtml("sugg")}`;
@@ -763,7 +769,7 @@ function noteAch() {
       if (wordsRun >= 3) A.event("words", "run", { key: key + ":" + w.g, n: wordsRun });
     }
   }
-  if (w.turn !== wordsTurn) { wordsTurn = w.turn; wordsRun = 0; clueDraft = { w: "", n: 0 }; }
+  if (w.turn !== wordsTurn) { wordsTurn = w.turn; wordsRun = 0; clueDraft = { w: "", n: 0 }; clueNote = ""; }
   if (w.stage === "over") {
     const mine = myTeam();
     A.event("words", "done", {
@@ -830,7 +836,10 @@ function bindView() {
   });
   const input = $("clue-word");
   if (input) {
-    input.addEventListener("input", () => { clueDraft.w = input.value.replace(/\s+/g, ""); if (input.value !== clueDraft.w) input.value = clueDraft.w; });
+    input.addEventListener("input", () => {
+      clueDraft.w = input.value;
+      if (clueNote) { clueNote = ""; const err = $("clue-err"); if (err) err.textContent = ""; }
+    });
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } });
   }
   const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
