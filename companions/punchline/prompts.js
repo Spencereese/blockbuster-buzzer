@@ -324,6 +324,18 @@
     { t: "The fastest way to get featured in the school newsletter", family: true },
     { t: "A museum caption that sounds like it is judging you", family: true },
     { t: "The worst thing to say when the cake comes out singing", family: true },
-    { t: "What the family trivia night becomes by round three", family: true }
+    { t: "What the family trivia night becomes by round three", family: true },
+    { t: "The worst thing to yell when the pizza finally arrives", family: true },
+    { t: "A warning label for letting Dad pick the playlist", family: true },
+    { t: "The fastest way to lose the aux cord at a sleepover", family: true },
+    { t: "Something the family GPS should never announce", family: true },
+    { t: "The worst thing to find in the vacation rental fridge", family: true },
+    { t: "A group chat name that tells on the whole family", family: true },
+    { t: "The real reason the dog is staring at the ceiling", family: false },
+    { t: "A dating bio that should come with a receipt", family: false },
+    { t: "The worst thing to say when the check is already split", family: false },
+    { t: "Something you never want printed on a wedding cake", family: false },
+    { t: "The fastest way to get muted in the work chat", family: false },
+    { t: "A 1-star review of Monday, written on Monday", family: false }
   ];
 })(typeof window !== "undefined" ? window : this);

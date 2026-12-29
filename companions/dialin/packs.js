@@ -35,7 +35,9 @@
         ["Serious", "Silly"],
         ["Basic", "Elite"],
         ["Worst", "Best"],
-        ["Dry", "Juicy"]
+        ["Dry", "Juicy"],
+        ["Messy", "Tidy"],
+        ["Shy", "Bold"]
       ]
     },
     pop: {
@@ -66,7 +68,9 @@
         ["Skip the Sequel", "Better Than the First"],
         ["Deep Cut", "Radio Hit"],
         ["Background Extra", "Scene Stealer"],
-        ["Overhyped", "Slept On"]
+        ["Overhyped", "Slept On"],
+        ["Spoiler Bait", "Safe Recap"],
+        ["One Season Wonder", "Long Runner"]
       ]
     },
     food: {
@@ -95,7 +99,9 @@
         ["Watery", "Rich"],
         ["Weeknight", "Special Occasion"],
         ["Food Court", "White Tablecloth"],
-        ["Sip", "Gulp"]
+        ["Sip", "Gulp"],
+        ["Leftovers", "Fresh Plate"],
+        ["Drive Thru", "Chef Table"]
       ]
     },
     chaos: {
@@ -124,7 +130,9 @@
         ["Morally Wrong", "Morally Right"],
         ["Career Ending", "Career Making"],
         ["Unspeakable", "Say It Louder"],
-        ["Cursed Object", "Treasure"]
+        ["Cursed Object", "Treasure"],
+        ["Group Chat Leak", "Inside Joke"],
+        ["Soft Launch", "Hard Launch"]
       ]
     },
     life: {
@@ -155,7 +163,9 @@
         ["Useful", "Clutter"],
         ["Rainy", "Sunny"],
         ["Work", "Play"],
-        ["Noisy Neighbor", "Dream Neighbor"]
+        ["Noisy Neighbor", "Dream Neighbor"],
+        ["Unread Texts", "Caught Up"],
+        ["Sunday Scaries", "Friday Feeling"]
       ]
     }
   };

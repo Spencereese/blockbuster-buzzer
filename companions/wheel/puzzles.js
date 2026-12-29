@@ -288,5 +288,22 @@ window.WHEEL_PUZZLES = [
   ["School Days", "SCIENCE FAIR", "m"],
   ["School Days", "A BOOK REPORT", "e"],
   ["School Days", "RECESS BELL", "e"],
-  ["School Days", "LUNCH BOX", "e"]
+  ["School Days", "LUNCH BOX", "e"],
+
+  ["Phrase", "SPEAK OF THE DEVIL", "m"],
+  ["Phrase", "OUT OF THE BLUE", "e"],
+  ["Place", "A MIDNIGHT DINER", "m"],
+  ["Thing", "A POLAROID CAMERA", "m"],
+  ["Food & Drink", "LOADED NACHOS", "e"],
+  ["Fun & Games", "KARAOKE NIGHT", "e"],
+  ["Living Thing", "A SLEEPY SLOTH", "e"],
+  ["Occupation", "FOOD TRUCK CHEF", "m"],
+  ["Around the House", "THE JUNK DRAWER", "e"],
+  ["Event", "A KARAOKE CONTEST", "m"],
+  ["Misfortune", "MISSING A SOCK", "e"],
+  ["Movie Magic", "THE END CREDITS", "e"],
+  ["Nature", "A HARVEST MOON", "m"],
+  ["School Days", "POP QUIZ", "e"],
+  ["Before & After", "BOARD GAME NIGHT OWL", "t"],
+  ["Song Lyrics", "BINGO WAS HIS NAME", "m"]
 ];
