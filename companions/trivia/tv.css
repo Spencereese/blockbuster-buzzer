@@ -952,10 +952,10 @@ body.is-couch .tv-av-ring {
   margin-left: 2.6rem;
   overflow: hidden;
 }
-.tv-pu-kicker { color: #ff8a5b; font-size: 1.15rem; }
+.tv-pu-kicker { color: #ffd27a; font-size: 1.2rem; letter-spacing: 0.14em; }
 .tv-pu-title {
   margin: 0.5rem 0 0;
-  font-size: 3rem;
+  font-size: 2.7rem;
   font-weight: 800;
   line-height: 1.1;
   color: #ffffff;
@@ -985,25 +985,27 @@ body.is-couch .tv-av-ring {
 }
 .tv-pu-sub { margin: 0; font-size: 1.6rem; line-height: 1.3; color: #d9cfe8; }
 .tv-pu-card {
-  margin-top: 1.4rem;
-  border-radius: 1rem;
-  background: #221c31;
-  border: 2px solid #3a3150;
+  margin-top: 1.1rem;
+  border-radius: 1.15rem;
+  background: #16121f;
+  border: 3px solid #f5c518;
   overflow: hidden;
+  position: relative;
+  z-index: 2;
 }
 .tv-pu-cat {
   margin: 0;
-  padding: 0.55rem 1.3rem;
+  padding: 0.7rem 1.3rem;
   font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, "Franklin Gothic Medium", system-ui, sans-serif;
   font-weight: 800;
-  font-size: 1.15rem;
+  font-size: 1.35rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-.tv-pu-q { margin: 0; padding: 1rem 1.3rem; font-size: 2.2rem; line-height: 1.25; font-weight: 700; color: #ffffff; }
-.tv-pu-q.is-mid { font-size: 1.85rem; }
-.tv-pu-q.is-long { font-size: 1.55rem; }
-.tv-pu-a { margin: 0; padding: 0 1.3rem 1rem; font-size: 1.9rem; font-weight: 800; color: #ffd43b; }
+.tv-pu-q { margin: 0; padding: 1.15rem 1.4rem; font-size: 2.45rem; line-height: 1.22; font-weight: 800; color: #ffffff; }
+.tv-pu-q.is-mid { font-size: 2.05rem; }
+.tv-pu-q.is-long { font-size: 1.7rem; }
+.tv-pu-a { margin: 0; padding: 0.2rem 1.4rem 1.15rem; font-size: 2.15rem; font-weight: 800; color: #ffe066; position: relative; z-index: 3; }
 .tv-pu-wk { margin-top: 1.6rem; color: #ff8a5b; font-size: 1.05rem; }
 .tv-pu-pies { list-style: none; margin: 0.6rem 0 0; padding: 0; }
 .tv-pu-player {
@@ -1021,7 +1023,8 @@ body.is-couch .tv-av-ring {
 .tv-pu-player.is-off { opacity: 0.45; }
 .tv-pu-av { width: 2.1rem; height: 2.1rem; line-height: 2.1rem; font-size: 1.05rem; margin-right: 0.8rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 .tv-pu-name { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tv-pu-pie { width: 2.8rem; height: 2.8rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 0.8rem; }
+.tv-pu-pie-wrap { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 0.8rem; }
+.tv-pu-pie { width: 3.3rem; height: 3.3rem; display: block; }
 .tv-pu-pies.has-many .tv-pu-player { display: inline-block; width: 49%; vertical-align: top; font-size: 1.2rem; padding: 0.2rem 0.5rem; }
 .tv-pu-pies.has-many .tv-pu-av { display: inline-block; vertical-align: middle; width: 1.6rem; height: 1.6rem; line-height: 1.6rem; font-size: 0.85rem; margin-right: 0.4rem; }
 .tv-pu-pies.has-many .tv-pu-name { display: inline-block; vertical-align: middle; max-width: 6.5rem; }
@@ -1190,3 +1193,14 @@ body.is-couch .tv-av-ring {
 .is-noinput .tv-noinput-note { font-size: 3rem; letter-spacing: 0.6rem; }
 .tv-mute[aria-pressed="true"] .tv-snd-on, .tv-mute[aria-pressed="false"] .tv-snd-off { display: none; }
 .tv-mute { font-size: 1.6rem; }
+
+/* Pursuit polish: card stays readable, pies never cover the answer. */
+.tv-pu.is-card .tv-pu-title { font-size: 2.15rem; }
+.tv-pu.is-card .tv-pu-sub { font-size: 1.35rem; }
+.tv-pu.is-reveal .tv-pu-card { border-color: #ffe066; box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.35), 0 0.8rem 2rem rgba(0, 0, 0, 0.45); }
+.tv-pu.is-reveal .tv-pu-pies { margin-top: 0.9rem; }
+.tv-pu.is-reveal .tv-pu-player { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+.tv-pu.is-reveal .tv-pu-av { display: none; }
+.tv-pu.is-reveal .tv-pu-pie { width: 2.4rem; height: 2.4rem; }
+.tv-pu-choice { font-size: 1.55rem; }
+.tv-pu-side { position: relative; }

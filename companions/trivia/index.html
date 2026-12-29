@@ -91,7 +91,7 @@ try {
       <div class="t-final" id="final" hidden>
         <p class="winner-kicker">Final scores</p>
         <p class="winner-name" id="final-winner"></p>
-        <button type="button" class="text-btn t-fix" id="final-fix" aria-pressed="false">Fix scores</button>
+        <button type="button" class="text-btn t-fix" id="final-fix" aria-pressed="false" hidden>Fix scores</button>
       </div>
       <div class="k-end" id="end-actions" hidden>
         <button type="button" class="k-end-btn is-again" id="end-again" aria-label="Play again"><span class="k-ico">↻</span><span>Again</span></button>
@@ -107,8 +107,6 @@ try {
         <button type="button" role="radio" data-mode="fib"><span class="t-mode-top"><span class="k-ico" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="8" y="12" width="20" height="26" rx="3" transform="rotate(-12 18 25)" fill="none" stroke="currentColor" stroke-width="3"/><rect x="20" y="10" width="20" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M26 20h8M26 26h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="t-mode-name">Fib Hunt</span></span><span class="t-mode-how">Write a fake answer, then find the real one. Truth scores, and so does a fool.</span></button>
       </div>
       <p class="t-mode-lock" id="mode-lock" hidden></p>
-      <div class="k-row" id="custom-row" role="radiogroup" aria-label="Custom"></div>
-      <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
       <script>
       (function () {
         var names = { quiz: "Quiz", answer: "Quiz", pursuit: "Pursuit", likely: "Most Likely To", vote: "Most Likely To", fib: "Fib Hunt" };
@@ -137,10 +135,11 @@ try {
       <div class="t-cvote" id="h-cvote" role="group" aria-label="Pick your categories" hidden></div>
       <div class="t-cvote t-team" id="h-team" role="group" aria-label="Pick your team" hidden></div>
       <div class="t-go">
-        <button type="button" class="t-gear" id="settings-open" aria-haspopup="dialog" aria-controls="settings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>
-        </button>
         <button type="button" class="btn btn-gold" id="start">Start game</button>
+        <button type="button" class="t-gear" id="settings-open" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>
+          <span>Settings</span>
+        </button>
       </div>
 
       <div class="t-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
@@ -149,12 +148,14 @@ try {
             <h2 class="t-sheet-title" id="settings-title">Settings</h2>
             <button type="button" class="btn btn-gold t-sheet-done" id="settings-done">Done</button>
           </div>
+          <div class="k-row" id="custom-row" role="radiogroup" aria-label="Custom"></div>
+          <div class="t-packs t-tiles" id="packs" role="radiogroup" aria-label="Category"></div>
           <div class="t-opts" id="diff-opt">
             <div class="t-opt">
               <span class="t-opt-label" id="diff-label">Difficulty</span>
               <div class="kinds" id="diff" role="radiogroup" aria-labelledby="diff-label">
                 <button type="button" role="radio" data-diff="easy">Easy</button>
-                <button type="button" role="radio" data-diff="mixed">Mixed</button>
+                <button type="button" role="radio" data-diff="standard">Standard</button>
                 <button type="button" role="radio" data-diff="hard">Hard</button>
               </div>
             </div>
@@ -207,7 +208,7 @@ try {
           </div>
           <label class="t-check" for="twists-opt" id="twists-row">
             <input id="twists-opt" type="checkbox">
-            <span>Twists</span>
+            <span>Twists <small>(Bluff rounds and the Screw)</small></span>
           </label>
           <div class="t-sheet-links">
             <button type="button" class="btn btn-ghost" id="edit-prompts" hidden>My prompts</button>
@@ -323,7 +324,7 @@ try {
         <button type="button" class="btn btn-danger" id="wrong">Wrong</button>
       </div>
       <ol class="order" id="h-order" aria-label="Buzz order"></ol>
-      <ul class="score-list t-results" id="h-results" aria-label="Answers (tap to flip right or wrong)" hidden></ul>
+      <ul class="score-list t-results" id="h-results" aria-label="Answers" hidden></ul>
       <div class="t-forward" id="t-forward">
         <button type="button" class="btn btn-gold" id="advance" data-act="advance">Next question</button>
         <button type="button" class="btn btn-gold" id="reveal" hidden>Reveal answer</button>
@@ -347,7 +348,7 @@ try {
               <button type="button" class="btn btn-ghost" id="skip-no">Keep playing</button>
             </p>
           </div>
-          <button type="button" class="btn btn-ghost" id="adjust-scores" aria-pressed="false">Fix scores</button>
+          <button type="button" class="btn btn-ghost" id="adjust-scores" aria-pressed="false" hidden>Fix scores</button>
           <button type="button" class="btn btn-ghost" id="end">End game</button>
           <p class="new-confirm" id="end-confirm" hidden>
             <span>End the game and show final scores?</span>

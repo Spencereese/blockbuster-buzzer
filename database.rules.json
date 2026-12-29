@@ -543,7 +543,7 @@
             }
           },
           "diff": {
-            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(easy|mixed|hard)$/)"
+            ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isString() && newData.val().matches(/^(easy|mixed|standard|hard)$/)"
           },
           "d": {
             ".validate": "newData.parent().parent().child('hostId').val() === auth.uid && newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 3"

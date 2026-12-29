@@ -73,7 +73,8 @@
     var r = spaceR(board);
     var sq = Math.min(56, (SIZE * 0.445 - SIZE * 0.085) / (board.spoke + 1) * 0.66);
     var base = el("g", { "class": "pu-base" }, svg);
-    el("circle", { cx: c, cy: c, r: SIZE * 0.445 + r + 14, fill: "#1b1626", stroke: "#3a3150", "stroke-width": 4 }, base);
+    el("circle", { cx: c, cy: c, r: SIZE * 0.445 + r + 18, fill: "#120e1c", stroke: "#f5c518", "stroke-width": 6 }, base);
+    el("circle", { cx: c, cy: c, r: SIZE * 0.445 + r + 8, fill: "none", stroke: "#3a3150", "stroke-width": 3 }, base);
     el("circle", { cx: c, cy: c, r: SIZE * 0.445, fill: "none", stroke: "#2c2540", "stroke-width": r * 2 + 10 }, base);
     var wedgeR = SIZE * 0.445 - r - 8;
     for (var w = 0; w < 6; w++) {
@@ -84,7 +85,7 @@
       var a2 = wa + Math.PI / 6;
       el("path", { "class": "pu-sector", d: "M" + c + " " + c + "L" + (c + wedgeR * Math.cos(a1)) + " " + (c + wedgeR * Math.sin(a1)) +
         "A" + wedgeR + " " + wedgeR + " 0 0 1 " + (c + wedgeR * Math.cos(a2)) + " " + (c + wedgeR * Math.sin(a2)) + "Z",
-        fill: wc ? wc.color : "#3a3150", "fill-opacity": 0.13 }, base);
+        fill: wc ? wc.color : "#3a3150", "fill-opacity": 0.28 }, base);
     }
     el("circle", { cx: c, cy: c, r: SIZE * 0.445 + r + 5, fill: "none", stroke: "#f5c518", "stroke-opacity": 0.35, "stroke-width": 3 }, base);
     for (var k = 0; k < 6; k++) {
@@ -254,11 +255,12 @@
     });
   }
 
-  function paintHighlights(board, P, stage, color) {
+  function paintHighlights(board, P, stage, color, cat) {
     var opts = stage === "pmove" && P.opts ? P.opts : null;
     var ids = [];
     if (opts) for (var i = 0; i < 3; i++) if (opts[i] && PB.valid(board, opts[i].s)) ids.push(opts[i].s);
-    var key = ids.join(",") + ":" + color;
+    if (stage === "pcard" && typeof P.sp === "number" && PB.valid(board, P.sp) && ids.indexOf(P.sp) === -1) ids.push(P.sp);
+    var key = ids.join(",") + ":" + color + ":" + (cat || "");
     if (key === hlKey) return;
     hlKey = key;
     var layer = layers.hl;
@@ -266,13 +268,15 @@
     ids.forEach(function (id) {
       var p = pts[id];
       var sp = board.spaces[id];
+      var info = catInfo(sp.cat);
+      var glow = (stage === "pcard" && info && info.color) ? info.color : (color || "#ffffff");
       var rr = sp.kind === "hub" ? SIZE * 0.07 + 16 : sp.kind === "hq" ? layers.r * 1.45 + 12 : layers.r + 10;
       var sg = el("g", { "class": "pu-spot-g" }, layer);
       sg.style.webkitTransform = "translate(" + Math.round(p.x) + "px," + Math.round(p.y) + "px)";
       sg.style.transform = "translate(" + Math.round(p.x) + "px," + Math.round(p.y) + "px)";
       var inner = el("g", { "class": "pu-spot" }, sg);
-      el("circle", { r: rr + 6, fill: color || "#ffffff", "fill-opacity": 0.4 }, inner);
-      el("circle", { r: rr, fill: "none", stroke: "#ffffff", "stroke-width": 7 }, inner);
+      el("circle", { r: rr + 10, fill: glow, "fill-opacity": 0.45 }, inner);
+      el("circle", { r: rr, fill: "none", stroke: "#ffffff", "stroke-width": 8 }, inner);
     });
   }
 
@@ -294,7 +298,7 @@
         (row.members ? ' style="border-left-color:' + row.color + '"' : "") + ">" +
         ctx.avatarHtml(row, "tv-pu-av") + '<span class="tv-pu-name">' + ctx.esc(row.name) +
         (who ? '<span class="tv-pu-members">' + ctx.esc(who) + "</span>" : "") + "</span>" +
-        PB.pieSvg(have, CATS, "tv-pu-pie") + "</li>";
+        '<span class="tv-pu-pie-wrap">' + PB.pieSvg(have, CATS, "tv-pu-pie") + "</span></li>";
     }).join("");
   }
 
@@ -383,7 +387,7 @@
     paintTokens(board, units, P, turn, units);
     var turnColor = "#ffffff";
     for (var uc = 0; uc < units.length; uc++) if (units[uc].pid === turn) turnColor = units[uc].color;
-    paintHighlights(board, P, stage, turnColor);
+    paintHighlights(board, P, stage, turnColor, trivia.cat);
     var hub = $("pu-hub");
     if (hub) hub.setAttribute("class", (full && (stage === "proll" || stage === "pmove")) || P.fin ? "pu-hub is-hot" : "pu-hub");
 
@@ -483,7 +487,7 @@
     var streak = P.streak && typeof P.streak.n === "number" && P.streak.n >= 3 && P.streak.u === turn ? P.streak.n : 0;
     var streakEl = $("tv-pu-streak");
     show(streakEl, !!streak && !trivia.paused);
-    if (streak) setText(streakEl, "\ud83d\udd25 " + streak + " in a row");
+    if (streak) setText(streakEl, streak + " in a row");
     if (streak && streakKey !== turn + ":" + streak) { streakKey = turn + ":" + streak; replay(streakEl, "tv-pu-streak", "is-flash"); }
     if (!streak) streakKey = "";
     if (trivia.paused) sub = "Paused";
@@ -496,6 +500,11 @@
     if (die !== null && dieKey !== trivia.step + ":" + die) { dieKey = trivia.step + ":" + die; replay(dieEl, "tv-pu-die", "is-roll"); }
     var cardEl = $("tv-pu-card");
     show(cardEl, card);
+    var puRoot = $("tv-pursuit");
+    if (puRoot) {
+      setClass(puRoot, "tv-panel tv-pu" + (card ? " is-card" : "") + (card && answer ? " is-reveal" : "") + (cardCat ? " has-cat" : ""));
+      if (cardCat) puRoot.style.setProperty("--pu-cat", cardCat.color);
+    }
     var ck = !card ? "" : answer ? "a:" + trivia.q + ":" + (last && last.ok) : "q:" + trivia.q;
     if (ck !== cardKey) {
       var wasQ = cardKey === "q:" + trivia.q;
