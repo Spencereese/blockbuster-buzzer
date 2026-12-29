@@ -945,6 +945,20 @@ body.is-halls-lobby .wh-turn { display: none; }
 .wh-foot #leave.is-armed { color: #2a1e08; background: #ff8a7a; border-color: #ff8a7a; font-weight: 900; }
 /* End screen: one headline, labelled chips, breathing room at the edges. */
 body.is-halls-over .wh-view { padding: 0 0.6rem; }
+body.is-halls-over main.halls {
+  display: flex;
+  flex-direction: column;
+}
+body.is-halls-over main.halls > #gn-nudge,
+body.is-halls-over #play > #gn-nudge {
+  order: 40;
+  position: relative;
+  margin: 0.85rem 0 0.5rem;
+}
+body.is-halls-over {
+  padding-bottom: 1.2rem;
+}
+.halls .wait-host { text-align: center; font-weight: 800; color: var(--accent, #ffd24a); }
 .win-chips .chip-st b { font-size: 1.05rem; margin: 0 0.1rem 0 0.25rem; }
 .win-chips .chip-lab { font-style: normal; font-size: 0.72rem; font-weight: 700; margin-left: 0.25rem; opacity: 0.85; }
 .win-k { margin: 0.8rem 0 0; text-align: center; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent, #e8b84a); }

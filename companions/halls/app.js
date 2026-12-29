@@ -93,6 +93,7 @@ const offsetReady = new Promise((resolve) => { offsetResolve = resolve; });
 let viewKey = "";
 let lastViewStage = "";
 let lastViewA = -1;
+let lastPhaseFocus = "";
 let holdTimer = 0;
 let cleanup = null;
 let busy = false;
@@ -1239,6 +1240,7 @@ function overView() {
   if (p) html += `<p class="win-k">${ico("crown")}Your run</p><p class="win-chips is-me">` + chip(ico("sword"), p.st.dmg, "Damage") + chip(ico("shield"), p.st.guard, p.st.guard === 1 ? "Guard" : "Guards") +
     chip(ico("star"), p.st.cheer, p.st.cheer === 1 ? "Cheer" : "Cheers") + chip(ico("team"), p.st.cat, "Caught") + `</p>`;
   if (role === "host") html += first ? `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="full" id="again">Start the full trail</button>` : `<button type="button" class="btn btn-gold btn-hero lobby-go" data-do="again" id="again">Play again</button>`;
+  else html += `<p class="h-line wait-host" id="wait-host">${esc(guestWaitText())}</p>`;
   const extra = [];
   extra.push(recordHtml() + bigToggle());
   if (p) extra.push(`<p class="h-line">${ico("star")}Pick a partner</p>` + manageHtml({ noGift: true, noPartnerNote: true }));
@@ -1275,16 +1277,21 @@ function campView() {
 function startCampMini() {
   const box = $("mini");
   if (!box || !S.camp) return null;
+  if (box.getAttribute("data-camp-a") === String(S.a) && box.querySelector("#drum, #toss, #aim")) return cleanup;
   const p = me();
   const lead = p && p.team && p.team[0];
   const verbs = { meter: "Drop the berry", rhythm: "Drum", aim: "Throw" };
   miniCtx = { g: S.camp.g, id: lead ? lead.id : "glowgrub", sh: 0, tx: S.camp.tx, ty: S.camp.ty, send: sendCamp, verb: verbs[S.camp.g] || "Go", kind: "camp" };
+  box.setAttribute("data-camp-a", String(S.a));
   if (S.camp.g === "rhythm") return rhythmGame(box);
   if (S.camp.g === "aim") return aimGame(box);
   return meterGame(box);
 }
 async function sendCamp(quality) {
-  if (!S || S.stage !== "camp" || sent["camp:" + S.a] != null) return;
+  if (!S || sent["camp:" + S.a] != null) return;
+  /* Keep the score if the host's camp clock just closed; the input window `a` is still this camp. */
+  if (S.stage !== "camp" && S.stage !== "node") return;
+  if (typeof halls().a === "number" && halls().a !== S.a) return;
   const f = forcedQuality();
   const q = Math.max(0, Math.min(100, Math.round(f != null ? f : quality)));
   sent["camp:" + S.a] = q;
@@ -1473,28 +1480,36 @@ async function sendSpirit(quality) {
 }
 function easyRun() { return !!(S && S.cfg && (S.cfg.m === "first" || S.cfg.d === "cozy")); }
 function rhythmGame(box) {
-  box.innerHTML = `<p class="h-line">Rhythm toss: after two count-in beats, tap the drum on each of the next four beats.</p>` +
-    `<div class="drum-wrap"><button type="button" class="drum" id="drum" aria-label="Drum"><span class="drum-ring" id="ring"></span><span class="drum-label" id="drum-label">Start</span></button></div>` +
+  const camp = miniCtx && miniCtx.kind === "camp";
+  box.innerHTML = `<p class="h-line">${camp ? "Campfire Drums: tap the drum on each beat. Any tap during the beat counts." : "Rhythm toss: after two count-in beats, tap the drum on each of the next four beats."}</p>` +
+    `<div class="drum-wrap"><button type="button" class="drum" id="drum" aria-label="Drum"><span class="drum-ring" id="ring"></span><span class="drum-label" id="drum-label">Ready</span></button></div>` +
     `<div class="beats" id="beats"><span></span><span></span><span></span><span></span></div>`;
   const drum = $("drum");
   const ring = $("ring");
   const label = $("drum-label");
   const beatEls = Array.prototype.slice.call($("beats").children);
   const GAP = fast() ? 320 : easyRun() ? 820 : 640; /* emulator test speed only; First Trail / Cozy get a slower beat */
+  /* Generous mobile window: most of the gap, with a floor so automated clicks still land. */
+  const WINDOW = Math.max(Math.round(GAP * 0.72), fast() ? 220 : 280);
   let t0 = 0;
   let timers = [];
   let hits = [null, null, null, null];
+  let tapped = 0;
   let done = false;
-  function grade(err) { return err <= 60 ? 100 : Math.max(0, Math.round(100 - (err - 60) * 0.5)); }
+  let lastTapAt = 0;
+  function grade(err) { return err <= 90 ? 100 : Math.max(28, Math.round(100 - (err - 90) * 0.28)); }
   function finish() {
     if (done) return;
     done = true;
-    const q = Math.round(hits.reduce((s, h) => s + (h == null ? 0 : h), 0) / 4);
-    label.textContent = q >= 80 ? "Great!" : q >= 50 ? "Nice" : "Oops";
+    let q = Math.round(hits.reduce((s, h) => s + (h == null ? 0 : h), 0) / 4);
+    /* A player who tapped during the drum phase always submits a real score. */
+    if (tapped && q < 24) q = 24;
+    label.textContent = q >= 80 ? "Great!" : q >= 50 ? "Nice" : tapped ? "Got it" : "Oops";
     buzz(q >= 70 ? [30, 30, 60] : 40);
     miniSend(q);
   }
   function begin() {
+    if (t0 || done) return;
     t0 = performance.now() + GAP;
     label.textContent = "Ready";
     for (let i = 0; i < 6; i++) {
@@ -1507,28 +1522,51 @@ function rhythmGame(box) {
         label.textContent = i < 2 ? String(2 - i) : "Tap!";
       }, GAP + i * GAP));
     }
-    timers.push(setTimeout(finish, GAP + 6 * GAP + 300));
+    timers.push(setTimeout(finish, GAP + 6 * GAP + Math.max(WINDOW, 360)));
+    /* Don't let the camp clock expire while the drum sequence is still going. */
+    if (camp && S && typeof S.endsAt === "number") {
+      const left = S.endsAt - serverNow() - 280;
+      if (left > 400) timers.push(setTimeout(finish, left));
+    }
   }
   function onTap(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (done) return;
+    const stamp = performance.now();
+    if (stamp - lastTapAt < 40) return;
+    lastTapAt = stamp;
     if (!t0) { begin(); return; }
-    const now = performance.now();
+    tapped++;
+    const now = stamp;
     let best = -1, bestErr = 1e9;
     for (let i = 0; i < 4; i++) {
       const at = t0 + (i + 2) * GAP;
       const err = Math.abs(now - at);
       if (hits[i] == null && err < bestErr) { best = i; bestErr = err; }
     }
-    if (best < 0 || bestErr > GAP / 2) return;
-    hits[best] = grade(bestErr);
+    if (best < 0) return;
+    /* Count-in taps still mark participation; scoring taps use the wide window, then the nearest open beat. */
+    if (bestErr > WINDOW) {
+      if (hits.every((h) => h == null) && now < t0 + 2 * GAP) return;
+      hits[best] = Math.max(hits[best] || 0, 32);
+    } else {
+      hits[best] = grade(bestErr);
+    }
     beatEls[best].className = hits[best] >= 80 ? "is-great" : hits[best] >= 40 ? "is-ok" : "is-miss";
     if (hits.every((h) => h != null)) setTimeout(finish, 120);
   }
-  const evName = window.PointerEvent ? "pointerdown" : "touchstart";
-  drum.addEventListener(evName, onTap);
-  if (evName !== "touchstart") drum.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") onTap(e); });
-  return () => { timers.forEach(clearTimeout); timers = []; };
+  drum.addEventListener("pointerdown", onTap);
+  drum.addEventListener("touchstart", onTap, { passive: false });
+  drum.addEventListener("click", onTap);
+  drum.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") onTap(e); });
+  /* Campfire Drums starts itself so a late first tap still lands inside the phrase. */
+  if (camp) timers.push(setTimeout(begin, fast() ? 80 : 280));
+  else label.textContent = "Start";
+  return () => {
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (!done && (t0 || tapped)) finish();
+  };
 }
 function aimGame(box) {
   const w = miniCtx || myWild() || {};
@@ -1689,10 +1727,12 @@ function render() {
     if (stage === "result" && !revealPending() && S.sres) chime(!!S.sres.ok);
     if (stage === "result" && revealPending()) beep(330, 260, "triangle", 0.05);
     if (stage === "victory" || stage === "defeat") saveRecord();
+    resetPhaseChrome(stage);
     const ni = $("nick-in");
-    if (ni) { try { ni.focus(); } catch (e) {} }
+    if (ni) { try { ni.focus({ preventScroll: true }); } catch (e) { try { ni.focus(); } catch (e2) {} } }
     if (stage === "battle" && S.boss && S.boss.intent && (S.boss.intent.u === uid || S.boss.intent.u2 === uid) && !myInput()) beep(300, 160, "sawtooth", 0.04);
   }
+  parkSignInNudge(stage);
   if (stage === "lobby" && role === "host") { announceSave(); maybePullCloud(); }
   paintSaveBtn();
   paintLive(stage);
@@ -1820,6 +1860,49 @@ function waitingNames(stage) {
   if (left.length === 1) return nameOf(left[0]);
   return left.length + " players";
 }
+function guestWaitText() {
+  const first = !!(S && S.recap && S.recap.first) || !!(S && S.cfg && S.cfg.m === "first");
+  const hostId = room && room.hostId;
+  const named = hostId && hostId !== uid ? nameOf(hostId) : "";
+  const host = named && named !== "Someone" ? named : "";
+  if (!host) return "Waiting for the host...";
+  return first ? "Waiting for " + host + " to start the Full Trail..." : "Waiting for " + host + " to start the next run...";
+}
+function resetScrollTops() {
+  try { window.scrollTo(0, 0); } catch (e) {}
+  try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch (e2) {}
+  ["play", "view", "dex"].forEach((id) => { if (els[id]) els[id].scrollTop = 0; });
+  document.querySelectorAll("main.halls, .wh-view, .wh-dex, .room").forEach((el) => { try { el.scrollTop = 0; } catch (e3) {} });
+}
+function focusNoScroll(el) {
+  if (!el) return;
+  if (el !== document.body && el.tabIndex < 0 && !/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute("tabindex", "-1");
+  try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+}
+function resetPhaseChrome(stage) {
+  const key = stage + ":" + (S ? S.a : "lobby");
+  if (key === lastPhaseFocus) return;
+  lastPhaseFocus = key;
+  resetScrollTops();
+  const nick = $("nick-in");
+  if (nick) { focusNoScroll(nick); return; }
+  const heading = els.view && (els.view.querySelector("h2, .winner-name, .event-card h2, .h-line, .section-label") || els.meta);
+  const primary = els.view && els.view.querySelector("button.btn-hero:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), #drum, #toss, button.opt, button.trail-stop");
+  focusNoScroll(heading || primary || els.meta);
+}
+function parkSignInNudge(stage) {
+  const over = stage === "victory" || stage === "defeat";
+  const el = document.getElementById("gn-nudge");
+  const play = document.getElementById("play");
+  const foot = play && play.querySelector(".wh-foot");
+  if (!over || !el || !play) return;
+  /* Keep results and the wait/CTA first; park the optional sign-in card under the view, above the footer. */
+  if (foot) {
+    if (el.parentNode !== play || el.nextElementSibling !== foot) play.insertBefore(el, foot);
+  } else if (el.parentNode !== play || play.lastElementChild !== el) {
+    play.appendChild(el);
+  }
+}
 function turnInfo(stage) {
   const hostName = room && room.hostId ? (room.hostId === uid ? "you" : nameOf(room.hostId)) : "the host";
   if (stage === "lobby") {
@@ -1854,8 +1937,8 @@ function turnInfo(stage) {
   if (stage === "clash") return { kind: "info", text: "Here's what happened" };
   if (stage === "result") return { kind: "info", text: revealPending() ? "Throwing…" : "Here's what happened" };
   if (stage === "hallwin") return { kind: "info", text: "Hall cleared" };
-  if (stage === "victory") return { kind: role === "host" ? "go" : "info", text: role === "host" ? "Play again when you're ready" : "Nice work!" };
-  if (stage === "defeat") return { kind: role === "host" ? "go" : "info", text: role === "host" ? "Play again when you're ready" : "Nice try!" };
+  if (stage === "victory") return { kind: role === "host" ? "go" : "wait", text: role === "host" ? "Play again when you're ready" : guestWaitText() };
+  if (stage === "defeat") return { kind: role === "host" ? "go" : "wait", text: role === "host" ? "Play again when you're ready" : guestWaitText() };
   return null;
 }
 function paintTurn(stage) {
@@ -2605,6 +2688,7 @@ els.leave.addEventListener("click", () => {
     const stage = currentStage();
     if (role === "host") hostLoop(); else maybeTakeOver();
     try { paintLive(stage); } catch (e) {}
+    try { parkSignInNudge(stage); } catch (e2) {}
   }, 250);
 }
 

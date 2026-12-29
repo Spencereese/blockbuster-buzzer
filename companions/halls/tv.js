@@ -64,6 +64,11 @@
   var firstKey = "";
   var firstTouched = "";
   var firstOff = "";
+  var emptySince = 0;
+  var emptyTimer = 0;
+  var emptyShown = false;
+  var forcedLobby = false;
+  var EMPTY_GRACE = 1800;
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -660,6 +665,70 @@
   function presentIds() {
     var on = halls().on || {};
     return ((S && S.order) || []).filter(function (pid) { return S.P[pid] && room.players && room.players[pid] && on[pid] !== false; });
+  }
+  function liveStage() {
+    var h = halls();
+    if (forcedLobby || h.stage === "lobby") return "lobby";
+    return S ? S.stage : (h.stage || "lobby");
+  }
+  function activePlayerCount() {
+    var rows = playerRows(room && room.players);
+    var n = 0;
+    for (var i = 0; i < rows.length; i++) if (rows[i].on) n++;
+    return n;
+  }
+  function hideEmptyOverlay() {
+    emptyShown = false;
+    emptySince = 0;
+    if (emptyTimer) { clearTimeout(emptyTimer); emptyTimer = 0; }
+    var el = $("tv-empty");
+    if (el) el.hidden = true;
+  }
+  function showEmptyOverlay() {
+    var host = document.querySelector(".tv-safe") || document.body;
+    var el = $("tv-empty");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "tv-empty";
+      el.className = "tv-empty";
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-label", "All players left");
+      el.innerHTML = '<div class="tv-empty-card"><p class="tv-kicker">Paused</p><h1 class="tv-title">All players left</h1><p class="tv-lede">The phones left this run. Return to the lobby, or wait if someone is coming back.</p><button type="button" class="tv-btn tv-gold tv-focus" id="tv-empty-lobby">Return to Lobby</button></div>';
+      host.appendChild(el);
+      var btn = $("tv-empty-lobby");
+      if (btn) btn.addEventListener("click", returnToLobby);
+    }
+    el.hidden = false;
+    emptyShown = true;
+    var go = $("tv-empty-lobby");
+    if (go) try { go.focus(); } catch (e) {}
+  }
+  function returnToLobby() {
+    hideEmptyOverlay();
+    forcedLobby = true;
+    if (!roomRef) return;
+    roomRef.child("halls/stage").set("lobby").catch(function () { forcedLobby = false; });
+    viewKey = "";
+    viewHtml = "";
+    render();
+  }
+  function watchEmptyParty(stage) {
+    var mid = stage && stage !== "lobby" && stage !== "victory" && stage !== "defeat";
+    if (!mid || activePlayerCount() > 0) {
+      hideEmptyOverlay();
+      return;
+    }
+    if (!emptySince) emptySince = Date.now();
+    if (Date.now() - emptySince >= EMPTY_GRACE) {
+      showEmptyOverlay();
+      return;
+    }
+    if (!emptyTimer) {
+      emptyTimer = setTimeout(function () {
+        emptyTimer = 0;
+        watchEmptyParty(liveStage());
+      }, EMPTY_GRACE - (Date.now() - emptySince) + 20);
+    }
   }
 
   /* ---------- views ---------- */
@@ -1377,9 +1446,10 @@
   }
 
   function paintClock() {
+    try { watchEmptyParty(liveStage()); } catch (e0) {}
     var el = els["tv-clock"];
     var ends = S && typeof S.endsAt === "number" ? S.endsAt : 0;
-    if (!S || !TIMED[S.stage] || !ends) { show(el, false); return; }
+    if (!S || liveStage() === "lobby" || !TIMED[S.stage] || !ends) { show(el, false); return; }
     var left = ends - serverNow();
     show(el, true);
     setText(el, left <= 0 ? "!" : String(Math.max(0, Math.ceil(left / 1000))));
@@ -1678,13 +1748,17 @@
     if (!room) return;
     var h = halls();
     parseState();
+    if (halls().stage === "lobby") forcedLobby = false;
+    else if (forcedLobby && S && halls().stage && halls().stage !== "lobby" && typeof halls().start === "number" && halls().start > (S.sk || 0)) forcedLobby = false;
     var players = playerRows(room.players);
     setText(els["tv-room"], "Room " + code);
     setText(els["tv-join-small"], "Join: " + code);
-    var stage = S ? S.stage : (h.stage || "lobby");
+    var stage = liveStage();
     tellShell(stage, false);
+    watchEmptyParty(stage);
 
     if (stage === "lobby" || !S) {
+      hideEmptyOverlay();
       screen("tv-lobby");
       setText(els["tv-code-big"], code);
       var url = joinUrl(code);
@@ -2170,7 +2244,7 @@
   }
 
   function stageNow() {
-    return (S && S.stage) || (halls().stage) || "lobby";
+    return liveStage();
   }
   function midGame() {
     var st = stageNow();
