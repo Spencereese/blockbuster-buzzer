@@ -9,6 +9,7 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
 <link rel="stylesheet" href="tv.css">
+<link rel="stylesheet" href="../../gn-recap.css">
 </head>
 <!-- TV view for Wheel of Misfortune. Same rules as tv.html: ES5 script,
      Firebase 8 namespaced SDK, no CSS grid/gap/clamp, remote-only
@@ -24,6 +25,7 @@
       <button type="button" class="tv-btn tv-small tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Mute sounds">Sound on</button>
       <button type="button" class="tv-btn tv-small tv-focus tv-host" id="tv-host" aria-pressed="true" aria-label="Turn host off">Host on</button>
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-endnight">End night</button>
       <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
     </div>
   </header>
@@ -123,6 +125,7 @@
 <script src="puzzles.js"></script>
 <script src="engine.js"></script>
 <script src="../../gn-night.js"></script>
+<script src="../../gn-recap.js"></script>
 <script src="tv.js"></script>
 </body>
 </html>

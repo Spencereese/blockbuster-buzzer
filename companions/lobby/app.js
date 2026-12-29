@@ -14,6 +14,9 @@ import { autoHost, joinHost } from "../hostsync.js";
 import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
 
 const GAMES = ["trivia", "wheel", "close", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout"];
+/* Ring Out art lives with the game, not in picker-art/. */
+const CARD_ART = { ringout: "../../companions/ringout/picker/card.jpg" };
+function lobbyCard(id) { return CARD_ART[id] || ("../../picker-art/" + id + "-card.jpg"); }
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);
@@ -150,7 +153,7 @@ function render() {
   const key = host + "|" + tv;
   if (host && gamesFor !== key) {
     gamesFor = key;
-    els.games.innerHTML = GAMES.map((id) => '<button type="button" class="lb-game" data-game="' + id + '" aria-label="' + esc(title(id)) + '"><img alt="" data-src="../../picker-art/' + id + '-card.jpg"><span class="lb-fallback"' + toneStyle(id) + "><i></i><b>" + esc(title(id)) + "</b></span></button>").join("");
+    els.games.innerHTML = GAMES.map((id) => '<button type="button" class="lb-game" data-game="' + id + '" aria-label="' + esc(title(id)) + '"><img alt="" data-src="' + lobbyCard(id) + '"><span class="lb-fallback"' + toneStyle(id) + "><i></i><b>" + esc(title(id)) + "</b></span></button>").join("");
     armImages(els.games);
   }
 }

@@ -25,6 +25,7 @@
   var els = {};
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code", "tv-msg", "tv-msg-text", "tv-new",
     "tv-lobby", "tv-code-big", "tv-link", "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note",
+    "tv-endnight",
     "tv-game", "tv-over", "tv-again", "tv-again-note", "wl-legend", "wl-board", "wl-cat", "wl-banner",
     "wl-scores", "wl-used", "wl-round", "wl-turn", "wl-ring", "wl-wheel-box", "wl-join", "wl-winner", "wl-final", "wl-confetti"
   ].forEach(function (id) { els[id] = $(id); });
@@ -237,14 +238,14 @@
     var el = els["wl-ring"];
     var val = el ? el.querySelector(".wl-ring-val") : null;
     if (!el || !val) return;
-    var ticking = !!(S && E.timerOn(S) && (S.ph === "turn" || S.ph === "letter") && S.td);
+    var ticking = !!(S && S.td && (S.ph === "bonus" || (E.timerOn(S) && (S.ph === "turn" || S.ph === "letter"))));
     if (!ticking) { el.hidden = true; val.style.webkitTransition = "none"; val.style.transition = "none"; return; }
     el.hidden = false;
     var now = serverNow();
     var left = E.turnLeft(S, now);
     var secsEl = document.getElementById("wl-secs");
     if (secsEl) secsEl.textContent = String(Math.max(0, Math.ceil(left / 1000)));
-    var frac = E.turnFrac(S, now);
+    var frac = S.ph === "bonus" ? Math.max(0, Math.min(1, left / 10000)) : E.turnFrac(S, now);
     el.className = "wl-ring" + (frac < 0.2 ? " is-low" : "");
     val.style.webkitTransition = "none";
     val.style.transition = "none";
@@ -435,10 +436,15 @@
         timeUp = "td:" + S.td;
       }
     }
+    /* The intro is a hub interstitial. Keep it off the board once play is up. */
+    if (stage === "play" && window.GNHost.dismiss) {
+      var card = document.querySelector(".gnv.is-live");
+      if (card && card.getAttribute("data-mode") === "intro") window.GNHost.dismiss();
+    }
     window.GNHost.cue({
       game: "wheel",
       lobby: stage === "lobby",
-      round1: round1,
+      round1: stage === "play" ? false : round1,
       final: finalId,
       timeUp: timeUp
     });
@@ -819,6 +825,19 @@
     location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
   }
 
+  var endingNight = false;
+  function runEndNight() {
+    if (window.GNRecap && window.GNRecap.requestEnd) window.GNRecap.requestEnd();
+    else if (window.GNRecap && window.GNRecap.end) window.GNRecap.end();
+  }
+  function noteEndNight(data) {
+    var stage = data && data.lobby && data.lobby.stage;
+    if (stage !== "endnight" || endingNight) return;
+    endingNight = true;
+    if (roomRef) roomRef.child("lobby/stage").set("lobby").catch(function () {});
+    runEndNight();
+    setTimeout(function () { endingNight = false; }, 800);
+  }
   function stageNow() { return wheelNode().stage || "lobby"; }
   function lifeCtx() {
     var st = stageNow();
@@ -896,6 +915,7 @@
       }
       render();
       if (window.GnLife) window.GnLife.sync(room, lifeCtx());
+      noteEndNight(data);
     }, function () {
       message("Lost the connection. Check the TV's internet.");
     });
@@ -999,6 +1019,7 @@
     watch(next);
   });
   els["tv-change"].addEventListener("click", leave);
+  if (els["tv-endnight"]) els["tv-endnight"].addEventListener("click", function () { runEndNight(); });
   els["tv-new"].addEventListener("click", function () { createRoom(0); });
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
@@ -1011,7 +1032,7 @@
       paintMute();
     });
   }
-  setInterval(function () { if (room) { tickWheel(); noteMonty(); } }, 250);
+  setInterval(function () { if (room) { tickWheel(); noteMonty(); paintRing(); } }, 250);
 
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement;

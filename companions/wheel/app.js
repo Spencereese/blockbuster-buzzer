@@ -18,15 +18,13 @@ const RECENT_KEY = "gn-wheel-recent";
 const DONE_KEY = "gn-wheel-done";
 const OPT_KEY = "gn-wheel-opt";
 const AVATARS = E.AVATARS;
-const ROOT_TV = ["trivia", "blockbuster", "take5tv", "words", "halls", "close"];
-
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
   "play", "room-code", "code-label", "hint", "view", "row-leave", "host-open", "host-sheet", "host-done",
   "h-newpz", "h-newpz-ask", "h-newpz-yes", "h-newpz-no",
   "h-drop", "h-drop-ask", "h-drop-ask-text", "h-drop-yes", "h-drop-no",
-  "h-reset", "h-reset-ask", "h-reset-yes", "h-reset-no"].forEach((id) => { els[id] = $(id); });
+  "h-reset", "h-reset-ask", "h-reset-yes", "h-reset-no", "h-endnight"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -151,19 +149,26 @@ function presence() {
 }
 const RING = 97.389;
 function ringMarkup(id) {
-  return `<div class="wl-ring" id="${id}" hidden><svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle class="wl-ring-track" cx="18" cy="18" r="15.5" fill="none" stroke-width="3.2"/><circle class="wl-ring-val" cx="18" cy="18" r="15.5" fill="none" stroke-width="3.2" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg></div>`;
+  return `<div class="wl-ring" id="${id}" hidden><svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle class="wl-ring-track" cx="18" cy="18" r="15.5" fill="none" stroke-width="3.2"/><circle class="wl-ring-val" cx="18" cy="18" r="15.5" fill="none" stroke-width="3.2" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg><b class="wl-secs" id="wl-secs"></b></div>`;
+}
+function clockOn() {
+  if (!S || !S.td) return false;
+  if (S.ph === "bonus") return true;
+  return !!(E.timerOn(S) && (S.ph === "turn" || S.ph === "letter"));
 }
 function paintRing() {
   const el = $("wl-ring");
   const val = el && el.querySelector(".wl-ring-val");
   if (el && val) {
-    const ticking = !!(S && E.timerOn(S) && (S.ph === "turn" || S.ph === "letter") && S.td);
+    const ticking = clockOn();
     el.hidden = !ticking;
     if (!ticking) val.style.transition = "none";
     else {
       const now = serverNow();
       const left = E.turnLeft(S, now);
-      const frac = E.turnFrac(S, now);
+      const frac = S.ph === "bonus" ? Math.max(0, Math.min(1, left / 10000)) : E.turnFrac(S, now);
+      const secs = $("wl-secs");
+      if (secs) secs.textContent = String(Math.max(0, Math.ceil(left / 1000)));
       el.classList.toggle("is-low", frac < 0.2);
       val.style.transition = "none";
       val.style.strokeDashoffset = ((1 - frac) * RING).toFixed(2);
@@ -211,6 +216,8 @@ function showCodeInUrl(next) {
   } catch (e) {}
 }
 function goTo(game) {
+  const hop = window.HUB && window.HUB.hop && window.HUB.hop(game, location.href, code, myName, EMULATOR);
+  if (hop) { location.replace(hop); return; }
   const url = new URL("../" + game + "/index.html", location.href);
   url.searchParams.set("room", code);
   if (myName) url.searchParams.set("name", myName);
@@ -271,14 +278,7 @@ async function joinRoom(value, name, wantHost) {
   }
   code = value;
   myName = name;
-  if (ROOT_TV.indexOf(data.game) !== -1 || data.game === "halls") { goTo(data.game); return true; }
-  if (data.game !== "wheel") {
-    const url = new URL("../room/index.html", location.href);
-    url.searchParams.set("room", value);
-    url.searchParams.set("name", name);
-    location.replace(url.href);
-    return true;
-  }
+  if (data.game !== "wheel") { goTo(data.game); return true; }
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
@@ -385,7 +385,7 @@ function watchRoom() {
     if (room.hostId === uid && seenAsPlayer && Date.now() > hostPopOkAt && wn().stage !== "over" && !(room.life && room.life.closed) && window.GnLife && window.GnLife.crown) window.GnLife.crown("Host");
     seenAsPlayer = room.hostId !== uid;
     if (room.game !== "wheel") {
-      if (ROOT_TV.indexOf(room.game) !== -1 || room.game === "halls") goTo(room.game);
+      goTo(room.game);
       return;
     }
     parseState();
@@ -569,7 +569,7 @@ function pump() {
   const a = typeof w.a === "number" ? w.a : 0;
   if (move && move.a === a && typeof move.k === "string") { tickWheel(); return; }
   if (typeof w.drop === "string") { tickWheel({ drop: w.drop }); return; }
-  if ((S.ph === "turn" || S.ph === "letter") && E.timerOn(S) && S.td) {
+  if (clockOn()) {
     if (now >= S.td) tickWheel();
     else armExpire(S.td);
   }
@@ -706,7 +706,13 @@ function sizePhoneBoard() {
   tiles.forEach((el) => { el.style.height = h + "px"; el.style.fontSize = fs + "px"; });
 }
 
+function solveBoxOpen() {
+  if (!S) return false;
+  if (S.ph === "bonus" && myTurn()) return true;
+  return mode === "solve" && solveStillValid();
+}
 function bannerHtml() {
+  if (solveBoxOpen()) return "";
   let info = E.describe(S.e, nameOf);
   if (S.ph === "spun" && serverNow() < S.at) info = { text: (myTurn() ? "You spin" : nameOf(E.current(S)) + " spins") + "\u2026", tone: "" };
   if (S.ph === "turn" && S.e && (S.e.k === "start" || S.e.k === "round" || S.e.k === "newpz")) info = { text: (S.e.k === "round" ? "Round " + S.r + ". " : S.e.k === "newpz" ? "New puzzle! " : "") + "Let's spin!", tone: "" };
@@ -779,7 +785,7 @@ function turnHtml() {
       ${locked ? `<p class="wl-note">You're out of this toss-up.</p>` : `<div class="bb-actions"><button type="button" class="btn btn-gold" id="act-solve">Buzz in</button></div>`}`;
   }
   if (S.ph === "bonus") {
-    if (!me) return `<p class="wl-waitbig">${esc(who)}'s bonus</p><p class="bb-status">10 seconds. One solve.</p>`;
+    if (!me) return `${ringMarkup("wl-ring")}<p class="wl-waitbig">${esc(who)}'s bonus</p><p class="bb-status">10 seconds. One solve.</p>`;
     return `${ringMarkup("wl-ring")}<p class="wl-waitbig">Bonus puzzle</p><p class="bb-status">10 seconds. One solve.</p>${tip}
       <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
       <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle"></label>
@@ -934,7 +940,7 @@ function patchSolveView() {
   const total = (S.tot || {})[uid] || 0;
   const round = play.querySelector(".wl-round");
   if (round) {
-    round.innerHTML = `Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""} · This round <b>${E.money(mine)}</b> · Total <b>${E.money(total)}</b>`;
+    round.innerHTML = `<span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span>`;
   }
   const cat = play.querySelector(".wl-cat");
   const board = play.querySelector(".wl-board");
@@ -951,7 +957,9 @@ function patchSolveView() {
   }
   const bhtml = bannerHtml();
   const banner = play.querySelector(".wl-banner");
-  if (banner && bhtml) {
+  if (!bhtml) {
+    if (banner) banner.remove();
+  } else if (banner) {
     const wrap = document.createElement("div");
     wrap.innerHTML = bhtml;
     const next = wrap.firstElementChild;
@@ -1013,6 +1021,37 @@ async function writeSolveHold(on) {
   if (on && !solveHoldWanted) await writeSolveHold(false);
 }
 
+let releasingHold = false;
+function maybeReleaseAbandonedHold() {
+  if (!S || !S.svl || !myTurn() || !code || !room) return;
+  if (mode === "solve" && solveStillValid()) return;
+  if (liveSolveInput() && solveStillValid()) return;
+  if (releasingHold) return;
+  releasingHold = true;
+  solveHoldWanted = false;
+  writeSolveHold(false).then(function () { releasingHold = false; }, function () { releasingHold = false; });
+}
+
+let bonusFocusKey = "";
+function focusBonusSolve(firstMount) {
+  if (!firstMount || !S || S.ph !== "bonus" || !myTurn()) return;
+  const key = String(S.r || "") + ":" + String(S.bz == null ? "" : S.bz);
+  if (bonusFocusKey === key) return;
+  const input = $("solve-text");
+  if (!input) return;
+  bonusFocusKey = key;
+  try { input.focus(); } catch (e) {}
+}
+
+async function endNight() {
+  if (!isHost() || !code) return;
+  try {
+    await update(ref(db, path()), { "lobby/stage": "endnight" });
+  } catch (e) {
+    setError("Couldn't reach the TV.");
+  }
+}
+
 function renderPlay() {
   const mine = (S.rb || {})[uid] || 0;
   const spinMoment = isSpinMoment();
@@ -1020,7 +1059,7 @@ function renderPlay() {
     return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
   }
   const total = (S.tot || {})[uid] || 0;
-  return `<p class="wl-round">Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""} · This round <b>${E.money(mine)}</b> · Total <b>${E.money(total)}</b></p>
+  return `<p class="wl-round"><span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span></p>
     ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${usedHtml()}${takeoverHtml()}`;
 }
 
@@ -1095,7 +1134,8 @@ function renderOver() {
     ${youWon ? '<p class="bb-status">That\'s you.</p>' : '<p class="bb-status">Totals decide the winner.</p>'}
     <ol class="wl-final">${order.map((pid, i) => `<li class="${win.indexOf(pid) !== -1 ? "is-win" : ""}"><span>${i + 1}. ${esc(nameOf(pid))}</span><b>${E.money((S.tot || {})[pid] || 0)} · ${(S.sv || {})[pid] || 0} solved</b></li>`).join("")}</ol>
     <div class="bb-actions"><button type="button" class="btn btn-gold" id="again">Play again</button>
-      <button type="button" class="btn btn-ghost" id="lobby">Change settings</button></div>`;
+      <button type="button" class="btn btn-ghost" id="lobby">Change settings</button>
+      ${isHost() && room && room.tvId ? '<button type="button" class="btn btn-ghost" id="end-night">End the night</button>' : ""}</div>`;
 }
 
 function closeHostAsks() {
@@ -1251,6 +1291,7 @@ function render() {
     if (mode === "solve") mode = "";
     solveDraft = "";
   }
+  maybeReleaseAbandonedHold();
   if (S && stage === "play") {
     const buzz = myTurn() && S.ph === "turn" ? S.r + ":" + S.e.id : "";
     if (buzz && buzz !== lastTurnBuzz && navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }
@@ -1274,6 +1315,9 @@ function render() {
     bindView();
     const input = $("solve-text");
     if (input && solveDraft && !input.value) input.value = solveDraft;
+    focusBonusSolve(true);
+  } else {
+    focusBonusSolve(true);
   }
   paintHostTools();
   paintRowLeave();
@@ -1502,6 +1546,7 @@ function bindView() {
   on("start", () => startGame());
   on("again", () => startGame());
   on("lobby", () => resetGame());
+  on("end-night", () => endNight());
   els.view.querySelectorAll("[data-opt]").forEach((btn) => btn.addEventListener("click", () => setOpt(btn.getAttribute("data-opt"), btn.getAttribute("data-val"))));
   on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));
@@ -1566,6 +1611,7 @@ els["h-drop-yes"].addEventListener("click", () => { closeHostAsks(); openHost(fa
 els["h-reset"].addEventListener("click", () => { closeHostAsks(); els["h-reset-ask"].hidden = false; });
 els["h-reset-no"].addEventListener("click", () => { els["h-reset-ask"].hidden = true; });
 els["h-reset-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); resetGame(); });
+if (els["h-endnight"]) els["h-endnight"].addEventListener("click", () => { openHost(false); endNight(); });
 document.addEventListener("keydown", (event) => { if (event.key === "Escape" && hostOpen) openHost(false); });
 els["join-form"].addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1589,7 +1635,7 @@ els["join-form"].addEventListener("submit", async (event) => {
 /* The host's spin timer can be late when the phone sleeps; check again
    whenever the page comes back. */
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pump(); });
-setInterval(() => { pump(); }, 1000);
+setInterval(() => { pump(); paintRing(); }, 1000);
 window.addEventListener("resize", () => sizePhoneBoard());
 
 /* ---------- boot ---------- */
