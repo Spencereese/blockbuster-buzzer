@@ -66,7 +66,29 @@
     <p class="vh-sub" id="lobby-note">Waiting for the host or TV to start Vault 1.</p>
     <ul class="vh-roster" id="lobby-roster"></ul>
     <div class="vh-host-bar" id="lobby-host-bar" hidden>
-      <button type="button" class="vh-btn vh-btn-gold" id="host-start" disabled>Start Heist</button>
+      <button type="button" class="vh-btn vh-btn-gold vh-play-hero" id="host-start" disabled>Play</button>
+    </div>
+    <button type="button" class="vh-btn vh-settings-btn" id="lobby-settings" aria-expanded="false" aria-controls="lobby-settings-panel">Settings</button>
+    <div class="vh-settings-panel" id="lobby-settings-panel" hidden>
+      <p class="vh-settings-k">Heist settings</p>
+      <p class="vh-settings-label">Vaults</p>
+      <div class="vh-seg" id="cfg-vaults">
+        <button type="button" class="vh-seg-btn" data-cfg="v:3">3 vaults</button>
+        <button type="button" class="vh-seg-btn is-on" data-cfg="v:5">5 vaults</button>
+      </div>
+      <p class="vh-settings-label">Choice timer</p>
+      <div class="vh-seg" id="cfg-timer">
+        <button type="button" class="vh-seg-btn" data-cfg="t:10">10s</button>
+        <button type="button" class="vh-seg-btn is-on" data-cfg="t:12">12s</button>
+        <button type="button" class="vh-seg-btn" data-cfg="t:15">15s</button>
+      </div>
+      <p class="vh-settings-label">Relics</p>
+      <div class="vh-seg" id="cfg-relics">
+        <button type="button" class="vh-seg-btn is-on" data-cfg="relics:1">On</button>
+        <button type="button" class="vh-seg-btn" data-cfg="relics:0">Off</button>
+      </div>
+      <p class="vh-settings-note">Relics, traps, and couch reactions stay on unless you turn relics off.</p>
+      <button type="button" class="vh-btn" id="lobby-settings-close">Back</button>
     </div>
   </section>
 

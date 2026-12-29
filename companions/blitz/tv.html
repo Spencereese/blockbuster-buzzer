@@ -54,8 +54,32 @@
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players (2-10 players)</p>
       <ul class="tv-chips" id="tv-chips"></ul>
       <div class="tv-start-row">
-        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start Blitz</button>
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Play</button>
+        <button type="button" class="tv-btn tv-focus tv-settings" id="tv-settings" aria-expanded="false" aria-controls="tv-settings-panel">Settings</button>
         <p class="tv-start-note" id="tv-start-note">Need at least 2 players to start.</p>
+      </div>
+      <div class="tv-settings-panel" id="tv-settings-panel" hidden>
+        <p class="tv-settings-k">Blitz settings</p>
+        <div class="tv-cfg-row"><span>Rounds</span>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="r:2">2</button>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="r:3">3</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="r:5">5</button>
+        </div>
+        <div class="tv-cfg-row"><span>Write timer</span>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="w:45">45s</button>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="w:60">60s</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="w:90">90s</button>
+        </div>
+        <div class="tv-cfg-row"><span>Challenges</span>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="ch:1">On</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="ch:0">Off</button>
+        </div>
+        <div class="tv-cfg-row"><span>Alliteration</span>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="al:1">On</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="al:0">Off</button>
+        </div>
+        <p class="tv-settings-note">Challenges stay on. The room vote decides every challenge.</p>
+        <button type="button" class="tv-btn tv-focus" id="tv-settings-close">Back</button>
       </div>
     </div>
     <div class="tv-lobby-right">

@@ -368,7 +368,7 @@
     var gold = nameOf(ctx, face.gold);
     var blue = nameOf(ctx, face.blue);
     var line = gold + " vs " + blue;
-    if (bb.challenge) line = gold + " vs " + blue + "  ·  Challenge. The host will decide.";
+    if (bb.challenge) line = gold + " vs " + blue + "  ·  Challenge. The room is voting.";
     else if (bb.turn === "gold") line = gold + " vs " + blue + "  ·  " + gold + " has 15 seconds";
     else if (bb.turn === "blue") line = gold + " vs " + blue + "  ·  " + blue + " has 15 seconds";
     else line = gold + " vs " + blue + "  ·  First to buzz starts the clock";

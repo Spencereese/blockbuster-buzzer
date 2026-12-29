@@ -440,10 +440,7 @@ function renderLobby() {
   return `<p class="wj-big">Room code</p><p class="wj-room">${esc(code)}</p>
     ${peopleHtml(order)}
     <p class="wj-count">${n} ${n === 1 ? "player" : "players"}</p>
-    <p class="wj-seclab">Secrets</p>
-    <div class="wj-setrow" aria-label="Secrets">
-      ${E.JEW_OPTS.map((j) => `<button type="button" class="wj-opt${c.jews === j ? " is-on" : ""}" data-cfg-jews="${j}" ${can ? "" : "disabled"} aria-label="${j} ${j === 1 ? "secret" : "secrets"}"><span class="wj-mini">${cardSvg("jew")}</span><b>${j}</b></button>`).join("")}
-    </div>
+    <p class="wj-needline">${c.jews} ${c.jews === 1 ? "secret" : "secrets"} · ${c.prompts} prompts · ${c.turn}s</p>
     ${can ? `<button type="button" class="btn btn-gold wj-start" id="start" ${ok ? "" : "disabled"}>Start</button>
       <div class="wj-row"><button type="button" class="btn btn-ghost" id="gear" aria-label="Settings">Settings</button></div>
       ${gn().short && n < E.MIN_PLAYERS ? `<p class="wj-needline">A player left. Need 4 to play.</p>` : ok ? "" : `<p class="wj-needline">Need ${E.MIN_PLAYERS} players</p>`}`
@@ -611,7 +608,6 @@ function bindView() {
   bindPeek($("peek"));
   bindPeek($("peekbtn"));
   els.view.querySelectorAll("[data-vote]").forEach((b) => b.addEventListener("click", () => togglePick(b.getAttribute("data-vote"))));
-  els.view.querySelectorAll("[data-cfg-jews]").forEach((b) => b.addEventListener("click", () => { if (isHost()) setCfg({ jews: Number(b.getAttribute("data-cfg-jews")) }); }));
 }
 function togglePick(p) {
   const i = picks.indexOf(p);

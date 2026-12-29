@@ -36,18 +36,19 @@
   </div>
 </header>
 <main>
-  <div class="presets" id="presets" role="group" aria-label="Timer length">
-    <button type="button" data-seconds="10">10s</button>
-    <button type="button" data-seconds="15">15s</button>
-    <button type="button" data-seconds="30">30s</button>
-    <button type="button" data-seconds="60">60s</button>
-    <input id="seconds" type="number" inputmode="numeric" min="1" max="180" value="15" aria-label="Custom seconds">
-  </div>
   <p class="alarm" id="alarm" hidden>Time's up</p>
   <div class="time" id="time" aria-live="polite">0:15</div>
   <div class="timer-actions">
     <button type="button" class="btn btn-gold" id="toggle">Start</button>
     <button type="button" class="btn btn-ghost" id="reset">Reset</button>
+  </div>
+  <button type="button" class="btn btn-ghost" id="gear" aria-expanded="false" aria-controls="presets">Settings</button>
+  <div class="presets" id="presets" role="group" aria-label="Timer length" hidden>
+    <button type="button" data-seconds="10">10s</button>
+    <button type="button" data-seconds="15">15s</button>
+    <button type="button" data-seconds="30">30s</button>
+    <button type="button" data-seconds="60">60s</button>
+    <input id="seconds" type="number" inputmode="numeric" min="1" max="180" value="15" aria-label="Custom seconds">
   </div>
   <button type="button" class="buzz" id="buzz" aria-label="Buzz">Buzz</button>
   <h2 class="section-label">Scores</h2>

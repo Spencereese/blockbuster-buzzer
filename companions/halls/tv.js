@@ -643,7 +643,7 @@
     var chips = pres.map(function (pid) {
       var done = ins[pid] && ins[pid].k === kind && (kind !== "vote" || typeof ins[pid].q === "number" || S.stage !== "camp");
       if (done) n++;
-      return '<span class="tv-rchip' + (done ? " is-done" : "") + '">' + dot(pid) + esc(nameOf(pid)) + (done ? " ✓" : "") + "</span>";
+      return '<span class="tv-rchip' + (done ? " is-done" : "") + '">' + dot(pid) + esc(nameOf(pid)) + (done ? " ready" : "") + "</span>";
     }).join("");
     return '<p class="tv-ready">' + (n >= pres.length && pres.length ? "Everyone's in!" : "Waiting on " + (pres.length - n) + " of " + pres.length) + '</p><p class="tv-ready-chips">' + chips + "</p>";
   }
@@ -654,7 +654,7 @@
   function goalsBlock(goals, title) {
     if (!goals || !goals.length) return "";
     return '<div class="tv-goals-b"><p class="tv-kicker">' + esc(title || "Room goals") + "</p>" + goals.map(function (g) {
-      return '<p class="tv-goal' + (g.done ? " is-done" : "") + '">' + (g.done ? "✓ " : "○ ") + esc(g.txt) + "</p>";
+      return '<p class="tv-goal' + (g.done ? " is-done" : "") + '">' + (g.done ? "Done: " : "") + esc(g.txt) + "</p>";
     }).join("") + "</div>";
   }
   function featLine() {
@@ -740,7 +740,7 @@
   function dot(pid) { return '<span class="tv-dot" style="background:' + colorOf(pid) + '"></span>'; }
   function modLine() {
     var m = S && S.mod && W.mod ? W.mod(S.mod) : null;
-    if (!m) return "";
+    if (!m || !m.name) return "";
     return '<div class="tv-mod"><p class="tv-mod-k">' + (S.day ? "Daily " + esc(S.day) + " · " : "") + esc(m.name) + '</p><p class="tv-mod-t">' + esc(m.text) + "</p></div>";
   }
   /* ---------- v5: live toss lanes, reveal, team moves ---------- */
@@ -822,7 +822,7 @@
       var info = creature(w.id) || { name: "?", typ: "ember", rarity: 2, blurb: "" };
       var tossed = presentIds().map(function (pid) {
         var done = ins[pid] && ins[pid].k === "toss";
-        return '<span class="tv-tosser' + (done ? " is-done" : "") + '">' + dot(pid) + esc(nameOf(pid)) + (done ? " ✓" : "") + "</span>";
+        return '<span class="tv-tosser' + (done ? " is-done" : "") + '">' + dot(pid) + esc(nameOf(pid)) + (done ? " ready" : "") + "</span>";
       }).join("");
       var featNow = S.cr && S.cr.why === "victory" && w.id === S.feat;
       var enc = w.k ? (W.ENCOUNTERS || {})[w.k] : null;
@@ -851,7 +851,7 @@
       return '<div class="tv-swc is-' + esc(ci.typ) + (w2.sh ? " is-shimmer" : "") + (done ? " is-done" : "") + '" style="border-color:' + colorOf(pid) + '">' +
         '<p class="tv-swc-p">' + dot(pid) + esc(nameOf(pid)) + "</p>" +
         '<div class="tv-swc-art"><span class="tv-anim">' + art(w2.id, { shimmer: !!w2.sh, still: many }) + "</span></div>" +
-        '<p class="tv-swc-n">' + esc(ci.name) + "</p>" + '<p class="tv-swc-t">' + typBadge(ci.typ) + (ci.rarity ? '<span class="tv-rar r' + ci.rarity + '">' + (ci.rarity >= 2 ? "★★" : "★") + "</span>" : "") + "</p>" +
+        '<p class="tv-swc-n">' + esc(ci.name) + "</p>" + '<p class="tv-swc-t">' + typBadge(ci.typ) + (ci.rarity ? '<span class="tv-rar r' + ci.rarity + '">' + (ci.rarity >= 2 ? "RARE" : "UNCOMMON") + "</span>" : "") + "</p>" +
         (done ? '<span class="tv-toss-fly"><span class="tv-lantern"></span></span>' : "") + lane(pid, w2.g, ins[pid]) + "</div>";
     }).join("");
     var freed = S.cr && S.cr.why === "victory";
@@ -903,7 +903,7 @@
       var ci = creature(o.id) || { name: "?", typ: "ember" };
       return '<div class="tv-swc is-' + esc(ci.typ) + (o.sh ? " is-shimmer" : "") + (o.ok ? " is-caught" : " is-miss") + '" style="border-color:' + colorOf(pid) + '">' +
         '<p class="tv-swc-p">' + dot(pid) + esc(nameOf(pid)) + "</p>" +
-        '<div class="tv-swc-art"><span class="tv-anim">' + art(o.id, { shimmer: !!o.sh, still: true }) + "</span>" + (o.ok ? '<span class="tv-swc-ok">✓</span><span class="tv-swc-lan"><span class="tv-lantern"></span></span>' : '<span class="tv-swc-no">✗</span>') + "</div>" +
+        '<div class="tv-swc-art"><span class="tv-anim">' + art(o.id, { shimmer: !!o.sh, still: true }) + "</span>" + (o.ok ? '<span class="tv-swc-ok">OK</span><span class="tv-swc-lan"><span class="tv-lantern"></span></span>' : '<span class="tv-swc-no">MISS</span>') + "</div>" +
         '<p class="tv-swc-n">' + esc(ci.name) + "</p>" +
         '<p class="tv-swc-j' + (o.q >= 90 ? " is-perfect" : o.q >= 60 ? " is-good" : "") + '">' + (o.miss ? "—" : grade(o.q || 0) + " " + esc(o.q || 0)) + "</p></div>";
     }).join("");
@@ -1056,7 +1056,7 @@
     var cells = "";
     (W.TYPE_ORDER || []).forEach(function (ty) {
       var k = known(ty, b.typ);
-      cells += '<span class="tv-mu' + (k === 1 ? " is-strong" : k === -1 ? " is-weak" : k === 0 ? " is-even" : " is-unknown") + '">' + typeDot(ty) + "<i>" + (k === 1 ? "▲" : k === -1 ? "▼" : k === 0 ? "•" : "?") + "</i></span>";
+      cells += '<span class="tv-mu' + (k === 1 ? " is-strong" : k === -1 ? " is-weak" : k === 0 ? " is-even" : " is-unknown") + '">' + typeDot(ty) + "<i>" + (k === 1 ? "CRIT" : k === -1 ? "RESIST" : k === 0 ? "EVEN" : "?") + "</i></span>";
     });
     return '<p class="tv-chart">' + ico("sword") + '<span class="tv-mu-vs">vs</span>' + typeDot(b.typ, "is-def") + cells + "</p>";
   }
@@ -1133,7 +1133,7 @@
       var bob = ' style="-webkit-animation-delay:-' + (i * 0.37) + "s;animation-delay:-" + (i * 0.37) + 's"';
       return '<div class="' + cls + '"' + anim + '><span class="ar-mon-art"' + bob + ">" + (lc && W.art ? W.art(lc.id, { bloom: !!lc.bl, shimmer: !!lc.sh }) : "") + "</span>" +
         (ghost ? ico("ghost", "ar-ghost") : "") + (koU[pid] ? '<span class="ar-ko">' + ico("zz") + "</span>" : "") + (blU[pid] ? '<span class="ar-bloom">' + ico("flower") + "</span>" : "") +
-        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + fxStrip(lc) + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span>" + (lc && lc.sh ? "✦" : "") + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + badge + spTag + "</div>";
+        (lc ? bar(lc.hp, lc.mx, "ar-mon-bar") : "") + fxStrip(lc) + '<span class="ar-mon-n">' + (lc && creature(lc.id) ? typeDot(creature(lc.id).typ, "is-mini") : dot(pid)) + '<span style="color:' + colorOf(pid) + '">' + esc(p.n) + "</span>" + (lc && lc.sh ? " RARE" : "") + "</span>" + (inn ? '<span class="ar-ok">' + ico("check") + "</span>" : "") + badge + spTag + "</div>";
     }).join("") + "</div>";
   }
   /* ---------- v8.2: live move intent badges + COMBO READY / LOCKED chip ---------- */
@@ -1189,11 +1189,13 @@
       var lead = cueLead();
       S.clash.hits.forEach(function (h, k) {
         if (!h.d) return;
-        dm += '<span class="tv-dmg' + (h.eff > 0 ? " is-eff" : h.eff < 0 ? " is-dull" : h.crit ? " is-crit" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 29) % 66) + "%;top:" + (40 - (k % 3) * 16) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + (h.eff > 0 ? "▲" : h.eff < 0 ? "▼" : "") + esc(h.d) + "</span>";
+        dm += '<span class="tv-dmg' + (h.eff > 0 ? " is-eff" : h.eff < 0 ? " is-dull" : h.crit ? " is-crit" : "") + '" style="' + (h.u ? "color:" + colorOf(h.u) + ";" : "") + "left:" + (8 + (k * 29) % 66) + "%;top:" + (40 - (k % 3) * 16) + "%;-webkit-animation-delay:" + (k * 0.18 + lead) + "s;animation-delay:" + (k * 0.18 + lead) + 's">' + (h.eff > 0 ? "CRIT " : h.eff < 0 ? "RESIST " : "") + esc(h.d) + "</span>";
       });
     }
     var hit = mode === "clash" && S.clash && S.clash.dmg > 0;
-    var top = '<div class="ar-top"><div class="ar-kname"><span class="ar-hall">' + esc(hall.name) + '</span><b class="tv-keeper-name">' + esc(b.name) + "</b>" + typBadge(b.typ) + fxChips(b.fx) + "</div>" +
+    var hallNo = Math.min((E.hallsTotal ? E.hallsTotal(S) : (S.cfg && S.cfg.l) || 6), (S.win || 0) + 1);
+    var hallMax = E.hallsTotal ? E.hallsTotal(S) : (S.cfg && S.cfg.l) || 6;
+    var top = '<div class="ar-top"><div class="ar-kname"><span class="ar-hall">HALL ' + esc(hallNo) + "/" + esc(hallMax) + " · " + esc(hall.name) + '</span><b class="tv-keeper-name">' + esc(b.name) + "</b>" + typBadge(b.typ) + fxChips(b.fx) + "</div>" +
       '<div class="ar-hpwrap">' + hpBar(b, mode) + '<span class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + '</span></div><div class="ar-meta"><span class="tv-pips">' + pips + "</span>" +
       guardPips(b) + (mode !== "intro" ? '<span class="tv-turn">' + ico("clock") + "T" + esc((b.tn || 0) + 1) + "</span>" : "") + "</div></div>";
     var vfx = "";
@@ -1248,8 +1250,8 @@
     var to = creature(l.id) || { name: l.id }, fr = creature(l.from) || { name: l.from };
     var dh = Math.max(0, (l.mx || 0) - (l.mx0 || 0)), da = Math.max(0, (l.pw || 0) - (l.pw0 || 0));
     var who = l.u && S.P && S.P[l.u] ? S.P[l.u].n : String(l.u || "");
-    return '<div class="tv-evo"><p class="tv-evo-k">EVOLVE!</p><div class="tv-evo-row"><span class="tv-evo-a">' + art(l.from, { still: true }) + '</span><span class="tv-evo-arrow">▶</span><span class="tv-evo-b">' + art(l.id, { bloom: true }) + "</span></div>" +
-      '<p class="tv-evo-n">' + esc(fr.name) + " → <b>" + esc(to.name) + "</b></p>" + '<p class="tv-evo-s"><span>+' + esc(dh) + " HP</span><span>+" + esc(da) + " ATK</span>" + (who ? '<span class="tv-evo-who">' + esc(who) + "</span>" : "") + "</p></div>";
+    return '<div class="tv-evo"><p class="tv-evo-k">EVOLVE!</p><div class="tv-evo-row"><span class="tv-evo-a">' + art(l.from, { still: true }) + '</span><span class="tv-evo-arrow">' + ico("sword") + '</span><span class="tv-evo-b">' + art(l.id, { bloom: true }) + "</span></div>" +
+      '<p class="tv-evo-n">' + esc(fr.name) + " to <b>" + esc(to.name) + "</b></p>" + '<p class="tv-evo-s"><span>+' + esc(dh) + " HP</span><span>+" + esc(da) + " ATK</span>" + (who ? '<span class="tv-evo-who">' + esc(who) + "</span>" : "") + "</p></div>";
   }
   function arenaWrap(mode, a, mid) {
     return '<div class="tv-arena is-' + mode + " is-" + esc(S.boss.typ) + " is-hall-" + esc(S.boss.n || 1) + (S.boss.fin ? " is-fin" : "") + '"><span class="ar-bg"><span class="ar-arch"></span><span class="ar-floor"></span></span>' +
@@ -1259,7 +1261,7 @@
     var b = S.boss, a = arena("intro");
     var strong = [];
     (W.TYPE_ORDER || []).forEach(function (t) { if (known(t, b.typ) === 1) strong.push(typBadge(t)); });
-    var mid = '<div class="ar-reveal tv-boss-card"><p class="tv-kicker">Boss</p><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p>" + phaseTag(b) + "</div>" + sayBubble(b.name, b.say, true) +
+    var mid = '<div class="ar-reveal tv-boss-card"><p class="tv-kicker">Boss</p><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p>" + phaseTag(b) + "</div>" + sayBubble(b.name, b.say, true) + modLine() +
       '<div class="tv-huddle">' + ico("team") + '<span class="tv-huddle-k">' + (presentIds().length > 1 ? "Huddle" : "Get ready") + "</span>" + (strong.length ? '<span class="ar-strong">' + ico("sword") + strong.join("") + "</span>" : "") + "</div>";
     return arenaWrap("intro", a, mid);
   }
@@ -1284,7 +1286,7 @@
     var strongH = null, weakH = null;
     (c.hits || []).forEach(function (h) { if (h.d && h.eff > 0 && (!strongH || h.nw)) strongH = h; if (h.d && h.eff < 0 && !weakH) weakH = h; });
     if (strongH) tags += '<span class="ar-tag is-strong">' + (strongH.t ? typeDot(strongH.t) : ico("bolt")) + "CRIT!</span>";
-    if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "▼ RESIST</span>";
+    if (weakH) tags += '<span class="ar-tag is-dull">' + (weakH.t ? typeDot(weakH.t) : "") + "RESIST</span>";
     if (c.duo) tags += '<span class="ar-tag is-duo">' + ico("star") + esc(c.duo) + "</span>";
     var spx = (c.sp || [])[0];
     if (spx) tags = '<span class="ar-tag is-spirit">' + ico("ghost") + (spx.k === "break" ? (spx.g ? "SPIRIT BREAK -1 GUARD!" : "SPIRIT BREAK!") : "SPIRIT BOOST!") + "</span>" + tags;
@@ -1371,7 +1373,7 @@
     var troph = 0;
     Object.keys(S.ach || {}).forEach(function (k) { troph += S.ach[k] || 0; });
     if (rc.goals && rc.goals.length) html += '<p class="tv-recap-goals">' + rc.goals.map(function (g) {
-      return '<span class="tv-goal-i' + (g.done ? " is-done" : "") + '">' + (g.done ? "✓ " : "○ ") + esc(g.txt) + "</span>";
+      return '<span class="tv-goal-i' + (g.done ? " is-done" : "") + '">' + (g.done ? "Done: " : "") + esc(g.txt) + "</span>";
     }).join("") + (troph ? ' <span class="tv-goal-x">' + ico("crown") + troph + "</span>" : "") + "</p>";
     var stars = "";
     (S.order || []).forEach(function (pid) {
@@ -1393,7 +1395,7 @@
     var d = cfg.d || S.cfg.d || "standard";
     var l = (cfg.l || S.cfg.l) === 4 ? 4 : 6;
     html += '<div class="tv-center"><button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-again">' + (ft && cfg.m !== "first" ? "Start the full trail" : "Play again") + '</button>' +
-      '<button type="button" class="tv-opts-btn tv-focus" id="tv-over-opts" aria-expanded="' + (overOptsOpen ? "true" : "false") + '">' + (overOptsOpen ? "Close options" : "Options") + '</button>' +
+      '<button type="button" class="tv-opts-btn tv-focus" id="tv-over-opts" aria-expanded="' + (overOptsOpen ? "true" : "false") + '">' + (overOptsOpen ? "Close settings" : "Settings") + '</button>' +
       '<div class="tv-cfg' + (overOptsOpen ? "" : " is-shut") + '" id="tv-over-cfg"><div class="tv-cfg-row"><span class="tv-cfg-label">Difficulty</span>' +
       ["cozy", "standard", "wild"].map(function (k) { return '<button type="button" class="tv-seg tv-focus' + (d === k ? " is-on" : "") + '" data-cfg="d:' + k + '">' + esc((W.DIFFS[k] || {}).name || k) + "</button>"; }).join("") +
       '<span class="tv-cfg-label" style="margin-left:1.5rem">Length</span>' +
@@ -1433,7 +1435,7 @@
       var tgt = it && (it.u === pid || it.u2 === pid);
       var tick = ins[pid] && (S.stage === "battle" || S.stage === "map" || S.stage === "event" || S.stage === "shop" || S.stage === "catch" || S.stage === "camp");
       var downAll = (p.team || []).length && !(p.team || []).some(function (c) { return c.hp > 0; });
-      var hearts = downAll && S.boss && (S.stage === "battle" || S.stage === "clash") ? '<span class="tv-spirit-tag">Spirit</span><span class="tv-hearts">' + (p.hrt ? "♥" : "♡") + (p.hrt >= 2 ? "♥" : "♡") + "</span>" : "";
+      var hearts = downAll && S.boss && (S.stage === "battle" || S.stage === "clash") ? '<span class="tv-spirit-tag">Spirit</span><span class="tv-hearts">' + ico("heart") + (p.hrt ? " " + p.hrt : " 0") + "/2</span>" : "";
       var team = (p.team || []).map(function (c) {
         return '<span class="tv-mini' + (c.hp <= 0 ? " is-down" : "") + '">' + (W.art ? W.art(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) : "") +
           '<span class="tv-mini-lv">' + esc(c.lv) + "</span>" + bar(c.hp, c.mx, "tv-mini-bar") + "</span>";
@@ -1533,7 +1535,7 @@
     roomRef.child("halls/cfg").set(cfg).catch(function () {});
   }
   var lastSpirit = -1, lastSpiritA = -1, spirited = false, rxSeen = {}, rxBox = null, rxLive = 0;
-  var RX_TXT = { wow: "WOW!", nice: "NICE!", haha: "HAHA", nooo: "NOOO", go: "GO GO!", love: "♥" };
+  var RX_TXT = { wow: "WOW!", nice: "NICE!", haha: "HAHA", nooo: "NOOO", go: "GO GO!", love: "LOVE" };
   /* Phone reactions float up the right edge of the TV. */
   function reactions(rx) {
     if (!rx) return;
@@ -1880,7 +1882,7 @@
   var lastMenuI = -1;
   function menuItems() {
     var out = [];
-    var ids = ["tv-start", "tv-modes", "tv-cont", "tv-opts"];
+    var ids = ["tv-start", "tv-cont", "tv-opts"];
     for (var i = 0; i < ids.length; i++) {
       var el = els[ids[i]];
       if (el && !el.hidden && !el.disabled && (el.offsetWidth || el.offsetHeight)) out.push(el);
@@ -1909,6 +1911,7 @@
       if (first && !first.disabled) try { first.focus(); } catch (e2) {}
     }
     fillModesPanel();
+    polishTitleLobby();
     paintModeNow();
     paintModeCards();
     startTips();
@@ -1945,6 +1948,38 @@
     return -1;
   }
 
+  function polishTitleLobby() {
+    var start = els["tv-start"];
+    var opts = els["tv-opts"];
+    var modes = els["tv-modes"];
+    var panel = els["tv-opts-panel"];
+    var modesPanel = els["tv-modes-panel"];
+    if (start && start.textContent !== "Play") start.textContent = "Play";
+    if (opts && opts.textContent !== "Settings") opts.textContent = "Settings";
+    if (modes) {
+      modes.hidden = true;
+      modes.setAttribute("aria-hidden", "true");
+    }
+    if (panel) {
+      var k = panel.querySelector(".tv-title-panel-k");
+      if (k) k.textContent = "Settings";
+      if (modesPanel && !panel.querySelector("#tv-settings-modes")) {
+        var wrap = document.createElement("div");
+        wrap.id = "tv-settings-modes";
+        wrap.className = "tv-settings-modes";
+        wrap.innerHTML = modesPanel.innerHTML.replace("tv-modes-back", "tv-settings-modes-back");
+        panel.insertBefore(wrap, panel.firstChild ? panel.firstChild.nextSibling : null);
+        wrap.addEventListener("click", function (ev) {
+          var t = ev.target;
+          while (t && t !== wrap && !(t.getAttribute && t.getAttribute("data-mode"))) t = t.parentNode;
+          if (t && t.getAttribute && t.getAttribute("data-mode")) {
+            var card = modesPanel.querySelector('[data-mode="' + t.getAttribute("data-mode") + '"]');
+            if (card) card.click();
+          }
+        });
+      }
+    }
+  }
   function fillModesPanel() {
     var box = els["tv-modes-panel"];
     if (!box || box.getAttribute("data-ready") === "1") return;

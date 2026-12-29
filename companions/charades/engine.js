@@ -2,11 +2,12 @@
    State lives as a JSON string at rooms/{code}/charades/g/s. Any connected
    phone or the TV runs tick() in a transaction on rooms/{code}/charades/g,
    so a backgrounded host never blocks a step (same pattern as Close Enough).
-   The actor (or the host) sends moves in a transaction too:
+   The actor sends got, skip, and flip. The actor or the host may start
+   a turn or leave review (Jackbox-style advance, not a score call):
      start  ready -> a 3-2-1 beat, then act (the clock starts)
      got    the prompt was guessed: +1, next prompt
      skip   next prompt, no point
-     flip   review: toggle one prompt between got and missed
+     flip   review: toggle one prompt between got and missed (actor only)
      next   review -> next turn (or game over)
 
    State (S):
@@ -344,7 +345,7 @@
         changed = true;
       }
     } else if (!over && S.ph === "review") {
-      if (move && move.k === "flip" && isActorOrHost(S, opts, move.by) && S.res && S.res.log[move.i]) {
+      if (move && move.k === "flip" && move.by === actor(S) && S.res && S.res.log[move.i]) {
         S.res.log[move.i].ok = S.res.log[move.i].ok ? 0 : 1;
         S.res.pts = points(S.res.log);
         changed = true;

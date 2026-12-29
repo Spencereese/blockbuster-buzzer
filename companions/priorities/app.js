@@ -19,7 +19,7 @@ const PACKS = ["mix", "everyday", "food", "chaos", "family"];
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
-  "play", "hud", "view"].forEach((id) => { els[id] = $(id); });
+  "play", "hud", "view", "sheet"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -39,6 +39,7 @@ let pick = -1;
 let draftKey = "";
 let keptStep = "";
 let draftTimer = 0;
+let sheet = "";
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function show(el, on) { if (el) el.hidden = !on; }
@@ -366,15 +367,14 @@ function renderLobby() {
       <li>Everyone else guesses that order on their phone.</li>
       <li>Each exact slot is 1 point. Highest score wins.</li>
     </ul></div>`;
-  const opts = can ? `<p class="pr-kicker">Deck</p><div class="pr-opts">${PACKS.map((id) => `<button type="button" data-pack="${id}" class="${c.pack === id ? "is-on" : ""}">${esc(packName(id))}</button>`).join("")}</div>
-    <p class="pr-kicker">Rounds per player</p><div class="pr-opts"><button type="button" data-laps="1" class="${c.laps === 1 ? "is-on" : ""}">Once</button><button type="button" data-laps="2" class="${c.laps === 2 ? "is-on" : ""}">Twice</button></div>` : `<p class="pr-note">${esc(packName(c.pack))} · ${c.laps === 2 ? "Twice" : "Once"} per player</p>`;
   const wait = can ? "" : `<div class="pr-wait-hud"><h2>Waiting for host</h2><p>${esc(hostName)} starts when the room is ready.</p></div>${how}`;
   return `<div class="pr-hero">${art().stack ? art().stack() : ""}</div>
     <p class="pr-big">Room code</p><p class="pr-room">${esc(code)}</p>
     <ul class="pr-people">${people || "<li>Nobody yet</li>"}</ul>
     <div class="pr-range"><b>${E.MIN}\u2013${E.MAX} players</b></div>
-    ${opts}
-    ${can ? `<button type="button" class="btn btn-gold pr-start" id="start" ${ok ? "" : "disabled"}>Start</button>${how}` : wait}`;
+    <p class="pr-note">${esc(packName(c.pack))} · ${c.laps === 2 ? "Twice" : "Once"} per player</p>
+    ${can ? `<button type="button" class="btn btn-gold pr-start" id="start" ${ok ? "" : "disabled"}>Start</button>
+      <div class="pr-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button></div>${how}` : wait}`;
 }
 
 function renderRank() {
@@ -476,12 +476,42 @@ function render() {
   }
   const hud = hudHtml(stage);
   if (els.hud.__h !== hud) { els.hud.innerHTML = hud; els.hud.__h = hud; }
+  const sh = sheetHtml();
+  if (els.sheet && els.sheet.__h !== sh) {
+    els.sheet.innerHTML = sh;
+    els.sheet.__h = sh;
+    bindSheet();
+  }
+  show(els.sheet, !!sh);
   tuckNudge();
+}
+
+function sheetHtml() {
+  if (sheet !== "gear") return "";
+  const c = cfg();
+  return `<div class="pr-sheet-in"><h2>Settings</h2>
+    <p class="pr-kicker">Deck</p><div class="pr-opts">${PACKS.map((id) => `<button type="button" data-pack="${id}" class="${c.pack === id ? "is-on" : ""}">${esc(packName(id))}</button>`).join("")}</div>
+    <p class="pr-kicker">Rounds per player</p><div class="pr-opts"><button type="button" data-laps="1" class="${c.laps === 1 ? "is-on" : ""}">Once</button><button type="button" data-laps="2" class="${c.laps === 2 ? "is-on" : ""}">Twice</button></div>
+    <button type="button" class="btn btn-gold" id="sheet-close" style="width:100%">Done</button></div>`;
+}
+
+function bindSheet() {
+  if (!els.sheet) return;
+  const close = $("sheet-close");
+  if (close) close.addEventListener("click", () => { sheet = ""; render(); });
+  els.sheet.querySelectorAll("[data-pack]").forEach((btn) => {
+    btn.addEventListener("click", () => setCfg({ pack: btn.getAttribute("data-pack") }));
+  });
+  els.sheet.querySelectorAll("[data-laps]").forEach((btn) => {
+    btn.addEventListener("click", () => setCfg({ laps: parseInt(btn.getAttribute("data-laps"), 10) === 2 ? 2 : 1 }));
+  });
 }
 
 function bindView() {
   const start = $("start");
   if (start) start.addEventListener("click", startGame);
+  const gear = $("gear");
+  if (gear) gear.addEventListener("click", () => { sheet = "gear"; render(); });
   const again = $("again");
   if (again) again.addEventListener("click", startGame);
   const lobby = $("lobby");

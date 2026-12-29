@@ -395,8 +395,14 @@
     now = Date.now();
     if (!force && now - lastSend < 80) return;
     lastSend = now;
+    if (!Number.isFinite(stickX) || !Number.isFinite(stickY)) {
+      stickX = 0;
+      stickY = 0;
+    }
     x = Math.round(stickX * 100);
     y = Math.round(stickY * 100);
+    if (!Number.isFinite(x)) x = 0;
+    if (!Number.isFinite(y)) y = 0;
     if (x > 100) x = 100;
     if (x < -100) x = -100;
     if (y > 100) y = 100;
@@ -519,10 +525,10 @@
     if (els["st-floor"]) setText(els["st-floor"], "Floor " + floorN);
     if (els["st-hero"]) setText(els["st-hero"], (A.CLASSES && A.CLASSES[cls] ? A.CLASSES[cls].name : "Hero"));
     if (els["dg-cue"]) {
-      if (phase === "ready") els["dg-cue"].textContent = "Watch the TV — Floor " + floorN + " starts soon";
-      else if (phase === "clear") els["dg-cue"].textContent = "Watch the TV — take the door to the next floor";
-      else if (phase === "boss" || bossFloor) els["dg-cue"].textContent = "Watch the TV — defeat Lord Grimskull";
-      else els["dg-cue"].textContent = "Watch the TV — move & attack to clear Floor " + floorN;
+      if (phase === "ready") els["dg-cue"].textContent = "Watch the TV — floor starting";
+      else if (phase === "clear") els["dg-cue"].textContent = "Watch the TV — enter the top door";
+      else if (phase === "boss" || bossFloor) els["dg-cue"].textContent = "Watch the TV — beat Grimskull";
+      else els["dg-cue"].textContent = "Watch the TV — clear Floor " + floorN;
       if (mine && mine.bn && BOON_CUE[mine.bn]) {
         els["dg-cue"].textContent = (mine.bp ? "Got " : "") + BOON_CUE[mine.bn];
       }
@@ -734,6 +740,10 @@
     }
     stickX = dx / max;
     stickY = dy / max;
+    if (!Number.isFinite(stickX) || !Number.isFinite(stickY)) {
+      stickX = 0;
+      stickY = 0;
+    }
     els.nub.style.left = (rect.width / 2 + dx) + "px";
     els.nub.style.top = (rect.height / 2 + dy) + "px";
     sendInput(false);

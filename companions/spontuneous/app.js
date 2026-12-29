@@ -217,6 +217,16 @@
     }
   }
 
+  var gearBtn = document.getElementById("gear");
+  var presetsEl = document.getElementById("presets");
+  if (gearBtn && presetsEl) {
+    gearBtn.addEventListener("click", function () {
+      var open = presetsEl.hidden;
+      presetsEl.hidden = !open;
+      gearBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
   document.getElementById("presets").addEventListener("click", function (event) {
     var button = event.target.closest("[data-seconds]");
     if (!button) return;

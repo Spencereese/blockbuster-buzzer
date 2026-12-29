@@ -39,6 +39,9 @@
       time: 0,
       round: 0,
       winsNeed: BEST,
+      maxRounds: MAX_ROUNDS,
+      funArenas: true,
+      orbsOn: true,
       arena: "stone",
       radius: START_R,
       roundLen: ROUND_SEC,
@@ -173,13 +176,25 @@
     state.winner = "";
     state.winFlash = 0;
     state.roundLen = opts.roundLen || ROUND_SEC;
+    state.funArenas = opts.arenas !== false && opts.arenas !== 0;
+    state.orbsOn = opts.orbs !== false && opts.orbs !== 0;
+    if (opts.best === 5 || opts.rounds === 5) {
+      state.winsNeed = 3;
+      state.maxRounds = 5;
+    } else if (opts.best === 3 || opts.rounds === 3) {
+      state.winsNeed = 2;
+      state.maxRounds = 3;
+    } else {
+      state.winsNeed = BEST;
+      state.maxRounds = MAX_ROUNDS;
+    }
     beginRound(state);
   }
 
   function beginRound(state) {
     var i, n, p, a;
     state.round += 1;
-    state.arena = ARENA_IDS[(state.round - 1) % ARENA_IDS.length];
+    state.arena = state.funArenas === false ? "stone" : ARENA_IDS[(state.round - 1) % ARENA_IDS.length];
     state.radius = START_R;
     state.time = 0;
     state.phase = "count";
@@ -683,8 +698,8 @@
     most = topWins(state);
     tied = 0;
     for (i = 0; i < state.players.length; i++) if (state.players[i].wins === most) tied += 1;
-    if ((lead && lead.wins >= BEST) || state.round >= MAX_ROUNDS) {
-      if (tied === 1 || state.round >= MAX_ROUNDS) settleMatch(state);
+    if ((lead && lead.wins >= (state.winsNeed || BEST)) || state.round >= (state.maxRounds || MAX_ROUNDS)) {
+      if (tied === 1 || state.round >= (state.maxRounds || MAX_ROUNDS)) settleMatch(state);
     }
   }
 
@@ -698,8 +713,8 @@
     fric = state.arena === "ice" ? 0.985 : 0.90;
     acc = state.arena === "ice" ? 520 : 780;
 
-    if (state.time > 6 && liveOrbs(state) < 1 && Math.random() < dt * 0.4) spawnOrb(state, false);
-    if (state.time > 12 && liveOrbs(state) < 2 && Math.random() < dt * 0.22) spawnOrb(state, false);
+    if (state.orbsOn !== false && state.time > 6 && liveOrbs(state) < 1 && Math.random() < dt * 0.4) spawnOrb(state, false);
+    if (state.orbsOn !== false && state.time > 12 && liveOrbs(state) < 2 && Math.random() < dt * 0.22) spawnOrb(state, false);
 
     for (i = 0; i < state.players.length; i++) {
       p = state.players[i];
@@ -837,7 +852,7 @@
         state.phase = "fight";
         state.phaseT = 0;
         for (i = 0; i < state.players.length; i++) state.players[i].grace = 1.5;
-        if (!liveOrbs(state)) spawnOrb(state, true);
+        if (state.orbsOn !== false && !liveOrbs(state)) spawnOrb(state, true);
         ev.push("go");
       }
       return ev;
@@ -858,7 +873,7 @@
           lead = bestPlayer(state);
           for (i = 0; i < state.players.length; i++) if (state.players[i].wins > most) most = state.players[i].wins;
           for (i = 0; i < state.players.length; i++) if (state.players[i].wins === most) tied += 1;
-          if (lead && lead.wins >= BEST && tied === 1) {
+          if (lead && lead.wins >= (state.winsNeed || BEST) && tied === 1) {
             settleMatch(state);
             state.phase = "over";
             ev.push("win");

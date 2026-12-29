@@ -1,4 +1,8 @@
 /* Secret Words, phone view. Shares blockbuster.css for teams and buttons. */
+.bb-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 60; background: rgba(5, 8, 20, 0.72); display: flex; align-items: flex-end; }
+.bb-sheet[hidden] { display: none; }
+.bb-sheet-in { width: 100%; max-height: 88vh; overflow: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #050814; border-top: 2px solid #f5c518; color: #f7f0d4; }
+.bb-sheet h2 { margin: 0 0 10px; font-size: 20px; }
 .wd #play.is-ingame .room-code,
 .wd #play.is-ingame #code-label,
 .wd #play.is-ingame .room-hint { display: none; }

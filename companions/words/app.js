@@ -20,7 +20,7 @@ const LIST = (window.WORDS_LIST || []).slice();
 const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
-  "play", "room-code", "code-label", "hint", "view", "remote"].forEach((id) => { els[id] = $(id); });
+  "play", "room-code", "code-label", "hint", "view", "remote", "sheet"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -39,6 +39,7 @@ let clueDraft = { w: "", n: 0 };
 let clueNote = "";
 let lastHtml = "";
 let leaving = false;
+let sheet = "";
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function setHint(text) { if (els.hint) els.hint.textContent = text || ""; }
@@ -565,9 +566,6 @@ function renderLobby() {
   const giverBit = !team ? "" : mineGiver
     ? `<p class="wd-role">You give the clues for ${TEAM[team]}.</p>`
     : `<button type="button" class="btn btn-ghost" id="claim-giver">I'll give clues for ${TEAM[team]}</button>`;
-  const timerBits = TIMERS.map((t) =>
-    `<button type="button" class="bb-mode${t === tlen ? " is-on" : ""}" data-tlen="${t}" ${isHost() ? "" : "disabled"}>${t ? t + "s" : "No timer"}</button>`
-  ).join("");
   const wins = w.wins || {};
   return `
     <h2 class="section-label">Your team</h2>
@@ -581,11 +579,9 @@ function renderLobby() {
       <li><span class="wd-tag is-blue">Blue</span> ${teamLine("blue")}</li>
     </ul>
     ${(wins.gold || wins.blue) ? `<p class="fine t-left">Wins: Gold ${wins.gold || 0} · Blue ${wins.blue || 0}</p>` : ""}
-    <h2 class="section-label">Turn timer</h2>
-    <div class="bb-modes">${timerBits}</div>
-    <p class="fine t-left">Clue-givers see the secret key. Everyone else taps words to suggest, and one captain per team confirms each guess.</p>
-    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
-      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button></div>
+    <p class="fine t-left">${tlen ? tlen + "s turns" : "No timer"} · Clue-givers see the secret key. Everyone else taps words to suggest, and one captain per team confirms each guess.</p>
+    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>
+      <button type="button" class="btn btn-ghost" id="gear">Settings</button></div>
       ${startOk ? "" : `<p class="fine t-left">Need at least two players on each team.</p>`}` : `<p class="bb-status">Waiting for the host to start.</p>`}`;
 }
 
@@ -812,7 +808,36 @@ function render() {
     if ($("h-end")) $("h-end").addEventListener("click", () => hostEndTurn());
   }
   show(els.remote, !!remote);
+  const sh = sheetHtml();
+  if (els.sheet && els.sheet.__h !== sh) {
+    els.sheet.innerHTML = sh;
+    els.sheet.__h = sh;
+    bindSheet();
+  }
+  show(els.sheet, !!sh);
   paintTime();
+}
+
+function sheetHtml() {
+  if (sheet !== "gear" || !isHost()) return "";
+  const tlen = wd().tlen || 0;
+  const timerBits = TIMERS.map((t) =>
+    `<button type="button" class="bb-mode${t === tlen ? " is-on" : ""}" data-tlen="${t}">${t ? t + "s" : "No timer"}</button>`
+  ).join("");
+  return `<div class="bb-sheet-in"><h2>Settings</h2>
+    <h2 class="section-label">Turn timer</h2>
+    <div class="bb-modes">${timerBits}</div>
+    <button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
+    <button type="button" class="btn btn-gold" id="sheet-close" style="width:100%">Done</button></div>`;
+}
+
+function bindSheet() {
+  if (!els.sheet) return;
+  els.sheet.querySelectorAll("[data-tlen]").forEach((btn) => {
+    btn.addEventListener("click", () => setTimer(parseInt(btn.getAttribute("data-tlen"), 10) || 0));
+  });
+  if ($("balance")) $("balance").addEventListener("click", () => balanceTeams());
+  if ($("sheet-close")) $("sheet-close").addEventListener("click", () => { sheet = ""; lastHtml = ""; render(); });
 }
 
 function bindView() {
@@ -845,6 +870,7 @@ function bindView() {
   const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
   on("claim-giver", () => claimGiver());
   on("balance", () => balanceTeams());
+  on("gear", () => { sheet = "gear"; render(); });
   on("start", () => askStart());
   on("again", () => askStart());
   on("lobby", () => backToLobby());

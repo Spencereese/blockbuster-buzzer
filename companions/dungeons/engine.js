@@ -445,10 +445,12 @@
       prop(state, "crate", 300, 400);
       prop(state, "chest", 230, 270);
       prop(state, "chest", 800, 150);
-      spot = jitter(state, 560, 150, 40);
-      placeHaz(state, "spike", spot.x, spot.y, 32);
-      spot = jitter(state, 640, 400, 36);
-      placeHaz(state, "spike", spot.x, spot.y, 30);
+      if (state.hazOn !== false) {
+        spot = jitter(state, 560, 150, 40);
+        placeHaz(state, "spike", spot.x, spot.y, 32);
+        spot = jitter(state, 640, 400, 36);
+        placeHaz(state, "spike", spot.x, spot.y, 30);
+      }
       prop(state, "vault", 820, 270);
       state.props[state.props.length - 1].locked = 1;
       state.props[state.props.length - 1].hp = 1;
@@ -457,13 +459,15 @@
     } else if (floor === 1) {
       nFoes = 3 + extra;
       ringSpawn(state, "slime", nFoes, scaleHp(state, 34), scaleSpd(state, 62), 18);
-      spawnMini(state, "gator");
+      if (state.miniOn !== false) spawnMini(state, "gator");
       prop(state, "crate", 280, 200);
       prop(state, "chest", 240, 360);
-      placeHaz(state, "puddle", 470, 150, 36);
-      placeHaz(state, "puddle", 820, 400, 42);
-      spot = jitter(state, 600, 300, 50);
-      placeHaz(state, "puddle", spot.x, spot.y, 34);
+      if (state.hazOn !== false) {
+        placeHaz(state, "puddle", 470, 150, 36);
+        placeHaz(state, "puddle", 820, 400, 42);
+        spot = jitter(state, 600, 300, 50);
+        placeHaz(state, "puddle", spot.x, spot.y, 34);
+      }
       prop(state, "vault", 800, 160);
       state.props[state.props.length - 1].locked = 1;
       prop(state, "switch", 360, 430);
@@ -471,13 +475,15 @@
     } else if (floor === 2) {
       nFoes = 3 + extra;
       ringSpawn(state, "bat", nFoes, scaleHp(state, 30), scaleSpd(state, 100), 16);
-      spawnMini(state, "magma");
+      if (state.miniOn !== false) spawnMini(state, "magma");
       prop(state, "barrel", 270, 180);
       prop(state, "chest", 250, 390);
-      placeHaz(state, "grate", 520, 120, 34);
-      placeHaz(state, "grate", 800, 430, 34);
-      spot = jitter(state, 620, 280, 40);
-      placeHaz(state, "vent", spot.x, spot.y, 36);
+      if (state.hazOn !== false) {
+        placeHaz(state, "grate", 520, 120, 34);
+        placeHaz(state, "grate", 800, 430, 34);
+        spot = jitter(state, 620, 280, 40);
+        placeHaz(state, "vent", spot.x, spot.y, 36);
+      }
       prop(state, "vault", 810, 250);
       state.props[state.props.length - 1].locked = 1;
       prop(state, "switch", 400, 140);
@@ -486,8 +492,10 @@
       spawnBoss(state);
       prop(state, "urn", 140, 150);
       prop(state, "urn", 140, 400);
-      placeHaz(state, "spike", 360, 150, 28);
-      placeHaz(state, "vent", 360, 400, 30);
+      if (state.hazOn !== false) {
+        placeHaz(state, "spike", 360, 150, 28);
+        placeHaz(state, "vent", 360, 400, 30);
+      }
     }
   }
 
@@ -571,14 +579,18 @@
     }
   }
 
-  function start(state, roster, diff) {
+  function start(state, roster, diff, opts) {
     var i;
+    opts = opts || {};
     state.phase = "ready";
     state.level = 0;
     state.time = 0;
     state.runT = 0;
     state.loop = 1;
     state.diff = diff === "chill" || diff === "nightmare" ? diff : "classic";
+    state.hazOn = opts.hazards !== false && opts.hazards !== 0;
+    state.boonOn = opts.boons !== false && opts.boons !== 0;
+    state.miniOn = opts.minis !== false && opts.minis !== 0;
     state.seed = ((Date.now ? Date.now() : 1) ^ ((roster && roster.length) || 1) * 9973) & 0x7fffffff;
     if (!state.seed) state.seed = 12345;
     state.vaultOpen = 0;
@@ -1857,7 +1869,7 @@
       state.phase = "fight";
       state.phaseT = 0;
       ev.push("go");
-      if (state.level % 4 === 1 || state.level % 4 === 2) ev.push("mini");
+      if (state.miniOn !== false && (state.level % 4 === 1 || state.level % 4 === 2)) ev.push("mini");
     }
   }
 
@@ -2013,7 +2025,7 @@
         state.phase = "clear";
         state.phaseT = 0;
         checkpoint(state, ev);
-        spawnBoons(state);
+        if (state.boonOn !== false) spawnBoons(state);
         burst(state, 480, 270, 14, 140, 0.7, "star");
         ev.push("clear");
       }

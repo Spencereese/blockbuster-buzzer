@@ -1,7 +1,7 @@
 /* Charades: phone view.
    Rules live in engine.js (shared with the TV). Any connected phone or the
    TV runs due steps in a transaction on rooms/{code}/charades/g; the actor
-   (or the host) sends moves the same way. Only the actor's phone shows the
+   sends got, skip, and review flips. The host may start or advance. Only the actor's phone shows the
    prompt. Optional tilt: hold the phone to your forehead; tip it down for
    Got it, back up for Skip, and bring it upright between prompts. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
@@ -509,12 +509,13 @@ function tiltIcon() {
 
 function renderReview() {
   const res = S.res || {};
-  const editable = res.a === uid || isHost();
+  const editable = res.a === uid;
+  const canAdvance = editable || isHost();
   const last = S.ti + 1 >= S.turns.length;
   return `<div class="ch-review">
     <div class="ch-revhead"><span class="ch-actor-av ch-av-sm" style="background:${avOf(res.a)}"></span><span class="ch-sidetag" style="${sideStyle(res.s)}">${esc(S.mode === "teams" ? TEAM_NAMES[res.s] : nameOf(res.s))}</span><b class="ch-revpts">+${res.pts || 0}</b></div>
     <ul class="ch-log">${logHtml(res.log, editable)}</ul>
-    ${editable ? `<button type="button" class="btn btn-gold ch-start" id="next">${last ? "Finish" : "Next"}</button>` : '<div class="ch-pulse" aria-hidden="true"><i></i><i></i><i></i></div>'}
+    ${canAdvance ? `<button type="button" class="btn btn-gold ch-start" id="next">${last ? "Finish" : "Next"}</button>` : '<div class="ch-pulse" aria-hidden="true"><i></i><i></i><i></i></div>'}
   </div>`;
 }
 
