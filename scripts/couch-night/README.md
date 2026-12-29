@@ -28,6 +28,8 @@ One game:
 node scripts/couch-night/run.js --game dungeons
 node scripts/couch-night/run.js --game halls
 node scripts/couch-night/run.js --game dialin
+node scripts/couch-night/run.js --game codenames
+node scripts/couch-night/run.js --game spontuneous
 ```
 
 The suite uses `?emu=1` on localhost. It does not talk to production Firebase.
@@ -41,5 +43,7 @@ The suite uses `?emu=1` on localhost. It does not talk to production Firebase.
 5. Run `node scripts/couch-night/run.js --game <id>` until it is green.
 
 A missing adapter fails the suite on purpose. Helpers (dice, timer, score, picker, and the other board tools) get a lighter smoke path automatically from the registry.
+
+Board-game helpers and retired URLs that are not TV room games still get a `--game` adapter: `codenames` (shared key code on two phones), `spontuneous` (timer, scores, and a hosted buzzer room), `sneak` (old URL returns home), and `trivwheel` (old URL opens Trivia Night).
 
 Epstein Dungeons lives in `companions/dungeons/` (Dungeon Dev). Wild Halls lives in `companions/halls/` (Creature Gyms Dev). The harness drives those games; it does not redesign them.

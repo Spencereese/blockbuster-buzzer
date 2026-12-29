@@ -146,7 +146,8 @@ function render() {
     window.GnHouse.adopt(room.house);
     window.GnHouse.mountPhone({
       host, anchor: els.room, room: () => room,
-      save: (next) => set(ref(db, "rooms/" + code + "/house"), next),
+      save: (next) => update(ref(db, "rooms/" + code + "/house"), next || {}),
+      savePatch: (part) => update(ref(db, "rooms/" + code + "/house"), part || {}),
       drop: (pid) => set(ref(db, "rooms/" + code + "/players/" + pid), null)
     });
   }
@@ -174,7 +175,7 @@ async function pick(id) {
 function key(k) {
   if (!isHost() || !room.tvId) return;
   set(ref(db, "rooms/" + code + "/lobby/key"), { k, n: tick() }).catch(() => {});
-  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+  try { if (window.GnLife && window.GnLife.vibe) window.GnLife.vibe(8); } catch (e) {}
 }
 els.games.addEventListener("click", (e) => {
   const b = e.target.closest("[data-game]");

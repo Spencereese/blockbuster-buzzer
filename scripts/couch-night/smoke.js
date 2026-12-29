@@ -64,7 +64,7 @@ async function smoke(opts) {
     await lib.closePages([phone, tv]);
     await browser.close();
     await new Promise(function (resolve) { started.server.close(resolve); });
-    emu.stop();
+    await emu.stop();
   }
   bag.consoleErrors.concat(bag.pageErrors, bag.permission).forEach(function (item) {
     problems.push(item);

@@ -115,8 +115,21 @@
     save();
   }
 
-  /* 0 players, 1 time, 2 sound, 3 house rules, 4 end night. Code is 5, and Cast/AirPlay hides it. */
-  function topMax() { return window.GnTvLobby && window.GnTvLobby.noInput ? 4 : 5; }
+  /* 0 players, 1 time, 2 sound, 3 house rules, 4 end night. Code is 5, and Cast/AirPlay hides it.
+     Keep-awake is 6 when gn-wake.js mounts the chip. */
+  function topMax() {
+    var max = window.GnTvLobby && window.GnTvLobby.noInput ? 4 : 5;
+    if (document.getElementById("pk-awake")) max = 6;
+    return max;
+  }
+  function topEl(c) {
+    if (c === 6) return document.getElementById("pk-awake");
+    if (c === 5) return els.cd;
+    if (c === 4) return els.end;
+    if (c === 3) return els.rules;
+    if (c === 2) return els.snd;
+    return c ? els.tm : els.pl;
+  }
 
   /* ---------- filters ---------- */
   var filter = { players: 0, time: 0 };
@@ -278,7 +291,7 @@
       list[i].className = "pk-row" + (i === zone - 2 ? " is-cur" : (i < zone - 2 ? " is-above" : ""));
     }
     var el;
-    if (zone === 0) el = col === 5 ? els.cd : col === 4 ? els.end : col === 3 ? els.rules : col === 2 ? els.snd : (col ? els.tm : els.pl);
+    if (zone === 0) el = topEl(col);
     else if (zone === 1) el = els.fav;
     else {
       var row = rows[zone - 2];
@@ -303,8 +316,13 @@
 
   function move(dir) {
     if (zone === 0) {
-      if (dir === "left") col = Math.max(0, col - 1);
-      else if (dir === "right") col = Math.min(topMax(), col + 1);
+      if (dir === "left") {
+        col = Math.max(0, col - 1);
+        if (col === 5 && window.GnTvLobby && window.GnTvLobby.noInput) col = 4;
+      } else if (dir === "right") {
+        col = Math.min(topMax(), col + 1);
+        if (col === 5 && window.GnTvLobby && window.GnTvLobby.noInput) col = Math.min(topMax(), 6);
+      }
       else if (dir === "down") { zone = 1; col = 0; }
     } else if (zone === 1) {
       if (dir === "up") { zone = 0; col = 0; }
@@ -366,6 +384,7 @@
   /* ---------- actions ---------- */
   function activate() {
     if (zone === 0) {
+      if (col === 6) { if (window.GNWake && window.GNWake.toggle) window.GNWake.toggle(); return; }
       if (col === 5) { if (window.GnTvLobby) window.GnTvLobby.openEnter(); return; }
       if (col === 4) { if (window.GNRecap) window.GNRecap.end(); return; }
       if (col === 3) { if (window.GnHouse) window.GnHouse.openTv(); return; }

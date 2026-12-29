@@ -33,10 +33,26 @@ async function waitPorts(ms) {
   return false;
 }
 
-async function startEmulator() {
-  if (await portOpen(9099) && await portOpen(9000)) {
-    return { reused: true, stop: function () {} };
+async function waitClosed(ms) {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (!(await portOpen(9099)) && !(await portOpen(9000))) return true;
+    await new Promise(function (r) { setTimeout(r, 250); });
   }
+  return false;
+}
+
+async function portsStable() {
+  if (!(await portOpen(9099) && await portOpen(9000))) return false;
+  await new Promise(function (r) { setTimeout(r, 800); });
+  return (await portOpen(9099)) && (await portOpen(9000));
+}
+
+async function startEmulator() {
+  if (await portsStable()) {
+    return { reused: true, stop: function () { return Promise.resolve(); } };
+  }
+  if (await portOpen(9099) || await portOpen(9000)) await waitClosed(15000);
   const bin = firebaseBin();
   const cfg = path.join(ROOT, "firebase.emulator.json");
   const child = spawn(bin, [
@@ -70,6 +86,7 @@ async function startEmulator() {
       try { process.kill(-child.pid, "SIGTERM"); } catch (e) {
         try { child.kill("SIGTERM"); } catch (e2) {}
       }
+      return waitClosed(15000);
     }
   };
 }

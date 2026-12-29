@@ -95,7 +95,11 @@
     "A perfectly packed lunch",
     "A sad desk salad",
     "Finding the TV remote",
-    "The remote with dead batteries"
+    "The remote with dead batteries",
+    "A group text that stays useful",
+    "A group text that never ends",
+    "Finding the good pen",
+    "A pen that skips every line"
   ] },
     food: { name: "Food and Travel", items: [
     "Street tacos at midnight",
