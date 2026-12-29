@@ -143,8 +143,17 @@
     return true;
   }
 
+  var gestured = false;
+  function markGesture() { gestured = true; }
+  document.addEventListener("pointerdown", markGesture, true);
+  document.addEventListener("touchstart", markGesture, true);
+  document.addEventListener("keydown", markGesture, true);
+  document.addEventListener("mousedown", markGesture, true);
+
   function vibrate(pattern) {
+    if (!gestured) return;
     try {
+      if (window.GnLife && window.GnLife.vibe) { window.GnLife.vibe(pattern); return; }
       if (navigator.vibrate) navigator.vibrate(pattern);
     } catch (e) {}
   }

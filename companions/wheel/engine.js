@@ -1561,6 +1561,7 @@
     try {
       if (typeof navigator === "undefined" || !navigator) return false;
       if (ios()) return false;
+      if (window.GnLife && window.GnLife.vibe) return !!window.GnLife.vibe([36, 50, 64]);
       vibe = navigator.vibrate;
       if (typeof vibe !== "function") return false;
       vibe.call(navigator, [36, 50, 64]);

@@ -184,6 +184,31 @@
     }
   }
 
+  function closeNightRoom() {
+    var lobby = window.GnTvLobby;
+    var db, code;
+    if (window.GNRecap && typeof window.GNRecap.afterClose === "function") {
+      try { window.GNRecap.afterClose(); } catch (e) {}
+      return;
+    }
+    if (lobby && typeof lobby.closeNight === "function") {
+      lobby.closeNight();
+      return;
+    }
+    db = lobby && lobby.db ? lobby.db() : null;
+    code = lobby && lobby.code ? lobby.code() : "";
+    if (db && code && /^[A-Z]{4}$/.test(code)) {
+      if (window.GnLife && window.GnLife.tvLeft) window.GnLife.tvLeft(code);
+      db.ref("rooms/" + code + "/life").update({
+        closed: (window.firebase && firebase.database && firebase.database.ServerValue)
+          ? firebase.database.ServerValue.TIMESTAMP
+          : Date.now(),
+        why: "done",
+        pause: null
+      }).catch(function () {});
+    }
+  }
+
   function closeRecap() {
     if (mode !== "recap") return;
     mode = "";
@@ -192,6 +217,7 @@
     if (rootEl) rootEl.hidden = true;
     if (window.GNHost && window.GNHost.dismiss) window.GNHost.dismiss();
     paintBanner();
+    closeNightRoom();
   }
 
   function esc(t) {
@@ -293,6 +319,7 @@
     end: end,
     refresh: refresh,
     requestEnd: requestEnd,
+    afterClose: null,
     lines: function () { return lines.map(function (row) { return row.text; }); }
   };
 
