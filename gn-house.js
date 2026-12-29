@@ -35,6 +35,7 @@
   var err = "";
   var said = "";
   var readTimer = 0;
+  var saving = 0;
 
   function defaults() {
     return { v: 1, family: true, timer: 1, read: false, unique: true, kick: {} };
@@ -285,20 +286,48 @@
 
   function fail(msg) { err = msg || "Couldn't save rules."; paint(); }
 
-  function persist(next) {
+  function kickSame(a, b) {
+    var k;
+    a = a || {};
+    b = b || {};
+    for (k in a) if (a.hasOwnProperty(k) && a[k] !== b[k]) return false;
+    for (k in b) if (b.hasOwnProperty(k) && a[k] !== b[k]) return false;
+    return true;
+  }
+
+  function persist(next, part) {
+    var prev = state;
+    var patchOut = { v: 1 };
+    var k;
     state = normalize(next);
     saveLocal(state);
     err = "";
     paint();
-    if (!hooks || !hooks.save) return;
-    hooks.save(state).then(function () {}, function () { fail("Couldn't save rules."); });
+    if (!hooks) return;
+    if (part && typeof part === "object") {
+      for (k in part) if (part.hasOwnProperty(k)) patchOut[k] = state[k];
+    } else {
+      if (!prev || prev.family !== state.family) patchOut.family = state.family;
+      if (!prev || prev.timer !== state.timer) patchOut.timer = state.timer;
+      if (!prev || prev.read !== state.read) patchOut.read = state.read;
+      if (!prev || prev.unique !== state.unique) patchOut.unique = state.unique;
+      if (!prev || !kickSame(prev.kick, state.kick)) patchOut.kick = state.kick;
+    }
+    saving += 1;
+    function done() { saving = Math.max(0, saving - 1); }
+    if (hooks.savePatch) {
+      hooks.savePatch(patchOut).then(done, function () { done(); fail("Couldn't save rules."); });
+      return;
+    }
+    if (!hooks.save) { done(); return; }
+    hooks.save(state).then(done, function () { done(); fail("Couldn't save rules."); });
   }
 
   function patch(part) {
     var next = normalize(state);
     var k;
     for (k in part) if (part.hasOwnProperty(k)) next[k] = part[k];
-    persist(next);
+    persist(next, part);
   }
 
   function nudgeTimer(dir) {
@@ -317,9 +346,14 @@
     next.kick[key] = String(row.name).slice(0, 16);
     state = next;
     saveLocal(state);
-    hooks.save(state).then(function () {
+    saving += 1;
+    var saveKick = hooks.savePatch
+      ? hooks.savePatch({ kick: state.kick, v: 1 })
+      : hooks.save(state);
+    saveKick.then(function () {
+      saving = Math.max(0, saving - 1);
       return hooks.drop(row.pid);
-    }).then(function () { err = ""; paint(); }, function () { fail("Couldn't remove that player."); });
+    }).then(function () { err = ""; paint(); }, function () { saving = Math.max(0, saving - 1); fail("Couldn't remove that player."); });
   }
 
   function invite(row) {
@@ -398,6 +432,10 @@
   }
 
   function onRoom(room) {
+    if (saving) {
+      if (openMode) paint();
+      return;
+    }
     if (room && room.house) adopt(room.house);
     if (openMode) paint();
   }

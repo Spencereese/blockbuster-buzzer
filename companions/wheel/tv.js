@@ -827,6 +827,7 @@
 
   var endingNight = false;
   function runEndNight() {
+    if (window.GNRecap) window.GNRecap.afterClose = function () { leaveRoom("done"); };
     if (window.GNRecap && window.GNRecap.requestEnd) window.GNRecap.requestEnd();
     else if (window.GNRecap && window.GNRecap.end) window.GNRecap.end();
   }

@@ -26,6 +26,33 @@
 (function () {
   if (window.GnLife) return;
 
+  /* Chrome logs a console error if vibrate runs before a tap or key.
+     Wrap the native call so every page that loads gn-life stays quiet. */
+  var gestured = false;
+  function markGesture() { gestured = true; }
+  function vibe(pattern) {
+    if (!gestured) return false;
+    try {
+      if (!navigator.vibrate) return false;
+      return navigator.vibrate(pattern);
+    } catch (e) { return false; }
+  }
+  try {
+    if (navigator.vibrate && !navigator.vibrate._gnWrapped) {
+      var rawVibe = navigator.vibrate.bind(navigator);
+      var wrapped = function (pattern) {
+        if (!gestured) return false;
+        try { return rawVibe(pattern); } catch (e) { return false; }
+      };
+      wrapped._gnWrapped = true;
+      navigator.vibrate = wrapped;
+    }
+  } catch (eWrap) {}
+  document.addEventListener("pointerdown", markGesture, true);
+  document.addEventListener("touchstart", markGesture, true);
+  document.addEventListener("keydown", markGesture, true);
+  document.addEventListener("mousedown", markGesture, true);
+
   var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", charades: "charades", dialin: "dialin", doodle: "doodle", punchline: "punchline", priorities: "priorities", mole: "mole", wtj: "wtj", ridgefire: "ridgefire", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", dungeons: "dungeons", ringout: "ringout", buzzer: "room", room: "room", lobby: "lobby" };
   var room = null;
   var ctx = null;
@@ -759,6 +786,7 @@
     /* The TV remembers the room it left, so its next room can call the
        phones over. */
     tvLeft: function (code) { if (code) sstore("gn-tv-prev", code); },
+    vibe: vibe,
     tvTakePrev: function () { var v = sload("gn-tv-prev") || ""; sstore("gn-tv-prev", null); return /^[A-Z]{4}$/.test(v) ? v : ""; },
     crown: crown,
     tvTrack: tvTrack,
