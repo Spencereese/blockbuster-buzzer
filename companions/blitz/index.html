@@ -66,7 +66,35 @@
     <p class="lb-sub" id="lobby-note">Waiting for the host or TV to start.</p>
     <ul class="lb-roster" id="lobby-roster"></ul>
     <div class="lb-host-bar" id="lobby-host-bar" hidden>
-      <button type="button" class="lb-btn lb-btn-gold" id="host-start" disabled>Start Blitz</button>
+      <button type="button" class="lb-btn lb-btn-gold lb-play-hero" id="host-start" disabled>Play</button>
+    </div>
+    <button type="button" class="lb-btn lb-settings-btn" id="lobby-settings" aria-expanded="false" aria-controls="lobby-settings-panel">Settings</button>
+    <div class="lb-settings-panel" id="lobby-settings-panel" hidden>
+      <p class="lb-settings-k">Blitz settings</p>
+      <p class="lb-settings-label">Rounds</p>
+      <div class="lb-seg" id="cfg-rounds">
+        <button type="button" class="lb-seg-btn" data-cfg="r:2">2 rounds</button>
+        <button type="button" class="lb-seg-btn is-on" data-cfg="r:3">3 rounds</button>
+        <button type="button" class="lb-seg-btn" data-cfg="r:5">5 rounds</button>
+      </div>
+      <p class="lb-settings-label">Write timer</p>
+      <div class="lb-seg" id="cfg-write">
+        <button type="button" class="lb-seg-btn" data-cfg="w:45">45s</button>
+        <button type="button" class="lb-seg-btn is-on" data-cfg="w:60">60s</button>
+        <button type="button" class="lb-seg-btn" data-cfg="w:90">90s</button>
+      </div>
+      <p class="lb-settings-label">Room challenges</p>
+      <div class="lb-seg" id="cfg-challenges">
+        <button type="button" class="lb-seg-btn is-on" data-cfg="ch:1">On</button>
+        <button type="button" class="lb-seg-btn" data-cfg="ch:0">Off</button>
+      </div>
+      <p class="lb-settings-label">Alliteration bonus</p>
+      <div class="lb-seg" id="cfg-allit">
+        <button type="button" class="lb-seg-btn is-on" data-cfg="al:1">On</button>
+        <button type="button" class="lb-seg-btn" data-cfg="al:0">Off</button>
+      </div>
+      <p class="lb-settings-note">Challenges and alliteration stay on unless you turn them off. Votes decide every challenge.</p>
+      <button type="button" class="lb-btn" id="lobby-settings-close">Back</button>
     </div>
   </section>
 
