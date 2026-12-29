@@ -34,4 +34,4 @@ These exist on `main` and are not precached. New files are not exempt.
 - `companions/room` has a join form but is not in `HUB.GAMES`. Unknown codes stay off the buzzer screen; `HUB.hop` returns nothing for a game it does not list.
 - `companions/lobby` is in `HUB.GAMES` and sets `data-companion="lobby"`, but it is a join shell, not a registry card.
 
-Wild Halls and Epstein Dungeons are checked with everything else. On `main` their files are in `ASSETS`, their pages set `data-companion`, and both ids are in `HUB.GAMES`.
+Wild Halls and Crypt Quest are checked with everything else. On `main` their files are in `ASSETS`, their pages set `data-companion`, and both ids are in `HUB.GAMES`.

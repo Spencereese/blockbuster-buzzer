@@ -46,4 +46,4 @@ A missing adapter fails the suite on purpose. Helpers (dice, timer, score, picke
 
 Board-game helpers and retired URLs that are not TV room games still get a `--game` adapter: `codenames` (shared key code on two phones), `spontuneous` (timer, scores, and a hosted buzzer room), `sneak` (old URL returns home), and `trivwheel` (old URL opens Trivia Night).
 
-Epstein Dungeons lives in `companions/dungeons/` (Dungeon Dev). Wild Halls lives in `companions/halls/` (Creature Gyms Dev). The harness drives those games; it does not redesign them.
+Crypt Quest lives in `companions/dungeons/` (Dungeon Dev). Wild Halls lives in `companions/halls/` (Creature Gyms Dev). The harness drives those games; it does not redesign them.

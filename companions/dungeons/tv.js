@@ -1,4 +1,4 @@
-/* Epstein Dungeons, TV view.
+/* Crypt Quest, TV view.
    ES5 on purpose (Chromium 65 / old webOS): var and function only,
    Firebase 8 namespaced SDK. The TV runs the cartoon fight and draws it.
    Phones are controllers; they write a stick and two buttons to

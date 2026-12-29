@@ -1,4 +1,4 @@
-# Proposed Realtime Database rules for Epstein Dungeons
+# Proposed Realtime Database rules for Crypt Quest
 
 Do not deploy this file. It is a review note for `database.rules.json`.
 Production rules reject a `dungeons` child (`$other` is false) and reject

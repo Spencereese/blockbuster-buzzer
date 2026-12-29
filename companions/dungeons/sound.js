@@ -1,4 +1,4 @@
-/* Epstein Dungeons TV audio. ES5, Web Audio only (Chromium 65 / webOS).
+/* Crypt Quest TV audio. ES5, Web Audio only (Chromium 65 / webOS).
    No samples and no CDN. A quiet minor-key loop sits under the effects.
    The context is created on the first remote key, click, or touch, because
    old TV browsers stay silent until a user gesture. */

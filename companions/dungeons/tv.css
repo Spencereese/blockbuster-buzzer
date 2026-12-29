@@ -1,4 +1,4 @@
-/* Epstein Dungeons TV layout. Chromium 65: no grid, gap, clamp, or inset. */
+/* Crypt Quest TV layout. Chromium 65: no grid, gap, clamp, or inset. */
 html { font-size: 1.0417vw; background: #140c1c; color-scheme: dark; }
 @media (min-aspect-ratio: 16/9) { html { font-size: 1.8519vh; } }
 [hidden] { display: none !important; }

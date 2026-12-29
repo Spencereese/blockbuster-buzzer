@@ -1,4 +1,4 @@
-/* Epstein Dungeons simulation. ES5 on purpose (TV Chromium 65).
+/* Crypt Quest simulation. ES5 on purpose (TV Chromium 65).
    Cartoon co-op only: hits flash, monsters poof into smoke, nobody bleeds.
    The TV owns this state. Phones send a stick, Attack, Ability, and a hero. */
 (function (root) {

@@ -1,4 +1,4 @@
-/* Epstein Dungeons phone controller. ES5, Firebase 8 namespaced SDK.
+/* Crypt Quest phone controller. ES5, Firebase 8 namespaced SDK.
    A stick, an Attack button, and an Ability button. The TV runs the fight. */
 (function () {
   "use strict";
