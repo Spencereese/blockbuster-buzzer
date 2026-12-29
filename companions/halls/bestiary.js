@@ -369,7 +369,18 @@
     grove: { name: "Rest grove", text: "Heal the whole team and wake resting creatures." },
     trader: { name: "Trader", text: "Spend coins on berries, lures, tonics and revives." },
     event: { name: "Mystery", text: "Something odd on the trail. The team decides." },
-    sight: { name: "Rare sighting", text: "A Legendary was spotted. The whole room chases it together." }
+    sight: { name: "Rare sighting", text: "A Legendary was spotted. The whole room chases it together." },
+    hunt: { name: "Rare Hunt", text: "Short catch burst. Rare creatures show up more often.", risk: "Low risk", reward: "Rare catch" },
+    camp: { name: "Campfire Heal", text: "Restore HP, revive KO'd creatures, and charge a little Team Burst.", risk: "Safe", reward: "Heal + Burst" },
+    relic: { name: "Relic Shrine", text: "Claim a run relic: more HP, opening Burst, stronger combos, or bonus XP.", risk: "Safe", reward: "Run relic" },
+    ambush: { name: "Risky Ambush", text: "Take light chip damage for heavy XP and a relic or rare reward.", risk: "Chip damage", reward: "XP + relic" }
+  };
+
+  var RELICS = {
+    heartstone: { id: "heartstone", name: "Heartstone", text: "Team max HP +2" },
+    sparkcoil: { id: "sparkcoil", name: "Spark Coil", text: "Halls open with Team Burst +25" },
+    wildmark: { id: "wildmark", name: "Wild Mark", text: "Elemental Combos hit harder" },
+    trailtome: { id: "trailtome", name: "Trail Tome", text: "Bonus XP on every gain" }
   };
 
   /* Trainer colors, handed out in join order. */
@@ -656,6 +667,7 @@
     HALLS: HALLS,
     ITEMS: ITEMS,
     NODES: NODES,
+    RELICS: RELICS,
     EVENTS: EVENTS,
     ENCOUNTERS: ENCOUNTERS,
     bloomOf: bloomOf,

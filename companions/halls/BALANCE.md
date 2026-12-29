@@ -238,3 +238,35 @@ Gym clear rates after this pass: Burr Gate 99.4%, Spray House 95.3%, Lantern Lof
 Lowest damage per fielded turn: Wishling 4.29, Prismouse 4.95, Dawnmote 5.18, Halowl 5.34, Dimsnail 5.51. Highest: Cinderroost 16.84, Rillfin 16.36, Kilnbeetle 15.98, Duskmantle 15.72, Ashmane 15.37.
 
 Combo, stagger, and Team Burst percents are unchanged, so TV and phone labels stay on the live helper values.
+
+## v9 branching trail
+
+Standard and Wild now vote on a Trail Map before each hall: Rare Hunt, Campfire Heal, Relic Shrine, and Risky Ambush. First Trail stays a single teaching hall. Quick keeps its original short-trail stops so its pace and win rates hold. The simulator votes the new stops with the same random / greedy / coop / mixed rules: hurt tables take Campfire Heal, coop tables prefer a relic, greedy tables prefer a Rare Hunt.
+
+Stop rewards were tuned after the first v9 grid. Campfire Heal restores more HP on 2–4 player tables and less on 5–6. Heartstone is +2 max HP, or +1 at 5–6 players. Spark Coil opens a hall with Team Burst +25, or +10 at 5–6. Standard 2-player keepers ease slightly; 5–6 player Standard keepers hit a little harder, with softer sweeps so KOs stay nearer the old band.
+
+### After: 3,200 runs, seed 1
+
+Before is the large-party KO pass. After is this v9 trail.
+
+| Slice | Before win | After win | After turns | After KO |
+| --- | --- | --- | --- | --- |
+| All runs | 79.3% | 78.5% | 38.1 | 18.23 |
+| First Trail | 99.9% | 99.9% | 7.9 | 0.12 |
+| Standard | 82.1% | 80.4% | 54.0 | 23.28 |
+| Quick | 78.9% | 79.0% | 35.8 | 16.26 |
+| Wild | 56.4% | 54.9% | 54.8 | 33.26 |
+| mixed | 84.5% | 82.1% | | |
+
+Standard mixed, 40 runs per party size, seed 1:
+
+| Party | Before win | Before KO | After win | After KO | After turns |
+| --- | --- | --- | --- | --- | --- |
+| 2p | 80.0% | 9.68 | 90.0% | 10.18 | 50.9 |
+| 3p | 87.5% | 16.27 | 85.0% | 16.93 | 56.6 |
+| 4p | 85.0% | 25.05 | 87.5% | 26.80 | 57.2 |
+| 5p | 85.0% | 26.30 | 90.0% | 28.35 | 56.0 |
+| 6p | 87.5% | 27.45 | 90.0% | 29.85 | 58.8 |
+| All | 85.0% | 20.95 | 88.5% | 22.42 | 55.9 |
+
+3p and 4p Standard mixed sit inside 80–88%. 2p, 5p, and 6p land at 90%, two points over that band, after the trail stops replaced the old patch / grove / trader votes. 5p KOs are 28.35 and 6p KOs are 29.85, just above the 22–28 target. First Trail, Quick, and Wild stay on their old jobs: teaching, short trail, hard trail.

@@ -561,6 +561,15 @@
       o += star4(10, 16, 4, "#fff3a0") + star4(54, 14, 5, "#fff3a0");
     } else if (kind === "start") {
       o += path("M14 56 L32 10 L50 56Z", "#6a8a5a") + path("M26 26 L32 10 L38 26 L34 24 L32 28 L30 24Z", "#f4efe2");
+    } else if (kind === "hunt") {
+      o += path("M8 40 C16 18 48 18 56 40 C48 52 16 52 8 40Z", "#f4efe2") + circle(32, 38, 10, "#5ab4f0", 1) + circle(32, 38, 4, INK, 0);
+      o += star4(50, 14, 6, "#ffe18a") + star4(14, 16, 4, "#ffe18a");
+    } else if (kind === "relic") {
+      o += path("M32 8 L52 24 L44 56 L20 56 L12 24Z", "#c8a050") + path("M32 16 L44 26 L38 48 L26 48 L20 26Z", "#ffe18a");
+      o += circle(32, 32, 5, "#fff6c8", 1);
+    } else if (kind === "ambush") {
+      o += path("M10 50 L22 18 L32 34 L42 14 L54 50Z", "#6a3030") + path("M18 50 L32 28 L46 50Z", "#c45a2a");
+      o += circle(24, 40, 2.4, "#ffe18a", 0) + circle(40, 40, 2.4, "#ffe18a", 0);
     }
     return o + "</svg>";
   }

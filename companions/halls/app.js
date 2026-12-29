@@ -134,7 +134,7 @@ function isExpired(createdAt) { return typeof createdAt === "number" && createdA
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
 function halls() { return (room && room.halls) || {}; }
 function creature(id) { return W.creature ? W.creature(id) : null; }
-function typeInfo(id) { return W.typeInfo ? W.typeInfo(id) : { id, name: id, color: "#e8b84a", ink: "#2a1e08" }; }
+function typeInfo(id) { return W.typeInfo ? W.typeInfo(id) : { id, name: id, color: "#ffd24a", ink: "#1a1408" }; }
 function fast() { return !!(window.__hallsFast && EMULATOR); }
 function readJson(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
@@ -531,10 +531,12 @@ function nextHall() {
 function optLabel(o) {
   if (o.k === "patch") return "Wild swarm";
   if (o.k === "event") return "Mystery";
-  return W.NODES[o.k].name;
+  return (W.NODES[o.k] || {}).name || o.k;
 }
 function optText(o) {
-  return ({ grove: "Heal all", trader: "Shop", event: "?", sight: "Rare!", camp: "Mini-game", patch: "Catch" })[o.k] || "";
+  const n = W.NODES[o.k] || {};
+  if (n.risk) return n.risk + " · " + n.reward;
+  return ({ grove: "Heal all", trader: "Shop", event: "?", sight: "Rare!", camp: "Mini-game", patch: "Catch" })[o.k] || n.text || "";
 }
 function teamWord(it) { return it.k === "howl" || (it.k === "crown" && it.act === "cheer") ? "Cheers" : it.k === "pincer" ? "Targets guarding" : it.act === "guard" ? "Guards" : "Strikers"; }
 function teamCounts(it, pid, v) {
@@ -969,11 +971,11 @@ function mapView() {
   const mine = myInput();
   const nh = nextHall();
   let html = routeHtml();
-  html += `<p class="h-line">${ico("check")}Pick a path${nh ? ` <span class="fine">then ${esc(nh.name)}</span>` : ""}</p><div class="opts">`;
+  html += `<p class="h-line">${ico("check")}Pick a stop${nh ? ` <span class="fine">then ${esc(nh.name)}</span>` : ""}</p><div class="opts trail-opts">`;
   fl.o.forEach((o, i) => {
     const on = mine && mine.k === "vote" && mine.v === String(i);
-    html += `<button type="button" class="opt${on ? " is-on" : ""}${o.k === "sight" ? " is-sight" : ""}" data-do="vote:${i}"><span class="opt-ico">${W.nodeIcon(o.k)}</span>` +
-      `<span class="opt-body"><b>${esc(optLabel(o))}</b>${o.k === "patch" ? typBadge(o.t) : `<span>${esc(optText(o))}</span>`}</span><span class="opt-n" data-votes="${i}"></span></button>`;
+    html += `<button type="button" class="opt trail-stop is-${esc(o.k)}${on ? " is-on" : ""}${o.k === "sight" || o.k === "hunt" ? " is-sight" : ""}" data-do="vote:${i}"><span class="opt-ico">${W.nodeIcon(o.k)}</span>` +
+      `<span class="opt-body"><b>${esc(optLabel(o))}</b>${o.k === "patch" ? typBadge(o.t) : `<span>${esc(optText(o))}</span>`}<small>${esc((W.NODES[o.k] || {}).text || "")}</small></span><span class="opt-n" data-votes="${i}"></span></button>`;
   });
   return html + `</div>` + hint("map", "Pick the next stop.") + fold("team", "Your team", manageHtml());
 }
@@ -1011,7 +1013,7 @@ function campResHtml() {
 function nodeView() {
   const n = S.node || {};
   if (n.k === "camp") return `<div class="event-card camp-card">${W.nodeIcon ? W.nodeIcon("camp") : ""}<h2>Camp Game results</h2>${(n.lines || []).map((l) => `<p>${esc(l)}</p>`).join("")}</div>` + campResHtml() + fold("team", "Your team", manageHtml());
-  const title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "Trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Rare sighting" : "On the trail";
+  const title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "Trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Rare sighting" : n.k === "hunt" ? "Rare Hunt" : n.k === "camp" ? "Campfire Heal" : n.k === "relic" ? "Relic Shrine" : n.k === "ambush" ? "Risky Ambush" : "On the trail";
   return `<div class="event-card">${W.nodeIcon(n.k || "event")}<h2>${esc(title)}</h2>` +
     (n.lines || []).map((l) => `<p>${esc(l)}</p>`).join("") + `</div>` + fold("team", "Your team", manageHtml());
 }
@@ -1773,7 +1775,7 @@ function metaText(stage) {
     const why = S.cr && S.cr.why;
     if (S.sight) return "Sighting · the whole room";
     const rounds = S.cr && S.cr.n + S.cr.left > 1 ? " · round " + Math.min(S.cr.n + 1, S.cr.n + S.cr.left) + " of " + (S.cr.n + S.cr.left) : "";
-    return (why === "patch" ? "Wild swarm" : why === "event" ? "Something rare" : why === "sight" ? "Rare sighting" : why === "victory" ? "Freed from the hall" : "Gather your team") + rounds;
+    return (why === "hunt" ? "Rare Hunt" : why === "patch" ? "Wild swarm" : why === "event" ? "Something rare" : why === "sight" ? "Rare sighting" : why === "victory" ? "Freed from the hall" : "Gather your team") + rounds;
   }
   if (stage === "map") return hallTag() + " · The trail";
   if (stage === "shop") return "Trader";
@@ -1976,8 +1978,20 @@ function paintDex() {
     return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}${c.from ? " is-form" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
       `<span>${lv ? esc(c.name) : "???"}</span>${mark}</div>`;
   });
+  let hof = E.emptyHof ? E.emptyHof() : { seen: {}, rare: {}, bestKo: null, bestTurns: null, bestCombo: 0, bestBurst: 0 };
+  try { hof = Object.assign(hof, JSON.parse(localStorage.getItem("gn-halls-hof-v1") || "null") || {}); } catch (e) {}
+  if (S && (S.stage === "victory" || S.stage === "defeat") && E.mergeHof) {
+    const key = "hof:" + (S.t0 || 0) + ":" + (S.runs || 0);
+    if (hof._k !== key) {
+      hof = E.mergeHof(hof, { win: S.stage === "victory", crown: !!S.crown, dex: S.dex || {}, kos: (S.recap && S.recap.kos) || 0, turns: S.turns || 0, comboBest: S.comboBest || S.ecs || 0, tbs: S.tbs || 0 });
+      hof._k = key;
+      try { localStorage.setItem("gn-halls-hof-v1", JSON.stringify(hof)); } catch (e2) {}
+    }
+  }
+  const seenHof = Object.keys(hof.seen || {}).length;
   els.dex.innerHTML = `<div class="dex-head"><p class="section-label">Creature Log</p><b class="dex-of">${caught} / ${(W.CREATURES || []).length}</b></div>` +
-    `<p class="dex-chips"><span>${caught} caught</span><span>${seen} seen</span><span>${glints} rare</span><span>${risen} evolved</span></p><div class="dex-grid">${cells.join("")}</div>`;
+    `<p class="dex-chips"><span>${caught} caught</span><span>${seen} seen</span><span>${glints} rare</span><span>${risen} evolved</span></p><div class="dex-grid">${cells.join("")}</div>` +
+    `<div class="hof-block"><p class="section-label">Hall of Fame</p><p>Discovered ${seenHof} / ${(W.CREATURES || []).length}</p><p>Cleanest Wild Crown: ${hof.bestKo == null ? "—" : hof.bestKo + " KOs"}</p><p>Fastest win: ${hof.bestTurns == null ? "—" : hof.bestTurns + " turns"}</p><p>Combo streak: ${hof.bestCombo || 0}</p><p>Team Bursts: ${hof.bestBurst || 0}</p></div>`;
 }
 
 /* ---------- host loop ---------- */
