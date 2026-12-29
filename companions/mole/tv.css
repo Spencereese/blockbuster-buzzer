@@ -278,8 +278,9 @@ body.tv {
 .mo-reveal-stage.is-quick .mo-flip-inner { -webkit-animation: none; animation: none; -webkit-transform: rotateY(180deg); transform: rotateY(180deg); }
 .mo-reveal-stage.is-quick .mo-rubber, .mo-reveal-stage.is-quick .mo-outcome { -webkit-animation-delay: 0s; animation-delay: 0s; opacity: 1; }
 .mo-reveal-stage { padding: 0.4rem 0.6rem 0.8rem; }
-.mo-reveal-stage .mo-kicker-tv { display: block; margin: 0.2rem 0 1.15rem; position: relative; z-index: 2; }
-.mo-flip { margin-top: 1.25rem; box-shadow: 0 0.8rem 1.8rem rgba(0, 0, 0, 0.35); }
+.mo-reveal-stage .mo-kicker-tv { display: block; margin: 0.35rem 0 0.2rem; position: relative; z-index: 2; }
+.mo-reveal-gap { height: 1.1rem; }
+.mo-flip { margin-top: 0.35rem; box-shadow: 0 0.8rem 1.8rem rgba(0, 0, 0, 0.35); }
 .mo-grid.is-vote .mo-cell { border-color: #f5b841; }
 .mo-suspense {
   margin: 0.2rem 0 0.4rem;

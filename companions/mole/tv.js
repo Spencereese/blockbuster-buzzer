@@ -442,6 +442,7 @@
         html += '<p class="mo-banner is-bad mo-outcome">Split Vote! No one caught. The Mole escapes!</p>';
       } else {
         html += '<p class="mo-kicker-tv">The room accused</p>';
+        html += '<div class="mo-reveal-gap"></div>';
         html += '<div class="mo-flip"><div class="mo-flip-inner">';
         html += '<div class="mo-flip-face mo-flip-back"><em>CLASSIFIED</em><b>Suspect dossier</b><span>Eyes only</span></div>';
         html += '<div class="mo-flip-face mo-flip-front' + (S.caughtMole ? " is-mole" : " is-agent") + '"><b>' +
