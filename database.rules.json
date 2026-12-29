@@ -241,7 +241,7 @@
           },
           "fdone": {
             "$uid": {
-              ".validate": "$uid === auth.uid && newData.val() === true && !data.exists() && newData.parent().parent().child('stage').val() === 'fwrite' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('f').child(newData.parent().parent().child('n').val() + '').child($uid).exists()"
+              ".validate": "(!newData.exists() && newData.parent().parent().parent().child('hostId').val() === auth.uid) || ($uid === auth.uid && newData.val() === true && !data.exists() && newData.parent().parent().child('stage').val() === 'fwrite' && newData.parent().parent().child('open').val() === true && newData.parent().parent().parent().parent().parent().child('secret').child($code).child('f').child(newData.parent().parent().child('n').val() + '').child($uid).exists())"
             }
           },
           "fhit": {
@@ -2326,7 +2326,7 @@
         "life": {
           ".validate": "newData.hasChildren() || !newData.exists()",
           "closed": {
-            ".validate": "newData.isNumber() && newData.val() <= now + 120000 && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)"
+            ".validate": "newData.isNumber() && (newData.val() === now || (newData.val() <= now + 120000 && newData.val() >= now - 600000)) && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)"
           },
           "why": {
             ".validate": "newData.isString() && newData.val().matches(/^(quit|done|menu)$/) && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)"
@@ -2497,7 +2497,7 @@
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
               },
               "k": {
-                ".validate": "newData.isString() && newData.val() === newData.parent().child('t').val().toLowerCase().replace(' ', '').replace('.', '').replace(',', '').replace('-', '').replace(\"'\", '').replace('!', '').replace('?', '').replace('\"', '') && newData.val().length >= 1"
+                ".validate": "newData.isString() && newData.val() === newData.parent().child('t').val().toLowerCase().replace(' ', '').replace('.', '').replace(',', '').replace('-', '').replace(\"'\", '').replace('!', '').replace('?', '').replace('\"', '') && newData.val().length >= 1 && (!root.child('secret').child($code).child('real').child($n).child('k').exists() || newData.val() !== root.child('secret').child($code).child('real').child($n).child('k').val())"
               },
               "at": {
                 ".validate": "newData.val() === now"

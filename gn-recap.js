@@ -269,7 +269,17 @@
     if (mode === "recap" || ending) return;
     if (!night()) return;
     recap = night().endNight();
-    if (!recap) { flash("Play a game first."); return; }
+    if (!recap) {
+      /* Mid-game or a night with no finished games: close cleanly instead of
+         claiming nobody has played. A finished game still opens the recap. */
+      ending = true;
+      closeNightRoom();
+      if (typeof window.GNRecap.afterClose === "function") {
+        try { window.GNRecap.afterClose(); } catch (e) {}
+      }
+      ending = false;
+      return;
+    }
     ending = true;
     play(recap);
   }

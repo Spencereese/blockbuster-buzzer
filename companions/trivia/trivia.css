@@ -80,7 +80,16 @@ main.trivia { width: min(560px, 100%); }
 .t-custom-saved[hidden] { display: none; }
 
 .score.is-me { border-color: var(--accent); }
-#player .player-place { margin-top: 6px; }
+#player .player-place { margin-top: 6px; font-size: clamp(18px, 5.2vw, 28px); letter-spacing: 0.03em; }
+body[data-companion="trivia"] .gnl-toast:not(.is-tv):not(.is-auth) {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  margin: 8px auto 10px;
+  max-width: 560px;
+}
 .t-custom-form textarea { font-family: var(--body); line-height: 1.35; }
 
 /* Category wheel */
@@ -247,7 +256,11 @@ body.t-sheet-open { overflow: hidden; }
   margin: 0 0 8px;
 }
 #setup {
-  padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+}
+#setup #h-cvote {
+  margin-bottom: 18px;
+  padding-bottom: 12px;
 }
 #custom-done,
 #prompts-done {

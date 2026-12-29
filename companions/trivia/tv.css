@@ -739,14 +739,14 @@ body.is-couch .tv-av-ring {
   margin: 0 0.8rem 0.6rem 0;
   padding: 0.4rem 1.1rem 0.4rem 0.4rem;
   border-radius: 999px;
-  border: 2px dashed #3a3150;
-  background: rgba(38, 34, 51, 0.6);
+  border: 2px dashed #8d82a3;
+  background: #2c2740;
   font-size: 1.5rem;
   font-weight: 700;
-  color: #8a7f99;
-  opacity: 0.6;
+  color: #f7f2ea;
+  opacity: 1;
 }
-.tv-lock .tv-av { opacity: 0.35; }
+.tv-lock .tv-av { opacity: 1; }
 .tv-av-lock { width: 2.2rem; height: 2.2rem; line-height: 2.2rem; font-size: 1.2rem; margin-right: 0.5rem; }
 .tv-lock.is-locked { border-style: solid; border-color: #ff8a5b; background: #3b2433; color: #ffd7c2; opacity: 1; }
 .tv-lock.is-locked .tv-av { opacity: 1; }

@@ -1288,7 +1288,7 @@
       show(els["tv-buzz-rest"], !!(wedgeLine || screwed));
       setText(els["tv-buzz-kicker"], kicker);
       setText(els["tv-buzz-name"], name);
-      setText(els["tv-buzz-rest"], screwed || (wedgeLine ? "Wedge: " + wedgeLine : ""));
+      setText(els["tv-buzz-rest"], screwed || (wedgeLine ? ((trivia.mode === "pursuit" ? "Wedge: " : "Category: ") + wedgeLine) : ""));
       els["tv-buzz-name"].className = "tv-buzz-name tv-lock-count";
       paintHtml(els["tv-order"], "");
       paintClock();
@@ -1323,7 +1323,7 @@
       kicker = "Buzzers closed";
       name = parts && parts.left <= 0 ? "Time's up" : "Hold on";
     }
-    if (wedgeLine) rest = "Wedge: " + wedgeLine;
+    if (wedgeLine) rest = (trivia.mode === "pursuit" ? "Wedge: " : "Category: ") + wedgeLine;
     setText(els["tv-buzz-kicker"], kicker);
     setText(els["tv-buzz-name"], name);
     setText(els["tv-buzz-rest"], rest);
@@ -1560,17 +1560,31 @@
       onQuit: function () { leaveRoom("quit"); }
     };
   }
+  var leavingRoom = false;
   function leaveRoom(why) {
+    if (leavingRoom) return;
+    leavingRoom = true;
     var from = code;
+    var ref = roomRef;
     var closed = room && room.life && room.life.closed;
-    if (from && roomRef && !closed) {
-      roomRef.child("life").update({ closed: serverNow(), why: why || (gameStage() === "over" ? "done" : "menu"), pause: null }).catch(function () {});
-    }
-    if (from && window.GnLife) window.GnLife.tvLeft(from);
-    if (reactRef) reactRef.off();
-    reactRef = null;
-    confetti(false);
-    showMenu();
+    var done = false;
+    var go = function () {
+      if (done) return;
+      done = true;
+      if (from && window.GnLife) window.GnLife.tvLeft(from);
+      if (reactRef) reactRef.off();
+      reactRef = null;
+      confetti(false);
+      showMenu();
+    };
+    if (from && ref && !closed) {
+      ref.child("life").update({
+        closed: firebase.database.ServerValue.TIMESTAMP,
+        why: why || (gameStage() === "over" ? "done" : "menu"),
+        pause: null
+      }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
   }
   /* Trivia: one short tip per mode, once per TV, and ? to see it again. */
   function tvTips() {

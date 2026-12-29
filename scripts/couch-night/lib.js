@@ -293,14 +293,10 @@ async function phonesNotStranded(phones) {
   for (let i = 0; i < phones.length; i++) {
     const page = phones[i];
     const url = page.url();
-    const playLive = (await visible(page, "#play")) || (await visible(page, "#pad")) || (await visible(page, "#btn-atk"));
-    const canLeave = (await visible(page, "#player-leave")) ||
-      (await visible(page, "#leave")) ||
-      (await visible(page, "#play-leave")) ||
-      (await visible(page, "a[href*='index.html']")) ||
-      (await visible(page, "#gate")) ||
-      /index\.html|tv-picker|lobby|menu\.html/.test(url);
-    if (playLive && !canLeave) stranded.push(page._cnName || ("phone" + i));
+    const stillInGame = /companions\/(blockbuster|trivia|wheel|words)\//.test(url) &&
+      ((await visible(page, "#play")) || (await visible(page, "#pad")) || (await visible(page, "#bb-buzz")));
+    const recovered = /companions\/lobby/.test(url) || (await visible(page, "#gn-life")) || (await visible(page, "#gate"));
+    if (stillInGame && !recovered) stranded.push(page._cnName || ("phone" + i));
   }
   return stranded;
 }

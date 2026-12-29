@@ -396,6 +396,7 @@
     if (stage === "play" && S) { renderGame(); screen("tv-game"); }
     else if (stage === "over" && S) { renderOver(); screen("tv-over"); }
     else { renderLobby(); screen("tv-lobby"); }
+    if (els["tv-endnight"]) show(els["tv-endnight"], stage !== "play");
     confetti(stage === "over" && !!S);
     tellShell(false);
     noteWheelNight(stage);
@@ -860,7 +861,7 @@
     var done = false;
     var go = function () { if (done) return; done = true; if (from && window.GnLife) window.GnLife.tvLeft(from); leaveNow(); };
     if (ref && room && !(room.life && room.life.closed)) {
-      ref.child("life").update({ closed: serverNow(), why: why || (stageNow() === "over" ? "done" : "menu"), pause: null }).then(go, go);
+      ref.child("life").update({ closed: firebase.database.ServerValue.TIMESTAMP, why: why || (stageNow() === "over" ? "done" : "menu"), pause: null }).then(go, go);
       setTimeout(go, 2500);
     } else go();
   }
