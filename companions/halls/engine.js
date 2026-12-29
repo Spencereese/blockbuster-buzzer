@@ -899,13 +899,17 @@
     S.stage = "camp";
     S.camp = { g: g.id, n: S.win, tx: Math.round(20 + r() * 60), ty: Math.round(25 + r() * 45), sd: Math.floor(r() * 1e6), cart: CART.slice() };
     S.cres = null;
-    S.endsAt = ctx.now + fdur(S, ctx, "camp");
+    /* Campfire Drums needs the count-in plus four beats, even if the first tap is late. */
+    S.endsAt = ctx.now + fdur(S, ctx, "camp") + (g.id === "rhythm" ? (ctx && ctx.fast ? 1800 : 5000) : 0);
     return S;
   }
   function campInput(S, ctx, uid) {
     var inp = ctx.inputs && ctx.inputs[uid];
-    if (!(inp && inp.a === S.a && inp.k === "vote" && typeof inp.q === "number")) return null;
-    var q = clamp(Math.round(inp.q), 0, 100);
+    if (!(inp && inp.a === S.a && inp.k === "vote")) return null;
+    var rawQ = inp.q;
+    if (typeof rawQ !== "number") rawQ = parseInt(rawQ, 10);
+    if (typeof rawQ !== "number" || rawQ !== rawQ) return null;
+    var q = clamp(Math.round(rawQ), 0, 100);
     if (ctx.force && typeof ctx.force.quality === "number") q = ctx.force.quality;
     return { q: q, buy: CART.indexOf(inp.v) !== -1 ? inp.v : "" };
   }
@@ -2517,7 +2521,12 @@
     } else if (st === "camp") {
       var presK = presentIds(S, ctx);
       var allK = presK.length > 0 && presK.every(function (u) { return !!campInput(S, ctx, u); });
-      if (allK || timeUp) next = resolveCamp(S, ctx);
+      if (allK) next = resolveCamp(S, ctx);
+      else if (timeUp) {
+        /* Brief grace so a drum score in flight still lands before "Nobody played". */
+        if (!S.campGrace) { S.campGrace = now + (ctx.fast ? 450 : 900); changed = true; }
+        else if (now >= S.campGrace) next = resolveCamp(S, ctx);
+      }
     }
     if (next) {
       if (next.stage !== "victory" && next.stage !== "defeat") checkGoals(next, ctx);
