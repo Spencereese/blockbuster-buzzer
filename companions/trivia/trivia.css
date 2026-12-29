@@ -154,7 +154,8 @@ body[data-companion="trivia"] .gnl-toast:not(.is-tv):not(.is-auth) {
 .t-pad { margin: 10px 0 12px; }
 .t-choices { display: flex; flex-direction: column; gap: 10px; }
 .t-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 17px; font-weight: 700; text-align: left; cursor: pointer; }
-#player.is-pu .t-choice, #play.is-pu .t-choice { min-height: 64px; font-size: 18px; }
+#player.is-pu .t-choices, #play.is-pu .t-choices { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+#player.is-pu .t-choice, #play.is-pu .t-choice { min-height: 64px; font-size: 18px; width: 100%; }
 .t-choice:active { transform: scale(0.98); border-color: var(--accent); }
 .t-choice-letter { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #2a140e; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 800; }
 .t-type { display: flex; gap: 8px; }
