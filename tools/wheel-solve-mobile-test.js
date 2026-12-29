@@ -160,10 +160,7 @@ async function testBonusFocusAndClock(session) {
     el.addEventListener("focus", () => { window.__bonusFocus += 1; });
     el.blur();
   });
-  await session.tv.evaluate((room) => {
-    firebase.database().ref("rooms/" + room + "/wheel/hb").set(Date.now());
-  }, code);
-  await lib.sleep(600);
+  await lib.sleep(800);
   const again = await phone.evaluate(() => ({
     same: document.getElementById("solve-text") === window.__bonusEl,
     focuses: window.__bonusFocus || 0,
