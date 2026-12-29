@@ -56,8 +56,27 @@
       <p class="tv-kicker tv-count" id="tv-count">Waiting for crew (2-10 players)</p>
       <ul class="tv-chips" id="tv-chips"></ul>
       <div class="tv-start-row">
-        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start Heist</button>
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Play</button>
+        <button type="button" class="tv-btn tv-focus tv-settings" id="tv-settings" aria-expanded="false" aria-controls="tv-settings-panel">Settings</button>
         <p class="tv-start-note" id="tv-start-note">Need at least 2 players to crack Vault 1.</p>
+      </div>
+      <div class="tv-settings-panel" id="tv-settings-panel" hidden>
+        <p class="tv-settings-k">Heist settings</p>
+        <div class="tv-cfg-row"><span>Vaults</span>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="v:3">3</button>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="v:5">5</button>
+        </div>
+        <div class="tv-cfg-row"><span>Timer</span>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="t:10">10s</button>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="t:12">12s</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="t:15">15s</button>
+        </div>
+        <div class="tv-cfg-row"><span>Relics</span>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="relics:1">On</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="relics:0">Off</button>
+        </div>
+        <p class="tv-settings-note">Relics stay on unless you turn them off.</p>
+        <button type="button" class="tv-btn tv-focus" id="tv-settings-close">Back</button>
       </div>
     </div>
     <div class="tv-lobby-right">

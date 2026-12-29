@@ -24,6 +24,9 @@ const els = {
   lobbyRoster: $("lobby-roster"),
   lobbyHostBar: $("lobby-host-bar"),
   hostStart: $("host-start"),
+  lobbySettings: $("lobby-settings"),
+  lobbySettingsPanel: $("lobby-settings-panel"),
+  lobbySettingsClose: $("lobby-settings-close"),
   leaveBtn: $("leave-btn"),
   play: $("play"),
   pVault: $("p-vault"),
@@ -340,12 +343,49 @@ function renderLobby() {
   if (host) {
     els.hostStart.disabled = names.length < 2;
     els.lobbyNote.textContent = "You're the host. " + (names.length >= 2
-      ? "Crew is ready! Tap Start Heist below or press OK on the TV."
+      ? "Crew is ready! Tap Play below or press OK on the TV."
       : "Need at least 2 players to start Vault 1.");
   } else {
     const hostName = hostId && players[hostId] && players[hostId].name ? players[hostId].name : "";
     els.lobbyNote.textContent = (hostName ? (hostName + " is the host. ") : "") + "Waiting for the host or TV to start Vault 1.";
   }
+  paintCfg();
+}
+
+function roomCfg() {
+  const raw = room && room.vault && room.vault.cfg ? room.vault.cfg : {};
+  return E && E.normCfg ? E.normCfg(raw) : { v: 5, relics: 1, t: 12 };
+}
+
+function paintCfg() {
+  const cfg = roomCfg();
+  const panel = els.lobbySettingsPanel;
+  if (!panel) return;
+  panel.querySelectorAll("[data-cfg]").forEach((btn) => {
+    const parts = String(btn.getAttribute("data-cfg") || "").split(":");
+    let on = false;
+    if (parts[0] === "v") on = String(cfg.v) === parts[1];
+    if (parts[0] === "t") on = String(cfg.t) === parts[1];
+    if (parts[0] === "relics") on = String(cfg.relics) === parts[1];
+    btn.classList.toggle("is-on", on);
+    btn.disabled = !isHost();
+  });
+}
+
+function writeCfg(partial) {
+  if (!code || !isHost()) return;
+  const cfg = Object.assign(roomCfg(), partial);
+  const next = E && E.normCfg ? E.normCfg(cfg) : cfg;
+  set(ref(db, "rooms/" + code + "/vault/cfg"), next).catch(() => {});
+}
+
+function toggleSettings(force) {
+  const panel = els.lobbySettingsPanel;
+  const btn = els.lobbySettings;
+  if (!panel) return;
+  const open = force === true || force === false ? force : panel.hasAttribute("hidden");
+  show(panel, open);
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 function relicValueOnFloor(s) {
@@ -581,6 +621,20 @@ function bindEvents() {
   els.btnStay.addEventListener("click", () => sendChoice("stay"));
   els.btnBail.addEventListener("click", () => sendChoice("bail"));
   els.hostStart.addEventListener("click", () => sendCmd("start"));
+  if (els.lobbySettings) els.lobbySettings.addEventListener("click", () => toggleSettings());
+  if (els.lobbySettingsClose) els.lobbySettingsClose.addEventListener("click", () => toggleSettings(false));
+  if (els.lobbySettingsPanel) {
+    els.lobbySettingsPanel.addEventListener("click", (ev) => {
+      const btn = ev.target.closest ? ev.target.closest("[data-cfg]") : null;
+      if (!btn || !isHost()) return;
+      const parts = String(btn.getAttribute("data-cfg") || "").split(":");
+      const patch = {};
+      if (parts[0] === "v") patch.v = parts[1] === "3" ? 3 : 5;
+      if (parts[0] === "t") patch.t = parts[1] === "10" ? 10 : parts[1] === "15" ? 15 : 12;
+      if (parts[0] === "relics") patch.relics = parts[1] === "0" ? 0 : 1;
+      writeCfg(patch);
+    });
+  }
   els.hostNext.addEventListener("click", () => sendCmd("next"));
   els.hostAgain.addEventListener("click", () => sendCmd("again"));
   els.leaveBtn.addEventListener("click", async () => {

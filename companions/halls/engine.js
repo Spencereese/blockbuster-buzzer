@@ -934,22 +934,32 @@
     rows.sort(function (a, b) { return b.q - a.q || S.order.indexOf(a.u) - S.order.indexOf(b.u); });
     var played = rows.filter(function (x) { return x.q >= 0; });
     var prizes = [];
-    played.forEach(function (row, i) {
+    var topQ = played.length ? played[0].q : -1;
+    var tiedTop = [];
+    played.forEach(function (row) { if (row.q === topQ) tiedTop.push(row); });
+    var secondQ = -1;
+    played.forEach(function (row) { if (row.q < topQ && row.q > secondQ) secondQ = row.q; });
+    played.forEach(function (row) {
       var p = S.P[row.u];
       var prize = "";
       /* Everyone who plays grows; the podium gets something extra. A solo
-         camper wins by score instead of by place. */
+         camper wins by score instead of by place. Tied top scores share 1st. */
       p.team.forEach(function (c) { gainXp(c, row.q >= 60 ? 2 : 1, p.n, null); });
-      if (played.length > 1 ? i === 0 : row.q >= 80) { p.bag.gilded = (p.bag.gilded || 0) + 1; p.c += 2; prize = "gilded"; }
-      else if (played.length > 1 ? i === 1 : row.q >= 50) { p.bag.berry = (p.bag.berry || 0) + 1; p.c += 1; prize = "berry"; }
+      if (played.length > 1 ? row.q === topQ : row.q >= 80) { p.bag.gilded = (p.bag.gilded || 0) + 1; p.c += 2; prize = "gilded"; }
+      else if (played.length > 1 ? (tiedTop.length === 1 && row.q === secondQ) : row.q >= 50) { p.bag.berry = (p.bag.berry || 0) + 1; p.c += 1; prize = "berry"; }
       else { p.c += 1; prize = "coin"; }
       prizes.push({ u: row.u, q: row.q, pr: prize });
     });
     if (played.length && played.length === pres.length && played.every(function (x) { return x.q >= 60; })) S.campAll = 1;
     var top = played[0];
+    var winLine = "Nobody played. The campfire is sad.";
+    if (top && played.length === 1) winLine = "You scored " + top.q + "!";
+    else if (top && tiedTop.length > 1) {
+      winLine = "It's a tie! " + tiedTop.map(function (row) { return S.P[row.u].n; }).join(" and ") + " both scored " + topQ + ".";
+    } else if (top) winLine = S.P[top.u].n + " wins the Camp Game with " + top.q + "!";
     S.cres = {
       g: S.camp ? S.camp.g : "meter", rows: prizes, miss: rows.filter(function (x) { return x.q < 0; }).map(function (x) { return x.u; }),
-      j: top ? (played.length > 1 ? S.P[top.u].n + " wins the Camp Game with " + top.q + "!" : "You scored " + top.q + "!") : "Nobody played. The campfire is sad.",
+      j: winLine, tie: tiedTop.length > 1 ? 1 : 0,
       lines: lines.slice(0, 6)
     };
     S.camp = null;
