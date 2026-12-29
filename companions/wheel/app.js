@@ -92,20 +92,36 @@ function playerGone(pid) {
 }
 let optLocal = null;
 function currentOpt() {
-  if (optLocal) return optLocal;
+  if (isHost() && optLocal) return optLocal;
   try {
     const parsed = JSON.parse(wn().s || "null");
-    if (parsed && parsed.opt === 1) { optLocal = E.normalizeOpt(parsed); return optLocal; }
-    if (parsed && parsed.opt && typeof parsed.opt === "object") { optLocal = E.normalizeOpt(parsed.opt); return optLocal; }
+    if (parsed && parsed.opt === 1) {
+      const fromRoom = E.normalizeOpt(parsed);
+      if (isHost()) optLocal = fromRoom;
+      return fromRoom;
+    }
+    if (parsed && parsed.opt && typeof parsed.opt === "object") {
+      const nested = E.normalizeOpt(parsed.opt);
+      if (isHost()) optLocal = nested;
+      return nested;
+    }
   } catch (e) {}
-  try {
-    const saved = JSON.parse(localStorage.getItem(OPT_KEY) || "null");
-    if (saved && saved.pack) { optLocal = E.normalizeOpt(saved); return optLocal; }
-  } catch (e2) {}
-  optLocal = E.normalizeOpt(null);
-  return optLocal;
+  if (isHost()) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OPT_KEY) || "null");
+      if (saved && saved.pack) { optLocal = E.normalizeOpt(saved); return optLocal; }
+    } catch (e2) {}
+    optLocal = E.normalizeOpt(null);
+    return optLocal;
+  }
+  return E.normalizeOpt(null);
 }
-async function publishOpt() {
+let optWrite = Promise.resolve();
+function publishOpt() {
+  optWrite = optWrite.then(writeOpt, writeOpt);
+  return optWrite;
+}
+async function writeOpt() {
   if (!isHost() || !code || (wn().stage || "lobby") !== "lobby") return;
   const o = currentOpt();
   const body = JSON.stringify({
@@ -116,12 +132,15 @@ async function publishOpt() {
   try {
     await update(ref(db, path() + "/wheel"), { s: body });
     if (o.timer > 0) await update(ref(db, path() + "/wheel/cfg"), { turnSec: o.timer });
-  } catch (e) { console.warn(e); }
+  } catch (e) { if (!(e && /permission_denied/i.test(String(e && e.message || e)))) console.warn(e); }
 }
 async function setOpt(group, val) {
   if (!isHost()) return;
   const cur = currentOpt();
-  const next = { n: cur.n, pack: cur.pack, timer: cur.timer };
+  const next = {
+    n: cur.n, pack: cur.pack, timer: cur.timer,
+    free: cur.free, mystery: cur.mystery, toss: cur.toss, speed: cur.speed, bonus: cur.bonus
+  };
   if (group === "n") next.n = E.roundCount(val);
   else if (group === "pack") next.pack = E.packId(val);
   else if (group === "timer") next.timer = String(val) === "0" ? 0 : E.timerChoice(val);
@@ -577,10 +596,27 @@ function pump() {
 
 /* ---------- moves ---------- */
 
+function vibe(pattern) {
+  try {
+    if (window.GnLife && window.GnLife.vibe) window.GnLife.vibe(pattern);
+  } catch (e) {}
+}
+function canWriteMove(k) {
+  const w = wn();
+  if (!code || !room || !uid) return false;
+  if ((w.stage || "lobby") !== "play") return false;
+  if (!room.players || !room.players[uid]) return false;
+  if (!S) return false;
+  if (k === "solve" && S.ph === "toss") return (S.out || "").indexOf(uid + ",") === -1;
+  if (k === "solve" && S.ph === "bonus") return myTurn();
+  if (k === "solve") return myTurn() || S.ph === "toss";
+  return myTurn();
+}
 async function doMove(k, v) {
   /* The letter tap is the gesture that unlocks audio, before the result comes back. */
   if (window.WheelTone) { try { window.WheelTone.unlock(); } catch (e) {} }
   if (!S) return;
+  if (!canWriteMove(k)) { note = E.why(S, uid, k, k === "spin" ? undefined : v) || "Not now."; render(); return; }
   /* Don't drop a new spin/vowel after a hit just because the previous
      write is still finishing. Firebase already applied it (a moved). */
   const curA = typeof wn().a === "number" ? wn().a : 0;
@@ -604,7 +640,7 @@ async function doMove(k, v) {
     solveDraft = "";
     solveHoldWanted = false;
   }
-  if (navigator.vibrate) { try { navigator.vibrate(k === "spin" ? [20, 30, 40] : 15); } catch (e) {} }
+  vibe(k === "spin" ? [20, 30, 40] : 15);
   if (k === "spin") { restRot = null; landHold = 0; }
   sending = true;
   sendingA = curA;
@@ -622,6 +658,8 @@ async function doMove(k, v) {
     entry.from = Math.max(-1000000, Math.min(1000000, spinArg.from));
   }
   try {
+    const liveA = typeof wn().a === "number" ? wn().a : 0;
+    if (entry.a !== liveA) { note = "That didn't go through. Try again."; sending = false; render(); return; }
     await set(ref(db, path() + "/wheel/in/" + uid), entry);
     const wedge = k === "spin" && typeof spinArg.w === "number" ? spinArg.w : forcedWedge();
     await tickWheel({ wedge });
@@ -1294,7 +1332,7 @@ function render() {
   maybeReleaseAbandonedHold();
   if (S && stage === "play") {
     const buzz = myTurn() && S.ph === "turn" ? S.r + ":" + S.e.id : "";
-    if (buzz && buzz !== lastTurnBuzz && navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }
+    if (buzz && buzz !== lastTurnBuzz) vibe([30, 40, 30]);
     lastTurnBuzz = buzz;
   }
   noteAnnounce();
@@ -1467,7 +1505,7 @@ function bindFlick() {
       tick.classList.add("is-tick");
     }
     if (window.GnSound && window.GnSound.play) { try { window.GnSound.play("tick"); } catch (e) {} }
-    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+    vibe(8);
   };
   const fromHub = (ev) => !!(ev.target && ev.target.closest && ev.target.closest("#act-spin, button.wl-hub"));
   const start = (ev) => {
@@ -1528,7 +1566,7 @@ function bindFlick() {
     const arg = { vel, from: cur, d: vel < 0 ? -1 : 1 };
     if (typeof forced === "number") arg.w = forced;
     restRot = null;
-    if (navigator.vibrate) { try { navigator.vibrate(Math.min(40, 12 + Math.abs(vel) * 40)); } catch (e) {} }
+    vibe(Math.min(40, 12 + Math.abs(vel) * 40));
     doMove("spin", arg);
     if (ev) ev.preventDefault();
   };

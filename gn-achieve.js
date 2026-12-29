@@ -419,7 +419,7 @@
     void toastEl.offsetWidth;
     toastEl.className = "gn-ach-toast is-in";
     chime();
-    try { if (navigator.vibrate) navigator.vibrate([20, 40, 20]); } catch (e) {}
+    try { if (window.GnLife && window.GnLife.vibe) window.GnLife.vibe([20, 40, 20]); } catch (e) {}
     setTimeout(function () {
       if (toastEl) toastEl.className = "gn-ach-toast";
       setTimeout(function () { showing = false; showNext(); }, 450);

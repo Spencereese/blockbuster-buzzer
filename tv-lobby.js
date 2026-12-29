@@ -250,7 +250,9 @@
       } else if (seenPick === -1) seenPick = 0;
       paint();
       tellShell();
-      if (L.stage === "endnight" && window.GNRecap && window.GNRecap.requestEnd) window.GNRecap.requestEnd();
+      if (L.stage === "endnight" && window.GNRecap && window.GNRecap.requestEnd) {
+        window.GNRecap.requestEnd();
+      }
       if (window.GNNight && window.GNNight.publish) window.GNNight.publish(db, code);
     }, function () {});
   }
@@ -386,7 +388,11 @@
         refocus: function () { if (window.GnPicker) window.GnPicker.refocus(); },
         save: function (next) {
           if (!db || !code) return Promise.reject();
-          return db.ref("rooms/" + code + "/house").set(next);
+          return db.ref("rooms/" + code + "/house").update(next || {});
+        },
+        savePatch: function (part) {
+          if (!db || !code) return Promise.reject();
+          return db.ref("rooms/" + code + "/house").update(part || {});
         },
         drop: function (pid) {
           if (!db || !code) return Promise.reject();
@@ -429,7 +435,17 @@
     entering: function () { return !!(els.enter && !els.enter.hidden) || Date.now() < hushUntil; },
     noInput: NOINPUT,
     db: function () { return db; },
-    setStage: function (v) { if (roomRef) roomRef.child("lobby/stage").set(v).catch(function () {}); }
+    setStage: function (v) { if (roomRef) roomRef.child("lobby/stage").set(v).catch(function () {}); },
+    closeNight: function () {
+      var prev = code;
+      if (!db || !prev) return;
+      if (window.GnLife && window.GnLife.tvLeft) window.GnLife.tvLeft(prev);
+      db.ref("rooms/" + prev + "/life").update({
+        closed: firebase.database.ServerValue.TIMESTAMP,
+        why: "done",
+        pause: null
+      }).catch(function () {});
+    }
   };
   boot();
 })();
