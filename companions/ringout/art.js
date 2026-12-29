@@ -87,10 +87,15 @@
     var i, a, crack;
     ctx.fillStyle = "#1a1014";
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#3a2a22";
+    ctx.fillStyle = "#2a1c16";
     ctx.beginPath();
-    ctx.arc(eng().CX, eng().CY, sim.radius + 46, 0, Math.PI * 2);
+    ctx.arc(eng().CX, eng().CY, sim.radius + 52, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = "rgba(240, 180, 41, 0.55)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(eng().CX, eng().CY, sim.radius + 28, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = "#6a5344";
     ctx.beginPath();
     ctx.arc(eng().CX, eng().CY, sim.radius + 18, 0, Math.PI * 2);
@@ -271,8 +276,8 @@
     else if (sim.arena === "lava") drawLava(ctx, sim);
     else drawStone(ctx, sim);
     if (sim.arena !== "tiles") {
-      ctx.strokeStyle = "rgba(255, 244, 220, 0.35)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255, 244, 220, 0.55)";
+      ctx.lineWidth = 3;
       ctx.setLineDash([8, 8]);
       ctx.beginPath();
       ctx.arc(eng().CX, eng().CY, Math.max(20, sim.radius - 10), 0, Math.PI * 2);
@@ -583,7 +588,7 @@
     ctx.fillStyle = "#ffe7b0";
     ctx.font = "800 24px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText((eng().ARENA_NAMES[sim.arena] || "Ring") + "   Round " + sim.round + "/5", 28, 38);
+    ctx.fillText((eng().ARENA_NAMES[sim.arena] || "Ring") + "   Round " + sim.round + "/" + (sim.maxRounds || 5), 28, 38);
     lead = eng().leaderOf(sim);
     for (i = 0; i < sim.players.length; i++) {
       p = sim.players[i];
@@ -620,7 +625,7 @@
     ctx.fillStyle = "rgba(12, 8, 10, 0.82)";
     rr(ctx, 16, 492, 268, 36, 10);
     ctx.fill();
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < (sim.maxRounds || 5); i++) {
       ctx.beginPath();
       ctx.arc(40 + i * 28, 510, 10, 0, Math.PI * 2);
       ctx.fillStyle = i < sim.round ? "#f0b429" : "#5a4638";
@@ -629,7 +634,7 @@
     ctx.fillStyle = "#ffe7b0";
     ctx.font = "800 18px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Best of 5", 184, 516);
+    ctx.fillText("Best of " + (sim.maxRounds || 5), 184, 516);
     if (sim.phase !== "lobby") {
       var leads = eng().leadersOf(sim);
       if (leads.length === 1) {
@@ -641,7 +646,9 @@
         ctx.fillStyle = "#ffe7b0";
         ctx.textAlign = "right";
         ctx.font = "800 18px sans-serif";
-        ctx.fillText("Tied: " + eng().joinAmp(leads), 944, 516);
+        var tied = "Tied: " + eng().joinAmp(leads);
+        if (tied.length > 28) tied = tied.substring(0, 27) + "...";
+        ctx.fillText(tied, 944, 516);
       }
     }
   }
@@ -658,9 +665,10 @@
     var col = win ? colorOf(win.color) : { hex: "#f0b429", dark: "#a36d00", ink: "#2c1c04" };
     var age = Math.max(0, 3.4 - (sim.phaseT || 0));
     var pop = age < 0.28 ? 0.72 + 0.38 * (age / 0.28) : 1;
-    var plateW = 520;
-    var plateH = 92;
+    var plateW = 560;
+    var plateH = 108;
     var label = sim.winner ? sim.winner + " holds the ring" : "Round over";
+    if (label.length > 28) label = (sim.winner || "Winner") + " holds the ring";
     ctx.fillStyle = "rgba(8, 4, 6, 0.38)";
     ctx.fillRect(0, 0, W, H);
     if (sim.winFlash > 0) {
@@ -691,9 +699,10 @@
     ctx.strokeStyle = "#fff4e8";
     ctx.stroke();
     ctx.fillStyle = col.ink;
-    ctx.font = "800 34px sans-serif";
+    ctx.font = "800 32px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    if (ctx.measureText(label).width > plateW - 36) ctx.font = "800 26px sans-serif";
     ctx.fillText(label, 0, 2);
     ctx.restore();
     ctx.textBaseline = "alphabetic";
@@ -763,7 +772,7 @@
     ctx.fillStyle = "#fff4e8";
     ctx.font = "700 16px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Best of 5  ·  Game Night Cup updated", eng().CX, top + block - 16);
+    ctx.fillText("Best of " + (sim.maxRounds || 5) + "  ·  Game Night Cup updated", eng().CX, top + block - 16);
   }
 
   function frame(ctx, sim) {
@@ -776,7 +785,7 @@
       } else if (sim.waves[i].dash || sim.waves[i].fall) {
         ctx.strokeStyle = colorOf(sim.waves[i].col || 0).hex;
         ctx.globalAlpha = Math.max(0, sim.waves[i].t * 2.2);
-        ctx.lineWidth = sim.waves[i].fall ? 6 : 5;
+        ctx.lineWidth = sim.waves[i].fall ? 10 : 5;
       } else {
         ctx.strokeStyle = "rgba(220, 180, 255, " + sim.waves[i].t * 1.6 + ")";
         ctx.lineWidth = 4;
@@ -833,10 +842,6 @@
     dummy = { arena: "stone", radius: 188, time: t, tiles: [], bumps: [], meteors: [], waves: [], orbs: [], sparks: [], players: [], round: 1, roundLen: 24, phase: "lobby", flash: 0 };
     bodies = [];
     drawStone(ctx, dummy);
-    ctx.fillStyle = "#ffe7b0";
-    ctx.font = "800 28px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Ring Out", eng().CX, 78);
     for (i = 0; i < roster.length; i++) {
       a = t * 0.6 + i;
       fighter = {

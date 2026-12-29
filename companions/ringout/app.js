@@ -412,7 +412,7 @@
     else if (phase === "count") ringWord = "Get ready";
     else if (phase === "roundover") ringWord = "Round over";
     else if (phase === "over") ringWord = "Match over";
-    setText(els["hud-round"], "Round " + ((snap && snap.rd) || 1) + " / 5");
+    setText(els["hud-round"], "Round " + ((snap && snap.rd) || 1) + " / " + ((snap && snap.mr) || 5));
     setText(els["hud-arena"], (snap && snap.an) || "Classic Stone Ring");
     setText(els["hud-wins"], "Wins " + (mine && typeof mine.w === "number" ? mine.w : 0));
     setText(els["hud-ring"], ringWord);

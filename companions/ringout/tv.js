@@ -20,7 +20,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "tv-bots", "view"];
+  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "tv-bots", "view", "tv-settings", "tv-settings-panel", "tv-settings-close", "tv-set-pill", "tv-arenas", "tv-orbs", "tv-rounds", "tv-house-note"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -43,6 +43,10 @@
   var ctx = canvas.getContext("2d");
   var DEBUG = false;
   var botsOn = false;
+  var arenasOn = true;
+  var orbsOn = true;
+  var bestOf = 5;
+  var SETTINGS_OPEN = false;
   var nightNoted = false;
   var matchSeq = 0;
 
@@ -195,6 +199,7 @@
     setText(els["tv-wait"], list.length ? "Need 2 fighters, or turn on AI Bots" : "Needs a phone");
     els["tv-start"].disabled = !ready;
     paintBots();
+    paintSettings();
     if (!sim) sweepStale();
   }
 
@@ -263,6 +268,7 @@
     return JSON.stringify({
       ph: phase,
       rd: sim ? sim.round : 0,
+      mr: sim ? (sim.maxRounds || 5) : 5,
       ar: sim ? sim.arena : "stone",
       an: sim ? (E.ARENA_NAMES[sim.arena] || "Ring") : "Classic Stone Ring",
       win: sim ? sim.winner : "",
@@ -470,10 +476,11 @@
     matchSeq += 1;
     nightNoted = false;
     sim = E.create();
-    E.start(sim, list, { bots: botsOn, roundLen: roundLen() });
+    E.start(sim, list, { bots: botsOn, roundLen: roundLen(), arenas: arenasOn, orbs: orbsOn, best: bestOf });
     seenD = {};
     show(els.lobby, false);
     show(els["tv-again"], false);
+    openSettings(false);
     publish(true);
     if (window.RingSound) window.RingSound.unlock();
   }
@@ -602,6 +609,11 @@
     var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack";
     var list, at, n, next;
     if (isBack) {
+      if (SETTINGS_OPEN) {
+        event.preventDefault();
+        openSettings(false);
+        return;
+      }
       if (window.GnLife && window.GnLife.back()) {
         event.preventDefault();
         return;
@@ -622,12 +634,47 @@
 
   els["tv-start"].addEventListener("click", begin);
   els["tv-again"].addEventListener("click", begin);
+  function paintTwist(el, on, label) {
+    if (!el) return;
+    el.textContent = label + (on ? ": On" : ": Off");
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.className = "tv-btn tv-focus tv-twist" + (on ? " is-on" : "");
+  }
+  function paintSettings() {
+    var bits = [];
+    var mul = 1;
+    paintTwist(els["tv-arenas"], arenasOn, "Fun arenas");
+    paintTwist(els["tv-orbs"], orbsOn, "Power-up orbs");
+    if (els["tv-rounds"]) els["tv-rounds"].textContent = "Rounds: Best of " + bestOf;
+    if (!arenasOn) bits.push("Stone only");
+    if (!orbsOn) bits.push("No orbs");
+    if (bestOf !== 5) bits.push("Best of 3");
+    if (botsOn) bits.push("Bots on");
+    if (els["tv-set-pill"]) {
+      setText(els["tv-set-pill"], bits.join(" · "));
+      show(els["tv-set-pill"], bits.length > 0);
+    }
+    if (els["tv-house-note"] && window.GnHouse && window.GnHouse.mul) {
+      mul = window.GnHouse.mul() || 1;
+      setText(els["tv-house-note"], mul === 1 ? "Hub House Rules timers still apply." : "Hub House Rules: timers x" + mul);
+    }
+    show(els["tv-settings-panel"], SETTINGS_OPEN);
+  }
+  function openSettings(on) {
+    SETTINGS_OPEN = !!on;
+    paintSettings();
+  }
   els["tv-bots"].addEventListener("click", function () {
     botsOn = !botsOn;
     paintBots();
     paintLobby();
     if (roomRef) roomRef.child("ringout/bots").set(botsOn ? 1 : 0);
   });
+  if (els["tv-settings"]) els["tv-settings"].addEventListener("click", function () { openSettings(true); });
+  if (els["tv-settings-close"]) els["tv-settings-close"].addEventListener("click", function () { openSettings(false); });
+  if (els["tv-arenas"]) els["tv-arenas"].addEventListener("click", function () { arenasOn = !arenasOn; paintLobby(); });
+  if (els["tv-orbs"]) els["tv-orbs"].addEventListener("click", function () { orbsOn = !orbsOn; paintLobby(); });
+  if (els["tv-rounds"]) els["tv-rounds"].addEventListener("click", function () { bestOf = bestOf === 5 ? 3 : 5; paintLobby(); });
   var back = $("tv-change");
   if (back) back.addEventListener("click", leave);
   var full = $("tv-full");

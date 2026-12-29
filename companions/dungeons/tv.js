@@ -21,7 +21,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "tv-endless", "tv-diff", "view"];
+  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "tv-endless", "tv-diff", "view", "tv-settings", "tv-settings-panel", "tv-settings-close", "tv-set-pill", "tv-haz", "tv-boons", "tv-minis"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -44,6 +44,10 @@
   var ctx = canvas.getContext("2d");
   var DEBUG = false;
   var DIFF = "classic";
+  var HAZ_ON = true;
+  var BOON_ON = true;
+  var MINI_ON = true;
+  var SETTINGS_OPEN = false;
   var BOARD_KEY = "gn-dg-board";
   var board = { classicMs: 0, nightmareMs: 0, endlessFloor: 0, chillMs: 0 };
   var recorded = "";
@@ -207,6 +211,7 @@
     show(els["tv-start"], list.length > 0);
     show(els["tv-wait"], list.length === 0);
     els["tv-start"].disabled = !list.length;
+    paintSettings();
     sweepStale();
     publishLobby();
   }
@@ -215,7 +220,7 @@
   function publishLobby() {
     var raw;
     if (!roomRef || sim) return;
-    raw = JSON.stringify({ ph: "lobby", lv: 0, loop: 1, diff: DIFF, p: [] });
+    raw = JSON.stringify({ ph: "lobby", lv: 0, loop: 1, diff: DIFF, haz: HAZ_ON ? 1 : 0, boon: BOON_ON ? 1 : 0, mini: MINI_ON ? 1 : 0, p: [] });
     if (raw === lastLobbyPub && room && room.dungeons && room.dungeons.s === raw) return;
     lastLobbyPub = raw;
     roomRef.child("dungeons").update({ stage: "lobby", s: raw });
@@ -531,13 +536,14 @@
     var list = roster();
     if (!list.length || !roomRef) return;
     sim = E.create();
-    E.start(sim, list, DIFF);
+    E.start(sim, list, DIFF, { hazards: HAZ_ON, boons: BOON_ON, minis: MINI_ON });
     lastLobbyPub = "";
     recorded = "";
     seenA = {};
     seenB = {};
     show(els.lobby, false);
     show(els["tv-again"], false);
+    openSettings(false);
     publish(true);
     if (window.DungeonSound) window.DungeonSound.unlock();
     stampAgain();
@@ -684,6 +690,11 @@
     var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack";
     var list, at, n, next;
     if (isBack) {
+      if (SETTINGS_OPEN) {
+        event.preventDefault();
+        openSettings(false);
+        return;
+      }
       if (window.GnLife && window.GnLife.back()) {
         event.preventDefault();
         return;
@@ -768,6 +779,32 @@
       else btns[n].className = "tv-btn tv-focus";
     }
   }
+  function paintTwist(el, on, label) {
+    if (!el) return;
+    el.textContent = label + (on ? ": On" : ": Off");
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.className = "tv-btn tv-focus tv-twist" + (on ? " is-on" : "");
+  }
+  function paintSettings() {
+    var bits = [];
+    paintDiff();
+    paintTwist(els["tv-haz"], HAZ_ON, "Hazards");
+    paintTwist(els["tv-boons"], BOON_ON, "Boons");
+    paintTwist(els["tv-minis"], MINI_ON, "Mini-bosses");
+    if (DIFF !== "classic") bits.push(DIFF === "chill" ? "Chill" : "Nightmare");
+    if (!HAZ_ON) bits.push("No hazards");
+    if (!BOON_ON) bits.push("No boons");
+    if (!MINI_ON) bits.push("No mini-bosses");
+    if (els["tv-set-pill"]) {
+      setText(els["tv-set-pill"], bits.join(" · "));
+      show(els["tv-set-pill"], bits.length > 0);
+    }
+    show(els["tv-settings-panel"], SETTINGS_OPEN);
+  }
+  function openSettings(on) {
+    SETTINGS_OPEN = !!on;
+    paintSettings();
+  }
   function beginEndless() {
     if (!sim || sim.phase !== "victory") return;
     E.beginEndless(sim);
@@ -778,7 +815,7 @@
     if (window.DungeonSound) window.DungeonSound.unlock();
   }
   readBoard();
-  paintDiff();
+  paintSettings();
   if (els["tv-diff"]) els["tv-diff"].addEventListener("click", function (ev) {
     var btn = ev.target;
     var d;
@@ -790,9 +827,14 @@
     d = btn.getAttribute("data-diff");
     if (d !== "chill" && d !== "classic" && d !== "nightmare") return;
     DIFF = d;
-    paintDiff();
+    paintSettings();
     publishLobby();
   });
+  if (els["tv-settings"]) els["tv-settings"].addEventListener("click", function () { openSettings(true); });
+  if (els["tv-settings-close"]) els["tv-settings-close"].addEventListener("click", function () { openSettings(false); });
+  if (els["tv-haz"]) els["tv-haz"].addEventListener("click", function () { HAZ_ON = !HAZ_ON; paintSettings(); publishLobby(); });
+  if (els["tv-boons"]) els["tv-boons"].addEventListener("click", function () { BOON_ON = !BOON_ON; paintSettings(); publishLobby(); });
+  if (els["tv-minis"]) els["tv-minis"].addEventListener("click", function () { MINI_ON = !MINI_ON; paintSettings(); publishLobby(); });
 
   els["tv-start"].addEventListener("click", begin);
   els["tv-again"].addEventListener("click", begin);

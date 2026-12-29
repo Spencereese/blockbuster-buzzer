@@ -53,7 +53,9 @@
     var clues = MODE_OPTS.indexOf(c.clues) !== -1 ? c.clues : "typed";
     var two = c.two !== 0 && c.two !== false;
     var bots = c.bots === 1 || c.bots === true;
-    return { rounds: rounds, timer: timer, clues: clues, two: two, bots: bots, fast: c.fast === true };
+    var unmask = c.unmask !== 0 && c.unmask !== false;
+    var steal = c.steal !== 0 && c.steal !== false;
+    return { rounds: rounds, timer: timer, clues: clues, two: two, bots: bots, unmask: unmask, steal: steal, fast: c.fast === true };
   }
   function ms(S, key) {
     var n = T[key] || 0;
@@ -317,7 +319,7 @@
     var S = {
       v: 1, gid: gid(rng), o: seated, r: 1, rounds: c.rounds, ph: "brief",
       id: 1, at: now, used: [], sc: {}, nm: names || {}, fast: !!c.fast,
-      two: c.two, cluesMode: c.clues, timer: c.timer, bots: c.bots, cfg: c
+      two: c.two, cluesMode: c.clues, timer: c.timer, bots: c.bots, unmask: c.unmask, stealOn: c.steal, cfg: c
     };
     var i;
     for (i = 0; i < S.o.length; i++) {
@@ -369,7 +371,7 @@
     S.caughtMole = !t.split && isMole(S, S.suspect);
     S.ph = "flip";
     nextStep(S, now);
-    S.nx = now + ms(S, "flip");
+    S.nx = now + (S.unmask === false ? Math.round(ms(S, "flip") * 0.35) : ms(S, "flip"));
     S.dl = 0;
     ev(S, t.split ? "split" : "flip");
   }
@@ -527,8 +529,12 @@
       } else if (S.ph === "flip") {
         if (adv || now >= S.nx) {
           adv = false;
-          if (S.caughtMole) startSteal(S, now);
-          else {
+          if (S.caughtMole && S.stealOn !== false) startSteal(S, now);
+          else if (S.caughtMole) {
+            S.guess = "";
+            scoreSteal(S, false);
+            startResult(S, now);
+          } else {
             scoreEscape(S, S.split ? "split" : "escape");
             startResult(S, now);
           }
