@@ -267,7 +267,15 @@
     { id: "mv19", q: "In what year was the NES game Super Mario Bros. released?", a: 1985, u: "", n: "September 13, 1985 in Japan. Nintendo." },
     { id: "mv20", q: "How many dalmatians are in the title of the famous Disney dog movie?", a: 101, u: "dalmatians", n: "One Hundred and One Dalmatians, 1961. Disney." },
     { id: "mv21", q: "How many films are in the Back to the Future trilogy?", a: 3, u: "films", n: "1985, 1989, 1990. Universal." },
-    { id: "mv22", q: "In the first Back to the Future, what year does Marty travel to?", a: 1955, u: "", n: "He leaves 1985 for November 5, 1955." }
+    { id: "mv22", q: "In the first Back to the Future, what year does Marty travel to?", a: 1955, u: "", n: "He leaves 1985 for November 5, 1955." },
+    { id: "mv23", q: "How many films are in the original Jurassic Park trilogy?", a: 3, u: "films", n: "Jurassic Park, The Lost World, Jurassic Park III." },
+    { id: "mv24", q: "How many members are in BTS?", a: 7, u: "members", n: "RM, Jin, Suga, J-Hope, Jimin, V, Jungkook." },
+    { id: "mv25", q: "In what year did the first Toy Story movie come out?", a: 1995, u: "", n: "Pixar / Disney, November 1995." },
+    { id: "mv26", q: "How many Infinity Saga films did Marvel release through Endgame?", a: 23, u: "films", n: "Iron Man (2008) through Avengers: Endgame (2019)." },
+    { id: "mv27", q: "How many seasons did Breaking Bad run?", a: 5, u: "seasons", n: "AMC, 2008-2013." },
+    { id: "mv28", q: "In what year did The Lion King first hit theaters?", a: 1994, u: "", n: "Disney, June 1994." },
+    { id: "mv29", q: "How many movies are in the original Star Wars trilogy?", a: 3, u: "movies", n: "A New Hope, The Empire Strikes Back, Return of the Jedi." },
+    { id: "mv30", q: "How many kids are in the Incredibles family, counting Jack-Jack?", a: 3, u: "kids", n: "Violet, Dash, and Jack-Jack." }
   ];
 
   /* Sports and records. Records are tied to a named game or year so a
@@ -294,7 +302,15 @@
     { id: "sr19", q: "How many points did Wilt Chamberlain score in his record NBA game on March 2, 1962?", a: 100, u: "points", n: "Philadelphia Warriors vs New York Knicks. NBA." },
     { id: "sr20", q: "How many double stitches are on a regulation baseball?", a: 108, u: "stitches", n: "108 double stitches (216 individual stitches). MLB." },
     { id: "sr21", q: "A marathon is 26 miles plus how many yards?", a: 385, u: "yards", n: "26 miles 385 yards, set for the 1908 London Olympics. World Athletics." },
-    { id: "sr22", q: "What is the highest score you can throw with three darts?", a: 180, u: "points", max: 180, n: "Three triple-20s. Darts rules / PDC." }
+    { id: "sr22", q: "What is the highest score you can throw with three darts?", a: 180, u: "points", max: 180, n: "Three triple-20s. Darts rules / PDC." },
+    { id: "sr23", q: "How many players are on the ice for one hockey team, including the goalie?", a: 6, u: "players", n: "NHL rules." },
+    { id: "sr24", q: "How many points is a try worth in rugby union?", a: 5, u: "points", n: "World Rugby laws." },
+    { id: "sr25", q: "How many Grand Slam tournaments are there in tennis each year?", a: 4, u: "tournaments", n: "Australian Open, Roland-Garros, Wimbledon, US Open." },
+    { id: "sr26", q: "How many rings are on the Olympic flag?", a: 5, u: "rings", n: "IOC." },
+    { id: "sr27", q: "How many events are in a triathlon?", a: 3, u: "events", n: "Swim, bike, run. World Triathlon." },
+    { id: "sr28", q: "How many players does a cricket team have on the field?", a: 11, u: "players", n: "MCC Laws of Cricket." },
+    { id: "sr29", q: "How many periods are in a regulation NHL game?", a: 3, u: "periods", n: "NHL rulebook." },
+    { id: "sr30", q: "How many points is a field goal worth in American football?", a: 3, u: "points", n: "NFL rulebook." }
   ];
 
   /* Everyday numbers. Exact counts, not brand averages that drift. */
@@ -322,7 +338,13 @@
     { id: "ev21", q: "How many pips are on a pair of standard six-sided dice?", a: 42, u: "pips", n: "Each die totals 21. Two dice total 42." },
     { id: "ev22", q: "How many seconds are in a 365-day year?", a: 31536000, u: "seconds", n: "365 times 86,400. Ignores leap seconds." },
     { id: "ev23", q: "How many minutes are in a week?", a: 10080, u: "minutes", n: "7 times 24 times 60." },
-    { id: "ev24", q: "About how many miles is Earth from the Sun, on average?", a: 93000000, u: "miles", n: "About 93 million miles (1 AU). NASA." }
+    { id: "ev24", q: "About how many miles is Earth from the Sun, on average?", a: 93000000, u: "miles", n: "About 93 million miles (1 AU). NASA." },
+    { id: "ev25", q: "How many hours are in a day?", a: 24, u: "hours", max: 24, n: "Standard civil day." },
+    { id: "ev26", q: "How many days are in a week?", a: 7, u: "days", n: "Standard week." },
+    { id: "ev27", q: "How many months are in a year?", a: 12, u: "months", n: "Gregorian calendar." },
+    { id: "ev28", q: "How many strings does a standard guitar have?", a: 6, u: "strings", n: "Standard six-string guitar." },
+    { id: "ev29", q: "How many colors are in a rainbow, as kids usually learn them?", a: 7, u: "colors", n: "ROYGBIV." },
+    { id: "ev30", q: "How many zeros are in one million?", a: 6, u: "zeros", n: "1,000,000." }
   ];
 
   /* Odd history with one settled number. Disputed counts are left out. */
@@ -348,7 +370,15 @@
     { id: "wh19", q: "In what year did William Shakespeare die?", a: 1616, u: "", n: "April 23, 1616. Holy Trinity Church, Stratford-upon-Avon." },
     { id: "wh20", q: "How many minutes long was Strom Thurmond's Senate speech in 1957?", a: 1458, u: "minutes", n: "24 hours 18 minutes, August 28-29, 1957. US Senate." },
     { id: "wh21", q: "In what year B.C. was the city of Rome traditionally founded?", a: 753, u: "B.C.", n: "Traditional date from Varro, April 21, 753 B.C." },
-    { id: "wh22", q: "In what year A.D. was the Colosseum in Rome completed?", a: 80, u: "", n: "Inaugurated under Titus in A.D. 80." }
+    { id: "wh22", q: "In what year A.D. was the Colosseum in Rome completed?", a: 80, u: "", n: "Inaugurated under Titus in A.D. 80." },
+    { id: "wh23", q: "In what year did the Hindenburg disaster happen?", a: 1937, u: "", n: "May 6, 1937, Lakehurst, New Jersey." },
+    { id: "wh24", q: "In what year did the first barcode get scanned in a store?", a: 1974, u: "", n: "Marsh supermarket, Troy, Ohio, June 26, 1974. A pack of Wrigley's gum." },
+    { id: "wh25", q: "In what year did Mount St. Helens erupt?", a: 1980, u: "", n: "May 18, 1980. USGS." },
+    { id: "wh26", q: "How many dots are in a standard game of dominoes, double-six?", a: 168, u: "dots", n: "28 tiles, pips 0-6." },
+    { id: "wh27", q: "In what year did the first Harry Potter book come out in the UK?", a: 1997, u: "", n: "Philosopher's Stone, Bloomsbury, June 26, 1997." },
+    { id: "wh28", q: "How many time zones does Russia span?", a: 11, u: "time zones", n: "Russia uses 11 time zones." },
+    { id: "wh29", q: "In what year did the first text message get sent?", a: 1992, u: "", n: "Neil Papworth, December 3, 1992. Merry Christmas." },
+    { id: "wh30", q: "How many strings does a standard violin have?", a: 4, u: "strings", n: "Standard violin tuning." }
   ];
 
   /* Your Family: the player on deck answers one about themselves. */

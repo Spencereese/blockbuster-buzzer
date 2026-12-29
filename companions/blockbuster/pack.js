@@ -73,6 +73,10 @@
     'Movies with a talking computer or AI',
     'Movies about a team working together',
     'Movies set in two or more time periods',
+    'Movies with a talking animal sidekick',
+    'Movies set at a summer camp',
+    'Movies about a mistaken identity',
+    'Movies with a famous car chase',
   ];
   var MOVIES = [
     { id: "m001", title: 'Finding Nemo', genre: "family" },
@@ -226,7 +230,15 @@
     { id: "m149", title: 'North by Northwest', genre: "classics" },
     { id: "m150", title: 'The Apartment', genre: "classics" },
     { id: "m151", title: 'On the Waterfront', genre: "classics" },
-    { id: "m152", title: '12 Angry Men', genre: "classics" }
+    { id: "m152", title: '12 Angry Men', genre: "classics" },
+    { id: "m153", title: 'Matilda', genre: "family" },
+    { id: "m154", title: 'The Mitchells vs. the Machines', genre: "animation" },
+    { id: "m155", title: 'The Ring', genre: "horror" },
+    { id: "m156", title: 'The Martian', genre: "scifi" },
+    { id: "m157", title: 'Indiana Jones and the Last Crusade', genre: "action" },
+    { id: "m158", title: 'The Devil Wears Prada', genre: "drama" },
+    { id: "m159", title: 'The Nice Guys', genre: "comedy" },
+    { id: "m160", title: 'Ben-Hur', genre: "classics" }
   ];
 
   function byId(id) {

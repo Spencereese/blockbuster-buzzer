@@ -514,7 +514,15 @@ window.TRIVIA_PACKS = (window.TRIVIA_PACKS || []).concat([
       ["What is the name of the era when Japan was ruled by the Tokugawa shoguns?", "The Edo period", "wild", ["The Meiji era", "The Heian period", "The Kamakura period"], 3],
       ["Who led the first expedition to reach the South Pole, in 1911?", "Roald Amundsen", "wild", ["Robert Falcon Scott", "Ernest Shackleton", "Richard Byrd"], 3],
       ["Which Roman poet wrote the Aeneid?", "Virgil", "wild", ["Ovid", "Horace", "Homer"], 3],
-      ["Which stew is often called the national dish of Hungary?", "Goulash", "wild", ["Pierogi", "Borscht", "Schnitzel"], 2]
+      ["Which stew is often called the national dish of Hungary?", "Goulash", "wild", ["Pierogi", "Borscht", "Schnitzel"], 2],
+      ["Which 1999 film asks you to take a red pill or a blue pill?", "The Matrix", "movies", ["Dark City", "eXistenZ", "The Thirteenth Floor"], 1],
+      ["What is the capital of Finland?", "Helsinki", "geo", ["Tampere", "Oslo", "Tallinn"], 2],
+      ["What is normal human body temperature in Fahrenheit?", "98.6", "science", ["96.8", "100.4", "102.0"], 2],
+      ["Who sang the 1983 hit Billie Jean?", "Michael Jackson", "music", ["Prince", "Lionel Richie", "Stevie Wonder"], 1],
+      ["Which cooking competition is hosted by Gordon Ramsay in the UK?", "Hell's Kitchen", "tv", ["MasterChef", "The Great British Bake Off", "Chopped"], 2],
+      ["What is the capital of Ghana?", "Accra", "geo", ["Lagos", "Abuja", "Kumasi"], 3],
+      ["Which Nintendo character is a pink puff who inhales enemies?", "Kirby", "tv", ["Jigglypuff", "Toad", "Yoshi"], 2],
+      ["Which snack cake is famous for a cream filling and the slogan Hostess?", "Twinkie", "wild", ["Ding Dong", "Ho Ho", "Sno Ball"], 2]
     ]
   }
 ]);

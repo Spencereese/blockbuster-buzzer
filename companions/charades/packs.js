@@ -18,7 +18,8 @@
       "Snow White", "Beauty and the Beast", "Pirates of the Caribbean", "Godzilla", "Twister", "Elf",
       "The Grinch", "Despicable Me", "Minions", "The Sound of Music", "Singin' in the Rain", "Honey, I Shrunk the Kids",
       "Night at the Museum", "101 Dalmatians", "Babe", "Free Willy", "Stuart Little", "Ice Age", "Wall-E",
-      "Inside Out", "Zootopia", "Trolls", "Men in Black", "The Mask", "Hook", "Groundhog Day", "Big"
+      "Inside Out", "Zootopia", "Trolls", "Men in Black", "The Mask", "Hook", "Groundhog Day", "Big",
+      "The Princess Bride", "Paddington", "Coco", "Encanto", "Barbie", "Wicked", "Dune"
     ],
     actions: [
       "Brushing your teeth", "Walking a dog", "Fishing", "Riding a horse", "Swimming", "Ice skating",
@@ -56,7 +57,9 @@
       "A cowboy", "A ninja", "A superhero", "A mime", "A clown", "A magician", "A rock star",
       "Gordon Ramsay", "Mr. Bean", "The Hulk", "Wonder Woman", "Darth Vader", "Yoda",
       "Sherlock Holmes", "Robin Hood", "Tarzan", "Popeye", "Bugs Bunny",
-      "SpongeBob", "Mickey Mouse", "Shrek", "Elsa", "Harry Potter", "Dora the Explorer", "Bigfoot"
+      "SpongeBob", "Mickey Mouse", "Shrek", "Elsa", "Harry Potter", "Dora the Explorer", "Bigfoot",
+      "Oprah Winfrey", "LeBron James", "Frida Kahlo", "Bob Ross", "Steve Irwin", "Dolly Parton",
+      "Keanu Reeves", "Zendaya", "The Rock", "Billie Eilish"
     ]
   };
 
