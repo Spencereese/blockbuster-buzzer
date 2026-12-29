@@ -726,8 +726,8 @@ function boardHtml() {
   const pz = E.puzzleOf(S);
   const key = (S.r || 1) + "|" + pz.answer;
   const before = key === shownKey ? shownRev : null;
-  const html = `<p class="wl-cat">${esc(pz.cat)}</p><div class="wl-board" aria-label="${esc(pz.cat)}">` +
-    E.boardRows(S, { tile: "wl-t", flip: true, before: before }) + "</div>";
+  const html = `<div class="wl-board" aria-label="${esc(pz.cat)}">` +
+    E.boardRows(S, { tile: "wl-t", flip: true, before: before }) + `</div><p class="wl-cat">${esc(pz.cat)}</p>`;
   shownKey = key;
   shownRev = (S.ph === "solved" || S.ph === "over") ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : (S.rev || "");
   return html;
@@ -883,29 +883,40 @@ function turnHtml() {
   return spinStageHtml(typeof restRot === "number" ? restRot : (S.rot || 0), false, false) + tip;
 }
 
+function hudHtml() {
+  const mine = (S.rb || {})[uid] || 0;
+  const total = (S.tot || {})[uid] || 0;
+  const who = nameOf(E.current(S));
+  const turn = myTurn() ? "Your turn" : who;
+  return `<div class="wl-hud">
+      <p class="wl-round"><span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span></p>
+      <p class="wl-turnpill">${esc(turn)}</p>
+    </div>`;
+}
+
 function spinStageHtml(angle, spinning, landed) {
-  const disc = E.wheelSvg({ layer: "disc" });
+  const disc = E.wheelSvg({ layer: "disc", id: "phdisc" });
   const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(disc);
   const wedge = landed && S && S.w >= 0 ? (E.WEDGES[S.w] || {}) : null;
   const pop = wedge ? (wedge.t === "cash" ? E.money((wedge.v || 0) * (S && S.dbl ? 2 : 1)) : (E.SPECIAL[wedge.t] && E.SPECIAL[wedge.t].label) || "") : "";
   const noCons = S ? !E.hidden(E.puzzleOf(S).answer, S.rev || "", E.CONSONANTS).length : false;
   const noVow = S ? !E.hidden(E.puzzleOf(S).answer, S.rev || "", E.VOWELS).length : false;
   const mine = S ? ((S.rb || {})[uid] || 0) : 0;
-  const hub = spinning
-    ? `<div class="wl-hub" aria-hidden="true">SPIN</div>`
-    : `<button type="button" class="wl-hub" id="act-spin" aria-label="Spin" ${noCons ? "disabled" : ""}>SPIN</button>`;
-  const acts = spinning ? "" : `<div class="wl-acts wl-acts-row">
-      <button type="button" class="btn wl-act" id="act-vowel" ${noVow || mine < E.VOWEL_COST ? "disabled" : ""}>Buy a vowel <small>${E.money(E.VOWEL_COST)}</small></button>
-      <button type="button" class="btn wl-act" id="act-solve">Solve</button>
+  const acts = spinning ? "" : `<div class="wl-acts">
+      <button type="button" class="btn btn-gold wl-spin" id="act-spin" ${noCons ? "disabled" : ""}>Spin</button>
+      <div class="wl-acts-row">
+        <button type="button" class="btn wl-act" id="act-vowel" ${noVow || mine < E.VOWEL_COST ? "disabled" : ""}>Buy a vowel <small>${E.money(E.VOWEL_COST)}</small></button>
+        <button type="button" class="btn wl-act" id="act-solve">Solve</button>
+      </div>
     </div>`;
-  const hint = spinning ? "" : `<p class="wl-flick-cat">${esc(E.puzzleOf(S).cat)}${S.dbl ? " · Double" : ""}</p><p class="wl-flick-hint">Flick the wheel or tap Spin</p>`;
+  const hint = spinning ? `<p class="wl-flick-hint">Wheel is spinning</p>` : `<p class="wl-flick-hint">Swipe the wheel or tap Spin</p>`;
   return `<div class="wl-spin-stage">${hint}
-      <div class="wl-spin-wheel${spinning ? " is-spin" : ""}${landed ? " is-landed" : ""}" id="wl-flick">
+      <div class="wl-spin-wheel wl-spin-arc${spinning ? " is-spin" : ""}${landed ? " is-landed" : ""}" id="wl-flick">
         <div class="wl-tick" aria-hidden="true"></div>
         <img class="wl-wheel-disc" id="ph-disc" alt="" width="880" height="880" src="${uri}" data-angle="${angle}">
-        ${hub}
-        <div class="wl-pop${landed && pop ? " is-on" : ""}" id="wl-pop">${pop ? `<b>${esc(pop)}</b>` : ""}</div>
+        <div class="wl-arc-fade" aria-hidden="true"></div>
       </div>
+      <p class="wl-land-pill wl-pop${landed && pop ? " is-on" : ""}" id="wl-pop">${pop ? `<b>${esc(pop)}</b>` : ""}</p>
       <div class="wl-spin-under">${ringMarkup("wl-ring")}${acts}</div>
     </div>`;
 }
@@ -980,6 +991,8 @@ function patchSolveView() {
   if (round) {
     round.innerHTML = `<span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span>`;
   }
+  const pill = play.querySelector(".wl-turnpill");
+  if (pill) pill.textContent = myTurn() ? "Your turn" : nameOf(E.current(S));
   const cat = play.querySelector(".wl-cat");
   const board = play.querySelector(".wl-board");
   if (cat || board) {
@@ -1095,13 +1108,11 @@ async function endNight() {
 }
 
 function renderPlay() {
-  const mine = (S.rb || {})[uid] || 0;
   const spinMoment = isSpinMoment();
   if (spinMoment) {
-    return `<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
+    return `${hudHtml()}${boardHtml()}<div class="wl-turn">${turnHtml()}</div>${playFootHtml()}`;
   }
-  const total = (S.tot || {})[uid] || 0;
-  return `<p class="wl-round"><span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span></p>
+  return `${hudHtml()}
     ${boardHtml()}${bannerHtml()}<div class="wl-turn">${turnHtml()}</div>${scoresHtml()}${usedHtml()}${takeoverHtml()}`;
 }
 

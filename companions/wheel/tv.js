@@ -454,8 +454,8 @@
   function legend() {
     var opt = E.optionsOf(wheelNode());
     var rows = [
-      ["#0b0a0e", "#ffffff", "Bankrupt", "Lose your round money."],
-      ["#f4efe2", "#17141f", "Lose a Turn", "Pass the wheel."],
+      ["#1a0608", "#fff4ee", "Bankrupt", "Lose your round money."],
+      ["#e8edf4", "#141820", "Lose a Turn", "Pass the wheel."],
       [E.SPECIAL.gift.fill, E.SPECIAL.gift.ink, "Gift", "Hand $300 to last place."],
       [E.SPECIAL.spoil.fill, E.SPECIAL.spoil.ink, "Spoiler", "One free letter for everyone."],
       [E.SPECIAL.free.fill, E.SPECIAL.free.ink, "Free Spin", "Save it for a miss or a Bankrupt."],
@@ -663,7 +663,7 @@
   function mountWheel() {
     var box = els["wl-wheel-box"];
     if (!box || box.getAttribute("data-ready")) return;
-    var svg = E.wheelSvg({ layer: "disc" });
+    var svg = E.wheelSvg({ layer: "disc", id: "tvdisc" });
     var uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     box.innerHTML =
       '<div class="wl-wheel-stage">' +
