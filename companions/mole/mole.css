@@ -22,7 +22,9 @@ body[data-companion="mole"] label[for="join-host"] { display: flex !important; a
 .mo-people li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #161c2a; font-weight: 700; color: #f7f3e8; }
 .mo-people li i { width: 10px; height: 10px; border-radius: 50%; }
 .mo-range { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: #d9d0bc; font-weight: 800; }
-.mo-start { width: 100%; min-height: 64px; font-size: 24px; letter-spacing: 0.08em; text-transform: uppercase; }
+.mo-start { width: 100%; min-height: 72px; font-size: 28px; letter-spacing: 0.12em; text-transform: uppercase; box-shadow: 0 6px 0 #8a6414; }
+.mo-settings-btn { width: 100%; min-height: 48px; margin: 10px 0 0; }
+.mo-settings-sheet { margin-top: 12px; }
 .mo-row { display: flex; gap: 10px; margin-top: 10px; }
 .mo-row .btn { flex: 1; }
 .mo-hero { text-align: center; margin: 4px 0 12px; }

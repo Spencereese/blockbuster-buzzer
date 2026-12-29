@@ -37,16 +37,28 @@
       <p class="tv-code" id="tv-code-big"></p>
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
       <ul class="tv-chips" id="tv-chips"></ul>
-      <div class="mo-rules" id="tv-rules"></div>
-      <button type="button" class="tv-btn tv-focus mo-bots" id="tv-bots" aria-pressed="false">AI Bots: Off</button>
+      <p class="tv-set-pill" id="tv-set-pill" hidden></p>
       <div class="tv-start-row">
-        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Start</button>
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>PLAY</button>
+        <button type="button" class="tv-btn tv-focus tv-settings" id="tv-settings">Settings</button>
         <p class="tv-start-note" id="tv-start-note"></p>
       </div>
+      <div class="mo-rules" id="tv-rules" hidden></div>
+      <button type="button" class="tv-btn tv-focus mo-bots" id="tv-bots" hidden aria-pressed="false">AI Bots: Off</button>
     </div>
     <div class="tv-qr-box">
       <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
       <p class="tv-qr-cap">Scan to join</p>
+    </div>
+    <div class="tv-settings-panel" id="tv-settings-panel" hidden>
+      <div class="tv-settings-card">
+        <h2>Settings</h2>
+        <div class="mo-rules-live" id="tv-rules-live"></div>
+        <button type="button" class="tv-btn tv-focus mo-bots" id="tv-bots-set" aria-pressed="false">AI Bots: Off</button>
+        <button type="button" class="tv-btn tv-focus tv-twist is-on" id="tv-unmask" aria-pressed="true">Dramatic unmasking: On</button>
+        <button type="button" class="tv-btn tv-focus tv-twist is-on" id="tv-steal" aria-pressed="true">Last-chance steal: On</button>
+        <button type="button" class="tv-btn tv-gold tv-focus" id="tv-settings-close">Done</button>
+      </div>
     </div>
   </section>
 
@@ -62,7 +74,6 @@
     </div>
     <ol class="mo-board" id="mo-board"></ol>
     <div class="mo-host">
-      <button type="button" class="tv-btn tv-focus" id="tv-prompt" hidden>Next prompt</button>
       <button type="button" class="tv-btn tv-focus" id="tv-speaker" hidden>Next speaker</button>
       <button type="button" class="tv-btn tv-gold tv-focus" id="tv-vote" hidden>Call Vote</button>
     </div>

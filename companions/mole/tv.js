@@ -24,8 +24,9 @@
   var els = {};
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-game", "mo-round", "mo-kind", "mo-stage", "mo-timer", "mo-timer-bar", "mo-board", "tv-over",
-    "mo-over-stage", "tv-again", "tv-again-note", "tv-bots", "tv-rules", "tv-prompt", "tv-speaker", "tv-vote",
-    "mo-timer-num", "tv-hub"
+    "mo-over-stage", "tv-again", "tv-again-note", "tv-bots", "tv-rules", "tv-speaker", "tv-vote",
+    "mo-timer-num", "tv-hub", "tv-settings", "tv-settings-panel", "tv-settings-close", "tv-set-pill",
+    "tv-rules-live", "tv-bots-set", "tv-unmask", "tv-steal"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -41,7 +42,8 @@
   var startAsked = 0;
   var foreignTv = false;
   var ROOM_KEY = "gn-mole-tv-room";
-  var cfg = { rounds: 3, clues: "typed", timer: 120, two: true, bots: false };
+  var cfg = { rounds: 3, clues: "typed", timer: 120, two: true, bots: false, unmask: true, steal: true };
+  var SETTINGS_OPEN = false;
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -122,6 +124,7 @@
     cfg = E.cleanCfg({
       rounds: raw.rounds, clues: raw.clues, timer: raw.timer,
       two: raw.two !== 0 && raw.two !== false, bots: raw.bots === 1 || raw.bots === true,
+      unmask: raw.unmask !== 0 && raw.unmask !== false, steal: raw.steal !== 0 && raw.steal !== false,
       fast: fastMode()
     });
     return cfg;
@@ -411,12 +414,12 @@
       kind = "Vote";
       html += '<p class="mo-kicker-tv">Who is the Mole?</p>';
       html += clueCards();
-      html += gridHtml(false);
+      html += gridHtml(false).replace('class="mo-grid"', 'class="mo-grid is-vote"');
       html += '<p class="mo-waitline">Votes locked: ' + E.votedCount(S, votes(), liveOrder()) + " / " + seatedOrder().length + "</p>";
     } else if (S.ph === "flip") {
       setText(els["mo-round"], "Round " + S.r + " / " + S.rounds);
       kind = "Reveal";
-      html += '<div class="mo-reveal mo-reveal-stage">';
+      html += '<div class="mo-reveal mo-reveal-stage' + (S.unmask === false ? " is-quick" : "") + '">';
       html += '<p class="mo-suspense">The votes are in. Unsealing the dossier…</p>';
       if (S.split) {
         html += '<div class="mo-flip is-split"><div class="mo-flip-inner">';
@@ -534,7 +537,6 @@
   }
   function paintHost() {
     var mine = isTvOwner() && !foreignTv;
-    show(els["tv-prompt"], mine && S && (S.ph === "clue" || S.ph === "spoken" || S.ph === "talk"));
     show(els["tv-speaker"], mine && S && S.ph === "spoken");
     show(els["tv-vote"], mine && S && (S.ph === "talk" || S.ph === "spoken" || S.ph === "show"));
   }
@@ -546,19 +548,47 @@
     html += '<button type="button" class="tv-btn tv-small tv-focus mo-rule" id="rule-clues">Clues: ' + (c.clues === "spoken" ? "Spoken" : "Typed") + "</button>";
     html += '<button type="button" class="tv-btn tv-small tv-focus mo-rule" id="rule-timer">Timer: ' + c.timer + "s</button>";
     html += '<button type="button" class="tv-btn tv-small tv-focus mo-rule" id="rule-two">Two Moles: ' + (c.two ? "On" : "Off") + "</button>";
-    setHtml(els["tv-rules"], html);
+    setHtml(els["tv-rules-live"] || els["tv-rules"], html);
     bindRules();
-    if (els["tv-bots"]) {
-      els["tv-bots"].textContent = c.bots ? "AI Bots: On" : "AI Bots: Off";
-      els["tv-bots"].setAttribute("aria-pressed", c.bots ? "true" : "false");
-      els["tv-bots"].className = "tv-btn tv-focus mo-bots" + (c.bots ? " is-on" : "");
+    paintBotBtn(els["tv-bots"], c);
+    paintBotBtn(els["tv-bots-set"], c);
+    paintTwist(els["tv-unmask"], c.unmask !== false, "Dramatic unmasking");
+    paintTwist(els["tv-steal"], c.steal !== false, "Last-chance steal");
+    paintSetPill(c);
+    show(els["tv-settings-panel"], SETTINGS_OPEN);
+  }
+  function paintBotBtn(el, c) {
+    if (!el) return;
+    el.textContent = c.bots ? "AI Bots: On" : "AI Bots: Off";
+    el.setAttribute("aria-pressed", c.bots ? "true" : "false");
+    el.className = "tv-btn tv-focus mo-bots" + (c.bots ? " is-on" : "");
+  }
+  function paintTwist(el, on, label) {
+    if (!el) return;
+    el.textContent = label + (on ? ": On" : ": Off");
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.className = "tv-btn tv-focus tv-twist" + (on ? " is-on" : "");
+  }
+  function paintSetPill(c) {
+    var bits = [];
+    if (c.rounds !== 3) bits.push(c.rounds + " rounds");
+    if (c.clues === "spoken") bits.push("Spoken");
+    if (c.timer !== 120) bits.push(c.timer + "s");
+    if (!c.two) bits.push("One Mole");
+    if (c.bots) bits.push("Bots on");
+    if (c.unmask === false) bits.push("Quick reveal");
+    if (c.steal === false) bits.push("No steal");
+    if (els["tv-set-pill"]) {
+      setText(els["tv-set-pill"], bits.join(" · "));
+      show(els["tv-set-pill"], bits.length > 0);
     }
   }
   function writeCfg(next) {
     if (!roomRef || !isTvOwner()) return;
     var c = E.cleanCfg(next);
     roomRef.child("mole/cfg").set({
-      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0
+      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0,
+      unmask: c.unmask ? 1 : 0, steal: c.steal ? 1 : 0
     }).catch(function () {});
   }
   function bindRules() {
@@ -703,7 +733,7 @@
     db.ref("rooms/" + next).transaction(function (current) {
       if (current !== null) return undefined;
       return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: GAME,
-        mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } } };
+        mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0, unmask: 1, steal: 1 } } };
     }, function (error, committed) {
       if (error || !committed) { createRoom(tries + 1); return; }
       creating = false;
@@ -861,6 +891,12 @@
     var key = event.key || "";
     var isBack = kc === 461 || kc === 10009 || kc === 27 || key === "Escape" || key === "GoBack" || key === "BrowserBack" || kc === 8;
     if (isBack && !event.defaultPrevented) {
+      if (SETTINGS_OPEN) {
+        event.preventDefault();
+        SETTINGS_OPEN = false;
+        paintRules();
+        return;
+      }
       var lifeOpen = document.getElementById("gn-life") && !document.getElementById("gn-life").hidden;
       if (!lifeOpen && !(stageNow() === "play")) { event.preventDefault(); leave(); }
       return;
@@ -881,28 +917,19 @@
   });
   els["tv-start"].addEventListener("click", askStart);
   els["tv-again"].addEventListener("click", askStart);
-  els["tv-bots"].addEventListener("click", function () {
+  function toggleBots() {
     var c = readCfg();
     c.bots = !c.bots;
     writeCfg(c);
-  });
+  }
+  if (els["tv-bots"]) els["tv-bots"].addEventListener("click", toggleBots);
+  if (els["tv-bots-set"]) els["tv-bots-set"].addEventListener("click", toggleBots);
+  if (els["tv-settings"]) els["tv-settings"].addEventListener("click", function () { SETTINGS_OPEN = true; paintRules(); });
+  if (els["tv-settings-close"]) els["tv-settings-close"].addEventListener("click", function () { SETTINGS_OPEN = false; paintRules(); });
+  if (els["tv-unmask"]) els["tv-unmask"].addEventListener("click", function () { var c = readCfg(); c.unmask = !c.unmask; writeCfg(c); });
+  if (els["tv-steal"]) els["tv-steal"].addEventListener("click", function () { var c = readCfg(); c.steal = !c.steal; writeCfg(c); });
   els["tv-vote"].addEventListener("click", function () { tickGame({ callVote: true }); });
   els["tv-speaker"].addEventListener("click", function () { tickGame({ nextSpeaker: true }); });
-  els["tv-prompt"].addEventListener("click", function () {
-    if (!S || !roomRef) return;
-    var prompts = (window.MoleData && window.MoleData.PROMPTS) || [];
-    if (!prompts.length) return;
-    var next = prompts[Math.floor(Math.random() * prompts.length)];
-    roomRef.child("mole/g").transaction(function (cur) {
-      var st;
-      if (!cur || typeof cur.s !== "string") return;
-      try { st = JSON.parse(cur.s); } catch (e) { return; }
-      st.prompt = next;
-      cur.s = JSON.stringify(st);
-      cur.a = (typeof cur.a === "number" ? cur.a : 0) + 1;
-      return cur;
-    });
-  });
   els["tv-full"].addEventListener("click", function () {
     var root = document.documentElement, doc = document;
     if (doc.fullscreenElement || doc.webkitFullscreenElement) {

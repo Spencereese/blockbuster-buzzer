@@ -41,11 +41,26 @@
         <p class="tv-code" id="tv-code"></p>
         <ul class="tv-chips" id="tv-chips"></ul>
         <p class="tv-wait" id="tv-wait">Needs a phone</p>
-        <button type="button" class="tv-btn tv-focus tv-bots" id="tv-bots" aria-pressed="false">AI Bots: Off</button>
-        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" hidden disabled>Start</button>
+        <p class="tv-set-pill" id="tv-set-pill" hidden></p>
+        <div class="tv-play-row">
+          <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" hidden disabled>PLAY</button>
+          <button type="button" class="tv-btn tv-focus tv-settings" id="tv-settings">Settings</button>
+        </div>
       </div>
       <div class="lobby-qr">
         <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      </div>
+      <div class="tv-settings-panel" id="tv-settings-panel" hidden>
+        <div class="tv-settings-card">
+          <h2>Settings</h2>
+          <p class="tv-set-label">House Rules</p>
+          <button type="button" class="tv-btn tv-focus tv-twist is-on" id="tv-arenas" aria-pressed="true">Fun arenas: On</button>
+          <button type="button" class="tv-btn tv-focus tv-twist is-on" id="tv-orbs" aria-pressed="true">Power-up orbs: On</button>
+          <button type="button" class="tv-btn tv-focus tv-twist" id="tv-rounds">Rounds: Best of 5</button>
+          <button type="button" class="tv-btn tv-focus tv-bots" id="tv-bots" aria-pressed="false">AI Bots: Off</button>
+          <p class="tv-set-note" id="tv-house-note">Hub House Rules timers still apply.</p>
+          <button type="button" class="tv-btn tv-gold tv-focus" id="tv-settings-close">Done</button>
+        </div>
       </div>
     </div>
     <button type="button" class="tv-btn tv-gold tv-focus tv-again" id="tv-again" hidden>Again</button>

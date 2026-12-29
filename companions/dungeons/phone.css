@@ -103,6 +103,7 @@
   min-height: 220px;
 }
 .dg-stick {
+  box-shadow: inset 0 0 0 3px rgba(255, 246, 234, 0.12), 0 8px 18px rgba(0, 0, 0, 0.35);
   position: relative;
   width: 168px;
   height: 168px;
@@ -238,9 +239,8 @@
   letter-spacing: 0.01em;
   line-height: 1.25;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
 }
 .dg-wait {
   margin: 12px 0 0;
@@ -276,6 +276,10 @@
 .dg-pad.is-fight .dg-classes-play,
 .dg-pad.is-fight .dg-wait { display: none !important; }
 .dg-pad.is-over .dg-leave { display: none; }
+.dg-pad.is-over .dg-me,
+.dg-pad.is-over .dg-cue,
+.dg-pad.is-over .dg-wait { display: none !important; }
+.dg-pad.is-over .dg-status { margin-bottom: 12px; }
 .dg-diff {
   margin: 8px 0 0;
   text-align: center;

@@ -1615,7 +1615,7 @@
     }
   }
 
-  function drawNames(ctx, players) {
+  function drawNames(ctx, players, phase) {
     var i, p, label, ny, nx, k, u, used = [], bump, tries;
     ctx.font = "700 14px Arial, sans-serif";
     ctx.textAlign = "center";
@@ -1645,7 +1645,9 @@
       if (nx < 48) nx = 48;
       if (nx > W - 48) nx = W - 48;
       if (ny > H - 18) ny = H - 18;
-      if (ny < 64) ny = 64;
+      if (phase === "clear") {
+        if (ny < 128) ny = 128;
+      } else if (ny < 64) ny = 64;
       used.push({ x: nx, y: ny });
       ctx.strokeStyle = "#140c18";
       ctx.fillStyle = "#fff6ea";
@@ -2036,13 +2038,24 @@
   }
 
   function drawClear(ctx) {
-    ctx.font = "800 54px Arial, sans-serif";
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 6, 20, 0.88)";
+    rr(ctx, W / 2 - 118, 58, 236, 58, 16);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(240, 193, 74, 0.85)";
+    ctx.lineWidth = 3;
+    rr(ctx, W / 2 - 118, 58, 236, 58, 16);
+    ctx.stroke();
+    ctx.font = "800 42px Arial, sans-serif";
     ctx.textAlign = "center";
-    ctx.lineWidth = 10;
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 8;
     ctx.strokeStyle = "#2a1408";
     ctx.fillStyle = "#ffe7a8";
-    ctx.strokeText("Clear", W / 2, 108);
-    ctx.fillText("Clear", W / 2, 108);
+    ctx.strokeText("Clear", W / 2, 88);
+    ctx.fillText("Clear", W / 2, 88);
+    ctx.restore();
+    ctx.textBaseline = "alphabetic";
   }
 
   function drawReady(ctx, state) {
@@ -2267,7 +2280,7 @@
       back = state.fx[i].k;
       if (back !== "smoke" && back !== "star" && back !== "trail" && back !== "shock") drawFx(ctx, state.fx[i]);
     }
-    if (state.phase !== "victory") drawNames(ctx, state.players);
+    if (state.phase !== "victory") drawNames(ctx, state.players, state.phase);
     if (state.phase === "clear" && state.phaseT > 0.2) drawExitCue(ctx, state.time);
     if (state.phase === "bossintro") {
       boss = findBoss(state);
@@ -2287,10 +2300,10 @@
       }
     }
     if (state.phase === "ready") drawReady(ctx, state);
-    if (state.phase === "clear") drawClear(ctx);
     if (state.phase === "victory") drawVictory(ctx, state);
     if (state.phase === "defeat") drawDefeat(ctx, state);
-    if (state.phase !== "ready" && state.phase !== "defeat") drawHud(ctx, state);
+    if (state.phase !== "ready" && state.phase !== "defeat" && state.phase !== "victory") drawHud(ctx, state);
+    if (state.phase === "clear") drawClear(ctx);
     if (state.phase === "bossintro") overlayName(ctx, state);
     if (state.phase === "fight" && state.phaseT < 2.4) overlayMini(ctx, state);
   }
@@ -2319,13 +2332,20 @@
     drawWorld(ctx, "crypt", time);
     drawDoor(ctx, false);
     cols = roster.length > 4 ? 4 : Math.max(1, roster.length);
-    gap = roster.length > 6 ? 84 : 92;
+    gap = roster.length > 6 ? 92 : 108;
     for (i = 0; i < roster.length; i++) {
       p = roster[i];
       col = i % cols;
       row = Math.floor(i / cols);
-      x = 520 + (col - (Math.min(cols, roster.length) - 1) / 2) * gap;
-      y = roster.length > 4 ? 348 + row * 86 : 400;
+      x = 560 + (col - (Math.min(cols, roster.length) - 1) / 2) * gap;
+      y = roster.length > 4 ? 332 + row * 96 : 392;
+      ctx.fillStyle = "rgba(16, 8, 28, 0.72)";
+      rr(ctx, x - 46, y + 28, 92, 28, 12);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(240, 193, 74, 0.55)";
+      ctx.lineWidth = 2;
+      rr(ctx, x - 46, y + 28, 92, 28, 12);
+      ctx.stroke();
       drawHero(ctx, {
         x: x,
         y: y,
@@ -2339,10 +2359,14 @@
         revive: 0,
         face: 0.4,
         _bob: i,
-        scale: roster.length > 6 ? 1.05 : 1.25
+        scale: roster.length > 6 ? 1.08 : 1.32
       }, time, false);
+      ctx.font = "800 13px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff6ea";
+      ctx.fillText(String(p.name || "").substring(0, 10), x, y + 47);
     }
-    if (extra && extra.board) drawBoard(ctx, extra.board, 690, 430);
+    if (extra && extra.board) drawBoard(ctx, extra.board, 722, 78);
   }
 
   function bust(ctx, color, time, down, cls) {

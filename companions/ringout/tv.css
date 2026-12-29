@@ -102,11 +102,12 @@ body.tv {
 }
 .lobby-copy {
   pointer-events: auto;
-  max-width: 34rem;
-  padding: 1rem 1.3rem 1.2rem;
-  background: rgba(18, 8, 12, 0.82);
-  border: 2px solid rgba(240, 180, 41, 0.5);
-  border-radius: 1rem;
+  max-width: 36rem;
+  padding: 1.15rem 1.4rem 1.3rem;
+  background: rgba(18, 8, 12, 0.9);
+  border: 2px solid rgba(240, 180, 41, 0.62);
+  border-radius: 1.15rem;
+  box-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.45);
 }
 .ro-logo {
   margin: 0;
@@ -150,9 +151,79 @@ body.tv {
   border-radius: 50%;
   vertical-align: 0.05rem;
 }
-.tv-bots { margin: 0.5rem 0.6rem 0 0; pointer-events: auto; }
+.tv-play-row {
+  margin-top: 0.85rem;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.tv-bots { margin: 0 0.4rem 0.45rem 0; pointer-events: auto; }
 .tv-bots.is-on { background: #f0b429; color: #2a1608; }
-.tv-start { margin-top: 0.4rem; min-height: 3.2rem; min-width: 10rem; font-size: 1.4rem; pointer-events: auto; }
+.tv-start {
+  margin-top: 0;
+  min-height: 4.1rem;
+  min-width: 13.5rem;
+  font-size: 2rem;
+  letter-spacing: 0.16em;
+  pointer-events: auto;
+  box-shadow: 0 0.35rem 0 #8a6414, 0 0 1.4rem rgba(240, 180, 41, 0.45);
+}
+.tv-settings { margin-left: 0.7rem; min-height: 2.8rem; pointer-events: auto; }
+.tv-set-pill {
+  display: inline-block;
+  margin: 0.55rem 0 0;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  background: #2a1418;
+  border: 2px solid rgba(240, 180, 41, 0.7);
+  color: #ffe7b0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tv-settings-panel {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(8, 4, 6, 0.74);
+  pointer-events: auto;
+  z-index: 4;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+.tv-settings-card {
+  width: 36rem;
+  max-width: 90%;
+  padding: 1.3rem 1.4rem 1.2rem;
+  background: #1a1014;
+  border: 2px solid rgba(240, 180, 41, 0.7);
+  border-radius: 1.1rem;
+  color: #fff4e8;
+}
+.tv-settings-card h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffe7b0;
+}
+.tv-set-label {
+  margin: 0.4rem 0 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f0b429;
+}
+.tv-twist { display: inline-block; margin: 0 0.4rem 0.45rem 0; }
+.tv-twist.is-on { background: #f0b429; color: #2a1608; border-color: #f0b429; }
+.tv-set-note { margin: 0.4rem 0 0.7rem; color: #ffe7b0; font-size: 1rem; font-weight: 700; }
+.tv-settings-card #tv-settings-close { display: block; margin-top: 0.4rem; min-width: 8rem; }
 .lobby-qr { pointer-events: none; }
 .tv-qr {
   width: 13rem;

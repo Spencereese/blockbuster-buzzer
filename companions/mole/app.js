@@ -28,6 +28,7 @@
   var db = null, auth = null, uid = "", code = "", room = null, S = null, sRaw = "";
   var myName = "", avPref = 0, offset = 0, lastHtml = "", sending = false, leaving = false;
   var peek = false, draft = "", keptStep = "", peekKey = "", holdBound = false, clueErr = "", gridOpen = false;
+  var settingsOpen = false;
 
   function setError(text) { if (els.error) els.error.textContent = text || ""; }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -65,6 +66,7 @@
     return E.cleanCfg({
       rounds: raw.rounds, clues: raw.clues, timer: raw.timer,
       two: raw.two !== 0 && raw.two !== false, bots: raw.bots === 1 || raw.bots === true,
+      unmask: raw.unmask !== 0 && raw.unmask !== false, steal: raw.steal !== 0 && raw.steal !== false,
       fast: fastMode()
     });
   }
@@ -221,7 +223,7 @@
           createdAt: firebase.database.ServerValue.TIMESTAMP,
           hostId: uid,
           game: GAME,
-          mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } }
+          mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0, unmask: 1, steal: 1 } }
         };
       }, function (error, committed) {
         if (error || !committed) { attempt(); return; }
@@ -324,7 +326,8 @@
     if (!canHost()) return;
     var c = E.cleanCfg(next);
     db.ref(path() + "/mole/cfg").set({
-      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0
+      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0,
+      unmask: c.unmask ? 1 : 0, steal: c.steal ? 1 : 0
     }).catch(function () {});
   }
   function startGame() {
@@ -416,13 +419,18 @@
       '<ul class="mo-people">' + (people || "<li>Nobody yet</li>") + "</ul>" +
       '<div class="mo-range"><b>' + E.MIN + "–" + E.MAX + " players</b></div>";
     if (can) {
-      html += '<div class="mo-rules"><h2>House Rules</h2>' +
+      html += '<button type="button" class="btn btn-gold mo-start" id="start"' + (ok ? "" : " disabled") + ">PLAY</button>";
+      html += '<button type="button" class="btn mo-settings-btn" id="mo-settings">Settings</button>';
+      html += '<div class="mo-settings-sheet" id="mo-settings-sheet"' + (settingsOpen ? "" : " hidden") + ">";
+      html += '<div class="mo-rules"><h2>Settings</h2>' +
         '<button type="button" class="mo-opt" data-rule="rounds">Rounds: ' + c.rounds + "</button>" +
         '<button type="button" class="mo-opt" data-rule="clues">Clues: ' + (c.clues === "spoken" ? "Spoken" : "Typed") + "</button>" +
         '<button type="button" class="mo-opt" data-rule="timer">Timer: ' + c.timer + "s</button>" +
         '<button type="button" class="mo-opt" data-rule="two">Two Moles at 7+: ' + (c.two ? "On" : "Off") + "</button>" +
-        '<button type="button" class="mo-opt' + (c.bots ? " is-on" : "") + '" data-rule="bots">AI Bots: ' + (c.bots ? "On" : "Off") + "</button></div>";
-      html += '<button type="button" class="btn btn-gold mo-start" id="start"' + (ok ? "" : " disabled") + ">Start</button>";
+        '<button type="button" class="mo-opt' + (c.bots ? " is-on" : "") + '" data-rule="bots">AI Bots: ' + (c.bots ? "On" : "Off") + "</button>" +
+        '<button type="button" class="mo-opt' + (c.unmask !== false ? " is-on" : "") + '" data-rule="unmask">Dramatic unmasking: ' + (c.unmask !== false ? "On" : "Off") + "</button>" +
+        '<button type="button" class="mo-opt' + (c.steal !== false ? " is-on" : "") + '" data-rule="steal">Last-chance steal: ' + (c.steal !== false ? "On" : "Off") + "</button>" +
+        '<button type="button" class="mo-opt" id="mo-settings-close">Done</button></div></div>';
     } else {
       html += '<div class="mo-wait"><h2>Waiting for host</h2><p>The host starts when the room is ready.</p></div>';
     }
@@ -554,6 +562,10 @@
   function bindView() {
     var start = $("start");
     if (start) start.addEventListener("click", startGame);
+    var setBtn = $("mo-settings");
+    if (setBtn) setBtn.addEventListener("click", function () { settingsOpen = true; lastHtml = ""; render(); });
+    var setClose = $("mo-settings-close");
+    if (setClose) setClose.addEventListener("click", function () { settingsOpen = false; lastHtml = ""; render(); });
     var again = $("again");
     if (again) again.addEventListener("click", startGame);
     var lobby = $("lobby");
@@ -603,6 +615,8 @@
         if (key === "timer") c.timer = c.timer === 90 ? 120 : c.timer === 120 ? 180 : 90;
         if (key === "two") c.two = !c.two;
         if (key === "bots") c.bots = !c.bots;
+        if (key === "unmask") c.unmask = !c.unmask;
+        if (key === "steal") c.steal = !c.steal;
         writeCfg(c);
       });
     }
