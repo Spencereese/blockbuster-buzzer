@@ -11,7 +11,7 @@ const { discover } = require("./discover");
 const { startEmulator } = require("./emulator");
 const { smoke } = require("./smoke");
 const { swCheck } = require("./sw-check");
-const { adapters, helperAdapters } = require("./adapters");
+const { adapters, helperAdapters, extraGames } = require("./adapters");
 const lib = require("./lib");
 
 function parseArgs(argv) {
@@ -51,7 +51,19 @@ async function runGame(foundGame, sessionBase) {
   };
   const started = Date.now();
   try {
-    if (foundGame.id !== "dungeons") {
+    if (foundGame.extra) {
+      await session.homePhone.goto(session.base + (foundGame.assist ? "/assist.html" : "/index.html"), { waitUntil: "domcontentloaded" });
+      if (foundGame.assist) {
+        await lib.until("assist " + foundGame.id, 12000, async function () {
+          const text = await session.homePhone.locator("#games").innerText().catch(function () { return ""; });
+          return text.toLowerCase().indexOf(String(foundGame.title || foundGame.id).toLowerCase().split(" ")[0]) !== -1;
+        });
+      } else {
+        await lib.until("home extras", 12000, async function () {
+          return session.homePhone.locator("#game-list [data-companion]").count();
+        });
+      }
+    } else if (foundGame.id !== "dungeons") {
       await session.homePhone.goto(session.base + "/index.html", { waitUntil: "domcontentloaded" });
       await lib.until("home " + foundGame.id, 12000, async function () {
         return session.homePhone.locator('#game-list [data-companion="' + foundGame.id + '"]').count();
@@ -143,7 +155,7 @@ async function main() {
     swProblems.concat(bagProblems(bag)).forEach(function (p) { fails.push("sw: " + p); console.log("FAIL sw " + p); });
     if (!swProblems.length) console.log("ok   service worker cache");
 
-    let games = found.games;
+    let games = found.games.concat(extraGames());
     if (args.game) games = games.filter(function (g) { return g.id === args.game; });
     if (args.game && !games.length) {
       fails.push("unknown game " + args.game);
@@ -188,7 +200,7 @@ async function main() {
   } finally {
     await browser.close();
     await new Promise(function (resolve) { started.server.close(resolve); });
-    emu.stop();
+    await emu.stop();
   }
   const seconds = ((Date.now() - t0) / 1000).toFixed(1);
   notes.forEach(function (n) { console.log("note " + n); });
