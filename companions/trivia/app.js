@@ -207,6 +207,8 @@ let lastBuzzKey = "";
 const prefs = readJson(PREFS_KEY, {}) || {};
 let packId = typeof prefs.pack === "string" ? (prefs.pack === CUSTOM_ID ? "set:" + Sets.DEFAULT_ID : prefs.pack) : "mix";
 let countPref = typeof prefs.count === "number" ? prefs.count : 20;
+let fibCountPref = [5, 10, 20].indexOf(prefs.fibCount) !== -1 ? prefs.fibCount : 10;
+function partyCount() { return modePref === "fib" ? fibCountPref : countPref; }
 const ptsPref = 1;
 /* Buzzer race is gone from the menu: old "buzz" prefs play Quiz. */
 let modePref = ["answer", "vote", "fib", "pursuit"].indexOf(prefs.mode) !== -1 ? prefs.mode : "answer";
@@ -240,7 +242,23 @@ const PLAY_HOW = {
 };
 if (PLAY_LOCK) { classicPref = false; modePref = PLAY_LOCK; }
 if (PLAY_LOCK && modePref === "answer" && packId === "fibs") packId = "mix";
-function playTitle() { return PLAY_LOCK ? (PLAY_TITLES[PLAY_LOCK] || "Trivia Night") : "Trivia Night"; }
+function roomPlayMode() {
+  const mode = room && room.trivia && room.trivia.mode;
+  if (mode === "fib" || mode === "vote" || mode === "pursuit" || mode === "answer") return mode;
+  return PLAY_LOCK || "";
+}
+function playTitle() {
+  const mode = PLAY_LOCK || roomPlayMode();
+  return mode ? (PLAY_TITLES[mode] || "Trivia Night") : "Trivia Night";
+}
+function applyBrand() {
+  const title = playTitle();
+  const barTitle = document.querySelector(".game-bar-title");
+  if (barTitle) barTitle.textContent = title;
+  const rulesBtn = document.getElementById("open-rules");
+  if (rulesBtn) rulesBtn.setAttribute("aria-label", "How to play " + title);
+  document.title = title + " · Game Night";
+}
 const wedgeWinPref = false;
 function effMode() { return classicPref ? "wedges" : modePref; }
 function quizPref() { return !classicPref && modePref === "answer"; }
@@ -341,7 +359,7 @@ function friendlyError(error) {
   return "Couldn't connect. Try again.";
 }
 function roomPath(rest) { return "rooms/" + code + (rest ? "/" + rest : ""); }
-function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, mode: modePref, classic: classicPref, plen: lenPref, pteams: teamsPref, cset: csetPref, diff: diffPref, finale: finalePref, twists: twistsPref }); }
+function savePrefs() { writeJson(PREFS_KEY, { pack: packId, count: countPref, fibCount: fibCountPref, mode: modePref, classic: classicPref, plen: lenPref, pteams: teamsPref, cset: csetPref, diff: diffPref, finale: finalePref, twists: twistsPref }); }
 
 /* Host phone: keep the lobby line on the TV in step with the setup. */
 function lobbySync() {
@@ -367,7 +385,8 @@ function showCodeInUrl(value) {
   } catch (e) {}
 }
 function tvUrl() {
-  return new URL("../../tv.html?room=" + code, location.href).href;
+  const play = (PLAY_LOCK === "fib" || roomPlayMode() === "fib") ? "&play=fib" : "";
+  return new URL("../../tv.html?room=" + code + play, location.href).href;
 }
 
 /* ---------- packs and custom questions ---------- */
@@ -1104,7 +1123,7 @@ function showGate(message) {
   room = null;
   if (window.GnLife && window.GnLife.reset) window.GnLife.reset();
   showOnly("gate");
-  document.title = playTitle() + " · Game Night";
+  applyBrand();
   if (!els["join-name"].value) els["join-name"].value = displayName() || "";
   els["tv-tip"].innerHTML = "On the TV's web browser, open <b>" + esc(tvUrl().replace(/^https?:\/\//, "").replace(/\?.*$/, "")) +
     "</b>. It shows a room code and a QR code to scan.";
@@ -1642,7 +1661,7 @@ async function joinRoom(value, name, wantHost, was) {
   showCodeInUrl(value);
   await claimTab(true);
   showRole();
-  document.title = name + " · " + value;
+  document.title = name + " · " + playTitle();
   setError(note);
   watchRoom();
   markOnline();
@@ -3883,6 +3902,22 @@ function allFibPacks() {
   return built.concat(allPacks().filter((pack) => pack.mine || /^set:/.test(pack.id)));
 }
 
+function paintCountChoices() {
+  if (!els.count) return;
+  const fib = modePref === "fib" && !classicPref;
+  const html = fib
+    ? '<button type="button" role="radio" data-count="5">5</button><button type="button" role="radio" data-count="10">10</button><button type="button" role="radio" data-count="20">20</button>'
+    : '<button type="button" role="radio" data-count="10">10</button><button type="button" role="radio" data-count="20">20</button><button type="button" role="radio" data-count="0">All</button>';
+  if (els.count.getAttribute("data-html") !== html) {
+    els.count.innerHTML = html;
+    els.count.setAttribute("data-html", html);
+  }
+  const value = fib ? fibCountPref : countPref;
+  els.count.querySelectorAll("button").forEach((btn) => {
+    btn.setAttribute("aria-checked", String(btn.getAttribute("data-count") === String(value)));
+  });
+}
+
 function renderSetupControls() {
 
   const fib = modePref === "fib" && !classicPref;
@@ -3930,12 +3965,9 @@ function renderSetupControls() {
     els["mode-lock"].hidden = !PLAY_LOCK;
     if (PLAY_LOCK) els["mode-lock"].textContent = PLAY_HOW[PLAY_LOCK] || "";
   }
-  const barTitle = document.querySelector(".game-bar-title");
-  if (barTitle) barTitle.textContent = playTitle();
-  const rulesBtn = document.getElementById("open-rules");
-  if (rulesBtn) rulesBtn.setAttribute("aria-label", "How to play " + playTitle());
+  applyBrand();
   /* Settings: only what the selected game uses. */
-  pick(els.count, "data-count", countPref);
+  paintCountChoices();
   pick(els.diff, "data-diff", diffPref);
   pick(els.finale, "data-finale", finalePref);
   pick(els.plen, "data-plen", lenPref);
@@ -4745,6 +4777,7 @@ function noteAch() {
 }
 
 function render() {
+  applyBrand();
   showRole();
   const tNow = trivia();
   syncTypedAnswerFields(tNow, tNow.stage || "lobby");
@@ -4898,6 +4931,28 @@ function myFake() {
   const f = readJson(FAKE_KEY, null);
   return f && f.code === code ? f : null;
 }
+function acceptedFake(t) {
+  if (!t || !(t.fdone || {})[uid]) return null;
+  if (typeof (t.redo || {})[uid] === "number") return null;
+  const fake = myFake();
+  return fake && fake.n === t.n ? fake : null;
+}
+function clearRejectedFake(t) {
+  const fake = myFake();
+  if (!fake || !t || fake.n !== t.n) return;
+  if (typeof (t.redo || {})[uid] === "number") {
+    writeJson(FAKE_KEY, null);
+    return;
+  }
+  if (t.stage === "fvote" && !(t.fdone || {})[uid]) writeJson(FAKE_KEY, null);
+}
+let partyPhase = "";
+function syncPartyPhase(t, stage) {
+  const key = (stage || "") + ":" + (t && typeof t.n === "number" ? t.n : "");
+  if (key === partyPhase) return;
+  partyPhase = key;
+  partyNote = "";
+}
 function avColor(row) {
   if (row.av >= 0 && AVATARS[row.av]) return AVATARS[row.av];
   let h = 0;
@@ -4944,13 +4999,13 @@ async function startParty() {
     items = freshOrder((pack && pack.items ? pack.items : []).map((it) => ({
       q: it.q, a: it.a, fakes: Array.isArray(it.fakes) && it.fakes.length ? it.fakes.slice(0, 3) : (Array.isArray(it.wrong) ? it.wrong.slice(0, 3) : [])
     })).filter((it) => it.q && it.a));
-    if (countPref > 0) items = items.slice(0, countPref);
+    if (partyCount() > 0) items = items.slice(0, partyCount());
   } else {
     const mine = readPrompts().map((p) => ({ q: p }));
     const pack = freshOrder((Array.isArray(window.TRIVIA_MLT) ? window.TRIVIA_MLT : []).map((p) => ({ q: p }))).filter(houseKeep);
-    const slots = countPref > 0 ? Math.max(0, countPref - mine.length) : pack.length;
+    const slots = partyCount() > 0 ? Math.max(0, partyCount() - mine.length) : pack.length;
     items = shuffled(mine.concat(pack.slice(0, slots)));
-    if (countPref > 0) items = items.slice(0, Math.max(countPref, mine.length));
+    if (partyCount() > 0) items = items.slice(0, Math.max(partyCount(), mine.length));
   }
   if (!items.length) {
     setError("No prompts to play.");
@@ -5377,11 +5432,14 @@ function optsList(t) {
 }
 
 function fibButtonsHtml(t) {
-  const fake = myFake();
-  const ownK = fake && fake.n === t.n ? fake.k : "";
+  const fake = acceptedFake(t);
+  const ownK = fake ? fake.k : "";
   const mine = myVoteValue("fv", t);
+  const deck = readDeck();
+  const item = deck && deck.items && typeof t.n === "number" ? deck.items[t.n] : null;
   return optsList(t).map((o) => {
-    const own = ownK && fibKey(o.t) === ownK;
+    const truth = !!(item && item.a && (fibKey(o.t) === fibKey(item.a) || typedMatches(o.t, item.a)));
+    const own = !!(ownK && !truth && (fibKey(o.t) === ownK || (fake && typedMatches(o.t, fake.t))));
     return '<button type="button" class="t-choice' + (own ? " is-own" : "") + (mine === String(o.i) ? " is-picked" : "") + '" data-opt="' + o.i + '"' + (own ? " disabled" : "") + ">" +
       '<span class="t-choice-letter">' + OPT_LETTERS[o.i] + "</span>" + esc(o.t) + (own ? " <small>(your fake)</small>" : "") + "</button>";
   }).join("");
@@ -5397,6 +5455,8 @@ function paintPartyPad(prefix, t, stage) {
   pad.hidden = !active;
   list.hidden = true;
   form.hidden = true;
+  syncPartyPhase(t, stage);
+  if (stage === "fwrite" || stage === "fvote") clearRejectedFake(t);
   if (!active) {
     setText(note, "");
     const state = document.getElementById(prefix + "-party-state");
@@ -5449,7 +5509,8 @@ function paintPartyPad(prefix, t, stage) {
     state.classList.toggle("is-in", mark === "in");
     state.classList.toggle("is-sparkle", mark === "ready");
   }
-  if (mark) msg = "";
+  if (mark === "in" && stage === "fwrite") msg = "Waiting for others...";
+  else if (mark) msg = "";
   if (html) {
     if (list.getAttribute("data-html") !== html) {
       list.innerHTML = html;
@@ -6017,7 +6078,9 @@ function bind() {
   els.count.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-count]");
     if (!btn) return;
-    countPref = Number(btn.getAttribute("data-count"));
+    const nextCount = Number(btn.getAttribute("data-count"));
+    if (modePref === "fib") fibCountPref = [5, 10, 20].indexOf(nextCount) !== -1 ? nextCount : 10;
+    else countPref = nextCount;
     savePrefs();
     renderSetupControls();
   });

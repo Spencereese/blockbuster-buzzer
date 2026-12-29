@@ -84,6 +84,14 @@ function sourceChecks() {
   ok(tips.indexOf('bluff: ["Bluff"') !== -1, "Bluff tip is titled Bluff");
   ok(wheelTv.indexOf('stage !== "play"') !== -1, "Wheel TV hides End Night during play");
   ok(triviaTv.indexOf('trivia.mode === "pursuit" ? "Wedge: " : "Category: "') !== -1, "Quiz reveal says Category, Pursuit still says Wedge");
+  ok(triviaApp.indexOf("function acceptedFake(") !== -1, "Bluff vote marks a fake only from an accepted submission");
+  ok(triviaApp.indexOf("!(t.fdone || {})[uid]") !== -1, "Bluff vote ignores a rejected or unsaved fake draft");
+  ok(triviaApp.indexOf("Waiting for others...") !== -1, "Fib Hunt waiting screen says Waiting for others");
+  ok(triviaApp.indexOf('mode === "fib") return mode') !== -1 || triviaApp.indexOf('mode === "fib"') !== -1, "Fib Hunt branding reads the room mode");
+  ok(triviaTv.indexOf('brand = "Fib Hunt"') !== -1, "Trivia TV brands standalone Fib Hunt");
+  ok(triviaTv.indexOf("claimPhoneTv") !== -1, "Trivia TV claims an empty tvId on a phone-hosted room");
+  ok(rules.indexOf("!data.child('tvId').exists() && newData.child('tvId').val() === auth.uid") !== -1,
+    "rules let a TV claim an empty tvId on a phone-hosted room");
 }
 
 async function emulatorChecks() {
@@ -126,6 +134,42 @@ async function emulatorChecks() {
 
   res = await db("PATCH", "rooms/" + code + "/life", guest.idToken, { closed: Date.now(), why: "quit" });
   ok(res.status === 401, "a guest phone cannot close the room");
+
+  const fibHost = await anon();
+  const fibGuest = await anon();
+  const fibTv = await anon();
+  let fibCode = "";
+  for (let i = 0; i < 4; i++) fibCode += letters.charAt(Math.floor(Math.random() * letters.length));
+  res = await db("PUT", "rooms/" + fibCode, fibHost.idToken, {
+    createdAt: Date.now(),
+    hostId: fibHost.localId,
+    game: "trivia",
+    phase: "locked",
+    round: 1,
+    trivia: { mode: "fib", stage: "over", n: 0, attempt: 1, open: false, pts: 1, pack: "Fib Hunt" },
+    players: { [fibHost.localId]: { name: "Host", joined: Date.now(), score: 0 } }
+  });
+  ok(res.status === 200, "host phone can open a Fib Hunt room");
+  res = await db("PUT", "rooms/" + fibCode + "/players/" + fibGuest.localId, fibGuest.idToken, { name: "Guest", joined: Date.now(), score: 0 });
+  ok(res.status === 200, "guest phone can join phone-hosted Fib Hunt");
+  res = await db("PUT", "rooms/" + fibCode + "/tvId", fibGuest.idToken, fibGuest.localId);
+  ok(res.status === 401, "a seated guest cannot claim tvId");
+  res = await db("PATCH", "rooms/" + fibCode + "/life", fibTv.idToken, {
+    closed: { ".sv": "timestamp" },
+    why: "done",
+    pause: null
+  });
+  ok(res.status === 401, "TV Back cannot close /life before it owns tvId");
+  res = await db("PUT", "rooms/" + fibCode + "/tvId", fibTv.idToken, fibTv.localId);
+  ok(res.status === 200, "TV can claim an empty tvId on a phone-hosted Fib Hunt room");
+  res = await db("PATCH", "rooms/" + fibCode + "/life", fibTv.idToken, {
+    closed: { ".sv": "timestamp" },
+    why: "done",
+    pause: null
+  });
+  ok(res.status === 200, "phone-hosted Fib Hunt TV Back can write /rooms/" + fibCode + "/life without PERMISSION_DENIED");
+  res = await db("GET", "rooms/" + fibCode + "/life", fibTv.idToken);
+  ok(res.body && typeof res.body.closed === "number" && res.body.why === "done", "life.closed landed after phone-hosted Fib Hunt TV Back");
 }
 
 (async function () {

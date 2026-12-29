@@ -170,6 +170,7 @@
       path = window.Take5TV.joinPath;
     }
     if (room && room.game === "words" && window.WordsTV) path = window.WordsTV.joinPath;
+    if (room && room.game === "trivia" && room.trivia && room.trivia.mode === "fib") path = "companions/trivia/?play=fib&room=";
     return baseDir() + path + roomCode + (EMU ? "&emu=1" : "");
   }
 
@@ -962,7 +963,7 @@
     places = [];
     for (i = 0; i < players.length; i++) if (players[i].name) places.push({ name: players[i].name, score: players[i].score });
     key = "trivia:" + code + ":" + (trivia.attempt || 0) + ":" + (trivia.total || places.length);
-    if (window.GNNight.finish({ game: "trivia", title: "Trivia Night", key: key, places: places }) && db) window.GNNight.publish(db, code);
+    if (window.GNNight.finish({ game: "trivia", title: trivia.mode === "fib" ? "Fib Hunt" : "Trivia Night", key: key, places: places }) && db) window.GNNight.publish(db, code);
   }
 
   function render() {
@@ -1013,7 +1014,10 @@
     setText(els["tv-room"], "Room " + code);
     if (els["tv-brand-game"] && room) {
       var titles = { trivia: "Trivia Night", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
-      setText(els["tv-brand-game"], titles[room.game] || "");
+      var brand = titles[room.game] || "";
+      if (room.game === "trivia" && trivia.mode === "fib") brand = "Fib Hunt";
+      setText(els["tv-brand-game"], brand);
+      try { document.title = (brand || "Game Night") + " · Game Night"; } catch (eTitle) {}
     }
     setText(els["tv-join-small"], "Join with code " + code);
     if (stage !== "over") confetti(false);
@@ -1184,6 +1188,7 @@
     }
 
     screen("tv-game");
+    if (els["tv-game"]) els["tv-game"].className = "tv-panel tv-game" + (stage === "reveal" ? " is-reveal" : "");
     show(els["tv-paused"], !!trivia.paused && stage === "question");
     var band = els["tv-catband"];
     var cat = catInfo(trivia.cat);
@@ -1578,11 +1583,18 @@
       showMenu();
     };
     if (from && ref && !closed) {
-      ref.child("life").update({
-        closed: firebase.database.ServerValue.TIMESTAMP,
-        why: why || (gameStage() === "over" ? "done" : "menu"),
-        pause: null
-      }).then(go, go);
+      var sendClose = function () {
+        ref.child("life").update({
+          closed: firebase.database.ServerValue.TIMESTAMP,
+          why: why || (gameStage() === "over" ? "done" : "menu"),
+          pause: null
+        }).then(go, go);
+      };
+      /* Phone-hosted rooms open as tv.html?room=CODE with no tvId yet.
+         Claim the empty TV seat first so Back can close /life. */
+      if (room && !room.tvId && uid && room.hostId && !(room.players && room.players[uid])) {
+        ref.child("tvId").set(uid).then(sendClose, sendClose);
+      } else sendClose();
       setTimeout(go, 2500);
     } else go();
   }
@@ -1611,6 +1623,14 @@
     clearTimeout(expiryTimer);
     var wait = window.GnHost ? window.GnHost.nextExpiry(room, serverNow()) : 0;
     if (wait) expiryTimer = setTimeout(function () { if (room) { render(); redrawAtExpiry(); } }, wait);
+  }
+
+  /* A phone-hosted room opened with tv.html?room=CODE has a host and no tvId.
+     The TV showing it claims that empty seat so Back can write /life. */
+  function claimPhoneTv(data) {
+    if (!uid || !roomRef || !data || data.tvId || !data.hostId) return;
+    if (data.players && data.players[uid]) return;
+    roomRef.child("tvId").set(uid).catch(function () {});
   }
 
   function watch(next) {
@@ -1658,6 +1678,7 @@
       }
       room = data;
       if (window.GnHouse) window.GnHouse.adopt(data.house);
+      claimPhoneTv(data);
       render();
       redrawAtExpiry();
       tvSfx();

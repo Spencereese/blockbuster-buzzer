@@ -57,7 +57,7 @@ body.tv {
   font-family: "Avenir Next Condensed", "Arial Narrow", Impact, "SamsungOne", sans-serif;
   font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
 }
-.tv-brand { color: #ffe9a8; font-size: 1.3rem; -webkit-flex: 1; flex: 1; }
+.tv-brand { color: #ffe9a8; font-size: 1.15rem; -webkit-flex: 1; flex: 1; white-space: nowrap; letter-spacing: 0.08em; }
 .tv-brand span { color: #f5c518; margin-left: 0.6rem; }
 .tv-room { color: #f5c518; font-size: 1.3rem; margin: 0 1.2rem; }
 .tv-tools { display: -webkit-flex; display: flex; }
