@@ -159,10 +159,10 @@
 }
 .dg-ab { width: 84px; height: 84px; }
 .dg-ab svg { width: 42px; height: 42px; }
-.dg-classes { display: flex; justify-content: space-between; }
+.dg-classes { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .dg-classes button {
-  width: 23%;
-  margin: 0;
+  width: 31%;
+  margin: 0 0 6px;
   padding: 4px 2px 6px;
   border-radius: 14px;
   border: 3px solid transparent;
@@ -173,8 +173,8 @@
   border-color: var(--chip, #ffe7a8);
   box-shadow: 0 0 0 2px rgba(255, 246, 234, 0.35);
 }
-.dg-classes canvas { width: 64px; height: 64px; display: block; margin: 0 auto; }
-.dg-classes b { display: block; font-size: 12px; letter-spacing: 0.03em; }
+.dg-classes canvas { width: 52px; height: 52px; display: block; margin: 0 auto; }
+.dg-classes b { display: block; font-size: 11px; letter-spacing: 0.03em; }
 .dg-avs-play { margin: 8px 0 0; }
 .dg-avs-play button { width: 34px; height: 34px; margin: 0 6px 6px 0; }
 .dg-classes-play { margin: 8px 0 0; }

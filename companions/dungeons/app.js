@@ -1,4 +1,4 @@
-/* Epstein Dungeons phone controller. ES5, Firebase 8 namespaced SDK.
+/* Crypt Quest phone controller. ES5, Firebase 8 namespaced SDK.
    A stick, an Attack button, and an Ability button. The TV runs the fight. */
 (function () {
   "use strict";
@@ -81,22 +81,26 @@
   }
   try {
     var savedCls = parseInt(localStorage.getItem("gn-dg-cls") || "0", 10);
-    if (!isNaN(savedCls) && savedCls >= 0 && savedCls <= 3) cls = savedCls;
+    if (!isNaN(savedCls) && savedCls >= 0 && savedCls <= 5) cls = savedCls;
   } catch (eCls) {}
 
   var ATK_SVG = [
     '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M29 3h6l3 30h-12z"/><rect x="14" y="32" width="36" height="8" rx="2" fill="currentColor"/><rect x="28" y="40" width="8" height="14" rx="2" fill="currentColor"/><circle cx="32" cy="57" r="4" fill="currentColor"/></svg>',
     '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M18 50 L42 10 l8 5 L28 54z"/><circle cx="46" cy="16" r="7" fill="currentColor"/></svg>',
     '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M16 8h7l16 26h-7zm24 18h7L30 56h-7z"/></svg>',
-    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="16" r="10" fill="currentColor"/><rect x="28" y="24" width="8" height="30" rx="3" fill="currentColor"/></svg>'
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="16" r="10" fill="currentColor"/><rect x="28" y="24" width="8" height="30" rx="3" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M12 50 L46 12 l6 6 L20 54z"/><path fill="none" stroke="currentColor" stroke-width="4" d="M18 18c10 4 18 14 22 28"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M10 40 L38 8 l10 8 L22 52z"/><rect x="8" y="44" width="22" height="8" rx="2" fill="currentColor"/></svg>'
   ];
   var AB_SVG = [
     '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M8 18h28v28H8z"/><path fill="currentColor" d="M36 28h16l-8 20z"/></svg>',
     '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M32 6l4 14h14l-11 8 4 14-11-8-11 8 4-14-11-8h14z"/></svg>',
     '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="24" cy="34" r="12" fill="currentColor"/><circle cx="40" cy="28" r="10" fill="currentColor"/></svg>',
-    '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="26" y="10" width="12" height="44" rx="3" fill="currentColor"/><rect x="10" y="26" width="44" height="12" rx="3" fill="currentColor"/></svg>'
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="26" y="10" width="12" height="44" rx="3" fill="currentColor"/><rect x="10" y="26" width="44" height="12" rx="3" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M8 40 L28 16 l4 8 8-12 4 8 12-8-8 28z"/></svg>',
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="8" fill="currentColor"/><path fill="currentColor" d="M32 6l6 16h16l-12 10 6 16-16-10-16 10 6-16-12-10h16z"/></svg>'
   ];
-  var AB_NAMES = ["SHIELD", "FIREBALL", "DASH", "HEAL"];
+  var AB_NAMES = ["SHIELD", "FIREBALL", "DASH", "HEAL", "VOLLEY", "WHIRLWIND"];
 
   function paintClasses() {
     var boxes = [els["join-cls"], els["play-cls"]];
@@ -119,7 +123,7 @@
 
   function paintWeapons() {
     var n = cls;
-    if (n < 0 || n > 3) n = 0;
+    if (n < 0 || n > 5) n = 0;
     if (els["atk-ico"]) els["atk-ico"].innerHTML = ATK_SVG[n];
     if (els["ab-ico"]) els["ab-ico"].innerHTML = AB_SVG[n];
     if (els["atk-label"]) els["atk-label"].textContent = "ATTACK";
@@ -129,7 +133,7 @@
 
   function chooseClass(n) {
     var meta;
-    if (isNaN(n) || n < 0 || n > 3) return;
+    if (isNaN(n) || n < 0 || n > 5) return;
     cls = n;
     try { localStorage.setItem("gn-dg-cls", String(cls)); } catch (e) {}
     paintClasses();
@@ -262,7 +266,7 @@
     if (!clashAv && !clashCls) return;
     idx = seatIndex(players);
     nextAv = idx % A.COLORS.length;
-    nextCls = idx % 4;
+    nextCls = idx % 6;
     if (clashAv) {
       noteTaken(players);
       nextAv = firstFree();
@@ -291,7 +295,7 @@
         var players = snapPlayers.val() || {};
         var idx = seatIndex(players);
         var nextAv = idx % A.COLORS.length;
-        var nextCls = idx % 4;
+        var nextCls = idx % 6;
         if (nextAv !== av) {
           av = nextAv;
           db.ref("rooms/" + value + "/players/" + uid + "/av").set(av);
@@ -320,7 +324,7 @@
       }
     }
     if (!used[cls]) return cls;
-    for (n = 0; n < 4; n++) if (!used[n]) return n;
+    for (n = 0; n < 6; n++) if (!used[n]) return n;
     return cls;
   }
 
@@ -501,7 +505,7 @@
         else av = seatIndex(data.players || {}) % A.COLORS.length;
         if (taken[av]) av = firstFree();
         if (mine && typeof mine.cls === "number") cls = mine.cls;
-        else cls = seatIndex(data.players || {}) % 4;
+        else cls = seatIndex(data.players || {}) % 6;
         paintColors();
         paintClasses();
       } else if (taken[av]) {
@@ -684,7 +688,7 @@
     }
     if (preview === "1" || preview === "pad" || preview === "lose") {
       var pick = parseInt(param("cls") || "", 10);
-      if (!isNaN(pick) && pick >= 0 && pick <= 3) cls = pick;
+      if (!isNaN(pick) && pick >= 0 && pick <= 5) cls = pick;
       paintClasses();
       if (preview === "pad" || preview === "lose") {
         uid = "preview";

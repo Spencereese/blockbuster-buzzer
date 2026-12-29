@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.142.10",
+  version: "2.142.11",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1350,12 +1350,12 @@ window.HUB = {
     },
     {
       id: "dungeons",
-      title: "Epstein Dungeons",
+      title: "Crypt Quest",
       blurb: "Needs a TV. Created by Caleb",
       players: [1, 8],
       mins: 15,
       href: "companions/dungeons/index.html",
-      mark: "ED",
+      mark: "CQ",
       ready: true,
       category: "game",
       shelf: "action",
@@ -1392,10 +1392,10 @@ window.HUB = {
       },
       rules: {
         summary: [
-          "Needs a TV. Open Epstein Dungeons on the TV first. It shows a room code and a QR code. Phones join that code; they cannot start a room.",
+          "Needs a TV. Open Crypt Quest on the TV first. It shows a room code and a QR code. Phones join that code; they cannot start a room.",
           "Start stays off until a phone is in the room. A 3-2-1 countdown plays, then the monsters move.",
-          "Pick a hero: Knight, Mage, Rogue, or Cleric. You can switch heroes between runs. Move with the stick. Attack and Ability match that hero.",
-          "Clear the rooms of cartoon monsters. They poof into smoke. Crates and chests pop into hearts, boots, and stars. The last room is a big floating cartoon head named Epstein.",
+          "Pick a hero: Knight, Mage, Rogue, Cleric, Ranger, or Berserker. You can switch heroes between runs. Move with the stick. Attack and Ability match that hero.",
+          "Clear the rooms of cartoon monsters. They poof into smoke. Crates and chests pop into hearts, boots, and stars. The last room is a big floating cartoon head named Lord Grimskull.",
           "Hearts show how you're doing. In a group, a fallen friend becomes a ghost. Stand in the ring to bring them back. Alone, losing your hearts ends the run.",
           "A room expires 12 hours after it was opened."
         ]

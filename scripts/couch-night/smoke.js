@@ -57,7 +57,7 @@ async function smoke(opts) {
       const dung = phone.locator('#game-list [data-companion="dungeons"]');
       if (await dung.count()) {
         const text = await dung.innerText();
-        if (text.indexOf("Created by Caleb") === -1) problems.push("Epstein Dungeons home tile is missing Created by Caleb");
+        if (text.indexOf("Created by Caleb") === -1) problems.push("Crypt Quest home tile is missing Created by Caleb");
       }
     }
   } finally {

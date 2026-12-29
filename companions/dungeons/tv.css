@@ -1,4 +1,4 @@
-/* Epstein Dungeons TV layout. Chromium 65: no grid, gap, clamp, or inset. */
+/* Crypt Quest TV layout. Chromium 65: no grid, gap, clamp, or inset. */
 html { font-size: 1.0417vw; background: #140c1c; color-scheme: dark; }
 @media (min-aspect-ratio: 16/9) { html { font-size: 1.8519vh; } }
 [hidden] { display: none !important; }
@@ -151,6 +151,10 @@ body.tv {
   vertical-align: 0.05rem;
 }
 .tv-start { margin-top: 0.4rem; min-height: 3.2rem; min-width: 10rem; font-size: 1.4rem; pointer-events: auto; }
+.tv-diff { margin: 0.55rem 0 0.2rem; pointer-events: auto; }
+.tv-diff .tv-btn { margin: 0 0.35rem 0.35rem 0; min-height: 2.2rem; font-size: 0.85rem; }
+.tv-diff .tv-btn.is-on { background: #f0c14a; color: #2a1a06; border-color: #f0c14a; }
+.lobby-copy { max-width: 32rem; }
 .lobby-qr { pointer-events: none; }
 .tv-qr {
   width: 9.5rem;
@@ -165,7 +169,15 @@ body.tv {
   position: absolute;
   left: 50%;
   bottom: 0.45rem;
-  margin-left: -5rem;
+  margin-left: -11rem;
+  min-width: 10rem;
+  z-index: 2;
+}
+.tv-endless {
+  position: absolute;
+  left: 50%;
+  bottom: 0.45rem;
+  margin-left: 1rem;
   min-width: 10rem;
   z-index: 2;
 }

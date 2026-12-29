@@ -1,4 +1,4 @@
-/* Epstein Dungeons, TV view.
+/* Crypt Quest, TV view.
    ES5 on purpose (Chromium 65 / old webOS): var and function only,
    Firebase 8 namespaced SDK. The TV runs the cartoon fight and draws it.
    Phones are controllers; they write a stick and two buttons to
@@ -21,7 +21,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "view"];
+  var ids = ["tv-room", "tv-msg", "tv-msg-text", "lobby", "tv-code", "tv-chips", "tv-qr", "tv-start", "tv-wait", "tv-again", "tv-endless", "tv-diff", "view"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -43,6 +43,10 @@
   var canvas = els.view;
   var ctx = canvas.getContext("2d");
   var DEBUG = false;
+  var DIFF = "classic";
+  var BOARD_KEY = "gn-dg-board";
+  var board = { classicMs: 0, nightmareMs: 0, endlessFloor: 0, chillMs: 0 };
+  var recorded = "";
 
   function setText(el, text) { if (el) el.textContent = text; }
   function show(el, on) {
@@ -336,8 +340,11 @@
       shakeY = (Math.random() - 0.5) * sim.shake;
       ctx.translate(shakeX, shakeY);
     }
-    if (!sim || sim.phase === "lobby") A.lobby(ctx, roster(), Date.now() / 1000);
-    else A.frame(ctx, sim);
+    if (!sim || sim.phase === "lobby") A.lobby(ctx, roster(), Date.now() / 1000, { board: board, diff: DIFF });
+    else {
+      sim.board = board;
+      A.frame(ctx, sim);
+    }
   }
 
   function loop(now) {
@@ -362,10 +369,12 @@
         publish(rush);
       }
       show(els["tv-again"], sim.phase === "victory" || sim.phase === "defeat");
+      show(els["tv-endless"], sim.phase === "victory");
       show(els.lobby, false);
       show(els["tv-msg"], false);
+      if (sim.phase === "victory" || sim.phase === "defeat") noteBoard(sim);
     }
-    if (window.DungeonSound) window.DungeonSound.sync(sim ? sim.phase : "lobby", sim ? sim.level : 0);
+    if (window.DungeonSound) window.DungeonSound.sync(sim ? sim.phase : "lobby", sim ? sim.level : 0, sim);
     draw();
     if (DEBUG) expose();
     window.requestAnimationFrame(loop);
@@ -393,6 +402,7 @@
           pips: p.pips || 5,
           swift: p.swift || 0,
           relic: p.relic || 0,
+          kit: p.kit || {},
           boonLv: typeof p.boonLv === "number" ? p.boonLv : -1,
           kills: p.kills || 0,
           saves: p.saves || 0,
@@ -409,6 +419,9 @@
           bossPhase = b.phase || 1;
           bossSlam = b.slamT > 0 ? 1 : 0;
           bossStun = b.stun > 0 ? 1 : 0;
+        }
+        if (f.mini) {
+          bossSlam = f.slamT > 0 || f.fanT > 0 ? 1 : bossSlam;
         }
       }
       var props = [];
@@ -451,7 +464,19 @@
         floors: sim.stats ? sim.stats.floors : {},
         mvp: typeof sim.mvp === "number" ? sim.mvp : -1,
         boons: sim.boons ? sim.boons.length : 0,
-        stun: bossStun
+        stun: bossStun,
+        hazards: sim.hazards ? sim.hazards.length : 0,
+        hazardList: (function () {
+          var hs = [];
+          var hi;
+          if (!sim.hazards) return hs;
+          for (hi = 0; hi < sim.hazards.length; hi++) hs.push({ kind: sim.hazards[hi].kind, x: Math.round(sim.hazards[hi].x), y: Math.round(sim.hazards[hi].y), mode: sim.hazards[hi].mode });
+          return hs;
+        })(),
+        diff: sim.diff || DIFF,
+        loop: sim.loop || 1,
+        runT: sim.runT || 0,
+        board: board
       };
     };
   }
@@ -460,7 +485,8 @@
     var list = roster();
     if (!list.length || !roomRef) return;
     sim = E.create();
-    E.start(sim, list);
+    E.start(sim, list, DIFF);
+    recorded = "";
     seenA = {};
     seenB = {};
     show(els.lobby, false);
@@ -614,8 +640,100 @@
     event.preventDefault();
   });
 
+  function readBoard() {
+    var raw;
+    try { raw = JSON.parse(localStorage.getItem(BOARD_KEY) || "null"); } catch (e) { raw = null; }
+    if (!raw || typeof raw !== "object") raw = {};
+    board = {
+      classicMs: typeof raw.classicMs === "number" ? raw.classicMs : 0,
+      nightmareMs: typeof raw.nightmareMs === "number" ? raw.nightmareMs : 0,
+      chillMs: typeof raw.chillMs === "number" ? raw.chillMs : 0,
+      endlessFloor: typeof raw.endlessFloor === "number" ? raw.endlessFloor : 0
+    };
+  }
+  function writeBoard() {
+    try { localStorage.setItem(BOARD_KEY, JSON.stringify(board)); } catch (e) {}
+    if (!db) return;
+    db.ref("dungeonsBoard").transaction(function (cur) {
+      var next = cur && typeof cur === "object" ? cur : {};
+      var out = {
+        classicMs: next.classicMs || 0,
+        nightmareMs: next.nightmareMs || 0,
+        chillMs: next.chillMs || 0,
+        endlessFloor: next.endlessFloor || 0
+      };
+      if (board.classicMs && (!out.classicMs || board.classicMs < out.classicMs)) out.classicMs = board.classicMs;
+      if (board.nightmareMs && (!out.nightmareMs || board.nightmareMs < out.nightmareMs)) out.nightmareMs = board.nightmareMs;
+      if (board.chillMs && (!out.chillMs || board.chillMs < out.chillMs)) out.chillMs = board.chillMs;
+      if (board.endlessFloor > (out.endlessFloor || 0)) out.endlessFloor = board.endlessFloor;
+      return out;
+    }, function () {}, false);
+  }
+  function pullBoard() {
+    if (!db) return;
+    db.ref("dungeonsBoard").on("value", function (snap) {
+      var v = snap.val() || {};
+      if (typeof v.classicMs === "number" && v.classicMs > 0 && (!board.classicMs || v.classicMs < board.classicMs)) board.classicMs = v.classicMs;
+      if (typeof v.nightmareMs === "number" && v.nightmareMs > 0 && (!board.nightmareMs || v.nightmareMs < board.nightmareMs)) board.nightmareMs = v.nightmareMs;
+      if (typeof v.chillMs === "number" && v.chillMs > 0 && (!board.chillMs || v.chillMs < board.chillMs)) board.chillMs = v.chillMs;
+      if (typeof v.endlessFloor === "number" && v.endlessFloor > board.endlessFloor) board.endlessFloor = v.endlessFloor;
+      try { localStorage.setItem(BOARD_KEY, JSON.stringify(board)); } catch (e) {}
+    }, function () {});
+  }
+  function noteBoard(state) {
+    var key, ms, floor;
+    if (!state) return;
+    key = state.phase + ":" + (state.loop || 1) + ":" + Math.round((state.runT || 0) * 10);
+    if (recorded === key) return;
+    recorded = key;
+    ms = Math.round((state.runT || 0) * 1000);
+    floor = ((state.loop || 1) - 1) * 4 + (state.level || 0) + 1;
+    if (state.phase === "victory" && (state.loop || 1) <= 1) {
+      if (state.diff === "classic" && ms > 0 && (!board.classicMs || ms < board.classicMs)) board.classicMs = ms;
+      if (state.diff === "nightmare" && ms > 0 && (!board.nightmareMs || ms < board.nightmareMs)) board.nightmareMs = ms;
+      if (state.diff === "chill" && ms > 0 && (!board.chillMs || ms < board.chillMs)) board.chillMs = ms;
+    }
+    if ((state.loop || 1) > 1 && floor > board.endlessFloor) board.endlessFloor = floor;
+    writeBoard();
+  }
+  function paintDiff() {
+    var btns, n, d;
+    if (!els["tv-diff"]) return;
+    btns = els["tv-diff"].getElementsByTagName("button");
+    for (n = 0; n < btns.length; n++) {
+      d = btns[n].getAttribute("data-diff");
+      if (d === DIFF) btns[n].className = "tv-btn tv-focus is-on";
+      else btns[n].className = "tv-btn tv-focus";
+    }
+  }
+  function beginEndless() {
+    if (!sim || sim.phase !== "victory") return;
+    E.beginEndless(sim);
+    recorded = "";
+    show(els["tv-again"], false);
+    show(els["tv-endless"], false);
+    publish(true);
+    if (window.DungeonSound) window.DungeonSound.unlock();
+  }
+  readBoard();
+  paintDiff();
+  if (els["tv-diff"]) els["tv-diff"].addEventListener("click", function (ev) {
+    var btn = ev.target;
+    var d;
+    while (btn && btn !== els["tv-diff"]) {
+      if (btn.getAttribute && btn.getAttribute("data-diff")) break;
+      btn = btn.parentNode;
+    }
+    if (!btn || !btn.getAttribute) return;
+    d = btn.getAttribute("data-diff");
+    if (d !== "chill" && d !== "classic" && d !== "nightmare") return;
+    DIFF = d;
+    paintDiff();
+  });
+
   els["tv-start"].addEventListener("click", begin);
   els["tv-again"].addEventListener("click", begin);
+  if (els["tv-endless"]) els["tv-endless"].addEventListener("click", beginEndless);
   var back = $("tv-change");
   if (back) back.addEventListener("click", leave);
   var full = $("tv-full");
@@ -647,13 +765,13 @@
     simGone = {};
     for (i = 0; i < n; i++) {
       hero = parseInt(raw[i], 10);
-      if (isNaN(hero)) hero = i % 4;
+      if (isNaN(hero)) hero = i % 6;
       simRoster.push({ id: "bot" + i, name: names[i] || "Hero", color: i, cls: hero, joined: i });
     }
     show(els["tv-msg"], false);
     show(els.lobby, false);
     sim = E.create();
-    E.start(sim, roster());
+    E.start(sim, roster(), param("diff") || "classic");
     window.__DUNGEON_PAUSE = function (v) { simPaused = v ? true : false; };
     window.__DUNGEON_FAST = function (n) {
       n = parseInt(n, 10);
@@ -700,6 +818,7 @@
       var v = snap.val();
       offset = typeof v === "number" ? v : 0;
     });
+    pullBoard();
     if (window.DungeonSound) window.DungeonSound.paint();
     var first = normalizeCode(param("room") || param("code"));
     var started = false;

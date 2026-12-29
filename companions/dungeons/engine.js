@@ -1,4 +1,4 @@
-/* Epstein Dungeons simulation. ES5 on purpose (TV Chromium 65).
+/* Crypt Quest simulation. ES5 on purpose (TV Chromium 65).
    Cartoon co-op only: hits flash, monsters poof into smoke, nobody bleeds.
    The TV owns this state. Phones send a stick, Attack, Ability, and a hero. */
 (function (root) {
@@ -10,8 +10,59 @@
     { hp: 130, speed: 200, atkCd: 0.46, abCd: 4.0, range: 104, dmg: 28 },
     { hp: 124, speed: 198, atkCd: 0.32, abCd: 4.4, range: 360, dmg: 24 },
     { hp: 108, speed: 252, atkCd: 0.2, abCd: 3.2, range: 72, dmg: 13 },
-    { hp: 122, speed: 190, atkCd: 0.5, abCd: 4.8, range: 96, dmg: 26 }
+    { hp: 122, speed: 190, atkCd: 0.5, abCd: 4.8, range: 96, dmg: 26 },
+    { hp: 112, speed: 214, atkCd: 0.36, abCd: 4.2, range: 340, dmg: 22 },
+    { hp: 142, speed: 186, atkCd: 0.52, abCd: 5.0, range: 120, dmg: 32 }
   ];
+  var BOON_KINDS = ["chain", "frost", "boom", "vamp", "split", "fire", "giant", "bash", "boots", "power", "heart", "crit"];
+  var CLASS_N = 6;
+
+  function emptyKit() {
+    return { chain: 0, frost: 0, boom: 0, vamp: 0, split: 0, fire: 0, giant: 0, bash: 0, boots: 0, power: 0, heart: 0, crit: 0 };
+  }
+
+  function kitOf(p) {
+    if (!p.kit) p.kit = emptyKit();
+    return p.kit;
+  }
+
+  function kitCount(p) {
+    var k = kitOf(p);
+    var n = 0;
+    var i;
+    for (i = 0; i < BOON_KINDS.length; i++) n += k[BOON_KINDS[i]] || 0;
+    return n;
+  }
+
+  function rng(state) {
+    state.seed = (state.seed * 1103515245 + 12345) & 0x7fffffff;
+    return state.seed / 0x7fffffff;
+  }
+
+  function irand(state, n) {
+    return Math.floor(rng(state) * n);
+  }
+
+  function diffOf(state) {
+    var d = state && state.diff ? state.diff : "classic";
+    if (d === "chill") return { spd: 0.82, haz: 1.28, hp: 0.86, dmg: 0.78, rew: 1.15, aggro: 0.86 };
+    if (d === "nightmare") return { spd: 1.22, haz: 0.76, hp: 1.28, dmg: 1.22, rew: 1.4, aggro: 1.2 };
+    return { spd: 1, haz: 1, hp: 1, dmg: 1, rew: 1, aggro: 1 };
+  }
+
+  function loopMul(state) {
+    var L = state && state.loop ? state.loop : 1;
+    if (L < 1) L = 1;
+    return 1 + (L - 1) * 0.3;
+  }
+
+  function scaleHp(state, hp) {
+    return Math.round(hp * diffOf(state).hp * loopMul(state));
+  }
+
+  function scaleSpd(state, spd) {
+    return spd * diffOf(state).spd * (1 + ((state.loop || 1) - 1) * 0.08);
+  }
 
   function create() {
     return {
@@ -37,13 +88,18 @@
       zones: [],
       boons: [],
       fx: [],
+      seed: 1,
+      diff: "classic",
+      loop: 1,
+      runT: 0,
+      vaultOpen: 0,
       stats: { opens: 0, picks: 0, revives: 0, phases: {} }
     };
   }
 
   function stat(cls) {
     var n = cls || 0;
-    if (n < 0 || n > 3) n = 0;
+    if (n < 0 || n >= CLASS_N) n = 0;
     return STATS[n];
   }
 
@@ -66,7 +122,11 @@
       saves: 0,
       swift: 0,
       relic: 0,
+      kit: emptyKit(),
+      fireT: 0,
+      rageT: 0,
       boonLv: -1,
+      shrineLv: -1,
       down: false,
       revive: 0,
       haste: 0,
@@ -106,15 +166,20 @@
     p.speed = s.speed;
     p.range = s.range;
     p.dmg = s.dmg;
+    if (p.kit && p.kit.boots) p.swift = p.kit.boots;
+    if (p.kit && p.kit.power) p.relic = p.kit.power;
   }
 
   function reposition(state) {
     var i, p, n = state.players.length;
-    var x0 = state.level >= 3 ? 210 : 190;
+    var x0 = (state.level % 4) >= 3 ? 210 : 190;
+    var gap = n > 5 ? 42 : n > 3 ? 52 : 64;
     for (i = 0; i < n; i++) {
       p = state.players[i];
       p.x = x0;
-      p.y = 270 + (i - (n - 1) / 2) * 64;
+      p.y = 270 + (i - (n - 1) / 2) * gap;
+      if (p.y < 120) p.y = 120;
+      if (p.y > 430) p.y = 430;
       p.iframes = 0.8;
       p.kx = 0;
       p.ky = 0;
@@ -207,25 +272,72 @@
   }
 
   function prop(state, kind, x, y) {
-    state.props.push({ id: state.seq++, kind: kind, x: x, y: y, hp: 1, r: kind === "chest" ? 18 : 16 });
+    state.props.push({
+      id: state.seq++,
+      kind: kind,
+      x: x,
+      y: y,
+      hp: 1,
+      r: kind === "chest" || kind === "vault" ? 20 : kind === "shrine" ? 22 : 16,
+      locked: kind === "vault" ? 1 : 0
+    });
   }
 
   function hazard(state, kind, x, y, r) {
+    var grate = kind === "grate" || kind === "vent";
+    var spike = kind === "spike";
     state.hazards.push({
       kind: kind,
       x: x,
       y: y,
       r: r,
-      t: kind === "grate" ? 1.2 : 0.4,
-      period: kind === "grate" ? 2.9 : 2.5,
-      hotDur: kind === "grate" ? 0.42 : 0.5,
+      t: grate ? 1.2 : 0.4,
+      period: grate ? 2.9 : spike ? 2.6 : 2.5,
+      hotDur: grate ? 0.42 : spike ? 0.38 : 0.5,
       mode: "idle"
+    });
+  }
+
+  function spawnMini(state, kind) {
+    var n = state.players.length || 1;
+    var hp = scaleHp(state, (kind === "magma" ? 210 : 190) + (n - 1) * 70);
+    state.foes.push({
+      id: state.seq++,
+      kind: kind,
+      mini: 1,
+      x: 710,
+      y: 250,
+      hp: hp,
+      maxHp: hp,
+      r: 34,
+      speed: scaleSpd(state, kind === "magma" ? 70 : 58),
+      flash: 0,
+      hurt: 0,
+      t: 0,
+      phase: 1,
+      modeT: 0.5,
+      puff: 0,
+      dying: 0,
+      spin: 0,
+      swing: 0,
+      stun: 0,
+      slamT: 0,
+      slamR: 0,
+      slamBig: 0,
+      fanT: 0,
+      aim: 0,
+      summoned: 0,
+      kx: 0,
+      ky: 0,
+      sq: 1,
+      wind: 0,
+      born: 0.55
     });
   }
 
   function spawnBoss(state) {
     var n = state.players.length || 1;
-    var hp = 440 + (n - 1) * 150;
+    var hp = scaleHp(state, 440 + (n - 1) * 150);
     state.foes.push({
       id: state.seq++,
       kind: "boss",
@@ -234,7 +346,7 @@
       hp: hp,
       maxHp: hp,
       r: 52,
-      speed: 62,
+      speed: scaleSpd(state, 62),
       flash: 0,
       hurt: 0,
       t: 0,
@@ -249,6 +361,8 @@
       slamR: 0,
       slamBig: 0,
       summoned: 0,
+      fanT: 0,
+      aim: 0,
       kx: 0,
       ky: 0,
       sq: 1,
@@ -257,7 +371,23 @@
     state.stats.phases[1] = 1;
   }
 
+  function placeHaz(state, kind, x, y, r) {
+    var d = diffOf(state);
+    hazard(state, kind, x, y, r);
+    var h = state.hazards[state.hazards.length - 1];
+    h.period = h.period * d.haz;
+    h.hotDur = h.hotDur / Math.max(0.7, d.haz);
+  }
+
+  function jitter(state, x, y, span) {
+    return {
+      x: x + (rng(state) - 0.5) * span,
+      y: y + (rng(state) - 0.5) * span
+    };
+  }
+
   function spawnLevel(state) {
+    var floor, themes, nFoes, kind, hp, spd, rad, i, spot, extra;
     state.foes = [];
     state.shots = [];
     state.props = [];
@@ -265,33 +395,68 @@
     state.hazards = [];
     state.zones = [];
     state.boons = [];
-    var themes = ["crypt", "sewer", "lava", "hall"];
-    state.theme = themes[state.level] || "crypt";
+    state.vaultOpen = 0;
+    themes = ["crypt", "sewer", "lava", "hall"];
+    floor = state.level % 4;
+    state.theme = themes[floor] || "crypt";
     if (!state.stats.floors) state.stats.floors = {};
     state.stats.floors[state.level] = state.theme;
-    if (state.level <= 0) {
-      ringSpawn(state, "bone", 3, 48, 46, 18);
+    extra = (state.loop || 1) > 1 ? 1 : 0;
+    if (floor === 0) {
+      nFoes = 3 + extra;
+      kind = "bone";
+      hp = scaleHp(state, 48);
+      spd = scaleSpd(state, 46);
+      rad = 18;
+      ringSpawn(state, kind, nFoes, hp, spd, rad);
       prop(state, "crate", 300, 168);
       prop(state, "barrel", 318, 300);
       prop(state, "crate", 300, 400);
       prop(state, "chest", 230, 270);
       prop(state, "chest", 800, 150);
-    } else if (state.level === 1) {
-      ringSpawn(state, "slime", 4, 34, 62, 18);
+      spot = jitter(state, 560, 150, 40);
+      placeHaz(state, "spike", spot.x, spot.y, 32);
+      spot = jitter(state, 640, 400, 36);
+      placeHaz(state, "spike", spot.x, spot.y, 30);
+      prop(state, "vault", 820, 270);
+      state.props[state.props.length - 1].locked = 1;
+      state.props[state.props.length - 1].hp = 1;
+      prop(state, "switch", 430, 430);
+      prop(state, "shrine", 150, 400);
+    } else if (floor === 1) {
+      nFoes = 3 + extra;
+      ringSpawn(state, "slime", nFoes, scaleHp(state, 34), scaleSpd(state, 62), 18);
+      spawnMini(state, "gator");
       prop(state, "crate", 280, 200);
       prop(state, "chest", 240, 360);
-      hazard(state, "puddle", 470, 150, 36);
-      hazard(state, "puddle", 820, 400, 42);
-    } else if (state.level === 2) {
-      ringSpawn(state, "bat", 4, 30, 100, 16);
+      placeHaz(state, "puddle", 470, 150, 36);
+      placeHaz(state, "puddle", 820, 400, 42);
+      spot = jitter(state, 600, 300, 50);
+      placeHaz(state, "puddle", spot.x, spot.y, 34);
+      prop(state, "vault", 800, 160);
+      state.props[state.props.length - 1].locked = 1;
+      prop(state, "switch", 360, 430);
+      prop(state, "shrine", 150, 160);
+    } else if (floor === 2) {
+      nFoes = 3 + extra;
+      ringSpawn(state, "bat", nFoes, scaleHp(state, 30), scaleSpd(state, 100), 16);
+      spawnMini(state, "magma");
       prop(state, "barrel", 270, 180);
       prop(state, "chest", 250, 390);
-      hazard(state, "grate", 520, 120, 34);
-      hazard(state, "grate", 800, 430, 34);
+      placeHaz(state, "grate", 520, 120, 34);
+      placeHaz(state, "grate", 800, 430, 34);
+      spot = jitter(state, 620, 280, 40);
+      placeHaz(state, "vent", spot.x, spot.y, 36);
+      prop(state, "vault", 810, 250);
+      state.props[state.props.length - 1].locked = 1;
+      prop(state, "switch", 400, 140);
+      prop(state, "shrine", 150, 400);
     } else {
       spawnBoss(state);
       prop(state, "urn", 140, 150);
       prop(state, "urn", 140, 400);
+      placeHaz(state, "spike", 360, 150, 28);
+      placeHaz(state, "vent", 360, 400, 30);
     }
   }
 
@@ -375,11 +540,17 @@
     }
   }
 
-  function start(state, roster) {
+  function start(state, roster, diff) {
     var i;
     state.phase = "ready";
     state.level = 0;
     state.time = 0;
+    state.runT = 0;
+    state.loop = 1;
+    state.diff = diff === "chill" || diff === "nightmare" ? diff : "classic";
+    state.seed = ((Date.now ? Date.now() : 1) ^ ((roster && roster.length) || 1) * 9973) & 0x7fffffff;
+    if (!state.seed) state.seed = 12345;
+    state.vaultOpen = 0;
     state.phaseT = 0;
     state.downT = 0;
     state.shake = 0;
@@ -398,7 +569,7 @@
     state.fx = [];
     state.theme = "crypt";
     state.seq = 1;
-    state.stats = { opens: 0, picks: 0, revives: 0, phases: {} };
+    state.stats = { opens: 0, picks: 0, revives: 0, phases: {}, floors: {} };
     for (i = 0; i < roster.length; i++) state.players.push(makePlayer(roster[i], i, 0));
     reposition(state);
   }
@@ -508,8 +679,11 @@
 
   function dmgOf(p, base) {
     var n = base;
+    var kit = p ? kitOf(p) : null;
     if (p && p.relic > 0) n = Math.round(n * (1 + p.relic * 0.28));
+    if (kit && kit.power) n = Math.round(n * (1 + kit.power * 0.18));
     if (p && p.powerT > 0) n = Math.round(n * 1.7);
+    if (kit && kit.crit && Math.random() < 0.12 * kit.crit) n = Math.round(n * 1.85);
     return n;
   }
 
@@ -528,6 +702,7 @@
   function hurtPlayer(state, p, n, ev, sx, sy) {
     if (!p || p.down || p.iframes > 0 || state.grace > 0) return;
     if (p.dashT > 0 && (p.cls === 0)) return;
+    n = Math.max(1, Math.round(n * diffOf(state).dmg));
     p.hp -= n;
     p.flash = 0.18;
     p.iframes = 0.95;
@@ -551,20 +726,72 @@
     }
   }
 
-  function hurtFoe(state, f, n, ev, attacker) {
+  function unlockVaults(state, ev) {
+    var i, pr;
+    state.vaultOpen = 1;
+    for (i = 0; i < state.props.length; i++) {
+      pr = state.props[i];
+      if (pr.kind === "vault") pr.locked = 0;
+    }
+    if (ev) ev.push("vault");
+  }
+
+  function applyBoons(state, f, n, ev, attacker) {
+    var kit, i, o, dx, dy, best, bestD, d;
+    if (!attacker || !f) return;
+    kit = kitOf(attacker);
+    if (kit.bash) knock(f, attacker.x, attacker.y, 180 + kit.bash * 40);
+    if (kit.frost) {
+      f.stun = Math.max(f.stun || 0, 0.35 + kit.frost * 0.15);
+      f.slowT = 1.4 + kit.frost * 0.3;
+      state.fx.push({ k: "ring", x: f.x, y: f.y, t: 0, life: 0.4, c: 1, tint: "frost" });
+      ev.push("frost");
+    }
+    if (kit.vamp) {
+      healPlayer(state, attacker, 4 + kit.vamp * 3, ev);
+      state.fx.push({ k: "heartpop", x: attacker.x, y: attacker.y - 30, t: 0, life: 0.45 });
+    }
+    if (kit.fire) {
+      state.zones.push({ k: "fire", x: f.x, y: f.y, r: 28 + kit.fire * 6, t: 0, life: 1.1, dmg: 6 + kit.fire * 3, hit: {}, owner: attacker.id });
+      ev.push("fire");
+    }
+    if (kit.chain) {
+      best = null;
+      bestD = 1e12;
+      for (i = 0; i < state.foes.length; i++) {
+        o = state.foes[i];
+        if (o === f || o.hp <= 0 || o.born > 0) continue;
+        dx = o.x - f.x;
+        dy = o.y - f.y;
+        d = dx * dx + dy * dy;
+        if (d < bestD && d < 220 * 220) {
+          bestD = d;
+          best = o;
+        }
+      }
+      if (best) {
+        state.fx.push({ k: "chain", x: f.x, y: f.y, x2: best.x, y2: best.y, t: 0, life: 0.22 });
+        hurtFoe(state, best, Math.round(n * (0.45 + kit.chain * 0.12)), ev, attacker, 1);
+        ev.push("chain");
+      }
+    }
+  }
+
+  function hurtFoe(state, f, n, ev, attacker, skipBoon) {
     if (!f || f.hp <= 0 || f.dying > 0 || f.born > 0) return;
     f.hp -= n;
     f.flash = 0.16;
     f.hurt = 0.12;
     f.sq = 0.74;
-    state.hold = f.kind === "boss" ? 0.045 : 0.028;
+    state.hold = f.kind === "boss" || f.mini ? 0.045 : 0.028;
     if (attacker) {
       attacker.score += n;
-      knock(f, attacker.x, attacker.y, f.kind === "boss" ? 40 : 160);
+      knock(f, attacker.x, attacker.y, f.kind === "boss" || f.mini ? 40 : 160);
     }
-    floatNum(state, f.x, f.y - (f.kind === "boss" ? 96 : 40), n, 0, 0);
+    floatNum(state, f.x, f.y - (f.kind === "boss" ? 96 : f.mini ? 62 : 40), n, 0, 0);
     ev.push("hit");
     noteCombo(state, f.x, f.y, ev);
+    if (attacker && !skipBoon) applyBoons(state, f, n, ev, attacker);
     if (f.hp > 0) return;
     f.hp = 0;
     if (attacker) attacker.kills = (attacker.kills || 0) + 1;
@@ -579,6 +806,14 @@
     }
     poof(state, f.x, f.y);
     ev.push("poof");
+    if (f.mini) {
+      state.drops.push({ id: state.seq++, kind: "heart", x: f.x - 18, y: f.y, t: 0, life: 16 });
+      state.drops.push({ id: state.seq++, kind: "star", x: f.x + 18, y: f.y, t: 0, life: 16 });
+      prop(state, "chest", f.x, f.y + 28);
+      unlockVaults(state, ev);
+      burst(state, f.x, f.y, 12, 140, 0.7, "coin");
+      ev.push("chest");
+    }
   }
 
   function healPlayer(state, p, n, ev) {
@@ -611,6 +846,25 @@
     var kind, roll;
     pr.hp = 0;
     state.stats.opens += 1;
+    if (pr.kind === "vault") {
+      if (pr.locked) {
+        pr.hp = 1;
+        return;
+      }
+      roll = irand(state, BOON_KINDS.length);
+      kind = "star";
+      ev.push("vault");
+      poof(state, pr.x, pr.y);
+      burst(state, pr.x, pr.y - 6, 8, 100, 0.5, "star");
+      state.drops.push({ id: state.seq++, kind: "heart", x: pr.x - 14, y: pr.y, t: 0, life: 16 });
+      state.drops.push({ id: state.seq++, kind: "star", x: pr.x + 14, y: pr.y, t: 0, life: 16 });
+      grantBoon(state, nearest(state, pr.x, pr.y), BOON_KINDS[roll], ev);
+      return;
+    }
+    if (pr.kind === "switch" || pr.kind === "shrine") {
+      pr.hp = 1;
+      return;
+    }
     if (pr.kind === "chest") {
       roll = state.level % 3;
       kind = roll === 0 ? "heart" : roll === 1 ? "boots" : "star";
@@ -630,6 +884,7 @@
     for (i = 0; i < state.props.length; i++) {
       pr = state.props[i];
       if (pr.hp <= 0) continue;
+      if (pr.kind === "switch" || pr.kind === "shrine") continue;
       dx = pr.x - x;
       dy = pr.y - y;
       if (dx * dx + dy * dy < (reach + pr.r) * (reach + pr.r)) breakProp(state, pr, ev);
@@ -651,40 +906,55 @@
     });
   }
 
+  function shootHero(state, p, ang, speed, kind, pierce) {
+    var kit = kitOf(p);
+    state.shots.push({
+      team: "p",
+      k: kind,
+      x: p.x + Math.cos(ang) * 28,
+      y: p.y + Math.sin(ang) * 18,
+      vx: Math.cos(ang) * speed,
+      vy: Math.sin(ang) * speed,
+      t: 0,
+      life: kit.boom ? 1.15 : 0.85,
+      dmg: dmgOf(p, p.dmg),
+      pierce: pierce || kit.boom ? 1 : 0,
+      boom: kit.boom ? 1 : 0,
+      back: 0,
+      r: kind === "arrow" ? 10 : 12,
+      hit: {},
+      c: p.color,
+      owner: p.id
+    });
+  }
+
   function doAttack(state, p, ev) {
-    var i, f, dx, dy, dist, ang, diff, reach, dmg, arc;
+    var i, f, dx, dy, dist, ang, diff, reach, dmg, arc, kit, s, extra;
     p.atkCd = p.atkMax;
     p.atkT = 0.16;
     p.sq = 1.14;
-    reach = p.cls === 1 ? 46 : p.range;
-    arc = p.cls === 0 ? 1.35 : p.cls === 3 ? 1.15 : 0.9;
-    if (p.cls === 1) {
-      dx = Math.cos(p.face);
-      dy = Math.sin(p.face);
-      state.shots.push({
-        team: "p",
-        k: "bolt",
-        x: p.x + dx * 28,
-        y: p.y + dy * 18,
-        vx: dx * 460,
-        vy: dy * 460,
-        t: 0,
-        life: 0.85,
-        dmg: dmgOf(p, p.dmg),
-        pierce: 1,
-        r: 12,
-        hit: {},
-        c: p.color,
-        owner: p.id
-      });
-      ev.push("bolt");
+    kit = kitOf(p);
+    reach = p.cls === 1 || p.cls === 4 ? 46 : p.range;
+    if (kit.giant) reach += 28 + kit.giant * 8;
+    arc = p.cls === 0 ? 1.35 : p.cls === 3 ? 1.15 : p.cls === 5 ? 1.55 : 0.9;
+    if (kit.giant) arc += 0.35;
+    if (p.cls === 1 || p.cls === 4) {
+      ang = p.face || 0;
+      shootHero(state, p, ang, p.cls === 4 ? 520 : 460, p.cls === 4 ? "arrow" : "bolt", 1);
+      if (kit.split) {
+        extra = 0.22 + kit.split * 0.06;
+        shootHero(state, p, ang - extra, p.cls === 4 ? 500 : 440, p.cls === 4 ? "arrow" : "bolt", 1);
+        shootHero(state, p, ang + extra, p.cls === 4 ? 500 : 440, p.cls === 4 ? "arrow" : "bolt", 1);
+      }
+      ev.push(p.cls === 4 ? "arrow" : "bolt");
       return;
     }
     dmg = dmgOf(p, p.dmg);
     if (p.cls === 2) ev.push("dagger");
     else if (p.cls === 3) ev.push("mace");
+    else if (p.cls === 5) ev.push("axe");
     else ev.push("swing");
-    slashFx(state, p, 0.16, p.cls === 0 || p.cls === 3);
+    slashFx(state, p, 0.16, p.cls === 0 || p.cls === 3 || p.cls === 5 || kit.giant);
     if (p.cls === 2) {
       state.fx.push({
         k: "slash",
@@ -699,6 +969,9 @@
         c: p.color
       });
     }
+    if (kit.split) {
+      shootHero(state, p, p.face || 0, 380, "blade", 0);
+    }
     for (i = 0; i < state.foes.length; i++) {
       f = state.foes[i];
       dx = f.x - p.x;
@@ -712,10 +985,11 @@
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (diff > arc || diff < -arc) continue;
       }
-      hurtFoe(state, f, f.kind === "boss" ? dmg : dmg + 2, ev, p);
-      if (p.cls === 3) knock(f, p.x, p.y, 220);
+      hurtFoe(state, f, f.kind === "boss" || f.mini ? dmg : dmg + 2, ev, p);
+      if (p.cls === 3 || p.cls === 5) knock(f, p.x, p.y, p.cls === 5 ? 260 : 220);
     }
-    hitProps(state, p.x + Math.cos(p.face) * 36, p.y + Math.sin(p.face) * 24, p.cls === 0 ? 56 : 40, ev);
+    hitProps(state, p.x + Math.cos(p.face) * 36, p.y + Math.sin(p.face) * 24, p.cls === 0 || p.cls === 5 ? 56 : 40, ev);
+    s = kit;
   }
 
   function doAbility(state, p, ev) {
@@ -759,6 +1033,30 @@
       p.iframes = 0.22;
       p.dashHit = {};
       ev.push("blink");
+      return;
+    }
+    if (p.cls === 4) {
+      ang = p.face || 0;
+      shootHero(state, p, ang - 0.28, 500, "arrow", 1);
+      shootHero(state, p, ang, 540, "arrow", 1);
+      shootHero(state, p, ang + 0.28, 500, "arrow", 1);
+      ev.push("volley");
+      return;
+    }
+    if (p.cls === 5) {
+      ev.push("whirl");
+      state.fx.push({ k: "slash", x: p.x, y: p.y, face: 0, omni: 1, wide: 1, cls: 5, t: 0, life: 0.28, c: p.color });
+      p.rageT = 2.4;
+      for (i = 0; i < state.foes.length; i++) {
+        f = state.foes[i];
+        dx = f.x - p.x;
+        dy = f.y - p.y;
+        if (dx * dx + dy * dy < (118 + f.r) * (118 + f.r)) {
+          hurtFoe(state, f, dmgOf(p, f.kind === "boss" || f.mini ? 20 : 26), ev, p);
+          knock(f, p.x, p.y, 240);
+        }
+      }
+      hitProps(state, p.x, p.y, 70, ev);
       return;
     }
     ev.push("heal");
@@ -811,6 +1109,8 @@
       p.speedT -= dt;
       p.powerT -= dt;
       p.trail -= dt;
+      if (p.rageT > 0) p.rageT -= dt;
+      if (p.fireT > 0) p.fireT -= dt;
       if (p.sq < 1) p.sq += dt * 3.2;
       else if (p.sq > 1) p.sq -= dt * 3.2;
       if (p.sq > 0.98 && p.sq < 1.02) p.sq = 1;
@@ -831,12 +1131,16 @@
         if (p.cls === 0) dashHit(state, p, ev);
       } else if (mag > 0.16) {
         p.face = Math.atan2(y, x);
-        spd = p.speed * (1 + (p.swift || 0) * 0.22) * (p.speedT > 0 ? 1.48 : 1);
+        spd = p.speed * (1 + (p.swift || 0) * 0.22) * (p.speedT > 0 ? 1.48 : 1) * (p.rageT > 0 ? 1.18 : 1);
         p.x += x * spd * dt;
         p.y += y * spd * dt;
         if ((p.speedT > 0 || p.swift > 0) && p.trail <= 0) {
           p.trail = 0.06;
           state.fx.push({ k: "trail", x: p.x, y: p.y, t: 0, life: 0.28, c: p.color });
+        }
+        if (kitOf(p).fire && p.fireT <= 0) {
+          p.fireT = 0.18;
+          state.zones.push({ k: "fire", x: p.x, y: p.y, r: 22, t: 0, life: 0.7, dmg: 5, hit: {}, owner: p.id });
         }
       }
       p.x += p.kx * dt;
@@ -959,9 +1263,17 @@
     f.sq += (1 - f.sq) * Math.min(1, dt * 6);
     if (f.stun > 0) {
       f.modeT = 0;
+      f.fanT = 0;
       return;
     }
     aim = p ? Math.atan2(p.y - f.y, p.x - f.x) : 0;
+    if (f.fanT > 0) {
+      f.fanT -= dt;
+      f.aim = aim;
+      f.puff = 0.4;
+      if (f.fanT <= 0) fan(state, f, f.aim || aim, phase === 3 ? 5 : 5, phase === 3 ? 1.35 : 0.95, phase === 3 ? 155 : 175, ev);
+      return;
+    }
     if (f.slamT > 0) {
       f.slamT -= dt;
       f.sq = 1.18;
@@ -979,7 +1291,8 @@
       f.y += dy / d * f.speed * dt;
       if (f.modeT > 2.55) {
         f.modeT = 0;
-        fan(state, f, aim, 5, 0.95, 175, ev);
+        f.fanT = 0.85;
+        f.aim = aim;
       }
     } else if (phase === 2) {
       if (p) {
@@ -1006,8 +1319,9 @@
         f.x += dx / d * (f.speed + 18) * dir * dt;
         f.y += dy / d * (f.speed + 18) * dir * dt;
       }
-      if (f.modeT > 1.55 && f.modeT < 1.7 && f.puff <= 0) {
-        fan(state, f, aim, 5, 1.35, 155, ev);
+      if (f.modeT > 1.55 && f.modeT < 1.7 && f.puff <= 0 && !(f.fanT > 0)) {
+        f.fanT = 0.7;
+        f.aim = aim;
       }
       if (f.modeT > 1.7) {
         f.modeT = 0;
@@ -1037,6 +1351,7 @@
     f.x += (f.kx || 0) * dt;
     f.y += (f.ky || 0) * dt;
     if (f.sq < 1) f.sq += dt * 4;
+    if (f.slowT > 0) f.slowT -= dt;
     if (!p || f.stun > 0) return;
     dx = p.x - f.x;
     dy = p.y - f.y;
@@ -1059,8 +1374,8 @@
       } else {
         if (f.wind < 0) f.wind += dt;
         else f.wind = 0;
-        f.x += dx / d * f.speed * dt;
-        f.y += dy / d * f.speed * dt;
+        f.x += dx / d * f.speed * (f.slowT > 0 ? 0.5 : 1) * dt;
+        f.y += dy / d * f.speed * (f.slowT > 0 ? 0.5 : 1) * dt;
       }
       return;
     }
@@ -1080,8 +1395,8 @@
       } else {
         if (f.wind < 0) f.wind += dt;
         else f.wind = 0;
-        f.x += dx / d * f.speed * dt;
-        f.y += dy / d * f.speed * dt;
+        f.x += dx / d * f.speed * (f.slowT > 0 ? 0.5 : 1) * dt;
+        f.y += dy / d * f.speed * (f.slowT > 0 ? 0.5 : 1) * dt;
       }
       return;
     }
@@ -1111,8 +1426,63 @@
         dx += Math.sin(state.time * 4 + f.t) * 30;
         dy += Math.cos(state.time * 3 + f.t) * 16;
         d = Math.sqrt(dx * dx + dy * dy) || 1;
-        f.x += dx / d * f.speed * 0.72 * dt;
-        f.y += dy / d * f.speed * 0.72 * dt;
+        f.x += dx / d * f.speed * 0.72 * (f.slowT > 0 ? 0.5 : 1) * dt;
+        f.y += dy / d * f.speed * 0.72 * (f.slowT > 0 ? 0.5 : 1) * dt;
+      }
+    }
+  }
+
+  function updateMini(state, f, p, dt, ev) {
+    var dx, dy, d, aim;
+    f.stun -= dt;
+    if (f.stun < 0) f.stun = 0;
+    f.swing -= dt;
+    f.sq += (1 - f.sq) * Math.min(1, dt * 6);
+    if (f.stun > 0) return;
+    aim = p ? Math.atan2(p.y - f.y, p.x - f.x) : 0;
+    if (f.slamT > 0) {
+      f.slamT -= dt;
+      f.sq = 1.16;
+      if (f.slamT <= 0) {
+        f.slamR = f.slamR || 96;
+        fireSlam(state, f, ev);
+      }
+      return;
+    }
+    if (f.fanT > 0) {
+      f.fanT -= dt;
+      f.aim = aim;
+      if (f.fanT <= 0) {
+        if (f.kind === "magma") {
+          state.hazards.push({ kind: "vent", x: p ? p.x : f.x, y: p ? p.y : f.y, r: 40, t: 0, period: 1.4, hotDur: 0.7, mode: "warn" });
+          ev.push("slam");
+        } else {
+          fan(state, f, f.aim || aim, 3, 0.7, 150, ev);
+        }
+      }
+      return;
+    }
+    if (p) {
+      dx = p.x - f.x;
+      dy = p.y - f.y;
+      d = Math.sqrt(dx * dx + dy * dy) || 1;
+      f.x += dx / d * f.speed * (f.slowT > 0 ? 0.5 : 1) * dt;
+      f.y += dy / d * f.speed * (f.slowT > 0 ? 0.5 : 1) * dt;
+      if (d < f.r + 10 && f.swing <= 0) {
+        hurtPlayer(state, p, 8, ev, f.x, f.y);
+        f.swing = 1.1;
+      }
+    }
+    f.modeT += dt;
+    if (f.modeT > 2.15) {
+      f.modeT = 0;
+      if (f.kind === "gator") {
+        f.slamT = 1.05;
+        f.slamR = 100;
+        f.slamBig = 0;
+      } else {
+        f.fanT = 0.9;
+        f.aim = aim;
       }
     }
   }
@@ -1140,6 +1510,7 @@
       }
       p = nearest(state, f.x, f.y);
       if (f.kind === "boss") updateBoss(state, f, p, dt, ev);
+      else if (f.mini) updateMini(state, f, p, dt, ev);
       else updateSmall(state, f, p, dt, ev);
       clampBody(f, f.r * 0.4);
       if (f.hp > 0 || (f.kind === "boss" && f.dying > 0)) live.push(f);
@@ -1163,6 +1534,12 @@
     for (i = 0; i < state.shots.length; i++) {
       s = state.shots[i];
       s.t += dt;
+      if (s.boom && !s.back && s.t > s.life * 0.48) {
+        s.back = 1;
+        s.vx *= -1;
+        s.vy *= -1;
+        s.hit = {};
+      }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       if (s.team === "p") {
@@ -1213,11 +1590,12 @@
           z.hit[f.id] = 1;
           owner = null;
           for (p = 0; p < state.players.length; p++) if (state.players[p].id === z.owner) owner = state.players[p];
-          hurtFoe(state, f, z.dmg, ev, owner);
+          hurtFoe(state, f, z.dmg, ev, owner, 1);
         }
       }
       if (z.t < z.life) live.push(z);
     }
+    if (live.length > 48) live = live.slice(live.length - 48);
     state.zones = live;
   }
 
@@ -1237,7 +1615,12 @@
         if (p.down) continue;
         dx = p.x - h.x;
         dy = p.y - h.y;
-        if (dx * dx + dy * dy < (h.r - 4) * (h.r - 4)) hurtPlayer(state, p, 6, ev, h.x, h.y);
+        if (dx * dx + dy * dy < (h.r - 4) * (h.r - 4)) {
+          hurtPlayer(state, p, h.kind === "puddle" ? 5 : 6, ev, h.x, h.y);
+          if (h.kind === "puddle") ev.push("poison");
+          else if (h.kind === "spike") ev.push("spike");
+          else ev.push("vent");
+        }
       }
     }
   }
@@ -1320,14 +1703,46 @@
     }
   }
 
-  function spawnBoons(state) {
-    var kinds = ["boots", "power", "heart"];
-    var xs = [190, 480, 770];
-    var i;
-    state.boons = [];
-    for (i = 0; i < 3; i++) {
-      state.boons.push({ kind: kinds[i], x: xs[i], y: 430 });
+  function grantBoon(state, p, kind, ev) {
+    var kit;
+    if (!p || p.down) return;
+    kit = kitOf(p);
+    if (!kind) kind = "power";
+    kit[kind] = (kit[kind] || 0) + 1;
+    if (kind === "boots") p.swift = kit.boots;
+    else if (kind === "power") p.relic = kit.power;
+    else if (kind === "heart") {
+      if (!p.heart) p.heart = Math.round(p.maxHp / (p.pips || 5));
+      p.pips = (p.pips || 5) + 1;
+      p.maxHp += p.heart;
+      p.hp += p.heart;
+      if (p.hp > p.maxHp) p.hp = p.maxHp;
+      floatNum(state, p.x, p.y - 46, p.heart, 0, 1);
+      ev.push("heal");
     }
+    state.fx.push({ k: "heartpop", x: p.x, y: p.y - 28, t: 0, life: 0.7 });
+    burst(state, p.x, p.y - 10, 8, 110, 0.5, "star");
+    ev.push("boon");
+    ev.push(kind);
+  }
+
+  function spawnBoons(state) {
+    var xs = [190, 480, 770];
+    var i, pick, used, n, guard;
+    state.boons = [];
+    used = {};
+    for (i = 0; i < 3; i++) {
+      guard = 0;
+      pick = BOON_KINDS[(state.level * 3 + i + irand(state, BOON_KINDS.length)) % BOON_KINDS.length];
+      while (used[pick] && guard < 12) {
+        pick = BOON_KINDS[irand(state, BOON_KINDS.length)];
+        guard += 1;
+      }
+      used[pick] = 1;
+      state.boons.push({ kind: pick, x: xs[i], y: 430 });
+    }
+    n = state.boons.length;
+    if (n < 3) state.boons.push({ kind: "boots", x: 480, y: 430 });
   }
 
   function claimBoons(state, ev) {
@@ -1342,20 +1757,34 @@
         dy = p.y - b.y;
         if (dx * dx + dy * dy > 42 * 42) continue;
         p.boonLv = state.level;
-        if (b.kind === "boots") p.swift = (p.swift || 0) + 1;
-        else if (b.kind === "power") p.relic = (p.relic || 0) + 1;
-        else {
-          if (!p.heart) p.heart = Math.round(p.maxHp / (p.pips || 5));
-          p.pips = (p.pips || 5) + 1;
-          p.maxHp += p.heart;
-          p.hp += p.heart;
-          if (p.hp > p.maxHp) p.hp = p.maxHp;
-          floatNum(state, p.x, p.y - 46, p.heart, 0, 1);
-          ev.push("heal");
+        grantBoon(state, p, b.kind, ev);
+      }
+    }
+  }
+
+  function tickRelics(state, ev) {
+    var i, j, pr, p, dx, dy, kind;
+    for (i = 0; i < state.props.length; i++) {
+      pr = state.props[i];
+      if (pr.hp <= 0) continue;
+      if (pr.kind !== "switch" && pr.kind !== "shrine") continue;
+      for (j = 0; j < state.players.length; j++) {
+        p = state.players[j];
+        if (p.down) continue;
+        dx = p.x - pr.x;
+        dy = p.y - pr.y;
+        if (dx * dx + dy * dy > 36 * 36) continue;
+        if (pr.kind === "switch" && !state.vaultOpen) {
+          unlockVaults(state, ev);
+          pr.hp = 0;
+          ev.push("switch");
+        } else if (pr.kind === "shrine" && p.shrineLv !== state.level) {
+          p.shrineLv = state.level;
+          hurtPlayer(state, p, 10, ev, pr.x, pr.y);
+          kind = BOON_KINDS[irand(state, BOON_KINDS.length)];
+          grantBoon(state, p, kind, ev);
+          ev.push("shrine");
         }
-        state.fx.push({ k: "heartpop", x: b.x, y: b.y - 28, t: 0, life: 0.7 });
-        burst(state, b.x, b.y - 10, 8, 110, 0.5, "star");
-        ev.push("boon");
       }
     }
   }
@@ -1375,7 +1804,7 @@
     reposition(state);
     spawnLevel(state);
     state.grace = 0.75;
-    if (state.level >= 3) {
+    if (state.level % 4 === 3) {
       state.phase = "bossintro";
       state.phaseT = 0;
       burst(state, 700, 200, 8, 40, 0.6, "star");
@@ -1384,7 +1813,30 @@
       state.phase = "fight";
       state.phaseT = 0;
       ev.push("go");
+      if (state.level % 4 === 1 || state.level % 4 === 2) ev.push("mini");
     }
+  }
+
+  function beginEndless(state) {
+    var i, p;
+    if (!state) return;
+    state.loop = (state.loop || 1) + 1;
+    state.level = 0;
+    state.phase = "ready";
+    state.phaseT = 0;
+    state.time = 0;
+    state.grace = 0;
+    state.foes = [];
+    state.shots = [];
+    state.fx = [];
+    for (i = 0; i < state.players.length; i++) {
+      p = state.players[i];
+      p.down = false;
+      p.hp = p.maxHp;
+      p.revive = 0;
+      p.iframes = 1.1;
+    }
+    reposition(state);
   }
 
   function mvpIndex(state) {
@@ -1443,6 +1895,7 @@
     }
     state.time += dt;
     state.phaseT += dt;
+    if (state.phase !== "victory" && state.phase !== "defeat" && state.phase !== "lobby") state.runT = (state.runT || 0) + dt;
     if (state.grace > 0) state.grace -= dt;
     state.shake -= dt * 18;
     if (state.shake < 0) state.shake = 0;
@@ -1497,6 +1950,7 @@
     updateZones(state, dt, ev);
     updateHazards(state, dt, ev);
     updateDrops(state, dt, ev);
+    tickRelics(state, ev);
     reviveTick(state, dt, ev);
     separate(state.players, 40);
     separate(state.foes, 36);
@@ -1504,7 +1958,8 @@
 
     if (state.phase === "defeat") return ev;
     if (!state.foes.length && state.phase === "fight") {
-      if (state.level >= 3) {
+      unlockVaults(state, ev);
+      if (state.level % 4 === 3) {
         state.phase = "victory";
         state.phaseT = 0;
         state.mvp = mvpIndex(state);
@@ -1556,7 +2011,7 @@
     if (!state) return out;
     boss = null;
     for (i = 0; i < state.foes.length; i++) {
-      if (state.foes[i].kind === "boss" && state.foes[i].hp > 0) boss = state.foes[i];
+      if ((state.foes[i].kind === "boss" || state.foes[i].mini) && state.foes[i].hp > 0) boss = state.foes[i];
     }
     reviver = "";
     revD = 1e12;
@@ -1622,7 +2077,7 @@
           continue;
         }
       }
-      if (state.phaseT < 2.4 || state.level >= 3) {
+      if (state.phaseT < 2.4 || state.level % 4 === 3) {
         pr = null;
         bestD = 170;
         for (j = 0; j < state.props.length; j++) {
@@ -1674,8 +2129,8 @@
       }
       if (c.x || c.y) continue;
       if (!best) continue;
-      d = steer(c, p.x, p.y, best.x, best.y, p.cls === 1 ? 150 : 48);
-      if (p.cls === 1) {
+      d = steer(c, p.x, p.y, best.x, best.y, p.cls === 1 || p.cls === 4 ? 150 : 48);
+      if (p.cls === 1 || p.cls === 4) {
         if (d < 340) c.atk = 1;
         if (d < 160 && p.abCd <= 0) c.ab = 1;
       } else {
@@ -1683,8 +2138,9 @@
         if (p.cls === 0 && d < 170 && d > 50 && p.abCd <= 0) c.ab = 1;
         if (p.cls === 2 && d < 210 && d > 60 && p.abCd <= 0) c.ab = 1;
         if (p.cls === 3 && p.hp < p.maxHp * 0.72 && p.abCd <= 0) c.ab = 1;
+        if (p.cls === 5 && d < 140 && p.abCd <= 0) c.ab = 1;
       }
-      if (boss && boss.stun > 0.2 && p.cls !== 1) {
+      if (boss && boss.stun > 0.2 && p.cls !== 1 && p.cls !== 4) {
         steer(c, p.x, p.y, boss.x, boss.y, 46);
         c.atk = 1;
       }
@@ -1696,8 +2152,10 @@
     W: W,
     H: H,
     STATS: STATS,
+    BOONS: BOON_KINDS,
     create: create,
     start: start,
+    beginEndless: beginEndless,
     syncPlayers: syncPlayers,
     step: step,
     bot: bot
