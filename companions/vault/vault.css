@@ -417,3 +417,18 @@
 .vh-over-award span { color: #8af2ce; font-weight: 800; font-size: 14px; margin-left: 10px; }
 
 .vh-welcome { width: -webkit-max-content; width: max-content; max-width: calc(100% - 24px); border-radius: 18px; }
+
+.vh-play-hero { min-height: 56px; font-size: 22px; letter-spacing: 0.06em; box-shadow: 0 0 18px rgba(232, 184, 74, 0.35); }
+.vh-settings-btn { margin-top: 10px; background: #171b24; color: #f4efe6; border-color: rgba(232, 184, 74, 0.45); }
+.vh-settings-panel { margin-top: 12px; padding: 12px; border-radius: 14px; border: 2px solid rgba(232, 184, 74, 0.4); background: #12151d; }
+.vh-settings-k { margin: 0 0 8px; font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #e8b84a; }
+.vh-settings-label { margin: 10px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #d7deeb; }
+.vh-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.vh-seg-btn { font: inherit; font-size: 14px; font-weight: 800; padding: 8px 12px; border-radius: 10px; border: 2px solid #3a4358; background: #1d2230; color: #f4efe6; }
+.vh-seg-btn.is-on { background: #e8b84a; color: #0d0f14; border-color: #ffe399; }
+.vh-seg-btn:disabled { opacity: 0.7; }
+.vh-settings-note { margin: 10px 0; font-size: 13px; color: #d7deeb; }
+.vh-choice-btn { min-height: 138px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28); }
+.vh-choice-head { font-size: 32px; }
+.vh-money-val { font-size: 34px; }
+.vh-badge, .vh-code-pill, .vh-host-pill, .vh-you-pill { letter-spacing: 0.08em; }

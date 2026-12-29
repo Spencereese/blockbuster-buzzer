@@ -29,7 +29,7 @@
   var ids = [
     "tv-room", "tv-mute", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code",
     "tv-msg", "tv-msg-text", "tv-new", "tv-lobby", "tv-code-big", "tv-link",
-    "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note", "vh-entry-art",
+    "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-settings", "tv-settings-panel", "tv-settings-close", "vh-entry-art",
     "vh-lobby-door", "tv-game", "vh-vault-pill", "vh-step-pill", "vh-deck-pill",
     "vh-traps-strip", "vh-timer-box", "vh-timer-val", "vh-floor-loot", "vh-relic-list",
     "vh-removed-val", "vh-card", "vh-card-tag", "vh-card-art", "vh-card-title",
@@ -216,10 +216,16 @@
 
   /* ---------- House Rules Timer ---------- */
   /* 12s per card, 10s once 2+ traps are already out in this vault, scaled by House Rules. */
+  function roomCfg() {
+    var raw = room && room.vault && room.vault.cfg ? room.vault.cfg : {};
+    return E.normCfg ? E.normCfg(raw) : { v: 5, relics: 1, t: 12 };
+  }
+
   function choiceSeconds() {
-    var base = BASE_CHOICE_SEC;
+    var cfg = roomCfg();
+    var base = cfg.t || BASE_CHOICE_SEC;
     var sec;
-    if (state && state.seenTraps && state.seenTraps.length >= 2) base = LATE_CHOICE_SEC;
+    if (state && state.seenTraps && state.seenTraps.length >= 2) base = Math.max(8, base - 2);
     sec = base;
     if (window.GnHouse && typeof window.GnHouse.scaleSec === "function") {
       sec = window.GnHouse.scaleSec(base);
@@ -294,7 +300,7 @@
     if (pCount < 2) return;
     clearPhaseTimer();
     cupReportedKey = "";
-    state = E.createGame(room.players);
+    state = E.createGame(room.players, null, roomCfg());
     roomRef.child("vault/ch").remove().catch(function () {});
     syncSnapshot(0, choiceSeconds());
     renderGame(publicState);
@@ -561,7 +567,46 @@
 
     var canStart = ids.length >= 2;
     if (els["tv-start"]) els["tv-start"].disabled = !canStart;
-    setText(els["tv-start-note"], canStart ? "Press OK or tap Start Heist on the host phone." : "Need at least 2 players to crack Vault 1.");
+    setText(els["tv-start-note"], canStart ? "Press OK or tap Play on the host phone." : "Need at least 2 players to crack Vault 1.");
+    paintCfg();
+  }
+
+  function paintCfg() {
+    var cfg = roomCfg();
+    var panel = els["tv-settings-panel"];
+    var btns, i, key, val, on;
+    if (!panel) return;
+    btns = panel.querySelectorAll("[data-cfg]");
+    for (i = 0; i < btns.length; i++) {
+      key = String(btns[i].getAttribute("data-cfg") || "").split(":");
+      val = key[1];
+      on = false;
+      if (key[0] === "v") on = String(cfg.v) === val;
+      if (key[0] === "t") on = String(cfg.t) === val;
+      if (key[0] === "relics") on = String(cfg.relics) === val;
+      btns[i].className = btns[i].className.replace(/ is-on/g, "") + (on ? " is-on" : "");
+    }
+  }
+
+  function writeCfg( partial) {
+    var cfg = roomCfg();
+    var k;
+    if (!roomRef || !isAuthority()) return;
+    for (k in partial) {
+      if (partial.hasOwnProperty(k)) cfg[k] = partial[k];
+    }
+    cfg = E.normCfg(cfg);
+    roomRef.child("vault/cfg").set(cfg).catch(function () {});
+  }
+
+  function toggleSettings(force) {
+    var panel = els["tv-settings-panel"];
+    var btn = els["tv-settings"];
+    var open;
+    if (!panel) return;
+    open = force === true || force === false ? force : panel.hasAttribute("hidden");
+    show(panel, open);
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function renderGame(snap) {
@@ -1101,6 +1146,26 @@
     }
     if (els["tv-start"]) {
       els["tv-start"].onclick = function () { startNewGame(); };
+    }
+    if (els["tv-settings"]) {
+      els["tv-settings"].onclick = function () { toggleSettings(); };
+    }
+    if (els["tv-settings-close"]) {
+      els["tv-settings-close"].onclick = function () { toggleSettings(false); };
+    }
+    if (els["tv-settings-panel"]) {
+      els["tv-settings-panel"].onclick = function (ev) {
+        var t = ev.target;
+        var parts, patch;
+        while (t && t !== els["tv-settings-panel"] && !(t.getAttribute && t.getAttribute("data-cfg"))) t = t.parentNode;
+        if (!t || !t.getAttribute || !t.getAttribute("data-cfg")) return;
+        parts = String(t.getAttribute("data-cfg")).split(":");
+        patch = {};
+        if (parts[0] === "v") patch.v = parts[1] === "3" ? 3 : 5;
+        if (parts[0] === "t") patch.t = parts[1] === "10" ? 10 : parts[1] === "15" ? 15 : 12;
+        if (parts[0] === "relics") patch.relics = parts[1] === "0" ? 0 : 1;
+        writeCfg(patch);
+      };
     }
     if (els["vh-next-btn"]) {
       els["vh-next-btn"].onclick = function () { advanceNextVault(); };

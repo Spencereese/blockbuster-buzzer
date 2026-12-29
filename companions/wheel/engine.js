@@ -55,15 +55,33 @@
   ];
   var STEP = 360 / WEDGES.length;
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
-  /* Each cash color is at least 4.5:1 with the ink chosen in ink(). */
-  var CASH_COLORS = ["#b42323", "#f5c518", "#1d4f91", "#146b32", "#5b35b5", "#f0a202"];
+  /* Each cash color is at least 4.5:1 with the ink chosen in ink().
+     Jewel stops stay close so a metallic gradient keeps that contrast. */
+  var CASH_COLORS = ["#b4232f", "#e8b923", "#1d4f91", "#0f6b3c", "#5a2d9a", "#d4a017"];
+  var CASH_JEWEL = [
+    { a: "#d43344", b: "#8a1a28", ink: "#fff8f2" },
+    { a: "#f6d56a", b: "#d4a017", ink: "#1a1208" },
+    { a: "#2f6fbf", b: "#163a72", ink: "#f4f8ff" },
+    { a: "#147a42", b: "#0c542c", ink: "#f4fff8" },
+    { a: "#7a4ad0", b: "#3e2278", ink: "#f8f4ff" },
+    { a: "#e0a018", b: "#c49212", ink: "#1a1208" }
+  ];
+  var TOP_JEWEL = { a: "#ffe27a", b: "#d4a017", ink: "#1a1208" };
   var SPECIAL = {
-    bankrupt: { label: "BANKRUPT", fill: "#0b0a0e", ink: "#ffffff", name: "Bankrupt" },
-    lose: { label: "LOSE TURN", fill: "#f4efe2", ink: "#17141f", name: "Lose a Turn" },
-    gift: { label: "GIFT", fill: "#2dd4bf", ink: "#0b0a0e", name: "Gift" },
-    spoil: { label: "SPOILER", fill: "#ffb020", ink: "#0b0a0e", name: "Spoiler" },
-    free: { label: "FREE", fill: "#5b35b5", ink: "#ffffff", name: "Free Spin" },
-    mystery: { label: "MYSTERY", fill: "#f0a202", ink: "#17141f", name: "Mystery" }
+    bankrupt: { label: "BANKRUPT", fill: "#1a0608", ink: "#fff4ee", name: "Bankrupt" },
+    lose: { label: "LOSE TURN", fill: "#e8edf4", ink: "#141820", name: "Lose a Turn" },
+    gift: { label: "GIFT", fill: "#1aa89a", ink: "#061412", name: "Gift" },
+    spoil: { label: "SPOILER", fill: "#e8a018", ink: "#1a1208", name: "Spoiler" },
+    free: { label: "FREE", fill: "#5a2d9a", ink: "#ffffff", name: "Free Spin" },
+    mystery: { label: "MYSTERY", fill: "#e8b923", ink: "#1a1208", name: "Mystery" }
+  };
+  var SPECIAL_JEWEL = {
+    bankrupt: { a: "#6a1018", b: "#1a0608", ink: "#fff4ee" },
+    lose: { a: "#f4f7fb", b: "#b8c0cc", ink: "#141820" },
+    gift: { a: "#2ec4b4", b: "#1aa89a", ink: "#061412" },
+    spoil: { a: "#f0b43a", b: "#c48410", ink: "#1a1208" },
+    free: { a: "#7a4ad0", b: "#3e2278", ink: "#ffffff" },
+    mystery: { a: "#f6d56a", b: "#d4a017", ink: "#1a1208" }
   };
   /* One plain line per special wedge. */
   var MISFORTUNE = {
@@ -244,10 +262,10 @@
     var tag = tagOf(p);
     if (pack === "easy") return tag === "e";
     if (pack === "tricky") return tag === "t";
-    if (pack === "say") return cat === "Phrase" || cat === "Before & After" || cat === "Song Lyrics";
-    if (pack === "places") return cat === "Place" || cat === "Thing" || cat === "Living Thing" || cat === "Nature";
+    if (pack === "say") return cat === "Phrase" || cat === "Before & After" || cat === "Song Lyrics" || cat === "Rhyme Time" || cat === "What Are You Doing?";
+    if (pack === "places") return cat === "Place" || cat === "On The Map" || cat === "Thing" || cat === "Things" || cat === "Living Thing" || cat === "Nature";
     if (pack === "food") return cat === "Food & Drink" || cat === "Around the House" || cat === "Fun & Games";
-    if (pack === "party") return cat === "Event" || cat === "Misfortune" || cat === "Movie Magic" || cat === "Occupation" || cat === "School Days";
+    if (pack === "party") return cat === "Event" || cat === "Misfortune" || cat === "Movie Magic" || cat === "Occupation" || cat === "School Days" || cat === "What Are You Doing?";
     return true;
   }
 
@@ -812,12 +830,39 @@
     event(s, { k: "toss", l: ch, n: count(answer, ch) }, now);
     return s;
   }
+  /* Bonus reveals R S T L N E first. Prefer a leftover puzzle that still
+     hides plenty of other letters, so the 10-second solve stays fair and hard. */
+  function bonusHiddenCount(answer) {
+    var text = letters(answer);
+    var seen = "";
+    var n = 0;
+    var i, ch;
+    for (i = 0; i < text.length; i++) {
+      ch = text.charAt(i);
+      if ("RSTLNE".indexOf(ch) === -1 && seen.indexOf(ch) === -1) {
+        seen += ch;
+        n++;
+      }
+    }
+    return n;
+  }
   function sparePuzzle(state) {
     var used = (state && state.pz) || [];
     var list = puzzles();
-    var i;
-    for (i = 0; i < list.length; i++) if (used.indexOf(i) === -1 && list[i] && list[i][1]) return i;
-    return 0;
+    var i, p, ans, score, best = -1, bestScore = -1;
+    for (i = 0; i < list.length; i++) {
+      if (used.indexOf(i) !== -1 || !list[i] || !list[i][1]) continue;
+      p = list[i];
+      ans = p[1];
+      score = bonusHiddenCount(ans) * 12 + letters(ans).length;
+      if (tagOf(p) === "t") score += 10;
+      if (tagOf(p) === "e") score -= 16;
+      if (score > bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    return best >= 0 ? best : 0;
   }
   function startBonus(state, now) {
     var s = clone(state);
@@ -1058,51 +1103,93 @@
     return SPECIAL[w.t].label;
   }
 
+  function jewelOf(w, i) {
+    if (w.t === "cash" && w.v === 1000) return TOP_JEWEL;
+    if (w.t === "cash") return CASH_JEWEL[i % CASH_JEWEL.length];
+    return SPECIAL_JEWEL[w.t] || { a: fill(w, i), b: fill(w, i), ink: ink(w, i) };
+  }
+
   function fill(w, i) {
+    if (w.t === "cash" && w.v === 1000) return TOP_JEWEL.b;
     if (w.t === "cash") return CASH_COLORS[i % CASH_COLORS.length];
     return SPECIAL[w.t].fill;
   }
 
   function ink(w, i) {
-    if (w.t === "cash") return (i % CASH_COLORS.length === 1 || i % CASH_COLORS.length === 5) ? "#17141f" : "#ffffff";
+    if (w.t === "cash") return jewelOf(w, i).ink;
     return SPECIAL[w.t].ink;
+  }
+
+  function gid(opts, name) {
+    var prefix = (opts && opts.id) ? String(opts.id).replace(/[^A-Za-z0-9_-]/g, "") : "wlw";
+    if (!prefix) prefix = "wlw";
+    return prefix + "-" + name;
   }
 
   /* opts.id: id on the rotating <g>. The pointer sits at the top. */
   function wheelSvg(opts) {
     opts = opts || {};
+    var defs = "<defs>";
     var body = "";
-    for (var i = 0; i < WEDGES.length; i++) {
-      var w = WEDGES[i];
-      var a0 = i * STEP - STEP / 2;
-      var a1 = i * STEP + STEP / 2;
-      body += '<path d="M0 0L' + pt(100, a0) + "A100 100 0 0 1 " + pt(100, a1) + 'Z" fill="' + fill(w, i) +
-        '" stroke="#17141f" stroke-width="0.8"/>';
-      var text = label(w);
-      var size = text.length > 6 ? (text.length > 9 ? 6.2 : 7) : 11;
-      var weight = w.t === "cash" ? 900 : 800;
+    var i, w, a0, a1, text, size, weight, jewel, id, mid;
+    defs += '<linearGradient id="' + gid(opts, "brass") + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#f6e2a2"/><stop offset="0.45" stop-color="#c9a24a"/>' +
+      '<stop offset="1" stop-color="#7a5a1c"/></linearGradient>';
+    defs += '<radialGradient id="' + gid(opts, "hub") + '" cx="38%" cy="32%" r="70%">' +
+      '<stop offset="0" stop-color="#3a2a12"/><stop offset="0.55" stop-color="#1a1208"/>' +
+      '<stop offset="1" stop-color="#0a0804"/></radialGradient>';
+    defs += '<linearGradient id="' + gid(opts, "gloss") + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>' +
+      '<stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>' +
+      '<stop offset="1" stop-color="#000000" stop-opacity="0.22"/></linearGradient>';
+    for (i = 0; i < WEDGES.length; i++) {
+      w = WEDGES[i];
+      jewel = jewelOf(w, i);
+      id = gid(opts, "w" + i);
+      defs += '<linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="' + jewel.a + '"/><stop offset="1" stop-color="' + jewel.b + '"/></linearGradient>';
+    }
+    defs += "</defs>";
+    for (i = 0; i < WEDGES.length; i++) {
+      w = WEDGES[i];
+      jewel = jewelOf(w, i);
+      a0 = i * STEP - STEP / 2;
+      a1 = i * STEP + STEP / 2;
+      body += '<path d="M0 0L' + pt(100, a0) + "A100 100 0 0 1 " + pt(100, a1) + 'Z" fill="url(#' + gid(opts, "w" + i) +
+        ')" stroke="#f3e2a8" stroke-width="0.7"/>';
+      text = label(w);
+      size = text.length > 6 ? (text.length > 9 ? 6.8 : 7.8) : 12;
+      weight = w.t === "cash" ? 900 : 800;
       if (w.t !== "cash" && w.t !== "bankrupt" && w.t !== "lose") {
-        body += '<circle cx="' + pt(30, i * STEP).split(" ")[0] + '" cy="' + pt(30, i * STEP).split(" ")[1] + '" r="3.2" fill="' + ink(w, i) + '" opacity="0.85"/>';
+        mid = pt(30, i * STEP).split(" ");
+        body += '<circle cx="' + mid[0] + '" cy="' + mid[1] + '" r="3.2" fill="' + jewel.ink + '" opacity="0.9"/>';
       }
       body += '<text transform="rotate(' + (i * STEP - 90) + ')" x="95" y="0" dy="0.36em" text-anchor="end" font-size="' + size +
-        '" font-weight="' + weight + '" letter-spacing="0.3" fill="' + ink(w, i) +
+        '" font-weight="' + weight + '" letter-spacing="0.3" fill="' + jewel.ink +
         '" font-family="Avenir Next, Helvetica Neue, Segoe UI, Roboto, Arial, sans-serif">' + text + "</text>";
     }
     var pegs = "";
     for (var k = 0; k < WEDGES.length; k++) {
-      var pp = pt(96.5, k * STEP + STEP / 2).split(" ");
-      pegs += '<circle cx="' + pp[0] + '" cy="' + pp[1] + '" r="1.6" fill="#fff7d6"/>';
+      var pp = pt(103.2, k * STEP + STEP / 2).split(" ");
+      pegs += '<circle cx="' + pp[0] + '" cy="' + pp[1] + '" r="2.15" fill="#f4e2a4" stroke="#7a5a1c" stroke-width="0.45"/>';
+      pegs += '<circle cx="' + (Number(pp[0]) - 0.45).toFixed(2) + '" cy="' + (Number(pp[1]) - 0.45).toFixed(2) + '" r="0.7" fill="#fff8dc"/>';
     }
     var rot = typeof opts.rot === "number" ? opts.rot : 0;
-    var disc = '<circle r="108" fill="#f5c518"/><circle r="104" fill="#17141f"/>' + body + pegs;
+    var disc = defs +
+      '<circle r="109.5" fill="url(#' + gid(opts, "brass") + ')"/>' +
+      '<circle r="105.2" fill="#1a1208"/>' +
+      body + pegs +
+      '<circle r="100" fill="url(#' + gid(opts, "gloss") + ')" pointer-events="none"/>';
     if (opts.layer === "disc") {
-      return '<svg class="wl-wheel-svg" viewBox="-110 -110 220 220" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">' + disc + "</svg>";
+      return '<svg class="wl-wheel-svg" viewBox="-112 -112 224 224" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">' + disc + "</svg>";
     }
-    return '<svg class="wl-wheel" viewBox="-112 -118 224 230" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">' +
+    return '<svg class="wl-wheel" viewBox="-114 -122 228 236" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">' +
       '<g' + (opts.id ? ' id="' + opts.id + '"' : "") + ' transform="rotate(' + rot + ')">' + disc + "</g>" +
-      '<circle r="17" fill="#17141f" stroke="#f5c518" stroke-width="3"/>' +
-      '<text x="0" y="0" dy="0.36em" text-anchor="middle" font-size="8" font-weight="900" fill="#f5c518" font-family="Avenir Next, Helvetica Neue, Segoe UI, Roboto, Arial, sans-serif">SPIN</text>' +
-      '<path d="M-9 -117L9 -117L0 -95Z" fill="#ffffff" stroke="#17141f" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle r="18.5" fill="url(#' + gid(opts, "hub") + ')" stroke="#e8b923" stroke-width="2.6"/>' +
+      '<circle r="14.2" fill="none" stroke="#f6e2a2" stroke-width="0.7" opacity="0.7"/>' +
+      '<text x="0" y="0" dy="0.36em" text-anchor="middle" font-size="8" font-weight="900" fill="#ffe9a8" font-family="Avenir Next, Helvetica Neue, Segoe UI, Roboto, Arial, sans-serif">SPIN</text>' +
+      '<path d="M-10 -120L10 -120L0 -96Z" fill="#c81e2a" stroke="#f6e2a2" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M-4.2 -118.2L4.2 -118.2L0 -104Z" fill="#f6e2a2"/>' +
       "</svg>";
   }
 

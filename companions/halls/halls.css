@@ -1045,3 +1045,45 @@ body.companion[data-companion="halls"] {
 .dex-cell.is-caught { background: #1a2460; color: #f4f7ff; }
 .wh-title-glow { background: radial-gradient(ellipse at 50% 40%, rgba(62,224,255,0.38) 0%, rgba(255,93,143,0.12) 70%); }
 .wh-mote { background: #3ee0ff; box-shadow: 0 0 8px #ff5d8f; }
+
+/* Family-night polish: Play first, Settings tucked away, living-room contrast. */
+body[data-companion="halls"] .gn-ach-toast {
+  top: calc(var(--safe-top, 0px) + 68px);
+}
+.wh-title-item.lobby-play,
+#start.lobby-play {
+  min-height: 3.6rem;
+  font-size: 1.45rem;
+  letter-spacing: 0.08em;
+  background: #ffd24a;
+  color: #1a1408;
+  border-color: #ffe58a;
+  box-shadow: 0 0 1.2rem rgba(255, 210, 74, 0.45);
+}
+.wh-title-item.lobby-settings {
+  margin-top: 0.45rem;
+  background: transparent;
+  color: #d7e4ff;
+  border: 2px solid rgba(62, 224, 255, 0.55);
+}
+.wh-title-item.is-sr,
+#modes[hidden] { display: none !important; }
+.wh-opts-panel .wh-modes-panel { margin: 0 0 0.8rem; }
+.heart-pip { display: inline-flex; width: 1.05rem; height: 1.05rem; margin-right: 0.15rem; opacity: 0.35; vertical-align: -0.15rem; }
+.heart-pip.is-on { opacity: 1; color: #ff8a96; }
+.mod-card:empty { display: none; }
+body.is-camp-drums .game-bar { min-height: 2.4rem; }
+body.is-camp-drums .game-bar-title { font-size: 1rem; }
+body.is-camp-drums .lights { display: none; }
+body.is-camp-drums .camp-card { padding: 0.4rem 0.6rem; margin-bottom: 0.35rem; }
+body.is-camp-drums .camp-card p { display: none; }
+body.is-camp-drums .section-label { margin: 0.2rem 0; font-size: 0.78rem; }
+body.is-camp-drums .items { margin-bottom: 0.3rem; }
+body.is-camp-drums .drum { width: 8.4rem; height: 8.4rem; font-size: 1.25rem; }
+body.is-camp-drums .drum-wrap { margin: 0.25rem 0; }
+body.is-camp-drums .wh-foot { margin-top: 0.6rem; padding-top: 0.4rem; }
+body.is-camp-drums .wh-bar,
+body.is-camp-drums .phase { margin-bottom: 0.25rem; }
+body.is-camp-aim .aim { height: 11.2rem; }
+.halls .phase { color: #ffe58a; }
+.wh-clock { color: #f4f7ff; background: #101736; }

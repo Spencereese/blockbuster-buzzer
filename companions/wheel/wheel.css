@@ -709,3 +709,289 @@ body.wl-spin-moment .wl-tools {
   .wl-miss.is-on .wl-miss-card { animation: none; }
 }
 body.wl-spin-moment .wl-play-foot { margin-top: 6px; padding: 0 12px; }
+
+/* AAA studio restyle: sapphire stage, illuminated board, cropped phone wheel. */
+body[data-companion="wheel"] {
+  background:
+    radial-gradient(ellipse at 50% -8%, rgba(70, 130, 210, 0.34), transparent 46%),
+    radial-gradient(ellipse at 8% 88%, rgba(232, 185, 35, 0.10), transparent 34%),
+    radial-gradient(ellipse at 92% 78%, rgba(29, 79, 145, 0.22), transparent 32%),
+    #071428;
+  color: #f4f0e6;
+}
+body[data-companion="wheel"] .game-bar {
+  background: linear-gradient(180deg, rgba(8, 18, 36, 0.96), rgba(7, 20, 40, 0.88));
+  border-bottom: 1px solid rgba(232, 185, 35, 0.35);
+}
+body[data-companion="wheel"] .game-lights span {
+  box-shadow: 0 0 8px currentColor;
+}
+.wl-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(18, 42, 78, 0.92), rgba(8, 20, 38, 0.94));
+  border: 1px solid rgba(232, 185, 35, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+.wl-round {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #d5deea;
+}
+.wl-round span { white-space: nowrap; }
+.wl-round b { color: #ffe27a; font-size: 13px; }
+.wl-turnpill {
+  flex: 0 0 auto;
+  margin: 0;
+  max-width: 38%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f6d56a, #d4a017);
+  color: #1a1208;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wl-board {
+  position: relative;
+  padding: 10px 6px 8px;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(80, 180, 170, 0.16), transparent 55%),
+    #06241f;
+  border: 3px solid #d4b15a;
+  box-shadow:
+    0 0 0 2px #0b3d38,
+    0 0 0 5px #c9a24a,
+    0 10px 24px rgba(0, 0, 0, 0.38),
+    inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+.wl-board::before,
+.wl-board::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  background-image: radial-gradient(circle, #ffe27a 1.4px, transparent 1.6px);
+  background-size: 16px 6px;
+  background-repeat: repeat-x;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.wl-board::before { top: 3px; }
+.wl-board::after { bottom: 3px; }
+.wl-t {
+  height: 28px;
+  margin: 1.5px;
+  border-radius: 4px;
+  background: #0a2f2b;
+  color: #102018;
+  font-weight: 900;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.wl-t.is-dead { background: transparent; box-shadow: none; }
+.wl-t.is-on {
+  background: linear-gradient(180deg, #123f39, #0a2a28);
+  color: #d8f6ff;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+.wl-t.is-show {
+  background: linear-gradient(180deg, #fffdf6, #f3efe4);
+  color: #17141f;
+  box-shadow: inset 0 -3px 0 #d4cfc0, 0 0 10px rgba(120, 220, 255, 0.35);
+}
+.wl-t.is-new { animation: wl-flip 0.7s ease-out both; }
+@keyframes wl-flip {
+  0% { transform: scaleY(0.08); background: #7fe7ff; color: #083044; box-shadow: 0 0 14px #7fe7ff; }
+  45% { background: #ffe27a; color: #1a1208; }
+  100% { transform: scaleY(1); background: #fffdf6; color: #17141f; }
+}
+.wl-cat {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2px solid #e8b923;
+  background: linear-gradient(180deg, #2a2110, #141008);
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: #ffe9a8;
+  box-shadow: 0 0 12px rgba(232, 185, 35, 0.22);
+}
+.wl-banner {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(8, 20, 38, 0.72);
+  color: #f4f0e6;
+}
+.wl-banner.is-good { background: rgba(20, 90, 52, 0.55); color: #d8ffe5; }
+.wl-banner.is-bad { background: #2a080c; color: #ffd0c4; border: 2px solid #e23b3b; }
+.wl-banner.is-mis { background: rgba(90, 45, 154, 0.45); color: #f8f4ff; border: 2px solid #c4a6ff; }
+.wl-keys { gap: 6px; }
+.wl-key {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid #c9a24a;
+  background: linear-gradient(180deg, #1b3a62, #10243f);
+  color: #f4f0e6;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 0 #071428;
+}
+.wl-key:active { background: #e8b923; color: #1a1208; }
+.wl-key:disabled { opacity: 0.38; }
+.wl-key.is-hit,
+.wl-key.is-hit:disabled {
+  background: linear-gradient(180deg, #f6d56a, #d4a017);
+  color: #1a1208;
+  border-color: #f6d56a;
+  opacity: 1;
+}
+.wl-key.is-miss,
+.wl-key.is-miss:disabled {
+  background: #4a0d12;
+  color: #fff7f2;
+  border-color: #ffb4a8;
+  opacity: 1;
+}
+.wl-scores li {
+  background: linear-gradient(180deg, #143056, #0c1c32);
+  border: 1px solid rgba(232, 185, 35, 0.28);
+}
+.wl-scores li.is-turn {
+  border-color: #e8b923;
+  box-shadow: 0 0 14px rgba(232, 185, 35, 0.28);
+}
+.wl-scores li b,
+.wl-scores li small { color: #ffe9a8; }
+.wl-spin {
+  min-height: 58px !important;
+  font-size: 22px !important;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #f6d56a, #1f8a4a) !important;
+  color: #1a1208 !important;
+  border: 0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #0c542c;
+}
+.wl-act {
+  background: linear-gradient(180deg, #1b3a62, #10243f);
+  color: #f4f0e6;
+  border: 2px solid rgba(232, 185, 35, 0.55);
+}
+.wl-acts {
+  background: linear-gradient(180deg, rgba(7, 20, 40, 0), #071428 14px);
+}
+.wl-field input,
+#solve-text {
+  background: #0c1c32;
+  color: #f4f0e6;
+  border: 2px solid #e8b923;
+}
+.wl-sheet-card,
+.wl-sheet-head { background: #071428; }
+.wl-pick { background: #10243f; color: #f4f0e6; }
+.wl-pick.is-on { background: #e8b923; color: #1a1208; }
+
+/* Phone spin: zoomed top arc of a large wheel, not a tiny full circle. */
+body.wl-spin-moment .wl-board { margin-bottom: 0; }
+body.wl-spin-moment .wl-t { height: 22px; font-size: 13px; }
+.wl-spin-stage { padding: 2px 0 8px; }
+.wl-spin-wheel.wl-spin-arc {
+  --arc-d: min(168vw, 640px);
+  position: relative;
+  width: 100%;
+  height: calc(var(--arc-d) * 0.36);
+  margin: 4px 0 0;
+  overflow: hidden;
+  border-radius: 18px 18px 26px 26px;
+  background: #06101c;
+  border: 2px solid #c9a24a;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45), 0 10px 22px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+}
+.wl-spin-wheel.wl-spin-arc .wl-wheel-disc {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: var(--arc-d);
+  height: var(--arc-d);
+  margin-left: calc(var(--arc-d) / -2);
+  border-radius: 50%;
+  box-shadow: none;
+}
+.wl-spin-wheel.wl-spin-arc .wl-tick {
+  top: 0;
+  margin-left: -14px;
+  border-left-width: 14px;
+  border-right-width: 14px;
+  border-top: 28px solid #c81e2a;
+  filter: drop-shadow(0 1px 0 #f6e2a2) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+.wl-spin-wheel.wl-spin-arc .wl-hub { display: none; }
+.wl-arc-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 42%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(6, 16, 28, 0), rgba(6, 16, 28, 0.88));
+}
+.wl-land-pill {
+  min-height: 34px;
+  margin: 8px auto 0;
+  padding: 6px 16px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 999px;
+  background: transparent;
+  color: transparent;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.wl-land-pill.is-on,
+.wl-pop.is-on {
+  position: static;
+  transform: none;
+  opacity: 1;
+  background: linear-gradient(180deg, #f6d56a, #d4a017);
+  color: #1a1208;
+  text-shadow: none;
+  box-shadow: 0 0 16px rgba(232, 185, 35, 0.35);
+}
+.wl-flick-hint { color: #d5deea; }
+.wl-flick-cat { color: #ffe9a8; }
+.wl-ring-val { stroke: #e8b923; }
+.wl-secs { color: #fff8e8; }
+@media (max-width: 390px) {
+  .wl-round { font-size: 10px; gap: 6px; }
+  .wl-round b { font-size: 12px; }
+  .wl-turnpill { font-size: 10px; padding: 4px 8px; }
+}
+@media (max-height: 740px) {
+  .wl-spin-wheel.wl-spin-arc { --arc-d: min(158vw, 560px); }
+  body.wl-spin-moment .wl-board { padding: 8px 4px 6px; }
+}

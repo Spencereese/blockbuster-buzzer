@@ -246,3 +246,23 @@ html, body {
 .lb-pod-3 .lb-pod-block { height: 56px; }
 .lb-pod-block { font-size: 42px; }
 .lb-pod-people { margin-bottom: 14px; } .lb-pod-score { line-height: 1.1; }
+
+.tv-start { min-width: 220px; font-size: 28px; padding: 14px 36px; box-shadow: 0 0 22px rgba(245, 184, 46, 0.35); }
+.tv-settings { margin-left: 12px; }
+.tv-start-row { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.tv-settings-panel {
+  margin-top: 12px; padding: 14px 16px; border-radius: 14px;
+  border: 2px solid #3a4660; background: #131a2a;
+}
+.tv-settings-k { margin: 0 0 8px; font-size: 16px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #f5b82e; }
+.tv-cfg-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 0 0 8px; }
+.tv-cfg-row span { min-width: 120px; font-size: 16px; font-weight: 800; color: #ffffff; margin-right: 10px; }
+.tv-cfg-row .tv-btn { margin-right: 8px; }
+.tv-cfg-row .tv-btn.is-on { background: #f5b82e; color: #0d111a; border-color: #ffe08a; }
+.tv-settings-note { margin: 4px 0 10px; font-size: 15px; color: #d7deec; }
+.tv-code { text-shadow: 0 0 18px rgba(245, 184, 46, 0.28); }
+.lb-cat { border: 2px solid #3a4660; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
+.lb-cat-text { color: #ffffff; }
+.lb-drum { filter: drop-shadow(0 0 18px rgba(245, 184, 46, 0.22)); }
+.lb-winner { text-shadow: 0 0 18px rgba(245, 184, 46, 0.35); }
+.lb-timer-val, .lb-ans-text, .lb-vote-title { color: #ffffff; }
