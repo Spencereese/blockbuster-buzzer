@@ -653,6 +653,144 @@ async function playStandard(session, game, playFn) {
   await quitAndCheck(session);
 }
 
+async function noSideScroll(page, label) {
+  const over = await page.evaluate(function () {
+    const doc = document.documentElement;
+    return Math.max(doc.scrollWidth, document.body.scrollWidth) - doc.clientWidth;
+  });
+  if (over > 1) throw new Error(label + " overflows horizontally by " + over + "px");
+}
+
+async function playCodenames(session) {
+  const host = await lib.newPhone(session.browser, session.bag, "Alex");
+  const guest = await lib.newPhone(session.browser, session.bag, "Blair");
+  session.phones = [host, guest];
+  await host.goto(session.base + "/assist.html", { waitUntil: "domcontentloaded" });
+  await lib.until("assist codenames", 12000, async function () {
+    const text = await host.locator("#games").innerText().catch(function () { return ""; });
+    return /Codenames/.test(text);
+  });
+  await host.goto(session.base + "/companions/codenames/index.html", { waitUntil: "domcontentloaded" });
+  await lib.until("codenames cover", 12000, async function () { return lib.visible(host, "#cover"); });
+  await noSideScroll(host, "codenames cover");
+  await lib.clickIf(host, "#reveal", 4000);
+  await lib.until("codenames key", 8000, async function () { return lib.visible(host, "#key-card"); });
+  await noSideScroll(host, "codenames key");
+  const code = ((await host.locator(".cn-code b").innerText()) || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) throw new Error("codenames key code missing");
+  const grid = await host.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll(".cn-cell"), function (el) { return el.className; }).join("|");
+  });
+  if (grid.split("|").length !== 25) throw new Error("codenames key did not show 25 cells");
+  await lib.clickIf(host, "#use-code", 3000);
+  await lib.until("codenames code form", 5000, async function () { return lib.visible(host, "#code-input"); });
+  await noSideScroll(host, "codenames code form");
+  await host.fill("#code-input", "!!!!");
+  await lib.clickIf(host, "#code-form button", 3000);
+  const bad = await host.locator("#code-error").innerText().catch(function () { return ""; });
+  if (!/4 letters/.test(bad)) throw new Error("codenames did not reject a bad code");
+  await lib.clickIf(host, "#cancel", 3000);
+  await lib.clickIf(host, "#hide", 3000);
+
+  await guest.goto(session.base + "/companions/codenames/index.html", { waitUntil: "domcontentloaded" });
+  await lib.clickIf(guest, "#reveal", 4000);
+  await lib.clickIf(guest, "#use-code", 3000);
+  await lib.until("guest code form", 5000, async function () { return lib.visible(guest, "#code-input"); });
+  await guest.fill("#code-input", code);
+  await lib.clickIf(guest, "#code-form button", 3000);
+  await lib.until("guest key", 8000, async function () { return lib.visible(guest, "#key-card"); });
+  const code2 = ((await guest.locator(".cn-code b").innerText()) || "").trim().toUpperCase();
+  const grid2 = await guest.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll(".cn-cell"), function (el) { return el.className; }).join("|");
+  });
+  if (code2 !== code) throw new Error("second phone did not keep the shared key code");
+  if (grid2 !== grid) throw new Error("second phone showed a different key for the same code");
+  await noSideScroll(guest, "codenames shared key");
+}
+
+async function playSpontuneous(session) {
+  const host = await lib.newPhone(session.browser, session.bag, "Alex");
+  const guest = await lib.newPhone(session.browser, session.bag, "Blair");
+  session.phones = [host, guest];
+  await host.goto(session.base + "/assist.html", { waitUntil: "domcontentloaded" });
+  await lib.until("assist spontuneous", 12000, async function () {
+    const text = await host.locator("#games").innerText().catch(function () { return ""; });
+    return /Spontuneous/.test(text);
+  });
+  await host.goto(lib.withEmu(session.base + "/companions/spontuneous/index.html"), { waitUntil: "domcontentloaded" });
+  await lib.until("spontuneous timer", 12000, async function () { return lib.visible(host, "#toggle"); });
+  await noSideScroll(host, "spontuneous phone");
+  await lib.clickIf(host, "#toggle", 3000);
+  await lib.clickIf(host, "#buzz", 3000);
+  await lib.clickIf(host, '#scores [data-act="plus"]', 3000);
+  const localScore = await host.locator("#scores [data-pts]").first().innerText();
+  if (String(localScore).trim() !== "1") throw new Error("spontuneous local score did not increment");
+  await lib.clickIf(host, "#reset", 2000);
+
+  await lib.clickIf(host, "#host-room", 4000);
+  session.code = await lib.until("spontuneous room", 25000, async function () {
+    const text = ((await host.locator("#room-code").innerText().catch(function () { return ""; })) || "").toUpperCase().replace(/[^A-Z]/g, "");
+    return /^[A-Z]{4}$/.test(text) ? text : "";
+  });
+  await noSideScroll(host, "spontuneous host lobby");
+  await guest.goto(lib.withEmu(session.base + "/companions/spontuneous/index.html") + "&room=" + session.code + "&name=Blair", { waitUntil: "domcontentloaded" });
+  await lib.until("spontuneous guest lobby", 20000, async function () {
+    const text = await guest.locator("body").innerText().catch(function () { return ""; });
+    return /Wait for the host|IN THE LOBBY|JOINED/i.test(text);
+  });
+  await noSideScroll(guest, "spontuneous guest lobby");
+  if (!(await lib.clickIf(host, "#lobby-start", 8000))) throw new Error("spontuneous host could not start");
+  await lib.until("spontuneous guest buzz", 15000, async function () { return lib.visible(guest, "#room-buzz-btn"); });
+  await lib.clickIf(host, "#fair-go", 4000);
+  if (!(await lib.clickIf(guest, "#room-buzz-btn", 6000))) throw new Error("spontuneous guest could not buzz");
+  await lib.until("spontuneous first buzz", 10000, async function () {
+    const text = await host.locator("#winner-name, #order").first().innerText().catch(function () { return ""; });
+    const body = await host.locator("#room-slot").innerText().catch(function () { return ""; });
+    return /Blair/i.test(text + " " + body);
+  });
+  const plus = host.locator('#players .step[data-d="1"]').first();
+  await plus.click({ timeout: 5000 });
+  await lib.until("spontuneous room score", 8000, async function () {
+    const score = await host.locator("#players .score").first().getAttribute("data-score").catch(function () { return ""; });
+    const blair = await host.locator('#players .score').filter({ hasText: "Blair" }).getAttribute("data-score").catch(function () { return ""; });
+    return blair === "1" || score === "1";
+  });
+  await lib.clickIf(host, "#arm", 3000);
+}
+
+async function playSneak(session) {
+  const phone = await lib.newPhone(session.browser, session.bag, "Alex");
+  session.phones = [phone];
+  await phone.goto(lib.withEmu(session.base + "/companions/sneak/index.html"), { waitUntil: "domcontentloaded" });
+  await lib.until("sneak redirect home", 12000, async function () {
+    return /\/index\.html/.test(phone.url()) && (await phone.locator("#game-list [data-companion]").count()) > 0;
+  });
+  if (phone.url().indexOf("emu=1") === -1) throw new Error("sneak redirect dropped emu=1");
+  await noSideScroll(phone, "sneak home");
+}
+
+async function playTrivwheel(session) {
+  const phone = await lib.newPhone(session.browser, session.bag, "Alex");
+  session.phones = [phone];
+  await phone.goto(lib.withEmu(session.base + "/companions/trivwheel/index.html") + "&play=wheel", { waitUntil: "domcontentloaded" });
+  await lib.until("trivwheel trivia", 20000, async function () {
+    if (!/companions\/trivia\/index\.html/.test(phone.url())) return false;
+    const text = await phone.locator("body").innerText().catch(function () { return ""; });
+    return /ROOM CODE|START GAME/i.test(text);
+  });
+  if (/play=wheel/.test(phone.url())) throw new Error("trivwheel left play=wheel on the trivia URL");
+  await noSideScroll(phone, "trivwheel trivia");
+}
+
+function extraGames() {
+  return [
+    { id: "codenames", title: "Codenames Key", href: "companions/codenames/index.html", extra: true, assist: true, onTvPicker: false },
+    { id: "sneak", title: "Sneak Preview", href: "companions/sneak/index.html", extra: true, assist: false, onTvPicker: false },
+    { id: "spontuneous", title: "Spontuneous", href: "companions/spontuneous/index.html", extra: true, assist: true, onTvPicker: false },
+    { id: "trivwheel", title: "Category Wheel", href: "companions/trivwheel/index.html", extra: true, assist: false, onTvPicker: false }
+  ];
+}
+
 const adapters = {
   trivia: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
   quiz: { play: function (s, g) { return playStandard(s, g, playTriviaLike); } },
@@ -687,11 +825,15 @@ const adapters = {
   },
   ringout: { play: function (s, g) { return playStandard(s, g, playRingout); } },
   vault: { play: function (s, g) { return playStandard(s, g, playVault); } },
-  blitz: { play: function (s, g) { return playStandard(s, g, playBlitz); } }
+  blitz: { play: function (s, g) { return playStandard(s, g, playBlitz); } },
+  codenames: { play: function (s) { return playCodenames(s); } },
+  sneak: { play: function (s) { return playSneak(s); } },
+  spontuneous: { play: function (s) { return playSpontuneous(s); } },
+  trivwheel: { play: function (s) { return playTrivwheel(s); } }
 };
 
 function helperAdapters() {
   return { smoke: smokeHelper };
 }
 
-module.exports = { adapters: adapters, helperAdapters: helperAdapters, dungeonFeatures: dungeonFeatures, phoneCount: phoneCount };
+module.exports = { adapters: adapters, helperAdapters: helperAdapters, dungeonFeatures: dungeonFeatures, phoneCount: phoneCount, extraGames: extraGames };

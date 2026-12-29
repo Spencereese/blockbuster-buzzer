@@ -58,8 +58,8 @@ function main() {
   const sw = read("sw.js");
   const registry = read("registry.js");
 
-  ok(/version:\s*"2\.142\.4"/.test(registry), "HUB.version is 2.142.4");
-  ok(/var CACHE = "blockbuster-hub-v191"/.test(sw), "CACHE is blockbuster-hub-v191");
+  ok(/version:\s*"2\.142\.6"/.test(registry), "HUB.version is 2.142.6");
+  ok(/var CACHE = "blockbuster-hub-v193"/.test(sw), "CACHE is blockbuster-hub-v193");
 
   ok(recap.indexOf("closeNightRoom") !== -1, "recap closes the night room");
   ok(/function closeRecap\(\) \{[\s\S]*closeNightRoom\(\);/.test(recap), "skip or finish of the recap closes the room");
