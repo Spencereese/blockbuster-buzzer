@@ -170,7 +170,7 @@
       path = window.Take5TV.joinPath;
     }
     if (room && room.game === "words" && window.WordsTV) path = window.WordsTV.joinPath;
-    if (room && room.game === "trivia" && room.trivia && room.trivia.mode === "fib") path = "companions/trivia/?play=fib&room=";
+    if (room && room.game === "trivia" && standaloneFib(room.trivia)) path = "companions/trivia/?play=fib&room=";
     return baseDir() + path + roomCode + (EMU ? "&emu=1" : "");
   }
 
@@ -454,7 +454,7 @@
       var before = wedgeBase.w[players[a].pid] || {};
       var after = now[players[a].pid] || {};
       for (var b = 0; b < CATS.length; b++) {
-        if (after[CATS[b].id] === true && before[CATS[b].id] !== true) won.push(players[a].name + " +" + CATS[b].name);
+        if (after[CATS[b].id] === true && before[CATS[b].id] !== true) won.push(players[a].name + " won " + CATS[b].name);
       }
     }
     wedgeNote = { n: trivia.n, text: won.join("  \u00b7  ") };
@@ -770,6 +770,7 @@
     }).join("");
   }
   function partyTitle(mode) { return mode === "fib" ? "Fib Hunt" : "Most Likely To"; }
+  function standaloneFib(trivia) { return !!(trivia && trivia.mode === "fib" && !trivia.bluff); }
 
   function namesLine(list, none) {
     if (!list.length) return none;
@@ -963,7 +964,7 @@
     places = [];
     for (i = 0; i < players.length; i++) if (players[i].name) places.push({ name: players[i].name, score: players[i].score });
     key = "trivia:" + code + ":" + (trivia.attempt || 0) + ":" + (trivia.total || places.length);
-    if (window.GNNight.finish({ game: "trivia", title: trivia.mode === "fib" ? "Fib Hunt" : "Trivia Night", key: key, places: places }) && db) window.GNNight.publish(db, code);
+    if (window.GNNight.finish({ game: "trivia", title: standaloneFib(trivia) ? "Fib Hunt" : "Trivia Night", key: key, places: places }) && db) window.GNNight.publish(db, code);
   }
 
   function render() {
@@ -1015,7 +1016,7 @@
     if (els["tv-brand-game"] && room) {
       var titles = { trivia: "Trivia Night", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
       var brand = titles[room.game] || "";
-      if (room.game === "trivia" && trivia.mode === "fib") brand = "Fib Hunt";
+      if (room.game === "trivia" && standaloneFib(trivia)) brand = "Fib Hunt";
       setText(els["tv-brand-game"], brand);
       try { document.title = (brand || "Game Night") + " · Game Night"; } catch (eTitle) {}
     }
@@ -1050,6 +1051,7 @@
       var lobbyCls = "tv-panel tv-lobby" + (mixing ? " has-cvote" : "");
       if (lobbyEl.className !== lobbyCls) lobbyEl.className = lobbyCls;
       paintStart(players, els["tv-start"], els["tv-start-note"]);
+      paintGamePick();
       return;
     }
 
@@ -1293,7 +1295,7 @@
       show(els["tv-buzz-rest"], !!(wedgeLine || screwed));
       setText(els["tv-buzz-kicker"], kicker);
       setText(els["tv-buzz-name"], name);
-      setText(els["tv-buzz-rest"], screwed || (wedgeLine ? ((trivia.mode === "pursuit" ? "Wedge: " : "Category: ") + wedgeLine) : ""));
+      setText(els["tv-buzz-rest"], screwed || (wedgeLine ? ((trivia.mode === "pursuit" ? "Wedge: " : "") + wedgeLine) : ""));
       els["tv-buzz-name"].className = "tv-buzz-name tv-lock-count";
       paintHtml(els["tv-order"], "");
       paintClock();
@@ -1328,7 +1330,7 @@
       kicker = "Buzzers closed";
       name = parts && parts.left <= 0 ? "Time's up" : "Hold on";
     }
-    if (wedgeLine) rest = (trivia.mode === "pursuit" ? "Wedge: " : "Category: ") + wedgeLine;
+    if (wedgeLine) rest = (trivia.mode === "pursuit" ? "Wedge: " : "") + wedgeLine;
     setText(els["tv-buzz-kicker"], kicker);
     setText(els["tv-buzz-name"], name);
     setText(els["tv-buzz-rest"], rest);
@@ -1443,6 +1445,14 @@
     if (!btn.disabled && (!active || active === document.body)) {
       try { btn.focus(); } catch (e2) {}
     }
+  }
+
+  function paintGamePick() {
+    var pick = $("tv-pick-trivia");
+    var fib = !!(room && room.game === "trivia" && standaloneFib(room.trivia || {}));
+    if (!pick) return;
+    setText(pick, fib ? "Fib Hunt" : "Trivia Night");
+    pick.className = "tv-btn tv-focus tv-game-pick" + (!room || room.game === "trivia" ? " is-on" : "");
   }
 
   function askStart() {
@@ -1593,7 +1603,7 @@
       /* Phone-hosted rooms open as tv.html?room=CODE with no tvId yet.
          Claim the empty TV seat first so Back can close /life. */
       if (room && !room.tvId && uid && room.hostId && !(room.players && room.players[uid])) {
-        ref.child("tvId").set(uid).then(sendClose, sendClose);
+        claimPhoneTv(room, sendClose);
       } else sendClose();
       setTimeout(go, 2500);
     } else go();
@@ -1626,11 +1636,55 @@
   }
 
   /* A phone-hosted room opened with tv.html?room=CODE has a host and no tvId.
-     The TV showing it claims that empty seat so Back can write /life. */
-  function claimPhoneTv(data) {
-    if (!uid || !roomRef || !data || data.tvId || !data.hostId) return;
-    if (data.players && data.players[uid]) return;
-    roomRef.child("tvId").set(uid).catch(function () {});
+     The TV showing it claims that empty seat so Back can write /life.
+     Try once per room. A denied write must not retry on every snapshot. */
+  var tvClaim = { room: "", tries: 0, pending: false, denied: false };
+  function claimDenied(err) {
+    var msg = String((err && (err.code || err.message)) || err || "");
+    return /permission/i.test(msg);
+  }
+  function claimPhoneTv(data, done) {
+    var finish = typeof done === "function" ? done : function () {};
+    if (!uid || !roomRef || !data || !data.hostId) {
+      finish(false);
+      return;
+    }
+    if (data.tvId) {
+      finish(data.tvId === uid);
+      return;
+    }
+    if (data.players && data.players[uid]) {
+      finish(false);
+      return;
+    }
+    if (tvClaim.room !== code) tvClaim = { room: code, tries: 0, pending: false, denied: false };
+    if (tvClaim.denied || tvClaim.tries >= 1) {
+      finish(false);
+      return;
+    }
+    if (tvClaim.pending) {
+      if (typeof done === "function") {
+        var waited = 0;
+        var tick = setInterval(function () {
+          waited += 1;
+          if (!tvClaim.pending || waited > 40) {
+            clearInterval(tick);
+            finish(!tvClaim.denied);
+          }
+        }, 50);
+      }
+      return;
+    }
+    tvClaim.tries += 1;
+    tvClaim.pending = true;
+    roomRef.child("tvId").set(uid).then(function () {
+      tvClaim.pending = false;
+      finish(true);
+    }, function (err) {
+      tvClaim.pending = false;
+      if (claimDenied(err)) tvClaim.denied = true;
+      finish(false);
+    });
   }
 
   function watch(next) {
