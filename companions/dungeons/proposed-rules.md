@@ -49,3 +49,10 @@ writes so phones can draw hearts. `in/{uid}` is that player's stick
 
 `rooms/$code/life/nextGame` would also need `dungeons` in its regex.
 This version does not write `nextGame`.
+
+## 3. Persistent TV leaderboard
+
+`dungeonsBoard` sits at the database root, beside `fillRequests`.
+Any signed-in TV may read it. Writes must keep the four numeric fields
+and may only improve a record: faster Classic / Nightmare / Chill clear
+times, or a higher Endless floor. Deploy this with `database.rules.json`.

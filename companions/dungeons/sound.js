@@ -286,7 +286,7 @@
     if (!context()) return;
     t = ctx.currentTime;
     note("sfx " + name);
-    if (name === "swing") noiseBurst(t, 0.09, 0.16, 900, "bandpass", sfxGain);
+    if (name === "swing" || name === "axe") noiseBurst(t, name === "axe" ? 0.14 : 0.09, 0.18, name === "axe" ? 420 : 900, "bandpass", sfxGain);
     else if (name === "dagger") {
       noiseBurst(t, 0.05, 0.14, 1800, "highpass", sfxGain);
       noiseBurst(t + 0.05, 0.05, 0.1, 2200, "highpass", sfxGain);
@@ -294,7 +294,29 @@
       tone("sine", 90, t, 0.12, 0.2, sfxGain);
       noiseBurst(t, 0.1, 0.16, 240, "lowpass", sfxGain);
     } else if (name === "bolt") tone("square", 880, t, 0.08, 0.08, sfxGain);
-    else if (name === "dash") noiseBurst(t, 0.12, 0.16, 500, "bandpass", sfxGain);
+    else if (name === "arrow") {
+      noiseBurst(t, 0.06, 0.12, 1600, "highpass", sfxGain);
+      tone("triangle", 740, t, 0.07, 0.07, sfxGain);
+    } else if (name === "volley") {
+      tone("triangle", 660, t, 0.06, 0.07, sfxGain);
+      tone("triangle", 880, t + 0.05, 0.06, 0.07, sfxGain);
+      tone("triangle", 990, t + 0.1, 0.08, 0.07, sfxGain);
+    } else if (name === "whirl") {
+      noiseBurst(t, 0.18, 0.18, 500, "bandpass", sfxGain);
+      tone("sawtooth", 140, t, 0.16, 0.08, sfxGain);
+    } else if (name === "chain") {
+      tone("square", 980, t, 0.05, 0.07, sfxGain);
+      tone("square", 1240, t + 0.05, 0.07, 0.07, sfxGain);
+    } else if (name === "frost") tone("sine", 1180, t, 0.12, 0.07, sfxGain);
+    else if (name === "fire") noiseBurst(t, 0.12, 0.12, 700, "bandpass", sfxGain);
+    else if (name === "spike" || name === "vent" || name === "poison") {
+      noiseBurst(t, 0.1, 0.14, name === "poison" ? 400 : 260, "lowpass", sfxGain);
+    } else if (name === "vault" || name === "switch" || name === "shrine") {
+      tone("triangle", 520, t, 0.08, 0.08, sfxGain);
+      tone("triangle", 780, t + 0.07, 0.1, 0.08, sfxGain);
+    } else if (name === "mini") {
+      tone("sawtooth", 80, t, 0.35, 0.08, sfxGain);
+    } else if (name === "dash") noiseBurst(t, 0.12, 0.16, 500, "bandpass", sfxGain);
     else if (name === "nova") {
       tone("sine", 990, t, 0.12, 0.08, sfxGain);
       tone("triangle", 660, t + 0.06, 0.16, 0.07, sfxGain);
@@ -347,10 +369,15 @@
     else if (name === "lose") setMode("lose");
   }
 
-  function sync(phase, level) {
+  function sync(phase, level, sim) {
     var want = "chill";
+    var mini = 0;
+    var i;
     if (!unlocked) return;
-    if (phase === "bossintro" || (phase === "fight" && level >= 3)) want = "boss";
+    if (sim && sim.foes) {
+      for (i = 0; i < sim.foes.length; i++) if (sim.foes[i].mini && sim.foes[i].hp > 0) mini = 1;
+    }
+    if (phase === "bossintro" || (phase === "fight" && (level % 4) === 3) || mini) want = "boss";
     else if (phase === "victory") want = "win";
     else if (phase === "defeat") want = "lose";
     setMode(want);

@@ -3164,6 +3164,25 @@
           ".validate": false
         }
       }
+    },
+    "dungeonsBoard": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "classicMs": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600000 && (!data.exists() || data.val() == 0 || newData.val() <= data.val())"
+      },
+      "nightmareMs": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600000 && (!data.exists() || data.val() == 0 || newData.val() <= data.val())"
+      },
+      "chillMs": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600000 && (!data.exists() || data.val() == 0 || newData.val() <= data.val())"
+      },
+      "endlessFloor": {
+        ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 400 && (!data.exists() || newData.val() >= data.val())"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }
