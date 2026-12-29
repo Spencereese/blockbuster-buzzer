@@ -243,6 +243,8 @@ body.tv {
 /* Room for Monty and the mode tip, so they sit above the question. */
 body.gn-host-live #tv-game .tv-main,
 body.gn-tip-live #tv-game .tv-main { padding-top: 14.5rem; }
+body.gn-host-live #tv-game.is-reveal .tv-main,
+body.gn-tip-live #tv-game.is-reveal .tv-main { padding-top: 8.4rem; }
 .tv-top {
   display: -webkit-flex;
   display: flex;
@@ -732,7 +734,14 @@ body.is-couch .tv-av-ring {
 @keyframes tv-bump-sm { 0% { transform: translateY(0); } 40% { transform: translateY(-0.4rem); box-shadow: 0 0 2.6rem rgba(105, 219, 124, 0.85); } 100% { transform: translateY(0); } }
 .tv-choices.is-revealing .tv-choice.is-right { -webkit-animation: tv-bump-sm 0.8s ease-out; animation: tv-bump-sm 0.8s ease-out; }
 
-.tv-locked { list-style: none; margin: 0.4rem 0 0; padding: 0.2rem 0; white-space: nowrap; overflow: hidden; }
+.tv-locked {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0.15rem 0.4rem 0.15rem 0;
+  white-space: normal;
+  overflow: visible;
+  max-width: 100%;
+}
 .tv-wlocked { margin-top: 2rem; text-align: center; white-space: normal; }
 .tv-lock {
   display: inline-block;
@@ -759,7 +768,22 @@ body.is-couch .tv-av-ring {
 .tv-question.has-choices { margin-top: 1rem; font-size: 2.6rem; }
 .tv-question.has-choices.is-mid { font-size: 2.2rem; }
 .tv-question.has-choices.is-long { font-size: 1.9rem; }
-.tv-locked .tv-lock { margin-bottom: 0; }
+.tv-locked .tv-lock {
+  margin: 0 0.55rem 0.4rem 0;
+  padding: 0.28rem 0.85rem 0.28rem 0.3rem;
+  font-size: 1.25rem;
+  max-width: 100%;
+}
+.tv-game.is-reveal .tv-top { min-height: 3.6rem; }
+.tv-game.is-reveal .tv-question.has-choices { margin-top: 0.35rem; font-size: 2rem; }
+.tv-game.is-reveal .tv-choices { margin-top: 0.4rem; }
+.tv-game.is-reveal .tv-choice { min-height: 3.1rem; margin-bottom: 0.35rem; padding-top: 0.4rem; padding-bottom: 0.4rem; font-size: 1.55rem; }
+.tv-game.is-reveal .tv-buzz { padding-top: 0.35rem; }
+.tv-game.is-reveal .tv-buzz-name { font-size: 2.3rem; }
+.tv-game.is-reveal .tv-buzz-rest { min-height: 0; }
+.tv-game.is-reveal .tv-locked .tv-lock { font-size: 1.15rem; padding: 0.2rem 0.7rem 0.2rem 0.25rem; }
+.tv-game.is-reveal .tv-locked .tv-av-lock { width: 1.6rem; height: 1.6rem; line-height: 1.6rem; font-size: 0.9rem; }
+.tv-game.is-reveal .tv-lock-pts { font-size: 1.25rem; margin-left: 0.35rem; }
 .tv-wlocked .tv-lock { margin-bottom: 0.6rem; }
 
 /* ---------- Party modes: Most likely to + Fib Hunt (v2.11.0) ---------- */
