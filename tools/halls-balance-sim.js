@@ -181,13 +181,19 @@ function voteMap(S, strat, rng) {
     });
   });
   if (hurt >= Math.max(1, Math.ceil(total * 0.35))) {
-    for (i = 0; i < opts.length; i++) if (opts[i].k === "grove") return i;
+    for (i = 0; i < opts.length; i++) if (opts[i].k === "camp" || opts[i].k === "grove") return i;
   }
   if (strat === "coop") {
-    for (i = 0; i < opts.length; i++) if (opts[i].k === "sight") return i;
+    for (i = 0; i < opts.length; i++) if (opts[i].k === "relic") return i;
+    for (i = 0; i < opts.length; i++) if (opts[i].k === "hunt" || opts[i].k === "sight") return i;
   }
-  for (i = 0; i < opts.length; i++) if (opts[i].k === "patch") return i;
-  for (i = 0; i < opts.length; i++) if (opts[i].k === "trader") return i;
+  if (strat === "greedy") {
+    for (i = 0; i < opts.length; i++) if (opts[i].k === "hunt" || opts[i].k === "patch") return i;
+    for (i = 0; i < opts.length; i++) if (opts[i].k === "relic") return i;
+    for (i = 0; i < opts.length; i++) if (opts[i].k === "ambush") return i;
+  }
+  for (i = 0; i < opts.length; i++) if (opts[i].k === "patch" || opts[i].k === "hunt") return i;
+  for (i = 0; i < opts.length; i++) if (opts[i].k === "trader" || opts[i].k === "relic") return i;
   void uid;
   return 0;
 }

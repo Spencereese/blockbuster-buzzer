@@ -124,13 +124,27 @@
       var catchN = [392, 440, 523.3, 587.3, 523.3, 440, 392, 349.2];
       for (i = 0; i < 16; i++) addNote(d, sr, i * b.beat * 0.5, b.beat * 0.32, catchN[i % catchN.length], 0.22, "tri", 6);
       for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat, b.beat * 0.2, 196, 0.1, "square", 8);
-    } else if (kind === "battle") {
-      b = beat(126, 2, sr); len = b.len;
+    } else if (kind === "battle" || kind === "early") {
+      b = beat(118, 2, sr); len = b.len;
       buf = audio.createBuffer(1, Math.floor(sr * len), sr); d = buf.getChannelData(0);
-      var bass = [130.8, 130.8, 196, 130.8, 116.5, 116.5, 174.6, 130.8];
-      for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat, b.beat * 0.7, bass[i], 0.28, "saw", 3.5);
-      for (i = 0; i < 16; i++) if (i % 2) addNote(d, sr, i * b.beat * 0.5, b.beat * 0.18, 261.6, 0.09, "square", 10);
-      for (i = 0; i < 8; i++) addNoise(d, sr, i * b.beat, 0.05, 0.08, 18);
+      var bass = [130.8, 146.8, 164.8, 146.8, 130.8, 123.5, 130.8, 164.8];
+      for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat, b.beat * 0.7, bass[i], 0.26, "tri", 3.2);
+      for (i = 0; i < 16; i++) if (i % 2) addNote(d, sr, i * b.beat * 0.5, b.beat * 0.18, 261.6, 0.08, "square", 10);
+      for (i = 0; i < 8; i++) addNoise(d, sr, i * b.beat, 0.04, 0.06, 18);
+    } else if (kind === "mid") {
+      b = beat(128, 2, sr); len = b.len;
+      buf = audio.createBuffer(1, Math.floor(sr * len), sr); d = buf.getChannelData(0);
+      var midB = [146.8, 146.8, 220, 146.8, 130.8, 130.8, 196, 146.8];
+      for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat, b.beat * 0.68, midB[i], 0.28, "saw", 3.4);
+      for (i = 0; i < 16; i++) addNote(d, sr, i * b.beat * 0.5, b.beat * 0.16, i % 2 ? 329.6 : 261.6, 0.09, "square", 11);
+      for (i = 0; i < 8; i++) addNoise(d, sr, i * b.beat, 0.05, 0.09, 16);
+    } else if (kind === "crown") {
+      b = beat(136, 2, sr); len = b.len;
+      buf = audio.createBuffer(1, Math.floor(sr * len), sr); d = buf.getChannelData(0);
+      var crB = [98, 98, 116.5, 87.3, 98, 130.8, 116.5, 87.3];
+      for (i = 0; i < 8; i++) addNote(d, sr, i * b.beat, b.beat * 0.85, crB[i], 0.32, "saw", 2.2);
+      for (i = 0; i < 16; i++) addNote(d, sr, i * b.beat * 0.5, b.beat * 0.2, 196 + (i % 4) * 32, 0.1, "square", 9);
+      for (i = 0; i < 8; i++) addNoise(d, sr, i * b.beat, 0.07, 0.12, 12);
     } else if (kind === "boss") {
       b = beat(108, 2, sr); len = b.len;
       buf = audio.createBuffer(1, Math.floor(sr * len), sr); d = buf.getChannelData(0);
@@ -258,7 +272,12 @@
     burst: function () { noiseBurst(260, 0.2, 300); blip([262, 330, 392, 523, 659, 784, 1047], 90, "sawtooth", 0.2); },
     stagger: function () { noiseBurst(180, 0.22, 2400); blip([988, 740, 523], 90, "square", 0.18); },
     phase: function () { blip([147, 139, 131, 98], 200, "sawtooth", 0.24); noiseBurst(300, 0.14, 160); },
-    fanfare: function () { blip([392, 494, 587, 784, 988, 1175, 1568], 110, "triangle", 0.26); }
+    fanfare: function () { blip([392, 494, 587, 784, 988, 1175, 1568], 110, "triangle", 0.26); },
+    ember: function () { noiseBurst(90, 0.16, 700); blip([220, 330, 440], 50, "sawtooth", 0.18); },
+    brine: function () { noiseBurst(140, 0.14, 400); blip([196, 247, 294], 70, "sine", 0.18); },
+    bramble: function () { noiseBurst(80, 0.12, 1200); blip([174, 220, 262], 55, "triangle", 0.16); },
+    glimmer: function () { blip([523, 784, 1046, 1318], 55, "sine", 0.2); },
+    gloam: function () { blip([147, 185, 220, 165], 80, "sawtooth", 0.18); noiseBurst(100, 0.1, 220); }
   };
 
   function sfx(name, key) {

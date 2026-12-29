@@ -136,9 +136,15 @@
     if (lines) lines.push({ t: "rise", u: owner, id: c.id, from: oldId, mx0: mx0, pw0: pw0, mx: c.mx, pw: c.pw, txt: owner + "'s " + was + " evolved into " + label(c) + "!" });
     return true;
   }
+  function hasRel(S, id) {
+    var rel = (S && S.rel) || [];
+    for (var i = 0; i < rel.length; i++) if (rel[i] === id) return true;
+    return false;
+  }
   function gainXp(c, amount, owner, lines, S) {
     var XP = W.XP_AT || [0, 3, 7, 12, 18, 25];
     var max = W.MAX_LV || 6;
+    if (S && hasRel(S, "trailtome")) amount += 1;
     c.xp = (c.xp || 0) + amount;
     while (c.lv < max && c.xp >= XP[c.lv]) {
       c.lv++;
@@ -326,53 +332,83 @@
     for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h >>> 0;
   }
+  function usesTrail(S) {
+    return !!(S && S.cfg && S.cfg.m !== "first" && S.cfg.l === 6);
+  }
+  function trailFloor(r, first) {
+    var bag = ["hunt", "camp", "relic", "ambush"];
+    var count = r() < 0.35 ? 2 : 3;
+    var opts = [];
+    if (first) opts.push({ k: "hunt" });
+    while (opts.length < count) {
+      var k = pick(r, bag);
+      var dup = false;
+      for (var i = 0; i < opts.length; i++) if (opts[i].k === k) dup = true;
+      if (!dup) opts.push({ k: k });
+    }
+    if (opts.length === 2 && r() < 0.55) {
+      var extra = pick(r, bag);
+      var has = false;
+      for (var e = 0; e < opts.length; e++) if (opts[e].k === extra) has = true;
+      if (!has) opts.push({ k: extra });
+    }
+    for (var j = opts.length - 1; j > 0; j--) {
+      var m = Math.floor(r() * (j + 1));
+      var tmp = opts[j]; opts[j] = opts[m]; opts[m] = tmp;
+    }
+    return { o: opts, p: -1 };
+  }
   function buildMap(S, r) {
     /* First Trail: no route at all, just one gentle keeper after camp. */
     if (S.cfg.m === "first") return { f: 0, fl: [{ h: 1 }] };
     var halls = W.hallsFor(S.cfg.l);
     var fl = [];
-    var kinds = ["patch", "grove", "trader", "event"];
-    function floor(idx, wantRest) {
-      var opts = [];
-      var bag = ["patch", "patch", "event", "event", "trader", "grove"];
-      var count = r() < 0.3 ? 2 : 3;
-      if (wantRest) opts.push({ k: r() < 0.5 ? "grove" : "trader" });
-      while (opts.length < count) {
-        var k = pick(r, bag);
-        var dup = false;
-        for (var i = 0; i < opts.length; i++) if (opts[i].k === k) dup = true;
-        if (!dup) opts.push({ k: k });
+    /* Quick stays on the original short trail so its pace and win rates hold. */
+    if (!usesTrail(S)) {
+      function floor(wantRest) {
+        var opts = [];
+        var bag = ["patch", "patch", "event", "event", "trader", "grove"];
+        var count = r() < 0.3 ? 2 : 3;
+        if (wantRest) opts.push({ k: r() < 0.5 ? "grove" : "trader" });
+        while (opts.length < count) {
+          var k = pick(r, bag);
+          var dup = false;
+          for (var i = 0; i < opts.length; i++) if (opts[i].k === k) dup = true;
+          if (!dup) opts.push({ k: k });
+        }
+        opts.forEach(function (o) {
+          if (o.k === "patch") o.t = pick(r, W.TYPE_ORDER);
+          if (o.k === "event") o.e = pick(r, W.EVENTS).id;
+        });
+        for (var j = opts.length - 1; j > 0; j--) {
+          var m = Math.floor(r() * (j + 1));
+          var tmp = opts[j]; opts[j] = opts[m]; opts[m] = tmp;
+        }
+        return { o: opts, p: -1 };
       }
-      opts.forEach(function (o) {
-        if (o.k === "patch") o.t = pick(r, W.TYPE_ORDER);
-        if (o.k === "event") o.e = pick(r, W.EVENTS).id;
+      halls.forEach(function (h, i) {
+        fl.push(floor(i >= 2));
+        fl.push({ h: h });
       });
-      for (var j = opts.length - 1; j > 0; j--) {
-        var m = Math.floor(r() * (j + 1));
-        var tmp = opts[j]; opts[j] = opts[m]; opts[m] = tmp;
+      var spots = [];
+      for (var f = 1; f < fl.length; f++) if (!fl[f].h) spots.push(f);
+      var want = Math.min(spots.length, S.mod === "wander" ? 2 : 1);
+      for (var w = 0; w < want; w++) {
+        var at = spots.splice(Math.floor(r() * spots.length), 1)[0];
+        var o = fl[at].o;
+        if (o.length >= 3) {
+          var can = [];
+          for (var z = 0; z < o.length; z++) if (o[z].k === "patch" || o[z].k === "event") can.push(z);
+          o.splice(can.length ? can[Math.floor(r() * can.length)] : 0, 1, { k: "sight" });
+        } else o.splice(Math.floor(r() * (o.length + 1)), 0, { k: "sight" });
       }
-      return { o: opts, p: -1 };
+      return { f: 0, fl: fl };
     }
+    /* Standard / Wild: one branching trail vote before every hall. */
     halls.forEach(function (h, i) {
-      var legs = i === 0 || S.cfg.l === 4 ? 1 : 2;
-      for (var k = 0; k < legs; k++) fl.push(floor(fl.length, i >= 2 && k === legs - 1));
+      fl.push(trailFloor(r, i === 0));
       fl.push({ h: h });
     });
-    void kinds;
-    /* Wanderer sightings: one per run (two with Wanderer Weather), never on
-       the first floor, always as an extra choice so the room votes for it. */
-    var spots = [];
-    for (var f = 1; f < fl.length; f++) if (!fl[f].h) spots.push(f);
-    var want = Math.min(spots.length, S.mod === "wander" ? 2 : 1);
-    for (var w = 0; w < want; w++) {
-      var at = spots.splice(Math.floor(r() * spots.length), 1)[0];
-      var o = fl[at].o;
-      if (o.length >= 3) {
-        var can = [];
-        for (var z = 0; z < o.length; z++) if (o[z].k === "patch" || o[z].k === "event") can.push(z);
-        o.splice(can.length ? can[Math.floor(r() * can.length)] : 0, 1, { k: "sight" });
-      } else o.splice(Math.floor(r() * (o.length + 1)), 0, { k: "sight" });
-    }
     return { f: 0, fl: fl };
   }
   function newRun(S0, ctx) {
@@ -381,9 +417,10 @@
     var day = cfg.m === "daily" ? dayKey(ctx.now) : "";
     var seed = (day ? hashStr("wild-halls-" + day) : ctx.seed != null ? ctx.seed : Math.floor(Math.random() * 2000000000)) >>> 0;
     var S = {
-      v: 5, stage: "open", a: (old.a || 0) + 1, seed: seed, t0: ctx.now, cfg: cfg, day: day,
+      v: 9, stage: "open", a: (old.a || 0) + 1, seed: seed, t0: ctx.now, cfg: cfg, day: day,
       order: [], P: {}, dex: old.dex || {}, runs: (old.runs || 0) + 1, log: [], spirit: 0, win: 0,
       turns: 0, combos: 0, duos: 0, bonds: {}, fame: (old.fame || []).slice(-8), ach: old.ach || {},
+      rel: [], tbCarry: 0,
       endsAt: ctx.now + dur(ctx, old.runs ? "open" : "openFirst")
     };
     var ft = W.featured ? W.featured(ctx.now) : null;
@@ -533,7 +570,7 @@
       S.wm = {};
       var avoid = {};
       pres.forEach(function (uid, i) {
-        var w = pickWild(S, S.cr.b, false, 200 + i * 17, avoid);
+        var w = pickWild(S, S.cr.b, !!(S.cr && S.cr.rare) || !!S.rareNext, 200 + i * 17, avoid);
         avoid[w.id] = 1;
         if (ctx.force && ctx.force.shimmer) w.sh = 1;
         mark(S, w.id, 1);
@@ -818,6 +855,7 @@
       if (campDue(S)) return startCamp(S, ctx);
       return enterFloor(S, ctx);
     }
+    if (why === "hunt") return finishNode(S, ctx);
     return finishNode(S, ctx);
   }
 
@@ -924,6 +962,10 @@
     if (!fl) return finish(S, ctx, "victory");
     S.node = null;
     if (fl.h) return startHall(S, ctx, fl.h);
+    if (fl.lin && fl.o && fl.o.length) {
+      fl.p = 0;
+      return enterNode(S, ctx, fl.o[0]);
+    }
     S.a++;
     S.stage = "map";
     S.endsAt = ctx.now + dur(ctx, "vote");
@@ -948,8 +990,9 @@
     for (var i = 0; i < counts.length; i++) {
       if (counts[i] > best) { best = counts[i]; ties = [i]; } else if (counts[i] === best) ties.push(i);
     }
-    var r = rngFor(S, salt);
-    return ties[Math.floor(r() * ties.length)];
+    /* Clean tie-break: lowest option index wins, so the table can see the rule. */
+    void salt;
+    return ties[0];
   }
   function heal(c, frac, revive) {
     if (c.cap) return 0;
@@ -966,10 +1009,74 @@
   function eachInst(S, fn) {
     Object.keys(S.P).forEach(function (uid) { S.P[uid].team.forEach(function (c) { fn(c, uid); }); });
   }
+  function grantRelic(S, r) {
+    var pool = ["heartstone", "sparkcoil", "wildmark", "trailtome"];
+    var have = {};
+    (S.rel || []).forEach(function (id) { have[id] = 1; });
+    var left = pool.filter(function (id) { return !have[id]; });
+    if (!left.length) left = pool;
+    var id = left[Math.floor((r ? r() : 0) * left.length)];
+    if (!S.rel) S.rel = [];
+    if (S.rel.indexOf(id) === -1) S.rel.push(id);
+    var info = (W.RELICS && W.RELICS[id]) || { name: id, text: "" };
+    if (id === "heartstone") {
+      eachInst(S, function (c) {
+        c.bh = (c.bh || 0) + (Object.keys(S.P || {}).length >= 5 ? 1 : 2);
+        recalc(c);
+      });
+    }
+    if (S.node) S.node.lines.push("Relic Shrine: " + info.name + ". " + info.text + ".");
+    S.ev = { t: "relic", txt: "Relic: " + info.name, at: 0 };
+    return id;
+  }
+  function resolveAmbush(S, r) {
+    eachInst(S, function (c, uid) {
+      if (c.hp > 0) c.hp = Math.max(1, c.hp - Math.max(1, Math.ceil(c.mx * 0.06)));
+      gainXp(c, Object.keys(S.P || {}).length >= 5 ? 2 : 4, S.P[uid].n, null, S);
+    });
+    var lines = ["Risky Ambush: the party takes light chip damage and every creature gains 4 XP."];
+    if (r() < 0.55) {
+      var id = grantRelic(S, r);
+      var info = (W.RELICS && W.RELICS[id]) || { name: id };
+      lines.push("The ambush drops a relic: " + info.name + ".");
+    } else {
+      lines.push("A rare trail mark remains. Rare Hunt odds stay high on the next catch.");
+      S.rareNext = 1;
+    }
+    if (S.node) S.node.lines = lines.concat(S.node.lines || []);
+  }
   function enterNode(S, ctx, opt) {
     S.node = { k: opt.k, t: opt.t || "", e: opt.e || "", lines: [] };
     if (opt.k === "patch") return startRound(S, ctx, "patch", opt.t, S.mod === "swarm" ? 2 : 1, "swarm");
     if (opt.k === "sight") return startRound(S, ctx, "sight", "", 1, "sight");
+    if (opt.k === "hunt") {
+      var huntN = presentIds(S, ctx).length <= 3 ? 2 : 1;
+      var hunt = startRound(S, ctx, "hunt", "", huntN, "swarm");
+      if (hunt.cr) hunt.cr.rare = 1;
+      S.rareNext = 0;
+      return hunt;
+    }
+    if (opt.k === "camp") {
+      var big = Object.keys(S.P || {}).length >= 5;
+      eachInst(S, function (c) { heal(c, big ? 0.55 : 0.85, big ? 0.4 : 0.75); c.fx = {}; });
+      S.tbCarry = Math.min(100, (S.tbCarry || 0) + (big ? 12 : 25));
+      S.node.lines.push("Campfire Heal: the team rests. HP returns, KO'd creatures revive, and Team Burst gains 20.");
+      S.stage = "node";
+      S.endsAt = ctx.now + dur(ctx, "node");
+      return S;
+    }
+    if (opt.k === "relic") {
+      grantRelic(S, rngFor(S, 44));
+      S.stage = "node";
+      S.endsAt = ctx.now + dur(ctx, "node");
+      return S;
+    }
+    if (opt.k === "ambush") {
+      resolveAmbush(S, rngFor(S, 45));
+      S.stage = "node";
+      S.endsAt = ctx.now + dur(ctx, "node");
+      return S;
+    }
     if (opt.k === "grove") {
       var kind = S.mod === "kind";
       eachInst(S, function (c) { heal(c, kind ? 1 : 0.6, kind ? 1 : 0.5); c.fx = {}; });
@@ -1180,6 +1287,12 @@
       var OP = W.OPEN_PW || { 5: 0.80, 6: 1.06 };
       pw = Math.max(2, Math.round(pw * (typeof OP === "number" ? OP : OP[Math.min(6, np)] || 1)));
     }
+    /* v9 trail stops change Standard party curves: ease 2p, hold 5–6p in band. */
+    if (usesTrail(S) && S.cfg.d === "standard") {
+      if (np === 2) { hp = Math.round(hp * 0.98); pw = Math.max(2, Math.round(pw * 0.98)); }
+      if (np === 5) { hp = Math.round(hp * 1.03); pw = Math.round(pw * 1.18); }
+      if (np >= 6) { hp = Math.round(hp * 1.04); pw = Math.round(pw * 1.24); }
+    }
     /* Teaching hall: a single hit never one-shots a fresh catch, even in a big group. */
     if (n === 1) { pw = Math.min(pw, 5); if (np === 1) hp = Math.round(hp * 0.85); }
     /* First Trail: a friendly but meatier keeper so a first game lands near 6 minutes
@@ -1196,7 +1309,8 @@
     /* v8: Guard pips (Stagger Break), combo setup, Phase 2 flag, Team Burst gauge. */
     var gpips = S.cfg.m === "first" || n <= 2 ? 3 : 4;
     S.boss.gd = gpips; S.boss.gm = gpips; S.boss.sl = null; S.boss.p2 = 0; S.boss.sw = 0;
-    S.tb = 0;
+    S.tb = Math.min(100, (S.tbCarry || 0) + (hasRel(S, "sparkcoil") ? (np >= 5 ? 10 : 25) : 0));
+    S.tbCarry = 0;
     S.boss.say = say(S, "intro");
     if (!S.mu) S.mu = {};
     S.spirit = Math.min(6, S.spStart || 0);
@@ -1253,6 +1367,7 @@
       if ((b.np || 1) >= 5 && S.cfg.d === "standard" && S.cfg.m !== "first") {
         var OS = W.OPEN_SWEEP || { 5: 0.62, 6: 0.62 };
         sweepMul = typeof OS === "number" ? OS : (OS[Math.min(6, b.np)] || 0.8);
+        if (usesTrail(S)) sweepMul *= b.np >= 6 ? 0.74 : 0.76;
       }
       it.n = Math.max(1, Math.round(pw * sweepMul * m));
     }
@@ -1291,6 +1406,7 @@
       var OA = W.OPEN_AOE || { 6: 0.77 };
       var aoeMul = typeof OA === "number" ? OA : (OA[6] || 1);
       if (aoeMul !== 1) it.n = Math.max(1, Math.round(it.n * aoeMul));
+      if (usesTrail(S)) it.n = Math.max(1, Math.round(it.n * 0.8));
     }
     if (hall.id === "hollow-stair" && b.ph >= 1) {
       var tri = ["ember", "brine", "bramble"];
@@ -1834,7 +1950,7 @@
       var blightHit = c.fx && c.fx.blight > 0 ? 0.8 : 1;
       var cmb = comboOf(b, info.typ, a.uid, kind);
       if (cmb && cmb.k === "status" && stDone) cmb = null;
-      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * blightHit * (a.role === "bruiser" ? 1.15 : 1) * (cmb ? 1 + V.combo : 1) * stgMul * sBoost));
+      var dmg = Math.max(1, Math.round(c.pw * tm * mult * spiritMul * combo * (crit ? 1.5 : 1) * soak * wm * blightHit * (a.role === "bruiser" ? 1.15 : 1) * (cmb ? 1 + V.combo + (hasRel(S, "wildmark") ? (Object.keys(S.P || {}).length >= 5 ? 0.04 : 0.08) : 0) : 1) * stgMul * sBoost));
       total += dmg;
       a.dmg = dmg;
       p.st.dmg += dmg;
@@ -1853,6 +1969,8 @@
       if (cmb) {
         if (cmb.k === "elem") b.sl = null; else { stDone = true; b.sl = { t: info.typ, u: a.uid, tn: b.tn }; }
         ecs.push({ n: cmb.n, u: a.uid, t: info.typ, f: cmb.f, su: cmb.su || "" });
+        S.comboRun = (S.comboRun || 0) + 1;
+        if (S.comboRun > (S.comboBest || 0)) S.comboBest = S.comboRun;
         S.ecs = (S.ecs || 0) + 1;
         p.st.ecs = (p.st.ecs || 0) + 1;
         if (cmb.su && cmb.su !== a.uid && S.P[cmb.su]) S.P[cmb.su].st.ecs = (S.P[cmb.su].st.ecs || 0) + 1;
@@ -2172,6 +2290,7 @@
     });
     if (b.fx.burn > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 3); lines.push({ t: "hit", txt: b.name + " is burned for 3." }); }
     if (b.fx.blight > 0 && b.hp > 0) { b.hp = Math.max(0, b.hp - 2); lines.push({ t: "hit", txt: b.name + " is poisoned for 2." }); }
+    if (!ecs.length) S.comboRun = 0;
     if (crownHold && b.hp < 1 && !(b.fin > 3)) b.hp = 1;
     ["burn", "soak", "daze", "lull", "blight"].forEach(function (k) { if (b.fx[k] > 0) b.fx[k]--; });
 
@@ -2269,6 +2388,10 @@
     S.recap.ecs = S.ecs || 0;
     S.recap.tbs = S.tbs || 0;
     S.recap.score = (S.win || 0) * 100 + (how === "victory" ? 100 : 0) + (S.recap.caught || 0) * 15 + (S.combos || 0) * 5 + (S.ecs || 0) * 5 + (S.tbs || 0) * 20;
+    S.recap.kos = 0;
+    Object.keys(S.P || {}).forEach(function (uid) { S.recap.kos += (S.P[uid].st && S.P[uid].st.ko) || 0; });
+    S.recap.rel = (S.rel || []).slice();
+    S.recap.comboBest = S.comboBest || S.ecs || 0;
     if (how === "victory" && S.cfg.m !== "first") {
       S.fame = (S.fame || []).concat([{
         at: ctx.now, day: S.day || "", d: S.cfg.d, l: S.cfg.l, mod: S.mod || "", turns: S.turns || 0,
@@ -2533,6 +2656,53 @@
     v8: V8,
     comboBonusPct: comboBonusPct,
     staggerBonusPct: staggerBonusPct,
-    burstGain: burstGain
+    burstGain: burstGain,
+    usesTrail: usesTrail,
+    buildMap: buildMap,
+    tally: tally,
+    winner: winner,
+    hasRel: hasRel,
+    grantRelic: grantRelic,
+    mergeHof: mergeHof,
+    emptyHof: emptyHof
   };
+
+  function emptyHof() {
+    return { seen: {}, rare: {}, bestKo: null, bestTurns: null, bestCombo: 0, bestBurst: 0, runs: 0, wins: 0, crowns: 0 };
+  }
+  function mergeHof(prev, run) {
+    var hof = prev && typeof prev === "object" ? JSON.parse(JSON.stringify(prev)) : emptyHof();
+    if (!hof.seen) hof.seen = {};
+    if (!hof.rare) hof.rare = {};
+    run = run || {};
+    hof.runs = (hof.runs || 0) + 1;
+    if (run.win) hof.wins = (hof.wins || 0) + 1;
+    var notes = [];
+    Object.keys(run.dex || {}).forEach(function (id) {
+      var lv = run.dex[id] || 0;
+      if (lv >= 1 && !hof.seen[id]) { hof.seen[id] = 1; notes.push({ k: "seen", id: id }); }
+      if (lv >= 3 && !hof.rare[id]) { hof.rare[id] = 1; notes.push({ k: "rare", id: id }); }
+    });
+    if (run.win && run.crown) {
+      hof.crowns = (hof.crowns || 0) + 1;
+      if (typeof run.kos === "number" && (hof.bestKo == null || run.kos < hof.bestKo)) {
+        hof.bestKo = run.kos;
+        notes.push({ k: "ko", n: run.kos });
+      }
+    }
+    if (run.win && typeof run.turns === "number" && (hof.bestTurns == null || run.turns < hof.bestTurns)) {
+      hof.bestTurns = run.turns;
+      notes.push({ k: "turns", n: run.turns });
+    }
+    if ((run.comboBest || 0) > (hof.bestCombo || 0)) {
+      hof.bestCombo = run.comboBest;
+      notes.push({ k: "combo", n: run.comboBest });
+    }
+    if ((run.tbs || 0) > (hof.bestBurst || 0)) {
+      hof.bestBurst = run.tbs;
+      notes.push({ k: "burst", n: run.tbs });
+    }
+    hof.notes = notes;
+    return hof;
+  }
 })(this);

@@ -171,8 +171,12 @@
   }
   function musicFor(st) {
     if (st === "catch" || st === "hold" || st === "result") return "catch";
-    if (st === "battle") return "battle";
-    if (st === "intro" || st === "clash") return "boss";
+    if (st === "battle" || st === "intro" || st === "clash") {
+      var n = S && S.boss ? S.boss.n : 1;
+      if (n >= 6) return "crown";
+      if (n >= 3) return "mid";
+      return "early";
+    }
     if (st === "victory" || st === "hallwin") return "victory";
     if (st === "defeat") return "defeat";
     if (st === "lobby" || !st) return "title";
@@ -390,7 +394,31 @@
   }
   function optText(o) {
     if (o.k === "patch") return "A wild creature for everyone at once. Likely " + typeInfo(o.t).name + ".";
-    return (W.NODES[o.k] || {}).text || "";
+    var n = W.NODES[o.k] || {};
+    if (n.risk) return n.risk + " · " + n.reward;
+    return n.text || "";
+  }
+  function relicBadges() {
+    var rel = (S && S.rel) || [];
+    if (!rel.length) return "";
+    return '<div class="tv-relics">' + rel.map(function (id) {
+      var r = (W.RELICS && W.RELICS[id]) || { name: id };
+      return '<span class="tv-relic">' + esc(r.name) + "</span>";
+    }).join("") + "</div>";
+  }
+  function trailMapHtml() {
+    if (!S || !S.map) return "";
+    var halls = [];
+    S.map.fl.forEach(function (fl, i) {
+      if (fl.h) halls.push({ n: fl.h, i: i, done: i < S.map.f, now: i === S.map.f || (S.map.f < i && S.win + 1 === fl.h) });
+    });
+    var path = halls.map(function (h, idx) {
+      var info = hallInfo(h.n);
+      var cls = h.i < S.map.f ? " is-done" : (S.win || 0) + 1 === h.n ? " is-now" : "";
+      return (idx ? '<span class="tv-trail-link' + (h.i <= S.map.f ? " is-lit" : "") + '"></span>' : "") +
+        '<span class="tv-trail-hall' + cls + '"><b>' + esc(h.n) + "</b><small>" + esc(info.name) + "</small></span>";
+    }).join("");
+    return '<div class="tv-trail"><p class="tv-kicker">Trail Map · Hall 1 to Wild Crown</p><div class="tv-trail-path">' + path + "</div>" + relicBadges() + "</div>";
   }
   function intentText(it) {
     if (!it) return "";
@@ -435,6 +463,14 @@
   }
   /* ---------- v5d team album: meta progress across runs, kept on this TV ---------- */
   var ALBUM_KEY = "gn-halls-album-v1";
+  var HOF_KEY = "gn-halls-hof-v1";
+  function hofRead() {
+    var h = null;
+    try { h = JSON.parse(localStorage.getItem(HOF_KEY) || "null"); } catch (e) { h = null; }
+    return E.emptyHof ? Object.assign(E.emptyHof(), h || {}) : (h || { seen: {}, rare: {}, bestKo: null, bestTurns: null, bestCombo: 0, bestBurst: 0 });
+  }
+  var hof = hofRead();
+  var hofNotes = [];
   var TITLES = [[0, "Trail Rookies"], [8, "Patch Rangers"], [16, "Hall Breakers"], [26, "Veterans"], [36, "Wild Wardens"], [46, "Champions"], [58, "Collectors"]];
   function albumRead() {
     var a = null;
@@ -480,6 +516,15 @@
         if (S.stage === "victory") album.w++;
         if (S.stage === "victory" && S.crown) album.cr++;
         ch = true;
+        if (E.mergeHof) {
+          hof = E.mergeHof(hof, {
+            win: S.stage === "victory", crown: !!S.crown, dex: S.dex || {},
+            kos: (S.recap && S.recap.kos) || 0, turns: S.turns || 0,
+            comboBest: S.comboBest || S.ecs || 0, tbs: S.tbs || 0
+          });
+          hofNotes = hof.notes || [];
+          try { localStorage.setItem(HOF_KEY, JSON.stringify(hof)); } catch (e2) {}
+        }
       }
     }
     if (album.done.length > 80) album.done = album.done.slice(-60);
@@ -522,13 +567,35 @@
       var tag = got === 2 ? "<small>Rare</small>" : (c.from && got ? "<small>Evolved</small>" : (pe ? "<small>" + esc(pe) + "</small>" : ""));
       return '<span class="tv-acard' + (got ? " is-" + esc(c.typ) : "") + (got === 2 ? " is-sh" : "") + (c.from && got ? " is-rise" : "") + '">' + (got ? esc(c.name) + tag : "???") + "</span>";
     }).join("");
-    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Creature Log · saved on this TV across every game</p>' +
-      '<h1 class="tv-title">' + esc(t.name) + '</h1><p class="tv-lede">' + esc(n) + " of " + esc((W.CREATURES || []).length) + " creatures found · " + esc(album.cr) + " Wild Crown" + (album.cr === 1 ? "" : "s") + " · " + esc(album.w) + " wins in " + esc(album.r) + " runs</p>" +
-      '<p class="tv-akeeps">' + keepers + '</p><div class="tv-acards">' + cards + "</div>" +
+    var seenN = 0, rareN = 0;
+    Object.keys(hof.seen || {}).forEach(function (id) { if (creature(id)) seenN++; });
+    Object.keys(hof.rare || {}).forEach(function (id) { if (creature(id)) rareN++; });
+    var totC = (W.CREATURES || []).length;
+    o.innerHTML = '<div class="tv-album-box"><p class="tv-kicker">Group Hall of Fame · saved on this TV</p>' +
+      '<div class="tv-hof-tabs"><button type="button" class="tv-btn tv-focus is-on" id="tv-hof-dex">Bestiary</button><button type="button" class="tv-btn tv-focus" id="tv-hof-rec">Hall of Fame</button></div>' +
+      '<div id="tv-hof-dex-pane"><h1 class="tv-title">' + esc(t.name) + '</h1><p class="tv-lede">' + esc(n) + " of " + esc(totC) + " caught · " + esc(seenN) + " / " + esc(totC) + " discovered · " + esc(rareN) + " rare variants · " + esc(album.cr) + " Wild Crown" + (album.cr === 1 ? "" : "s") + "</p>" +
+      '<p class="tv-akeeps">' + keepers + '</p><div class="tv-acards">' + cards + "</div></div>" +
+      '<div id="tv-hof-rec-pane" hidden><h1 class="tv-title">Hall of Fame</h1><div class="tv-hof-grid">' +
+      '<p><b>Cleanest Wild Crown</b><span>' + (hof.bestKo == null ? "—" : esc(hof.bestKo) + " KOs") + "</span></p>" +
+      '<p><b>Fastest win</b><span>' + (hof.bestTurns == null ? "—" : esc(hof.bestTurns) + " turns") + "</span></p>" +
+      '<p><b>Highest combo streak</b><span>' + esc(hof.bestCombo || 0) + "</span></p>" +
+      '<p><b>Most Team Bursts</b><span>' + esc(hof.bestBurst || 0) + "</span></p>" +
+      '<p><b>Wins</b><span>' + esc(hof.wins || album.w || 0) + " / " + esc(hof.runs || album.r || 0) + "</span></p>" +
+      "</div></div>" +
       '<button type="button" class="tv-btn tv-gold tv-focus" id="tv-album-close">Close log</button></div>';
     o.hidden = false;
     var cb = $("tv-album-close");
     if (cb) { cb.addEventListener("click", function () { openAlbum(false); }); cb.focus(); }
+    var dexBtn = $("tv-hof-dex"), recBtn = $("tv-hof-rec");
+    function showHof(rec) {
+      var d = $("tv-hof-dex-pane"), r = $("tv-hof-rec-pane");
+      if (d) d.hidden = !!rec;
+      if (r) r.hidden = !rec;
+      if (dexBtn) dexBtn.className = "tv-btn tv-focus" + (rec ? "" : " is-on");
+      if (recBtn) recBtn.className = "tv-btn tv-focus" + (rec ? " is-on" : "");
+    }
+    if (dexBtn) dexBtn.addEventListener("click", function () { showHof(false); });
+    if (recBtn) recBtn.addEventListener("click", function () { showHof(true); });
   }
   function route() {
     if (!S || !S.map) return "";
@@ -562,7 +629,7 @@
     presentIds().forEach(function (pid) { if (ins[pid] && ins[pid].k === kind && String(ins[pid].v) === String(idx)) out.push(pid); });
     return out;
   }
-  var OPT_TAG = { grove: "Heal all", trader: "Shop", event: "?", sight: "Rare!", camp: "Mini-game", patch: "Catch" };
+  var OPT_TAG = { grove: "Heal all", trader: "Shop", event: "?", sight: "Rare!", camp: "Heal + Burst", patch: "Catch", hunt: "Rare catch", relic: "Run relic", ambush: "XP + relic" };
   function optTag(o) { return OPT_TAG[o.k] || ""; }
   function readyLine(kind) {
     var ins = inputsNow();
@@ -777,19 +844,19 @@
   function viewMap() {
     var fl = S.map.fl[S.map.f];
     var nh = nextHall();
-    var html = route() + '<p class="tv-map-lede">' + ico("check") + "Vote!" + (nh ? ' <span class="tv-map-next">then ' + esc(nh.name) + " " + typBadge(nh.typ) + "</span>" : "") + "</p><div class=\"tv-opts tv-opts-map\">";
+    var html = trailMapHtml() + '<p class="tv-map-lede">' + ico("check") + "Vote the next stop" + (nh ? ' <span class="tv-map-next">then ' + esc(nh.name) + " " + typBadge(nh.typ) + "</span>" : "") + "</p><div class=\"tv-opts tv-opts-map tv-trail-opts\">";
     fl.o.forEach(function (o, i) {
       var vu = voterIds(i, "vote");
-      html += '<div class="tv-opt' + (o.k === "sight" ? " is-sight" : "") + (vu.length ? " has-votes" : "") + '"><span class="tv-opt-ico">' + (W.nodeIcon ? W.nodeIcon(o.k) : "") + "</span>" +
-        '<p class="tv-opt-name">' + esc(optLabel(o)) + "</p>" + (o.k === "patch" ? typBadge(o.t) : '<p class="tv-opt-text">' + esc(optTag(o)) + "</p>") +
-        '<p class="tv-opt-votes">' + vu.map(function (pid) { return '<span class="tv-vdot" style="background:' + colorOf(pid) + '"></span>'; }).join("") + "</p></div>";
+      html += '<div class="tv-opt tv-stop is-' + esc(o.k) + (o.k === "sight" || o.k === "hunt" ? " is-sight" : "") + (vu.length ? " has-votes" : "") + '"><span class="tv-opt-ico">' + (W.nodeIcon ? W.nodeIcon(o.k) : "") + "</span>" +
+        '<p class="tv-opt-name">' + esc(optLabel(o)) + "</p>" + (o.k === "patch" ? typBadge(o.t) : '<p class="tv-opt-text">' + esc(optText(o)) + "</p>") +
+        '<p class="tv-opt-votes"><b>' + vu.length + "</b> " + vu.map(function (pid) { return '<span class="tv-vdot" style="background:' + colorOf(pid) + '"></span>'; }).join("") + "</p></div>";
     });
     return html + "</div>";
   }
   function viewNode() {
     var n = S.node || {};
     if (n.k === "camp") return viewCampRes();
-    var title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "The trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Rare sighting" : "On the trail";
+    var title = n.k === "grove" ? "Rest grove" : n.k === "trader" ? "The trader" : n.k === "event" ? "Mystery" : n.k === "sight" ? "Rare sighting" : n.k === "hunt" ? "Rare Hunt" : n.k === "camp" ? "Campfire Heal" : n.k === "relic" ? "Relic Shrine" : n.k === "ambush" ? "Risky Ambush" : "On the trail";
     return '<div class="tv-center"><span class="tv-node-big">' + (W.nodeIcon ? W.nodeIcon(n.k || "event") : "") + "</span>" +
       '<h1 class="tv-title">' + esc(title) + "</h1>" + (n.lines || []).map(function (l) { return '<p class="tv-lede tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
   }
@@ -953,8 +1020,8 @@
   function fxStrip(c) {
     if (!c || !c.fx) return "";
     var out = "", names = (typeof WILD_HALLS_ENGINE !== "undefined" && WILD_HALLS_ENGINE.STATUS_NAME) || {};
-    ["burn", "blight", "lull", "soak", "snare", "daze", "hush"].forEach(function (k) {
-      if (c.fx[k] > 0) out += '<span class="tv-fx is-' + k + '">' + esc(names[k] || k) + "</span>";
+      ["burn", "blight", "lull", "soak", "snare", "daze", "hush"].forEach(function (k) {
+      if (c.fx[k] > 0) out += '<span class="tv-fx is-' + k + '">' + esc(({ burn: "Burn", blight: "Poison", lull: "Sleep", soak: "Soak", snare: "Stun", daze: "Daze", hush: "Silence" })[k] || names[k] || k) + "</span>";
     });
     return out ? '<span class="tv-fxs">' + out + "</span>" : "";
   }
@@ -983,6 +1050,11 @@
       var inn = mode === "battle" ? !!(v && v.k === "act") : mode === "intro" ? !!(v && v.k === "vote" && v.v === "ready") : false;
       var onLead = !!(lc && typeof p.lead === "number" && team[p.lead] === lc);
       var cls = "ar-mon" + (ghost ? " is-spirit" : "") + (inn ? " is-in" : "") + (onLead ? " is-lead" : "") + (it && mode === "battle" && (it.u === pid || it.u2 === pid) ? " is-target" : "") + (spU[pid] ? " is-assist" : "") + (sbU[pid] ? " is-boosted" : "");
+      if (lc && lc.fx) {
+        if (lc.fx.burn) cls += " is-burn";
+        if (lc.fx.blight) cls += " is-poison";
+        if (lc.fx.lull) cls += " is-sleep";
+      }
       var badge = plan && inn ? intentBadge(plan.picks[pid], v, comboWith(plan, pid)) : "";
       var spTag = spU[pid] ? '<span class="ar-sp-tag">' + ico("ghost") + (spU[pid].k === "break" ? (spU[pid].g ? "BREAK -1 GUARD" : "SPIRIT BREAK") : "SPIRIT BOOST") + "</span>" : sbU[pid] ? '<span class="ar-sp-tag is-boost">+20%</span>' : "";
       var dl = "", anim = "";
@@ -1055,10 +1127,20 @@
     var top = '<div class="ar-top"><div class="ar-kname"><span class="ar-hall">' + esc(hall.name) + '</span><b class="tv-keeper-name">' + esc(b.name) + "</b>" + typBadge(b.typ) + fxChips(b.fx) + "</div>" +
       '<div class="ar-hpwrap">' + hpBar(b, mode) + '<span class="tv-hp-label">' + esc(b.hp) + " / " + esc(b.mx) + '</span></div><div class="ar-meta"><span class="tv-pips">' + pips + "</span>" +
       guardPips(b) + (mode !== "intro" ? '<span class="tv-turn">' + ico("clock") + "T" + esc((b.tn || 0) + 1) + "</span>" : "") + "</div></div>";
-    var keeper = '<div class="tv-keeper ar-keeper' + (hit ? " is-hit" : "") + (b.fin ? " is-fin" : "") + ' tv-clash-top"><div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") +
-      (it && it.k === "charge" && mode === "battle" ? '<span class="tv-charge"></span>' : "") + "</div><span class=\"ar-shadow\"></span>" + (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") + "</div>";
+    var vfx = "";
+    if (mode === "clash" && S.clash && S.clash.hits) {
+      var seenT = {};
+      S.clash.hits.forEach(function (h) {
+        if (!h.d || !h.t || seenT[h.t]) return;
+        seenT[h.t] = 1;
+        vfx += '<span class="ar-vfx is-' + esc(h.t) + '"></span>';
+      });
+      if (S.clash.taken) vfx += '<span class="ar-vfx is-' + esc(b.typ) + ' is-boss"></span>';
+    }
+    var keeper = '<div class="tv-keeper ar-keeper' + (hit ? " is-hit" : "") + (b.fin ? " is-fin" : "") + (b.p2 ? " is-p2" : "") + (b.fx && b.fx.burn ? " is-burn" : "") + (b.fx && b.fx.blight ? " is-poison" : "") + (b.fx && b.fx.lull ? " is-sleep" : "") + ' tv-clash-top"><div class="tv-keeper-art">' + (W.keeperArt ? W.keeperArt(b.n, b.typ, {}) : "") +
+      (it && it.k === "charge" && mode === "battle" ? '<span class="tv-charge"></span>' : "") + vfx + "</div><span class=\"ar-shadow\"></span>" + (dm ? '<div class="tv-dmgs">' + dm + "</div>" : "") + "</div>";
     var mb = mechBars(b);
-    var hud = '<div class="ar-hud">' + spiritMeter() + burstMeter() + (mode === "battle" ? teamBox() : "") + chartLine() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
+    var hud = '<div class="ar-hud">' + spiritMeter() + burstMeter() + (mode === "battle" ? teamBox() : "") + chartLine() + relicBadges() + "</div>" + (mb ? '<div class="ar-mechs">' + mb + "</div>" : "");
     return { top: top, keeper: keeper, team: teamStage(mode), hud: hud, it: it, big: big, hall: hall };
   }
   /* ---------- v8 HUD: Stagger pips, Team Burst gauge, Phase hint, combo / burst / evolve beats ---------- */
@@ -1101,14 +1183,14 @@
       '<p class="tv-evo-n">' + esc(fr.name) + " → <b>" + esc(to.name) + "</b></p>" + '<p class="tv-evo-s"><span>+' + esc(dh) + " HP</span><span>+" + esc(da) + " ATK</span>" + (who ? '<span class="tv-evo-who">' + esc(who) + "</span>" : "") + "</p></div>";
   }
   function arenaWrap(mode, a, mid) {
-    return '<div class="tv-arena is-' + mode + " is-" + esc(S.boss.typ) + (S.boss.fin ? " is-fin" : "") + '"><span class="ar-bg"><span class="ar-arch"></span><span class="ar-floor"></span></span>' +
+    return '<div class="tv-arena is-' + mode + " is-" + esc(S.boss.typ) + " is-hall-" + esc(S.boss.n || 1) + (S.boss.fin ? " is-fin" : "") + '"><span class="ar-bg"><span class="ar-arch"></span><span class="ar-floor"></span></span>' +
       a.top + '<div class="ar-stage">' + a.team + a.keeper + mid + "</div>" + a.hud + "</div>";
   }
   function viewIntro() {
     var b = S.boss, a = arena("intro");
     var strong = [];
     (W.TYPE_ORDER || []).forEach(function (t) { if (known(t, b.typ) === 1) strong.push(typBadge(t)); });
-    var mid = '<div class="ar-reveal"><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p>" + phaseTag(b) + "</div>" + sayBubble(b.name, b.say, true) +
+    var mid = '<div class="ar-reveal tv-boss-card"><p class="tv-kicker">Boss</p><p class="tv-big-name">' + esc(b.name) + '</p><p class="tv-trick">' + esc(HALL_TAG[b.n] || "") + "</p>" + phaseTag(b) + "</div>" + sayBubble(b.name, b.say, true) +
       '<div class="tv-huddle">' + ico("team") + '<span class="tv-huddle-k">' + (presentIds().length > 1 ? "Huddle" : "Get ready") + "</span>" + (strong.length ? '<span class="ar-strong">' + ico("sword") + strong.join("") + "</span>" : "") + "</div>";
     return arenaWrap("intro", a, mid);
   }
@@ -1199,6 +1281,17 @@
     var an = albumNew(), acount = albumCount();
     html += '<p class="tv-album-new"><b>Log</b> ' + esc(acount) + " / " + esc((W.CREATURES || []).length) + " · " + esc(albumTitle(acount).name) +
       (an.length ? " · <b>+" + esc(an.length) + " new</b>" : "") + (won && S.crown ? " · " + ico("crown") + "<b>Crown!</b>" : "") + "</p>";
+    if (hofNotes && hofNotes.length) {
+      html += '<p class="tv-hof-cheer">' + hofNotes.slice(0, 4).map(function (n) {
+        if (n.k === "seen") return "New species: " + esc((creature(n.id) || {}).name || n.id);
+        if (n.k === "rare") return "Rare variant: " + esc((creature(n.id) || {}).name || n.id);
+        if (n.k === "ko") return "New record: fewest KOs (" + esc(n.n) + ")";
+        if (n.k === "turns") return "New record: fastest win (" + esc(n.n) + " turns)";
+        if (n.k === "combo") return "New record: combo streak " + esc(n.n);
+        if (n.k === "burst") return "New record: Team Bursts " + esc(n.n);
+        return "";
+      }).filter(Boolean).join(" · ") + "</p>";
+    }
     var awl = topAwards(rc.awards || []);
     if (awl.length) {
       html += '<div class="tv-awards' + (awl.length > 4 ? " is-many" : "") + '">' + awl.map(function (a) {
@@ -1249,7 +1342,7 @@
     var st = S.stage;
     var mod = S.mod && W.mod && W.mod(S.mod) ? " · " + W.mod(S.mod).name : "";
     if (st === "camp" || (st === "node" && S.node && S.node.k === "camp")) return "Camp Game" + mod;
-    if (st === "open" || st === "catch" || st === "result") return (S.sight ? "Sighting" : S.cr && S.cr.why === "patch" ? "Wild swarm" : S.cr && S.cr.why === "victory" ? "Freed from the hall" : "Catching") + (S.cr && S.cr.n + S.cr.left > 1 ? " · " + (S.cr.n + 1) + "/" + (S.cr.n + S.cr.left) : "") + mod;
+    if (st === "open" || st === "catch" || st === "result") return (S.sight ? "Sighting" : S.cr && S.cr.why === "hunt" ? "Rare Hunt" : S.cr && S.cr.why === "patch" ? "Wild swarm" : S.cr && S.cr.why === "victory" ? "Freed from the hall" : "Catching") + (S.cr && S.cr.n + S.cr.left > 1 ? " · " + (S.cr.n + 1) + "/" + (S.cr.n + S.cr.left) : "") + mod;
     if (st === "victory") return (S.cfg.m === "first" ? "First Trail cleared" : "Victory") + " · " + diff;
     if (st === "defeat") return "Run over · " + diff;
     var hallNo = Math.min(total, (S.win || 0) + 1);
@@ -1464,7 +1557,10 @@
     else if (swaps) { J.burst("mote", pt.x, pt.y, 12, { speed: 280, life: 0.6 }); J.slam("SWAP!", "swap"); }
     if (c.dmg > 0) {
       playSfx("hit", "h" + S.a);
-      if (best === "weak") playSfx("crit", "cr" + S.a);
+      var typHit = "";
+      (c.hits || []).forEach(function (h) { if (h.d && h.t && !typHit) typHit = h.t; });
+      if (typHit) playSfx(typHit, "el" + S.a);
+      if (best === "weak") { playSfx("crit", "cr" + S.a); J.kick("crit"); }
       else if (dull) playSfx("resist", "rs" + S.a);
     }
     if (blooms) playSfx("levelup", "lv" + S.a);
