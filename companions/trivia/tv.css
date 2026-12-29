@@ -206,6 +206,7 @@ body.tv {
   border-radius: 999px;
   border: 2px solid rgba(255, 176, 140, 0.6);
   background: #262233;
+  color: #f7f2ea;
   font-size: 1.5rem;
   font-weight: 700;
 }
@@ -354,6 +355,8 @@ body.gn-tip-live #tv-game.is-reveal .tv-main { padding-top: 8.4rem; }
   flex-direction: column;
   -webkit-align-items: center;
   align-items: center;
+  padding-top: 0.8rem;
+  padding-bottom: 0.8rem;
 }
 .tv-winner {
   margin: 0.4rem 0 1.6rem;
