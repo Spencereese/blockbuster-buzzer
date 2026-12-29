@@ -61,12 +61,27 @@
   function votes() { return node().v || {}; }
   function ready() { return node().in || {}; }
   function guesses() { return node().k || {}; }
+  function localOpts() {
+    var raw;
+    try { raw = JSON.parse(localStorage.getItem("gn-mole-opts") || "null"); } catch (e) { raw = null; }
+    if (!raw || typeof raw !== "object") raw = {};
+    return {
+      unmask: raw.unmask !== 0 && raw.unmask !== false,
+      steal: raw.steal !== 0 && raw.steal !== false
+    };
+  }
+  function saveLocalOpts(next) {
+    try { localStorage.setItem("gn-mole-opts", JSON.stringify({ unmask: next.unmask ? 1 : 0, steal: next.steal ? 1 : 0 })); } catch (e) {}
+  }
   function cfgNow() {
     var raw = node().cfg || {};
+    var loc = canHost() ? localOpts() : { unmask: true, steal: true };
+    if (S && typeof S.unmask === "boolean") loc.unmask = S.unmask;
+    if (S && typeof S.stealOn === "boolean") loc.steal = S.stealOn;
     return E.cleanCfg({
       rounds: raw.rounds, clues: raw.clues, timer: raw.timer,
       two: raw.two !== 0 && raw.two !== false, bots: raw.bots === 1 || raw.bots === true,
-      unmask: raw.unmask !== 0 && raw.unmask !== false, steal: raw.steal !== 0 && raw.steal !== false,
+      unmask: loc.unmask, steal: loc.steal,
       fast: fastMode()
     });
   }
@@ -223,7 +238,7 @@
           createdAt: firebase.database.ServerValue.TIMESTAMP,
           hostId: uid,
           game: GAME,
-          mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0, unmask: 1, steal: 1 } }
+          mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } }
         };
       }, function (error, committed) {
         if (error || !committed) { attempt(); return; }
@@ -311,7 +326,11 @@
     if (!room) return;
     var g = gn();
     var st = g.stage || "lobby";
-    if ((st === "lobby" || st === "over") && typeof g.start === "number" && g.start > serverNow() - 60000) { tick(); return; }
+    if ((st === "lobby" || st === "over") && typeof g.start === "number" && g.start > serverNow() - 60000) {
+      if (room.tvId && !canHost()) return;
+      tick();
+      return;
+    }
     if (st !== "play" || !S) return;
     var now = serverNow();
     if (S.ph === "brief" && (now >= S.dl || E.allReady(S, ready(), liveOrder()))) tick();
@@ -325,9 +344,9 @@
   function writeCfg(next) {
     if (!canHost()) return;
     var c = E.cleanCfg(next);
+    saveLocalOpts(c);
     db.ref(path() + "/mole/cfg").set({
-      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0,
-      unmask: c.unmask ? 1 : 0, steal: c.steal ? 1 : 0
+      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0
     }).catch(function () {});
   }
   function startGame() {
@@ -615,8 +634,8 @@
         if (key === "timer") c.timer = c.timer === 90 ? 120 : c.timer === 120 ? 180 : 90;
         if (key === "two") c.two = !c.two;
         if (key === "bots") c.bots = !c.bots;
-        if (key === "unmask") c.unmask = !c.unmask;
-        if (key === "steal") c.steal = !c.steal;
+        if (key === "unmask") { c.unmask = !c.unmask; saveLocalOpts(c); lastHtml = ""; render(); return; }
+        if (key === "steal") { c.steal = !c.steal; saveLocalOpts(c); lastHtml = ""; render(); return; }
         writeCfg(c);
       });
     }

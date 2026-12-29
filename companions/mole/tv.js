@@ -119,12 +119,25 @@
   function votes() { return node().v || {}; }
   function ready() { return node().in || {}; }
   function guesses() { return node().k || {}; }
+  function localOpts() {
+    var raw;
+    try { raw = JSON.parse(localStorage.getItem("gn-mole-opts") || "null"); } catch (e) { raw = null; }
+    if (!raw || typeof raw !== "object") raw = {};
+    return {
+      unmask: raw.unmask !== 0 && raw.unmask !== false,
+      steal: raw.steal !== 0 && raw.steal !== false
+    };
+  }
+  function saveLocalOpts(next) {
+    try { localStorage.setItem("gn-mole-opts", JSON.stringify({ unmask: next.unmask ? 1 : 0, steal: next.steal ? 1 : 0 })); } catch (e) {}
+  }
   function readCfg() {
     var raw = node().cfg || {};
+    var loc = localOpts();
     cfg = E.cleanCfg({
       rounds: raw.rounds, clues: raw.clues, timer: raw.timer,
       two: raw.two !== 0 && raw.two !== false, bots: raw.bots === 1 || raw.bots === true,
-      unmask: raw.unmask !== 0 && raw.unmask !== false, steal: raw.steal !== 0 && raw.steal !== false,
+      unmask: loc.unmask, steal: loc.steal,
       fast: fastMode()
     });
     return cfg;
@@ -586,9 +599,9 @@
   function writeCfg(next) {
     if (!roomRef || !isTvOwner()) return;
     var c = E.cleanCfg(next);
+    saveLocalOpts(c);
     roomRef.child("mole/cfg").set({
-      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0,
-      unmask: c.unmask ? 1 : 0, steal: c.steal ? 1 : 0
+      rounds: c.rounds, clues: c.clues, timer: c.timer, two: c.two ? 1 : 0, bots: c.bots ? 1 : 0
     }).catch(function () {});
   }
   function bindRules() {
@@ -733,7 +746,7 @@
     db.ref("rooms/" + next).transaction(function (current) {
       if (current !== null) return undefined;
       return { createdAt: firebase.database.ServerValue.TIMESTAMP, tvId: uid, game: GAME,
-        mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0, unmask: 1, steal: 1 } } };
+        mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } } };
     }, function (error, committed) {
       if (error || !committed) { createRoom(tries + 1); return; }
       creating = false;
@@ -926,8 +939,8 @@
   if (els["tv-bots-set"]) els["tv-bots-set"].addEventListener("click", toggleBots);
   if (els["tv-settings"]) els["tv-settings"].addEventListener("click", function () { SETTINGS_OPEN = true; paintRules(); });
   if (els["tv-settings-close"]) els["tv-settings-close"].addEventListener("click", function () { SETTINGS_OPEN = false; paintRules(); });
-  if (els["tv-unmask"]) els["tv-unmask"].addEventListener("click", function () { var c = readCfg(); c.unmask = !c.unmask; writeCfg(c); });
-  if (els["tv-steal"]) els["tv-steal"].addEventListener("click", function () { var c = readCfg(); c.steal = !c.steal; writeCfg(c); });
+  if (els["tv-unmask"]) els["tv-unmask"].addEventListener("click", function () { var c = readCfg(); c.unmask = !c.unmask; saveLocalOpts(c); paintRules(); });
+  if (els["tv-steal"]) els["tv-steal"].addEventListener("click", function () { var c = readCfg(); c.steal = !c.steal; saveLocalOpts(c); paintRules(); });
   els["tv-vote"].addEventListener("click", function () { tickGame({ callVote: true }); });
   els["tv-speaker"].addEventListener("click", function () { tickGame({ nextSpeaker: true }); });
   els["tv-full"].addEventListener("click", function () {
