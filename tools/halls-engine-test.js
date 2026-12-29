@@ -86,6 +86,27 @@ assert(E.hasRel(relicS, "heartstone"), "Heartstone is stored on the run");
 assert(relicS.P.p0.team[0].mx === beforeMx + 2, "Heartstone raises team max HP");
 assert(std.map.fl[0].o.some(function (o) { return o.k === "hunt"; }), "first Standard trail vote offers Rare Hunt");
 
+var campS = E.newRun(null, ctxS);
+campS.stage = "camp";
+campS.a = 9;
+campS.camp = { g: "rhythm", n: 0, cart: ["snack"] };
+campS.endsAt = 1;
+var campPlayers = players(2);
+var campMiss = E.tick(campS, { now: 10, players: campPlayers, inputs: {}, cfg: sim.MODES.standard.cfg, fast: true });
+assert(campMiss && campMiss.stage === "camp" && campMiss.campGrace, "camp clock waits a beat for late drum scores");
+var campHit = E.tick(campMiss, {
+  now: campMiss.campGrace,
+  players: campPlayers,
+  inputs: {
+    p0: { a: 9, k: "vote", v: "play", q: 0 },
+    p1: { a: 9, k: "vote", v: "play", q: "72" }
+  },
+  cfg: sim.MODES.standard.cfg,
+  fast: true
+});
+assert(campHit && campHit.cres && campHit.cres.rows.length === 2, "Campfire scores count even when q is 0 or a numeric string");
+assert(campHit.cres.j.indexOf("Nobody played") === -1, "a submitted drum tap is never scored as Nobody played");
+
 var hof0 = E.emptyHof();
 var hof1 = E.mergeHof(hof0, { win: true, crown: true, dex: { cinderkit: 2, brookbit: 3 }, kos: 12, turns: 40, comboBest: 3, tbs: 2 });
 assert(hof1.seen.cinderkit && hof1.rare.brookbit, "Hall of Fame records discoveries and rare variants");
