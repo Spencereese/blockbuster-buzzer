@@ -111,6 +111,113 @@ async function testFocusAndTimer(session) {
   console.log("ok   focus stayed put across " + focus.updates + " room updates; Solve still open after " + Math.round((Date.now() - opened) / 1000) + "s");
 }
 
+async function forceBonus(tv, code) {
+  await tv.evaluate((room) => new Promise((resolve, reject) => {
+    const ref = firebase.database().ref("rooms/" + room + "/wheel");
+    ref.once("value", (snap) => {
+      const w = snap.val() || {};
+      let state;
+      try { state = JSON.parse(w.s); } catch (e) { reject(e); return; }
+      const who = state.o[0];
+      state.ph = "bonus";
+      state.t = 0;
+      state.bz = (state.pz && state.pz[0]) || 0;
+      state.rev = "";
+      state.tm = 1;
+      state.ts = 10;
+      state.td = Date.now() + 10000;
+      state.e = { k: "bonus", p: who, id: (state.e && state.e.id ? state.e.id : 1) + 1, at: Date.now() };
+      ref.update({ s: JSON.stringify(state), a: (typeof w.a === "number" ? w.a : 0) + 1 }).then(resolve, reject);
+    }, reject);
+  }), code);
+}
+
+async function testBonusFocusAndClock(session) {
+  await lib.closePages(session.phones.concat([session.tv]));
+  session.tv = await lib.newTv(session.browser, session.bag);
+  const code = await setupGame(session, { toss: false });
+  await forceBonus(session.tv, code);
+  const phone = session.phones[0];
+  await lib.until("bonus solve input", 8000, async () => lib.visible(phone, "#solve-text"));
+  const first = await phone.evaluate(() => ({
+    active: document.activeElement && document.activeElement.id,
+    ring: !!(document.getElementById("wl-ring") && !document.getElementById("wl-ring").hidden),
+    secs: (document.getElementById("wl-secs") || {}).textContent || ""
+  }));
+  if (first.active !== "solve-text") fail("Bonus Solve was not focused on first mount: " + first.active);
+  if (!first.ring) fail("Bonus countdown ring missing on the phone");
+  if (!first.secs || Number(first.secs) < 1) fail("Bonus seconds missing on the phone: " + first.secs);
+  const tvClock = await session.tv.evaluate(() => ({
+    ring: !!(document.getElementById("wl-ring") && !document.getElementById("wl-ring").hidden),
+    secs: (document.getElementById("wl-secs") || {}).textContent || ""
+  }));
+  if (!tvClock.ring) fail("Bonus countdown ring missing on the TV");
+  if (!tvClock.secs || Number(tvClock.secs) < 1) fail("Bonus seconds missing on the TV: " + tvClock.secs);
+  await phone.evaluate(() => {
+    const el = document.getElementById("solve-text");
+    window.__bonusEl = el;
+    window.__bonusFocus = 0;
+    el.addEventListener("focus", () => { window.__bonusFocus += 1; });
+    el.blur();
+  });
+  await lib.sleep(800);
+  const again = await phone.evaluate(() => ({
+    same: document.getElementById("solve-text") === window.__bonusEl,
+    focuses: window.__bonusFocus || 0,
+    active: document.activeElement && document.activeElement.id
+  }));
+  if (!again.same) fail("Bonus Solve input was replaced on re-render");
+  if (again.focuses) fail("Bonus Solve was focused again on re-render");
+  if (again.active === "solve-text") fail("Bonus Solve stole focus back after blur");
+  console.log("ok   bonus Solve focused on first mount only; phone and TV show the 10s clock");
+}
+
+async function testSolveBanner(session) {
+  await lib.closePages(session.phones.concat([session.tv]));
+  session.tv = await lib.newTv(session.browser, session.bag);
+  const code = await setupGame(session, { toss: false });
+  const phone = await lib.until("solve button", 25000, async () => solverPhone(session.phones));
+  const before = await phone.evaluate(() => (document.querySelector(".wl-banner") || {}).textContent || "");
+  await phone.locator("#act-solve").click();
+  await lib.until("solve input", 8000, async () => lib.visible(phone, "#solve-text"));
+  const open = await phone.evaluate(() => {
+    const banner = document.querySelector(".wl-banner");
+    return {
+      text: banner ? banner.textContent : "",
+      visible: !!(banner && banner.offsetParent !== null)
+    };
+  });
+  if (open.visible && /spin|toss-up over/i.test(open.text)) fail("Stale turn banner still showing over Solve: " + open.text);
+  if (open.visible && before && open.text === before) fail("Turn banner stayed up while Solve was open: " + open.text);
+  console.log("ok   Solve hid the stale turn banner");
+}
+
+async function testReloadReleasesHold(session) {
+  await lib.closePages(session.phones.concat([session.tv]));
+  session.tv = await lib.newTv(session.browser, session.bag);
+  const code = await setupGame(session, { toss: false });
+  const phone = await lib.until("solve button", 25000, async () => solverPhone(session.phones));
+  await phone.locator("#act-solve").click();
+  await lib.until("solve hold", 8000, async () => {
+    const state = await parseState(session.tv, code);
+    return state && state.svl ? state : null;
+  });
+  const name = await phone.evaluate(() => document.title.split("·")[0].trim());
+  await phone.reload({ waitUntil: "domcontentloaded" });
+  await lib.until("rejoin after reload", 15000, async () => lib.visible(phone, "#act-solve") || lib.visible(phone, "#view"));
+  await lib.until("hold released", 10000, async () => {
+    const state = await parseState(session.tv, code);
+    return state && !state.svl ? state : null;
+  });
+  const after = await parseState(session.tv, code);
+  const left = after && after.td ? after.td - Date.now() : 0;
+  if (after && after.svl) fail("Solve hold stayed after reload");
+  if (left > 45000) fail("TV still counting the 90s Solve hold after reload: " + left);
+  const solveOpen = await lib.visible(phone, "#solve-text");
+  if (solveOpen) fail("Solve stayed open after reload");
+  console.log("ok   reload released the Solve hold for " + name);
+}
+
 async function testTossClose(session) {
   await lib.closePages(session.phones.concat([session.tv]));
   session.tv = await lib.newTv(session.browser, session.bag);
@@ -164,6 +271,9 @@ async function main() {
   try {
     await testFocusAndTimer(session);
     await testTossClose(session);
+    await testBonusFocusAndClock(session);
+    await testSolveBanner(session);
+    await testReloadReleasesHold(session);
     const problems = bag.pageErrors.concat(bag.consoleErrors, bag.permission);
     if (problems.length) fail(problems.slice(0, 6).join(" | "));
     console.log("all ok");
