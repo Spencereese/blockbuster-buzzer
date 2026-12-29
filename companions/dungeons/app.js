@@ -17,7 +17,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-av", "play-cls", "dg-needs", "dg-end", "dg-end-title", "btn-again", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico", "atk-label", "ab-label", "st-room", "st-floor", "st-hero"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-av", "play-cls", "dg-needs", "dg-end", "dg-end-title", "dg-end-sub", "btn-again", "btn-endless", "btn-leave", "btn-leave-end", "dg-wait", "dg-diff", "dg-cue", "dg-controls", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico", "atk-label", "ab-label", "st-room", "st-floor", "st-hero"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -45,6 +45,11 @@
   var atkTimer = 0;
   var snap = null;
   var hubAuto = false;
+  var resumeJoin = false;
+  var leaveArmed = 0;
+  var leaveTimer = 0;
+  var endlessCount = 0;
+  var PLAYER_KEY = "gn-player-dungeons";
 
   function setError(text) { if (els.error) els.error.textContent = text || ""; }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -79,6 +84,34 @@
   function savedName() {
     try { return cleanName(localStorage.getItem("gn-display-name") || ""); } catch (e) { return ""; }
   }
+  function readSession() {
+    var raw = null;
+    var blob = null;
+    try { raw = localStorage.getItem(PLAYER_KEY); } catch (e) { raw = null; }
+    if (!raw) {
+      try { raw = sessionStorage.getItem(PLAYER_KEY); } catch (e2) { raw = null; }
+    }
+    if (!raw) return null;
+    try { blob = JSON.parse(raw); } catch (e3) { return null; }
+    if (!blob || typeof blob !== "object") return null;
+    blob.code = normalizeCode(blob.code);
+    blob.name = cleanName(blob.name);
+    if (blob.code.length !== 4 || !blob.name) return null;
+    return blob;
+  }
+  function saveSession() {
+    var blob;
+    if (!code || !myName) return;
+    blob = { code: code, uid: uid, name: myName, av: av, cls: cls };
+    try { localStorage.setItem(PLAYER_KEY, JSON.stringify(blob)); } catch (e) {}
+    try { sessionStorage.setItem(PLAYER_KEY, JSON.stringify(blob)); } catch (e2) {}
+    try { localStorage.setItem("gn-display-name", myName); } catch (e3) {}
+    try { localStorage.setItem("gn-dg-cls", String(cls)); } catch (e4) {}
+  }
+  function clearSession() {
+    try { localStorage.removeItem(PLAYER_KEY); } catch (e) {}
+    try { sessionStorage.removeItem(PLAYER_KEY); } catch (e2) {}
+  }
   try {
     var savedCls = parseInt(localStorage.getItem("gn-dg-cls") || "0", 10);
     if (!isNaN(savedCls) && savedCls >= 0 && savedCls <= 5) cls = savedCls;
@@ -101,6 +134,20 @@
     '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="8" fill="currentColor"/><path fill="currentColor" d="M32 6l6 16h16l-12 10 6 16-16-10-16 10 6-16-12-10h16z"/></svg>'
   ];
   var AB_NAMES = ["SHIELD", "FIREBALL", "DASH", "HEAL", "VOLLEY", "WHIRLWIND"];
+  var BOON_CUE = {
+    chain: "Chain — hits jump",
+    frost: "Frost — slows foes",
+    boom: "Boom — bigger blasts",
+    vamp: "Vamp — heal hits",
+    split: "Split — extra shots",
+    fire: "Fire — burning trail",
+    giant: "Giant — bigger hero",
+    bash: "Bash — harder hits",
+    boots: "Boots — move faster",
+    power: "Power — more damage",
+    heart: "Heart — extra heart",
+    crit: "Crit — lucky crits"
+  };
 
   function paintClasses() {
     var boxes = [els["join-cls"], els["play-cls"]];
@@ -139,6 +186,7 @@
     paintClasses();
     applyMe();
     if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/cls").set(cls);
+    saveSession();
   }
 
   function onClassClick(ev) {
@@ -400,11 +448,21 @@
     roomRef.on("value", function (snap) {
       if (!snap.exists()) {
         setError("This room is gone.");
+        clearSession();
+        code = "";
+        showGate("");
         return;
       }
       room = snap.val() || {};
       if (room.game && room.game !== GAME) {
         setError("That code is a different game.");
+        return;
+      }
+      if (room.life && room.life.closed) {
+        clearSession();
+        code = "";
+        setError("The TV left the room.");
+        showGate("");
         return;
       }
       renderPlay();
@@ -434,27 +492,54 @@
       hearts += '<i class="' + (on ? "is-on" : "") + '"></i>';
     }
     if (els.hearts.innerHTML !== hearts) els.hearts.innerHTML = hearts;
-    phase = snap && snap.ph ? snap.ph : "lobby";
+    phase = snap && snap.ph ? snap.ph : ((room && room.dungeons && room.dungeons.stage === "play") ? "ready" : "lobby");
+    if (room && room.dungeons && room.dungeons.stage === "lobby") phase = "lobby";
+    var ended = phase === "lose" || phase === "win";
+    var waiting = phase === "lobby";
+    var fighting = !waiting && !ended;
+    var floorN = (((snap && snap.loop) || 1) - 1) * 4 + (((snap && snap.lv) || 0) + 1);
+    var bossFloor = (((snap && snap.lv) || 0) % 4) === 3;
     var hitOn = els.play.className.indexOf("is-hit") !== -1;
-    els.play.className = "dg-pad" + (mine && mine.dn ? " is-ghost" : "") + (phase === "win" ? " is-win" : "") + (phase === "lose" ? " is-lose" : "") + (hitOn ? " is-hit" : "");
-    if (mine && typeof mine.cls === "number" && mine.cls !== cls && phase !== "lobby" && phase !== "win" && phase !== "lose") cls = mine.cls;
+    els.play.className = "dg-pad" + (mine && mine.dn && !ended ? " is-ghost" : "") + (phase === "win" ? " is-win" : "") + (phase === "lose" ? " is-lose" : "") + (waiting ? " is-lobby" : "") + (fighting ? " is-fight" : "") + (ended ? " is-over" : "") + (hitOn ? " is-hit" : "");
+    if (mine && typeof mine.cls === "number" && mine.cls !== cls && fighting) cls = mine.cls;
     applyMe();
     paintWeapons();
-    if (els["play-cls"]) show(els["play-cls"], phase === "lobby" || phase === "win" || phase === "lose");
-    if (els["play-av"]) show(els["play-av"], phase === "lobby" || phase === "win" || phase === "lose");
+    if (els["play-cls"]) show(els["play-cls"], waiting);
+    if (els["play-av"]) show(els["play-av"], waiting);
+    show(els["dg-wait"], waiting);
+    show(els["dg-diff"], waiting);
+    show(els["dg-controls"], fighting);
+    show(els["dg-cue"], fighting);
+    show(els["btn-leave"], !ended);
+    if (els["dg-diff"]) {
+      var diffName = (snap && snap.diff) || "classic";
+      els["dg-diff"].textContent = String(diffName).toUpperCase();
+    }
     if (els["st-room"]) setText(els["st-room"], code || "");
-    if (els["st-floor"]) setText(els["st-floor"], "Floor " + (((snap && snap.lv) || 0) + 1));
+    if (els["st-floor"]) setText(els["st-floor"], "Floor " + floorN);
     if (els["st-hero"]) setText(els["st-hero"], (A.CLASSES && A.CLASSES[cls] ? A.CLASSES[cls].name : "Hero"));
+    if (els["dg-cue"]) {
+      if (phase === "ready") els["dg-cue"].textContent = "Watch the TV — Floor " + floorN + " starts soon";
+      else if (phase === "clear") els["dg-cue"].textContent = "Watch the TV — take the door to the next floor";
+      else if (phase === "boss" || bossFloor) els["dg-cue"].textContent = "Watch the TV — defeat Lord Grimskull";
+      else els["dg-cue"].textContent = "Watch the TV — move & attack to clear Floor " + floorN;
+      if (mine && mine.bn && BOON_CUE[mine.bn]) {
+        els["dg-cue"].textContent = (mine.bp ? "Got " : "") + BOON_CUE[mine.bn];
+      }
+    }
     if (room && room.players) {
       noteTaken(room.players);
-      if ((phase === "lobby" || phase === "win" || phase === "lose") && hubAuto) settleFromRoom(room.players);
+      if (waiting && hubAuto && !resumeJoin) settleFromRoom(room.players);
     }
     if (els["dg-end"]) {
-      var ended = phase === "lose" || phase === "win";
       show(els["dg-end"], ended);
       if (ended && els["dg-end-title"]) {
-        els["dg-end-title"].textContent = phase === "lose" ? "Defeated — look at the TV" : "You win";
+        els["dg-end-title"].textContent = phase === "lose" ? "Game over" : "You win";
       }
+      if (ended && els["dg-end-sub"]) {
+        els["dg-end-sub"].textContent = phase === "lose" ? ("Reached Floor " + floorN) : "The crypt is clear";
+      }
+      show(els["btn-endless"], phase === "win");
     }
     if (els["atk-cd"]) els["atk-cd"].style.height = Math.max(0, Math.min(1, mine ? mine.ac || 0 : 0)) * 100 + "%";
     if (els["ab-ring"]) {
@@ -478,18 +563,61 @@
     }
   }
 
-  function joinRoom(value, name, auto) {
+  function restoreLooks(saved, mine, players, auto) {
+    noteTaken(players || {});
+    if (saved && typeof saved.av === "number") av = saved.av;
+    if (saved && typeof saved.cls === "number") cls = saved.cls;
+    if (mine && typeof mine.av === "number") av = mine.av;
+    if (mine && typeof mine.cls === "number") cls = mine.cls;
+    if (auto && !mine && !saved) {
+      av = seatIndex(players || {}) % A.COLORS.length;
+      cls = seatIndex(players || {}) % 6;
+    }
+    if (taken[av] && !(mine && mine.av === av)) av = firstFree();
+    paintColors();
+    paintClasses();
+  }
+
+  function restoreButtons(value) {
+    if (!db || !uid) return;
+    db.ref("rooms/" + value + "/dungeons/in/" + uid).once("value", function (snapIn) {
+      var row = snapIn.val() || {};
+      if (typeof row.a === "number" && row.a > atkCount) atkCount = row.a;
+      if (typeof row.b === "number" && row.b > abCount) abCount = row.b;
+    });
+    db.ref("rooms/" + value + "/players/" + uid + "/again").once("value", function (snapAg) {
+      var n = snapAg.val();
+      if (typeof n === "number" && n > againCount) againCount = n;
+    });
+    db.ref("rooms/" + value + "/players/" + uid + "/endless").once("value", function (snapEn) {
+      var n = snapEn.val();
+      if (typeof n === "number" && n > endlessCount) endlessCount = n;
+    });
+  }
+
+  function joinRoom(value, name, auto, saved) {
     hubAuto = !!auto;
+    resumeJoin = !!saved;
     uid = (auth.currentUser && auth.currentUser.uid) || uid;
     db.ref("rooms/" + value).once("value", function (snapRoom) {
       var data, ref, mine;
       if (!snapRoom.exists()) {
         setError("No room with that code.");
+        if (saved) clearSession();
+        showGate(value);
         return;
       }
       data = snapRoom.val() || {};
       if (typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) {
         setError("That room has expired. Ask for a new code.");
+        if (saved) clearSession();
+        showGate("");
+        return;
+      }
+      if (data.life && data.life.closed) {
+        setError("That room is closed.");
+        if (saved) clearSession();
+        showGate("");
         return;
       }
       if (data.game && data.game !== GAME) {
@@ -499,19 +627,7 @@
         return;
       }
       mine = data.players && data.players[uid];
-      noteTaken(data.players || {});
-      if (auto) {
-        if (mine && typeof mine.av === "number" && !taken[mine.av]) av = mine.av;
-        else av = seatIndex(data.players || {}) % A.COLORS.length;
-        if (taken[av]) av = firstFree();
-        if (mine && typeof mine.cls === "number") cls = mine.cls;
-        else cls = seatIndex(data.players || {}) % 6;
-        paintColors();
-        paintClasses();
-      } else if (taken[av]) {
-        av = firstFree();
-        paintColors();
-      }
+      restoreLooks(saved, mine, data.players || {}, auto);
       myName = name;
       ref = db.ref("rooms/" + value + "/players/" + uid);
         ref.set({
@@ -521,6 +637,7 @@
         av: av,
         cls: cls,
         on: true,
+        offAt: null,
         beat: firebase.database.ServerValue.TIMESTAMP
       }, function (err) {
         if (err) {
@@ -528,11 +645,12 @@
           return;
         }
         code = value;
-        settleHubLooks(value);
-        try { localStorage.setItem("gn-display-name", name); } catch (e) {}
+        if (!resumeJoin && !mine) settleHubLooks(value);
+        saveSession();
         try { history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : "")); } catch (e2) {}
         markOnline();
         setError("");
+        show(els.connect, false);
         show(els.gate, false);
         show(els.play, true);
         setText(els["me-name"], name);
@@ -540,10 +658,64 @@
         applyMe();
         paintWeapons();
         document.title = name + " · " + value;
+        restoreButtons(value);
         sendInput(true);
         watch();
+        renderPlay();
       });
     }, function () { setError("Couldn't reach the room."); });
+  }
+
+  function disarmLeave() {
+    leaveArmed = 0;
+    clearTimeout(leaveTimer);
+    if (els["btn-leave"]) {
+      els["btn-leave"].className = "dg-leave";
+      setText(els["btn-leave"], "Leave");
+    }
+    if (els["btn-leave-end"]) setText(els["btn-leave-end"], "Leave");
+  }
+
+  function leaveRoom() {
+    var was = code;
+    var ref;
+    disarmLeave();
+    clearSession();
+    if (roomRef) {
+      roomRef.off();
+      roomRef = null;
+    }
+    if (db && was && uid) {
+      ref = db.ref("rooms/" + was + "/players/" + uid);
+      try { ref.child("on").onDisconnect().cancel(); } catch (eLeave) {}
+      try { ref.child("offAt").onDisconnect().cancel(); } catch (eOff) {}
+      db.ref("rooms/" + was + "/dungeons/in/" + uid).remove();
+      ref.update({ on: false, offAt: firebase.database.ServerValue.TIMESTAMP });
+    }
+    code = "";
+    room = null;
+    snap = null;
+    myName = "";
+    try { history.replaceState(null, "", location.pathname + (EMU ? "?emu=1" : "")); } catch (eUrl) {}
+    showGate("");
+  }
+
+  function askLeave() {
+    var now = Date.now();
+    if (!code) return;
+    if (leaveArmed && now - leaveArmed < 400) return;
+    if (leaveArmed) {
+      leaveRoom();
+      return;
+    }
+    leaveArmed = now;
+    if (els["btn-leave"]) {
+      els["btn-leave"].className = "dg-leave is-armed";
+      setText(els["btn-leave"], "Tap again to leave");
+    }
+    if (els["btn-leave-end"]) setText(els["btn-leave-end"], "Tap again to leave");
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(disarmLeave, 5000);
   }
 
   function setText(el, text) { if (el) el.textContent = text; }
@@ -617,6 +789,22 @@
     if (navigator.vibrate) { try { navigator.vibrate(16); } catch (eAg) {} }
     if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/again").set(againCount);
   });
+  if (els["btn-endless"]) els["btn-endless"].addEventListener("click", function () {
+    endlessCount += 1;
+    if (navigator.vibrate) { try { navigator.vibrate(16); } catch (eEn) {} }
+    if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/endless").set(endlessCount);
+  });
+  if (els["btn-leave"]) els["btn-leave"].addEventListener("click", askLeave);
+  if (els["btn-leave-end"]) els["btn-leave-end"].addEventListener("click", askLeave);
+  (function () {
+    var home = document.querySelector(".game-bar-start a");
+    if (!home) return;
+    home.addEventListener("click", function (ev) {
+      if (!code) return;
+      ev.preventDefault();
+      askLeave();
+    });
+  })();
   els["btn-ab"].addEventListener("pointerdown", function (ev) {
     ev.preventDefault();
     pressAb();
@@ -642,6 +830,7 @@
     paintColors();
     applyMe();
     if (db && code && uid) db.ref("rooms/" + code + "/players/" + uid + "/av").set(av);
+    saveSession();
   }
   els["join-av"].addEventListener("click", onColorClick);
   if (els["play-av"]) els["play-av"].addEventListener("click", onColorClick);
@@ -692,7 +881,7 @@
       paintClasses();
       if (preview === "pad" || preview === "lose") {
         uid = "preview";
-        snap = { ph: preview === "lose" ? "lose" : "lobby", p: [{ id: "preview", hp: preview === "lose" ? 0 : 96, mx: 130, dn: preview === "lose" ? 1 : 0, c: av, cls: cls, ac: 0.15, bc: 0.45, fl: 0 }] };
+        snap = { ph: preview === "lose" ? "lose" : "fight", lv: 0, loop: 1, p: [{ id: "preview", hp: preview === "lose" ? 0 : 96, mx: 130, dn: preview === "lose" ? 1 : 0, c: av, cls: cls, ac: 0.15, bc: 0.45, fl: 0 }] };
         show(els.connect, false);
         show(els.gate, false);
         show(els.play, true);
@@ -720,20 +909,31 @@
     });
     var pref = normalizeCode(param("room") || param("code"));
     var named = cleanName(param("name"));
+    var saved = readSession();
     auth.onAuthStateChanged(function (user) {
+      var resumeCode, resumeName, resumeBlob;
       if (!user) return;
       uid = user.uid;
+      if (code) {
+        markOnline();
+        return;
+      }
       showGate(pref);
       if (named) els["join-name"].value = named;
       else if (!els["join-name"].value) els["join-name"].value = savedName();
       refreshSubmit();
-      if (pref.length === 4) peekColors(pref);
-      if (pref.length === 4) {
-        db.ref("rooms/" + pref + "/players/" + uid).once("value", function (snapMe) {
+      resumeBlob = saved && (!pref || saved.code === pref) ? saved : null;
+      resumeCode = pref.length === 4 ? pref : (resumeBlob ? resumeBlob.code : "");
+      resumeName = named || (resumeBlob ? resumeBlob.name : "");
+      if (resumeCode.length === 4) peekColors(resumeCode);
+      if (resumeCode.length === 4) {
+        db.ref("rooms/" + resumeCode + "/players/" + uid).once("value", function (snapMe) {
           var mine = snapMe.val() || {};
-          var useName = named || cleanName(mine.name);
-          if (useName) joinRoom(pref, useName, true);
-        }, function () { if (named) joinRoom(pref, named, true); });
+          var useName = resumeName || cleanName(mine.name);
+          var restoring = resumeBlob || (mine && mine.name) ? (resumeBlob || { code: resumeCode, name: useName, av: mine.av, cls: mine.cls }) : null;
+          if (!useName && restoring) useName = restoring.name;
+          if (useName && (restoring || named)) joinRoom(resumeCode, useName, true, restoring);
+        }, function () { if (resumeName) joinRoom(resumeCode, resumeName, true, resumeBlob); });
       }
     });
     auth.signInAnonymously()["catch"](function () {

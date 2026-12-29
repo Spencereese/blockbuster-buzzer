@@ -140,7 +140,7 @@
       speed: s.speed,
       range: s.range,
       dmg: s.dmg,
-      iframes: 1.1,
+      iframes: 1.6,
       dashT: 0,
       dashX: 0,
       dashY: 0,
@@ -170,20 +170,50 @@
     if (p.kit && p.kit.power) p.relic = p.kit.power;
   }
 
+  function spawnSlot(n, i, level) {
+    var cols, rows, col, row, gapX, gapY, x0, y0, x, y;
+    if (n < 1) n = 1;
+    if (n <= 4) {
+      cols = 1;
+      gapY = n <= 2 ? 92 : 78;
+    } else {
+      cols = 2;
+      gapY = n > 6 ? 70 : 76;
+    }
+    rows = Math.ceil(n / cols);
+    col = i % cols;
+    row = Math.floor(i / cols);
+    gapX = 78;
+    x0 = (level % 4) >= 3 ? 200 : 176;
+    y0 = 268 - ((rows - 1) * gapY) / 2;
+    x = x0 + col * gapX + (row % 2) * 10;
+    y = y0 + row * gapY;
+    if (x < 92) x = 92;
+    if (x > 300) x = 300;
+    if (y < 128) y = 128;
+    if (y > 424) y = 424;
+    return { x: x, y: y };
+  }
+
   function reposition(state) {
     var i, p, n = state.players.length;
-    var x0 = (state.level % 4) >= 3 ? 210 : 190;
-    var gap = n > 5 ? 42 : n > 3 ? 52 : 64;
+    var slot;
     for (i = 0; i < n; i++) {
       p = state.players[i];
-      p.x = x0;
-      p.y = 270 + (i - (n - 1) / 2) * gap;
-      if (p.y < 120) p.y = 120;
-      if (p.y > 430) p.y = 430;
-      p.iframes = 0.8;
+      slot = spawnSlot(n, i, state.level);
+      p.x = slot.x;
+      p.y = slot.y;
+      p.iframes = 1.15;
       p.kx = 0;
       p.ky = 0;
     }
+  }
+
+  function placeLate(state, p) {
+    var slot = spawnSlot(state.players.length, state.players.length - 1, state.level);
+    p.x = slot.x;
+    p.y = slot.y;
+    p.iframes = 1.4;
   }
 
   function minPlayerDist(state, x, y) {
@@ -403,10 +433,11 @@
     state.stats.floors[state.level] = state.theme;
     extra = (state.loop || 1) > 1 ? 1 : 0;
     if (floor === 0) {
-      nFoes = 3 + extra;
+      nFoes = state.diff === "nightmare" ? 4 : 2;
+      nFoes += extra;
       kind = "bone";
       hp = scaleHp(state, 48);
-      spd = scaleSpd(state, 46);
+      spd = scaleSpd(state, state.diff === "nightmare" ? 52 : 38);
       rad = 18;
       ringSpawn(state, kind, nFoes, hp, spd, rad);
       prop(state, "crate", 300, 168);
@@ -584,7 +615,10 @@
       for (j = 0; j < roster.length; j++) {
         if (roster[j].id === state.players[i].id) found = roster[j];
       }
-      if (!found) continue;
+      if (!found) {
+        if (locked) next.push(state.players[i]);
+        continue;
+      }
       state.players[i].name = found.name;
       state.players[i].color = found.color;
       if (!locked && typeof found.cls === "number" && found.cls !== state.players[i].cls) {
@@ -600,7 +634,10 @@
       for (j = 0; j < state.players.length; j++) {
         if (state.players[j].id === row.id) found = true;
       }
-      if (!found) state.players.push(makePlayer(row, state.players.length, state.level));
+      if (!found) {
+        state.players.push(makePlayer(row, state.players.length, state.level));
+        placeLate(state, state.players[state.players.length - 1]);
+      }
     }
   }
 
@@ -699,13 +736,19 @@
     }
   }
 
+  function boneHit(state, f) {
+    var n = f && f.kind === "imp" ? 8 : 10;
+    if (state && (state.level % 4) === 0 && state.diff !== "nightmare") n = state.diff === "chill" ? 6 : 7;
+    return n;
+  }
+
   function hurtPlayer(state, p, n, ev, sx, sy) {
     if (!p || p.down || p.iframes > 0 || state.grace > 0) return;
     if (p.dashT > 0 && (p.cls === 0)) return;
     n = Math.max(1, Math.round(n * diffOf(state).dmg));
     p.hp -= n;
     p.flash = 0.18;
-    p.iframes = 0.95;
+    p.iframes = state && (state.level % 4) === 0 && state.diff !== "nightmare" ? 1.15 : 0.95;
     p.sq = 0.72;
     state.shake = state.shake < 9 ? 9 : state.shake;
     state.hold = 0.04;
@@ -1361,7 +1404,7 @@
         f.lunge -= dt;
         f.x += f.lx * (f.kind === "imp" ? 300 : 250) * dt;
         f.y += f.ly * (f.kind === "imp" ? 300 : 250) * dt;
-        if (d < f.r + 20) hurtPlayer(state, p, f.kind === "imp" ? 8 : 10, ev, f.x, f.y);
+        if (d < f.r + 20) hurtPlayer(state, p, boneHit(state, f), ev, f.x, f.y);
       } else if (d < (f.kind === "imp" ? 130 : 156)) {
         f.wind += dt;
         f.sq = 1.12;
@@ -1709,6 +1752,7 @@
     kit = kitOf(p);
     if (!kind) kind = "power";
     kit[kind] = (kit[kind] || 0) + 1;
+    p.lastBoon = kind;
     if (kind === "boots") p.swift = kit.boots;
     else if (kind === "power") p.relic = kit.power;
     else if (kind === "heart") {
@@ -1803,7 +1847,7 @@
     state.level += 1;
     reposition(state);
     spawnLevel(state);
-    state.grace = 0.75;
+    state.grace = state.diff === "nightmare" ? 0.55 : 0.9;
     if (state.level % 4 === 3) {
       state.phase = "bossintro";
       state.phaseT = 0;
@@ -1919,7 +1963,7 @@
         spawnLevel(state);
         state.phase = "fight";
         state.phaseT = 0;
-        state.grace = 0.85;
+        state.grace = state.diff === "nightmare" ? 0.7 : (state.level % 4 === 0 ? (state.diff === "chill" ? 2.2 : 1.7) : 0.85);
         ev.push("go");
       }
       return ev;

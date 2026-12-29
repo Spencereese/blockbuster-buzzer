@@ -1616,7 +1616,7 @@
   }
 
   function drawNames(ctx, players) {
-    var i, p, label, ny, nx, k, u, used = [];
+    var i, p, label, ny, nx, k, u, used = [], bump, tries;
     ctx.font = "700 14px Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 4;
@@ -1626,11 +1626,26 @@
       label = String(p.name);
       if (label.length > 12) label = label.substring(0, 11) + "...";
       nx = p.x;
-      ny = p.down ? p.y - 54 : p.y + 42;
-      for (k = 0; k < used.length; k++) {
-        u = used[k];
-        if (Math.abs(u.x - nx) < 56 && Math.abs(u.y - ny) < 16) ny += p.down ? -16 : 16;
+      ny = p.down ? p.y - 54 : (p.y > H - 86 ? p.y - 54 : p.y + 44);
+      tries = 0;
+      bump = 1;
+      while (tries < 8) {
+        bump = 0;
+        for (k = 0; k < used.length; k++) {
+          u = used[k];
+          if (Math.abs(u.x - nx) < 62 && Math.abs(u.y - ny) < 18) {
+            ny += p.down ? -18 : 18;
+            if (tries % 2 === 1) nx += (i % 2 === 0 ? -22 : 22);
+            bump = 1;
+          }
+        }
+        if (!bump) break;
+        tries += 1;
       }
+      if (nx < 48) nx = 48;
+      if (nx > W - 48) nx = W - 48;
+      if (ny > H - 18) ny = H - 18;
+      if (ny < 64) ny = 64;
       used.push({ x: nx, y: ny });
       ctx.strokeStyle = "#140c18";
       ctx.fillStyle = "#fff6ea";
@@ -1711,18 +1726,18 @@
   function drawExitCue(ctx, time) {
     var bob = Math.sin(time * 6) * 5;
     ctx.save();
-    ctx.translate(480, 78 + bob);
+    ctx.translate(480, 152 + bob);
     ctx.fillStyle = "#ffe56a";
     ctx.strokeStyle = "#6a4010";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(16, 4);
-    ctx.lineTo(6, 4);
+    ctx.moveTo(0, -16);
+    ctx.lineTo(16, 2);
+    ctx.lineTo(6, 2);
     ctx.lineTo(6, 16);
     ctx.lineTo(-6, 16);
-    ctx.lineTo(-6, 4);
-    ctx.lineTo(-16, 4);
+    ctx.lineTo(-6, 2);
+    ctx.lineTo(-16, 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -1931,58 +1946,93 @@
       if (state.phaseT < delay) continue;
       u = state.phaseT - delay;
       bounce = Math.sin(Math.min(u, 1) * Math.PI) * -26;
-      ctx.strokeText(word.charAt(i), start + i * gap, 118 + bounce);
-      ctx.fillText(word.charAt(i), start + i * gap, 118 + bounce);
+      ctx.strokeText(word.charAt(i), start + i * gap, 168 + bounce);
+      ctx.fillText(word.charAt(i), start + i * gap, 168 + bounce);
     }
     ctx.restore();
   }
 
   function drawBoard(ctx, board, x, y) {
-    var classic, night, endless;
+    var rows = [];
+    var i, h, chill, classic, night, endless;
     if (!board) return;
+    chill = board.chillMs ? Math.round(board.chillMs / 1000) : 0;
     classic = board.classicMs ? Math.round(board.classicMs / 1000) : 0;
     night = board.nightmareMs ? Math.round(board.nightmareMs / 1000) : 0;
     endless = board.endlessFloor || 0;
+    if (chill) rows.push({ label: "CHILL", value: chill + "s", col: "#8dffb0" });
+    if (classic) rows.push({ label: "CLASSIC", value: classic + "s", col: "#ffe56a" });
+    if (night) rows.push({ label: "NIGHTMARE", value: night + "s", col: "#ff8a4a" });
+    if (endless) rows.push({ label: "ENDLESS", value: String(endless), col: "#c084fc" });
+    if (!rows.length) return;
+    h = 16 + rows.length * 22;
     ctx.save();
-    ctx.fillStyle = "rgba(16, 8, 28, 0.72)";
-    rr(ctx, x, y, 250, 78, 12);
+    ctx.fillStyle = "rgba(16, 8, 28, 0.82)";
+    rr(ctx, x, y, 214, h, 12);
     ctx.fill();
     ctx.strokeStyle = "rgba(240, 193, 74, 0.55)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    star(ctx, x + 22, y + 22, 8, "#ffe56a");
-    ctx.font = "800 16px Arial, sans-serif";
+    ctx.font = "800 14px Arial, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillStyle = "#ffe7a8";
-    ctx.fillText(classic ? String(classic) : "--", x + 40, y + 28);
-    star(ctx, x + 22, y + 46, 8, "#ff8a4a");
-    ctx.fillText(night ? String(night) : "--", x + 40, y + 52);
-    ctx.fillStyle = "#c084fc";
-    ctx.beginPath();
-    ctx.arc(x + 150, y + 40, 8, 0, 6.3);
-    ctx.fill();
-    ctx.fillStyle = "#ffe7a8";
-    ctx.fillText(String(endless), x + 166, y + 46);
+    for (i = 0; i < rows.length; i++) {
+      ctx.fillStyle = rows[i].col;
+      ctx.fillText(rows[i].label, x + 14, y + 24 + i * 22);
+      ctx.fillStyle = "#ffe7a8";
+      ctx.textAlign = "right";
+      ctx.fillText(rows[i].value, x + 200, y + 24 + i * 22);
+      ctx.textAlign = "left";
+    }
     ctx.restore();
   }
 
   function drawVictory(ctx, state) {
     var g = ctx.createRadialGradient(480, 200, 20, 480, 220, 420);
+    var i, p, n, slot, x, label, mvp;
     g.addColorStop(0, "rgba(255, 220, 120, 0.35)");
     g.addColorStop(1, "rgba(255, 220, 120, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    ctx.font = "800 72px Arial, sans-serif";
+    ctx.font = "800 64px Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 12;
     ctx.strokeStyle = "#2a1408";
     ctx.fillStyle = "#ffe7a8";
-    ctx.strokeText("You win", W / 2, 400);
-    ctx.fillText("You win", W / 2, 400);
-    drawBoard(ctx, state.board, 24, 70);
+    ctx.strokeText("You win", W / 2, 128);
+    ctx.fillText("You win", W / 2, 128);
+    drawBoard(ctx, state.board, 722, 70);
+    n = state.players ? state.players.length : 0;
+    if (n > 8) n = 8;
+    slot = n > 6 ? 88 : n > 4 ? 108 : 120;
+    mvp = typeof state.mvp === "number" ? state.mvp : -1;
+    for (i = 0; i < n; i++) {
+      p = state.players[i];
+      x = W / 2 + (i - (n - 1) / 2) * slot;
+      drawHero(ctx, {
+        x: x,
+        y: 292,
+        color: p.color || 0,
+        cls: p.cls || 0,
+        name: "",
+        down: false,
+        flash: 0,
+        atkT: 0,
+        abT: 0,
+        revive: 0,
+        face: 0.2,
+        scale: 1.05,
+        mvp: i === mvp ? 1 : 0,
+        _bob: i
+      }, state.time || 0, true);
+      label = String(p.name || "");
+      if (label.length > 8) label = label.substring(0, 7) + "...";
+      ctx.font = "700 14px Arial, sans-serif";
+      ctx.fillStyle = "#fff6ea";
+      ctx.fillText(label, x, 338);
+    }
     ctx.font = "800 22px Arial, sans-serif";
     ctx.fillStyle = "#ffe7a8";
-    ctx.fillText(String(Math.round((state.runT || 0))), W / 2, 448);
+    ctx.fillText(String(Math.round((state.runT || 0))) + "s", W / 2, 378);
   }
 
   function drawClear(ctx) {
@@ -2009,23 +2059,80 @@
     ctx.fillText(String(n), W / 2, 320);
   }
 
-  function drawDefeat(ctx) {
-    ctx.fillStyle = "#120810";
-    ctx.fillRect(0, 0, W, H);
+  function drawDefeat(ctx, state) {
+    var i, p, n, floor, slot, x, y, kills, saves, mvp, label;
+    state = state || { players: [], level: 0, loop: 1, stats: {} };
+    drawWorld(ctx, state.theme || "crypt", state.time || 0);
+    ctx.fillStyle = "#140c1c";
+    ctx.fillRect(-48, -48, W + 96, H + 96);
+    ctx.fillStyle = "rgba(20, 12, 28, 0.28)";
+    ctx.fillRect(-48, -48, W + 96, H + 96);
+    ctx.fillStyle = "#2a1c14";
+    rr(ctx, 78, 58, 804, 424, 22);
+    ctx.fill();
+    ctx.strokeStyle = "#e7c27a";
+    ctx.lineWidth = 4;
+    rr(ctx, 78, 58, 804, 424, 22);
+    ctx.stroke();
+    ctx.fillStyle = "#3d2914";
+    rr(ctx, 96, 76, 768, 388, 16);
+    ctx.fill();
     ctx.save();
-    ctx.translate(480, 150);
+    ctx.translate(480, 128);
     heart(ctx, -28, 0, 26, "#ff5a6a", false);
     ctx.translate(36, 10);
     ctx.rotate(0.55);
     heart(ctx, 0, 0, 20, "#ff8a96", true);
     ctx.restore();
-    ctx.font = "800 78px Arial, sans-serif";
+    ctx.font = "800 64px Arial, sans-serif";
     ctx.textAlign = "center";
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 10;
     ctx.strokeStyle = "#3a1020";
     ctx.fillStyle = "#ffe7a8";
-    ctx.strokeText("Game over", W / 2, 300);
-    ctx.fillText("Game over", W / 2, 300);
+    ctx.strokeText("Game over", W / 2, 214);
+    ctx.fillText("Game over", W / 2, 214);
+    floor = ((state.loop || 1) - 1) * 4 + (state.level || 0) + 1;
+    ctx.font = "800 22px Arial, sans-serif";
+    ctx.fillStyle = "#ffe7a8";
+    ctx.fillText("Floor " + floor, W / 2, 248);
+    n = state.players ? state.players.length : 0;
+    if (n > 8) n = 8;
+    slot = n > 6 ? 88 : n > 4 ? 108 : 128;
+    mvp = typeof state.mvp === "number" ? state.mvp : -1;
+    kills = 0;
+    saves = state.stats && typeof state.stats.revives === "number" ? state.stats.revives : 0;
+    for (i = 0; i < n; i++) {
+      p = state.players[i];
+      kills += p.kills || 0;
+      x = W / 2 + (i - (n - 1) / 2) * slot;
+      y = 318;
+      drawHero(ctx, {
+        x: x,
+        y: y,
+        color: p.color || 0,
+        cls: p.cls || 0,
+        name: "",
+        down: true,
+        flash: 0,
+        atkT: 0,
+        abT: 0,
+        revive: 0,
+        face: 0.2,
+        scale: 0.92,
+        mvp: i === mvp ? 1 : 0
+      }, state.time || 0, true);
+      label = String(p.name || "");
+      if (label.length > 8) label = label.substring(0, 7) + "...";
+      ctx.font = "700 14px Arial, sans-serif";
+      ctx.fillStyle = "#fff6ea";
+      ctx.fillText(label, x, y + 36);
+      ctx.font = "700 13px Arial, sans-serif";
+      ctx.fillStyle = "#ffe7a8";
+      ctx.fillText(String(p.kills || 0) + " KO", x, y + 54);
+    }
+    ctx.font = "800 18px Arial, sans-serif";
+    ctx.fillStyle = "#ffe7a8";
+    ctx.fillText(kills + " KO   " + saves + " revives", W / 2, 448);
   }
 
   function findBoss(state) {
@@ -2049,7 +2156,6 @@
     }
     if (state.phase === "clear") {
       drawDoor(ctx, state.phaseT > 0.35);
-      if (state.phaseT > 0.2) drawExitCue(ctx, state.time);
       if (state.boons) {
         for (i = 0; i < state.boons.length; i++) drawBoon(ctx, state.boons[i], state.time);
       }
@@ -2116,9 +2222,9 @@
     for (i = 0; i < sprites.length; i++) {
       s = sprites[i];
       if (s.k === "p") {
+        if (state.phase === "victory") continue;
         hero = state.players[s.i];
         bobExtra = 0;
-        if (state.phase === "victory") bobExtra = Math.abs(Math.sin(state.time * 8 + s.i)) * -14;
         hero._yoff = bobExtra;
         hero._bob = s.i;
         hero.mvp = s.i === mvp ? 1 : 0;
@@ -2147,20 +2253,22 @@
         drawHero(ctx, hero, state.time, true);
       }
     }
-    for (i = 0; i < ghosts.length; i++) {
-      hero = state.players[ghosts[i]];
-      hero._yoff = 0;
-      hero._bob = ghosts[i];
-      hero.mvp = 0;
-      drawHero(ctx, hero, state.time, true);
+    if (state.phase !== "victory") {
+      for (i = 0; i < ghosts.length; i++) {
+        hero = state.players[ghosts[i]];
+        hero._yoff = 0;
+        hero._bob = ghosts[i];
+        hero.mvp = 0;
+        drawHero(ctx, hero, state.time, true);
+      }
     }
     for (i = 0; i < state.shots.length; i++) drawShot(ctx, state.shots[i], state.time);
     for (i = 0; i < state.fx.length; i++) {
       back = state.fx[i].k;
       if (back !== "smoke" && back !== "star" && back !== "trail" && back !== "shock") drawFx(ctx, state.fx[i]);
     }
-    drawNames(ctx, state.players);
-    if (state.phase === "victory") drawBadges(ctx, state.players);
+    if (state.phase !== "victory") drawNames(ctx, state.players);
+    if (state.phase === "clear" && state.phaseT > 0.2) drawExitCue(ctx, state.time);
     if (state.phase === "bossintro") {
       boss = findBoss(state);
       var g = ctx.createRadialGradient(700, 250, 30, 700, 250, 360);
@@ -2177,25 +2285,50 @@
         drawBoss(ctx, boss, state.time, tilt);
         ctx.restore();
       }
-      overlayName(ctx, state);
     }
     if (state.phase === "ready") drawReady(ctx, state);
     if (state.phase === "clear") drawClear(ctx);
     if (state.phase === "victory") drawVictory(ctx, state);
-    if (state.phase === "defeat") drawDefeat(ctx);
-    if (state.phase !== "ready") drawHud(ctx, state);
+    if (state.phase === "defeat") drawDefeat(ctx, state);
+    if (state.phase !== "ready" && state.phase !== "defeat") drawHud(ctx, state);
+    if (state.phase === "bossintro") overlayName(ctx, state);
+    if (state.phase === "fight" && state.phaseT < 2.4) overlayMini(ctx, state);
+  }
+
+  function overlayMini(ctx, state) {
+    var i, f, word = "";
+    if (!state || !state.foes) return;
+    for (i = 0; i < state.foes.length; i++) {
+      f = state.foes[i];
+      if (f.mini && f.hp > 0) word = f.kind === "magma" ? "MAGMA" : "GATOR";
+    }
+    if (!word) return;
+    ctx.save();
+    ctx.font = "800 42px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = "#2a1408";
+    ctx.fillStyle = "#ffe7a8";
+    ctx.strokeText(word, W / 2, 128);
+    ctx.fillText(word, W / 2, 128);
+    ctx.restore();
   }
 
   function lobby(ctx, roster, time, extra) {
-    var i, p, gap;
+    var i, p, gap, cols, col, row, x, y;
     drawWorld(ctx, "crypt", time);
     drawDoor(ctx, false);
-    gap = roster.length > 6 ? 70 : 78;
+    cols = roster.length > 4 ? 4 : Math.max(1, roster.length);
+    gap = roster.length > 6 ? 84 : 92;
     for (i = 0; i < roster.length; i++) {
       p = roster[i];
+      col = i % cols;
+      row = Math.floor(i / cols);
+      x = 520 + (col - (Math.min(cols, roster.length) - 1) / 2) * gap;
+      y = roster.length > 4 ? 348 + row * 86 : 400;
       drawHero(ctx, {
-        x: 520 + (i - (roster.length - 1) / 2) * gap,
-        y: 400,
+        x: x,
+        y: y,
         color: p.color || 0,
         cls: p.cls || 0,
         name: p.name,

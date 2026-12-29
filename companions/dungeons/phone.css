@@ -195,7 +195,7 @@
 .dg-pad.is-lose .dg-hearts i.is-on { filter: grayscale(1); }
 .dg-end {
   margin: 14px 0 0;
-  padding: 14px 12px;
+  padding: 18px 14px 16px;
   text-align: center;
   border-radius: 16px;
   border: 2px solid rgba(255, 90, 106, 0.8);
@@ -203,9 +203,87 @@
 }
 .dg-end p {
   margin: 0 0 10px;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   color: #ffe7a8;
 }
-.dg-pad.is-win .dg-end { border-color: rgba(240, 193, 74, 0.8); }
+.dg-end-sub {
+  margin: 0 0 14px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #fff6ea !important;
+}
+.dg-end .btn { display: block; width: 100%; margin: 8px 0 0; }
+.dg-leave-end {
+  min-height: 48px;
+  border-radius: 999px;
+  border: 2px solid rgba(240, 193, 74, 0.55);
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffe7a8;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dg-pad.is-win .dg-end { border-color: rgba(240, 193, 74, 0.8); background: rgba(42, 28, 10, 0.9); }
 .dg-needs[hidden] { display: none !important; }
+.dg-cue {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(240, 193, 74, 0.16);
+  border: 2px solid rgba(240, 193, 74, 0.55);
+  color: #ffe7a8;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-wait {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid rgba(240, 193, 74, 0.7);
+  background: rgba(240, 193, 74, 0.16);
+  color: #ffe7a8;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+.dg-leave {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px solid rgba(240, 193, 74, 0.45);
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffe7a8;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dg-leave.is-armed { border-color: #ff8a96; color: #ffd0d4; }
+.dg-pad.is-lobby .dg-controls,
+.dg-pad.is-over .dg-controls,
+.dg-pad.is-over .dg-avs-play,
+.dg-pad.is-over .dg-classes-play,
+.dg-pad.is-over .dg-wait,
+.dg-pad.is-fight .dg-avs-play,
+.dg-pad.is-fight .dg-classes-play,
+.dg-pad.is-fight .dg-wait { display: none !important; }
+.dg-pad.is-over .dg-leave { display: none; }
+.dg-diff {
+  margin: 8px 0 0;
+  text-align: center;
+  color: #ffe7a8;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.dg-pad.is-fight .dg-diff,
+.dg-pad.is-over .dg-diff { display: none !important; }
+.dg-pad.is-lobby .dg-controls { min-height: 0; padding-top: 0; }

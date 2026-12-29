@@ -89,6 +89,7 @@
   var simGone = {};
   var simPaused = false;
   var seenAgain = {};
+  var seenEndless = {};
   var VIA = (function () {
     var v = String(param("via") || "").toLowerCase();
     return v === "cast" || v === "airplay" || v === "firetv" || v === "browser" ? v : "";
@@ -154,13 +155,18 @@
   /* A phone is here only while it keeps saying so. A name left over from an
      older visit, or a phone still sitting on the Join form, does not count. */
   function isLive(row, now) {
+    var gone;
     if (!row || !row.name) return false;
-    if (row.on === false) return false;
+    if (row.on === false) {
+      gone = typeof row.offAt === "number" ? row.offAt : row.beat;
+      return typeof gone === "number" && now - gone < 30000;
+    }
     if (row.on !== true) {
       return typeof row.joined === "number" && now - row.joined < 45000;
     }
     if (typeof row.beat === "number" && now - row.beat < 15000) return true;
     if (typeof row.joined === "number" && now - row.joined < 20000) return true;
+    if (typeof row.beat === "number" && now - row.beat < 30000) return true;
     return false;
   }
 
@@ -202,6 +208,17 @@
     show(els["tv-wait"], list.length === 0);
     els["tv-start"].disabled = !list.length;
     sweepStale();
+    publishLobby();
+  }
+
+  var lastLobbyPub = "";
+  function publishLobby() {
+    var raw;
+    if (!roomRef || sim) return;
+    raw = JSON.stringify({ ph: "lobby", lv: 0, loop: 1, diff: DIFF, p: [] });
+    if (raw === lastLobbyPub && room && room.dungeons && room.dungeons.s === raw) return;
+    lastLobbyPub = raw;
+    roomRef.child("dungeons").update({ stage: "lobby", s: raw });
   }
 
   function stampAgain() {
@@ -211,6 +228,7 @@
       if (!list.hasOwnProperty(pid)) continue;
       row = list[pid] || {};
       seenAgain[pid] = typeof row.again === "number" ? row.again : 0;
+      seenEndless[pid] = typeof row.endless === "number" ? row.endless : 0;
     }
   }
 
@@ -227,6 +245,12 @@
       if (n > (seenAgain[pid] || 0)) {
         seenAgain[pid] = n;
         begin();
+        return;
+      }
+      n = typeof row.endless === "number" ? row.endless : 0;
+      if (sim.phase === "victory" && n > (seenEndless[pid] || 0)) {
+        seenEndless[pid] = n;
+        beginEndless();
         return;
       }
     }
@@ -274,7 +298,8 @@
     var phase = sim ? sim.phase : "lobby";
     var ph = "lobby";
     var n, p;
-    if (phase === "fight") ph = "fight";
+    if (phase === "ready") ph = "ready";
+    else if (phase === "fight") ph = "fight";
     else if (phase === "clear") ph = "clear";
     else if (phase === "bossintro") ph = "boss";
     else if (phase === "victory") ph = "win";
@@ -293,11 +318,31 @@
           rv: p.down ? p.revive || 0 : 0,
           ht: p.pips || 5,
           ac: p.atkCd > 0 ? p.atkCd / (p.atkMax || 0.4) : 0,
-          bc: p.abCd > 0 ? p.abCd / (p.abMax || 4) : 0
+          bc: p.abCd > 0 ? p.abCd / (p.abMax || 4) : 0,
+          bn: nearestBoon(p),
+          bp: p.boonLv === sim.level && p.lastBoon ? 1 : 0
         });
       }
     }
-    return JSON.stringify({ ph: ph, lv: sim ? sim.level : 0, p: list });
+    return JSON.stringify({ ph: ph, lv: sim ? sim.level : 0, loop: sim ? (sim.loop || 1) : 1, diff: sim ? (sim.diff || DIFF) : DIFF, p: list });
+  }
+
+  function nearestBoon(p) {
+    var i, b, dx, dy, best = "", bestD = 78 * 78, d;
+    if (!sim || !p) return "";
+    if (p.boonLv === sim.level && p.lastBoon) return p.lastBoon;
+    if (!sim.boons) return "";
+    for (i = 0; i < sim.boons.length; i++) {
+      b = sim.boons[i];
+      dx = p.x - b.x;
+      dy = p.y - b.y;
+      d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = b.kind;
+      }
+    }
+    return best;
   }
 
   function publish(force) {
@@ -327,15 +372,16 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#120a18";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(sc, 0, 0, sc, (pw - A.W * sc) / 2, (ph - A.H * sc) / 2);
+    ctx.setTransform(sc, 0, 0, sc, Math.round((pw - A.W * sc) / 2), Math.round((ph - A.H * sc) / 2));
   }
 
   function draw() {
     var shakeX = 0;
     var shakeY = 0;
     resize();
-    ctx.clearRect(-40, -40, A.W + 80, A.H + 80);
-    if (sim && sim.shake > 0.4) {
+    ctx.fillStyle = "#120a18";
+    ctx.fillRect(-48, -48, A.W + 96, A.H + 96);
+    if (sim && sim.shake > 0.4 && sim.phase !== "defeat" && sim.phase !== "victory") {
       shakeX = (Math.random() - 0.5) * sim.shake;
       shakeY = (Math.random() - 0.5) * sim.shake;
       ctx.translate(shakeX, shakeY);
@@ -486,6 +532,7 @@
     if (!list.length || !roomRef) return;
     sim = E.create();
     E.start(sim, list, DIFF);
+    lastLobbyPub = "";
     recorded = "";
     seenA = {};
     seenB = {};
@@ -562,7 +609,7 @@
       }
       room = data;
       if (data.life && data.life.closed) {
-        leave();
+        leaveNow();
         return;
       }
       lifeSync();
@@ -602,8 +649,23 @@
     });
   }
 
-  function leave() {
+  var leaving = false;
+  function leaveNow() {
     location.replace("../../tv-picker.html" + (EMU ? "?emu=1" : "") + (VIA ? (EMU ? "&" : "?") + "via=" + VIA : ""));
+  }
+  function leave() {
+    var go;
+    if (leaving) return;
+    leaving = true;
+    go = function () { leaveNow(); };
+    if (roomRef && room && !(room.life && room.life.closed)) {
+      roomRef.child("life").update({
+        closed: firebase.database.ServerValue.TIMESTAMP,
+        why: sim && sim.phase !== "victory" && sim.phase !== "defeat" ? "menu" : "done",
+        pause: null
+      }).then(go, go);
+      setTimeout(go, 2500);
+    } else go();
   }
 
   function focusables() {
@@ -729,6 +791,7 @@
     if (d !== "chill" && d !== "classic" && d !== "nightmare") return;
     DIFF = d;
     paintDiff();
+    publishLobby();
   });
 
   els["tv-start"].addEventListener("click", begin);

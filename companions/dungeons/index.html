@@ -70,6 +70,7 @@
       <span id="st-floor">Floor 1</span>
       <span id="st-hero">Knight</span>
     </div>
+    <p class="dg-cue" id="dg-cue" hidden></p>
     <div class="dg-me">
       <canvas class="dg-portrait" id="portrait" width="168" height="168"></canvas>
       <div class="dg-who">
@@ -78,13 +79,18 @@
         <div class="dg-hearts" id="hearts" aria-hidden="true"></div>
       </div>
     </div>
+    <p class="dg-wait" id="dg-wait" hidden>Waiting for TV to start...</p>
+    <p class="dg-diff" id="dg-diff" hidden>CLASSIC</p>
     <div class="dg-avs dg-avs-play" id="play-av" role="radiogroup" aria-label="Switch color" hidden></div>
     <div class="dg-classes dg-classes-play" id="play-cls" role="radiogroup" aria-label="Switch hero" hidden></div>
     <div class="dg-end" id="dg-end" hidden>
       <p id="dg-end-title"></p>
-      <button type="button" class="btn btn-gold" id="btn-again">Again</button>
+      <p class="dg-end-sub" id="dg-end-sub"></p>
+      <button type="button" class="btn btn-gold" id="btn-again">Play again</button>
+      <button type="button" class="btn btn-gold" id="btn-endless" hidden>Endless</button>
+      <button type="button" class="btn dg-leave-end" id="btn-leave-end">Leave</button>
     </div>
-    <div class="dg-controls">
+    <div class="dg-controls" id="dg-controls">
       <div class="dg-stick" id="stick" role="slider" aria-label="Move" aria-valuemin="0" aria-valuemax="100">
         <div class="dg-nub" id="nub"></div>
       </div>
@@ -108,6 +114,7 @@
         </div>
       </div>
     </div>
+    <button type="button" class="dg-leave" id="btn-leave">Leave</button>
   </section>
 </main>
 <script src="../../settings.js"></script>
