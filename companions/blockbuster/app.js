@@ -14,6 +14,7 @@ const DECK_KEY = "gn-bb-deck";
 const REACT_GAP = 1600;
 const H2H_MS = 15000;
 const MOVIE_MS = 30000;
+const VOTE_MS = 15000;
 const METHODS = [
   { id: "word", label: "One Word" },
   { id: "quote", label: "Quote It" },
@@ -48,6 +49,7 @@ let expireTimer = 0;
 let lastReact = 0;
 let engineBusy = false;
 let leaving = false;
+let gearOpen = false;
 let sawOtherHost = false;
 let handoffBusy = false;
 const TEST = (function () {
@@ -513,6 +515,7 @@ async function startH2H(round) {
     timer: null,
     buzzes: null,
     challenge: null,
+    cvotes: null,
     winner: null,
     picks: null,
     place: null,
@@ -552,6 +555,53 @@ async function expireH2H() {
   await finishH2H(winner, "timeout");
 }
 
+function namedFace() {
+  const turn = bb().turn;
+  if (!turn) return "";
+  return faceUid(otherTeam(turn));
+}
+
+function eligibleVoters() {
+  const namer = namedFace();
+  const players = (room && room.players) || {};
+  return Object.keys(players).filter((pid) => players[pid] && players[pid].name && pid !== namer);
+}
+
+function tallyVotes() {
+  const votes = bb().cvotes || {};
+  const voters = eligibleVoters();
+  let ok = 0, no = 0, n = 0;
+  voters.forEach((pid) => {
+    if (votes[pid] === "ok") { ok += 1; n += 1; }
+    else if (votes[pid] === "no") { no += 1; n += 1; }
+  });
+  return { ok: ok, no: no, n: n, need: voters.length };
+}
+
+async function voteChallenge(ok) {
+  if (!uid || bb().stage !== "h2h" || !bb().challenge) return;
+  if (uid === namedFace()) return;
+  try {
+    await set(ref(db, path() + "/blockbuster/cvotes/" + uid), ok ? "ok" : "no");
+  } catch (e) {
+    setError("Couldn't send that vote. Try again.");
+  }
+}
+
+async function tallyChallenge() {
+  if (!isHost() || !bb().challenge || bb().stage !== "h2h") return;
+  const t = tallyVotes();
+  const at = typeof bb().challenge.at === "number" ? bb().challenge.at : 0;
+  const timedOut = at > 0 && serverNow() >= at + VOTE_MS;
+  const allIn = t.need === 0 || t.n >= t.need;
+  if (!allIn && !timedOut) {
+    if (at) armExpire(at + VOTE_MS, () => tallyChallenge());
+    return;
+  }
+  /* Tie or no votes: the title stands. */
+  await resolveChallenge(t.ok >= t.no);
+}
+
 async function resolveChallenge(ok) {
   if (!isHost() || !bb().challenge) return;
   const challengedTeam = otherTeam(bb().turn || ""); /* last team to name a title */
@@ -582,6 +632,7 @@ async function finishH2H(winner, why) {
     open: false,
     timer: null,
     challenge: null,
+    cvotes: null,
     picks: null
   });
 }
@@ -838,6 +889,8 @@ async function pumpEngine() {
            start can't stick the TV button or restart a game after a reload. */
         pumpEngine.lastStart = state.start;
         await startGame();
+      } else if (state.stage === "h2h" && state.challenge) {
+        await tallyChallenge();
       } else if (state.stage === "h2h" && state.open) {
         await considerBuzzes();
       } else if (state.stage === "deal") {
@@ -969,7 +1022,7 @@ async function setCurrent(team, method) {
 async function gotIt() {
   const cur = bb().current;
   if (!cur || bb().stage !== "movie") return;
-  if (!(isHost() || isClueGiver())) return;
+  if (!isClueGiver()) return;
   await update(ref(db, path() + "/blockbuster"), { claim: { team: cur.team, method: cur.method, at: serverTimestamp() } });
   if (window.GNAchieve && isClueGiver()) window.GNAchieve.event("blockbuster", "got", {});
 }
@@ -1044,6 +1097,12 @@ function renderLobby() {
     </div>
     <p class="bb-mode-note">${mode === "mega" ? "Mega game: all 12 genres, first to 1 of each wins." : "Returns: 4 genres, first to 2 movies in each wins."}</p>`;
   const startOk = teamPlayers("gold").length >= 2 && teamPlayers("blue").length >= 2;
+  const settings = isHost() && gearOpen ? `<div class="bb-gear" id="gear-panel">
+      <p class="section-label">Packs</p>
+      <div class="bb-packs">${packBits}</div>
+      ${modeBits}
+      <button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
+    </div>` : "";
   return `
     <h2 class="section-label">Your team</h2>
     <div class="bb-teams">
@@ -1051,10 +1110,9 @@ function renderLobby() {
       <button type="button" data-team="blue" class="${team === "blue" ? "is-on" : ""}">Blue</button>
     </div>
     <ul class="bb-list"><li>Gold: ${gold}</li><li>Blue: ${blue}</li></ul>
-    <div class="bb-packs">${packBits}</div>
-    ${modeBits}
-    ${isHost() ? `<button type="button" class="btn btn-ghost" id="balance">Balance teams</button>
-      <button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>` : `<p class="bb-status">${hostMissing() ? "The host left. Someone here will start." : "Waiting for the host to start."}</p>`}`;
+    ${isHost() ? `<button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>
+      <button type="button" class="btn btn-ghost" id="gear" aria-expanded="${gearOpen ? "true" : "false"}">Settings</button>
+      ${settings}` : `<p class="bb-status">${hostMissing() ? "The host left. Someone here will start." : "Waiting for the host to start."}</p>`}`;
 }
 
 function renderH2h() {
@@ -1073,7 +1131,20 @@ function renderH2h() {
         return "You buzzed. They have 15 seconds. If they buzz back, you get another 15.";
       })()}</p>`
       : `<p class="bb-status">Watch and mime. Don't talk.</p>`}
-    ${bb().challenge ? `<p class="bb-status">Challenge is in. The host will decide.</p>` : canChal ? `<button type="button" class="btn btn-ghost" id="bb-challenge">Challenge</button>` : ""}`;
+    ${bb().challenge ? challengeVoteHtml() : canChal ? `<button type="button" class="btn btn-ghost" id="bb-challenge">Challenge</button>` : ""}`;
+}
+
+function challengeVoteHtml() {
+  const namer = namedFace();
+  const mine = (bb().cvotes || {})[uid];
+  const t = tallyVotes();
+  if (uid === namer) return `<p class="bb-status">Challenge is in. The room is voting.</p>`;
+  if (mine) return `<p class="bb-status">Vote locked. ${t.n} of ${t.need} in.</p>`;
+  return `<p class="bb-status">Was that title valid?</p>
+    <div class="bb-actions">
+      <button type="button" class="btn btn-gold" id="cv-ok">Valid</button>
+      <button type="button" class="btn btn-ghost" id="cv-no">Not valid</button>
+    </div>`;
 }
 
 function renderDeal() {
@@ -1187,12 +1258,7 @@ function remoteHtml() {
   const bits = [];
   if (stage === "h2h") {
     bits.push(`<button type="button" class="btn btn-ghost" id="h-skip">Skip category</button>`);
-    if (bb().challenge) {
-      bits.push(`<button type="button" class="btn btn-gold" id="h-valid">Valid</button>`);
-      bits.push(`<button type="button" class="btn btn-ghost" id="h-invalid">Invalid</button>`);
-    }
   }
-  if (stage === "movie") bits.push(`<button type="button" class="btn btn-gold" id="h-got">Got it</button>`);
   if (stage === "h2h" || stage === "movie") bits.push(`<button type="button" class="btn btn-ghost" id="h-pause">${bb().paused ? "Resume" : "Pause"}</button>`);
   if (stage === "trade") bits.push(`<button type="button" class="btn btn-ghost" id="h-skip-trade">Skip trade</button>`);
   if (stage === "over") bits.push(`<button type="button" class="btn btn-gold" id="h-again">Play again</button>`);
@@ -1281,12 +1347,12 @@ function bindView() {
   if ($("bb-buzz")) $("bb-buzz").addEventListener("click", () => buzz());
   if ($("bb-challenge")) $("bb-challenge").addEventListener("click", () => challenge());
   if ($("h-skip")) $("h-skip").addEventListener("click", () => skipCategory());
-  if ($("h-valid")) $("h-valid").addEventListener("click", () => resolveChallenge(true));
-  if ($("h-invalid")) $("h-invalid").addEventListener("click", () => resolveChallenge(false));
   if ($("h-pause")) $("h-pause").addEventListener("click", () => pauseToggle());
-  if ($("h-got")) $("h-got").addEventListener("click", () => gotIt());
   if ($("h-skip-trade")) $("h-skip-trade").addEventListener("click", () => skipTrade());
   if ($("got-it")) $("got-it").addEventListener("click", () => gotIt());
+  if ($("cv-ok")) $("cv-ok").addEventListener("click", () => voteChallenge(true));
+  if ($("cv-no")) $("cv-no").addEventListener("click", () => voteChallenge(false));
+  if ($("gear")) $("gear").addEventListener("click", () => { gearOpen = !gearOpen; render(); });
 
   /* Deal keep/give toggles: first taps keep, tapping a kept card moves it to give, etc. */
   const dealCards = els.view.querySelector("#deal-cards");

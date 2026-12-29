@@ -44,6 +44,7 @@ let sending = false;
 let sendingA = -1;
 let note = "";
 let hostOpen = false;
+let gearOpen = false;
 
 function setError(text) { if (els.error) els.error.textContent = text || ""; }
 function setHint(text) { if (els.hint) els.hint.textContent = text || ""; }
@@ -1172,8 +1173,11 @@ function renderLobby() {
     ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
     : `<p class="bb-status">Waiting for the host</p>`;
   const few = isHost() && order.length < 2 ? `<p class="fine t-left">Best with 2 or more.</p>` : "";
+  const settings = isHost() && gearOpen ? optionsHtml() : (!isHost() ? optionsHtml() : "");
   return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
-    ${optionsHtml()}${few}${hostStart}
+    ${few}${hostStart}
+    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-ghost" id="gear" aria-expanded="${gearOpen ? "true" : "false"}">Settings</button></div>` : ""}
+    ${settings}
     ${legend}`;
 }
 
@@ -1601,6 +1605,7 @@ function bindView() {
   on("again", () => startGame());
   on("lobby", () => resetGame());
   on("end-night", () => endNight());
+  on("gear", () => { gearOpen = !gearOpen; lastHtml = ""; render(); });
   els.view.querySelectorAll("[data-opt]").forEach((btn) => btn.addEventListener("click", () => setOpt(btn.getAttribute("data-opt"), btn.getAttribute("data-val"))));
   on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));

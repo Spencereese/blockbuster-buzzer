@@ -34,6 +34,10 @@
 .pr-opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 12px; }
 .pr-opts button { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 2px solid rgba(232, 184, 74, 0.5); background: #143034; color: #f4f0e4; font: inherit; font-weight: 800; }
 .pr-opts button.is-on { background: #e8b84a; color: #1a1408; border-color: #e8b84a; }
+.pr-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 60; background: rgba(8, 18, 20, 0.72); display: flex; align-items: flex-end; }
+.pr-sheet[hidden] { display: none; }
+.pr-sheet-in { width: 100%; max-height: 88vh; overflow: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #0c1a1c; border-top: 2px solid #e8b84a; color: #f4f0e4; }
+.pr-sheet h2 { margin: 0 0 10px; font-size: 20px; color: #ffe7a8; }
 
 .pr-rank { list-style: none; margin: 0 0 12px; padding: 0; }
 .pr-slot { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px; border-radius: 14px; background: #143034; border: 2px solid rgba(232, 184, 74, 0.4); }

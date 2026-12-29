@@ -1017,7 +1017,7 @@
             }
           },
           "claim": {
-            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().child('face').child('gold').val() === auth.uid || newData.parent().child('face').child('blue').val() === auth.uid) && newData.parent().child('stage').val() === 'movie' && newData.hasChildren(['team','method','at'])",
+            ".validate": "(newData.parent().child('face').child('gold').val() === auth.uid || newData.parent().child('face').child('blue').val() === auth.uid) && newData.parent().child('stage').val() === 'movie' && newData.hasChildren(['team','method','at'])",
             "team": {
               ".validate": "newData.isString() && newData.val().matches(/^(gold|blue)$/)"
             },
@@ -1074,6 +1074,11 @@
             },
             "$other": {
               ".validate": false
+            }
+          },
+          "cvotes": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.isString() && newData.val().matches(/^(ok|no)$/) && newData.parent().parent().child('stage').val() === 'h2h' && newData.parent().parent().child('challenge').exists() && newData.parent().parent().parent().child('players').child(auth.uid).exists()"
             }
           },
           "$other": {
