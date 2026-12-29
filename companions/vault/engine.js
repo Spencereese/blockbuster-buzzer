@@ -78,8 +78,19 @@
     return deck;
   }
 
-  /* Create a new 5-vault game from a room players map { uid: { name, av } }. */
-  function createGame(playersMap, rng) {
+  function normCfg(cfg) {
+    cfg = cfg || {};
+    var vaults = cfg.v === 3 ? 3 : 5;
+    return {
+      v: vaults,
+      relics: cfg.relics === 0 || cfg.relics === false ? 0 : 1,
+      t: cfg.t === 10 || cfg.t === 15 ? cfg.t : 12
+    };
+  }
+
+  /* Create a new vault game from a room players map { uid: { name, av } }. */
+  function createGame(playersMap, rng, cfg) {
+    cfg = normCfg(cfg);
     var ids = [];
     var k;
     for (k in playersMap) {
@@ -116,7 +127,8 @@
       stage: "play",
       phase: "flip",
       vault: 1,
-      maxVaults: 5,
+      maxVaults: cfg.v,
+      cfg: cfg,
       step: 0,
       turn: 0,
       order: ids,
@@ -167,9 +179,11 @@
     for (i = 0; i < state.unclaimedDeckRelics.length; i++) {
       deck.push(state.unclaimedDeckRelics[i]);
     }
-    /* Add this vault's new relic */
-    var relic = RELICS[(state.vault - 1) % RELICS.length];
-    deck.push({ kind: "relic", id: relic.id, name: relic.name, val: relic.val });
+    /* Relics stay on by default. Settings can turn them off. */
+    if (!state.cfg || state.cfg.relics !== 0) {
+      var relic = RELICS[(state.vault - 1) % RELICS.length];
+      deck.push({ kind: "relic", id: relic.id, name: relic.name, val: relic.val });
+    }
 
     state.deck = shuffle(deck, rng);
     state.floorLoot = 0;
@@ -763,6 +777,7 @@
     AVATARS: AVATARS,
     trapById: trapById,
     relicById: relicById,
+    normCfg: normCfg,
     createGame: createGame,
     startVault: startVault,
     activeIds: activeIds,

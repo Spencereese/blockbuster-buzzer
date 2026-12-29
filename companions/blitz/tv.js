@@ -19,6 +19,50 @@
   var TWELVE_HOURS = 12 * 60 * 60 * 1000;
   var ROLL_MS = 3200;
   var WRITE_SEC = 60;
+
+  function roomCfg() {
+    var raw = room && room.blitz && room.blitz.cfg ? room.blitz.cfg : {};
+    return E.normCfg ? E.normCfg(raw) : { r: 3, w: 60, ch: 1, al: 1 };
+  }
+
+  function paintCfg() {
+    var cfg = roomCfg();
+    var panel = els["tv-settings-panel"];
+    var btns, i, key, val, on;
+    if (!panel) return;
+    btns = panel.querySelectorAll("[data-cfg]");
+    for (i = 0; i < btns.length; i++) {
+      key = String(btns[i].getAttribute("data-cfg") || "").split(":");
+      val = key[1];
+      on = false;
+      if (key[0] === "r") on = String(cfg.r) === val;
+      if (key[0] === "w") on = String(cfg.w) === val;
+      if (key[0] === "ch") on = String(cfg.ch) === val;
+      if (key[0] === "al") on = String(cfg.al) === val;
+      btns[i].className = btns[i].className.replace(/ is-on/g, "") + (on ? " is-on" : "");
+    }
+  }
+
+  function writeCfg(partial) {
+    var cfg = roomCfg();
+    var k;
+    if (!roomRef || !isAuthority()) return;
+    for (k in partial) {
+      if (partial.hasOwnProperty(k)) cfg[k] = partial[k];
+    }
+    cfg = E.normCfg(cfg);
+    roomRef.child("blitz/cfg").set(cfg).catch(function () {});
+  }
+
+  function toggleSettings(force) {
+    var panel = els["tv-settings-panel"];
+    var btn = els["tv-settings"];
+    var open;
+    if (!panel) return;
+    open = force === true || force === false ? force : panel.hasAttribute("hidden");
+    show(panel, open);
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
   var REVIEW_SEC = 60;   /* safety fallback only: reveals are host/room paced */
   var VOTE_SEC = 8;
   var VOTE_RESULT_MS = 2600;
@@ -30,7 +74,7 @@
   var ids = [
     "tv-room", "tv-mute", "tv-full", "tv-change", "tv-entry", "tv-form", "tv-code",
     "tv-msg", "tv-msg-text", "tv-new", "tv-lobby", "tv-code-big", "tv-link",
-    "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note", "lb-lobby-art",
+    "tv-count", "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-settings", "tv-settings-panel", "tv-settings-close", "lb-lobby-art",
     "tv-game", "lb-round-pill", "lb-phase-pill", "lb-timer-box", "lb-dial",
     "lb-timer-fill", "lb-timer-val", "lb-write", "lb-letter-kicker", "lb-drum",
     "lb-cats", "lb-reveal", "lb-reveal-letter", "lb-reveal-kicker", "lb-reveal-cat",
@@ -407,7 +451,8 @@
     cupReportedKey = "";
     locks = {};
     handledCh = {};
-    state = E.createGame(players);
+    state = E.createGame(players, null, roomCfg());
+    WRITE_SEC = (state.cfg && state.cfg.w) || 60;
     roomRef.child("blitz/ans").remove().catch(function () {});
     roomRef.child("blitz/ok").remove().catch(function () {});
     roomRef.child("blitz/ch").remove().catch(function () {});
@@ -625,7 +670,8 @@
     setHtml(els["tv-chips"], html);
     setText(els["tv-count"], ids2.length + (ids2.length === 1 ? " player" : " players") + " joined (2-10)");
     if (els["tv-start"]) els["tv-start"].disabled = ids2.length < 2;
-    setText(els["tv-start-note"], ids2.length < 2 ? "Need at least 2 players to start." : "Press OK on the remote or start from the host phone.");
+    setText(els["tv-start-note"], ids2.length < 2 ? "Need at least 2 players to start." : "Press OK on the remote or tap Play on the host phone.");
+    paintCfg();
     url = joinUrl(code);
     setText(els["tv-link"], url.replace(/^https?:\/\//, "").replace(/[?&]emu=1/, ""));
     if (qrFor !== url && typeof window.qrcode === "function" && els["tv-qr"]) {
@@ -800,7 +846,7 @@
     } else {
       show(els["lb-vote"], false);
     }
-    setText(els["lb-reveal-hint"], snap.phase === "vote" ? "Review timer paused during the vote." : "Tap Next or Looks Good to continue - host: Next Category, or everyone taps Looks Good.");
+    setText(els["lb-reveal-hint"], snap.phase === "vote" ? "Room vote in progress. Majority REJECT votes it out. Ties keep it." : "Looks Good from everyone, or Next, continues. Challenges are decided by room vote.");
   }
 
   var summaryAnimKey = "";
@@ -908,7 +954,7 @@
     if (snap.phase === "summary") renderSummary(snap);
     renderProgress(snap);
 
-    show(els["lb-action-row"], snap.phase === "reveal" || snap.phase === "summary");
+    show(els["lb-action-row"], (snap.phase === "reveal" && !(snap.vote && !snap.vote.result)) || snap.phase === "summary");
     setText(els["lb-next-btn"], snap.phase === "summary" ? (snap.round >= snap.rounds ? "Final Podium" : "Next Round") : (snap.cat >= 4 ? "Round Results" : "Next Category"));
 
     /* Reveal SFX once per category / vote */
@@ -1188,6 +1234,23 @@
       };
     }
     if (els["tv-start"]) els["tv-start"].onclick = function () { unlockAudio(); startNewGame(); };
+    if (els["tv-settings"]) els["tv-settings"].onclick = function () { toggleSettings(); };
+    if (els["tv-settings-close"]) els["tv-settings-close"].onclick = function () { toggleSettings(false); };
+    if (els["tv-settings-panel"]) {
+      els["tv-settings-panel"].onclick = function (ev) {
+        var t = ev.target;
+        var parts, patch;
+        while (t && t !== els["tv-settings-panel"] && !(t.getAttribute && t.getAttribute("data-cfg"))) t = t.parentNode;
+        if (!t || !t.getAttribute || !t.getAttribute("data-cfg")) return;
+        parts = String(t.getAttribute("data-cfg")).split(":");
+        patch = {};
+        if (parts[0] === "r") patch.r = parts[1] === "2" ? 2 : parts[1] === "5" ? 5 : 3;
+        if (parts[0] === "w") patch.w = parts[1] === "45" ? 45 : parts[1] === "90" ? 90 : 60;
+        if (parts[0] === "ch") patch.ch = parts[1] === "0" ? 0 : 1;
+        if (parts[0] === "al") patch.al = parts[1] === "0" ? 0 : 1;
+        writeCfg(patch);
+      };
+    }
     if (els["lb-next-btn"]) {
       els["lb-next-btn"].onclick = function () {
         unlockAudio();

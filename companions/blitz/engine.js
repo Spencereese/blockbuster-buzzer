@@ -220,13 +220,28 @@
     return ids;
   }
 
-  function createGame(players, rng) {
+  function normCfg(cfg) {
+    cfg = cfg || {};
+    var rounds = cfg.r === 2 || cfg.r === 5 ? cfg.r : 3;
+    var write = cfg.w === 45 || cfg.w === 90 ? cfg.w : 60;
+    return {
+      r: rounds,
+      w: write,
+      ch: cfg.ch === 0 || cfg.ch === false ? 0 : 1,
+      al: cfg.al === 0 || cfg.al === false ? 0 : 1
+    };
+  }
+
+  function createGame(players, rng, cfg) {
+    cfg = normCfg(typeof rng === "object" && rng && typeof rng !== "function" && !cfg ? rng : cfg);
+    if (typeof rng === "object") rng = null;
     var state = {
       v: 1,
       stage: "play",
       phase: "roll",
       round: 1,
-      rounds: ROUNDS,
+      rounds: cfg.r,
+      cfg: cfg,
       letter: "",
       cats: [],
       usedLetters: [],
@@ -310,7 +325,7 @@
       if (counts[row.norm] >= 2) {
         row.status = "dupe";
         row.pts = 0;
-      } else if (isAlliteration(row.text, state.letter)) {
+      } else if ((!state.cfg || state.cfg.al !== 0) && isAlliteration(row.text, state.letter)) {
         row.status = "allit";
         row.allit = true;
         row.pts = 2;
@@ -325,6 +340,7 @@
   function canChallenge(state, targetId) {
     var rows = state.results[state.cat] || [];
     var i;
+    if (state.cfg && state.cfg.ch === 0) return false;
     if (state.phase !== "reveal") return false;
     for (i = 0; i < rows.length; i++) {
       if (rows[i].id === targetId) return rows[i].status === "unique" || rows[i].status === "allit";
@@ -569,6 +585,7 @@
     startsWithLetter: startsWithLetter,
     isAlliteration: isAlliteration,
     playerIds: playerIds,
+    normCfg: normCfg,
     createGame: createGame,
     startRound: startRound,
     setAnswers: setAnswers,

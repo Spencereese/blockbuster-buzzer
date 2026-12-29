@@ -94,3 +94,17 @@ body.companion[data-companion="blitz"] { background: #0d111a; }
 .lb-review-cat.lb-cat-c2 { border-left-color: #ff6b6b; color: #ff6b6b; }
 .lb-review-cat.lb-cat-c3 { border-left-color: #38bdf8; color: #38bdf8; }
 .lb-review-cat.lb-cat-c4 { border-left-color: #c084fc; color: #c084fc; }
+
+.lb-play-hero { min-height: 56px; font-size: 22px; letter-spacing: 0.04em; box-shadow: 0 0 18px rgba(245, 184, 46, 0.35); }
+.lb-settings-btn { background: #1c2436; color: #ffffff; border-color: #4a5670; }
+.lb-settings-panel { margin-top: 12px; padding: 12px; border-radius: 14px; border: 2px solid #3a4660; background: #0d111a; }
+.lb-settings-k { margin: 0 0 8px; font-size: 13px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #f5b82e; }
+.lb-settings-label { margin: 10px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #d7deec; }
+.lb-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-seg-btn { font: inherit; font-size: 14px; font-weight: 800; padding: 8px 12px; border-radius: 10px; border: 2px solid #4a5670; background: #1c2436; color: #ffffff; }
+.lb-seg-btn.is-on { background: #f5b82e; color: #0d111a; border-color: #ffe08a; }
+.lb-seg-btn:disabled { opacity: 0.7; }
+.lb-settings-note { margin: 10px 0; font-size: 13px; color: #d7deec; }
+.lb-input { min-height: 44px; }
+.lb-vote-btn { min-height: 52px; font-size: 20px; }
+.lb-letter-badge { box-shadow: 0 0 12px rgba(245, 184, 46, 0.28); }

@@ -330,7 +330,7 @@ function playerRows() {
   const on = halls().on || {};
   Object.keys((room && room.players) || {}).forEach((pid) => {
     const row = room.players[pid] || {};
-    rows.push({ pid, name: cleanName(row.name), emo: validIcon(row.icon) ? row.icon + " " : "", joined: typeof row.joined === "number" ? row.joined : 0, on: on[pid] !== false });
+    rows.push({ pid, name: cleanName(row.name), emo: "", joined: typeof row.joined === "number" ? row.joined : 0, on: on[pid] !== false });
   });
   rows.sort((a, b) => (a.joined - b.joined) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return rows;
@@ -384,6 +384,12 @@ const ICO = {
   potion: '<path d="M9 2h6v2h-1v4.2l5.2 8.3A3.6 3.6 0 0 1 16.1 22H7.9a3.6 3.6 0 0 1-3.1-5.5L10 8.2V4H9z"/>'
 };
 function ico(n, cls) { return `<span class="ic ic-${n}${cls ? " " + cls : ""}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[n] || ""}</svg></span>`; }
+function heartPips(n) {
+  const filled = Math.max(0, Math.min(2, n || 0));
+  let html = "";
+  for (let i = 0; i < 2; i++) html += `<span class="heart-pip${i < filled ? " is-on" : ""}" aria-hidden="true">${ico("heart")}</span>`;
+  return html;
+}
 const HALL_TAG = { 1: "Thorns prick strikers", 2: "High tide · swaps type", 3: "Splits in two", 4: "Burns · grabs creatures", 5: "Drains spirit · shifts type", 6: "The raid · Crown Finale" };
 function artHtml(id, opts) { return W.art ? `<span class="wh-art">${W.art(id, opts || {})}</span>` : ""; }
 function typeIco(typ) {
@@ -419,7 +425,7 @@ function critCard(c, opts) {
   const attrs = o.button ? ` type="button" data-do="slot:${o.slot}"` : "";
   return `<${tag} class="crit is-${esc(info.typ)}${down ? " is-down" : ""}${capd ? " is-cap" : ""}${o.picked ? " is-picked" : ""}${o.lead ? " is-lead" : ""}${info.from ? " is-risen" : ""}"${attrs}${capd && o.button ? " disabled" : ""}>` +
     artHtml(c.id, { still: true, bloom: !!c.bl, shimmer: !!c.sh }) +
-    `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">★</span> ' : ""}${shown}${c.bl ? ` <span class="bloom-tag" title="Level 4">${ico("flower")}</span>` : ""}${c.sh ? ' <span class="shim-tag" title="Rare">✦</span>' : ""}${info.from ? ' <span class="rise-tag" title="Evolved">▲</span>' : ""}${c.loan ? ' <span class="loan-tag">Loan</span>' : ""}</span>` +
+    `<span class="crit-body"><span class="crit-name">${c.pt ? '<span class="pt-star" title="Partner">P</span> ' : ""}${shown}${c.bl ? ` <span class="bloom-tag" title="Level 4">${ico("flower")}</span>` : ""}${c.sh ? ' <span class="shim-tag" title="Rare">Rare</span>' : ""}${info.from ? ' <span class="rise-tag" title="Evolved">Evo</span>' : ""}${c.loan ? ' <span class="loan-tag">Loan</span>' : ""}</span>` +
     `<span class="crit-sub">${typBadge(info.typ)} ${roleChip(c.id)} <span class="lv">Lv ${c.lv}</span> <span class="stat" title="Power">${ico("sword")}${c.pw}</span> <span class="stat" title="Speed">${ico("bolt")}${c.sp}</span></span>` +
     hpBar(c.hp, c.mx) +
     `<span class="hp-label">${capd ? "Grabbed!" : down ? "Resting" : ""}${fxChips(c.fx)}</span></span>` +
@@ -469,8 +475,8 @@ function recordHtml() {
 }
 function modCard() {
   const m = S && S.mod && W.mod ? W.mod(S.mod) : null;
-  if (!m) return "";
-  return `<div class="mod-card"><b>${S.day ? "Daily · " : ""}${esc(m.name)}</b></div>`;
+  if (!m || !m.name) return "";
+  return `<div class="mod-card"><b>${S.day ? "Daily · " : ""}${esc(m.name)}</b>${m.text ? `<span>${esc(m.text)}</span>` : ""}</div>`;
 }
 function saveRecord() {
   if (!S || !S.P || !S.P[uid] || (S.stage !== "victory" && S.stage !== "defeat")) return;
@@ -662,7 +668,7 @@ function keeperCard() {
     `<span class="boss-id"><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)} <span class="pips">${pips}</span>` +
     hpBar(b.hp, b.mx, true) + `<span class="hp-label">${fxChips(b.fx)}</span></span></div>` +
     (it && S.stage === "battle" ? `<p class="intent${aimed ? " is-me" : ""}${it.k === "blast" || it.k === "charge" || it.k === "ward" || it.k === "grab" || it.need || it.mir ? " is-big" : ""}${it.need ? " is-team" : ""}${it.k === "crown" ? " is-crown" : ""}"><b class="intent-next">NEXT: ${esc(E.intentName ? E.intentName(it, b) : "")}</b> · ${esc(intentFull(it, b))}${it.p2 ? " · PHASE 2" : ""}</p>` +
-      (E.bigIntent && E.bigIntent(it) && !it.need ? `<p class="warn-line" id="boss-warn">⚠ Big hit coming · ${esc(bigHitTip())}</p>` : "") +
+      (E.bigIntent && E.bigIntent(it) && !it.need ? `<p class="warn-line" id="boss-warn">Big hit coming · ${esc(bigHitTip())}</p>` : "") +
       (it.need ? `<p class="team-count">${ico(it.k === "howl" || it.act === "cheer" ? "star" : it.act === "guard" || it.k === "pincer" ? "shield" : "sword")}<b id="teamcount">0</b> / ${it.need}</p>` + (it.tut ? `<p class="tut">Practice: ${ico("shield")}${ico("shield")} 2 Guard!</p>` : "") : "") : "") +
     extraBars(b) + v8Row(b) + `<p class="spirit">${ico("star")}${[0, 1, 2, 3, 4, 5].map((j) => `<i class="sp${j < (S.spirit || 0) ? " on" : ""}"></i>`).join("")}</p></div>`;
 }
@@ -674,7 +680,7 @@ function chartHtml() {
   if (!b) return "";
   const cells = (W.TYPE_ORDER || []).map((ty) => {
     const k = known(ty, b.typ);
-    return `<span class="mu-cell${k === 1 ? " is-strong" : k === -1 ? " is-weak" : k === 0 ? " is-even" : " is-unknown"}" title="${esc(W.TYPES[ty].name)}">${typeIco(ty)}<i>${k === 1 ? "▲" : k === -1 ? "▼" : k === 0 ? "•" : "?"}</i></span>`;
+    return `<span class="mu-cell${k === 1 ? " is-strong" : k === -1 ? " is-weak" : k === 0 ? " is-even" : " is-unknown"}" title="${esc(W.TYPES[ty].name)}">${typeIco(ty)}<i>${k === 1 ? "CRIT" : k === -1 ? "RESIST" : k === 0 ? "EVEN" : "?"}</i></span>`;
   }).join("");
   return `<p class="mu-row">${ico("sword")}<span class="mu-vs">vs</span>${typeIco(b.typ)}${cells}</p>`;
 }
@@ -711,9 +717,9 @@ function writeMenu(i) {
   set(ref(db, roomPath("halls/menu")), { i, at: serverTimestamp() }).catch(() => {});
 }
 function lobbyItems(save) {
-  const items = ["start", "modes"];
+  const items = ["start"];
   if (save) items.push("continue");
-  items.push("opts");
+  items.push("settings");
   return items;
 }
 let lastModeApplied = "";
@@ -748,7 +754,7 @@ function modesPanelHtml(cfg) {
   const T = window.HallsTitle;
   const modes = T && T.MODES ? T.MODES : [];
   const cur = T && T.modeOf ? T.modeOf(cfg) : null;
-  let html = `<div class="wh-modes-panel${moreOpen === "modes" ? "" : " is-shut"}" id="modes-panel"><p class="wh-opts-k">Modes</p>`;
+  let html = `<div class="wh-modes-panel" id="modes-panel"><p class="wh-opts-k">Modes</p>`;
   modes.forEach((m) => {
     html += `<button type="button" class="wh-mode-card${cur && cur.id === m.id ? " is-on" : ""}" data-do="mode:${m.id}" id="mode-${m.id}">` +
       (T && T.modeIcon ? T.modeIcon(m.id) : "") +
@@ -756,7 +762,7 @@ function modesPanelHtml(cfg) {
       `<span class="wh-mode-blurb">${esc(m.blurb)}</span>` +
       `<span class="wh-mode-pips">${T && T.pips ? T.pips(m.diff) : ""}Difficulty · ${T && T.pips ? T.pips(m.len) : ""}Length · ~${m.mins}m</span></span></button>`;
   });
-  html += `<button type="button" class="wh-title-item" data-do="modes-back" id="modes-back">Back</button></div>`;
+  html += `</div>`;
   return html;
 }
 function titleInfoHtml(save) {
@@ -794,26 +800,28 @@ function lobbyView() {
   const T = window.HallsTitle;
   const logo = T ? T.logoHtml() : `<h1 class="wh-logo-wild">WILD HALLS</h1>`;
   const scene = T ? T.sceneHtml() : "";
-  const people = `<ul class="wh-title-people">` + (players.map((row) => `<li>${row.emo}${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
-  let html = `<div class="wh-title${moreOpen === "opts" ? " is-opts" : moreOpen === "modes" ? " is-modes" : ""}" id="wh-title">` + scene + logo;
+  const people = `<ul class="wh-title-people">` + (players.map((row) => `<li>${esc(row.name)}${row.pid === room.hostId ? " " + ico("crown") : ""}</li>`).join("") || "<li>—</li>") + `</ul>`;
+  const settingsOpen = moreOpen === "opts" || moreOpen === "modes" || moreOpen === "settings";
+  let html = `<div class="wh-title${settingsOpen ? " is-opts" : ""}" id="wh-title">` + scene + logo;
   if (isHost) {
     const on = (id) => items[menuI] === id ? " is-on" : "";
     html += `<nav class="wh-title-menu" id="title-menu">`;
     const Tlab = window.HallsTitle && HallsTitle.modeLabel ? HallsTitle.modeLabel({ d, l, m }) : "";
-    html += `<button type="button" class="wh-title-item btn-hero${on("start")}" data-do="start" id="start">Start</button>`;
-    html += `<p class="wh-mode-now" id="mode-now">Start: ${esc(Tlab)}</p>`;
-    html += `<button type="button" class="wh-title-item${on("modes")}" data-do="modes" id="modes">Modes</button>`;
+    html += `<button type="button" class="wh-title-item btn-hero lobby-play${on("start")}" data-do="start" id="start">Play</button>`;
+    html += `<p class="wh-mode-now" id="mode-now">${esc(Tlab)}</p>`;
     if (save) {
       html += `<button type="button" class="wh-title-item${on("continue")}" data-do="continue" id="continue">Continue</button>`;
       html += `<p class="wh-cont-sum">${esc(saveLine(save.sum))}</p>`;
     }
-    html += `<button type="button" class="wh-title-item${on("opts")}" data-do="fold:opts" id="opts">Options</button>`;
+    html += `<button type="button" class="wh-title-item lobby-settings${on("settings")}" data-do="settings" id="opts">Settings</button>`;
+    html += `<button type="button" class="wh-title-item is-sr" data-do="modes" id="modes" hidden>Modes</button>`;
     html += `</nav>`;
     if (m === "daily" && dm) html += `<p class="wh-title-note">Today: ${esc(dm.name)}</p>`;
     html += titleInfoHtml(save);
+    html += `<div class="wh-opts-panel${settingsOpen ? "" : " is-shut"}" id="opts-panel">`;
+    html += `<p class="wh-opts-k">Settings</p>`;
     html += modesPanelHtml({ d, l, m });
-    html += `<div class="wh-opts-panel${moreOpen === "opts" ? "" : " is-shut"}" id="opts-panel">`;
-    html += `<p class="wh-opts-k">Options</p>` + cfgPanel(true, d, l, m, dm);
+    html += cfgPanel(true, d, l, m, dm);
     html += `<button type="button" class="wh-title-item" data-do="opts-back" id="opts-back">Back</button></div>`;
   } else {
     html += `<p class="wh-wait-title">Waiting for host</p>`;
@@ -830,7 +838,7 @@ function lobbyView() {
   if (pt) {
     const pi = creature(pt.id);
     extras.push(`<div class="partner-card">${artHtml(pt.id, { still: true, shimmer: !!pt.sh })}<span><b>${ico("star")}${esc(pt.n || pi.name)}</b></span>` +
-      `<button type="button" class="chip" data-do="ptclear" aria-label="Leave home">✕</button></div>`);
+      `<button type="button" class="chip" data-do="ptclear" aria-label="Leave home">Leave</button></div>`);
   }
   extras.push(recordHtml() + bigToggle());
   html += fold("more", "More", extras.join(""));
@@ -853,8 +861,8 @@ function wildHero(w, opts) {
   const info = creature(w.id) || { name: "?", typ: "ember", rarity: 0, blurb: "" };
   const o = opts || {};
   return `<div class="crit-hero is-${esc(info.typ)}${w.sh ? " is-shimmer" : ""}${info.rarity >= 3 ? " is-wanderer" : ""}">` + artHtml(w.id, { shimmer: !!w.sh }) +
-    `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}${info.rarity ? ` <span class="rar r${info.rarity}">${info.rarity >= 3 ? "Legendary" : info.rarity >= 2 ? "★★" : "★"}</span>` : ""}` +
-    (w.sh ? ` <span class="shim-tag" title="Rare">✦ Rare</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` + `</div>`;
+    `<span class="crit-name">${esc(info.name)}</span>${typBadge(info.typ)}${info.rarity ? ` <span class="rar r${info.rarity}">${info.rarity >= 3 ? "Legendary" : info.rarity >= 2 ? "Rare" : "Uncommon"}</span>` : ""}` +
+    (w.sh ? ` <span class="shim-tag" title="Rare">Rare</span>` : "") + `<span class="lv">Lv ${w.lv || 1}</span>` + `</div>`;
 }
 function catchView() {
   const w = myWild();
@@ -961,7 +969,7 @@ function resultView() {
   if (others.length) {
     html += `<ul class="res-list">` + others.map((pid) => {
       const o = res[pid], ci = creature(o.id) || { name: "?" };
-      return `<li class="${o.ok ? "ok" : "no"}">${dot(pid)}<b>${esc(nameOf(pid))}</b> ${o.ok ? "✓" : "✗"}${o.sh ? " ✦" : ""}</li>`;
+      return `<li class="${o.ok ? "ok" : "no"}">${dot(pid)}<b>${esc(nameOf(pid))}</b> ${o.ok ? "caught" : "missed"}${o.sh ? " rare" : ""}</li>`;
     }).join("") + `</ul>`;
   }
   return html;
@@ -1008,8 +1016,14 @@ function campResHtml() {
   const r = S.cres;
   if (!r) return "";
   const medal = ["1st", "2nd", "3rd"];
-  return `<ol class="podium">` + (r.rows || []).map((row, i) => `<li class="${row.u === uid ? "is-me" : ""}">${dot(row.u)}<b>${esc(nameOf(row.u))}</b> ${esc(row.q)}` +
-    `<small>${i < 3 && (r.rows.length > 1) ? medal[i] + " · " : ""}${row.pr === "gilded" ? "Gold lure + 2 coins" : row.pr === "berry" ? "Berry + 1 coin" : "+1 coin"} · XP for the team</small></li>`).join("") + `</ol>`;
+  const rows = r.rows || [];
+  const topQ = rows.length ? rows[0].q : -1;
+  const tieTop = rows.filter((row) => row.q === topQ).length > 1;
+  return `<ol class="podium">` + rows.map((row, i) => {
+    const place = tieTop && row.q === topQ ? "Tied 1st" : (i < 3 && rows.length > 1 ? medal[i] : "");
+    return `<li class="${row.u === uid ? "is-me" : ""}">${dot(row.u)}<b>${esc(nameOf(row.u))}</b> ${esc(row.q)}` +
+      `<small>${place ? place + " · " : ""}${row.pr === "gilded" ? "Gold lure + 2 coins" : row.pr === "berry" ? "Berry + 1 coin" : "+1 coin"} · XP for the team</small></li>`;
+  }).join("") + `</ol>`;
 }
 function nodeView() {
   const n = S.node || {};
@@ -1023,7 +1037,7 @@ function introView() {
   const hall = W.hallInfo(b.n);
   return `<div class="boss-card is-${esc(b.typ)} intro">${W.keeperArt ? `<span class="wh-art boss-art big">${W.keeperArt(b.n, b.typ, {})}</span>` : ""}` +
     `<p class="kicker">${esc(hall.name)}${hall.final ? " · final" : ""}</p><span class="crit-name">${esc(b.name)}</span>${typBadge(b.typ)}` +
-    `${b.say ? `<p class="say">“${esc(b.say)}”</p>` : ""}<p class="trick">${esc(HALL_TAG[b.n] || "")}</p>${E.phaseHint && E.phaseHint(b) ? `<p class="trick ph-hint">PHASE 2 · ${esc(E.phaseHint(b))}</p>` : ""}</div>` + fold("chart", "Type chart", chartHtml()) + hint("intro", "This is the hall boss. Ready up when you're set.") + huddleHtml();
+    `${b.say ? `<p class="say">“${esc(b.say)}”</p>` : ""}<p class="trick">${esc(HALL_TAG[b.n] || "")}</p>${E.phaseHint && E.phaseHint(b) ? `<p class="trick ph-hint">PHASE 2 · ${esc(E.phaseHint(b))}</p>` : ""}</div>` + modCard() + fold("chart", "Type chart", chartHtml()) + hint("intro", "This is the hall boss. Ready up when you're set.") + huddleHtml();
 }
 function huddleHtml() {
   const mine = myInput();
@@ -1054,7 +1068,7 @@ function battleView() {
       hint("spirit", "Spirit Cheer, Spirit Break or Guard to help the team.") +
       `<div class="spirit-opts"><p class="kicker">${ico("bolt")}Sparks</p><div class="mini spirit-mini${want && want.k === "spirit" ? " is-team" : ""}" id="spirit"></div>` +
       spiritMoves(want) + `</div>` +
-      `<p class="hearts">${"♥".repeat(p.hrt || 0)}${"♡".repeat(Math.max(0, 2 - (p.hrt || 0)))} → wake up</p><p class="fine" id="ready"></p>` +
+      `<p class="hearts">${heartPips(p.hrt || 0)} wake up</p><p class="fine" id="ready"></p>` +
       (p.bag.seed > 0 ? `<p class="spirit-alt"><button type="button" class="chip" data-do="act:item:seed">Revive ×${p.bag.seed}</button></p>` : "");
     html += fold("team", "Your team", teamHtml(p, { pick: true, sel }));
     return html;
@@ -1090,7 +1104,7 @@ function battleView() {
       }
       const lc = liveCombo(livePlan());
       if (lc) html += `<p class="tip combo-tip" id="combo-tip">${ico("bolt")}${lc.mate ? `<b>${esc(nameOf(lc.mate))}</b> is set · ` : ""}Strike for <b>${esc(comboWord(lc.n))}</b> +${lc.bonus}%</p>`;
-      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}${lc ? " is-combo" : ""}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${lc ? `<span class="combo-badge is-live" title="${esc(lc.n)}">COMBO +${lc.bonus}% · ${esc(comboWord(lc.n))}</span>` : comboBadge(info.typ, "strike")}${kn === 1 ? "<small>CRIT ▲</small>" : kn === -1 ? "<small>RESIST ▼</small>" : kn === null ? "<small>Type ?</small>" : "<small>Normal</small>"}</button>`;
+      html += `<button type="button" class="btn btn-gold ${(S.tb || 0) >= 100 ? "" : "btn-hero "}act${tStrike}${lc ? " is-combo" : ""}" data-do="act:strike">${ico("sword", "act-ico")}<b>Strike</b>${lc ? `<span class="combo-badge is-live" title="${esc(lc.n)}">COMBO +${lc.bonus}% · ${esc(comboWord(lc.n))}</span>` : comboBadge(info.typ, "strike")}${kn === 1 ? "<small>CRIT</small>" : kn === -1 ? "<small>RESIST</small>" : kn === null ? "<small>Type ?</small>" : "<small>Normal</small>"}</button>`;
       const moves = (W.knownMoves ? W.knownMoves(c) : (info.move ? [{ name: info.move.name, kind: info.move.kind, lv: 1 }] : []));
       moves.forEach((m, mi) => {
         const on = c.cd > 0 || hushed;
@@ -1130,7 +1144,7 @@ function duoHint(p, c) {
     const oc = t[k];
     const oi = oc && creature(oc.id);
     const d = oi && W.duo(info.typ, oi.typ);
-    if (d) return `${ico("team")}Duo + <b>${esc(nameOf(pid))}</b> → <b>${esc(d.name)}</b>`;
+    if (d) return `${ico("team")}Duo + <b>${esc(nameOf(pid))}</b> to <b>${esc(d.name)}</b>`;
   }
   return "";
 }
@@ -1141,7 +1155,7 @@ function spiritMoves(want) {
   const to = spiritTarget(livePlan());
   const hotBreak = !want && pips;
   return `<div class="spirit-row act-row spirit-moves">` +
-    `<button type="button" class="btn btn-gold act scheer-btn${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Spirit Cheer</b><small>${to ? "→ " + esc(nameOf(to)) + " · " : ""}Strike +20% · BURST +${burstGain("scheer", 15)}%</small></button>` +
+    `<button type="button" class="btn btn-gold act scheer-btn${want && want.k === "cheer" ? " is-team" : ""}" data-do="act:cheer">${ico("star", "act-ico")}<b>Spirit Cheer</b><small>${to ? esc(nameOf(to)) + " · " : ""}Strike +20% · BURST +${burstGain("scheer", 15)}%</small></button>` +
     `<button type="button" class="btn btn-gold act sbreak-btn${hotBreak ? " is-team" : ""}" data-do="act:sbreak">${ico("bolt", "act-ico")}<b>Spirit Break</b><small>${pips ? "-1 GUARD pip" : `Chip hit · BURST +${burstGain("sbreak", 10)}%`}</small></button></div>` +
     `<div class="spirit-row act-row"><button type="button" class="btn btn-ghost act wisp-btn${want && want.k === "wisp" ? " is-team" : ""}" data-do="act:wisp">${ico("shield", "act-ico")}<b>Guard</b><small>Shield the team</small></button></div>`;
 }
@@ -1205,8 +1219,8 @@ function happenedHtml() {
   /* Keep the existing tags so tests can still find CRIT!, RESIST, LEVEL UP, SWAP. */
   const myHit = mineHits.reduce((n, h) => n + h.d, 0);
   const tags = (myHit ? `<span class="clash-tag is-me">${ico("sword")}${myHit}</span>` : "") + (c.team && c.team.ok ? `<span class="clash-tag">${ico("team")}TEAM MOVE</span>` : "") +
-    ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}CRIT!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">▼ RESIST</span>` : "") +
-    ((c.lines || []).some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + ((c.lines || []).some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}LEVEL UP</span>` : "") + ((c.lines || []).some((l) => l.t === "rise" && l.u === uid) ? `<span class="clash-tag is-rise">▲ EVOLVE</span>` : "") + ((c.lines || []).some((l) => l.t === "swap" && l.u === uid) ? `<span class="clash-tag is-swap">SWAP</span>` : "");
+    ((c.hits || []).some((h) => h.u === uid && h.eff > 0) ? `<span class="clash-tag is-strong">${ico("bolt")}CRIT!</span>` : "") + ((c.hits || []).some((h) => h.u === uid && h.eff < 0) ? `<span class="clash-tag is-weak">RESIST</span>` : "") +
+    ((c.lines || []).some((l) => l.t === "ko" && l.u === uid) ? `<span class="clash-tag is-ko">KO</span>` : "") + ((c.lines || []).some((l) => l.t === "bloom" && l.u === uid) ? `<span class="clash-tag is-bloom">${ico("flower")}LEVEL UP</span>` : "") + ((c.lines || []).some((l) => l.t === "rise" && l.u === uid) ? `<span class="clash-tag is-rise">EVOLVE</span>` : "") + ((c.lines || []).some((l) => l.t === "swap" && l.u === uid) ? `<span class="clash-tag is-swap">SWAP</span>` : "");
   if (tags) bits.push(`<p class="clash-tags">${tags}</p>`);
   return bits.length ? `<div class="happened">${bits.join("")}</div>` : "";
 }
@@ -1283,6 +1297,9 @@ function startCampMini() {
   const verbs = { meter: "Drop the berry", rhythm: "Drum", aim: "Throw" };
   miniCtx = { g: S.camp.g, id: lead ? lead.id : "glowgrub", sh: 0, tx: S.camp.tx, ty: S.camp.ty, send: sendCamp, verb: verbs[S.camp.g] || "Go", kind: "camp" };
   box.setAttribute("data-camp-a", String(S.a));
+  document.body.classList.toggle("is-camp-drums", S.camp.g === "rhythm");
+  document.body.classList.toggle("is-camp-aim", S.camp.g === "aim");
+  setTimeout(fitMini, 60);
   if (S.camp.g === "rhythm") return rhythmGame(box);
   if (S.camp.g === "aim") return aimGame(box);
   return meterGame(box);
@@ -1307,10 +1324,20 @@ async function sendCamp(quality) {
 function fitMini() {
   const box = $("mini");
   if (!box || !box.getBoundingClientRect) return;
+  const card = box.closest(".how-card, .sight-banner, .camp-card, .event-card, .boss-card") || box;
   const rb = box.getBoundingClientRect();
-  if (rb.bottom <= window.innerHeight) return;
-  const card = document.querySelector(".how-card") || document.querySelector(".sight-banner");
-  try { (card || box).scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { (card || box).scrollIntoView(true); }
+  const cr = card.getBoundingClientRect();
+  if (rb.top >= 8 && rb.bottom <= window.innerHeight - 8) return;
+  /* Keep the card top on screen: never auto-scroll past the minigame card. */
+  if (cr.top < 8) {
+    const overflow = rb.bottom - (window.innerHeight - 8);
+    const room = Math.max(0, 8 - cr.top);
+    if (overflow > 0 && room > 0) {
+      try { window.scrollBy(0, Math.min(overflow, room)); } catch (e) {}
+    }
+    return;
+  }
+  try { card.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { card.scrollIntoView(false); }
 }
 function stopMini() { if (cleanup) { try { cleanup(); } catch (e) {} } cleanup = null; }
 function miniSend(q) { if (miniCtx && miniCtx.send) miniCtx.send(q); }
@@ -1630,7 +1657,7 @@ function aimGame(box) {
   field.addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", tap);
   if (lockBtn) lockBtn.addEventListener("click", (ev) => { tap(ev); if (!done) setText(lockBtn, "Lock up-down"); });
   /* keep the whole pad and its Lock button above the fold on a 390x844 phone */
-  setTimeout(() => { try { const r = lockBtn ? lockBtn.getBoundingClientRect() : null; if (r && r.bottom > window.innerHeight) field.scrollIntoView({ block: "start" }); } catch (e) {} }, 60);
+  setTimeout(() => { try { fitMini(); } catch (e) {} }, 60);
   return () => cancelAnimationFrame(raf);
 }
 
@@ -1714,6 +1741,10 @@ function render() {
     els.view.innerHTML = html;
     document.body.classList.toggle("is-halls-lobby", stage === "lobby");
     document.body.classList.toggle("is-halls-over", stage === "victory" || stage === "defeat");
+    if (stage !== "camp") {
+      document.body.classList.remove("is-camp-drums");
+      document.body.classList.remove("is-camp-aim");
+    }
     if (stage === "lobby") maybeApplyLastMode();
     if (stage === "catch" && myWild() && !sent["toss:" + S.a] && !myInput()) {
       cleanup = startMini();
@@ -1943,7 +1974,7 @@ function turnInfo(stage) {
 }
 function paintTurn(stage) {
   if (!els.turn) return;
-  if (stage === "lobby") { els.turn.hidden = true; els.turn.textContent = ""; return; }
+  if (stage === "lobby" || stage === "victory" || stage === "defeat") { els.turn.hidden = true; els.turn.textContent = ""; return; }
   const info = turnInfo(stage);
   if (!info || !info.text) { els.turn.hidden = true; els.turn.textContent = ""; return; }
   els.turn.hidden = false;
@@ -1976,22 +2007,22 @@ function paintLive(stage) {
     const need = S.sight ? pres : pres.filter((pid) => S.wm && S.wm[pid]);
     const done = need.filter((pid) => ins[pid] && ins[pid].a === S.a && ins[pid].k === "toss").length;
     const el = $("ready");
-    if (el) setText(el, done + "/" + need.length + " ✓");
+    if (el) setText(el, done + "/" + need.length + " ready");
   }
   if (stage === "camp") {
     const done = pres.filter((pid) => ins[pid] && ins[pid].a === S.a && ins[pid].k === "vote" && typeof ins[pid].q === "number").length;
     const el = $("ready");
-    if (el) setText(el, done + "/" + pres.length + " ✓");
+    if (el) setText(el, done + "/" + pres.length + " ready");
   }
   if (stage === "intro") {
     const n = pres.filter((pid) => ins[pid] && ins[pid].a === S.a && ins[pid].k === "vote" && ins[pid].v === "ready").length;
     const el = $("ready");
-    if (el) setText(el, n + "/" + pres.length + " ✓");
+    if (el) setText(el, n + "/" + pres.length + " ready");
   }
   if (stage === "battle") {
     const ready = pres.filter((pid) => ins[pid] && ins[pid].a === S.a && ins[pid].k === "act").length;
     const el = $("ready");
-    if (el) setText(el, ready + "/" + pres.length + " ✓");
+    if (el) setText(el, ready + "/" + pres.length + " ready");
     const it = S.boss && S.boss.intent;
     const tc = $("teamcount");
     if (tc && it && it.need) {
@@ -2001,7 +2032,7 @@ function paintLive(stage) {
   }
 }
 /* Quick reactions: pop on the TV. Words, not emoji, so every TV font has them. */
-const RX = [["wow", "WOW!"], ["nice", "NICE!"], ["haha", "HAHA"], ["nooo", "NOOO"], ["go", "GO GO!"], ["love", "♥"]];
+const RX = [["wow", "WOW!"], ["nice", "NICE!"], ["haha", "HAHA"], ["nooo", "NOOO"], ["go", "GO GO!"], ["love", "LOVE"]];
 const RX_STAGES = ["intro", "clash", "result", "hallwin", "victory", "defeat", "map", "node"];
 function rxBar() {
   return `<div class="rx-bar" role="group" aria-label="React on the TV">` + RX.map((r) => `<button type="button" class="rx-btn is-${r[0]}" data-do="rx:${r[0]}" aria-label="React ${esc(r[1])}">${esc(r[1])}</button>`).join("") + `</div>`;
@@ -2057,7 +2088,7 @@ function paintDex() {
     if (lv >= 2) caught++;
     if (lv === 3) glints++;
     if (c.from && lv >= 2) risen++;
-    const mark = lv === 3 ? '<em>Rare ✦</em>' : c.from && lv >= 2 ? '<em>Evolved</em>' : "";
+    const mark = lv === 3 ? '<em>Rare</em>' : c.from && lv >= 2 ? '<em>Evolved</em>' : "";
     return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}${c.from ? " is-form" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
       `<span>${lv ? esc(c.name) : "???"}</span>${mark}</div>`;
   });
@@ -2257,9 +2288,9 @@ function onView(event) {
     });
     const panel = $("opts-panel");
     if (panel && parts[1] === "opts") {
-      panel.classList.toggle("is-shut", moreOpen !== "opts");
+      panel.classList.toggle("is-shut", moreOpen !== "opts" && moreOpen !== "settings");
       menuBeep("ok");
-      if (moreOpen === "opts") writeMenu(lobbyItems(readSave()).indexOf("opts"));
+      if (moreOpen === "opts" || moreOpen === "settings") writeMenu(lobbyItems(readSave()).indexOf("settings"));
     }
     return;
   }
@@ -2277,7 +2308,7 @@ function onView(event) {
     return;
   }
   if (what === "opts-back" || what === "modes-back") { moreOpen = ""; menuBeep("ok"); viewKey = ""; render(); return; }
-  if (what === "modes") { moreOpen = moreOpen === "modes" ? "" : "modes"; menuBeep("ok"); writeMenu(lobbyItems(readSave()).indexOf("modes")); viewKey = ""; render(); return; }
+  if (what === "settings" || what === "modes") { moreOpen = moreOpen === "settings" || moreOpen === "opts" || moreOpen === "modes" ? "" : "settings"; menuBeep("ok"); writeMenu(lobbyItems(readSave()).indexOf("settings")); viewKey = ""; render(); return; }
   if (what === "mode") { applyMode(parts[1]); return; }
   if (what === "start") { if (role === "host") { menuBeep("ok"); startRun(); } return; }
   if (what === "continue") { if (role === "host") { menuBeep("ok"); continueRun(); } return; }
@@ -2580,7 +2611,7 @@ function bind() {
   els.view.addEventListener("click", onView);
   document.addEventListener("keydown", (event) => {
     if (role !== "host" || currentStage() !== "lobby") return;
-    if (moreOpen === "opts" || moreOpen === "modes") {
+    if (moreOpen === "opts" || moreOpen === "modes" || moreOpen === "settings") {
       if (event.key === "Escape" || event.keyCode === 27) { moreOpen = ""; viewKey = ""; render(); event.preventDefault(); }
       return;
     }
@@ -2594,8 +2625,7 @@ function bind() {
       const id = items[menuI];
       if (id === "start") startRun();
       else if (id === "continue") continueRun();
-      else if (id === "opts") { moreOpen = "opts"; viewKey = ""; render(); }
-      else if (id === "modes") { moreOpen = "modes"; viewKey = ""; render(); }
+      else if (id === "settings" || id === "opts" || id === "modes") { moreOpen = "settings"; viewKey = ""; render(); }
       menuBeep("ok");
       event.preventDefault();
     }

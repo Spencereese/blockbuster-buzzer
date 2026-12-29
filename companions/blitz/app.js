@@ -14,6 +14,7 @@ const els = {
   joinCode: $("join-code"), joinName: $("join-name"), joinNameError: $("join-name-error"),
   lobby: $("lobby"), lobbyCode: $("lobby-code"), lobbyNote: $("lobby-note"), lobbyRoster: $("lobby-roster"),
   lobbyHostBar: $("lobby-host-bar"), hostStart: $("host-start"), leaveBtn: $("leave-btn"),
+  lobbySettings: $("lobby-settings"), lobbySettingsPanel: $("lobby-settings-panel"), lobbySettingsClose: $("lobby-settings-close"),
   play: $("play"), pRound: $("p-round"), pLetter: $("p-letter"), pTimer: $("p-timer"), pScore: $("p-score"),
   pWrite: $("p-write"), pWriteHead: $("p-write-head"), pUrgency: $("p-urgency"), answerForm: $("answer-form"),
   pRows: $("p-rows"), pSaveNote: $("p-save-note"), btnLock: $("btn-lock"),
@@ -354,12 +355,49 @@ function renderLobby() {
   if (host) {
     els.hostStart.disabled = ids.length < 2;
     els.lobbyNote.textContent = "You're the host. " + (ids.length >= 2
-      ? "Everyone is in! Tap Start Blitz below or press OK on the TV."
+      ? "Everyone is in! Tap Play below or press OK on the TV."
       : "Need at least 2 players to start.");
   } else {
     const hostName = hostId && players[hostId] && players[hostId].name ? players[hostId].name : "";
     els.lobbyNote.textContent = (hostName ? (hostName + " is the host. ") : "") + "Waiting for the host or TV to start.";
   }
+  paintCfg();
+}
+
+function roomCfg() {
+  const raw = room && room.blitz && room.blitz.cfg ? room.blitz.cfg : {};
+  return window.BlitzEngine && BlitzEngine.normCfg ? BlitzEngine.normCfg(raw) : { r: 3, w: 60, ch: 1, al: 1 };
+}
+
+function paintCfg() {
+  const cfg = roomCfg();
+  const panel = els.lobbySettingsPanel;
+  if (!panel) return;
+  panel.querySelectorAll("[data-cfg]").forEach((btn) => {
+    const parts = String(btn.getAttribute("data-cfg") || "").split(":");
+    let on = false;
+    if (parts[0] === "r") on = String(cfg.r) === parts[1];
+    if (parts[0] === "w") on = String(cfg.w) === parts[1];
+    if (parts[0] === "ch") on = String(cfg.ch) === parts[1];
+    if (parts[0] === "al") on = String(cfg.al) === parts[1];
+    btn.classList.toggle("is-on", on);
+    btn.disabled = !isHost();
+  });
+}
+
+function writeCfg(partial) {
+  if (!code || !isHost()) return;
+  const next = window.BlitzEngine && BlitzEngine.normCfg ? BlitzEngine.normCfg(Object.assign(roomCfg(), partial)) : Object.assign(roomCfg(), partial);
+  set(ref(db, "rooms/" + code + "/blitz/cfg"), next).catch(() => {});
+}
+
+function toggleSettings(force) {
+  const panel = els.lobbySettingsPanel;
+  const btn = els.lobbySettings;
+  if (!panel) return;
+  const open = force === true || force === false ? force : panel.hasAttribute("hidden");
+  show(panel, open);
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 function maybeWelcomeBack(s) {
@@ -397,7 +435,7 @@ function renderReview(s) {
   els.pReviewCat.className = "lb-review-cat lb-cat-c" + (s.cat || 0);
   const rows = s.rows || [];
   els.pReviewList.innerHTML = rows.map((row) => {
-    const challengeable = (row.status === "unique" || row.status === "allit") && row.id !== uid && s.phase === "reveal" && !s.vote;
+    const challengeable = roomCfg().ch !== 0 && (row.status === "unique" || row.status === "allit") && row.id !== uid && s.phase === "reveal" && !s.vote;
     return '<li class="lb-review-row is-' + esc(row.status) + (row.id === uid ? " is-me" : "") + '">' +
       '<span class="lb-review-name">' + esc(row.name) + (row.id === uid ? " (You)" : "") + "</span>" +
       '<span class="lb-review-text">' + (row.text ? esc(row.text) : "(blank)") + "</span>" +
@@ -502,7 +540,7 @@ function renderPlay() {
   }
 
   const host = isHost();
-  show(els.playHostBar, host && (s.phase === "reveal" || s.phase === "summary"));
+  show(els.playHostBar, host && ((s.phase === "reveal" && !(s.vote && !s.vote.result)) || s.phase === "summary"));
   els.hostNext.textContent = s.phase === "summary" ? (s.round >= s.rounds ? "Final Podium" : "Next Round") : (s.cat >= 4 ? "Round Results" : "Next Category");
   updatePhoneTimer();
 }
@@ -561,6 +599,21 @@ function bindEvents() {
     });
   }
   els.hostStart.addEventListener("click", () => sendCmd("start"));
+  if (els.lobbySettings) els.lobbySettings.addEventListener("click", () => toggleSettings());
+  if (els.lobbySettingsClose) els.lobbySettingsClose.addEventListener("click", () => toggleSettings(false));
+  if (els.lobbySettingsPanel) {
+    els.lobbySettingsPanel.addEventListener("click", (ev) => {
+      const btn = ev.target.closest ? ev.target.closest("[data-cfg]") : null;
+      if (!btn || !isHost()) return;
+      const parts = String(btn.getAttribute("data-cfg") || "").split(":");
+      const patch = {};
+      if (parts[0] === "r") patch.r = parts[1] === "2" ? 2 : parts[1] === "5" ? 5 : 3;
+      if (parts[0] === "w") patch.w = parts[1] === "45" ? 45 : parts[1] === "90" ? 90 : 60;
+      if (parts[0] === "ch") patch.ch = parts[1] === "0" ? 0 : 1;
+      if (parts[0] === "al") patch.al = parts[1] === "0" ? 0 : 1;
+      writeCfg(patch);
+    });
+  }
   els.hostAgain.addEventListener("click", () => sendCmd("again"));
   els.hostNext.addEventListener("click", () => sendCmd("next"));
   els.answerForm.addEventListener("submit", (ev) => ev.preventDefault());
