@@ -2360,11 +2360,13 @@
         face: 0.4,
         _bob: i,
         scale: roster.length > 6 ? 1.08 : 1.32
-      }, time, false);
+      }, time, true);
       ctx.font = "800 13px Arial, sans-serif";
       ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff6ea";
-      ctx.fillText(String(p.name || "").substring(0, 10), x, y + 47);
+      ctx.fillText(String(p.name || "").substring(0, 10), x, y + 42);
+      ctx.textBaseline = "alphabetic";
     }
     if (extra && extra.board) drawBoard(ctx, extra.board, 722, 78);
   }
