@@ -28,6 +28,7 @@
   <div class="game-bar-tools"><span class="icon-spacer" aria-hidden="true"></span></div>
 </header>
 <div class="wrap">
+  <form id="feedback-form" novalidate>
   <div class="kinds" id="kinds" role="radiogroup" aria-label="Kind"></div>
   <label class="field">
     <span class="sr-only">Message</span>
@@ -38,10 +39,9 @@
     <input id="name" type="text" maxlength="80" autocomplete="name" placeholder="Optional">
   </label>
   <p class="error" id="error" role="alert"></p>
-  <a class="btn btn-gold" id="send" href="#feedback">Send</a>
-  <noscript>
-    <p><a href="mailto:spencer-reese21-szdk6e+feedback@mail.grokbot.com?subject=%5BFeedback%5D">Email feedback</a></p>
-  </noscript>
+  <button type="submit" class="btn btn-gold" id="send">Send</button>
+  <p class="sent" id="sent" role="status" aria-live="polite"></p>
+  </form>
 </div>
 <div class="lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <script src="registry.js"></script>

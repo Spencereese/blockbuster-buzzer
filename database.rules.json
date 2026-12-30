@@ -3297,6 +3297,66 @@
       "$other": {
         ".validate": false
       }
+    },
+    "feedback": {
+      ".read": false,
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && $id.matches(/^-[A-Za-z0-9_-]{19}$/)",
+        ".validate": "newData.hasChildren(['kind', 'message', 'subject', 'body', 'at'])",
+        "kind": {
+          ".validate": "newData.isString() && newData.val().matches(/^(bug|suggestion|new-game)$/)"
+        },
+        "message": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "companion": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "page": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "version": {
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "display": {
+          ".validate": "newData.isString() && newData.val().matches(/^(standalone|browser)$/)"
+        },
+        "subject": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 180"
+        },
+        "body": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2400"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 300000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "feedbackLatest": {
+      ".read": true,
+      ".write": true,
+      ".validate": "newData.hasChildren(['at', 'id', 'subject', 'body'])",
+      "at": {
+        ".validate": "newData.isNumber()"
+      },
+      "id": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "subject": {
+        ".validate": "newData.isString() && newData.val().length <= 120"
+      },
+      "body": {
+        ".validate": "newData.isString() && newData.val().length <= 4000"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }
