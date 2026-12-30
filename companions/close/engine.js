@@ -29,10 +29,10 @@
   var AVATARS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#9775fa", "#f783ac"];
   var MAXV = 999999999999;
   /* Intro is a short round card. Reveal plus the scores beat stay
-     inside about 6–7s (8s for the Showcase). Answering clocks are the
-     only countdowns; these holds are not. */
+     inside about 6–7s (about 12s for the Showcase so the sheet can be
+     read). Answering clocks are the only countdowns; these holds are not. */
   var T = { intro: 3200, tell: 60000, guess: 45000, range: 55000, hilo: 25000, show: 75000 };
-  var REV = { guess: 4200, range: 4200, hilo: 3600, show: 6000, skip: 2200 };
+  var REV = { guess: 4200, range: 4200, hilo: 3600, show: 12000, skip: 2200 };
   /* After the last lock, a short beat so the flip into the reveal
      doesn't cut the round off. A last-second lock still closes on the
      original deadline. Long enough to register, not a second countdown. */
@@ -683,7 +683,9 @@
     }
     if (S.r >= S.n) {
       S.ph = "over";
-      S.res = null;
+      /* Keep the Showcase sheet (S.res + S.q.parts) so the TV over
+         screen, including a reload, can still show every answer. */
+      if (!(S.res && S.res.kind === "show")) S.res = null;
       ev(S, "over", now);
       return true;
     }
