@@ -206,6 +206,9 @@ async function setCfg(patch) {
 }
 async function sendMove(entry) {
   if (!S || sending) return;
+  if ((entry.k === "play" || entry.k === "pass") && !(S.ph === "pick" && S.pickBy === uid)) return;
+  if (entry.k === "buzz" && !canBuzz()) return;
+  if (entry.k === "ans" && !canAnswer()) return;
   sending = true;
   try {
     await set(ref(db, path() + "/survey/in/" + uid), Object.assign({ q: S.id }, entry));
@@ -250,7 +253,7 @@ function renderLobby() {
   }</div>`;
   return `<p class="sv-big">Room code</p><p class="sv-room">${esc(code)}</p>
     <div class="sv-teams">${col("gold", tm.gold)}${col("blue", tm.blue)}</div>
-    <p class="sv-cfgline">${esc(PK.names[c.pack])} · ${c.rounds} rounds · Fast Money ${c.fm ? "on" : "off"}</p>
+    <p class="sv-cfgline">${esc(PK.names[c.pack])} · ${c.rounds} rounds · Multipliers ${c.mul ? "on" : "off"} · Fast Money ${c.fm ? "on" : "off"}</p>
     ${can ? `<button type="button" class="btn btn-gold sv-start" id="start" ${order.length < 2 ? "disabled" : ""}>Play</button>
       <div class="sv-row"><button type="button" class="btn btn-ghost" id="gear">Settings</button></div>
       ${order.length < 2 ? '<p class="sv-wait"><small>Need 2 or more players</small></p>' : ""}`
@@ -262,8 +265,9 @@ function renderPlay() {
   const q = S.ph === "fmplay" && S.fmQ ? ((S.fmQ[S.fmI] && S.fmQ[S.fmI].t) || "") : ((S.q && S.q.t) || "");
   let body = `<p class="sv-q">${esc(q)}</p>`;
   if (canBuzz() && !myInput()) body += '<button type="button" class="sv-buzz" id="buzz">BUZZ IN</button>';
-  else if (S.ph === "pick" && S.pickBy === uid) body += '<div class="sv-pick"><button type="button" class="btn btn-gold" id="play">Play</button><button type="button" class="btn btn-ghost" id="pass">Pass</button></div>';
+  else if (S.ph === "pick" && S.pickBy === uid) body += '<div class="sv-pick"><button type="button" class="btn btn-gold" id="pick-play">Play</button><button type="button" class="btn btn-ghost" id="pick-pass">Pass</button></div>';
   else if (canAnswer() && myInput()) body += '<p class="sv-wait">Answer sent. Watch the TV.</p>';
+  else if (canAnswer()) body += '<p class="sv-wait">Your turn. Type an answer.</p>';
   else if (S.ph === "face") body += '<p class="sv-wait">Face-off is live. Watch the TV.</p>';
   else if (S.ph === "board") body += `<p class="sv-wait">${esc(nameOf(S.turn))} is answering.</p>`;
   else if (S.ph === "steal") body += `<p class="sv-wait">${esc(nameOf(S.stealWho))} has the steal.</p>`;
@@ -330,13 +334,15 @@ function render() {
 }
 
 function bindView() {
-  const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
+  /* Look inside #view only. The page shell is <section id="play">, so a
+     document-wide #play lookup would bind every tap in the game area. */
+  const on = (id, fn) => { const el = els.view.querySelector("#" + id); if (el) el.addEventListener("click", fn); };
   on("start", () => startGame());
   on("again", () => startGame());
   on("gear", () => { sheet = "gear"; render(); });
   on("buzz", () => { buzz(30); sendMove({ k: "buzz", at: serverNow() }); });
-  on("play", () => sendMove({ k: "play" }));
-  on("pass", () => sendMove({ k: "pass" }));
+  on("pick-play", () => sendMove({ k: "play" }));
+  on("pick-pass", () => sendMove({ k: "pass" }));
   els.view.querySelectorAll("[data-who]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (btn.getAttribute("data-who") !== uid) return;

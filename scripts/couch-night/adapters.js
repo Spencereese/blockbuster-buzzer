@@ -117,7 +117,7 @@ async function playSurvey(session) {
         await phone.fill("#ans", guess).catch(function () {});
         await lib.clickIf(phone, "#ans-send", 800);
       }
-      await lib.clickIf(phone, "#play", 400);
+      await lib.clickIf(phone, "#pick-play", 400);
     }
     const phase = ((await session.tv.locator("#sv-phase").innerText().catch(function () { return ""; })) || "");
     if (/answer|steal|reveal|Fast Money|Board/i.test(phase)) break;
