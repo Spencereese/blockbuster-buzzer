@@ -688,6 +688,20 @@
     allowLeave = true;
     location.href = homeUrl();
   }
+  function goLobby() {
+    var next, name, q;
+    allowLeave = true;
+    next = (ctx && ctx.code) || urlRoom();
+    name = (ctx && ctx.name) || "";
+    q = [];
+    if (next) q.push("room=" + next);
+    if (name) q.push("name=" + encodeURIComponent(name));
+    if (ctx && ctx.isHost) q.push("host=1");
+    try {
+      if (/[?&]emu=1/.test(location.search) || sload("gn-emu") === "1") q.push("emu=1");
+    } catch (e) {}
+    location.replace(location.pathname.replace(/[^\/]*$/, "").replace(/companions\/[^\/]+\/$/, "companions/lobby/") + "index.html" + (q.length ? "?" + q.join("&") : ""));
+  }
 
   /* ---------- TV presence ----------
      A TV page (body.tv, or the TV picker) writes rooms/{code}/tvSeen every
@@ -764,11 +778,10 @@
     room = data || null;
     ctx = c || ctx;
     if (!ctx) return;
-    /* Host went back to the app home while casting: the room is a lobby
-       again. The phone leaves the game page instead of sitting in a
-       controller for a game the TV is no longer showing. */
+    /* The room is a lobby again (TV Back, or the host phone sent everyone
+       to the game menu). Follow it to the lobby game list, same code. */
     if (!isTv() && room && room.game === "lobby" && ctx.game && ctx.game !== "lobby") {
-      leaveNow();
+      goLobby();
       return;
     }
     if (inRoom()) armTrap();
@@ -819,4 +832,24 @@
     reset: function () { room = null; ctx = null; following = ""; sheetOpen = false; nudged = false; hide(); },
     _shiftPatch: function (lp) { return genericShift(lp); }
   };
+
+  /* Phone game pages: host "Back to game menu". TV pages skip it. */
+  (function loadBack() {
+    var s, nodes, i, src, clean;
+    if (window.GnBack || document.getElementById("gn-back-js")) return;
+    if (isTvPage()) return;
+    src = "gn-back.js";
+    nodes = document.getElementsByTagName("script");
+    for (i = nodes.length - 1; i >= 0; i--) {
+      clean = String(nodes[i].src || "").split("?")[0];
+      if (/\/gn-life\.js$/.test(clean)) {
+        src = clean.replace(/gn-life\.js$/, "gn-back.js");
+        break;
+      }
+    }
+    s = document.createElement("script");
+    s.id = "gn-back-js";
+    s.src = src;
+    (document.head || document.documentElement).appendChild(s);
+  })();
 })();
