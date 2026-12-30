@@ -293,6 +293,49 @@ async function playVault(session) {
   }
 }
 
+async function playWagers(session) {
+  await lib.clickIf(session.phones[0], "#host-start", 6000);
+  await lib.sleep(800);
+  for (let round = 0; round < 12; round++) {
+    const over = await session.tv.locator("#tv-over").isVisible().catch(function () { return false; });
+    if (over) break;
+    await lib.until("wagers guess or over " + round, 20000, async function () {
+      if (await session.tv.locator("#tv-over").isVisible().catch(function () { return false; })) return true;
+      return session.phones[0].locator("#guess-input").isVisible().catch(function () { return false; });
+    });
+    if (await session.tv.locator("#tv-over").isVisible().catch(function () { return false; })) break;
+    for (let i = 0; i < session.phones.length; i++) {
+      const input = session.phones[i].locator("#guess-input");
+      if (await input.isVisible().catch(function () { return false; })) {
+        await input.fill(String(10 + i * 7));
+        await lib.clickIf(session.phones[i], "#guess-lock", 3000);
+      }
+    }
+    await lib.until("wagers bet " + round, 20000, async function () {
+      return session.phones[0].locator("#bet-slots .wg-slot").first().isVisible().catch(function () { return false; });
+    });
+    for (let i = 0; i < session.phones.length; i++) {
+      const slots = session.phones[i].locator("#bet-slots .wg-slot");
+      const n = await slots.count();
+      if (n) {
+        await slots.nth(Math.min(1, n - 1)).click({ timeout: 3000 }).catch(function () {});
+        await slots.nth(Math.min(1, n - 1)).click({ timeout: 3000 }).catch(function () {});
+        await lib.clickIf(session.phones[i], "#bet-lock", 3000);
+      }
+    }
+    await lib.until("wagers reveal " + round, 20000, async function () {
+      if (await session.tv.locator("#tv-over").isVisible().catch(function () { return false; })) return true;
+      return session.tv.locator("#wg-reveal").isVisible().catch(function () { return false; });
+    });
+    await lib.clickIf(session.tv, "#tv-next", 2000);
+    await lib.clickIf(session.phones[0], "#host-next", 2000);
+    await lib.sleep(400);
+  }
+  await lib.until("wagers finale", 25000, async function () {
+    return session.tv.locator("#tv-over").isVisible().catch(function () { return false; });
+  });
+}
+
 async function playBlitz(session) {
   await lib.clickIf(session.phones[0], "#host-start", 6000);
   await lib.sleep(1200);
@@ -649,7 +692,7 @@ async function playStandard(session, game, playFn) {
     await joinPhones(session, game, n);
   }
   await lib.sleep(600);
-  if (game.id !== "ridgefire" && game.id !== "blockbuster" && game.id !== "words" && game.id !== "vault" && game.id !== "blitz" && game.id !== "halls") {
+  if (game.id !== "ridgefire" && game.id !== "blockbuster" && game.id !== "words" && game.id !== "vault" && game.id !== "blitz" && game.id !== "wagers" && game.id !== "halls") {
     await lib.until(game.id + " start enabled", 20000, async function () {
       if (await lib.clickStart(session.phones.concat([session.tv]))) return true;
       return false;
@@ -833,6 +876,7 @@ const adapters = {
   ringout: { play: function (s, g) { return playStandard(s, g, playRingout); } },
   vault: { play: function (s, g) { return playStandard(s, g, playVault); } },
   blitz: { play: function (s, g) { return playStandard(s, g, playBlitz); } },
+  wagers: { play: function (s, g) { return playStandard(s, g, playWagers); } },
   codenames: { play: function (s) { return playCodenames(s); } },
   sneak: { play: function (s) { return playSneak(s); } },
   spontuneous: { play: function (s) { return playSpontuneous(s); } },

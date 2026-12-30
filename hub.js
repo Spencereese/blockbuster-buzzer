@@ -57,6 +57,7 @@
     { id: "take5tv", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/take5tv/index.html", blurb: "Lay cards in rows on the TV. Lowest score wins." },
     { id: "blitz", players: [2, 10], occasion: ["party", "family"], href: "companions/blitz/index.html", blurb: "Roll a letter, beat the clock, cancel duplicates." },
     { id: "vault", players: [2, 10], occasion: ["party", "family"], href: "companions/vault/index.html", blurb: "Push your luck across 5 vaults. Bail before the second trap." },
+    { id: "wagers", players: [3, 10], occasion: ["party", "family"], href: "companions/wagers/index.html", blurb: "Guess the number, then bet the felt." },
     { id: "words", players: [4, 12], occasion: ["party"], href: "companions/words/index.html", blurb: "Find your team's words from one-word clues." },
     { id: "halls", players: [1, 6], occasion: ["family", "couples"], href: "companions/halls/index.html", blurb: "Catch creatures, pick a route, and beat the keepers together." },
     { id: "dungeons", players: [1, 8], occasion: ["family", "party"], href: "companions/dungeons/index.html", blurb: "Move together, swing, and clear the rooms.", badge: "Needs a TV \u00B7 Created by Caleb" },

@@ -1589,6 +1589,54 @@ window.HUB = {
       }
     },
     {
+      id: "wagers",
+      title: "Bet the Board",
+      blurb: "Guess the number, then bet the felt. Closest without going over wins.",
+      players: [3, 10],
+      mins: 15,
+      href: "companions/wagers/index.html",
+      mark: "BB",
+      icon: "tv",
+      ready: true,
+      needsTv: true,
+      category: "game",
+      shelf: "party",
+      theme: {
+        bg: "#071428",
+        bgGlow: "#0a4d2c",
+        bgDeep: "#040c18",
+        surface: "#0c2340",
+        surface2: "#0a1c33",
+        ink: "#fff6dc",
+        inkDim: "#d7e4f5",
+        accent: "#f5c518",
+        accentHi: "#ffe58a",
+        accentInk: "#1a1408",
+        line: "rgba(245, 197, 24, 0.5)",
+        danger: "#ff6b6b",
+        dangerHi: "#ffb4b4",
+        bar: "rgba(7, 20, 40, 0.94)",
+        barInk: "#f5c518",
+        glow: "rgba(245, 197, 24, 0.35)",
+        markFrom: "#f5c518",
+        markTo: "#0a4d2c",
+        markInk: "#1a1408",
+        title: "#ffe58a",
+        themeColor: "#071428",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #0a4d2c 0%, #0c2340 58%, #071428 100%)"
+      },
+      rules: {
+        summary: [
+          "Each round the TV asks a number question. Secretly lock your guess on your phone.",
+          "Guesses line up low to high on the casino felt. Matching guesses share a slot.",
+          "Place two chips. Center slots pay 2:1; outer slots pay more. Smaller than all pays 6:1.",
+          "The winning guess is the closest without going over. If every guess went over, Smaller than all wins.",
+          "Writers of the winning guess earn a Closest Guess Bonus. The final round can Double-Down your stack."
+        ]
+      }
+    },
+    {
       id: "timer",
       title: "Timer",
       blurb: "A countdown.",
@@ -1638,7 +1686,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

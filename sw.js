@@ -381,7 +381,17 @@ var ASSETS = [
   "./companions/blitz/tv.js",
   "./companions/blitz/tv.css",
   "./picker-art/blitz-card.jpg",
-  "./picker-art/blitz-back.jpg"
+  "./picker-art/blitz-back.jpg",
+  "./companions/wagers/index.html",
+  "./companions/wagers/app.js",
+  "./companions/wagers/wagers.css",
+  "./companions/wagers/engine.js",
+  "./companions/wagers/pack.js",
+  "./companions/wagers/tv.html",
+  "./companions/wagers/tv.js",
+  "./companions/wagers/tv.css",
+  "./picker-art/wagers-card.jpg",
+  "./picker-art/wagers-back.jpg"
 ];
 /* Installed first so one online visit can open the hub, the TV picker,
    and the local games with no signal. The rest of ASSETS fills in after

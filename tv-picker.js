@@ -20,6 +20,7 @@
     roadtrip: "companions/roadtrip/tv.html",
     vault: "companions/vault/tv.html",
     blitz: "companions/blitz/tv.html",
+    wagers: "companions/wagers/tv.html",
     mole: "companions/mole/tv.html"
   };
   var FALLBACK = { players: [2, 8], mins: 20 };

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bet the Board · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071428">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="tv">
+<div class="wg-bg" aria-hidden="true"></div>
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Bet the Board</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" aria-pressed="false" aria-label="Mute sounds">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel tv-entry" id="tv-entry" hidden>
+    <div class="wg-entry-art" id="wg-entry-art"></div>
+    <h1 class="tv-title">Bet the Board</h1>
+    <p class="tv-lede">Guess the number, then bet the felt. Closest without going over takes the pot.</p>
+    <form id="tv-form" class="tv-form" autocomplete="off">
+      <input id="tv-code" class="tv-input tv-focus" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+      <button type="submit" class="tv-btn tv-focus" id="tv-go">Show room</button>
+    </form>
+    <button type="button" class="tv-btn tv-gold tv-focus tv-new" id="tv-new">New room</button>
+  </section>
+
+  <section class="tv-panel tv-msg" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting...</p>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-left">
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-steps">Scan the QR code or join on your phone</p>
+      <p class="tv-link" id="tv-link"></p>
+      <div class="wg-rules">
+        <div class="wg-rule"><b>Guess</b><span>Secret number on your phone</span></div>
+        <div class="wg-rule"><b>Bet</b><span>Two chips on the felt</span></div>
+        <div class="wg-rule"><b>Win</b><span>Closest without going over</span></div>
+      </div>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players (2-10)</p>
+      <ul class="tv-chips" id="tv-chips"></ul>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Play</button>
+        <button type="button" class="tv-btn tv-focus" id="tv-settings" aria-expanded="false" aria-controls="tv-settings-panel">Settings</button>
+        <p class="tv-start-note" id="tv-start-note">Need at least 2 players to deal.</p>
+      </div>
+      <div class="tv-settings-panel" id="tv-settings-panel" hidden>
+        <p class="tv-settings-k">Table settings</p>
+        <div class="tv-cfg-row"><span>Rounds</span>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="rounds:5">5</button>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="rounds:7">7</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="rounds:9">9</button>
+        </div>
+        <div class="tv-cfg-row"><span>Timer</span>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="t:30">30s</button>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="t:45">45s</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="t:60">60s</button>
+        </div>
+        <div class="tv-cfg-row"><span>Double-Down</span>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="dd:1">On</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="dd:0">Off</button>
+        </div>
+        <div class="tv-cfg-row"><span>Closest Bonus</span>
+          <button type="button" class="tv-btn tv-small tv-focus is-on" data-cfg="bonus:1">On</button>
+          <button type="button" class="tv-btn tv-small tv-focus" data-cfg="bonus:0">Off</button>
+        </div>
+        <button type="button" class="tv-btn tv-focus" id="tv-settings-close">Back</button>
+      </div>
+    </div>
+    <div class="tv-lobby-right">
+      <div class="wg-lobby-felt" id="wg-lobby-felt"></div>
+      <div class="tv-qr-box">
+        <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tv-panel tv-game" id="tv-game" hidden>
+    <div class="wg-hud">
+      <span class="wg-pill wg-pill-gold" id="wg-round">ROUND 1 / 7</span>
+      <span class="wg-pill" id="wg-phase">GUESS</span>
+      <span class="wg-timer" id="wg-timer" hidden>45s</span>
+    </div>
+    <div class="wg-question-card" id="wg-qcard">
+      <p class="wg-qk" id="wg-qk">Secret guess</p>
+      <h2 class="wg-qq" id="wg-qq">Question</h2>
+      <p class="wg-qu" id="wg-qu"></p>
+    </div>
+    <ul class="wg-locks" id="wg-locks"></ul>
+    <div class="wg-mat" id="wg-mat" hidden></div>
+    <div class="wg-reveal" id="wg-reveal" hidden>
+      <p class="wg-rk">The number is</p>
+      <p class="wg-ra" id="wg-ra"></p>
+      <p class="wg-rn" id="wg-rn"></p>
+    </div>
+    <ol class="wg-banks" id="wg-banks"></ol>
+    <div class="wg-next-row" id="wg-next-row" hidden>
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-next">Next</button>
+    </div>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <div class="wg-confetti" id="wg-confetti" aria-hidden="true"></div>
+    <p class="tv-kicker">Final bankrolls</p>
+    <h1 class="wg-winner" id="wg-winner"></h1>
+    <p class="wg-cup" id="wg-cup-note">Standings recorded to Game Night Cup.</p>
+    <div class="wg-podium" id="wg-podium"></div>
+    <ol class="wg-final-list" id="wg-final-list"></ol>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play Again</button>
+      <button type="button" class="tv-btn tv-focus" id="tv-lobby-back">Return to Lobby</button>
+    </div>
+  </section>
+</div>
+<noscript><p style="padding:5vh 5vw;color:#fff6dc">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-house.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="../../gn-night.js"></script>
+<script src="engine.js"></script>
+<script src="pack.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
