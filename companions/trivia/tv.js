@@ -1038,7 +1038,7 @@
         for (var ti = 0; ti < puTeams.length; ti++) if (puTeams[ti].key === pick) tm = puTeams[ti];
         return '<li class="tv-chip' + (host ? " is-host" : "") + (row.off ? " is-off" : "") + (tm ? " has-team" : "") + '"' + (tm ? ' style="border-color:' + tm.color + '"' : "") + ">" + avatarHtml(row, "tv-av-chip") + esc(row.name) + (tm ? ' <span class="tv-host-tag" style="color:' + tm.color + '">' + esc(tm.short) + "</span>" : "") + (host ? ' <span class="tv-host-tag">host</span>' : "") + "</li>";
       }).join("");
-      var diffName = { easy: "Easy", mixed: "Mixed", hard: "Hard" }[trivia.diff] || "";
+      var diffName = { easy: "Easy", mixed: "Standard", standard: "Standard", hard: "Hard" }[trivia.diff] || "";
       var finName = { ghost: "Ghost final", double: "Double final", wager: "Final wager" }[trivia.finale] || (trivia.wager ? "Final wager" : "");
       /* Lobby line: the game and pack in plain words, e.g. "Movie Night quiz · Easy". */
       var quizName = trivia.pack && trivia.pack !== "Quiz" && trivia.pack !== "TV Trivia" && trivia.pack !== "Trivia Night" ? trivia.pack + " quiz" : "Quiz";

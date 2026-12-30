@@ -248,8 +248,13 @@ function roomPlayMode() {
   return PLAY_LOCK || "";
 }
 function playTitle() {
-  const mode = PLAY_LOCK || roomPlayMode();
-  return mode ? (PLAY_TITLES[mode] || "Trivia Night") : "Trivia Night";
+  if (PLAY_LOCK) return PLAY_TITLES[PLAY_LOCK] || "Trivia Night";
+  const t = room && room.trivia;
+  /* Bluff rounds reuse Fib Hunt rules. Regular Trivia Night keeps TRIVIA NIGHT. */
+  if (t && t.bluff) return "Trivia Night";
+  const mode = roomPlayMode();
+  if (!mode || mode === "answer") return "Trivia Night";
+  return PLAY_TITLES[mode] || "Trivia Night";
 }
 function applyBrand() {
   const title = playTitle();
@@ -263,7 +268,12 @@ const wedgeWinPref = false;
 function effMode() { return classicPref ? "wedges" : modePref; }
 function quizPref() { return !classicPref && modePref === "answer"; }
 function mixOn() { return quizPref() && packId === MIX_ID; }
-let diffPref = ["easy", "mixed", "hard"].indexOf(prefs.diff) !== -1 ? prefs.diff : "mixed";
+function normDiff(want) {
+  if (want === "easy" || want === "hard" || want === "standard") return want;
+  if (want === "mixed") return "standard";
+  return "standard";
+}
+let diffPref = normDiff(prefs.diff);
 let finalePref = ["double", "wager", "ghost"].indexOf(prefs.finale) !== -1 ? prefs.finale : prefs.wager === true ? "wager" : "ghost";
 let twistsPref = prefs.twists !== false;
 let wagerPref = finalePref === "wager";
@@ -401,7 +411,7 @@ function houseKeep(item) {
   return window.GnHouse.allow("trivia", item && item.q, item);
 }
 function fromSetItem(i) {
-  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 2 };
   const w = Mc.cleanWrong(i.wrong, i.a);
   if (w) out.wrong = w;
   if (i.t) out.t = i.t;
@@ -500,7 +510,7 @@ function syncCustomBackup() {
   return run;
 }
 function setItem(i) {
-  const out = { q: i.q, a: i.a, cat: i.cat, d: 1 };
+  const out = { q: i.q, a: i.a, cat: i.cat, d: 2 };
   const w = Mc.cleanWrong(i.wrong, i.a);
   if (w) out.wrong = w;
   if (i.t) out.t = i.t;
@@ -746,17 +756,25 @@ function tierOf(d) { return d === 2 || d === 3 ? d : 1; }
 function basePts(d) { return 500 + 100 * tierOf(d); }
 const TIER_NAMES = ["", "Easy", "Medium", "Hard"];
 
-/* Difficulty: Easy plays tier 1 (tier 2 when it runs out), Hard plays tier
-   3 then 2, Mixed deals a blend. Unseen cards first inside every tier. */
+/* Difficulty: Easy includes the lighter cards. Standard (default) plays
+   medium and hard only. Hard plays the toughest first. Unseen cards first
+   inside every tier. Custom sets with no medium/hard cards still play. */
 function diffOrder(items, want) {
+  want = normDiff(want);
   const fresh = freshOrder(items);
   const tier = (n) => fresh.filter((item) => tierOf(item.d) === n);
   if (want === "easy") return tier(1).concat(tier(2), tier(3));
-  if (want === "hard") return tier(3).concat(tier(2), tier(1));
-  const lists = [tier(1), tier(2), tier(3)];
+  if (want === "hard") {
+    const hard = tier(3);
+    return hard.length ? hard.concat(tier(2)) : tier(2).concat(tier(1));
+  }
+  const mid = tier(2);
+  const hard = tier(3);
+  if (!mid.length && !hard.length) return fresh;
+  const lists = [mid, hard];
   const out = [];
-  const pattern = [0, 1, 0, 2, 1, 0, 1, 2, 1, 2];
-  for (let i = 0; out.length < fresh.length && i < fresh.length * 4; i += 1) {
+  const pattern = [0, 0, 1, 0, 1, 1];
+  for (let i = 0; out.length < mid.length + hard.length && i < (mid.length + hard.length) * 4; i += 1) {
     let k = pattern[i % pattern.length];
     if (!lists[k].length) k = lists.findIndex((l) => l.length);
     if (k < 0) break;
@@ -785,7 +803,7 @@ function rampDeck(items) {
    mirrored deck stays small. */
 function catOrder(list) {
   const ordered = diffOrder(list, diffPref);
-  if (diffPref !== "mixed") return ordered.slice(0, 80);
+  if (normDiff(diffPref) !== "standard") return ordered.slice(0, 80);
   return ordered.slice(0, 80).map((item, i) => ({ item: item, i: i })).sort((a, b) => (Math.floor(a.i / 6) - Math.floor(b.i / 6)) || (tierOf(a.item.d) - tierOf(b.item.d))).map((x) => x.item);
 }
 
@@ -805,7 +823,7 @@ function addTwists(built, title) {
     rnums.push(1);
     return rounds.length - 1;
   };
-  if (diffPref === "mixed") items = rampDeck(items);
+  if (normDiff(diffPref) !== "hard") items = rampDeck(items);
   let ghostFrom = -1;
   if (finalePref === "ghost" && items.length >= 6) {
     const run = Math.min(GHOST_RUN, Math.max(3, Math.floor(items.length / 3)));
@@ -2522,33 +2540,12 @@ function puFlipOk(t) {
   const U = P.undo;
   return role === "host" && !!U && U.k === t.step && t.stage === "proll" && !t.paused && !(P.roll && P.roll.k === t.step) && !puRolling;
 }
-async function puFlip(quiet) {
-  let now = null;
-  const done = await atomicRoom((rm) => {
-    const t = rm.trivia || {};
-    const P = t.pursuit || {};
-    const U = P.undo;
-    if (!U || U.k !== t.step || t.stage !== "proll" || (P.roll && P.roll.k === t.step)) return null;
-    const pre = JSON.parse(U.pre);
-    const before = JSON.parse(JSON.stringify(rm));
-    Object.keys(pre).forEach((k) => setPath(before, k, pre[k]));
-    const core = verdictCore(before.trivia || {}, !U.ok, U.p || "");
-    if (core.fin) return null;
-    const patch = Object.assign({}, pre, puClear(), { "trivia/answer": t.answer || null }, core.patch);
-    const undo = { k: (typeof t.step === "number" ? t.step : 0) + 1, ok: !U.ok, pre: U.pre };
-    if (U.p) undo.p = U.p;
-    patch["trivia/pursuit/undo"] = undo;
-    now = { ok: !U.ok, u: U && core.patch["trivia/pursuit/last"] ? core.patch["trivia/pursuit/last"].u : "" };
-    return patch;
-  });
-  if (!done || !now) return;
-  if (!quiet) undoToast(nameOf(now.u) + ": marked " + (now.ok ? "Right" : "Wrong"), () => puFlip(true));
+async function puFlip() {
+  return;
 }
-function puFlipHtml(t) {
-  if (!puFlipOk(t)) return "";
-  const U = t.pursuit.undo;
-  const who = nameOf(t.pursuit.last && t.pursuit.last.u);
-  return '<p class="t-pu-flip"><span>' + esc(who + ": marked " + (U.ok ? "Right" : "Wrong")) + '</span><button type="button" class="btn t-pu-flip-btn" data-pu="flip">Change to ' + (U.ok ? "Wrong" : "Right") + "</button></p>";
+function puFlipHtml() {
+  /* Hosts run the room. They do not overrule a scored card. */
+  return "";
 }
 
 /* The players behind a unit (a team's members, or the player). */
@@ -2671,7 +2668,8 @@ function puMeHtml() {
   const have = haveOf(me);
   const n = PB.countHave(have);
   const tm = puTeamCount() ? PB.team(me) : null;
-  return '<div class="t-pu-me">' + PB.pieSvg(have, CATS, "t-pu-pie") + '<p class="t-pu-count">' + (tm ? '<span class="t-pu-team" style="--tc:' + tm.color + '">' + esc(tm.name) + "</span> · " : "") + n + " of 6 wedges</p></div>";
+  const chips = CATS.map((c) => '<span class="t-pu-wedge' + (have[c.id] === true ? " is-on" : "") + '" style="--c:' + c.color + ";--ci:" + c.ink + '" title="' + esc(c.name) + '">' + esc(c.name.charAt(0)) + "</span>").join("");
+  return '<div class="t-pu-me">' + PB.pieSvg(have, CATS, "t-pu-pie") + '<div class="t-pu-wedges" aria-hidden="true">' + chips + '</div><p class="t-pu-count">' + (tm ? '<span class="t-pu-team" style="--tc:' + tm.color + '">' + esc(tm.name) + "</span> · " : "") + n + " of 6 wedges</p></div>";
 }
 function puLastLine(t) {
   const last = puState().last;
@@ -2746,7 +2744,7 @@ function puPanelHtml(t, stage) {
     const sp = b.spaces[P.sp];
     const wedgeQ = sp && sp.kind === "hq" && have[sp.cat] !== true;
     const catLine = (cardCat ? cardCat.name : "Question") + (P.fin ? " · Final question" : wedgeQ ? " · HQ wedge" : "") + diffTag(t);
-    const band = '<p class="t-pu-band" style="' + (cardCat ? "--c:" + cardCat.color + ";--ci:" + cardCat.ink : "") + '">' + esc(catLine) + "</p>";
+    const band = '<p class="t-pu-band" style="' + (cardCat ? "--c:" + cardCat.color + ";--ci:" + cardCat.ink : "") + '"><span class="t-pu-band-name">' + esc(cardCat ? cardCat.name : "Question") + "</span>" + (P.fin ? '<span class="t-pu-band-tag">Final</span>' : wedgeQ ? '<span class="t-pu-band-tag">HQ wedge</span>' : "") + "</p>";
     const answering = !!(t.who || {})[uid];
     const locked = !!(t.locked || {})[uid];
     const mateIn = !locked && Object.keys(t.locked || {}).some((pid) => (t.who || {})[pid]);
@@ -2808,10 +2806,7 @@ function onPuClick(event) {
   const btn = event.target.closest("[data-pu]");
   if (!btn || btn.disabled) return;
   const act = btn.getAttribute("data-pu");
-  if (act === "flip") {
-    if (role === "host") puFlip(false);
-    return;
-  }
+  if (act === "flip") return;
   const t = trivia();
   if (act === "roll") puRoll();
   else if (act === "dest" && t.stage === "pmove" && isMyTurn(t)) puIntent("dest", { i: Number(btn.getAttribute("data-i")) });
@@ -3276,40 +3271,9 @@ function undoToast(text, fn) {
 
 /* Host override: flip a right/wrong call after the reveal (typed answers
    can be close calls). A flipped-right answer scores the base points. */
-async function flipResult(pid, quiet) {
-  let flipped = null;
-  const done = await atomicRoom((rm) => {
-    const t = rm.trivia || {};
-    const r = t.results && t.results[pid];
-    const player = rm.players && rm.players[pid];
-    if (t.stage !== "reveal" || !r || !player || t.mode === "wedges") return null;
-    const ok = !r.ok;
-    const pts = t.final ? (ok ? (r.w || 0) : -(r.w || 0)) : (ok ? basePts(t.d) * (t.x2 ? 2 : 1) : 0);
-    const next = Object.assign({}, r, { ok: ok, pts: pts });
-    if (!t.final) next.s = ok ? Math.min(1000, (typeof r.ps === "number" ? r.ps : 0) + 1) : 0;
-    const score = typeof player.score === "number" ? player.score : 0;
-    const patch = {
-      ["trivia/results/" + pid]: next,
-      ["players/" + pid + "/score"]: score + pts - (r.pts || 0)
-    };
-    const n = typeof t.n === "number" ? t.n : 0;
-    if (ok) addWedge(patch, pid, t.cat, n);
-    else dropWedge(patch, pid, t.cat, n);
-    /* Hold the reveal a moment so Undo is still possible. */
-    if (typeof t.due === "number") patch["trivia/due"] = Math.max(t.due, Math.round(serverNow() + 6000));
-    flipped = { ok: ok, s: next.s, final: !!t.final, name: player.name };
-    return patch;
-  });
-  if (!done || !flipped) return;
-  const deck = readDeck();
-  if (deck && !flipped.final && typeof flipped.s === "number") {
-    deck.streaks = deck.streaks || {};
-    deck.streaks[pid] = flipped.s;
-    saveDeck(deck);
-  }
-  if (!quiet) undoToast(showName(flipped.name) + ": marked " + (flipped.ok ? "Right" : "Wrong"), () => flipResult(pid, true));
+async function flipResult() {
+  return;
 }
-
 /* ---------- Answer on phone: players ---------- */
 
 async function submitAnswer(payload) {
@@ -3804,11 +3768,8 @@ function hostClockTick() {
   }
 }
 
-async function changeScore(pid, delta) {
-  const player = room && room.players && room.players[pid];
-  if (!player) return;
-  const score = typeof player.score === "number" ? player.score : 0;
-  await hostUpdate({ ["players/" + pid + "/score"]: score + delta });
+async function changeScore() {
+  /* Scores come from the answers. The host cannot add or take points. */
 }
 
 /* ---------- player: buzz ---------- */
@@ -3982,7 +3943,7 @@ function renderSetupControls() {
   els["edit-prompts"].hidden = modePref !== "vote" || classicPref;
   const mine = readPrompts().length;
   setText(els["edit-prompts"], mine ? "My prompts (" + mine + ")" : "My prompts");
-  setText(els["settings-title"], MODE_NAMES[classicPref ? "wheel" : modePref] || "Settings");
+  setText(els["settings-title"], "Settings");
 }
 
 function openSettings(on) {
@@ -4173,7 +4134,7 @@ function renderHost() {
     els.play.classList.remove("has-forward");
     if (stage === "lobby") adjustScores = false;
     setText(els["final-fix"], adjustScores ? "Done fixing" : "Fix scores");
-    els["final-fix"].hidden = t.mode === "pursuit";
+    els["final-fix"].hidden = true;
     els["final-fix"].setAttribute("aria-pressed", String(adjustScores));
     els.play.hidden = true;
     if (els.custom.hidden && els.prompts.hidden) els.setup.hidden = false;
@@ -4186,7 +4147,7 @@ function renderHost() {
       const win = t.mode === "wedges" ? wedgeWinner() : champ;
       setText(els["final-winner"], win ? win.name + " wins" : winnerLine(playerRows(true)));
     }
-    els["lobby-players"].innerHTML = stage === "over" ? scoresHtml(playerRows(true), true) : lobbyHtml(playerRows(false));
+    els["lobby-players"].innerHTML = stage === "over" ? scoresHtml(playerRows(true), false) : lobbyHtml(playerRows(false));
     els["lobby-players"].classList.toggle("is-adjust", adjustScores);
     els["lobby-players"].classList.toggle("t-chips", stage !== "over");
     setText(els["lobby-label"], stage === "over" ? "Scores" : "Players · " + playerRows(false).length);
@@ -4280,7 +4241,7 @@ function renderHost() {
   els.judge.hidden = true;
   paintHostResults(t, stage);
   paintRemote(t, stage);
-  els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
+  els["h-scores"].innerHTML = scoresHtml(playerRows(true), false);
   paintForward(t, stage);
   paintFolds(t, stage);
   paintClock();
@@ -4382,7 +4343,7 @@ function paintHostResults(t, stage) {
     const pts = wheel ? (r.ok ? "✓" : "✗") : total > 0 ? "+" + total : total < 0 ? "−" + Math.abs(total) : "0";
     return '<li class="score t-res' + (r.ok ? " is-right" : "") + '"><span class="who">' + esc(row.name) + '<small class="t-res-pick">' + esc(pick) +
       (typeof r.w === "number" ? " · bet " + r.w : "") + extrasLine(r) + "</small></span><span class=\"pts\">" + pts + "</span>" +
-      (wheel ? "" : '<button type="button" class="step t-flip" data-flip="' + esc(row.pid) + '" aria-label="Mark ' + esc(row.name) + (r.ok ? " wrong" : " right") + '">' + (r.ok ? "✓" : "✗") + "</button>") + "</li>";
+      "</li>";
   }).join("");
   if (list.__html !== html) {
     list.innerHTML = html;
@@ -4417,7 +4378,7 @@ function paintRemote(t, stage) {
   els.skip.setAttribute("aria-label", skipTurn ? "Skip turn" : "Skip question");
   setText(els["skip-ask"], skipTurn ? "Skip this turn?" : "Skip this question?");
   els["wager-toggle"].hidden = true;
-  els["adjust-scores"].hidden = pursuit;
+  els["adjust-scores"].hidden = true;
   setText(els["wager-toggle"], "Final wager: " + (t.wager ? "On" : "Off"));
   els["wager-toggle"].setAttribute("aria-pressed", String(!!t.wager));
 }
@@ -4484,7 +4445,7 @@ function renderHostWedges(t, stage) {
   paintPad("h", t, stage);
   paintHostResults(t, stage);
   paintRemote(t, stage);
-  els["h-scores"].innerHTML = scoresHtml(playerRows(false), true);
+  els["h-scores"].innerHTML = scoresHtml(playerRows(false), false);
   paintForward(t, stage);
   paintFolds(t, stage);
   paintClock();
@@ -5667,7 +5628,7 @@ function renderHostParty(t, stage) {
   setText(els["skip-ask"], "Skip this prompt?");
   paintPartyPad("h", t, stage);
   paintFibBreakdown("h", t, stage);
-  els["h-scores"].innerHTML = scoresHtml(playerRows(true), true);
+  els["h-scores"].innerHTML = scoresHtml(playerRows(true), false);
   paintForward(t, stage);
   paintFolds(t, stage);
 }
@@ -6088,7 +6049,7 @@ function bind() {
     const btn = event.target.closest("[data-diff]");
     if (!btn) return;
     const v = btn.getAttribute("data-diff");
-    diffPref = ["easy", "mixed", "hard"].indexOf(v) !== -1 ? v : "mixed";
+    diffPref = normDiff(v);
     savePrefs();
     renderSetupControls();
     lobbySync();
@@ -6318,10 +6279,6 @@ function bind() {
       submitWager(num.value);
     });
   });
-  els["h-results"].addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-flip]");
-    if (btn) flipResult(btn.getAttribute("data-flip"));
-  });
 
   ["h", "p"].forEach((prefix) => {
     els[prefix + "-cvote"].addEventListener("click", (event) => {
@@ -6361,8 +6318,8 @@ function bind() {
   els["host-done"].addEventListener("click", () => { openHost(false); });
   els["timer-open"].addEventListener("click", () => { timerOpen = !timerOpen; render(); });
   els["more-open"].addEventListener("click", () => { openHost(true); });
-  els["adjust-scores"].addEventListener("click", () => { adjustScores = !adjustScores; render(); });
-  els["final-fix"].addEventListener("click", () => { adjustScores = !adjustScores; render(); });
+  if (els["adjust-scores"]) els["adjust-scores"].hidden = true;
+  if (els["final-fix"]) els["final-fix"].hidden = true;
   els.pause.addEventListener("click", () => { togglePause(); });
   els.skip.addEventListener("click", () => { els["skip-confirm"].hidden = false; });
   els["skip-yes"].addEventListener("click", () => { els["skip-confirm"].hidden = true; skip(); });

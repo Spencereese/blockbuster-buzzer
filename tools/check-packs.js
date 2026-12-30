@@ -221,6 +221,21 @@ Object.keys(counts).forEach(function (set) {
     if (counts[set][c] < MIN) fail(set + ": category " + c + " has " + counts[set][c] + " questions (needs " + MIN + ")");
   });
 });
+/* Classic Six Standard play uses medium+hard. Keep a real pool in every slot. */
+if (packs.some(function (p) { return p.set === "six"; })) {
+  const sixTiers = {};
+  cats.forEach(function (c) { sixTiers[c] = { 1: 0, 2: 0, 3: 0 }; });
+  (trivia.TRIVIA_SIX || []).forEach(function (row) {
+    if (row && sixTiers[row[2]] && (row[3] === 1 || row[3] === 2 || row[3] === 3)) sixTiers[row[2]][row[3]] += 1;
+  });
+  cats.forEach(function (c) {
+    const t = sixTiers[c];
+    const standard = t[2] + t[3];
+    if (t[1] < 8) fail("six: category " + c + " has " + t[1] + " easy questions (needs 8 for Easy)");
+    if (standard < 30) fail("six: category " + c + " has " + standard + " Standard questions (needs 30 medium+hard)");
+    if (t[3] < 8) fail("six: category " + c + " has " + t[3] + " hard questions (needs 8)");
+  });
+}
 ["movies", "general", "pop", "grab", "busters"].forEach(function (id) {
   if (!packIds[id]) fail("trivia pack id missing: " + id);
 });

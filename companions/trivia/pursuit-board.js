@@ -193,9 +193,9 @@
       var x1 = (50 + 44 * Math.cos(a1)).toFixed(2), y1 = (50 + 44 * Math.sin(a1)).toFixed(2);
       var cat = cats[i] || { id: "", color: "#555" };
       var on = !!(have && have[cat.id] === true);
-      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#2a2438") + '" stroke="#120f19" stroke-width="2.5"/>');
+      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#241e33") + '" stroke="#0c0a12" stroke-width="2.2"/>');
     }
-    return '<svg class="' + (cls || "pu-pie") + '" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#120f19" stroke="#f7f2ea" stroke-width="3"/>' + parts.join("") + "</svg>";
+    return '<svg class="' + (cls || "pu-pie") + '" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#0c0a12" stroke="#f5c518" stroke-width="3.5"/><circle cx="50" cy="50" r="45.5" fill="#16121f"/>' + parts.join("") + '<circle cx="50" cy="50" r="11" fill="#f7f2ea" stroke="#0c0a12" stroke-width="2"/></svg>';
   }
 
   function countHave(have) {
