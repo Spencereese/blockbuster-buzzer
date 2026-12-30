@@ -10,7 +10,7 @@
      GNHost.intro("trivia", { onDone: startRound });
    The stylesheet injects itself. Clips live in assets/host/<voiceId>/,
    and fall back to assets/host/ if that file is missing.
-   Voice on/off is localStorage gn_host_voice ("1" / "0", default on).
+   Voice on/off is localStorage gn_host_voice ("1" / "0", default off).
    Which voice is localStorage gn_host_voice_id (default monty-radio).
    A saved goofy-barker is the old default and moves to monty-radio once.
    Picking Game-Show Ham after that still sticks.
@@ -221,12 +221,12 @@
 
   function isEnabled() {
     try {
-      if (!root.localStorage) return true;
+      if (!root.localStorage) return false;
       var v = root.localStorage.getItem(KEY);
-      if (v === null || v === "") return true;
+      if (v === null || v === "") return false;
       return v === "1" || v === "true" || v === "on";
     } catch (e) {
-      return true;
+      return false;
     }
   }
 
@@ -1257,6 +1257,11 @@
       });
     }
     paintToggle(btn);
+    /* Host voice is off for now. Keep the node so pages that look up
+       #tv-host still find it, but do not show the pill. */
+    btn.hidden = true;
+    btn.setAttribute("hidden", "");
+    btn.setAttribute("aria-hidden", "true");
   }
 
   function bootHostChrome() {

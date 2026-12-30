@@ -196,10 +196,10 @@ export function mountTvRow(el, opts) {
   el.innerHTML =
     '<div class="qh-row">' +
     (opts.board ? '<button type="button" class="qh-link" data-qh="board">' + opts.board.label + "</button>" : "") +
-    '<button type="button" class="qh-link qh-tv-btn" data-qh="tv" aria-expanded="false" aria-label="Play on the TV">' + TV_ICON + "TV</button>" +
+    '<button type="button" class="qh-link qh-tv-btn" data-qh="tv" aria-expanded="true" aria-label="Show on TV">' + TV_ICON + "Show on TV</button>" +
     (opts.join ? '<a class="qh-link" data-qh="join" href="' + joinUrl() + '">Join another room</a>' : "") +
     "</div>" +
-    '<p class="qh-tv-how" hidden><span class="qh-how-step">' + TV_ICON + 'Game Night</span><span class="qh-how-arrow" aria-hidden="true">›</span><span class="qh-how-step"># Code</span><span class="qh-how-arrow" aria-hidden="true">›</span><b class="qh-how-code"></b></p>' +
+    '<p class="qh-tv-how"><span class="qh-how-step">On the TV, open Game Night</span><span class="qh-how-arrow" aria-hidden="true"> </span><span class="qh-how-step">type this code</span><b class="qh-how-code"></b></p>' +
     '<p class="qh-msg" role="status"></p>';
   const msg = el.querySelector(".qh-msg");
   const how = el.querySelector(".qh-tv-how");
@@ -227,9 +227,10 @@ export function mountTvRow(el, opts) {
   let cs = null;
   const showHow = () => {
     how.querySelector(".qh-how-code").textContent = opts.getCode();
-    how.hidden = !how.hidden;
-    tvBtn.setAttribute("aria-expanded", String(!how.hidden));
+    how.hidden = false;
+    tvBtn.setAttribute("aria-expanded", "true");
   };
+  showHow();
   tvBtn.addEventListener("click", async () => {
     say("");
     if (!castOk || !cs) { showHow(); return; }

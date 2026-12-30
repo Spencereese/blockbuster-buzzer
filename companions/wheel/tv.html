@@ -45,11 +45,53 @@
   </section>
 
   <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-stage" aria-hidden="true">
+      <div class="tv-spot tv-spot-l"></div>
+      <div class="tv-spot tv-spot-r"></div>
+      <svg class="tv-lobby-rim" viewBox="0 0 240 240" focusable="false">
+        <circle cx="120" cy="120" r="112" fill="none" stroke="#8a6a1a" stroke-width="12"></circle>
+        <circle cx="120" cy="120" r="112" fill="none" stroke="#f0c94a" stroke-width="6"></circle>
+        <circle cx="120" cy="120" r="96" fill="none" stroke="#1d4f91" stroke-width="10"></circle>
+        <g fill="#ffe9a8">
+          <circle cx="120" cy="12" r="5"></circle><circle cx="174" cy="26" r="5"></circle>
+          <circle cx="214" cy="66" r="5"></circle><circle cx="228" cy="120" r="5"></circle>
+          <circle cx="214" cy="174" r="5"></circle><circle cx="174" cy="214" r="5"></circle>
+          <circle cx="120" cy="228" r="5"></circle><circle cx="66" cy="214" r="5"></circle>
+          <circle cx="26" cy="174" r="5"></circle><circle cx="12" cy="120" r="5"></circle>
+          <circle cx="26" cy="66" r="5"></circle><circle cx="66" cy="26" r="5"></circle>
+        </g>
+      </svg>
+    </div>
     <div class="tv-lobby-copy">
-      <p class="tv-kicker">Room code</p>
-      <p class="tv-code" id="tv-code-big"></p>
-      <p class="tv-steps" id="tv-steps">Scan to join</p>
-      <p class="tv-link" id="tv-link"></p>
+      <svg class="tv-marquee" viewBox="0 0 640 168" role="img" aria-label="Wheel of Misfortune">
+        <defs>
+          <radialGradient id="wl-tv-spot" cx="50%" cy="0%" r="80%">
+            <stop offset="0%" stop-color="#8ec4ff" stop-opacity="0.5"></stop>
+            <stop offset="100%" stop-color="#071428" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="wl-tv-gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff4c8"></stop>
+            <stop offset="48%" stop-color="#f0c94a"></stop>
+            <stop offset="100%" stop-color="#b8860b"></stop>
+          </linearGradient>
+          <linearGradient id="wl-tv-sapph" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#245ea8"></stop>
+            <stop offset="100%" stop-color="#0a2348"></stop>
+          </linearGradient>
+        </defs>
+        <ellipse cx="320" cy="16" rx="250" ry="28" fill="url(#wl-tv-spot)"></ellipse>
+        <rect x="18" y="22" width="604" height="132" rx="22" fill="url(#wl-tv-sapph)" stroke="url(#wl-tv-gold)" stroke-width="5"></rect>
+        <rect x="30" y="34" width="580" height="108" rx="16" fill="none" stroke="#9ec4ff" stroke-opacity="0.45" stroke-width="2"></rect>
+        <text x="320" y="78" text-anchor="middle" fill="#ffe9a8" font-size="42" font-weight="800" letter-spacing="10" font-family="Arial Narrow, Arial, sans-serif">WHEEL</text>
+        <text x="320" y="104" text-anchor="middle" fill="#c5dcff" font-size="16" font-weight="800" letter-spacing="8" font-family="Arial, sans-serif">OF</text>
+        <text x="320" y="138" text-anchor="middle" fill="#ffe27a" font-size="34" font-weight="800" letter-spacing="4" font-family="Arial Narrow, Arial, sans-serif">MISFORTUNE</text>
+      </svg>
+      <div class="tv-join-card">
+        <p class="tv-kicker">Room code</p>
+        <p class="tv-code" id="tv-code-big"></p>
+        <p class="tv-steps" id="tv-steps">Scan to join</p>
+        <p class="tv-link" id="tv-link"></p>
+      </div>
       <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
       <ul class="tv-chips" id="tv-chips"></ul>
       <ul class="wl-legend" id="wl-legend"></ul>
@@ -59,8 +101,10 @@
       </div>
     </div>
     <div class="tv-qr-box">
+      <p class="tv-qr-kicker">Scan to join</p>
       <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
-          </div>
+      <p class="tv-qr-cap">Open the camera and point it here</p>
+    </div>
   </section>
 
   <section class="tv-panel tv-game" id="tv-game" hidden>

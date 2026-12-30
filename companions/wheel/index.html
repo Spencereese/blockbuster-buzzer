@@ -66,9 +66,51 @@
   </section>
 
   <section id="play" hidden>
-    <p class="kicker" id="code-label">Room code</p>
-    <p class="room-code t-code" id="room-code"></p>
-    <p class="room-hint" id="hint"></p>
+    <div class="wl-lobby-hero" id="lobby-hero">
+      <div class="wl-lobby-spot" aria-hidden="true"></div>
+      <svg class="wl-lobby-rim" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+        <circle cx="110" cy="110" r="102" fill="none" stroke="#8a6a1a" stroke-width="10"></circle>
+        <circle cx="110" cy="110" r="102" fill="none" stroke="#f0c94a" stroke-width="5"></circle>
+        <circle cx="110" cy="110" r="88" fill="none" stroke="#1d4f91" stroke-width="8"></circle>
+        <g fill="#ffe9a8">
+          <circle cx="110" cy="12" r="4"></circle><circle cx="159" cy="25" r="4"></circle>
+          <circle cx="195" cy="61" r="4"></circle><circle cx="208" cy="110" r="4"></circle>
+          <circle cx="195" cy="159" r="4"></circle><circle cx="159" cy="195" r="4"></circle>
+          <circle cx="110" cy="208" r="4"></circle><circle cx="61" cy="195" r="4"></circle>
+          <circle cx="25" cy="159" r="4"></circle><circle cx="12" cy="110" r="4"></circle>
+          <circle cx="25" cy="61" r="4"></circle><circle cx="61" cy="25" r="4"></circle>
+        </g>
+      </svg>
+      <svg class="wl-marquee" viewBox="0 0 360 148" role="img" aria-label="Wheel of Misfortune">
+        <defs>
+          <radialGradient id="wl-ph-spot" cx="50%" cy="0%" r="80%">
+            <stop offset="0%" stop-color="#8ec4ff" stop-opacity="0.55"></stop>
+            <stop offset="100%" stop-color="#071428" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="wl-ph-gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff4c8"></stop>
+            <stop offset="48%" stop-color="#f0c94a"></stop>
+            <stop offset="100%" stop-color="#b8860b"></stop>
+          </linearGradient>
+          <linearGradient id="wl-ph-sapph" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#245ea8"></stop>
+            <stop offset="100%" stop-color="#0a2348"></stop>
+          </linearGradient>
+        </defs>
+        <ellipse cx="180" cy="18" rx="150" ry="28" fill="url(#wl-ph-spot)"></ellipse>
+        <rect x="22" y="28" width="316" height="108" rx="18" fill="url(#wl-ph-sapph)" stroke="url(#wl-ph-gold)" stroke-width="4"></rect>
+        <rect x="30" y="36" width="300" height="92" rx="14" fill="none" stroke="#9ec4ff" stroke-opacity="0.45" stroke-width="1.5"></rect>
+        <text x="180" y="68" text-anchor="middle" fill="#ffe9a8" font-size="28" font-weight="800" letter-spacing="7" font-family="Arial Narrow, Arial, sans-serif">WHEEL</text>
+        <text x="180" y="88" text-anchor="middle" fill="#c5dcff" font-size="12" font-weight="800" letter-spacing="5" font-family="Arial, sans-serif">OF</text>
+        <text x="180" y="116" text-anchor="middle" fill="#ffe27a" font-size="22" font-weight="800" letter-spacing="2.4" font-family="Arial Narrow, Arial, sans-serif">MISFORTUNE</text>
+      </svg>
+      <div class="wl-code-pill">
+        <p class="kicker" id="code-label">Room code</p>
+        <p class="room-code t-code" id="room-code"></p>
+        <button type="button" class="wl-copy" id="copy-code">Copy code</button>
+      </div>
+      <p class="room-hint" id="hint"></p>
+    </div>
     <div id="qh-slot" hidden></div>
     <div class="wl-host-row">
       <button type="button" class="wl-row-leave" id="row-leave" hidden>Leave</button>
@@ -76,6 +118,15 @@
     </div>
     <div id="view"></div>
   </section>
+    <div class="t-sheet wl-sheet" id="gear-sheet" role="dialog" aria-modal="true" aria-labelledby="gear-sheet-title" hidden>
+      <div class="wl-sheet-card">
+        <div class="wl-sheet-head">
+          <h2 class="wl-sheet-title" id="gear-sheet-title">Settings</h2>
+          <button type="button" class="btn btn-gold wl-sheet-done" id="gear-done">Done</button>
+        </div>
+        <div id="gear-body"></div>
+      </div>
+    </div>
     <div class="t-sheet wl-sheet" id="host-sheet" role="dialog" aria-modal="true" aria-labelledby="host-sheet-title" hidden>
       <div class="wl-sheet-card">
         <div class="wl-sheet-head">

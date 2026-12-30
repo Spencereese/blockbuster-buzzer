@@ -44,12 +44,15 @@ async function setupGame(session, opts) {
     await lib.joinGame(phone, session.base, "companions/wheel/index.html", code, lib.NAMES[i]);
   }
   const host = session.phones[0];
+  await lib.until("wheel settings", 20000, async () => host.locator("#gear").count());
+  await host.locator("#gear").click();
   await lib.until("wheel opts", 20000, async () => host.locator("[data-opt='n'][data-val='2']").count());
   await host.locator("[data-opt='n'][data-val='2']").click();
   await host.locator("[data-opt='timer'][data-val='30']").click();
   await host.locator("[data-opt='bonus'][data-val='0']").click();
   await host.locator("[data-opt='speed'][data-val='0']").click();
   await host.locator("[data-opt='toss'][data-val='" + (opts.toss ? "1" : "0") + "']").click();
+  await host.locator("#gear-done").click();
   await lib.sleep(400);
   await lib.until("wheel start", 15000, async () => {
     const b = host.locator("#start");

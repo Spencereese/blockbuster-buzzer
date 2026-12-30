@@ -902,7 +902,10 @@
     els.okI.innerHTML = icon("play");
     render();
     /* Same ambient music as the old menu; keys and clicks unlock audio. */
-    if (window.GnSound) window.GnSound.music(true);
+    if (window.GnSound) {
+      if (window.GnSound.theme) window.GnSound.theme("lobby");
+      window.GnSound.music(true);
+    }
     if (window.GNRecap) window.GNRecap.refresh();
     bindDrag();
   }
