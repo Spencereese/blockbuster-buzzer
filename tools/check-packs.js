@@ -355,9 +355,43 @@ roadPack.forEach(function (row, i) {
 });
 
 /* ---------- Close Enough ---------- */
-const close = loadWindow(["companions/close/packs.js"]);
+const close = loadWindow(["companions/close/packs.js", "companions/close/engine.js"]);
 const closePacks = (close.CloseEnoughPacks && close.CloseEnoughPacks.packs) || {};
 const closeOrder = (close.CloseEnoughPacks && close.CloseEnoughPacks.order) || [];
+const CloseEngine = close.CloseEngine;
+const CLOSE_GIVEAWAYS = [
+  "baskin",
+  "one for each day of the month",
+  "dalmatians are in the title",
+  "hundred years' war",
+  "back to the future trilogy",
+  "original star wars trilogy",
+  "original jurassic park trilogy",
+  "how many keys does a standard piano",
+  "basketball team are on the court",
+  "how many days are in a week",
+  "how many hours are in a day",
+  "how many months are in a year",
+  "how many planets are in our solar system",
+  "how many legs does a spider"
+];
+function closeHiloBand(a) {
+  const x = Math.abs(a);
+  if (x < 20) return { min: 1, max: 3 };
+  const min = Math.max(1, Math.round(x * 0.08));
+  const max = Math.max(min, Math.round(x * 0.30));
+  return { min: min, max: max };
+}
+function closeSeed(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 ["animals", "space", "food", "history", "body", "movies", "sports", "everyday", "weird"].forEach(function (id) {
   if (closeOrder.indexOf(id) === -1) fail("close: order missing " + id);
   const pack = closePacks[id];
@@ -381,6 +415,24 @@ const closeOrder = (close.CloseEnoughPacks && close.CloseEnoughPacks.order) || [
     if (row.min !== undefined && row.max !== undefined && row.min > row.max) fail(where + ": min > max");
     if (row.min !== undefined && row.a < row.min) fail(where + ": answer below min");
     if (row.max !== undefined && row.a > row.max) fail(where + ": answer above max");
+    const qn = String(row.q || "").toLowerCase();
+    CLOSE_GIVEAWAYS.forEach(function (phrase) {
+      if (qn.indexOf(phrase) !== -1) fail(where + ": removed giveaway or common-knowledge prompt (" + phrase + ")");
+    });
+    if (CloseEngine && typeof row.a === "number" && row.a >= 3 && !CloseEngine.isYear(row.q)) {
+      const band = closeHiloBand(row.a);
+      const b = CloseEngine.bounds(row);
+      for (let n = 0; n < 12; n++) {
+        const dec = CloseEngine.hiloAnchor(row, closeSeed(row.id.charCodeAt(0) * 1000 + n * 17 + row.a));
+        const off = Math.abs(dec - row.a);
+        const lowRoom = row.a - Math.max(1, (b.lo || 0) + 1);
+        const highRoom = b.hi == null ? band.max : (b.hi - 1) - row.a;
+        const fit = Math.max(lowRoom, highRoom, 1);
+        if (!(dec > 0) || dec === row.a) fail(where + ": hilo decoy must be off the answer and never zero (" + dec + ")");
+        else if (off < Math.min(band.min, fit)) fail(where + ": hilo decoy " + dec + " is too close to " + row.a);
+        else if (off > band.max && fit >= band.min) fail(where + ": hilo decoy " + dec + " is outside the closeness band for " + row.a);
+      }
+    }
     for (let s = 0; s < seen.length; s++) {
       if (nearDup(row.q, seen[s].q)) { fail(where + ": duplicate of " + seen[s].where); break; }
     }
