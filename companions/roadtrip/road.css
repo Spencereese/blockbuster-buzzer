@@ -20,5 +20,5 @@
 .rt-join button { margin-top: 16px; min-height: 64px; padding: 0 22px; border-radius: 16px; background: #ffe56a; color: #1a1408; font-size: 22px; font-weight: 800; }
 .rt-err { min-height: 1.2em; color: #ffb4b4; font-weight: 800; }
 
-.rt-driver-toggle { display: block; width: 100%; margin: 10px 0 8px; min-height: 48px; padding: 8px 14px; border-radius: 12px; border: 2px solid #f4c542; background: transparent; color: #ffe08a; font: 800 17px/1.2 inherit; cursor: pointer; }
+.rt-driver-toggle { display: block; width: 100%; margin: 10px 0 8px; min-height: 48px; padding: 8px 14px; border-radius: 12px; border: 2px solid #f4c542; background: transparent; color: #ffe08a; font-family: inherit; font-size: 18px; font-weight: 800; line-height: 1.2; cursor: pointer; }
 .rt-driver-toggle[hidden] { display: none; }
