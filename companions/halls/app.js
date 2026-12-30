@@ -41,6 +41,7 @@ import {
 
 const W = window.WILD_HALLS || {};
 const E = window.WILD_HALLS_ENGINE || {};
+const G = window.WILD_HALLS_GUIDE || {};
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const PLAYER_KEY = "gn-player-halls";
 const SOUND_KEY = "gn-halls-sound";
@@ -74,7 +75,7 @@ const els = {};
 [
   "connect", "error", "gate", "join-form", "join-code", "join-name", "join-host", "join-submit",
   "play", "qh-slot", "code-label", "room-code", "hint", "turn", "meta", "me-bar", "clock", "view", "dex", "dex-toggle",
-  "sound-toggle", "save-run", "leave"
+  "guide-cue", "sound-toggle", "save-run", "leave"
 ].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
@@ -103,6 +104,17 @@ let sel = -1;
 let tossItem = "";
 let sent = {};
 let dexOpen = false;
+let guideDetail = "";
+let guideHof = false;
+let guideTyp = "";
+let guideCaught = "";
+let guideScroll = 0;
+let guideGridScroll = 0;
+let guidePaintKey = "";
+let guideYielded = false;
+let guideHist = 0;
+let roomHist = false;
+let guideRevealKey = "";
 let soundOn = readSound();
 let manage = "";
 let ptSent = "";
@@ -1768,6 +1780,7 @@ function render() {
   paintSaveBtn();
   paintLive(stage);
   keepAwake(stage);
+  syncGuideTurn(stage);
   if (dexOpen) paintDex();
 }
 /* v5e: "your moment" cues. Haptics + a full-screen border pulse fire at the host's cue time
@@ -1902,8 +1915,9 @@ function guestWaitText() {
 function resetScrollTops() {
   try { window.scrollTo(0, 0); } catch (e) {}
   try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch (e2) {}
-  ["play", "view", "dex"].forEach((id) => { if (els[id]) els[id].scrollTop = 0; });
-  document.querySelectorAll("main.halls, .wh-view, .wh-dex, .room").forEach((el) => { try { el.scrollTop = 0; } catch (e3) {} });
+  ["play", "view"].forEach((id) => { if (els[id]) els[id].scrollTop = 0; });
+  document.querySelectorAll("main.halls, .wh-view, .room").forEach((el) => { try { el.scrollTop = 0; } catch (e3) {} });
+  if (!dexOpen && els.dex) els.dex.scrollTop = 0;
 }
 function focusNoScroll(el) {
   if (!el) return;
@@ -1918,8 +1932,9 @@ function resetPhaseChrome(stage) {
   const nick = $("nick-in");
   if (nick) { focusNoScroll(nick); return; }
   const heading = els.view && (els.view.querySelector("h2, .winner-name, .event-card h2, .h-line, .section-label") || els.meta);
-  const primary = els.view && els.view.querySelector("button.btn-hero:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), #drum, #toss, button.opt, button.trail-stop");
-  focusNoScroll(heading || primary || els.meta);
+  const primary = els.view && els.view.querySelector("#aim-lock, #toss, #drum, button.btn-hero:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), button.opt, button.trail-stop, .huddle-go");
+  /* Land keyboard focus on the action. Focusing the throw instructions drew a box on touch. */
+  focusNoScroll(primary || heading || els.meta);
 }
 function parkSignInNudge(stage) {
   const over = stage === "victory" || stage === "defeat";
@@ -2054,6 +2069,8 @@ function ctxPlayers() {
 
 /* ---------- bestiary ---------- */
 const JOURNAL_KEY = "gn-halls-journal-v1";
+const PAST_KEY = "gn-halls-journal-past-v1";
+const NIGHT_HOLD_KEY = "gn-halls-night-hold";
 function readJournal() {
   let j = null;
   try { j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "null"); } catch (e) { j = null; }
@@ -2062,7 +2079,34 @@ function readJournal() {
   return j;
 }
 function writeJournal(j) { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(j)); } catch (e) {} }
+function readPastSaved() {
+  try { return JSON.parse(localStorage.getItem(PAST_KEY) || "null"); } catch (e) { return null; }
+}
+function readNightHold() {
+  try { return JSON.parse(sessionStorage.getItem(NIGHT_HOLD_KEY) || "null"); } catch (e) { return null; }
+}
+function writeNightHold(roomCode) {
+  if (!roomCode) return;
+  try { sessionStorage.setItem(NIGHT_HOLD_KEY, JSON.stringify({ room: roomCode })); } catch (e) {}
+}
+function clearNightHold() {
+  try { sessionStorage.removeItem(NIGHT_HOLD_KEY); } catch (e) {}
+}
+function pastJournal() {
+  const live = readJournal();
+  const day = G.localDay ? G.localDay() : "";
+  const saved = readPastSaved();
+  const hold = readNightHold();
+  const holdSameRoom = !!(code && hold && hold.room === code);
+  const past = G.pastBaseline ? G.pastBaseline(saved, live, day, holdSameRoom) : { day: day, c: Object.assign({}, live.c) };
+  if (!saved || saved.day !== past.day || JSON.stringify(saved.c || {}) !== JSON.stringify(past.c || {})) {
+    try { localStorage.setItem(PAST_KEY, JSON.stringify(past)); } catch (e) {}
+  }
+  if (code) writeNightHold(code);
+  return past;
+}
 function syncJournal() {
+  pastJournal();
   const j = readJournal();
   const dex = (S && S.dex) || {};
   let ch = false;
@@ -2078,20 +2122,193 @@ function syncJournal() {
   if (ch) writeJournal(j);
   return j;
 }
-function paintDex() {
-  const j = syncJournal();
-  const dex = Object.assign({}, j.c, (S && S.dex) || {});
-  let caught = 0, seen = 0, glints = 0, risen = 0;
-  const cells = (W.CREATURES || []).map((c) => {
-    const lv = dex[c.id] || 0;
-    if (lv >= 1) seen++;
-    if (lv >= 2) caught++;
-    if (lv === 3) glints++;
-    if (c.from && lv >= 2) risen++;
-    const mark = lv === 3 ? '<em>Rare</em>' : c.from && lv >= 2 ? '<em>Evolved</em>' : "";
-    return `<div class="dex-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : ""}${c.from ? " is-form" : ""}">` + (W.art ? W.art(c.id, { still: true, sil: !lv, shimmer: lv === 3 }) : "") +
-      `<span>${lv ? esc(c.name) : "???"}</span>${mark}</div>`;
+function phonePresent() {
+  if (!room || !uid || !room.players || !room.players[uid]) return false;
+  return room.players[uid].on !== false;
+}
+function phoneNeedsAct(stage) {
+  const st = stage || currentStage();
+  const mine = myInput();
+  const p = me();
+  let canInput = !!p;
+  if (st === "catch") canInput = !!myWild();
+  if (st === "camp") canInput = !!p;
+  if (st === "battle" || st === "shop" || st === "map" || st === "event" || st === "intro") canInput = !!p;
+  return G.needsAct ? G.needsAct({
+    stage: st,
+    hasPlayer: !!p,
+    present: phonePresent(),
+    canInput: canInput,
+    hasInput: !!mine,
+    hasWild: !!myWild(),
+    sentToss: !!(S && sent["toss:" + S.a] != null),
+    sentCamp: !!(S && (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number")))
+  }) : false;
+}
+function rememberGuidePlace() {
+  if (!els.dex) return;
+  guideScroll = els.dex.scrollTop || 0;
+  const grid = els.dex.querySelector(".fg-grid");
+  if (grid) guideGridScroll = grid.scrollTop || 0;
+}
+function fitGuideRows() {
+  const grid = els.dex && els.dex.querySelector(".fg-grid");
+  if (!grid) return;
+  grid.style.maxHeight = "";
+  const cell = grid.querySelector(".fg-cell");
+  if (!cell || !els.dex) return;
+  const dexBox = els.dex.getBoundingClientRect();
+  const gridBox = grid.getBoundingClientRect();
+  const avail = Math.floor(dexBox.bottom - gridBox.top - 4);
+  const row = cell.getBoundingClientRect().height;
+  const gap = parseFloat(getComputedStyle(grid).rowGap || getComputedStyle(grid).gap) || 0;
+  if (!row || avail < row) return;
+  const n = Math.max(1, Math.floor((avail + gap + 1) / (row + gap)));
+  const h = n * row + Math.max(0, n - 1) * gap;
+  grid.style.maxHeight = Math.floor(h) + "px";
+}
+function restoreGuidePlace() {
+  if (!els.dex) return;
+  fitGuideRows();
+  const y = guideScroll;
+  const gy = guideGridScroll;
+  els.dex.scrollTop = y;
+  const grid = els.dex.querySelector(".fg-grid");
+  if (grid) grid.scrollTop = gy;
+  requestAnimationFrame(() => {
+    if (!els.dex || !dexOpen) return;
+    fitGuideRows();
+    els.dex.scrollTop = y;
+    const again = els.dex.querySelector(".fg-grid");
+    if (again) again.scrollTop = gy;
   });
+}
+function guideHistKind() {
+  try { return history.state && history.state.wh; } catch (e) { return ""; }
+}
+function pushGuideHist(kind) {
+  try {
+    if (guideHistKind() === kind) return;
+    history.pushState({ wh: kind }, "");
+    guideHist++;
+  } catch (e) {}
+}
+function collapseGuideHist() {
+  try {
+    const kind = guideHistKind();
+    if (kind === "guide" || kind === "detail") history.replaceState({ wh: "room" }, "");
+  } catch (e) {}
+  guideHist = 0;
+  roomHist = true;
+}
+function revealGuideAct() {
+  const primary = els.view && els.view.querySelector("#aim-lock, #toss, #drum, button.btn-hero:not([disabled]), button.act[data-do='act:strike']:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), button.opt, button.trail-stop, .huddle-go");
+  if (!primary || !primary.getBoundingClientRect) return primary;
+  const box = primary.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= window.innerHeight) return primary;
+  if (box.bottom > window.innerHeight - 8) {
+    try { window.scrollBy(0, Math.ceil(box.bottom - (window.innerHeight - 8))); } catch (e) {}
+  }
+  return primary;
+}
+function armRoomHist() {
+  if (!code) return;
+  if (guideHistKind() === "room") { roomHist = true; return; }
+  if (roomHist && guideHistKind() !== "guide" && guideHistKind() !== "detail") return;
+  try {
+    history.pushState({ wh: "room" }, "");
+    roomHist = true;
+  } catch (e) {}
+}
+function setGuideOpen(on, fromHist) {
+  if (on && phoneNeedsAct()) {
+    showGuideCue("Your turn");
+    return;
+  }
+  if (!on) rememberGuidePlace();
+  dexOpen = !!on;
+  if (!dexOpen && !guideYielded) {
+    guideDetail = "";
+    guideHof = false;
+  }
+  els.dex.hidden = !dexOpen;
+  document.body.classList.toggle("has-journal", dexOpen);
+  document.body.classList.toggle("has-guide", dexOpen);
+  els["dex-toggle"].setAttribute("aria-expanded", dexOpen ? "true" : "false");
+  setText(els["dex-toggle"], dexOpen ? "Close guide" : "Field Guide");
+  if (dexOpen) {
+    hideGuideCue();
+    guideYielded = false;
+    guidePaintKey = "";
+    if (!fromHist) {
+      pushGuideHist("guide");
+    }
+    paintDex();
+    restoreGuidePlace();
+    const closeBtn = $("fg-close");
+    if (closeBtn) focusNoScroll(closeBtn);
+  } else if (!fromHist) {
+    collapseGuideHist();
+  }
+}
+function showGuideCue(text) {
+  if (!els["guide-cue"]) return;
+  els["guide-cue"].hidden = false;
+  setText(els["guide-cue"], text || "Your turn");
+}
+function hideGuideCue() {
+  if (!els["guide-cue"]) return;
+  els["guide-cue"].hidden = true;
+  setText(els["guide-cue"], "");
+}
+function syncGuideTurn(stage) {
+  const need = phoneNeedsAct(stage);
+  document.body.classList.toggle("needs-act", need);
+  if (need) {
+    const yielding = dexOpen;
+    if (yielding) {
+      rememberGuidePlace();
+      guideYielded = true;
+      dexOpen = false;
+      els.dex.hidden = true;
+      document.body.classList.remove("has-journal");
+      document.body.classList.remove("has-guide");
+      els["dex-toggle"].setAttribute("aria-expanded", "false");
+      setText(els["dex-toggle"], "Field Guide");
+      collapseGuideHist();
+    }
+    showGuideCue("Your turn");
+    const revealKey = (stage || currentStage()) + ":" + (S ? S.a : "");
+    if (yielding || guideRevealKey !== revealKey) {
+      if (yielding) {
+        try { window.scrollTo(0, 0); } catch (e4) {}
+        try { fitMini(); } catch (e5) {}
+      }
+      const primary = revealGuideAct();
+      if (primary) guideRevealKey = revealKey;
+      if (yielding && primary) focusNoScroll(primary);
+    }
+  } else {
+    hideGuideCue();
+    guideRevealKey = "";
+    if (guideYielded && !dexOpen) guideYielded = false;
+  }
+  els["dex-toggle"].removeAttribute("aria-disabled");
+}
+function typeChip(typ) {
+  const t = typeInfo(typ);
+  return `<span class="typ-badge is-${esc(typ)}">${W.typeIcon ? W.typeIcon(typ) : ""}${esc(t.name)}</span>`;
+}
+function matchupLine(label, ids) {
+  if (!ids || !ids.length) return `<p class="fg-mu"><b>${esc(label)}</b> None</p>`;
+  return `<p class="fg-mu"><b>${esc(label)}</b> ${ids.map((id) => typeChip(id)).join(" ")}</p>`;
+}
+function holderLine(id) {
+  const rows = G.holders ? G.holders(S, id) : [];
+  if (!rows.length) return `<p class="fg-hold">Not on a team in this room</p>`;
+  return `<p class="fg-hold">On a team: ${rows.map((r) => esc(r.name) + (r.nk ? " (" + esc(r.nk) + ")" : "")).join(", ")}</p>`;
+}
+function hofState() {
   let hof = E.emptyHof ? E.emptyHof() : { seen: {}, rare: {}, bestKo: null, bestTurns: null, bestCombo: 0, bestBurst: 0 };
   try { hof = Object.assign(hof, JSON.parse(localStorage.getItem("gn-halls-hof-v1") || "null") || {}); } catch (e) {}
   if (S && (S.stage === "victory" || S.stage === "defeat") && E.mergeHof) {
@@ -2102,10 +2319,151 @@ function paintDex() {
       try { localStorage.setItem("gn-halls-hof-v1", JSON.stringify(hof)); } catch (e2) {}
     }
   }
+  return hof;
+}
+function hostGuideBar() {
+  const stage = currentStage();
+  if (role !== "host") return "";
+  if (stage === "lobby") {
+    const save = readSave();
+    return `<div class="fg-host" id="fg-host"><p class="fg-host-k">Host</p>` +
+      `<button type="button" class="btn btn-gold" data-do="start" id="fg-start">Play</button>` +
+      (save ? `<button type="button" class="btn btn-ghost" data-do="continue" id="fg-continue">Continue</button>` : "") +
+      `<button type="button" class="btn btn-ghost" data-do="settings" id="fg-settings">Settings</button></div>`;
+  }
+  if (stage === "victory" || stage === "defeat") {
+    const first = !!(S && S.recap && S.recap.first) || !!(S && S.cfg && S.cfg.m === "first");
+    return `<div class="fg-host" id="fg-host"><p class="fg-host-k">Host</p>` +
+      (first
+        ? `<button type="button" class="btn btn-gold" data-do="full" id="fg-again">Start the full trail</button>`
+        : `<button type="button" class="btn btn-gold" data-do="again" id="fg-again">Play again</button>`) +
+      `</div>`;
+  }
+  return "";
+}
+function guideCell(c, journal) {
+  const lv = G.groupLevel ? G.groupLevel(S, c.id) : ((S && S.dex && S.dex[c.id]) || 0);
+  const known = lv >= 1;
+  const word = G.groupWord ? G.groupWord(lv, c) : "";
+  const name = known ? c.name : "Unknown";
+  const art = W.art ? W.art(c.id, { still: true, sil: !known, shimmer: lv === 3 }) : "";
+  return `<button type="button" class="dex-cell fg-cell${lv >= 2 ? " is-caught" : lv ? " is-seen" : " is-unknown"}${c.from ? " is-form" : ""}" data-fg="${esc(c.id)}" aria-label="${esc(name)}, ${esc(typeInfo(c.typ).name)}, ${esc(word)}">` +
+    art + `<span class="fg-name">${esc(name)}</span>${typeChip(c.typ)}<em>${esc(word)}</em></button>`;
+}
+function guideDetailHtml(c, journal) {
+  const lv = G.groupLevel ? G.groupLevel(S, c.id) : 0;
+  const known = lv >= 1;
+  const word = G.groupWord ? G.groupWord(lv, c) : "";
+  const pers = G.personalLevel ? G.personalLevel(journal, c.id) : 0;
+  const mu = G.matchups ? G.matchups(W, c.typ) : { strong: [], weak: [] };
+  let html = `<div class="fg-detail" id="fg-detail" data-fg-id="${esc(c.id)}">` +
+    `<button type="button" class="btn btn-ghost fg-back" id="fg-back">Back to list</button>` +
+    `<div class="fg-detail-art">${W.art ? W.art(c.id, { still: true, sil: !known, shimmer: lv === 3 }) : ""}</div>` +
+    `<h2 class="fg-detail-name">${known ? esc(c.name) : "Unknown"}</h2>` +
+    typeChip(c.typ) +
+    `<p class="fg-status"><b>This room:</b> ${esc(word)}</p>` +
+    holderLine(c.id) +
+    matchupLine("Strong against", mu.strong) +
+    matchupLine("Weak to", mu.weak);
+  if (known) {
+    const mv = G.movePlain ? G.movePlain(W, c) : { name: c.move && c.move.name, text: "" };
+    html += `<p class="fg-move"><b>Signature move:</b> ${esc(mv.name)}${mv.text ? " — " + esc(mv.text) : ""}</p>`;
+    if (c.blurb) html += `<p class="fg-blurb">${esc(c.blurb)}</p>`;
+    const line = G.evoLine ? G.evoLine(W, c.id) : [c.id];
+    if (line.length > 1) {
+      html += `<p class="fg-evo"><b>Evolution:</b> ` + line.map((id) => {
+        const oc = creature(id);
+        const olv = G.groupLevel ? G.groupLevel(S, id) : 0;
+        return olv >= 1 && oc ? esc(oc.name) : "Unknown";
+      }).join(" → ") + `</p>`;
+    } else {
+      html += `<p class="fg-evo"><b>Evolution:</b> Does not evolve</p>`;
+    }
+    html += `<p class="fine">HP ${esc(c.hp)} · Power ${esc(c.pow)} · Speed ${esc(c.spd)}</p>`;
+  } else {
+    html += `<p class="fg-move">Find this creature in a run to see its name, move, and evolution.</p>`;
+  }
+  html += `<p class="fg-personal"><b>This phone, past nights:</b> ${esc(G.personalWord ? G.personalWord(pers, c) : (pers ? "Seen" : "Not found"))}</p>`;
+  html += `</div>`;
+  return html;
+}
+function paintDex() {
+  syncJournal();
+  const j = pastJournal();
+  const n = G.counts ? G.counts(W, S) : { total: (W.CREATURES || []).length, caught: 0, seen: 0, rare: 0, evolved: 0 };
+  const pn = G.personalCounts ? G.personalCounts(W, j) : { caught: 0, seen: 0 };
+  const hof = hofState();
   const seenHof = Object.keys(hof.seen || {}).length;
-  els.dex.innerHTML = `<div class="dex-head"><p class="section-label">Creature Log</p><b class="dex-of">${caught} / ${(W.CREATURES || []).length}</b></div>` +
-    `<p class="dex-chips"><span>${caught} caught</span><span>${seen} seen</span><span>${glints} rare</span><span>${risen} evolved</span></p><div class="dex-grid">${cells.join("")}</div>` +
-    `<div class="hof-block"><p class="section-label">Hall of Fame</p><p>Discovered ${seenHof} / ${(W.CREATURES || []).length}</p><p>Cleanest Wild Crown: ${hof.bestKo == null ? "—" : hof.bestKo + " KOs"}</p><p>Fastest win: ${hof.bestTurns == null ? "—" : hof.bestTurns + " turns"}</p><p>Combo streak: ${hof.bestCombo || 0}</p><p>Team Bursts: ${hof.bestBurst || 0}</p></div>`;
+  const key = [
+    guideTyp, guideCaught, guideDetail, guideHof ? "hof" : "list",
+    JSON.stringify((S && S.dex) || {}),
+    JSON.stringify(S && S.P ? Object.keys(S.P).map((pid) => [pid, (S.P[pid].team || []).map((c) => c.id + (c.nk || ""))]) : []),
+    JSON.stringify(j.c || {}),
+    role, currentStage(),
+    n.caught, n.seen
+  ].join("|");
+  if (key === guidePaintKey && els.dex.querySelector(".fg")) {
+    restoreGuidePlace();
+    return;
+  }
+  rememberGuidePlace();
+  guidePaintKey = key;
+  const types = W.TYPE_ORDER || [];
+  const filters = `<div class="fg-filters" role="toolbar" aria-label="Field Guide filters">` +
+    `<div class="fg-filter-row" role="group" aria-label="Type">` +
+    `<button type="button" class="fg-chip${guideTyp ? "" : " is-on"}" data-fg-typ="" aria-pressed="${guideTyp ? "false" : "true"}">All types</button>` +
+    types.map((id) => `<button type="button" class="fg-chip is-${esc(id)}${guideTyp === id ? " is-on" : ""}" data-fg-typ="${esc(id)}" aria-pressed="${guideTyp === id ? "true" : "false"}">${W.typeIcon ? W.typeIcon(id) : ""}${esc(typeInfo(id).name)}</button>`).join("") +
+    `</div><div class="fg-filter-row" role="group" aria-label="Caught">` +
+    `<button type="button" class="fg-chip${guideCaught ? "" : " is-on"}" data-fg-caught="" aria-pressed="${guideCaught ? "false" : "true"}">All</button>` +
+    `<button type="button" class="fg-chip${guideCaught === "caught" ? " is-on" : ""}" data-fg-caught="caught" aria-pressed="${guideCaught === "caught" ? "true" : "false"}">Caught</button>` +
+    `<button type="button" class="fg-chip${guideCaught === "open" ? " is-on" : ""}" data-fg-caught="open" aria-pressed="${guideCaught === "open" ? "true" : "false"}">Not caught</button>` +
+    `</div></div>`;
+  let body = "";
+  if (guideHof) {
+    body = `<div class="hof-block" id="fg-hof"><p class="section-label">Hall of Fame</p>` +
+      `<p>This phone</p>` +
+      `<p>Discovered ${seenHof} / ${n.total}</p>` +
+      `<p>Cleanest Wild Crown: ${hof.bestKo == null ? "—" : hof.bestKo + " KOs"}</p>` +
+      `<p>Fastest win: ${hof.bestTurns == null ? "—" : hof.bestTurns + " turns"}</p>` +
+      `<p>Combo streak: ${hof.bestCombo || 0}</p>` +
+      `<p>Team Bursts: ${hof.bestBurst || 0}</p>` +
+      `<button type="button" class="btn btn-ghost" id="fg-hof-back">Back to Field Guide</button></div>`;
+  } else if (guideDetail && creature(guideDetail)) {
+    body = guideDetailHtml(creature(guideDetail), j);
+  } else {
+    const list = G.filterList ? G.filterList(W, S, { typ: guideTyp, caught: guideCaught }) : (W.CREATURES || []);
+    body = `<div class="dex-grid fg-grid">${list.map((c) => guideCell(c, j)).join("")}</div>` +
+      (list.length ? "" : `<p class="fine">No creatures match these filters.</p>`);
+  }
+  els.dex.innerHTML = `<div class="fg" id="fg">` +
+    `<div class="fg-top"><h2 class="fg-title" id="fg-title">Field Guide</h2>` +
+    `<button type="button" class="btn btn-ghost" id="fg-close">Close</button></div>` +
+    `<p class="fg-room"><b>This room:</b> ${n.caught} caught · ${n.seen} seen · ${n.rare} rare · ${n.evolved} evolved</p>` +
+    `<p class="fg-phone"><b>This phone, past nights:</b> ${pn.caught} caught · ${pn.seen} seen</p>` +
+    hostGuideBar() +
+    (guideDetail ? "" : `<div class="fg-tabs"><button type="button" class="fg-chip${!guideHof ? " is-on" : ""}" id="fg-tab-list">Creatures</button>` +
+    `<button type="button" class="fg-chip${guideHof ? " is-on" : ""}" id="fg-tab-hof">Hall of Fame</button></div>`) +
+    (guideHof || guideDetail ? "" : filters) +
+    body +
+    `</div>`;
+  restoreGuidePlace();
+}
+function openGuideDetail(id) {
+  if (!creature(id)) return;
+  rememberGuidePlace();
+  guideHof = false;
+  guideDetail = id;
+  guidePaintKey = "";
+  paintDex();
+  const back = $("fg-back");
+  if (back) focusNoScroll(back);
+}
+function closeGuideDetail(fromHist) {
+  if (!guideDetail) return;
+  guideDetail = "";
+  guidePaintKey = "";
+  paintDex();
+  restoreGuidePlace();
 }
 
 /* ---------- host loop ---------- */
@@ -2429,6 +2787,7 @@ function onView(event) {
 
 /* ---------- join / roles ---------- */
 function showRole() {
+  armRoomHist();
   const next = room && room.hostId === uid ? "host" : "player";
   if (next === role) return;
   role = next;
@@ -2449,6 +2808,17 @@ async function leaveRoom() {
   const was = code;
   const wasHost = role === "host";
   localStorage.removeItem(PLAYER_KEY);
+  dexOpen = false;
+  guideDetail = "";
+  guideHof = false;
+  guideScroll = 0;
+  guideGridScroll = 0;
+  roomHist = false;
+  guideHist = 0;
+  clearNightHold();
+  document.body.classList.remove("has-journal", "has-guide", "needs-act");
+  if (els.dex) els.dex.hidden = true;
+  hideGuideCue();
   showCodeInUrl("");
   showGate("");
   if (!was) return;
@@ -2693,11 +3063,78 @@ els.leave.addEventListener("click", () => {
   leaveTimer = setTimeout(disarmLeave, 5000);
 });
   els["dex-toggle"].addEventListener("click", () => {
-    dexOpen = !dexOpen;
-    els.dex.hidden = !dexOpen;
-    document.body.classList.toggle("has-journal", dexOpen);
-    setText(els["dex-toggle"], dexOpen ? "Hide log" : "Log");
-    if (dexOpen) paintDex();
+    if (dexOpen) setGuideOpen(false);
+    else setGuideOpen(true);
+  });
+  els.dex.addEventListener("click", (ev) => {
+    const hostBtn = ev.target.closest && ev.target.closest("[data-do]");
+    if (hostBtn) {
+      const what = (hostBtn.getAttribute("data-do") || "").split(":")[0];
+      if (what === "settings") {
+        setGuideOpen(false);
+        moreOpen = "settings";
+        viewKey = "";
+        render();
+        return;
+      }
+      onView({ target: hostBtn });
+      return;
+    }
+    const cell = ev.target.closest && ev.target.closest(".fg-cell[data-fg]");
+    if (cell) { openGuideDetail(cell.getAttribute("data-fg")); return; }
+    const typBtn = ev.target.closest && ev.target.closest("[data-fg-typ]");
+    if (typBtn) {
+      guideTyp = typBtn.getAttribute("data-fg-typ") || "";
+      guidePaintKey = "";
+      paintDex();
+      return;
+    }
+    const caughtBtn = ev.target.closest && ev.target.closest("[data-fg-caught]");
+    if (caughtBtn) {
+      guideCaught = caughtBtn.getAttribute("data-fg-caught") || "";
+      guidePaintKey = "";
+      paintDex();
+      return;
+    }
+    if (ev.target.closest && ev.target.closest("#fg-close")) { setGuideOpen(false); return; }
+    if (ev.target.closest && (ev.target.closest("#fg-back") || ev.target.closest("#fg-hof-back"))) {
+      if (guideDetail) closeGuideDetail(false);
+      else { guideHof = false; guidePaintKey = ""; paintDex(); }
+      return;
+    }
+    if (ev.target.closest && ev.target.closest("#fg-tab-hof")) {
+      rememberGuidePlace();
+      guideHof = true;
+      guideDetail = "";
+      guidePaintKey = "";
+      paintDex();
+      return;
+    }
+    if (ev.target.closest && ev.target.closest("#fg-tab-list")) {
+      guideHof = false;
+      guidePaintKey = "";
+      paintDex();
+      restoreGuidePlace();
+    }
+  });
+  window.addEventListener("popstate", () => {
+    if (!code) return;
+    if (dexOpen && guideDetail) {
+      closeGuideDetail(true);
+      pushGuideHist("guide");
+      return;
+    }
+    if (dexOpen) {
+      guideHist = 0;
+      setGuideOpen(false, true);
+      return;
+    }
+    armRoomHist();
+  });
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    if (guideDetail) { ev.preventDefault(); closeGuideDetail(false); return; }
+    if (dexOpen) { ev.preventDefault(); setGuideOpen(false); }
   });
   els["sound-toggle"].addEventListener("click", () => {
     soundLevel = (soundLevel + 1) % 4;
@@ -2718,6 +3155,7 @@ els.leave.addEventListener("click", () => {
     const stage = currentStage();
     if (role === "host") hostLoop(); else maybeTakeOver();
     try { paintLive(stage); } catch (e) {}
+    try { syncGuideTurn(stage); } catch (e3) {}
     try { parkSignInNudge(stage); } catch (e2) {}
   }, 250);
 }

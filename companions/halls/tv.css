@@ -572,7 +572,7 @@ body.tv {
 .tv-swarm.is-crowd { max-width: 44rem; margin: 0 auto; }
 .tv-swarm.is-crowd .tv-swc { width: 13rem; margin: 0.35rem; padding: 0.35rem 0.4rem; border-width: 3px; }
 .tv-swarm.is-crowd .tv-swc-art { width: 5.4rem; height: 5.4rem; margin: 0.1rem auto; }
-.tv-swarm.is-crowd .tv-swc-p, .tv-swarm.is-crowd .tv-swc-n { font-size: 1.15rem; }
+.tv-swarm.is-crowd .tv-swc-p, .tv-swarm.is-crowd .tv-swc-n { font-size: 0.92rem; line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .tv-swarm.is-crowd .tv-swc-t .tv-rar { display: none; }
 .tv-swarm.is-crowd .tv-swc-s, .tv-swarm.is-crowd .tv-swc-j { font-size: 0.95rem; margin-top: 0.1rem; }
 .tv-scores.is-compact .tv-score { margin: 0 0 0.3rem; padding: 0.2rem 0.5rem; }
@@ -701,7 +701,8 @@ body.tv {
 /* v5: 6-player camp podium fits; keeper hit-shake stays inside the safe area. */
 .tv-podium.is-many .tv-pod { width: 6.6rem; margin: 0 0.25rem; padding: 0.5rem 0.3rem; }
 .tv-podium.is-many .tv-pod.is-first { padding-top: 0.9rem; }
-.tv-podium.is-many .tv-pod-p { font-size: 1.1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tv-podium.is-many .tv-pod { width: 7.4rem; }
+.tv-podium.is-many .tv-pod-p { font-size: 0.82rem; line-height: 1.15; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 .tv-podium.is-many .tv-pod-q { font-size: 1.9rem; }
 .tv-podium.is-many .tv-pod-pr { font-size: 0.85rem; }
 @-webkit-keyframes tvShake { 0%, 100% { -webkit-transform: none; } 25% { -webkit-transform: translateY(-0.5rem) scale(0.95); } 75% { -webkit-transform: translateY(0.2rem) scale(0.97); } }
@@ -1010,6 +1011,14 @@ body.tv {
 @keyframes arBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.5rem); } }
 .ar-mon-bar { display: block; height: 0.7rem; margin: 0.3rem 0.6rem 0.2rem; }
 .ar-mon-n { display: block; font-size: 1.1rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-team.n5 .ar-mon-n, .ar-team.n6 .ar-mon-n {
+  font-size: 0.82rem;
+  line-height: 1.15;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
 .ar-ok { position: absolute; right: 0.2rem; top: 0.2rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #3aa860; color: #fff; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-animation: arPop 0.3s ease-out both; animation: arPop 0.3s ease-out both; }
 .ar-ok .ic { margin: 0; width: 1.4rem; height: 1.4rem; }
 @-webkit-keyframes arPop { from { -webkit-transform: scale(0); } 70% { -webkit-transform: scale(1.3); } to { -webkit-transform: scale(1); } }
@@ -1076,6 +1085,16 @@ body.tv {
 .ar-reveal .tv-big-name { margin: 0; font-size: 4.6rem; line-height: 1.05; }
 .ar-reveal .tv-trick { margin: 0.3rem 0 0; font-size: 1.6rem; font-weight: 800; color: #ffe18a; }
 .tv-arena.is-intro .tv-say { right: auto; left: 2rem; top: 8.8rem; max-width: 34rem; }
+.tv-arena.is-intro .ar-reveal .tv-big-name { font-size: 3.5rem; }
+.tv-arena.is-intro .tv-mod {
+  position: absolute;
+  left: 2rem;
+  top: 13.4rem;
+  max-width: 28rem;
+  margin: 0;
+  z-index: 2;
+  background: rgba(8, 28, 24, 0.78);
+}
 .tv-arena .tv-huddle { position: absolute; right: 2rem; top: 0.4rem; max-width: none; margin: 0; padding: 0.4rem 1rem; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
 .tv-arena .tv-huddle .ic { width: 1.8rem; height: 1.8rem; color: #7ac8ff; }
 .tv-huddle-k { margin-right: 0.6rem; }
@@ -1451,16 +1470,17 @@ body.tv {
   letter-spacing: 0.12em;
 }
 .tv-join-card .tv-qr {
-  width: 13.5rem;
-  height: 13.5rem;
+  width: 9.2rem;
+  height: 9.2rem;
   margin: 0 auto 0.35rem;
   background: #fff;
   border-radius: 0.3rem;
   padding: 0.3rem;
 }
 .tv-join-card .tv-qr-cap, .tv-join-card .tv-count { margin: 0 0 0.35rem; font-size: 1.05rem; color: #c4bba6; }
-.tv-join-card .tv-chips { max-height: 4.8rem; }
-.tv-join-card .tv-chip { font-size: 1.05rem; padding: 0.25rem 0.7rem; margin: 0 0.3rem 0.3rem 0; }
+.tv-join-card .tv-chips { max-height: 11.8rem; overflow: hidden; margin: 0 0 0.45rem; }
+.tv-join-card .tv-chip { font-size: 0.98rem; padding: 0.18rem 0.55rem; margin: 0 0.25rem 0.25rem 0; }
+.tv-join-card .tv-feat-card { margin-top: 0.4rem; }
 .tv-join-card .tv-dexline { margin-top: 0.4rem; }
 .tv-join-card .tv-album { margin-top: 0.4rem; }
 .tv-join-card .tv-feat-card { padding: 0.3rem 0.4rem; font-size: 0.95rem; }
@@ -1521,7 +1541,9 @@ body.tv {
   .tv-join-card .tv-dex-chips,
   .tv-join-card .tv-wchip,
   .tv-join-card .tv-small-line { display: none; }
-  .tv-join-card .tv-feat-card { padding: 0.2rem 0.3rem; font-size: 0.85rem; }
+  .tv-join-card .tv-chips { margin-bottom: 0.4rem; }
+  .tv-join-card .tv-chip { font-size: 0.9rem; padding: 0.12rem 0.42rem; margin: 0 0.18rem 0.16rem 0; }
+  .tv-join-card .tv-feat-card { padding: 0.2rem 0.3rem; font-size: 0.85rem; margin-top: 0.35rem; }
   .tv-join-card .tv-album-open { font-size: 0.95rem; padding: 0.2rem 0.7rem; }
 }
 
@@ -2017,3 +2039,28 @@ html.is-lite .tv-combo-live.is-locked, html.is-lite .ar-mon.is-assist::after { -
   .tv-join-card .tv-code { margin: 0.15rem 0 0.7rem; }
   .tv-join-card .tv-qr { margin-bottom: 0.4rem; }
 }
+/* Six-player catch cards: keep long names and scores on screen at 1280x720. */
+.tv-swarm.is-crowd { max-width: 42rem; margin: 0.15rem auto 0; }
+.tv-swarm.is-crowd .tv-swc,
+.tv-swarm.is-many.is-crowd .tv-swc { width: 13.4rem; margin: 0.16rem; padding: 0.28rem 0.3rem 0.22rem; border-width: 3px; overflow: visible; }
+.tv-swarm.is-crowd .tv-swc-art,
+.tv-swarm.is-crowd.is-many .tv-swc-art { width: 8.2rem; height: 8.2rem; margin: 0.06rem auto 0.02rem; }
+.tv-swarm.is-crowd .tv-swc.is-shimmer { box-shadow: 0 0 0.7rem rgba(255, 243, 160, 0.4); }
+.tv-swarm.is-crowd .tv-swc-p,
+.tv-swarm.is-many.is-crowd .tv-swc-p,
+.tv-swarm.is-crowd .tv-swc-n { font-size: 1.02rem; line-height: 1.2; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+.tv-swarm.is-crowd .tv-swc-s,
+.tv-swarm.is-crowd .tv-swc-j { font-size: 1.02rem; line-height: 1.15; margin-top: 0.04rem; }
+.tv-swarm.is-crowd .tv-swc-t { margin: 0.04rem 0; }
+.tv-swarm.is-crowd .tv-swc-ok,
+.tv-swarm.is-crowd .tv-swc-no { display: none; }
+.tv-swarm.is-crowd .tv-swc-lan { display: none; }
+.tv-swarm-title.is-crowd { font-size: 2rem; margin: 0.1rem 0 0.15rem; line-height: 1.15; }
+/* Six-player camp results: long names stay whole, and the podium stays on screen. */
+.tv-camp-res .tv-title { font-size: 2.05rem; line-height: 1.18; margin: 0.1rem 0 0.35rem; max-width: 46rem; }
+.tv-podium.is-many { -webkit-flex-wrap: wrap; flex-wrap: wrap; max-width: 38rem; -webkit-align-items: stretch; align-items: stretch; margin: 0.2rem 0; }
+.tv-podium.is-many .tv-pod,
+.tv-podium.is-many .tv-pod.is-first { width: 11.6rem; margin: 0.18rem 0.2rem; padding: 0.38rem 0.4rem 0.42rem; overflow: visible; }
+.tv-podium.is-many .tv-pod-p { font-size: 1.02rem; line-height: 1.2; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+.tv-podium.is-many .tv-pod-q { font-size: 1.7rem; }
+.tv-podium.is-many .tv-pod-pr { font-size: 0.85rem; }

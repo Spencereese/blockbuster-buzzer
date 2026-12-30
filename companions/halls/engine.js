@@ -955,7 +955,7 @@
     var winLine = "Nobody played. The campfire is sad.";
     if (top && played.length === 1) winLine = "You scored " + top.q + "!";
     else if (top && tiedTop.length > 1) {
-      winLine = "It's a tie! " + tiedTop.map(function (row) { return S.P[row.u].n; }).join(" and ") + " both scored " + topQ + ".";
+      winLine = "It's a tie! " + tiedTop.map(function (row) { return S.P[row.u].n; }).join(" and ") + (tiedTop.length === 2 ? " both scored " : " each scored ") + topQ + ".";
     } else if (top) winLine = S.P[top.u].n + " wins the Camp Game with " + top.q + "!";
     S.cres = {
       g: S.camp ? S.camp.g : "meter", rows: prizes, miss: rows.filter(function (x) { return x.q < 0; }).map(function (x) { return x.u; }),
