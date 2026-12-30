@@ -2689,7 +2689,7 @@ function puOptLabel(b, o, have) {
   const cat = catInfo(sp.cat);
   const paint = cat ? "--c:" + cat.color + ";--ci:" + cat.ink : "";
   if (sp.kind === "hub") return { name: "Hub", tag: PB.hasAll(have) ? "final question" : "pick any category", style: "", cls: " is-hub" };
-  if (sp.kind === "again") return { name: "↻ Roll again", tag: "free roll", style: "", cls: " is-again" };
+  if (sp.kind === "again") return { name: "Roll again", tag: "free roll", style: "", cls: " is-again" };
   if (sp.kind === "hq") return { name: cat.name, tag: have[sp.cat] === true ? "HQ" : "HQ · wedge", style: paint, cls: have[sp.cat] === true ? "" : " is-wedge" };
   return { name: cat.name, tag: "question", style: paint, cls: "" };
 }

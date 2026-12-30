@@ -399,14 +399,14 @@ body.t-sheet-open #gn-tip { display: none !important; }
   width: 128px; height: 128px; margin: 14px auto 4px; border-radius: 26px; background: #ffffff; color: #17141f;
   font-size: 86px; font-weight: 800; line-height: 128px; box-shadow: 0 0 30px rgba(255, 196, 150, 0.45);
 }
-.t-pu-opts { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 14px; }
+.t-pu-opts { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 14px; }
 .t-pu-opt {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 66px; padding: 0 18px;
-  border-radius: 16px; border: 2px solid var(--c, var(--line)); background: var(--c, var(--surface)); color: var(--ci, var(--ink));
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 88px; padding: 0 20px;
+  border-radius: 18px; border: 3px solid var(--c, var(--line)); background: var(--c, var(--surface)); color: var(--ci, var(--ink));
   font: inherit; text-align: left; cursor: pointer;
 }
-.t-pu-opt-name { font-size: 21px; font-weight: 800; }
-.t-pu-opt-tag { font-size: 14px; font-weight: 700; opacity: 0.9; }
+.t-pu-opt-name { font-size: 26px; font-weight: 800; }
+.t-pu-opt-tag { font-size: 16px; font-weight: 700; opacity: 0.95; }
 .t-pu-opt.is-wedge { box-shadow: 0 0 0 2px #ffffff inset, 0 0 18px var(--c); }
 .t-pu-opt.is-hub { background: #f7f2ea; border-color: #f5c518; color: #17141f; }
 .t-pu-opt.is-chosen { outline: 3px solid #ffffff; outline-offset: 2px; }

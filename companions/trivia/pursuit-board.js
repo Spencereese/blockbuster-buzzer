@@ -161,8 +161,8 @@
   /* Board drawing positions in a size x size box (TV SVG). */
   function layout(board, size) {
     var c = size / 2;
-    var rr = size * 0.445;
-    var rh = size * 0.085;
+    var rr = size * 0.392;
+    var rh = size * 0.078;
     var pts = [];
     for (var i = 0; i < board.size; i++) {
       var sp = board.spaces[i];
@@ -193,15 +193,98 @@
       var x1 = (50 + 44 * Math.cos(a1)).toFixed(2), y1 = (50 + 44 * Math.sin(a1)).toFixed(2);
       var cat = cats[i] || { id: "", color: "#555" };
       var on = !!(have && have[cat.id] === true);
-      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#241e33") + '" stroke="#0c0a12" stroke-width="2.2"/>');
+      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#1a1524") + '" stroke="' + (on ? cat.color : "#8d869c") + '" stroke-width="' + (on ? "2.2" : "1.3") + '"/>');
     }
-    return '<svg class="' + (cls || "pu-pie") + '" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#0c0a12" stroke="#f5c518" stroke-width="3.5"/><circle cx="50" cy="50" r="45.5" fill="#16121f"/>' + parts.join("") + '<circle cx="50" cy="50" r="11" fill="#f7f2ea" stroke="#0c0a12" stroke-width="2"/></svg>';
+    return '<svg class="' + (cls || "pu-pie") + '" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#0c0a12" stroke="#f7f2ea" stroke-width="3.5"/><circle cx="50" cy="50" r="45.5" fill="#16121f"/>' + parts.join("") + '<circle cx="50" cy="50" r="11" fill="#f7f2ea" stroke="#0c0a12" stroke-width="2"/></svg>';
   }
 
   function countHave(have) {
     var n = 0;
     for (var i = 0; i < CAT_IDS.length; i++) if (have && have[CAT_IDS[i]] === true) n++;
     return n;
+  }
+
+  function parsePath(p) {
+    var out = [];
+    var parts, i, n;
+    if (typeof p !== "string" || !p) return out;
+    parts = p.split(".");
+    for (i = 0; i < parts.length; i++) {
+      n = Number(parts[i]);
+      if (n === n) out.push(n);
+    }
+    return out;
+  }
+
+  /* Landing spots and the walked path for each legal choice after a roll. */
+  function moveMarks(board, opts) {
+    var lands = [];
+    var paths = [];
+    var i, o, path;
+    if (!opts) return { lands: lands, paths: paths };
+    for (i = 0; i < 3; i++) {
+      o = opts[i] || opts[String(i)];
+      if (!o || !valid(board, o.s)) continue;
+      path = typeof o.p === "string" ? parsePath(o.p) : (o.p && o.p.slice ? o.p.slice() : []);
+      lands.push(o.s);
+      paths.push({ s: o.s, path: path, i: i });
+    }
+    return { lands: lands, paths: paths };
+  }
+
+  function shortestPath(board, from, to) {
+    var prev = [];
+    var seen = [];
+    var queue, at, n, nx, path, i;
+    if (!valid(board, from) || !valid(board, to)) return [];
+    if (from === to) return [from];
+    for (i = 0; i < board.size; i++) {
+      prev.push(-1);
+      seen.push(false);
+    }
+    seen[from] = true;
+    queue = [from];
+    while (queue.length) {
+      at = queue.shift();
+      for (n = 0; n < board.adj[at].length; n++) {
+        nx = board.adj[at][n];
+        if (seen[nx]) continue;
+        seen[nx] = true;
+        prev[nx] = at;
+        if (nx === to) {
+          path = [to];
+          while (path[0] !== from) path.unshift(prev[path[0]]);
+          return path;
+        }
+        queue.push(nx);
+      }
+    }
+    return [];
+  }
+
+  function hubPath(board, from) {
+    return shortestPath(board, from, board.hub);
+  }
+
+  /* Six tracker slots in category order. on is true when that wedge is held. */
+  function pieSlots(have, cats) {
+    var slots = [];
+    var i, cat;
+    cats = cats || [];
+    for (i = 0; i < 6; i++) {
+      cat = cats[i] || { id: CAT_IDS[i], color: "#555555", name: CAT_IDS[i] };
+      slots.push({
+        id: cat.id,
+        name: cat.name || cat.id,
+        color: cat.color,
+        on: !!(have && have[cat.id] === true)
+      });
+    }
+    return slots;
+  }
+
+  function goalCopy(anyFull) {
+    return anyFull ? "Head to the center to win." : "Collect all 6 wedges, then reach the center.";
   }
 
 
@@ -265,6 +348,12 @@
     outcome: outcome,
     hasAll: hasAll,
     countHave: countHave,
+    parsePath: parsePath,
+    moveMarks: moveMarks,
+    shortestPath: shortestPath,
+    hubPath: hubPath,
+    pieSlots: pieSlots,
+    goalCopy: goalCopy,
     layout: layout,
     pieSvg: pieSvg,
     valid: valid,

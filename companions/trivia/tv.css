@@ -930,32 +930,99 @@ body.is-couch .tv-av-ring {
 .tv-chip.is-off, .tv-score.is-off { opacity: 0.45; }
 
 /* ---------- Pursuit board (pursuit-tv.js) ----------
-   Board square sized from the viewport height (no aspect-ratio on Tizen). */
+   Board is the hero: about 90% of TV height, circular viewport.
+   Camera zoom is one transform on .tv-pu-cam. No CSS grid, gap,
+   clamp, min, aspect-ratio or :has. */
+body.is-pu-tv .tv-head {
+  position: relative;
+  z-index: 6;
+  background: rgba(23, 20, 31, 0.72);
+}
 .tv-pu:not([hidden]) {
   display: -webkit-flex;
   display: flex;
-  -webkit-align-items: flex-start;
-  align-items: flex-start;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 7.8rem 1.2rem 1.2rem 1.2rem;
+}
+.tv-pu-goal {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffe066;
+  white-space: nowrap;
+}
+.tv-pu-goal-banner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 12;
+  width: 28rem;
+  margin: 0;
+  padding: 1.1rem 1.4rem;
+  border-radius: 1rem;
+  background: #f5c518;
+  color: #17141f;
+  font-size: 2.1rem;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 0.6rem 2.4rem rgba(0, 0, 0, 0.55);
+  opacity: 1;
+  -webkit-transition: opacity 0.4s ease;
+  transition: opacity 0.4s ease;
+}
+.tv-pu-goal-banner.is-out { opacity: 0; }
+.tv-pu-goal-banner[hidden] { display: none; }
+.tv-pu-main {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  -webkit-align-items: center;
+  align-items: center;
 }
 .tv-pu-board {
   position: relative;
   -webkit-flex: 0 0 auto;
   flex: 0 0 auto;
-  width: calc(90vh - 6.8rem);
-  height: calc(90vh - 6.8rem);
+  width: 40rem;
+  height: 40rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #120e1c;
+}
+.tv-pu-cam {
+  width: 100%;
+  height: 100%;
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+  -webkit-transition: -webkit-transform 0.7s ease-in-out;
+  transition: transform 0.7s ease-in-out;
 }
 .tv-pu-svg { display: block; width: 100%; height: 100%; }
 .tv-pu-side {
-  -webkit-flex: 1 1 auto;
-  flex: 1 1 auto;
+  -webkit-flex: 0 0 22rem;
+  flex: 0 0 22rem;
+  width: 22rem;
   min-width: 0;
-  margin-left: 2.6rem;
+  margin-left: 1.2rem;
+  padding-top: 0.7rem;
   overflow: hidden;
 }
-.tv-pu-kicker { color: #ffd27a; font-size: 1.2rem; letter-spacing: 0.14em; }
+.tv-pu-kicker { color: #ffd27a; font-size: 1.05rem; letter-spacing: 0.1em; }
 .tv-pu-title {
-  margin: 0.5rem 0 0;
-  font-size: 2.7rem;
+  margin: 0.15rem 0 0;
+  font-size: 1.85rem;
   font-weight: 800;
   line-height: 1.1;
   color: #ffffff;
@@ -965,25 +1032,25 @@ body.is-couch .tv-av-ring {
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  margin-top: 1rem;
-  min-height: 2rem;
+  margin-top: 0.25rem;
+  min-height: 1.6rem;
 }
 .tv-pu-die {
   -webkit-flex: 0 0 auto;
   flex: 0 0 auto;
-  width: 5.2rem;
-  height: 5.2rem;
-  margin-right: 1.4rem;
-  border-radius: 1.1rem;
+  width: 3.3rem;
+  height: 3.3rem;
+  margin-right: 0.7rem;
+  border-radius: 0.7rem;
   background: #ffffff;
   color: #17141f;
-  font-size: 3.6rem;
+  font-size: 2.2rem;
   font-weight: 800;
-  line-height: 5.2rem;
+  line-height: 3.3rem;
   text-align: center;
   box-shadow: 0 0 1.6rem rgba(255, 196, 150, 0.45);
 }
-.tv-pu-sub { margin: 0; font-size: 1.6rem; line-height: 1.3; color: #d9cfe8; }
+.tv-pu-sub { margin: 0; font-size: 1.3rem; line-height: 1.25; color: #d9cfe8; }
 .tv-pu-card {
   margin-top: 1.1rem;
   border-radius: 1.15rem;
@@ -1006,29 +1073,29 @@ body.is-couch .tv-av-ring {
 .tv-pu-q.is-mid { font-size: 2.05rem; }
 .tv-pu-q.is-long { font-size: 1.7rem; }
 .tv-pu-a { margin: 0; padding: 0.2rem 1.4rem 1.15rem; font-size: 2.15rem; font-weight: 800; color: #ffe066; position: relative; z-index: 3; }
-.tv-pu-wk { margin-top: 1.6rem; color: #ff8a5b; font-size: 1.05rem; }
-.tv-pu-pies { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.tv-pu-wk { margin-top: 0.55rem; color: #ff8a5b; font-size: 1.05rem; }
+.tv-pu-pies { list-style: none; margin: 0.15rem 0 0; padding: 0; }
 .tv-pu-player {
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  padding: 0.3rem 0.8rem;
-  margin-bottom: 0.25rem;
-  border-radius: 0.8rem;
-  font-size: 1.5rem;
+  padding: 0.02rem 0.45rem;
+  margin-bottom: 0.06rem;
+  border-radius: 0.55rem;
+  font-size: 1.15rem;
   font-weight: 700;
 }
 .tv-pu-player.is-turn { background: rgba(255, 138, 91, 0.16); box-shadow: inset 0 0 0 2px rgba(255, 138, 91, 0.6); }
 .tv-pu-player.is-off { opacity: 0.45; }
-.tv-pu-av { width: 2.1rem; height: 2.1rem; line-height: 2.1rem; font-size: 1.05rem; margin-right: 0.8rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.tv-pu-av { width: 1.85rem; height: 1.85rem; line-height: 1.85rem; font-size: 0.95rem; margin-right: 0.55rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 .tv-pu-name { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tv-pu-pie-wrap { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 0.8rem; }
-.tv-pu-pie { width: 3.3rem; height: 3.3rem; display: block; }
+.tv-pu-pie-wrap { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 0.5rem; }
+.tv-pu-pie { width: 3.7rem; height: 3.7rem; display: block; }
 .tv-pu-pies.has-many .tv-pu-player { display: inline-block; width: 49%; vertical-align: top; font-size: 1.2rem; padding: 0.2rem 0.5rem; }
 .tv-pu-pies.has-many .tv-pu-av { display: inline-block; vertical-align: middle; width: 1.6rem; height: 1.6rem; line-height: 1.6rem; font-size: 0.85rem; margin-right: 0.4rem; }
 .tv-pu-pies.has-many .tv-pu-name { display: inline-block; vertical-align: middle; max-width: 6.5rem; }
-.tv-pu-pies.has-many .tv-pu-pie { vertical-align: middle; width: 2.2rem; height: 2.2rem; margin-left: 0.3rem; }
+.tv-pu-pies.has-many .tv-pu-pie { vertical-align: middle; width: 4.2rem; height: 4.2rem; margin-left: 0.3rem; }
 .tv-pu-player.is-team { border-left: 0.45rem solid transparent; }
 .tv-pu-player.is-pop .tv-pu-pie { -webkit-animation: tv-pu-pop 0.7s ease-out; animation: tv-pu-pop 0.7s ease-out; }
 .tv-pu-members { display: block; font-size: 1.05rem; font-weight: 600; color: #b9b0c9; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1119,6 +1186,10 @@ body.is-couch .tv-av-ring {
 .pu-token.is-new { -webkit-transition: none; transition: none; }
 .pu-tk.is-hop { -webkit-animation: pu-hop 0.23s ease-out; animation: pu-hop 0.23s ease-out; }
 .pu-token.is-turn .pu-turn-ring { -webkit-animation: pu-pulse 0.8s ease-in-out infinite alternate; animation: pu-pulse 0.8s ease-in-out infinite alternate; }
+.pu-token.is-turn .pu-pulse-ring { -webkit-animation: pu-ring 1s ease-in-out infinite; animation: pu-ring 1s ease-in-out infinite; }
+.pu-token.is-stack .pu-turn-ring { stroke-width: 6; }
+@-webkit-keyframes pu-ring { 0% { -webkit-transform: scale(0.92); opacity: 0.95; } 70% { -webkit-transform: scale(1.18); opacity: 0.25; } 100% { -webkit-transform: scale(0.92); opacity: 0.95; } }
+@keyframes pu-ring { 0% { transform: scale(0.92); opacity: 0.95; } 70% { transform: scale(1.18); opacity: 0.25; } 100% { transform: scale(0.92); opacity: 0.95; } }
 @-webkit-keyframes pu-hop { 0% { -webkit-transform: scale(1); } 45% { -webkit-transform: translateY(-14px) scale(1.18); } 100% { -webkit-transform: scale(1); } }
 @keyframes pu-hop { 0% { transform: scale(1); } 45% { transform: translateY(-14px) scale(1.18); } 100% { transform: scale(1); } }
 .tv-pu-side { -webkit-perspective: 1200px; perspective: 1200px; }
@@ -1143,8 +1214,8 @@ body.is-couch .tv-av-ring {
 
 /* Pursuit: whose turn, and the answer clock. Transform/opacity only. */
 .tv-pu-turn {
-  position: relative; display: inline-block; margin: 0.7rem 0 0; padding: 0.45rem 1.6rem 0.45rem 0.5rem; border-radius: 999px;
-  color: #120f19; font-size: 2.6rem; font-weight: 800; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  position: relative; display: inline-block; margin: 0.35rem 0 0; padding: 0.28rem 1rem 0.28rem 0.35rem; border-radius: 999px;
+  color: #120f19; font-size: 1.55rem; font-weight: 800; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 .tv-pu-turn[hidden] { display: none; }
 .tv-pu-turn::after {
@@ -1162,7 +1233,7 @@ body.is-couch .tv-av-ring {
 @keyframes tv-pu-glow { from { opacity: 0.25; } to { opacity: 1; } }
 @-webkit-keyframes tv-pu-turn-in { from { opacity: 0; -webkit-transform: translateX(-3rem) scale(0.9); } to { opacity: 1; -webkit-transform: none; } }
 @keyframes tv-pu-turn-in { from { opacity: 0; transform: translateX(-3rem) scale(0.9); } to { opacity: 1; transform: none; } }
-.tv-pu-title { font-size: 2.3rem; margin-top: 0.7rem; }
+.tv-pu-title { font-size: 1.85rem; margin-top: 0.15rem; }
 .pu-halo { opacity: 0; }
 .pu-token.is-turn .pu-halo { -webkit-animation: pu-halo 1s ease-in-out infinite alternate; animation: pu-halo 1s ease-in-out infinite alternate; }
 @-webkit-keyframes pu-halo { from { opacity: 0.15; -webkit-transform: scale(0.8); } to { opacity: 0.65; -webkit-transform: scale(1.15); } }
@@ -1201,6 +1272,6 @@ body.is-couch .tv-av-ring {
 .tv-pu.is-reveal .tv-pu-pies { margin-top: 0.9rem; }
 .tv-pu.is-reveal .tv-pu-player { padding-top: 0.15rem; padding-bottom: 0.15rem; }
 .tv-pu.is-reveal .tv-pu-av { display: none; }
-.tv-pu.is-reveal .tv-pu-pie { width: 2.4rem; height: 2.4rem; }
+.tv-pu.is-reveal .tv-pu-pie { width: 4.6rem; height: 4.6rem; }
 .tv-pu-choice { font-size: 1.55rem; }
 .tv-pu-side { position: relative; }
