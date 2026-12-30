@@ -741,3 +741,8 @@ body.t-sheet-open #gn-tip { display: none !important; }
 .t-tab-away[hidden] { display: none; }
 .t-tab-card { display: flex; flex-direction: column; align-items: center; gap: 22px; color: #ffd8a8; }
 .t-tab-ico { width: 120px; height: 90px; }
+
+/* Phone answers: a 2x2 grid so all four fit without scrolling. */
+.t-choices, #player.is-pu .t-choices, #play.is-pu .t-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.t-choice, #player.is-pu .t-choice, #play.is-pu .t-choice { flex-direction: column; justify-content: center; text-align: center; gap: 6px; min-height: 76px; padding: 10px 8px; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.t-choice .t-choice-letter { width: 26px; height: 26px; font-size: 14px; }

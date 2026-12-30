@@ -2650,6 +2650,19 @@ function puRoll() {
   spin();
 }
 
+/* Landing on a roll-again space rolls again on its own after a short beat. */
+let puAgainKey = "";
+function puAutoAgain(t) {
+  const P = (t && t.pursuit) || {};
+  if (!t || t.mode !== "pursuit" || t.stage !== "proll" || t.paused || !isMyTurn(t)) return;
+  if (!P.last || !P.last.again) return;
+  if (P.roll && P.roll.k === t.step) return;
+  const key = code + ":" + t.step;
+  if (puAgainKey === key) return;
+  puAgainKey = key;
+  setTimeout(puRoll, 900);
+}
+
 /* ---------- Pursuit: phone panel (host and players share it) ---------- */
 function puOptLabel(b, o, have) {
   const sp = b.spaces[o.s];
@@ -4742,6 +4755,7 @@ function render() {
   showRole();
   const tNow = trivia();
   syncTypedAnswerFields(tNow, tNow.stage || "lobby");
+  puAutoAgain(tNow);
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
