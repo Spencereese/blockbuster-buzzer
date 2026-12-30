@@ -32,9 +32,12 @@
   var MIN_SOLVE = 500;
   var GIFT = 300;
   var NEXT_MS = 6000;
-  var TOSS_MS = 1100;
-  var TOSS_MAX = 3;
+  var TOSS_HOLD_MS = 5000;
+  var TOSS_MS = 1300;
+  var TOSS_ANSWER_MS = 15000;
+  var TOSS_WIN_MS = 4000;
   var TOSS_BONUS = 400;
+  var TOSS_RULE = "Tiles turn over one at a time. First to buzz in and solve gets $400 and spins first.";
   var BONUS_MS = 10000;
   var BONUS_PAY = 1000;
   var SPEED_MS = 210000;
@@ -370,15 +373,29 @@
       free: onFlag(opt.free), mystery: onFlag(opt.mystery),
       toss: onFlag(opt.toss), speed: onFlag(opt.speed), bonus: onFlag(opt.bonus)
     };
-    var toss = flags.toss === 1;
-    return {
+    /* One opening Toss-Up decides who spins first, when it is turned on. */
+    var game = {
       v: 3, r: 1, n: pz.length, o: order.slice(), t: 0, pz: pz.slice(), rev: "",
-      rb: rb, tot: tot, sv: sv, fs: {}, ph: toss ? "toss" : "turn",
+      rb: rb, tot: tot, sv: sv, fs: {}, ph: flags.toss === 1 ? "toss" : "turn",
       w: -1, rot: 0, rf: 0, at: 0, nx: 0,
-      tm: timer ? 1 : 0, ts: timer || 0, td: toss ? 0 : (timer ? now + timer * 1000 : 0),
-      dbl: 0, pk: pack, opt: flags, tu: now, tc: 0, out: "", rs: now, spd: 0, bz: -1,
-      e: { id: 1, k: toss ? "toss" : "start", at: now }
+      tm: timer ? 1 : 0, ts: timer || 0, td: flags.toss !== 1 && timer ? now + timer * 1000 : 0,
+      dbl: 0, pk: pack, opt: flags, tu: now, tc: 0, tk: 3, tb: "", tl: [], tg: 0, out: "", rs: now, spd: 0, bz: -1,
+      e: { id: 1, k: flags.toss === 1 ? "toss" : "start", at: now }
     };
+    if (game.ph === "toss") {
+      var extra = tossReplacement(game);
+      if (extra >= 0) {
+        game.tq = game.pz[0];
+        game.pz[0] = extra;
+        game.tu = now + TOSS_HOLD_MS;
+        game.to = tossOrder(game);
+      } else {
+        game.ph = "turn";
+        game.e.k = "start";
+        armTurn(game, now);
+      }
+    }
+    return game;
   }
 
   function event(state, e, now) {
@@ -431,9 +448,13 @@
     s.r += 1;
     s.rev = "";
     for (var j = 0; j < s.o.length; j++) s.rb[s.o[j]] = 0;
-    s.ph = twist(s, "toss") ? "toss" : "turn";
+    s.ph = "turn";
+    clearToss(s);
     s.tu = now;
     s.tc = 0;
+    s.tk = 3;
+    s.tg = 0;
+    s.tw = "";
     s.out = "";
     s.spd = 0;
     s.rs = now;
@@ -621,7 +642,8 @@
   /* Can the player whose turn it is do `k` right now? Returns "" or why not. */
   function why(state, pid, k, v) {
     if (!state || state.ph === "over") return "The game is over.";
-    if (!(state.ph === "toss" && k === "solve") && current(state) !== pid) return "It isn't your turn.";
+    if (state.ph === "tosswon") return "Wait for the new puzzle.";
+    if (!(state.ph === "toss" && (k === "solve" || k === "buzz")) && current(state) !== pid) return "It isn't your turn.";
     var answer = puzzleOf(state).answer;
     var rev = state.rev || "";
     var ch = String(v || "").toUpperCase();
@@ -649,9 +671,18 @@
       if (num(state.rb, pid) < VOWEL_COST) return "A vowel costs " + VOWEL_COST + ".";
       return "";
     }
+    if (k === "buzz") {
+      if (state.ph !== "toss") return "Not now.";
+      if ((state.o || []).indexOf(pid) === -1) return "You aren't in this game.";
+      if (tossIsOut(state, pid)) return "You're out of this Toss-Up.";
+      if (state.tb) return "Someone else buzzed in.";
+      if (tossHold(state)) return "Wait for the first tile.";
+      return "";
+    }
     if (k === "solve") {
       if (state.ph === "toss") {
-        if ((state.out || "").indexOf(pid + ",") !== -1) return "You already buzzed.";
+        if (tossIsOut(state, pid)) return "You're out of this Toss-Up.";
+        if (state.tb !== pid) return "Buzz in first.";
         if (!letters(v)) return "Type your answer.";
         return "";
       }
@@ -669,6 +700,7 @@
 
   /* Apply one move. rng picks the wedge. Returns { ok, state, err }. */
   function act(state, pid, k, v, now, rng) {
+    if (state && state.ph === "toss" && state.tk !== 3) state = readyToss(state, now);
     var err = why(state, pid, k, v);
     if (err) return { ok: false, state: state, err: err };
     rng = rng || Math.random;
@@ -738,19 +770,28 @@
       }
       return { ok: true, state: s };
     }
+    if (k === "buzz") {
+      s.trem = s.tu ? Math.max(0, s.tu - now) : TOSS_MS;
+      s.tb = pid;
+      s.tu = now + TOSS_ANSWER_MS;
+      event(s, { k: "tbuzzin", p: pid }, now);
+      return { ok: true, state: s };
+    }
     if (k === "solve") {
       if (s.ph === "toss") {
+        if (s.tu && now >= s.tu) return { ok: true, state: tossFail(s, pid, now, "ttime") };
         if (letters(v) === letters(answer)) {
           s.rb[pid] = num(s.rb, pid) + TOSS_BONUS;
           var at = s.o.indexOf(pid);
           if (at >= 0) s.t = at;
-          s.ph = "turn";
-          s.tu = 0;
-          armTurn(s, now);
+          s.ph = "tosswon";
+          s.tw = pid;
+          s.tu = now + TOSS_WIN_MS;
+          s.td = 0;
+          s.tp = tossAfter(s);
           event(s, { k: "tbuzz", p: pid, amt: TOSS_BONUS }, now);
         } else {
-          s.out = (s.out || "") + pid + ",";
-          event(s, { k: "tmiss", p: pid }, now);
+          return { ok: true, state: tossFail(s, pid, now, "tmiss") };
         }
         return { ok: true, state: s };
       }
@@ -808,32 +849,171 @@
     var w = wedgeNow(state, state ? state.w : -1);
     return roundCash((w.v || 0) * cashMul(state));
   }
-  function nextTossLetter(answer, rev) {
-    var order = "RSTLNE";
-    var i, ch, rest;
-    for (i = 0; i < order.length; i++) {
-      ch = order.charAt(i);
-      if (answer.indexOf(ch) !== -1 && (rev || "").indexOf(ch) === -1) return ch;
+  function tossChars(answer) {
+    return String(answer || "").toUpperCase().replace(/\s+/g, "");
+  }
+  function tossOrder(state) {
+    var chars = tossChars(puzzleOf(state).answer);
+    var order = [], i, j, tmp;
+    var text = String(state.pz && state.pz[(state.r || 1) - 1]) + ":" + String(state.rs || 0) + ":" + chars;
+    var seed = 17;
+    for (i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) % 2147483647;
+    if (!seed) seed = 17;
+    for (i = 0; i < chars.length; i++) if (isLetter(chars.charAt(i))) order.push(i);
+    for (i = order.length - 1; i > 0; i--) {
+      seed = (seed * 48271) % 2147483647;
+      j = seed % (i + 1);
+      tmp = order[i]; order[i] = order[j]; order[j] = tmp;
     }
-    rest = hidden(answer, rev, CONSONANTS);
-    return rest.length ? rest[0] : "";
+    return order;
+  }
+  function clearToss(s) {
+    delete s.tq;
+    delete s.tp;
+    delete s.to;
+    delete s.tl;
+    delete s.tb;
+    delete s.trem;
+  }
+  function tossIsOut(state, pid) {
+    return ("," + (state.out || "")).indexOf("," + pid + ",") !== -1;
+  }
+  function tossAllOut(state) {
+    var o = state.o || [];
+    for (var i = 0; i < o.length; i++) if (!tossIsOut(state, o[i])) return false;
+    return true;
+  }
+  function tossAfter(state) {
+    return typeof state.tq === "number" && state.tq >= 0 ? state.tq : tossReplacement(state);
+  }
+  function endToss(state, now, all) {
+    var s = state;
+    s.ph = "tosswon";
+    s.tw = "";
+    s.tb = "";
+    s.tu = now + TOSS_WIN_MS;
+    s.td = 0;
+    s.tg = 0;
+    s.tp = tossAfter(s);
+    event(s, { k: "tossend", all: all ? 1 : 0 }, now);
+    return s;
+  }
+  function tossFail(state, pid, now, kind) {
+    var s = state;
+    if (!tossIsOut(s, pid)) s.out = (s.out || "") + pid + ",";
+    if (s.tb === pid) {
+      s.tb = "";
+      s.tu = now + Math.max(300, typeof s.trem === "number" ? s.trem : TOSS_MS);
+      delete s.trem;
+    }
+    event(s, { k: kind, p: pid }, now);
+    if (tossAllOut(s)) return endToss(s, now, true);
+    return s;
+  }
+  function tossHold(state) {
+    return !!(state && state.ph === "toss" && !state.tc);
+  }
+  /* Saved games using the old letter-by-letter Toss-Up keep what was shown. */
+  function readyToss(state, now) {
+    if (state.tk === 3) return state;
+    var s = clone(state);
+    var chars = tossChars(puzzleOf(s).answer);
+    var shown = [], i;
+    s.o = s.o || [];
+    s.rev = s.rev || "";
+    s.rb = s.rb || {};
+    for (i = 0; i < chars.length; i++) {
+      if (isLetter(chars.charAt(i)) && s.rev.indexOf(chars.charAt(i)) !== -1) shown.push(i);
+    }
+    s.tk = 3;
+    s.tg = 0;
+    s.tb = "";
+    s.out = s.out || "";
+    s.to = tossOrder(s).filter(function (n) { return shown.indexOf(n) === -1; });
+    s.tl = shown;
+    s.tc = shown.length;
+    s.rev = "";
+    s.tu = now + (shown.length ? TOSS_MS : TOSS_HOLD_MS);
+    return s;
+  }
+  function tossBase(s, now) {
+    if (typeof s.tu === "number" && s.tu > 0 && s.tu <= now && now - s.tu < 1500) return s.tu;
+    return now;
   }
   function revealToss(state, now) {
     if (!state || state.ph !== "toss") return state;
-    var s = clone(state);
-    var answer = puzzleOf(s).answer;
-    var ch = nextTossLetter(answer, s.rev);
-    s.tc = (s.tc || 0) + 1;
-    if (!ch || s.tc > TOSS_MAX || hidden(answer, s.rev).length <= 1) {
-      s.ph = "turn";
-      s.tu = 0;
-      armTurn(s, now);
-      event(s, { k: "tossend" }, now);
-      return s;
+    var s = clone(readyToss(state, now));
+    if (s.tb) return now >= s.tu ? tossFail(s, s.tb, now, "ttime") : state;
+    if (tossAllOut(s)) return endToss(s, now, true);
+    if (!s.to) s.to = tossOrder(s);
+    if (!s.tl) s.tl = [];
+    var base = tossBase(s, now);
+    if (s.to.length) {
+      s.tl.push(s.to.shift());
+      s.tc = s.tl.length;
     }
-    s.rev += ch;
-    s.tu = now + TOSS_MS;
-    event(s, { k: "toss", l: ch, n: count(answer, ch) }, now);
+    if (!s.to.length) return endToss(s, now, false);
+    s.tu = base + TOSS_MS;
+    event(s, { k: "toss" }, now);
+    return s;
+  }
+  function usedPuzzles(state) {
+    var used = ((state && state.pz) || []).slice();
+    used = used.concat((state && state.tx) || []);
+    if (state && typeof state.tq === "number" && state.tq >= 0) used.push(state.tq);
+    if (state && typeof state.bz === "number" && state.bz >= 0) used.push(state.bz);
+    return used;
+  }
+  /* Same saved state always picks the same replacement, whichever device
+     applies the answer. */
+  function tossReplacement(state) {
+    var used = usedPuzzles(state);
+    var list = puzzles();
+    var text = used.join(",") + ":" + (state.r || 1) + ":" + (state.rs || 0);
+    var seed = 17, i;
+    for (i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) % 2147483647;
+    function rng() {
+      seed = (seed * 48271) % 2147483647;
+      if (!seed) seed = 17;
+      return seed / 2147483647;
+    }
+    var picked = pickPuzzles(1, used, rng, state.pk || (state.opt && state.opt.pack) || "mix");
+    if (picked.length && used.indexOf(picked[0]) === -1) return picked[0];
+    for (i = 0; i < list.length; i++) {
+      if (list[i] && list[i][1] && used.indexOf(i) === -1) return i;
+    }
+    return -1;
+  }
+  function finishTossWin(state, now) {
+    if (!state || state.ph !== "tosswon") return state;
+    var s = clone(state);
+    var moneyKept = s.rb || {};
+    var old = s.pz[s.r - 1];
+    var reserved = typeof s.tq === "number" && s.tq >= 0;
+    var idx;
+    delete s.tq;
+    if (reserved) idx = state.tq;
+    else {
+      idx = typeof s.tp === "number" && s.tp >= 0 ? s.tp : tossReplacement(s);
+      if (idx >= 0 && usedPuzzles(s).indexOf(idx) !== -1) idx = tossReplacement(s);
+    }
+    if (idx >= 0) {
+      s = newPuzzle(s, idx, now);
+    }
+    s.rb = moneyKept;
+    s.rev = "";
+    s.ph = "turn";
+    s.tu = 0;
+    s.tg = 0;
+    s.out = "";
+    s.rs = now;
+    var at = s.o.indexOf(s.tw);
+    if (at >= 0) s.t = at;
+    clearToss(s);
+    var won = !!s.tw;
+    s.tw = "";
+    armTurn(s, now);
+    event(s, { k: "tnew", p: current(s), none: won ? 0 : 1 }, now);
     return s;
   }
   /* Bonus reveals R S T L N E first. Prefer a leftover puzzle that still
@@ -853,7 +1033,7 @@
     return n;
   }
   function sparePuzzle(state) {
-    var used = (state && state.pz) || [];
+    var used = usedPuzzles(state);
     var list = puzzles();
     var i, p, ans, score, best = -1, bestScore = -1;
     for (i = 0; i < list.length; i++) {
@@ -998,8 +1178,9 @@
 
   /* Host tools. */
   function skipTurn(state, now) {
-    if (!state || state.ph === "over" || state.ph === "solved") return state;
+    if (!state || state.ph === "over" || state.ph === "solved" || state.ph === "tosswon") return state;
     var s = clone(state);
+    if (s.ph === "toss") return endToss(s, now, false);
     event(s, { k: "skip", p: current(s) }, now);
     pass(s, now);
     return s;
@@ -1023,6 +1204,12 @@
   function newPuzzle(state, idx, now) {
     if (!state || state.ph === "over") return state;
     var s = clone(state);
+    var previous = s.pz[s.r - 1];
+    s.tx = s.tx || [];
+    if (typeof previous === "number" && previous !== idx && s.tx.indexOf(previous) === -1) s.tx.push(previous);
+    if (typeof s.tq === "number" && s.tq >= 0 && s.tq !== idx && s.tx.indexOf(s.tq) === -1) s.tx.push(s.tq);
+    clearToss(s);
+    s.tw = "";
     s.pz[s.r - 1] = idx;
     s.rev = "";
     for (var i = 0; i < s.o.length; i++) s.rb[s.o[i]] = 0;
@@ -1043,8 +1230,12 @@
     if (at < s.t) s.t -= 1;
     if (s.t >= s.o.length) s.t = 0;
     if (wasTurn && (s.ph === "spun" || s.ph === "letter")) s.ph = "turn";
-    if (wasTurn) armTurn(s, now);
+    if (wasTurn && s.ph !== "toss" && s.ph !== "tosswon") armTurn(s, now);
     event(s, { k: "drop", p: pid }, now);
+    if (s.ph === "toss") {
+      if (s.tb === pid) return tossFail(s, pid, now, "tleave");
+      if (tossAllOut(s)) return endToss(s, now, true);
+    }
     return s;
   }
 
@@ -1231,11 +1422,14 @@
     var cls = opts.tile || "wl-tile";
     var grid = layout(puzzleOf(state).answer);
     var rev = state && state.rev || "";
-    var all = !!(state && (state.ph === "solved" || state.ph === "over"));
+    var all = !!(state && (state.ph === "solved" || state.ph === "over" || state.ph === "tosswon"));
     var before = opts.before;
     var delay = 0;
     var html = "";
     var r, c, cell, letter, open, fresh, style, usedRows, u;
+    var positional = !!(state && state.ph === "toss" && state.tk === 3);
+    var positions = positional && state.tl || [];
+    var pos = 0;
     usedRows = [];
     for (r = 0; r < 4; r++) {
       for (c = 0; c < 14; c++) {
@@ -1252,9 +1446,11 @@
         if (cell === "") { html += '<span class="' + cls + ' is-dead"></span>'; continue; }
         if (cell === "_") { html += '<span class="' + cls + '"></span>'; continue; }
         letter = isLetter(cell);
-        open = !letter || rev.indexOf(cell) !== -1 || all;
-        if (!open) { html += '<span class="' + cls + ' is-on"></span>'; continue; }
+        var here = pos++;
+        open = !letter || rev.indexOf(cell) !== -1 || all || (positional && positions.indexOf(here) !== -1);
+        if (!open) { html +=  '<span class="' + cls + ' is-on"></span>'; continue; }
         fresh = !!(opts.flip && letter && before != null && before.indexOf(cell) === -1 && (rev.indexOf(cell) !== -1 || all));
+        if (positional) fresh = !!(opts.flip && letter && here === positions[positions.length - 1]);
         style = fresh ? ' style="-webkit-animation-delay:' + delay + "s;animation-delay:" + delay + 's"' : "";
         if (fresh) delay = Math.min(delay + 0.12, 1.2);
         html += '<span class="' + cls + " is-on is-show" + (fresh ? " is-new" : "") + '"' + style + ">" + (open ? escTile(cell) : "") + "</span>";
@@ -1270,20 +1466,48 @@
     return out;
   }
 
+  function tossInputKind(move) {
+    if (!move) return "";
+    /* The existing database rules allow these two moves without changes.
+       A solve input with no answer is the opening buzz. */
+    if (move.k === "buzz") return "buzz";
+    if (move.k === "solve") return letters(move.v) ? "solve" : "buzz";
+    return "";
+  }
   function buzzToss(state, wheel, now) {
     if (!state || !wheel || !wheel.in) return null;
     var a = typeof wheel.a === "number" ? wheel.a : 0;
-    var answer = puzzleOf(state).answer;
-    var i, pid, move, res, s = null;
-    for (i = 0; i < state.o.length; i++) {
-      pid = state.o[i];
+    var o = state.o || [], i, pid, move, kind, res;
+    if (state.tb) {
+      pid = state.tb;
       move = wheel.in[pid];
-      if (!move || move.k !== "solve" || move.a !== a) continue;
-      if ((state.out || "").indexOf(pid + ",") !== -1) continue;
-      res = act(s || state, pid, "solve", move.v, now);
-      if (!res.ok) continue;
-      s = res.state;
-      if (s.ph !== "toss") return s;
+      if (move && move.a === a && tossInputKind(move) === "solve") {
+        res = act(state, pid, "solve", move.v, now);
+        if (res.ok) return res.state;
+      }
+      return null;
+    }
+    /* If several buzzes reach the same transaction, all devices choose the
+       same one. The Firebase transaction commits only one winner. */
+    var start = o.length ? (state.tl || []).length % o.length : 0;
+    for (i = 0; i < o.length; i++) {
+      pid = o[(start + i) % o.length];
+      move = wheel.in[pid];
+      if (!move || move.a !== a || tossInputKind(move) !== "buzz") continue;
+      res = act(state, pid, "buzz", "", now);
+      if (res.ok) return res.state;
+    }
+    return null;
+  }
+  function tossDepartures(state, opts, now) {
+    if (!opts || !opts.seated) return state;
+    var i, pid, s = state;
+    var list = (state.o || []).slice();
+    for (i = 0; i < list.length && s.ph === "toss"; i++) {
+      pid = list[i];
+      if (opts.seated.indexOf(pid) !== -1 || tossIsOut(s, pid)) continue;
+      if (s === state) s = clone(state);
+      s = tossFail(s, pid, now, "tleave");
     }
     return s;
   }
@@ -1334,10 +1558,33 @@
       if (!state.nx || now < state.nx) return { changed: false, wheel: wheel };
       state = nextRound(state, now, order);
     } else if (state.ph === "toss") {
-      prev = buzzToss(state, wheel, now);
-      if (prev) state = prev;
-      else if (!state.tu || now >= state.tu) state = revealToss(state, now);
-      else return { changed: false, wheel: wheel };
+      var migrated = state.tk !== 3;
+      state = readyToss(state, now);
+      prev = tossDepartures(state, opts, now);
+      if (prev !== state) state = prev;
+      else if (typeof wheel.drop === "string" && (opts.drop === wheel.drop || opts.canDrop) && dropPlayer(state, wheel.drop, now) !== state) {
+        state = dropPlayer(state, wheel.drop, now);
+      } else if (tossAllOut(state)) state = endToss(clone(state), now, true);
+      else {
+        prev = state.tb && state.tu && now >= state.tu ? null : buzzToss(state, wheel, now);
+        if (prev) state = prev;
+        else if (!state.tu || now >= state.tu) {
+          if (state.tb && !state.tu) {
+            state = clone(state);
+            state.tu = now + TOSS_ANSWER_MS;
+          } else state = revealToss(state, now);
+        } else if (!migrated) {
+          /* Discard inputs that lost a race so phones do not keep retrying them. */
+          if (!wheel.in || !Object.keys(wheel.in).length) return { changed: false, wheel: wheel };
+          out = copyWheel(wheel);
+          out.in = null;
+          if (out.hb !== undefined) delete out.hb;
+          return { changed: true, wheel: out };
+        }
+      }
+    } else if (state.ph === "tosswon") {
+      if (state.tu && now < state.tu) return { changed: false, wheel: wheel };
+      state = finishTossWin(state, now);
     } else if (state.ph === "bonus") {
       turn = current(state);
       a = typeof wheel.a === "number" ? wheel.a : 0;
@@ -1437,10 +1684,14 @@
       case "free": return { text: "Free Spin. " + who + " saves it for a miss or a Bankrupt.", tone: "good" };
       case "save": return { text: "Free Spin used. " + who + " stays in.", tone: "good" };
       case "mystery": return { text: e.good ? "Mystery. " + who + " got " + money(e.amt) + ". Pick a consonant." : "Mystery. " + who + " loses half, " + money(e.amt) + ".", tone: e.good ? "good" : "bad" };
-      case "toss": return { text: L ? "Toss-up. " + L + " shows. Buzz in on your phone." : "Toss-up. Buzz in when you know it.", tone: "" };
+      case "toss": return { text: "Toss-Up. " + TOSS_RULE, tone: "" };
       case "tbuzz": return { text: who + " got the toss-up. +" + money(e.amt) + " and first spin.", tone: "good" };
+      case "tbuzzin": return { text: who + " buzzed in", tone: "" };
+      case "ttime": return { text: who + " ran out of time and is out of this Toss-Up.", tone: "" };
+      case "tleave": return { text: who + " left and is out of this Toss-Up.", tone: "" };
       case "tmiss": return { text: "Not it, " + who + ". You're out of this toss-up.", tone: "" };
-      case "tossend": return { text: "Toss-up over. Spin when it's your turn.", tone: "" };
+      case "tossend": return { text: e.all ? "Nobody got the Toss-Up. A new puzzle is next." : "All tiles are turned over. Nobody wins money.", tone: "" };
+      case "tnew": return { text: "New puzzle! " + who + ", you spin first.", tone: "good" };
       case "speed": return { text: "Speed round. Every consonant pays " + money(SPEED_PAY) + ". No wheel.", tone: "" };
       case "bonus": return { text: who + " plays the bonus puzzle. 10 seconds.", tone: "good" };
       case "bgood": return { text: who + " solved the bonus. +" + money(e.amt), tone: "good" };
@@ -1463,7 +1714,7 @@
     AVATARS: AVATARS, VOWELS: VOWELS, CONSONANTS: CONSONANTS, WEDGES: WEDGES, SPECIAL: SPECIAL, MISFORTUNE: MISFORTUNE,
     PACKS: PACKS, ROUND_CHOICES: ROUND_CHOICES, TIMER_CHOICES: TIMER_CHOICES,
     SPIN_MS: SPIN_MS, VOWEL_COST: VOWEL_COST, MIN_SOLVE: MIN_SOLVE, GIFT: GIFT, NEXT_MS: NEXT_MS, STEP: STEP,
-    TOSS_BONUS: TOSS_BONUS, BONUS_PAY: BONUS_PAY, SPEED_PAY: SPEED_PAY, SPEED_MS: SPEED_MS,
+    TOSS_BONUS: TOSS_BONUS, TOSS_HOLD_MS: TOSS_HOLD_MS, TOSS_MS: TOSS_MS, TOSS_ANSWER_MS: TOSS_ANSWER_MS, tossIsOut: tossIsOut, tossDepartures: tossDepartures, TOSS_WIN_MS: TOSS_WIN_MS, TOSS_RULE: TOSS_RULE, tossHold: tossHold, finishTossWin: finishTossWin, BONUS_PAY: BONUS_PAY, SPEED_PAY: SPEED_PAY, SPEED_MS: SPEED_MS,
     DEFAULT_TURN_SEC: DEFAULT_TURN_SEC, SOLVE_HOLD_MS: SOLVE_HOLD_MS, turnSec: turnSec, timerOn: timerOn, armTurn: armTurn, turnLeft: turnLeft, turnFrac: turnFrac, expireTurn: expireTurn, holdSolve: holdSolve, releaseSolve: releaseSolve,
     isLetter: isLetter, isVowel: isVowel, isConsonant: isConsonant, letters: letters, count: count,
     hidden: hidden, allShown: allShown, layout: layout, boardFits: boardFits, puzzleOf: puzzleOf, current: current,

@@ -1236,3 +1236,17 @@ body.wl-lobby-on .game-lights { opacity: 0.95; }
 #gear-sheet .wl-opts { margin-top: 12px; }
 #gear-sheet .fine { color: #d5deea; }
 body.wl-lobby-on .wl-host-row { margin-bottom: 6px; }
+
+.wl-toss-phone {
+  margin: 8px 0 12px; padding: 12px 14px; border-radius: 12px;
+  background: #f5c518; color: #1a1208;
+  font-size: 18px; font-weight: 800; line-height: 1.35; text-align: center;
+  word-wrap: break-word;
+}
+
+.wl-buzz {
+  width: 100%; min-height: 112px; font-size: 36px; font-weight: 900;
+  background: #f5c518; color: #1a1208; border: 2px solid #ffe9a8; border-radius: 18px;
+}
+.wl-buzz:disabled { background: #263650; color: #ffffff; border-color: #8190aa; opacity: 1; }
+.wl-toss-count { text-align: center; font-size: 22px; font-weight: 800; color: #fff8e8; }

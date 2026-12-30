@@ -798,3 +798,35 @@ body.tv {
   .wl-right { -webkit-flex-basis: 32vh; flex-basis: 32vh; max-width: 32vh; }
   .wl-tile { height: 3.3rem; line-height: 3.3rem; font-size: 1.7rem; }
 }
+
+/* Toss-Up: a separate card above the board, so the puzzle stays readable. */
+.tv-game:not([hidden]) { padding-left: 0.5rem; }
+.wl-toss {
+  -webkit-flex: 0 0 auto; flex: 0 0 auto;
+  margin: 0 0 1rem; padding: 0.8rem 1.3rem;
+  background: #f5c518; color: #1a1208;
+  border: 0.2rem solid #ffe9a8; border-radius: 0.9rem;
+  text-align: center;
+}
+.wl-toss p { margin: 0; color: #1a1208; word-wrap: break-word; }
+.wl-toss .wl-toss-title {
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-size: 4.4rem; font-weight: 900; line-height: 1.05; text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.wl-toss .wl-toss-rule { margin-top: 0.35rem; font-size: 1.7rem; font-weight: 800; line-height: 1.25; }
+.wl-toss .wl-toss-note { margin-top: 0.3rem; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.wl-toss.is-run { background: #10243f; border-color: #e8b923; padding: 0.55rem 1.2rem; }
+.wl-toss.is-run p { color: #fff8e8; }
+.wl-toss.is-run .wl-toss-title { color: #ffe9a8; font-size: 2.3rem; }
+.wl-toss.is-run .wl-toss-rule { font-size: 1.6rem; }
+.wl-toss.is-run .wl-toss-note { font-size: 1.35rem; }
+.wl-toss.is-win .wl-toss-title { font-size: 3.3rem; }
+.is-toss > .wl-left > .wl-banner, .is-toss > .wl-left > .wl-used { display: none; }
+
+.is-toss > .wl-left > #wl-cat { margin-bottom: 0.8rem; }
+.wl-toss.is-win { padding: 0.6rem 1.3rem; }
+.wl-toss.is-win.long-name .wl-toss-title { font-size: 2.6rem; }
+.is-toss > .wl-left > .wl-board { margin-top: 0.15rem; }
+
+.wl-toss .wl-toss-note { word-wrap: break-word; }
