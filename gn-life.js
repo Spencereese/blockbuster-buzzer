@@ -53,7 +53,7 @@
   document.addEventListener("keydown", markGesture, true);
   document.addEventListener("mousedown", markGesture, true);
 
-  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", charades: "charades", dialin: "dialin", doodle: "doodle", punchline: "punchline", priorities: "priorities", mole: "mole", wtj: "wtj", ridgefire: "ridgefire", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", dungeons: "dungeons", ringout: "ringout", buzzer: "room", room: "room", lobby: "lobby" };
+  var FOLDERS = { trivia: "trivia", wheel: "wheel", close: "close", survey: "survey", charades: "charades", dialin: "dialin", doodle: "doodle", punchline: "punchline", priorities: "priorities", mole: "mole", wtj: "wtj", ridgefire: "ridgefire", blockbuster: "blockbuster", take5tv: "take5tv", words: "words", halls: "halls", dungeons: "dungeons", ringout: "ringout", buzzer: "room", room: "room", lobby: "lobby" };
   var room = null;
   var ctx = null;
   var styled = false;

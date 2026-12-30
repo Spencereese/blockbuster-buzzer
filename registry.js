@@ -46,7 +46,7 @@
    Borders (line) need about 3:1 against the surface behind them.
 */
 window.HUB = {
-  version: "2.142.26",
+  version: "2.142.27",
   feedbackEmail: "spencer-reese21-szdk6e+feedback@mail.grokbot.com",
   companions: [
     {
@@ -1589,6 +1589,58 @@ window.HUB = {
       }
     },
     {
+      id: "survey",
+      title: "Survey Showdown",
+      blurb: "Buzz in, fill the board, steal the bank.",
+      players: [2, 10],
+      mins: 20,
+      href: "companions/survey/index.html",
+      mark: "100",
+      icon: "tv",
+      ready: true,
+      category: "game",
+      shelf: "party",
+      theme: {
+        bg: "#071433",
+        bgGlow: "#1a3f8a",
+        bgDeep: "#040b1c",
+        surface: "#10244f",
+        surface2: "#0c1c40",
+        ink: "#f7f1d8",
+        inkDim: "#d5def0",
+        accent: "#f0c14a",
+        accentHi: "#ffe08a",
+        accentInk: "#1a1408",
+        line: "rgba(240, 193, 74, 0.6)",
+        danger: "#e23b3b",
+        dangerHi: "#ff8a7a",
+        bar: "rgba(7, 20, 51, 0.94)",
+        barInk: "#f0c14a",
+        glow: "rgba(240, 193, 74, 0.35)",
+        markFrom: "#1a3f8a",
+        markTo: "#0c2a62",
+        markInk: "#ffe08a",
+        title: "#ffe08a",
+        focus: "#ffe08a",
+        hot: "#ffe08a",
+        overBg: "#5a1830",
+        overInk: "#f7f1d8",
+        bannerBg: "rgba(7, 20, 51, 0.92)",
+        themeColor: "#071433",
+        scheme: "dark",
+        cardBg: "linear-gradient(160deg, #f0c14a 0%, #1a3f8a 55%, #071433 100%)"
+      },
+      rules: {
+        summary: [
+          "Two teams. Gold vs Blue. Tap a name in the lobby to switch sides.",
+          "Face-off: buzz in and type an answer. The top survey answer wins control.",
+          "The controlling team fills the board. Three misses and the other team can steal.",
+          "Answers are auto-judged. The host only starts and advances the show.",
+          "Fast Money: five quick prompts. Hit 200 for the jackpot."
+        ]
+      }
+    },
+    {
       id: "timer",
       title: "Timer",
       blurb: "A countdown.",
@@ -1638,7 +1690,7 @@ window.HUB = {
    and by every game's own join field.
    Order is the home list and the TV picker. Helpers that are not tiles
    stay at the end. */
-window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
+window.HUB.GAMES = ["trivia", "roadtrip", "quiz", "pursuit", "likely", "fibhunt", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "words", "halls", "dungeons", "ringout", "buzzer", "spontuneous", "lobby"];
 window.HUB.hop = function (game, href, code, name, emu) {
   var list = window.HUB.GAMES;
   if (!game || list.indexOf(game) === -1) return "";

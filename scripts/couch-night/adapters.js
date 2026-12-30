@@ -96,6 +96,35 @@ async function playTriviaLike(session, game) {
   await lib.sleep(800);
 }
 
+async function playSurvey(session) {
+  const deadline = Date.now() + 25000;
+  while (Date.now() < deadline) {
+    for (let i = 0; i < session.phones.length; i++) {
+      const phone = session.phones[i];
+      await lib.clickIf(phone, "#buzz", 400);
+      if (await lib.visible(phone, "#ans")) {
+        const prompt = ((await session.tv.locator("#sv-prompt").innerText().catch(function () { return ""; })) || "").trim();
+        let guess = "toothbrush";
+        try {
+          const packs = await session.tv.evaluate(function () { return window.SurveyPacks; });
+          const all = [];
+          Object.keys((packs && packs.packs) || {}).forEach(function (id) {
+            ((packs.packs[id] && packs.packs[id].qs) || []).forEach(function (q) { all.push(q); });
+          });
+          const hit = all.filter(function (q) { return q.q === prompt; })[0];
+          if (hit && hit.a && hit.a[0]) guess = hit.a[0].t;
+        } catch (e) {}
+        await phone.fill("#ans", guess).catch(function () {});
+        await lib.clickIf(phone, "#ans-send", 800);
+      }
+      await lib.clickIf(phone, "#play", 400);
+    }
+    const phase = ((await session.tv.locator("#sv-phase").innerText().catch(function () { return ""; })) || "");
+    if (/answer|steal|reveal|Fast Money|Board/i.test(phase)) break;
+    await lib.sleep(400);
+  }
+}
+
 async function playClose(session) {
   for (let i = 0; i < session.phones.length; i++) {
     const phone = session.phones[i];
@@ -807,6 +836,7 @@ const adapters = {
   roadtrip: { play: function (s, g) { return playStandard(s, g, playRoadtrip); } },
   wheel: { play: function (s, g) { return playStandard(s, g, playWheel); } },
   close: { play: function (s, g) { return playStandard(s, g, playClose); } },
+  survey: { play: function (s, g) { return playStandard(s, g, playSurvey); } },
   charades: { play: function (s, g) { return playStandard(s, g, playCharades); } },
   dialin: {
     play: async function (s, g) {

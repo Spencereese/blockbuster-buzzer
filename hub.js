@@ -45,6 +45,7 @@
     { id: "fibhunt", players: [2, 10], occasion: ["party"], href: "companions/fibhunt/index.html", blurb: "Write a fake answer, then find the real one." },
     { id: "wheel", players: [2, 8], occasion: ["family", "party", "couples"], href: "companions/wheel/index.html", blurb: "Spin, call letters, and solve the puzzle. Watch out for Misfortune." },
     { id: "close", players: [2, 10], occasion: ["family", "party", "couples"], href: "companions/close/index.html", blurb: "Guess the weird number. Closest without going over wins." },
+    { id: "survey", players: [2, 10], occasion: ["family", "party"], href: "companions/survey/index.html", blurb: "Buzz in, fill the board, steal the bank." },
     { id: "charades", players: [2, 12], occasion: ["family", "party"], href: "companions/charades/index.html", blurb: "Act the clue. No talking. Your team guesses." },
     { id: "doodle", players: [3, 10], occasion: ["party", "family"], href: "companions/doodle/index.html", blurb: "Write it, draw it, guess it. See how it goes wrong." },
     { id: "punchline", players: [3, 10], occasion: ["party", "family"], href: "companions/punchline/index.html", blurb: "Write the funnier line. The room votes." },

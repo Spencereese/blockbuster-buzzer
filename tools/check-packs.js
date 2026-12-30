@@ -389,6 +389,46 @@ const closeOrder = (close.CloseEnoughPacks && close.CloseEnoughPacks.order) || [
 if (!closePacks.family || !Array.isArray(closePacks.family.prompts)) fail("close: missing family prompts");
 else checkTextList("close.family", closePacks.family.prompts, { min: 36, maxLen: 90, minLen: 10 });
 
+/* ---------- Survey Showdown ---------- */
+const survey = loadWindow(["companions/survey/packs.js"]);
+const surveyPacks = (survey.SurveyPacks && survey.SurveyPacks.packs) || {};
+const surveyOrder = (survey.SurveyPacks && survey.SurveyPacks.order) || [];
+let surveyTotal = 0;
+["classic", "everyday", "food", "family", "chaos"].forEach(function (id) {
+  if (surveyOrder.indexOf(id) === -1) fail("survey: order missing " + id);
+  const pack = surveyPacks[id];
+  if (!pack || !Array.isArray(pack.qs)) { fail("survey: missing pack " + id); return; }
+  if (pack.qs.length < 20) fail("survey." + id + ": has " + pack.qs.length + " (needs 20)");
+  surveyTotal += pack.qs.length;
+  const ids = {};
+  const seen = [];
+  pack.qs.forEach(function (row, i) {
+    const where = "survey." + id + "#" + (i + 1);
+    if (!row || typeof row.id !== "string" || typeof row.q !== "string") { fail(where + ": malformed"); return; }
+    if (ids[row.id]) fail(where + ": duplicate id " + row.id);
+    ids[row.id] = 1;
+    if (!row.q.trim() || row.q.length > 90) fail(where + ": bad question length");
+    if (hasEmoji(row.q)) fail(where + ": emoji is not allowed");
+    if (!Array.isArray(row.a) || row.a.length < 5 || row.a.length > 8) fail(where + ": needs 5-8 answers");
+    let sum = 0;
+    (row.a || []).forEach(function (ans, j) {
+      const aw = where + ".a" + (j + 1);
+      if (!ans || typeof ans.t !== "string" || !ans.t.trim()) fail(aw + ": missing label");
+      if (typeof ans.p !== "number" || ans.p < 1) fail(aw + ": bad points");
+      if (!Array.isArray(ans.s) || !ans.s.length) fail(aw + ": needs synonyms");
+      if (hasEmoji(ans.t)) fail(aw + ": emoji is not allowed");
+      sum += ans.p || 0;
+    });
+    if (sum < 90 || sum > 110) fail(where + ": points sum " + sum + " (need about 95-100)");
+    for (let s = 0; s < seen.length; s++) {
+      if (nearDup(row.q, seen[s].q)) { fail(where + ": duplicate of " + seen[s].where); break; }
+    }
+    seen.push({ q: row.q, where: where });
+  });
+});
+if (surveyOrder.indexOf("mix") === -1) fail("survey: order missing mix");
+if (surveyTotal < 100) fail("survey: has " + surveyTotal + " prompts (needs 100)");
+
 /* ---------- Charades ---------- */
 const charades = loadWindow(["companions/charades/packs.js"]);
 const chPacks = (charades.CharadesPacks && charades.CharadesPacks.packs) || {};
@@ -457,7 +497,7 @@ Object.keys(counts).forEach(function (set) {
     " | easy " + tiers[set][1] + ", medium " + tiers[set][2] + ", hard " + tiers[set][3]);
 });
 console.log("  punchline " + punchItems.length + " (family " + punchFamily + ", adults " + punchAdult + "), priorities packs checked, dial-in packs checked");
-console.log("  wheel " + puzzles.length + ", roadtrip " + roadPack.length + ", charades/wtj/close/blockbuster/codenames checked");
+console.log("  wheel " + puzzles.length + ", roadtrip " + roadPack.length + ", survey " + surveyTotal + ", charades/wtj/close/blockbuster/codenames checked");
 warnings.forEach(function (w) { console.log("warn  " + w); });
 errors.forEach(function (e) { console.log("ERROR " + e); });
 console.log(errors.length ? errors.length + " problem(s)" : "Packs OK");
