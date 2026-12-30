@@ -57,9 +57,16 @@
   var hadController = !!navigator.serviceWorker.controller;
   var reloading = false;
 
+  function authReturnPending() {
+    var hash = location.hash || "";
+    var search = location.search || "";
+    return /[#?&](id_token|error|code)=/.test(hash) || /[?&](id_token|error|code)=/.test(search);
+  }
+
   function reloadOnce() {
     var flag = sessionStorage.getItem(KEY);
     if (reloading || flag === "reload" || flag === "done") return;
+    if (authReturnPending()) return;
     reloading = true;
     sessionStorage.setItem(KEY, "reload");
     location.reload();

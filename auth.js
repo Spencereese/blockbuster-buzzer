@@ -26,6 +26,7 @@
    - Google, on any iPhone/iPad: OAuth id_token flow with the Firebase
      Web client, nonce checked here. The return URL must be an authorized
      redirect URI on that client in Google Cloud. */
+import "./auth-direct.js";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth,
@@ -71,7 +72,12 @@ const APPLE_PENDING_KEY = "gn-apple-pending";
 const REDIRECT_PENDING_KEY = "gn-redirect-pending";
 const PENDING_LINK_KEY = "gn-pending-link";
 const RETURN_VIEW_KEY = "gn-return-view";
+const RECOVER_KEY = "gn-auth-recover";
+const PENDING_MS = (window.GnAuthDirect && window.GnAuthDirect.PENDING_MS) || 20000;
+const APPLE_FAIL_MSG = (window.GnAuthDirect && window.GnAuthDirect.FAIL_MSG) ||
+  "Apple sign-in didn't finish. Try again, or play as a guest.";
 let lastError = null;
+let pendingWatch = 0;
 
 export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -515,15 +521,94 @@ async function startDirect(which, mode) {
   return new Promise(function () {});
 }
 
-function readPending() {
+function peekPending() {
   try {
     const raw = localStorage.getItem(APPLE_PENDING_KEY);
-    localStorage.removeItem(APPLE_PENDING_KEY);
     const data = raw ? JSON.parse(raw) : null;
-    if (!data || Date.now() - data.at > 15 * 60 * 1000) return null;
+    if (!data) return null;
     if (!data.which) data.which = "apple";
     return data;
   } catch (e) { return null; }
+}
+
+function clearPending() {
+  try { localStorage.removeItem(APPLE_PENDING_KEY); } catch (e) {}
+}
+
+function pendingTooOld(pending) {
+  return !pending || Date.now() - pending.at > 15 * 60 * 1000;
+}
+
+function parseDirectReturn() {
+  if (window.GnAuthDirect && window.GnAuthDirect.parseReturn) {
+    return window.GnAuthDirect.parseReturn(location.hash, location.search);
+  }
+  const hash = location.hash || "";
+  const search = location.search || "";
+  const raw = (hash.charAt(0) === "#" ? hash.slice(1) : hash) || (search.charAt(0) === "?" ? search.slice(1) : search);
+  const params = new URLSearchParams(raw);
+  const error = params.get("error") || "";
+  const idToken = params.get("id_token") || "";
+  return {
+    present: !!(error || idToken || params.get("code")),
+    error: error,
+    idToken: idToken,
+    state: params.get("state") || "",
+    cancelled: error === "user_cancelled_authorize" || error === "access_denied",
+    missingToken: !error && !idToken && !!(params.get("code") || params.get("state"))
+  };
+}
+
+function unfinishedError(which) {
+  return directError(which || "apple", "unfinished", APPLE_FAIL_MSG);
+}
+
+function saveRecover(message) {
+  try { sessionStorage.setItem(RECOVER_KEY, message || APPLE_FAIL_MSG); } catch (e) {}
+}
+
+function goWelcome(message) {
+  saveRecover(message);
+  try { localStorage.removeItem(GO_HOME_KEY); } catch (e) {}
+  const here = location.pathname.split("/").pop() || "";
+  if (here === "index.html" || here === "") {
+    try { window.dispatchEvent(new CustomEvent("gn-auth-recover", { detail: message || APPLE_FAIL_MSG })); } catch (e) {}
+    return;
+  }
+  location.replace("index.html?welcome=1");
+}
+
+function onProfilePage() {
+  const here = (location.pathname.split("/").pop() || "").toLowerCase();
+  return here === "profile.html";
+}
+
+function abandonPending(pending) {
+  const which = pending && pending.which || "apple";
+  clearPending();
+  const error = unfinishedError(which);
+  reportError(error);
+  if (onProfilePage()) {
+    try { history.replaceState(null, "", location.pathname + location.search + "#stats"); } catch (e) {}
+    return;
+  }
+  if (loginChoice() && profileSet()) return;
+  goWelcome(APPLE_FAIL_MSG);
+}
+
+function watchPending() {
+  clearTimeout(pendingWatch);
+  const pending = peekPending();
+  if (!pending) return;
+  const parsed = parseDirectReturn();
+  if (parsed.present) return;
+  const wait = Math.max(0, PENDING_MS - (Date.now() - pending.at));
+  pendingWatch = setTimeout(function () {
+    const still = peekPending();
+    if (!still) return;
+    if (parseDirectReturn().present) return;
+    abandonPending(still);
+  }, wait);
 }
 
 function tokenNonce(idToken) {
@@ -540,34 +625,40 @@ function directCredential(which, idToken, rawNonce) {
 }
 
 /* Back from Apple (#code=..&id_token=..&state=..) or Google
-   (#state=..&id_token=..), or #error=... from either. */
+   (#state=..&id_token=..), or #error=... from either. Query returns
+   are accepted too, in case a hop rewrote the fragment. */
 async function finishDirect() {
-  const hash = location.hash || "";
-  if (!/[#&](id_token|error)=/.test(hash)) return false;
-  const params = new URLSearchParams(hash.slice(1));
-  const pending = readPending();
-  try { history.replaceState(null, "", location.pathname + location.search + (pending && pending.mode === "link" ? "" : "#stats")); } catch (e) {}
+  const parsed = parseDirectReturn();
+  if (!parsed.present) return false;
+  const pending = peekPending();
   const which = pending ? pending.which : "apple";
-  const providerError = params.get("error");
-  if (providerError) {
+  const cleanUrl = location.pathname + location.search + (pending && pending.mode === "link" ? "" : "#stats");
+  function dropReturn() {
+    clearPending();
+    try { history.replaceState(null, "", cleanUrl); } catch (e) {}
+  }
+  if (parsed.error) {
+    dropReturn();
     let fromWelcome = false;
     try {
       fromWelcome = localStorage.getItem(GO_HOME_KEY) === "1";
       localStorage.removeItem(GO_HOME_KEY);
     } catch (e) {}
-    if (providerError === "user_cancelled_authorize" || providerError === "access_denied") {
-      /* Backed out of Apple/Google from the welcome screen: back to it. */
-      if (fromWelcome) location.replace("index.html");
+    if (parsed.cancelled) {
+      /* Backed out of Apple/Google: land on a usable screen. */
+      if (fromWelcome) location.replace("index.html?welcome=1");
       return true;
     }
-    throw directError(which, providerError, "Sign-in said: " + providerError);
+    throw unfinishedError(which);
   }
-  const idToken = params.get("id_token");
-  if (!pending || !idToken || params.get("state") !== pending.state) {
-    throw directError(which, "state-mismatch", "Sign-in came back without a matching request.");
+  const idToken = parsed.idToken;
+  if (!pending || pendingTooOld(pending) || !idToken || parsed.state !== pending.state) {
+    dropReturn();
+    throw unfinishedError(which);
   }
   if (which === "google" && tokenNonce(idToken) !== pending.nonce) {
-    throw directError(which, "nonce-mismatch", "Google sign-in came back with the wrong nonce.");
+    dropReturn();
+    throw unfinishedError(which);
   }
   const credential = directCredential(which, idToken, pending.nonce);
   await ensureUser();
@@ -590,6 +681,7 @@ async function finishDirect() {
   } else {
     await signInWithCredential(auth, credential);
   }
+  dropReturn();
   await keepLocalName();
   /* Signed in from the welcome screen: carry on to Home instead of Stats. */
   try {
@@ -772,7 +864,30 @@ export function signInMessage(error) {
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];
   if (code === "redirect-lost") return "Sign-in didn't come back to the app. Try again.";
+  if (code === "apple-unfinished" || code === "google-unfinished" ||
+      code === "apple-state-mismatch" || code === "google-state-mismatch" ||
+      code === "apple-nonce-mismatch" || code === "google-nonce-mismatch") {
+    return APPLE_FAIL_MSG;
+  }
+  if (code.indexOf("apple-") === 0 || code.indexOf("google-") === 0) return APPLE_FAIL_MSG;
   return "Couldn't sign in. Try again." + (code ? " (" + code + ")" : "");
+}
+
+export function takeRecoverMessage() {
+  try {
+    const text = sessionStorage.getItem(RECOVER_KEY) || "";
+    sessionStorage.removeItem(RECOVER_KEY);
+    return text;
+  } catch (e) { return ""; }
+}
+
+export function pendingSignIn() {
+  return peekPending();
+}
+
+export function clearPendingSignIn() {
+  clearPending();
+  clearTimeout(pendingWatch);
 }
 
 export async function signOutGuest() {
@@ -815,8 +930,15 @@ function takeRedirectPending() {
     if (await finishDirect()) return;
   } catch (error) {
     reportError(error);
+    if (!onProfilePage()) goWelcome(signInMessage(error) || APPLE_FAIL_MSG);
     return;
   }
+  watchPending();
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") watchPending();
+  });
+  window.addEventListener("focus", watchPending);
+  window.addEventListener("pageshow", watchPending);
   const pending = takeRedirectPending();
   try {
     const result = await getRedirectResult(auth);
@@ -871,6 +993,9 @@ window.HubAuth = {
   signOut: signOutGuest,
   ensureUser: ensureUser,
   takeLastError: takeLastError,
+  takeRecoverMessage: takeRecoverMessage,
+  pendingSignIn: pendingSignIn,
+  clearPendingSignIn: clearPendingSignIn,
   snapshot: snapshot,
   auth: auth,
   db: db
