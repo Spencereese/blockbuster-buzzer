@@ -64,6 +64,7 @@ ok(slots[0].on && slots[0].color === CATS[0].color, "Movies slot uses the Movies
 ok(slots[4].on === false && slots[4].id === "tv", "missing TV wedge stays empty");
 var pie = PB.pieSvg(some, CATS, "tv-pu-pie");
 ok(pie.indexOf(CATS[0].color) !== -1 && pie.indexOf(CATS[3].color) !== -1, "pie SVG paints held wedges in category colors");
+ok(pie.indexOf('stroke="' + CATS[4].color + '"') !== -1, "empty pie slices keep a category-color outline");
 ok((pie.match(/<path /g) || []).length === 6, "pie SVG draws 6 wedge slices");
 ok(PB.goalCopy(false) === "Collect all 6 wedges, then reach the center.", "start goal names the 6 wedges and the center");
 ok(PB.goalCopy(true) === "Head to the center to win.", "full pie changes the goal to the center");

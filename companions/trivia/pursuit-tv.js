@@ -69,8 +69,8 @@
   }
 
   function spaceR(board) {
-    var spacing = 2 * Math.PI * SIZE * 0.455 / board.ring;
-    return Math.min(46, spacing * 0.46);
+    var spacing = 2 * Math.PI * SIZE * 0.392 / board.ring;
+    return Math.min(40, spacing * 0.46);
   }
 
   function wedgeIcon(parent, x, y, r, fill) {
@@ -97,12 +97,12 @@
     moving = {};
     var c = SIZE / 2;
     var r = spaceR(board);
-    var sq = Math.min(64, (SIZE * 0.455 - SIZE * 0.09) / (board.spoke + 1) * 0.74);
+    var sq = Math.min(58, (SIZE * 0.392 - SIZE * 0.078) / (board.spoke + 1) * 0.74);
     var base = el("g", { "class": "pu-base" }, svg);
-    el("circle", { cx: c, cy: c, r: SIZE * 0.455 + r + 28, fill: "#120e1c", stroke: "#f5c518", "stroke-width": 8 }, base);
-    el("circle", { cx: c, cy: c, r: SIZE * 0.455 + r + 12, fill: "none", stroke: "#5a4d78", "stroke-width": 4 }, base);
-    el("circle", { cx: c, cy: c, r: SIZE * 0.455, fill: "none", stroke: "#3a3150", "stroke-width": r * 2 + 16 }, base);
-    var wedgeR = SIZE * 0.455 - r - 10;
+    el("circle", { cx: c, cy: c, r: SIZE * 0.392 + r + 22, fill: "#120e1c", stroke: "#f5c518", "stroke-width": 8 }, base);
+    el("circle", { cx: c, cy: c, r: SIZE * 0.392 + r + 10, fill: "none", stroke: "#5a4d78", "stroke-width": 4 }, base);
+    el("circle", { cx: c, cy: c, r: SIZE * 0.392, fill: "none", stroke: "#3a3150", "stroke-width": r * 2 + 16 }, base);
+    var wedgeR = SIZE * 0.392 - r - 10;
     for (var w = 0; w < 6; w++) {
       var wq = pts[board.hqs[w]];
       var wc = catInfo(board.spaces[board.hqs[w]].cat);
@@ -113,7 +113,7 @@
         "A" + wedgeR + " " + wedgeR + " 0 0 1 " + (c + wedgeR * Math.cos(a2)) + " " + (c + wedgeR * Math.sin(a2)) + "Z",
         fill: wc ? wc.color : "#3a3150", "fill-opacity": 0.34 }, base);
     }
-    el("circle", { cx: c, cy: c, r: SIZE * 0.455 + r + 6, fill: "none", stroke: "#f5c518", "stroke-opacity": 0.45, "stroke-width": 4 }, base);
+    el("circle", { cx: c, cy: c, r: SIZE * 0.392 + r + 6, fill: "none", stroke: "#f5c518", "stroke-opacity": 0.45, "stroke-width": 4 }, base);
     for (var k = 0; k < 6; k++) {
       var hq = pts[board.hqs[k]];
       el("line", { x1: hq.x, y1: hq.y, x2: c, y2: c, stroke: "#3a3150", "stroke-width": sq + 18, "stroke-linecap": "round" }, base);
@@ -367,14 +367,15 @@
       var p = pts[id];
       var sp = board.spaces[id];
       var info = catInfo(sp.cat);
-      var glow = (stage === "pcard" && info && info.color) ? info.color : (info && info.color ? info.color : (color || "#ffffff"));
+      var glow = info && info.color ? info.color : (sp.kind === "again" ? "#f5c518" : (color || "#ffffff"));
       var rr = sp.kind === "hub" ? SIZE * 0.085 + 18 : sp.kind === "hq" ? layers.r * 1.85 + 16 : layers.r + 12;
       var sg = el("g", { "class": "pu-spot-g" }, layer);
       sg.style.webkitTransform = "translate(" + Math.round(p.x) + "px," + Math.round(p.y) + "px)";
       sg.style.transform = "translate(" + Math.round(p.x) + "px," + Math.round(p.y) + "px)";
       var inner = el("g", { "class": "pu-spot" }, sg);
-      el("circle", { r: rr + 12, fill: glow, "fill-opacity": 0.5 }, inner);
-      el("circle", { r: rr, fill: "none", stroke: "#ffffff", "stroke-width": 8 }, inner);
+      el("circle", { r: rr + 20, fill: glow, "fill-opacity": 0.55 }, inner);
+      el("circle", { r: rr + 6, fill: "none", stroke: glow, "stroke-width": 16 }, inner);
+      el("circle", { r: rr, fill: "none", stroke: "#ffffff", "stroke-width": 6 }, inner);
     });
   }
 
@@ -521,9 +522,13 @@
     startKey = "g:" + (step || 0) + ":" + copy;
     if (stage !== "over" && goalShown !== startKey && (step || 0) <= 1) {
       goalShown = startKey;
+      banner.className = "tv-pu-goal-banner";
       show(banner, true);
       clearTimeout(goalTimer);
-      goalTimer = setTimeout(function () { show(banner, false); }, 4200);
+      goalTimer = setTimeout(function () {
+        banner.className = "tv-pu-goal-banner is-out";
+        setTimeout(function () { show(banner, false); banner.className = "tv-pu-goal-banner"; }, 400);
+      }, 3000);
     } else if ((step || 0) > 1) {
       show(banner, false);
     }

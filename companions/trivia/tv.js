@@ -181,6 +181,7 @@
   var SCREENS = ["tv-entry", "tv-msg", "tv-lobby", "tv-game", "tv-round", "tv-over", "tv-bb", "tv-t5", "tv-words", "tv-pursuit"];
   function screen(id) {
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
+    document.body.className = document.body.className.replace(/\s*is-pu-tv/g, "") + (id === "tv-pursuit" ? " is-pu-tv" : "");
     var changing = els["tv-change-room"] && !els["tv-change-room"].hidden;
     show(els["tv-change"], id !== "tv-entry" && !(id === "tv-msg" && changing));
     if (id === "tv-entry") {
