@@ -2318,14 +2318,16 @@ function syncGuideTurn(stage) {
     }
     paintGuideTurnCue(yielding || guideYielded);
     const revealKey = (stage || currentStage()) + ":" + (S ? S.a : "");
-    if (yielding || guideRevealKey !== revealKey) {
-      if (yielding) {
-        try { window.scrollTo(0, 0); } catch (e4) {}
-        try { fitMini(); } catch (e5) {}
-      }
+    /* A new phase already starts at the top. Only pull the action back on
+       screen when the Field Guide closed itself for this turn. */
+    if (yielding) {
+      try { window.scrollTo(0, 0); } catch (e4) {}
+      try { fitMini(); } catch (e5) {}
       const primary = revealGuideAct();
       if (primary) guideRevealKey = revealKey;
-      if (yielding && primary) focusNoScroll(primary);
+      if (primary) focusNoScroll(primary);
+    } else if (guideRevealKey !== revealKey) {
+      guideRevealKey = revealKey;
     }
   } else {
     hideGuideCue();

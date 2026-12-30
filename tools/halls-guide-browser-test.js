@@ -280,6 +280,11 @@ async function main() {
     ok(roomCaught && pastCaught && roomCaught !== pastCaught, "tonight's room count differs from past nights");
     await host.reload({ waitUntil: "domcontentloaded" });
     await lib.until("rejoined", 15000, async function () { return inRoom(host); });
+    await host.evaluate(function () {
+      window.__hallsFast = true;
+      window.__hallsCatch = true;
+      window.__hallsQuality = 92;
+    });
     await lib.until("browse after reload", 20000, async function () {
       if (await host.evaluate(function () { return document.body.classList.contains("needs-act"); })) {
         await actCatch(host);
@@ -320,6 +325,10 @@ async function main() {
       var st = await stageOf(host);
       return st === "victory" || st === "defeat";
     }).catch(function () { return false; });
+    if (!ended) {
+      var stuck = await stageOf(host).catch(function () { return ""; });
+      console.log("first run still at " + stuck);
+    }
     ok(!!ended, "the first run can finish so a second run can start");
     if (ended) {
       await host.evaluate(function () {

@@ -81,6 +81,30 @@ async function main() {
     ok(scrolled.y === 0, "phone scroll resets to 0 on phase change (got " + scrolled.y + ")");
     ok(!scrolled.saveFocused, "phase change does not focus the Save button (focus=" + scrolled.active + ")");
     await shot(host, "halls-qa-phone-battle-scroll.png");
+    async function battleActionReachable(page, label) {
+      var info = await page.evaluate(function () {
+        var btn = document.querySelector("button.act:not([disabled]), button.btn-gold:not([disabled])");
+        if (!btn) return { ok: false, why: "no action" };
+        try { btn.scrollIntoView({ block: "nearest" }); } catch (e) { btn.scrollIntoView(false); }
+        var r = btn.getBoundingClientRect();
+        return {
+          ok: r.height >= 44 && r.top >= 0 && r.bottom <= window.innerHeight + 1,
+          h: Math.round(r.height),
+          top: Math.round(r.top),
+          bottom: Math.round(r.bottom),
+          vh: window.innerHeight,
+          text: (btn.innerText || "").replace(/\s+/g, " ").slice(0, 24)
+        };
+      });
+      ok(info.ok, label + " battle action stays reachable (" + (info.text || info.why || "") + " h=" + info.h + " top=" + info.top + " bottom=" + info.bottom + " vh=" + info.vh + ")");
+    }
+    await battleActionReachable(host, "390x844");
+    await host.setViewportSize({ width: 360, height: 640 });
+    await lib.sleep(200);
+    await host.evaluate(function () { window.scrollTo(0, 0); });
+    await battleActionReachable(host, "360x640");
+    await host.setViewportSize({ width: 390, height: 844 });
+    await lib.sleep(150);
 
     await host.evaluate(function () { window.__hallsFast = true; });
     await guest.evaluate(function () { window.__hallsFast = true; });
@@ -95,34 +119,44 @@ async function main() {
     await lib.until("camp drums on phones", 12000, async function () {
       return (await host.locator("#drum").count()) && (await guest.locator("#drum").count());
     });
+    async function tapDrum(page) {
+      var drum = page.locator("#drum");
+      if (!(await drum.count())) return;
+      var box = await drum.boundingBox();
+      if (!box) return;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    function drumHit(text) {
+      if (/nobody played/i.test(text)) return "";
+      var scored = text.match(/You scored ([1-9]\d*)/i);
+      if (scored) return "You scored " + scored[1];
+      var won = text.match(/wins the Camp Game with ([1-9]\d*)/i);
+      if (won) return "wins the Camp Game with " + won[1];
+      var tied = text.match(/both scored ([1-9]\d*)|each scored ([1-9]\d*)/i);
+      if (tied) return "scored " + (tied[1] || tied[2]);
+      return "";
+    }
     var drumScore = "";
-    for (var i = 0; i < 16; i++) {
-      await host.evaluate(function () {
-        var d = document.getElementById("drum");
-        if (d) d.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      }).catch(function () {});
-      await guest.evaluate(function () {
-        var d = document.getElementById("drum");
-        if (d) d.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      }).catch(function () {});
+    for (var i = 0; i < 28; i++) {
+      await tapDrum(host);
+      await tapDrum(guest);
       var a = await host.evaluate(function () { return document.body.innerText || ""; });
       var b = await guest.evaluate(function () { return document.body.innerText || ""; });
       var tvText = await tv.locator("#tv-view").innerText().catch(function () { return ""; });
       var text = a + "\n" + b + "\n" + tvText;
-      if (/Nobody played/.test(text)) throw new Error("camp resolved as Nobody played");
-      var hit = text.match(/You scored \d+|wins the Camp Game with \d+/);
-      if (hit) { drumScore = hit[0]; break; }
-      if (/Camp Game results/.test(tvText) && !/Nobody played/.test(tvText)) { drumScore = "Camp Game results"; break; }
-      await lib.sleep(180);
+      if (/nobody played/i.test(text)) throw new Error("camp resolved as Nobody played");
+      drumScore = drumHit(text);
+      if (drumScore) break;
+      await lib.sleep(120);
     }
     if (!drumScore) {
       drumScore = await lib.until("drum score", 8000, async function () {
         var tvText = await tv.locator("#tv-view").innerText().catch(function () { return ""; });
+        var hostText = await host.evaluate(function () { return document.body.innerText || ""; });
         var guestText = await guest.evaluate(function () { return document.body.innerText || ""; });
-        var text = tvText + "\n" + guestText;
-        if (/Nobody played/.test(text)) throw new Error("camp resolved as Nobody played");
-        var hit = text.match(/You scored \d+|wins the Camp Game with \d+|Camp Game results/);
-        return hit ? hit[0] : "";
+        var text = tvText + "\n" + hostText + "\n" + guestText;
+        if (/nobody played/i.test(text)) throw new Error("camp resolved as Nobody played");
+        return drumHit(text);
       }).catch(function () { return ""; });
     }
     ok(!!drumScore, "Campfire Drums registers taps: " + drumScore);
