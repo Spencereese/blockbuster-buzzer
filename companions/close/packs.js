@@ -79,7 +79,7 @@
     { id: "sp15", q: "About how many hours long is a day on Jupiter?", a: 10, u: "hours", n: "~9.9 hours, the shortest day of any planet. NASA." },
     { id: "sp16", q: "About how hot is the surface of Venus, in degrees Fahrenheit?", a: 900, u: "\u00b0F", n: "~900 F (475 C). NASA." },
     { id: "sp17", q: "About how hot is the surface of the Sun, in degrees Fahrenheit?", a: 10000, u: "\u00b0F", n: "Photosphere ~10,000 F (5,500 C). NASA." },
-    { id: "sp18", q: "About how old is Earth, in millions of years?", a: 4540, u: "million years", n: "~4.54 billion years. USGS / Britannica." },
+    { id: "sp44", q: "About how many minutes does sunlight take to reach Jupiter?", a: 43, u: "minutes", n: "~43 min from an average distance of 484 million miles. NASA Jupiter facts." },
     { id: "sp19", q: "About how many miles does light travel in one second?", a: 186282, u: "miles", n: "186,282 mi/s. NIST / NASA." },
     { id: "sp20", q: "About how many times a day does the Space Station circle Earth?", a: 16, u: "orbits", n: "~15.5-16 orbits a day. NASA." },
     { id: "sp21", q: "About how fast does the Space Station travel, in miles per hour?", a: 17500, u: "mph", n: "~17,500 mph. NASA." },
