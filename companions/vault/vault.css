@@ -218,6 +218,14 @@
   text-transform: uppercase;
   color: #e8b84a;
 }
+.vh-choice-help {
+  margin: 0 0 10px 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #f4efe6;
+}
 .vh-choice-btns {
   display: grid;
   grid-template-columns: 1fr 1fr;

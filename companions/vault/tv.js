@@ -223,9 +223,13 @@
 
   function choiceSeconds() {
     var cfg = roomCfg();
-    var base = cfg.t || BASE_CHOICE_SEC;
+    var base;
     var sec;
-    if (state && state.seenTraps && state.seenTraps.length >= 2) base = Math.max(8, base - 2);
+    if (E.choiceSeconds) base = E.choiceSeconds(state, cfg);
+    else {
+      base = cfg.t || BASE_CHOICE_SEC;
+      if (state && state.seenTraps && state.seenTraps.length >= 2) base = Math.max(8, base - 2);
+    }
     sec = base;
     if (window.GnHouse && typeof window.GnHouse.scaleSec === "function") {
       sec = window.GnHouse.scaleSec(base);
