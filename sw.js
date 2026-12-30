@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v214";
+var CACHE = "blockbuster-hub-v216";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -391,7 +391,17 @@ var ASSETS = [
   "./picker-art/blitz-card.jpg",
   "./picker-art/blitz-back.jpg",
   "./picker-art/survey-card.jpg",
-  "./picker-art/survey-back.jpg"
+  "./picker-art/survey-back.jpg",
+  "./companions/wagers/index.html",
+  "./companions/wagers/app.js",
+  "./companions/wagers/wagers.css",
+  "./companions/wagers/engine.js",
+  "./companions/wagers/pack.js",
+  "./companions/wagers/tv.html",
+  "./companions/wagers/tv.js",
+  "./companions/wagers/tv.css",
+  "./picker-art/wagers-card.jpg",
+  "./picker-art/wagers-back.jpg"
 ];
 /* Installed first so one online visit can open the hub, the TV picker,
    and the local games with no signal. The rest of ASSETS fills in after

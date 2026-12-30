@@ -1,0 +1,131 @@
+/* Bet the Board TV — 1280x720 casino felt. Flexbox only. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  background: #071428; color: #fff6dc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.wg-bg {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(245, 197, 24, 0.16), transparent 60%),
+    radial-gradient(ellipse at 80% 90%, rgba(16, 120, 70, 0.28), transparent 55%),
+    linear-gradient(180deg, #071428 0%, #0b1d36 100%);
+  pointer-events: none; z-index: 0;
+}
+.tv-safe {
+  position: relative; z-index: 1; width: 100%; height: 100%;
+  padding: 22px 36px 18px 36px;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+}
+.tv-head {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  height: 44px; margin-bottom: 10px;
+  border-bottom: 1px solid rgba(245, 197, 24, 0.3); padding-bottom: 8px;
+}
+.tv-brand { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #c9d7ea; }
+.tv-brand span { color: #f5c518; margin-left: 10px; }
+.tv-room { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: 0.14em; color: #f5c518; }
+.tv-tools { display: -webkit-flex; display: flex; }
+.tv-tools .tv-btn { margin-left: 10px; }
+.tv-btn {
+  border: 2px solid rgba(245, 197, 24, 0.55); border-radius: 10px;
+  background: #123056; color: #fff6dc; font-weight: 800; padding: 10px 14px;
+}
+.tv-gold { background: #f5c518; color: #1a1408; border-color: #ffe58a; }
+.tv-small { padding: 6px 10px; font-size: 14px; }
+.tv-start { font-size: 28px; padding: 14px 28px; }
+.tv-panel { -webkit-flex: 1; flex: 1; min-height: 0; }
+.tv-title { margin: 8px 0; font-size: 48px; color: #ffe58a; }
+.tv-lede { color: #d7e4f5; font-size: 20px; }
+.tv-kicker { margin: 0; color: #f5c518; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.tv-code { margin: 0; font-size: 84px; font-weight: 900; letter-spacing: 0.16em; color: #fff6dc; }
+.tv-link, .tv-steps, .tv-count, .tv-start-note { color: #d7e4f5; }
+.tv-lobby { display: -webkit-flex; display: flex; }
+.tv-lobby-left { width: 62%; padding-right: 24px; }
+.tv-lobby-right { width: 38%; }
+.tv-chips { list-style: none; padding: 0; margin: 8px 0; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.tv-chip { margin: 0 8px 8px 0; padding: 8px 12px; border-radius: 999px; background: #123056; color: #fff6dc; font-weight: 800; }
+.tv-chip-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.tv-start-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 10px; }
+.tv-start-row .tv-btn { margin-right: 10px; }
+.tv-settings-panel { margin-top: 10px; padding: 12px; background: #0c2340; border-radius: 12px; }
+.tv-cfg-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 8px 0; }
+.tv-cfg-row span { width: 140px; color: #ffe58a; font-weight: 800; }
+.tv-cfg-row .tv-btn { margin-right: 8px; }
+.tv-btn.is-on { background: #f5c518; color: #1a1408; }
+.wg-rules { display: -webkit-flex; display: flex; margin: 12px 0; }
+.wg-rule { -webkit-flex: 1; flex: 1; margin-right: 8px; padding: 10px; background: #0a4d2c; border-radius: 10px; color: #eafff2; }
+.wg-rule b { display: block; color: #ffe58a; }
+.tv-qr { width: 210px; height: 210px; background: #fff; margin-top: 12px; }
+.wg-hud { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: 8px; }
+.wg-pill { margin-right: 10px; padding: 6px 12px; border-radius: 999px; background: #123056; color: #fff6dc; font-weight: 800; }
+.wg-pill-gold { background: #f5c518; color: #1a1408; }
+.wg-timer { margin-left: auto; font-size: 28px; font-weight: 900; color: #ffe58a; }
+.wg-timer.is-low { color: #ffb4b4; }
+.wg-question-card {
+  background: #0c2340; border: 2px solid rgba(245, 197, 24, 0.45);
+  border-radius: 16px; padding: 14px 18px; margin-bottom: 8px;
+}
+.wg-qk { margin: 0; color: #f5c518; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.wg-qq { margin: 6px 0; font-size: 30px; line-height: 1.25; color: #fff6dc; }
+.wg-qu { margin: 0; color: #d7e4f5; }
+.wg-locks { list-style: none; padding: 0; margin: 0 0 8px 0; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.wg-lock { margin: 0 8px 6px 0; padding: 6px 10px; border-radius: 10px; background: #123056; color: #fff6dc; font-weight: 800; }
+.wg-lock.is-on { background: #0a4d2c; color: #eafff2; }
+.wg-mat {
+  display: -webkit-flex; display: flex;
+  background: #0a4d2c;
+  border: 8px solid #c9a227;
+  border-radius: 18px;
+  padding: 10px;
+  min-height: 250px;
+}
+.wg-slot {
+  -webkit-flex: 1; flex: 1;
+  margin-right: 8px;
+  background: #0d6a3c;
+  border: 2px solid #e6c65a;
+  border-radius: 12px;
+  padding: 8px 6px;
+  color: #fff8e0;
+  min-width: 0;
+}
+.wg-slot:last-child { margin-right: 0; }
+.wg-slot.is-win { background: #c9a227; color: #1a1408; border-color: #fff1b0; }
+.wg-slot h3 { margin: 0 0 4px 0; font-size: 16px; }
+.wg-odds { font-weight: 900; color: #ffe58a; }
+.wg-slot.is-win .wg-odds, .wg-slot.is-win h3, .wg-slot.is-win .wg-authors { color: #1a1408; }
+.wg-authors { font-size: 12px; color: #e7f8ee; min-height: 28px; }
+.wg-chipstack { margin-top: 6px; }
+.wg-chip {
+  display: inline-block; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid #fff6dc; margin: 0 3px 3px 0;
+}
+.wg-reveal { text-align: center; margin: 8px 0; }
+.wg-rk { margin: 0; color: #f5c518; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.wg-ra { margin: 4px 0; font-size: 52px; font-weight: 900; color: #ffe58a; }
+.wg-rn { margin: 0; color: #d7e4f5; font-size: 18px; }
+.wg-banks { list-style: none; padding: 0; margin: 8px 0 0 0; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.wg-banks li { margin: 0 10px 6px 0; padding: 6px 10px; background: #123056; border-radius: 10px; font-weight: 800; }
+.wg-next-row { margin-top: 8px; }
+.wg-winner { margin: 6px 0; font-size: 40px; color: #ffe58a; }
+.wg-cup { color: #d7e4f5; }
+.wg-podium { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; -webkit-justify-content: center; justify-content: center; height: 220px; }
+.wg-pod { width: 180px; margin: 0 10px; text-align: center; background: #0a4d2c; border: 2px solid #e6c65a; border-radius: 12px 12px 0 0; color: #fff8e0; padding: 10px; }
+.wg-pod-1 { height: 200px; background: #c9a227; color: #1a1408; }
+.wg-pod-2 { height: 150px; }
+.wg-pod-3 { height: 120px; }
+.wg-final-list { list-style: none; padding: 0; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.wg-final-list li { margin: 0 12px 6px 0; font-weight: 800; }
+.wg-confetti { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; overflow: hidden; }
+.wg-confetti i { position: absolute; top: -12px; width: 10px; height: 6px; animation: wgfall 2.8s linear forwards; }
+@-webkit-keyframes wgfall { to { -webkit-transform: translateY(760px) rotate(240deg); } }
+@keyframes wgfall { to { transform: translateY(760px) rotate(240deg); } }
+.tv-form { margin: 12px 0; }
+.tv-input { font-size: 28px; padding: 8px 12px; width: 160px; margin-right: 8px; }
+.wg-entry-art, .wg-lobby-felt { width: 120px; height: 120px; }

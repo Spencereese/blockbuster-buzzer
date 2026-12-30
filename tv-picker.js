@@ -20,6 +20,7 @@
     roadtrip: "companions/roadtrip/tv.html",
     vault: "companions/vault/tv.html",
     blitz: "companions/blitz/tv.html",
+    wagers: "companions/wagers/tv.html",
     mole: "companions/mole/tv.html",
     survey: "companions/survey/tv.html"
   };

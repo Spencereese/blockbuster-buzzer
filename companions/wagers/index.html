@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bet the Board · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071428">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="../../hub.css">
+<link rel="stylesheet" href="../room/room.css">
+<link rel="stylesheet" href="wagers.css">
+<script src="../../pwa.js"></script>
+</head>
+<body class="companion" data-companion="wagers">
+<script src="../../registry.js"></script>
+<script src="../../theme.js"></script>
+<header class="game-bar">
+  <div class="game-bar-start">
+    <a class="icon-btn" href="../../index.html" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </a>
+  </div>
+  <h1 class="game-bar-title">Bet the Board</h1>
+  <div class="game-bar-tools">
+    <button type="button" class="icon-btn" id="open-rules" aria-haspopup="dialog" aria-label="How to play Bet the Board">?</button>
+    <a class="icon-btn" href="../../feedback.html?companion=wagers" aria-label="Send feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2L5 19.2V6a2 2 0 0 1 2-2z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="wg-phone">
+  <p class="connect" id="connect" role="status">Connecting...</p>
+  <p class="error" id="error" role="alert"></p>
+
+  <section class="wg-card" id="gate" hidden>
+    <div class="wg-gate-art" id="gate-art"></div>
+    <p class="wg-lede">Scan the TV QR code or enter the 4-letter room code to sit at the table.</p>
+    <form id="join-form" autocomplete="off">
+      <label class="field" for="join-code">
+        <span>Room code</span>
+        <input id="join-code" type="text" inputmode="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <label class="field" for="join-name">
+        <span>Your name</span>
+        <input id="join-name" type="text" maxlength="16" autocomplete="nickname" placeholder="Name">
+      </label>
+      <button type="submit" class="wg-btn wg-btn-gold" id="join-submit">Join Table</button>
+    </form>
+  </section>
+
+  <section class="wg-card" id="lobby" hidden>
+    <div class="wg-row">
+      <span class="wg-pill" id="lobby-code">ROOM ABCD</span>
+      <button type="button" class="wg-leave" id="leave-btn">Leave</button>
+    </div>
+    <h2 class="wg-title">Players Seated</h2>
+    <p class="wg-sub" id="lobby-note">Waiting for the host or TV to deal Round 1.</p>
+    <ul class="wg-roster" id="lobby-roster"></ul>
+    <div class="wg-host" id="lobby-host-bar" hidden>
+      <button type="button" class="wg-btn wg-btn-gold wg-play" id="host-start" disabled>Play</button>
+    </div>
+    <button type="button" class="wg-btn" id="lobby-settings" aria-expanded="false" aria-controls="lobby-settings-panel">Settings</button>
+    <div class="wg-settings" id="lobby-settings-panel" hidden>
+      <p class="wg-kicker">Table settings</p>
+      <p class="wg-label">Rounds</p>
+      <div class="wg-seg" id="cfg-rounds">
+        <button type="button" class="wg-seg-btn" data-cfg="rounds:5">5</button>
+        <button type="button" class="wg-seg-btn is-on" data-cfg="rounds:7">7</button>
+        <button type="button" class="wg-seg-btn" data-cfg="rounds:9">9</button>
+      </div>
+      <p class="wg-label">Guess timer</p>
+      <div class="wg-seg" id="cfg-timer">
+        <button type="button" class="wg-seg-btn" data-cfg="t:30">30s</button>
+        <button type="button" class="wg-seg-btn is-on" data-cfg="t:45">45s</button>
+        <button type="button" class="wg-seg-btn" data-cfg="t:60">60s</button>
+      </div>
+      <p class="wg-label">Double-Down Final Round</p>
+      <div class="wg-seg">
+        <button type="button" class="wg-seg-btn is-on" data-cfg="dd:1">On</button>
+        <button type="button" class="wg-seg-btn" data-cfg="dd:0">Off</button>
+      </div>
+      <p class="wg-label">Closest Guess Bonus</p>
+      <div class="wg-seg">
+        <button type="button" class="wg-seg-btn is-on" data-cfg="bonus:1">On</button>
+        <button type="button" class="wg-seg-btn" data-cfg="bonus:0">Off</button>
+      </div>
+      <p class="wg-note">Twists stay on unless you turn them off.</p>
+      <button type="button" class="wg-btn" id="lobby-settings-close">Back</button>
+    </div>
+  </section>
+
+  <section class="wg-play" id="play" hidden>
+    <div class="wg-top">
+      <span class="wg-badge wg-badge-gold" id="p-round">ROUND 1/7</span>
+      <span class="wg-badge" id="p-timer" hidden>45s</span>
+      <span class="wg-badge wg-badge-bank" id="p-bank">0 chips</span>
+    </div>
+    <p class="wg-q" id="p-question">Watch the TV for the question.</p>
+    <p class="wg-unit" id="p-unit"></p>
+
+    <div id="guess-zone" hidden>
+      <label class="wg-label" for="guess-input">Your secret guess</label>
+      <input id="guess-input" class="wg-num" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0">
+      <p class="wg-preview" id="guess-preview"></p>
+      <button type="button" class="wg-btn wg-btn-gold" id="guess-lock">Lock Guess</button>
+    </div>
+
+    <div class="wg-locked" id="guess-locked" hidden>
+      <p class="wg-locked-title">GUESS LOCKED</p>
+      <p class="wg-locked-sub" id="guess-locked-val"></p>
+    </div>
+
+    <div id="bet-zone" hidden>
+      <p class="wg-label" id="bet-help">Place 2 chips. Tap a slot to drop a chip. Tap again to stack.</p>
+      <p class="wg-chips-left" id="chips-left">2 chips left</p>
+      <div class="wg-slots" id="bet-slots"></div>
+      <div class="wg-dd" id="dd-zone" hidden>
+        <p class="wg-label">Double-Down: wager extra from your stack</p>
+        <div class="wg-dd-row">
+          <button type="button" class="wg-btn" id="dd-minus">Less</button>
+          <b id="dd-amt">0 chips</b>
+          <button type="button" class="wg-btn" id="dd-plus">More</button>
+        </div>
+        <button type="button" class="wg-btn" id="dd-all">All in</button>
+      </div>
+      <button type="button" class="wg-btn wg-btn-gold" id="bet-lock" disabled>Lock Bets</button>
+    </div>
+
+    <div class="wg-locked" id="bet-locked" hidden>
+      <p class="wg-locked-title">BETS LOCKED</p>
+      <p class="wg-locked-sub">Watch the TV for the reveal.</p>
+    </div>
+
+    <div class="wg-reveal" id="reveal-zone" hidden>
+      <p class="wg-kicker">The number</p>
+      <p class="wg-answer" id="p-answer"></p>
+      <p class="wg-note" id="p-note"></p>
+      <p class="wg-gain" id="p-gain"></p>
+    </div>
+
+    <div class="wg-host" id="play-host-bar" hidden>
+      <button type="button" class="wg-btn wg-btn-gold" id="host-next">Next</button>
+    </div>
+  </section>
+
+  <section class="wg-card" id="over" hidden>
+    <p class="wg-kicker">Final bankrolls</p>
+    <h2 class="wg-title" id="over-title">Table Closed</h2>
+    <p class="wg-sub" id="over-mine"></p>
+    <ol class="wg-over-list" id="over-list"></ol>
+    <div class="wg-host" id="over-host-bar" hidden>
+      <button type="button" class="wg-btn wg-btn-gold" id="host-again">Play Again</button>
+    </div>
+  </section>
+</main>
+
+<script src="../../chrome.js"></script>
+<script src="../../gn-house.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="engine.js"></script>
+<script src="pack.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

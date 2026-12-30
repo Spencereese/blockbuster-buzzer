@@ -822,7 +822,7 @@
           }
         },
         "game": {
-          ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|buzzer|spontuneous|room|halls|take5tv|vault|words|wheel|close|survey|charades|dialin|wtj|lobby|dungeons|doodle|punchline|priorities|mole|ridgefire|ringout|blitz)$/) && (newData.val() === data.val() || !data.exists() || newData.parent().child('tvId').val() === auth.uid || newData.parent().child('hostId').val() === auth.uid)"
+          ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|buzzer|spontuneous|room|halls|take5tv|vault|words|wheel|close|survey|charades|dialin|wtj|lobby|dungeons|doodle|punchline|priorities|mole|ridgefire|ringout|blitz|wagers)$/) && (newData.val() === data.val() || !data.exists() || newData.parent().child('tvId').val() === auth.uid || newData.parent().child('hostId').val() === auth.uid)"
         },
         "blockbuster": {
           "stage": {
@@ -1601,6 +1601,47 @@
           },
           "$other": { ".validate": false }
         },
+        "wagers": {
+          "stage": {
+            ".validate": "(newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid) && newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
+          },
+          "s": {
+            ".validate": "(newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid) && newData.isString() && newData.val().length <= 24000"
+          },
+          "cfg": {
+            ".validate": "(newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid) && newData.hasChildren(['rounds', 't', 'dd', 'bonus'])",
+            "rounds": { ".validate": "newData.isNumber() && (newData.val() === 5 || newData.val() === 7 || newData.val() === 9)" },
+            "t": { ".validate": "newData.isNumber() && (newData.val() === 30 || newData.val() === 45 || newData.val() === 60)" },
+            "dd": { ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)" },
+            "bonus": { ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)" },
+            "$other": { ".validate": false }
+          },
+          "gss": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['r', 'v']) && newData.parent().parent().parent().child('players').child($uid).child('name').exists()",
+              "r": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 9" },
+              "v": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000" },
+              "$other": { ".validate": false }
+            }
+          },
+          "bet": {
+            "$uid": {
+              ".validate": "$uid === auth.uid && newData.hasChildren(['r', 's0', 's1']) && newData.parent().parent().parent().child('players').child($uid).child('name').exists()",
+              "r": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 9" },
+              "s0": { ".validate": "newData.isString() && newData.val().matches(/^(sta|g[0-9]+)$/)" },
+              "s1": { ".validate": "newData.isString() && newData.val().matches(/^(sta|g[0-9]+)$/)" },
+              "extra": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+              "$other": { ".validate": false }
+            }
+          },
+          "cmd": {
+            ".validate": "(newData.parent().parent().child('hostId').val() === auth.uid || newData.parent().parent().child('tvId').val() === auth.uid) && newData.hasChildren(['a', 'n'])",
+            "a": { ".validate": "newData.isString() && newData.val().matches(/^(start|again|next)$/)" },
+            "n": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        },
         "blitz": {
           "stage": {
             ".validate": "(newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid) && newData.isString() && newData.val().matches(/^(lobby|play|over)$/)"
@@ -2341,7 +2382,7 @@
             ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{4}$/) && newData.val() !== $code && newData.parent().parent().child('tvId').val() === auth.uid && newData.parent().parent().parent().child(newData.val()).child('tvId').val() === auth.uid"
           },
           "nextGame": {
-            ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|vault|words|wheel|halls|close|charades|dialin|wtj|lobby|dungeons|doodle|punchline|mole|ridgefire|ringout|blitz)$/) && newData.parent().parent().child('tvId').val() === auth.uid"
+            ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|vault|words|wheel|halls|close|charades|dialin|wtj|lobby|dungeons|doodle|punchline|mole|ridgefire|ringout|blitz|wagers)$/) && newData.parent().parent().child('tvId').val() === auth.uid"
           },
           "pause": {
             ".validate": "!newData.exists() || (newData.hasChildren(['at', 'by']) && auth != null)",
@@ -2467,7 +2508,7 @@
           "pick": {
             ".validate": "newData.hasChildren(['id','n']) && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)",
             "id": {
-              ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|vault|words|wheel|close|survey|charades|dialin|halls|dungeons|doodle|punchline|mole|ridgefire|wtj|ringout|blitz)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|vault|words|wheel|close|survey|charades|dialin|halls|dungeons|doodle|punchline|mole|ridgefire|wtj|ringout|blitz|wagers)$/)"
             },
             "n": {
               ".validate": "newData.isNumber()"

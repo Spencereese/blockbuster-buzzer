@@ -38,6 +38,7 @@
     roadtrip: "companions/roadtrip/tv.html",
     vault: "companions/vault/tv.html",
     blitz: "companions/blitz/tv.html",
+    wagers: "companions/wagers/tv.html",
     mole: "companions/mole/tv.html",
     survey: "companions/survey/tv.html"
   };
@@ -63,6 +64,7 @@
     if (id === "survey") return { survey: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 3, mul: true, fm: true } } };
     if (id === "vault") return { vault: { stage: "lobby" } };
     if (id === "blitz") return { blitz: { stage: "lobby" } };
+    if (id === "wagers") return { wagers: { stage: "lobby" } };
     /* Road Trip keeps game "close" (an allowed room value) and a kind
        flag inside close/g/s. Phones that open Close Enough hop over. */
     if (id === "roadtrip") return {
