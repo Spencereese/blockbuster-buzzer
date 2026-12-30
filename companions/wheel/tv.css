@@ -799,34 +799,325 @@ body.tv {
   .wl-tile { height: 3.3rem; line-height: 3.3rem; font-size: 1.7rem; }
 }
 
-/* Toss-Up: a separate card above the board, so the puzzle stays readable. */
-.tv-game:not([hidden]) { padding-left: 0.5rem; }
-.wl-toss {
+
+/* ---------- Broadcast layout: one fixed stage for every phase ---------- */
+#tv-game.tv-panel {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  display: none; padding: 0; width: auto; height: auto;
+  overflow: hidden; pointer-events: none;
+}
+#tv-game.tv-panel:not([hidden]) { display: block; }
+#tv-game > * { pointer-events: auto; }
+.tv-head { position: relative; z-index: 6; }
+
+.wl-turn-head {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-flex: 1 1 auto; flex: 1 1 auto;
+  min-width: 0; margin-right: 1rem;
+}
+.wl-turn-head .wl-round {
   -webkit-flex: 0 0 auto; flex: 0 0 auto;
-  margin: 0 0 1rem; padding: 0.8rem 1.3rem;
-  background: #f5c518; color: #1a1208;
-  border: 0.2rem solid #ffe9a8; border-radius: 0.9rem;
-  text-align: center;
+  margin: 0 1.4rem 0 0; padding: 0.35rem 0.9rem;
+  border: 0.12rem solid rgba(232,185,35,.8); border-radius: 0.45rem;
+  background: #10243f; color: #ffe27a;
+  font-size: 1.45rem; line-height: 1.2; letter-spacing: .08em;
+  white-space: nowrap;
 }
-.wl-toss p { margin: 0; color: #1a1208; word-wrap: break-word; }
-.wl-toss .wl-toss-title {
-  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
-  font-size: 4.4rem; font-weight: 900; line-height: 1.05; text-transform: uppercase;
-  letter-spacing: 0.03em;
+.wl-turn-head .wl-turn-row {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; max-width: none;
 }
-.wl-toss .wl-toss-rule { margin-top: 0.35rem; font-size: 1.7rem; font-weight: 800; line-height: 1.25; }
-.wl-toss .wl-toss-note { margin-top: 0.3rem; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
-.wl-toss.is-run { background: #10243f; border-color: #e8b923; padding: 0.55rem 1.2rem; }
-.wl-toss.is-run p { color: #fff8e8; }
-.wl-toss.is-run .wl-toss-title { color: #ffe9a8; font-size: 2.3rem; }
-.wl-toss.is-run .wl-toss-rule { font-size: 1.6rem; }
-.wl-toss.is-run .wl-toss-note { font-size: 1.35rem; }
-.wl-toss.is-win .wl-toss-title { font-size: 3.3rem; }
-.is-toss > .wl-left > .wl-banner, .is-toss > .wl-left > .wl-used { display: none; }
+.wl-turn-head .wl-turn {
+  -webkit-flex: 0 1 auto; flex: 0 1 auto;
+  width: 100%; max-width: 100%; margin: 0 .6rem 0 0;
+  height: 3.5rem; display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  font-size: 3.1rem; line-height: 1; text-align: left;
+  white-space: normal; word-wrap: break-word;
+  overflow: visible; text-overflow: clip; color: #fff8e8;
+}
+.wl-turn-head .wl-ring {
+  -webkit-flex: 0 0 3.2rem; flex: 0 0 3.2rem;
+  width: 3.2rem; height: 3.2rem; margin: 0;
+}
+.wl-turn-head .wl-secs { height: 3.2rem; line-height: 3.2rem; font-size: 1.15rem; }
 
-.is-toss > .wl-left > #wl-cat { margin-bottom: 0.8rem; }
-.wl-toss.is-win { padding: 0.6rem 1.3rem; }
-.wl-toss.is-win.long-name .wl-toss-title { font-size: 2.6rem; }
-.is-toss > .wl-left > .wl-board { margin-top: 0.15rem; }
+body.wl-playing .tv-safe { top: 2.3rem; left: 3.6rem; right: 3.6rem; bottom: 2.3rem; }
+body.wl-playing .tv-head { min-height: 3.9rem; padding-bottom: .55rem; }
+body.wl-playing .tv-room { margin: 0 .8rem; font-size: 1.1rem; }
 
-.wl-toss .wl-toss-note { word-wrap: break-word; }
+#tv-game .wl-left { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: block; padding: 0; pointer-events: none; }
+#tv-game .wl-left > * { pointer-events: auto; }
+
+#tv-game .wl-board {
+  position: absolute;
+  top: 7.4rem; left: 4.2rem; right: 4.2rem;
+  width: auto; max-width: none; height: 27.2rem; min-height: 0;
+  padding: .85rem .9rem;
+  border: .45rem solid #e8c568;
+  border-radius: 1.1rem;
+  background:
+    radial-gradient(ellipse at 50% 35%, #10443a 0%, #062820 58%, #041c19 100%);
+  box-shadow: 0 0 0 .22rem #0b3d38, 0 0 0 .48rem #c9a24a,
+              0 0 2rem rgba(232,185,35,.22), inset 0 0 1.8rem rgba(0,0,0,.5);
+}
+#tv-game .wl-row { -webkit-flex: 0 0 auto; flex: 0 0 auto; max-width: none; }
+#tv-game .wl-tile { border-radius: .35rem; }
+
+#tv-game .wl-toss {
+  position: absolute; top: 7.4rem; left: 4.2rem; right: 4.2rem;
+  height: 27.2rem; z-index: 5; margin: 0; padding: 1rem;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  background: #f5c518; border: .45rem solid #e8c568;
+  border-radius: 1.1rem; text-align: center;
+}
+#tv-game .wl-toss .wl-toss-title { margin: 0; font-size: 11rem; line-height: .95; color: #1a1208; }
+#tv-game .wl-toss .wl-toss-rule { margin: 1.5rem 0 0; font-size: 3.1rem; line-height: 1.2; color: #1a1208; white-space: nowrap; }
+
+#tv-game .wl-cat {
+  position: absolute; top: 36.0rem; left: 3.6rem;
+  width: 15.5rem; height: 3.8rem; margin: 0; padding: 0 .6rem;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  font-size: 1.75rem; line-height: 1.05; letter-spacing: .06em;
+  text-align: center; overflow: visible;
+}
+#tv-game .wl-banner {
+  position: absolute; top: 36.0rem; left: 20rem;
+  width: 41.5rem; height: 3.8rem; min-height: 0; margin: 0;
+  padding: .15rem .6rem; border: 0;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  font-size: 2.15rem; line-height: 1.1; border-radius: .45rem;
+  word-wrap: break-word; overflow: visible;
+}
+#tv-game .wl-used {
+  position: absolute; top: 40.6rem; left: 3.6rem;
+  width: 57.9rem; margin: 0; padding: 0;
+  font-size: 1.85rem; line-height: 1; letter-spacing: 0;
+}
+#tv-game .wl-used-row {
+  display: -webkit-flex; display: flex;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  width: 100%; margin-bottom: .25rem;
+}
+#tv-game .wl-used-row > * {
+  display: block; -webkit-flex: 0 0 calc((100% - 3rem) / 13); flex: 0 0 calc((100% - 3rem) / 13);
+  min-width: 0; width: calc((100% - 3rem) / 13);
+  height: 2.45rem; line-height: 2.45rem;
+  margin: 0; padding: 0; text-align: center;
+  background: rgba(255,255,255,.06); border-radius: .25rem;
+}
+#tv-game .wl-used-row > .is-hit { color: #1a1208; background: #e8b923; }
+#tv-game .wl-used-row > .is-miss { color: #d5dce8; background: #252b38; text-decoration: line-through; }
+
+#tv-game .wl-scores {
+  position: absolute; bottom: 2.3rem; left: 3.6rem;
+  width: 57.9rem; height: 5.0rem; max-height: none;
+  display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  margin: 0; padding: 0; overflow: visible;
+}
+#tv-game .wl-score {
+  display: block; -webkit-flex: 0 0 25%; flex: 0 0 25%;
+  width: 25%; height: 100%; padding: 0 .22rem; margin: 0;
+}
+#tv-game .wl-scores.is-n1 .wl-score { -webkit-flex-basis: 50%; flex-basis: 50%; width: 50%; }
+#tv-game .wl-scores.is-n2 .wl-score { -webkit-flex-basis: 50%; flex-basis: 50%; width: 50%; }
+#tv-game .wl-scores.is-n3 .wl-score { -webkit-flex-basis: 33.333%; flex-basis: 33.333%; width: 33.333%; }
+#tv-game .wl-score-card {
+  height: 100%; padding: .3rem .65rem;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: center; justify-content: center;
+  border-radius: .55rem;
+}
+#tv-game .wl-score-name {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  margin: 0; font-size: 1.45rem; line-height: 1.05;
+  white-space: normal; overflow: visible; text-overflow: clip; word-wrap: break-word;
+}
+#tv-game .wl-score-name i { -webkit-flex: 0 0 auto; flex: 0 0 auto; width: .7rem; height: .7rem; margin-right: .4rem; }
+#tv-game .wl-score-money {
+  display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  margin-top: .2rem; white-space: nowrap;
+}
+#tv-game .wl-score-rb { margin: 0 .3rem 0 0; font-size: 1.8rem; line-height: 1; }
+#tv-game .wl-score-tot { margin: 0; font-size: 1.05rem; line-height: 1; color: #dce6f5; }
+#tv-game .wl-score.is-turn .wl-score-card {
+  border: .16rem solid #ffe27a; background: #1b4985;
+  box-shadow: 0 0 .8rem rgba(232,185,35,.45);
+}
+#tv-game .wl-score.is-off { opacity: 1; }
+#tv-game .wl-score.is-off .wl-score-card { background: #0d1a2d; border-style: dashed; }
+
+#tv-game .wl-right {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  display: block; padding: 0; max-width: none;
+  pointer-events: none;
+}
+#tv-game .wl-wheel-box {
+  position: absolute;
+  /* Diameter 48rem. The right and bottom edges crop the wheel;
+     the top pointer and the wedge beneath it stay fully on screen. */
+  width: 48rem; height: 48rem;
+  left: 60.6rem; top: 35.5rem;
+  overflow: visible; pointer-events: none;
+}
+#tv-game .wl-wheel-box img.wl-wheel-disc {
+  position: absolute; top: 1.6rem; left: 1.6rem; right: auto; bottom: auto;
+  width: 44.8rem; height: 44.8rem;
+}
+#tv-game .wl-tick {
+  top: 0; left: 50%; margin-left: -1.65rem;
+  border-left: 1.65rem solid transparent;
+  border-right: 1.65rem solid transparent;
+  border-top: 4rem solid #e32636;
+}
+#tv-game .wl-hub {
+  width: 8rem; height: 8rem; margin: -4rem 0 0 -4rem;
+  font-size: 1.8rem; line-height: 7.2rem;
+}
+#tv-game .wl-land {
+  position: absolute; left: 62.3rem; top: 36.0rem;
+  width: 10rem; min-height: 0; margin: 0;
+  padding: .35rem .3rem; text-align: center;
+  font-size: 1.8rem; z-index: 6; line-height: 1.1;
+  display: none;
+}
+#tv-game .wl-land.is-on { display: block; }
+
+/* Final standings: up to eight players fit without scrolling. */
+.tv-over .wl-final { width: 64rem; }
+.tv-over .wl-final li { margin-bottom: .35rem; padding: .35rem 1.2rem; font-size: 1.8rem; }
+
+body.wl-playing .tv-brand { display: none; }
+
+.wl-turn-head .wl-turn {
+  width: auto;
+  -webkit-flex: 0 1 auto; flex: 0 1 auto;
+  min-width: 0;
+}
+#tv-game .wl-scores.is-n5,
+#tv-game .wl-scores.is-n6,
+#tv-game .wl-scores.is-n7,
+#tv-game .wl-scores.is-n8 {
+  height: 5.5rem;
+  -webkit-align-content: space-between; align-content: space-between;
+}
+#tv-game .wl-scores.is-n5 .wl-score,
+#tv-game .wl-scores.is-n6 .wl-score,
+#tv-game .wl-scores.is-n7 .wl-score,
+#tv-game .wl-scores.is-n8 .wl-score { height: 2.65rem; }
+#tv-game .wl-scores.is-n5 .wl-score-card,
+#tv-game .wl-scores.is-n6 .wl-score-card,
+#tv-game .wl-scores.is-n7 .wl-score-card,
+#tv-game .wl-scores.is-n8 .wl-score-card { padding: .08rem .5rem; border-radius: .4rem; }
+#tv-game .wl-scores.is-n5 .wl-score-name,
+#tv-game .wl-scores.is-n6 .wl-score-name,
+#tv-game .wl-scores.is-n7 .wl-score-name,
+#tv-game .wl-scores.is-n8 .wl-score-name { font-size: 1.15rem; line-height: 1; white-space: nowrap; }
+#tv-game .wl-scores.is-n5 .wl-score-money,
+#tv-game .wl-scores.is-n6 .wl-score-money,
+#tv-game .wl-scores.is-n7 .wl-score-money,
+#tv-game .wl-scores.is-n8 .wl-score-money { margin-top: .08rem; }
+#tv-game .wl-scores.is-n5 .wl-score-rb,
+#tv-game .wl-scores.is-n6 .wl-score-rb,
+#tv-game .wl-scores.is-n7 .wl-score-rb,
+#tv-game .wl-scores.is-n8 .wl-score-rb { font-size: 1.2rem; }
+#tv-game .wl-scores.is-n5 .wl-score-tot,
+#tv-game .wl-scores.is-n6 .wl-score-tot,
+#tv-game .wl-scores.is-n7 .wl-score-tot,
+#tv-game .wl-scores.is-n8 .wl-score-tot { font-size: .95rem; }
+
+.tv-head .wl-turn-head .wl-turn-row { justify-content:flex-start; -webkit-justify-content:flex-start; margin:0; width:auto; }
+
+.tv-head .wl-turn-head .wl-turn-row .wl-turn { -webkit-flex:0 1 auto; flex:0 1 auto; width:auto; margin:0 1rem 0 0; }
+
+#tv-game .wl-board { top:7.3rem; height:26.8rem; }
+
+#tv-game .wl-toss { top:7.3rem; height:26.8rem; }
+
+#tv-game .wl-cat, #tv-game .wl-banner { top:35.4rem; height:3.6rem; }
+
+#tv-game .wl-banner { padding-left:.9rem; }
+
+#tv-game .wl-used { top:39.7rem; }
+
+#tv-game .wl-used-row > * { height:2.4rem; line-height:2.4rem; }
+
+#tv-game .wl-scores { bottom:2.3rem; height:6.0rem; }
+
+#tv-game .wl-scores.is-n5 .wl-score, #tv-game .wl-scores.is-n6 .wl-score, #tv-game .wl-scores.is-n7 .wl-score, #tv-game .wl-scores.is-n8 .wl-score { height:2.9rem; margin:0; }
+
+#tv-game .wl-scores.is-n5, #tv-game .wl-scores.is-n6, #tv-game .wl-scores.is-n7, #tv-game .wl-scores.is-n8 { height:6.0rem; }
+
+#tv-game .wl-scores.is-n5 .wl-score-card, #tv-game .wl-scores.is-n6 .wl-score-card, #tv-game .wl-scores.is-n7 .wl-score-card, #tv-game .wl-scores.is-n8 .wl-score-card { padding:.1rem .55rem; }
+
+#tv-game .wl-wheel-box { top:35.0rem; left:61.3rem; }
+
+#tv-game .wl-land { top:35.4rem; left:62.8rem; }
+
+/* One- and two-row puzzles leave more room for the wheel. The frame stays
+   fixed for every phase of the same puzzle. */
+#tv-game.is-short .wl-board,
+#tv-game.is-short .wl-toss { height: 21.6rem; }
+#tv-game.is-short .wl-cat,
+#tv-game.is-short .wl-banner { top: 30.4rem; height: 4rem; }
+#tv-game.is-short .wl-used { top: 36.0rem; font-size: 2.05rem; }
+#tv-game.is-short .wl-used-row > * { height: 2.9rem; line-height: 2.9rem; }
+#tv-game.is-short .wl-scores { height: 7.4rem; }
+#tv-game.is-short .wl-wheel-box {
+  top: 30.2rem; left: 61.3rem;
+}
+#tv-game.is-short .wl-land { top: 30.4rem; }
+
+/* Give the pointer a little clearance below the board. */
+#tv-game.is-tall .wl-wheel-box { top: 35.3rem; }
+
+#tv-game.is-short .wl-scores.is-n5 .wl-score, #tv-game.is-short .wl-scores.is-n6 .wl-score, #tv-game.is-short .wl-scores.is-n7 .wl-score, #tv-game.is-short .wl-scores.is-n8 .wl-score { height: 3.55rem; }
+#tv-game.is-short .wl-scores.is-n5 .wl-score-name, #tv-game.is-short .wl-scores.is-n6 .wl-score-name, #tv-game.is-short .wl-scores.is-n7 .wl-score-name, #tv-game.is-short .wl-scores.is-n8 .wl-score-name { font-size: 1.35rem; }
+#tv-game.is-short .wl-scores.is-n5 .wl-score-rb, #tv-game.is-short .wl-scores.is-n6 .wl-score-rb, #tv-game.is-short .wl-scores.is-n7 .wl-score-rb, #tv-game.is-short .wl-scores.is-n8 .wl-score-rb { font-size: 1.45rem; }
+#tv-game.is-short .wl-scores.is-n5 .wl-score-tot, #tv-game.is-short .wl-scores.is-n6 .wl-score-tot, #tv-game.is-short .wl-scores.is-n7 .wl-score-tot, #tv-game.is-short .wl-scores.is-n8 .wl-score-tot { font-size: 1.05rem; }
+
+body.wl-playing .tv-brand {
+  display: none;
+}
+
+/* Three-row puzzles: tiles stay full width, and the space below has room
+   for even gaps and a larger view of the wheel. */
+#tv-game.is-three .wl-board,
+#tv-game.is-three .wl-toss { height: 24.6rem; }
+#tv-game.is-three .wl-cat,
+#tv-game.is-three .wl-banner { top: 33.3rem; height: 3.7rem; }
+#tv-game.is-three .wl-used { top: 38.0rem; font-size: 1.95rem; }
+#tv-game.is-three .wl-used-row > * { height: 2.65rem; line-height: 2.65rem; }
+#tv-game.is-three .wl-scores { height: 7.0rem; }
+#tv-game.is-three .wl-wheel-box { top: 33.1rem; }
+#tv-game.is-three .wl-land { top: 33.3rem; }
+#tv-game.is-three .wl-scores.is-n5 .wl-score { height: 3.38rem; }
+#tv-game.is-three .wl-scores.is-n5 .wl-score-name { font-size: 1.3rem; }
+#tv-game.is-three .wl-scores.is-n5 .wl-score-rb { font-size: 1.4rem; }
+#tv-game.is-three .wl-scores.is-n5 .wl-score-tot { font-size: 1.05rem; }
+#tv-game.is-three .wl-scores.is-n6 .wl-score { height: 3.38rem; }
+#tv-game.is-three .wl-scores.is-n6 .wl-score-name { font-size: 1.3rem; }
+#tv-game.is-three .wl-scores.is-n6 .wl-score-rb { font-size: 1.4rem; }
+#tv-game.is-three .wl-scores.is-n6 .wl-score-tot { font-size: 1.05rem; }
+#tv-game.is-three .wl-scores.is-n7 .wl-score { height: 3.38rem; }
+#tv-game.is-three .wl-scores.is-n7 .wl-score-name { font-size: 1.3rem; }
+#tv-game.is-three .wl-scores.is-n7 .wl-score-rb { font-size: 1.4rem; }
+#tv-game.is-three .wl-scores.is-n7 .wl-score-tot { font-size: 1.05rem; }
+#tv-game.is-three .wl-scores.is-n8 .wl-score { height: 3.38rem; }
+#tv-game.is-three .wl-scores.is-n8 .wl-score-name { font-size: 1.3rem; }
+#tv-game.is-three .wl-scores.is-n8 .wl-score-rb { font-size: 1.4rem; }
+#tv-game.is-three .wl-scores.is-n8 .wl-score-tot { font-size: 1.05rem; }
+
+/* Leave more of the header for the current player and solved headlines. */
+body.wl-playing .tv-tools .tv-btn { margin-left: .5rem; padding-left: .8rem; padding-right: .8rem; letter-spacing: .06em; }
+body.wl-playing .tv-room { letter-spacing: .08em; flex: 0 0 auto; -webkit-flex: 0 0 auto; }
+body.wl-playing .tv-tools { flex: 0 0 auto; -webkit-flex: 0 0 auto; }

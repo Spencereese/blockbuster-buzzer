@@ -37,7 +37,7 @@
   var TOSS_ANSWER_MS = 15000;
   var TOSS_WIN_MS = 4000;
   var TOSS_BONUS = 400;
-  var TOSS_RULE = "Tiles turn over one at a time. First to buzz in and solve gets $400 and spins first.";
+  var TOSS_RULE = "Buzz in and solve it first to win.";
   var BONUS_MS = 10000;
   var BONUS_PAY = 1000;
   var SPEED_MS = 210000;
@@ -1685,12 +1685,12 @@
       case "save": return { text: "Free Spin used. " + who + " stays in.", tone: "good" };
       case "mystery": return { text: e.good ? "Mystery. " + who + " got " + money(e.amt) + ". Pick a consonant." : "Mystery. " + who + " loses half, " + money(e.amt) + ".", tone: e.good ? "good" : "bad" };
       case "toss": return { text: "Toss-Up. " + TOSS_RULE, tone: "" };
-      case "tbuzz": return { text: who + " got the toss-up. +" + money(e.amt) + " and first spin.", tone: "good" };
+      case "tbuzz": return { text: who + " wins the Toss-Up!", tone: "good" };
       case "tbuzzin": return { text: who + " buzzed in", tone: "" };
-      case "ttime": return { text: who + " ran out of time and is out of this Toss-Up.", tone: "" };
-      case "tleave": return { text: who + " left and is out of this Toss-Up.", tone: "" };
-      case "tmiss": return { text: "Not it, " + who + ". You're out of this toss-up.", tone: "" };
-      case "tossend": return { text: e.all ? "Nobody got the Toss-Up. A new puzzle is next." : "All tiles are turned over. Nobody wins money.", tone: "" };
+      case "ttime": return { text: "Time's up, " + who, tone: "" };
+      case "tleave": return { text: who + " left", tone: "" };
+      case "tmiss": return { text: "Not it, " + who, tone: "" };
+      case "tossend": return { text: "Nobody got it", tone: "" };
       case "tnew": return { text: "New puzzle! " + who + ", you spin first.", tone: "good" };
       case "speed": return { text: "Speed round. Every consonant pays " + money(SPEED_PAY) + ". No wheel.", tone: "" };
       case "bonus": return { text: who + " plays the bonus puzzle. 10 seconds.", tone: "good" };

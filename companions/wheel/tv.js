@@ -105,6 +105,9 @@
     onScreen = id;
     for (var i = 0; i < SCREENS.length; i++) show(els[SCREENS[i]], SCREENS[i] === id);
     show(els["tv-change"], id !== "tv-entry" && !NOINPUT);
+    show($("wl-turn-head"), id === "tv-game");
+    var bc = document.body.className.replace(/\s*wl-playing/g, "");
+    document.body.className = bc + (id === "tv-game" ? " wl-playing" : "");
     if (id === "tv-entry") setTimeout(function () { try { els["tv-code"].focus(); } catch (e) {} }, 0);
   }
   function message(text) {
@@ -237,7 +240,8 @@
   function paintRing() {
     if (S && S.ph === "toss" && S.tb) {
       var leftSecs = Math.max(0, Math.ceil((S.tu - serverNow()) / 1000));
-      setText($("wl-toss-note"), leftSecs + (leftSecs === 1 ? " second left" : " seconds left"));
+      setText(els["wl-banner"], tossCountdown());
+      fitText(els["wl-banner"], 1.9, 1.25);
     }
     var el = els["wl-ring"];
     var val = el ? el.querySelector(".wl-ring-val") : null;
@@ -397,7 +401,11 @@
     var w = wheelNode();
     var stage = w.stage || "lobby";
     setText(els["tv-room"], "Room " + code);
-    if (stage === "play" && S) { renderGame(); screen("tv-game"); }
+    if (stage === "play" && S) {
+      if (els["tv-game"].hidden) screen("tv-game");
+      renderGame();
+      screen("tv-game");
+    }
     else if (stage === "over" && S) { renderOver(); screen("tv-over"); }
     else { renderLobby(); screen("tv-lobby"); }
     if (window.GnSound && window.GnSound.theme) window.GnSound.theme(stage === "lobby" ? "lobby" : "wheel");
@@ -504,29 +512,91 @@
   /* Board: tiles flip in when their letter is first called. */
   var shownFor = "";
   var shownRev = "";
+  var cssFont = function () { return parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 20; };
+  var remBase = 0;
+  function rem() {
+    if (!remBase) remBase = cssFont();
+    return remBase;
+  }
   function sizeBoardTiles() {
     var board = els["wl-board"];
     if (!board) return;
     var tiles = board.querySelectorAll(".wl-tile");
-    if (!tiles.length) return;
-    var w = tiles[0].offsetWidth;
-    if (!w) return;
-    var h = Math.max(18, Math.round(w * 1.32));
-    var fs = Math.max(10, Math.round(w * 0.68));
-    var i;
-    for (i = 0; i < tiles.length; i++) {
-      tiles[i].style.height = h + "px";
-      tiles[i].style.lineHeight = h + "px";
-      tiles[i].style.fontSize = fs + "px";
-    }
-    /* Every row must have 14 tiles, including dead corner cells. */
     var rows = board.querySelectorAll(".wl-row");
+    if (!tiles.length || !rows.length) return;
+    var cs = window.getComputedStyle(board);
+    var aw = board.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var ah = board.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (aw <= 0 || ah <= 0) return;
+    var gap = Math.max(2, Math.round(rem() * 0.16));
+    var w = Math.floor((aw - 1) / 14) - gap * 2;
+    var h = Math.floor((ah - 1) / rows.length) - gap * 2;
+    /* Short puzzles: trim only the unused outer columns, so a short line
+       can use bigger letters without splitting any word. */
+    var first = 14, last = -1, i, j, cells, row, used;
     for (i = 0; i < rows.length; i++) {
-      if (rows[i].querySelectorAll(".wl-tile").length !== 14) {
-        /* Force a redraw with the shared layout if an old paint slipped through. */
-        board.__sig = "";
+      cells = rows[i].querySelectorAll(".wl-tile");
+      for (j = 0; j < cells.length; j++) {
+        if (!/is-dead/.test(cells[j].className) && /is-on/.test(cells[j].className)) {
+          if (j < first) first = j;
+          if (j > last) last = j;
+        }
       }
     }
+    var span = last >= first ? last - first + 1 : 14;
+    /* Symmetric trimming keeps the puzzle centered. */
+    var trim = Math.min(first, 13 - last);
+    trim = Math.max(0, Math.min(trim, 4));
+    if (rows.length === 1 && trim > 0) {
+      w = Math.floor((aw - 1) / (14 - trim * 2)) - gap * 2;
+    } else trim = 0;
+    /* Keep letter tiles close to the shape of a game-show board. */
+    if (h > w * 1.45) h = Math.floor(w * 1.45);
+    if (w > h * 0.95) w = Math.floor(h * 0.95);
+    w = Math.max(10, w);
+    h = Math.max(18, h);
+    var fs = Math.max(10, Math.round(Math.min(w * 0.72, h * 0.66)));
+    var key = [w, h, gap, rows.length, trim, span].join(":");
+    if (board.__size === key && tiles[0].style.width === w + "px") return;
+    board.__size = key;
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      cells = row.querySelectorAll(".wl-tile");
+      if (cells.length !== 14) board.__sig = "";
+      for (j = 0; j < cells.length; j++) {
+        used = cells[j];
+        used.style.display = (j < trim || j >= 14 - trim) ? "none" : "";
+        used.style.width = w + "px";
+        used.style.height = h + "px";
+        used.style.margin = gap + "px";
+        used.style.lineHeight = (h - 2) + "px";
+        used.style.fontSize = fs + "px";
+      }
+    }
+  }
+
+  /* Fit text into a fixed area only when its content or the screen changes. */
+  function fitText(el, base, minimum) {
+    if (!el) return;
+    var text = el.textContent || "";
+    var key = text + "|" + base + "|" + rem() + "|" + el.clientWidth + "|" + el.clientHeight;
+    if (el.__fit === key) return;
+    var size = base;
+    el.style.fontSize = size + "rem";
+    function tooBig() {
+      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) return true;
+      if (el.id === "wl-banner" && text && size > 1.55 && document.createRange) {
+        var range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length > 1;
+      }
+      return false;
+    }
+    while (size > minimum && tooBig()) {
+      size -= 0.1;
+      el.style.fontSize = size.toFixed(2) + "rem";
+    }
+    el.__fit = key;
   }
 
   function renderBoard() {
@@ -543,6 +613,8 @@
     }
     shownFor = key;
     shownRev = all ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : rev;
+    var rowCount = els["wl-board"].querySelectorAll(".wl-row").length;
+    els["tv-game"].className = "tv-panel tv-game" + (rowCount <= 2 ? " is-short" : rowCount === 3 ? " is-tall is-three" : " is-tall");
     setText(els["wl-cat"], pz.cat);
     if (window.GnHouse) window.GnHouse.say("Category, " + pz.cat);
     sizeBoardTiles();
@@ -554,10 +626,12 @@
     var html = "";
     var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     for (var i = 0; i < abc.length; i++) {
+      if (i === 0 || i === 13) html += '<div class="wl-used-row">';
       var ch = abc.charAt(i);
       if (rev.indexOf(ch) === -1) html += "<span>" + ch + "</span>";
       else if (pz.indexOf(ch) !== -1) html += '<b class="is-hit">' + ch + "</b>";
       else html += '<s class="is-miss">' + ch + "</s>";
+      if (i === 12 || i === 25) html += "</div>";
     }
     setHtml(els["wl-used"], html);
   }
@@ -571,11 +645,10 @@
       var off = !row || (window.GnHost ? window.GnHost.isGone(row, serverNow()) : row.on === false);
       html += '<li class="wl-score' + (((S.ph === "toss" && S.tb && pid === S.tb) || (pid === turn && S.ph !== "solved" && S.ph !== "over" && S.ph !== "toss" && S.ph !== "tosswon")) ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
         '<div class="wl-score-card">' +
-        '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
-        '<p class="wl-score-k">Round</p>' +
-        '<p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
+        '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i><span>' + esc(nameOf(pid)) + "</span></p>" +
+        '<div class="wl-score-money"><p class="wl-score-rb">' + E.money((S.rb || {})[pid] || 0) + "</p>" +
         '<p class="wl-score-tot">Total ' + E.money((S.tot || {})[pid] || 0) +
-        ((S.fs && S.fs[pid]) ? " · Free spin" : "") + "</p></div></li>";
+        ((S.fs && S.fs[pid]) ? " · Free spin" : "") + "</p></div></div></li>";
     }
     var count = S.o.length || 1;
     els["wl-scores"].className = "wl-scores is-n" + (count > 8 ? 8 : count);
@@ -584,40 +657,12 @@
 
   var bannerId = -1;
   function renderToss() {
-    var card = $("wl-toss");
-    var on = S.ph === "toss" || S.ph === "tosswon";
-    var e = S.e || {};
-    var note = "";
-    clsToss(on);
-    show(card, on);
-    if (!on) return;
-    if (S.ph === "tosswon" && !S.tw) {
-      setText($("wl-toss-title"), "Nobody got the Toss-Up");
-      setText($("wl-toss-rule"), "The answer: " + E.puzzleOf(S).answer);
-      note = e.all ? "No one wins money. A new puzzle is next." : "All tiles are showing. No one wins money.";
-    } else if (S.ph === "tosswon") {
-      setText($("wl-toss-title"), nameOf(S.tw) + " won the Toss\u2011Up!");
-      setText($("wl-toss-rule"), "The answer: " + E.puzzleOf(S).answer);
-      note = "+" + E.money(E.TOSS_BONUS) + " and first spin on a new puzzle.";
-    } else if (S.tb) {
-      setText($("wl-toss-title"), nameOf(S.tb) + " buzzed in");
-      setText($("wl-toss-rule"), "Tiles are paused while " + nameOf(S.tb) + " answers.");
-      note = tossCountdown();
-    } else {
-      setText($("wl-toss-title"), E.tossHold(S) ? "Toss-Up" : "Buzz in from your phone");
-      setText($("wl-toss-rule"), E.TOSS_RULE);
-      if (e.k === "tmiss" || e.k === "ttime" || e.k === "tleave") note = E.describe(e, nameOf).text;
-      else if (E.tossHold(S)) note = "First tile in a few seconds.";
-    }
-    card.className = "wl-toss" + (E.tossHold(S) && !S.tb ? " is-hold" : S.ph === "tosswon" || S.tb ? " is-win" : " is-run") + (S.ph === "tosswon" && S.tw && nameOf(S.tw).length > 8 ? " long-name" : "");
-    setText($("wl-toss-note"), note);
-    show($("wl-toss-note"), !!note);
+    var hold = S.ph === "toss" && E.tossHold(S);
+    show($("wl-toss"), hold);
   }
   function tossCountdown() {
-    return Math.max(0, Math.ceil(((S && S.tu) || 0) / 1000 - serverNow() / 1000)) + " seconds left";
-  }
-  function clsToss(on) {
-    els["tv-game"].className = on ? "tv-panel tv-game is-toss" : "tv-panel tv-game";
+    var n = Math.max(0, Math.ceil(((S && S.tu) || 0) / 1000 - serverNow() / 1000));
+    return nameOf(S.tb) + " buzzed in · " + n + (n === 1 ? " second left" : " seconds left");
   }
 
   function renderBanner() {
@@ -628,6 +673,14 @@
     else info = E.describe(e, nameOf);
     if (S.ph === "turn" && (e.k === "start" || e.k === "round" || e.k === "newpz")) {
       info = { text: (e.k === "round" ? "Round " + S.r + ". " : e.k === "newpz" ? "New puzzle! " : "") + nameOf(E.current(S)) + ", spin, buy a vowel, or solve.", tone: "" };
+    }
+    if (S.ph === "toss") {
+      if (E.tossHold(S)) info = { text: "", tone: "" };
+      else if (S.tb) info = { text: tossCountdown(), tone: "" };
+      else if (e.k === "tmiss" || e.k === "ttime" || e.k === "tleave") info = E.describe(e, nameOf);
+      else info = { text: "Buzz in when you can solve", tone: "" };
+    } else if (S.ph === "tosswon") {
+      info = S.tw ? { text: nameOf(S.tw) + " wins the Toss-Up!", tone: "" } : { text: "Nobody got it", tone: "" };
     }
     var el = els["wl-banner"];
     var cls = "wl-banner" + (info.tone ? " is-" + info.tone : "");
@@ -641,13 +694,17 @@
       el.className = cls;
     }
     setText(el, info.text);
+    var plain = S.ph === "toss" || S.ph === "tosswon";
+    /* Use the open space above the wheel's left shoulder when there is no landing label. */
+    el.style.width = landText() ? "" : "52rem";
+    fitText(el, plain ? 1.9 : 2.15, 1.25);
   }
 
   function landText() {
     var w, k;
     if (!S) return "";
     if (S.ph === "toss" || S.ph === "tosswon") return "";
-    if (S.ph === "spun") return "Spinning";
+    if (S.ph === "spun") return "";
     if (S.w < 0) return "";
     w = E.WEDGES[S.w] || {};
     if (S.ph === "letter") return (S.e && S.e.amt) ? E.money(S.e.amt) : E.wedgeName(w);
@@ -666,14 +723,24 @@
 
   function renderGame() {
     mountWheel();
+    show($("wl-turn-head"), true);
     var now = serverNow();
     var spinning = S.ph === "spun" && S.at && now < S.at;
     if (spinning) {
+      /* A TV opened during a spin still needs the board and scores. */
+      if (shownFor !== (S.r || 1) + "|" + E.puzzleOf(S).answer || !els["wl-board"].__sig) {
+        renderToss();
+        renderBoard();
+        renderUsed();
+        renderScores();
+      }
       if (!spinArmed) {
-        setText(els["wl-round"], "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
+        setText(els["wl-round"], (S.spd ? "Speed round · " : "") + "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
         setText(els["wl-turn"], nameOf(E.current(S)));
         setText(els["wl-banner"], nameOf(E.current(S)) + " spins\u2026");
         els["wl-banner"].className = "wl-banner";
+        els["wl-banner"].style.width = "52rem";
+        fitText(els["wl-banner"], 2.15, 1.25);
       }
       paintRing();
       paintLand();
@@ -686,11 +753,13 @@
     renderUsed();
     renderScores();
     renderBanner();
-    setText(els["wl-round"], "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
+    setText(els["wl-round"], S.ph === "bonus" ? "Bonus round" : (S.spd ? "Speed round · " : "") + "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
     paintLand();
     var turnName = S.ph === "solved" ? nameOf((S.e || {}).p) + " solved it!" : nameOf(E.current(S));
     if (S.ph === "toss" || S.ph === "tosswon") turnName = "Toss-Up";
     setText(els["wl-turn"], turnName);
+    fitText(els["wl-turn"], 3.1, 1.35);
+    fitText(els["wl-cat"], 1.75, 1.1);
     paintRing();
   }
 
@@ -703,10 +772,13 @@
     var box = els["wl-wheel-box"];
     if (!box || box.getAttribute("data-ready")) return;
     var svg = E.wheelSvg({ layer: "disc", id: "tvdisc" });
+    /* One raster size, capped for weak TV GPUs: at most 1024 px square. */
+    var px = (window.innerWidth || 1280) > 1280 ? 1024 : 768;
+    svg = svg.replace("<svg ", '<svg width="' + px + '" height="' + px + '" ');
     var uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     box.innerHTML =
       '<div class="wl-wheel-stage">' +
-        '<img class="wl-wheel-disc" id="wl-rot" alt="" width="440" height="440" src="' + uri + '">' +
+        '<img class="wl-wheel-disc" id="wl-rot" alt="" width="' + px + '" height="' + px + '" src="' + uri + '">' +
         '<div class="wl-tick" aria-hidden="true"></div>' +
         '<div class="wl-hub" aria-hidden="true">SPIN</div>' +
       "</div>";
@@ -1089,7 +1161,18 @@
     } catch (e) {}
   });
 
-  window.addEventListener("resize", function () { qrFor = ""; if (room) render(); });
+  window.addEventListener("resize", function () {
+    qrFor = "";
+    remBase = 0;
+    if (room) {
+      render();
+      if (!$("tv-game").hidden) {
+        sizeBoardTiles();
+        fitText(els["wl-turn"], 3.1, 1.35);
+        fitText(els["wl-banner"], S && (S.ph === "toss" || S.ph === "tosswon") ? 1.9 : 2.15, 1.25);
+      }
+    }
+  });
 
 
   function watchNet() {

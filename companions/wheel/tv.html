@@ -20,6 +20,19 @@
 <div class="tv-safe">
   <header class="tv-head">
     <p class="tv-brand">Wheel of Misfortune</p>
+    <div class="wl-turn-head" id="wl-turn-head" hidden>
+      <p class="wl-round" id="wl-round"></p>
+      <div class="wl-turn-row">
+        <p class="wl-turn" id="wl-turn"></p>
+        <div class="wl-ring" id="wl-ring" hidden>
+          <svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+            <circle class="wl-ring-track" cx="18" cy="18" r="15.5"></circle>
+            <circle class="wl-ring-val" cx="18" cy="18" r="15.5" stroke-dasharray="97.389" stroke-dashoffset="0"></circle>
+          </svg>
+          <b class="wl-secs" id="wl-secs"></b>
+        </div>
+      </div>
+    </div>
     <p class="tv-room" id="tv-room"></p>
     <div class="tv-tools">
       <button type="button" class="tv-btn tv-small tv-focus tv-mute" id="tv-mute" aria-pressed="false" aria-label="Mute sounds">Sound on</button>
@@ -109,28 +122,16 @@
 
   <section class="tv-panel tv-game" id="tv-game" hidden>
     <div class="wl-left">
-      <div class="wl-toss" id="wl-toss" role="status" hidden>
-        <p class="wl-toss-title" id="wl-toss-title"></p>
-        <p class="wl-toss-rule" id="wl-toss-rule"></p>
-        <p class="wl-toss-note" id="wl-toss-note" hidden></p>
-      </div>
       <div class="wl-board" id="wl-board"></div>
+      <div class="wl-toss" id="wl-toss" role="status" hidden>
+        <p class="wl-toss-title" id="wl-toss-title">Toss-Up</p>
+        <p class="wl-toss-rule" id="wl-toss-rule">Buzz in and solve it first to win.</p>
+      </div>
       <p class="wl-cat" id="wl-cat"></p>
       <p class="wl-banner" id="wl-banner" role="status"></p>
       <p class="wl-used" id="wl-used"></p>
     </div>
     <div class="wl-right">
-      <p class="wl-round" id="wl-round"></p>
-      <div class="wl-turn-row">
-        <p class="wl-turn" id="wl-turn"></p>
-        <div class="wl-ring" id="wl-ring" hidden>
-          <svg class="wl-ring-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
-            <circle class="wl-ring-track" cx="18" cy="18" r="15.5"></circle>
-            <circle class="wl-ring-val" cx="18" cy="18" r="15.5" stroke-dasharray="97.389" stroke-dashoffset="0"></circle>
-          </svg>
-          <b class="wl-secs" id="wl-secs"></b>
-        </div>
-      </div>
       <div class="wl-wheel-box" id="wl-wheel-box"></div>
       <p class="wl-land" id="wl-land"></p>
       <p class="wl-join" id="wl-join" hidden></p>
