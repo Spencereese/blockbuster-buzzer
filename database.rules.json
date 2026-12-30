@@ -3337,6 +3337,26 @@
           ".validate": false
         }
       }
+    },
+    "feedbackLatest": {
+      ".read": true,
+      ".write": true,
+      ".validate": "newData.hasChildren(['at', 'id', 'subject', 'body'])",
+      "at": {
+        ".validate": "newData.isNumber()"
+      },
+      "id": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "subject": {
+        ".validate": "newData.isString() && newData.val().length <= 120"
+      },
+      "body": {
+        ".validate": "newData.isString() && newData.val().length <= 4000"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }

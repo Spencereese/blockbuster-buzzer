@@ -104,7 +104,12 @@
 (function () {
   var QUEUE_KEY = "bb-feedback-queue";
   var DB_URL = "https://game-night-hub-sr-default-rtdb.firebaseio.com/feedback.json";
+  var LATEST_URL = "https://game-night-hub-sr-default-rtdb.firebaseio.com/feedbackLatest.json";
   if (/\/feedback\.html$/.test(location.pathname) || !window.fetch) return;
+  function clip(text, max) {
+    text = String(text || "");
+    return text.length > max ? text.slice(0, max) : text;
+  }
   function readQueue() {
     try {
       var list = JSON.parse(window.localStorage.getItem(QUEUE_KEY) || "[]");
@@ -112,6 +117,42 @@
     } catch (e) {
       return [];
     }
+  }
+  function putLatest(id, record) {
+    if (!id) return Promise.resolve();
+    return fetch(LATEST_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        at: { ".sv": "timestamp" },
+        id: clip(id, 40),
+        subject: clip(record && record.subject, 120),
+        body: clip(record && record.body, 4000)
+      })
+    }).then(function () {}).catch(function () {});
+  }
+  function afterSend(record, response) {
+    var rejected = response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
+    if (!response.ok && !rejected) return Promise.resolve();
+    var parsed = response.ok && response.json ? response.json().catch(function () { return null; }) : Promise.resolve(null);
+    return parsed.then(function (data) {
+      var id = data && data.name ? String(data.name) : "";
+      var next = response.ok ? putLatest(id, record) : Promise.resolve();
+      return next.then(function () {
+        var now = readQueue();
+        for (var i = 0; i < now.length; i++) {
+          if (JSON.stringify(now[i]) === JSON.stringify(record)) {
+            now.splice(i, 1);
+            break;
+          }
+        }
+        try {
+          if (now.length) window.localStorage.setItem(QUEUE_KEY, JSON.stringify(now));
+          else window.localStorage.removeItem(QUEUE_KEY);
+        } catch (e) {}
+        if (now.length) flush();
+      });
+    }).catch(function () {});
   }
   function flush() {
     var list = readQueue();
@@ -122,20 +163,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(record)
     }).then(function (response) {
-      var rejected = response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
-      if (!response.ok && !rejected) return;
-      var now = readQueue();
-      for (var i = 0; i < now.length; i++) {
-        if (JSON.stringify(now[i]) === JSON.stringify(record)) {
-          now.splice(i, 1);
-          break;
-        }
-      }
-      try {
-        if (now.length) window.localStorage.setItem(QUEUE_KEY, JSON.stringify(now));
-        else window.localStorage.removeItem(QUEUE_KEY);
-      } catch (e) {}
-      if (now.length) flush();
+      return afterSend(record, response);
     }).catch(function () {});
   }
   window.addEventListener("load", function () { setTimeout(flush, 2500); });

@@ -5,6 +5,7 @@
     { id: "new-game", label: "New game" }
   ];
   var DB_URL = "https://game-night-hub-sr-default-rtdb.firebaseio.com/feedback.json";
+  var LATEST_URL = "https://game-night-hub-sr-default-rtdb.firebaseio.com/feedbackLatest.json";
   var QUEUE_KEY = "bb-feedback-queue";
   var QUEUE_MAX = 20;
 
@@ -111,6 +112,26 @@
     writeQueue(list);
   }
 
+  /* Public ping so a watcher can notice a new submission without reading
+     the private feedback list. Overwrites feedbackLatest. */
+  function buildLatest(id, record) {
+    return {
+      at: { ".sv": "timestamp" },
+      id: clip(id, 40),
+      subject: clip(record && record.subject, 120),
+      body: clip(record && record.body, 4000)
+    };
+  }
+
+  function putLatest(id, record) {
+    if (!window.fetch || !id) return Promise.resolve();
+    return fetch(LATEST_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildLatest(id, record))
+    }).then(function () {}).catch(function () {});
+  }
+
   /* Resolves "sent", "rejected" (the database refused it) or "failed" (network). */
   function post(record) {
     if (!window.fetch) return Promise.resolve("failed");
@@ -119,7 +140,17 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(record)
     }).then(function (response) {
-      if (response.ok) return "sent";
+      if (response.ok) {
+        var parsed = response.json ? response.json() : Promise.resolve(null);
+        return parsed.then(function (data) {
+          var id = data && data.name ? String(data.name) : "";
+          return putLatest(id, record).then(function () {
+            return "sent";
+          });
+        }).catch(function () {
+          return "sent";
+        });
+      }
       if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return "rejected";
       return "failed";
     }).catch(function () {
@@ -154,8 +185,10 @@
 
   window.HUB_FEEDBACK = {
     buildSubmission: buildSubmission,
+    buildLatest: buildLatest,
     firstWords: firstWords,
     KINDS: KINDS,
+    post: post,
     flushQueue: flushQueue,
     readQueue: readQueue
   };
