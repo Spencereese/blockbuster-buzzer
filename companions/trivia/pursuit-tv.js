@@ -86,7 +86,7 @@
     h = main.clientHeight || 1;
     w = main.clientWidth || 1;
     sideMin = Math.max(280, Math.floor(w * 0.28));
-    px = Math.floor(Math.min(h - 8, w - sideMin - 20));
+    px = Math.floor(Math.min(h - 2, w - sideMin - 16));
     if (px < 120) px = 120;
     if (board.style.width !== px + "px") {
       board.style.width = px + "px";
@@ -104,15 +104,33 @@
     banner.style.right = "";
   }
 
+  function hqIconR(tile) {
+    return Math.min(62, (tile && tile.span ? tile.span : 100) * 0.58);
+  }
+
+  function dieSize(tile) {
+    var span = tile && tile.span ? tile.span : 40;
+    return Math.min(42, span * 0.78);
+  }
+
+  /* Light wedge, dark outline, tip toward the hub, visual centre on the tile. */
   function wedgeIcon(parent, x, y, r, ang) {
-    var a1 = ang - 0.72;
-    var a2 = ang + 0.72;
+    var half = 0.72;
+    var back = ang + Math.PI;
+    var a1 = back - half;
+    var a2 = back + half;
+    var reach = (2 * r * Math.sin(half)) / (3 * half);
+    var tipX = x + Math.cos(ang) * reach;
+    var tipY = y + Math.sin(ang) * reach;
     el("path", {
       "class": "pu-hq-glyph",
-      d: "M" + x + " " + y +
-        "L" + (x + r * Math.cos(a1)) + " " + (y + r * Math.sin(a1)) +
-        "A" + r + " " + r + " 0 0 1 " + (x + r * Math.cos(a2)) + " " + (y + r * Math.sin(a2)) + "Z",
-      fill: INK
+      d: "M" + tipX + " " + tipY +
+        "L" + (tipX + r * Math.cos(a1)) + " " + (tipY + r * Math.sin(a1)) +
+        "A" + r + " " + r + " 0 0 1 " + (tipX + r * Math.cos(a2)) + " " + (tipY + r * Math.sin(a2)) + "Z",
+      fill: "#fff8ee",
+      stroke: INK,
+      "stroke-width": Math.max(2.6, r * 0.07),
+      "stroke-linejoin": "round"
     }, parent);
   }
 
@@ -121,7 +139,7 @@
     var p = s * 0.22;
     el("rect", {
       x: x - h, y: y - h, width: s, height: s, rx: s * 0.18,
-      fill: "#f3efe4", stroke: INK, "stroke-width": Math.max(2, s * 0.08)
+      fill: "#f3efe4", stroke: INK, "stroke-width": Math.max(2.4, s * 0.08)
     }, parent);
     el("circle", { cx: x - p, cy: y - p, r: s * 0.08, fill: INK }, parent);
     el("circle", { cx: x + p, cy: y - p, r: s * 0.08, fill: INK }, parent);
@@ -167,9 +185,9 @@
     var G = PB.geom(board, SIZE);
     var c = G.cx;
     var base = el("g", { "class": "pu-base" }, svg);
-    var spaces, labels, i, tile, sp, node, cat, lab, nameW, fs;
+    var spaces, labels, i, tile, sp, node, cat, lab, nameW, fs, ang;
     var minSpan = 999;
-    el("circle", { cx: c, cy: c, r: G.rim + 8, fill: DARK }, base);
+    el("circle", { cx: c, cy: c, r: G.rim + 2, fill: DARK }, base);
     spaces = el("g", { "class": "pu-spaces" }, svg);
     for (i = 0; i < G.tiles.length; i++) {
       tile = G.tiles[i];
@@ -187,23 +205,6 @@
       if (tile.span < minSpan) minSpan = tile.span;
     }
     el("circle", { cx: c, cy: c, r: G.rim, fill: "none", stroke: "#f5c518", "stroke-width": 8 }, svg);
-    labels = el("g", { "class": "pu-labels" }, svg);
-    for (i = 0; i < G.labels.length; i++) {
-      lab = G.labels[i];
-      cat = catInfo(lab.cat);
-      fs = 26;
-      nameW = cat ? cat.name.length * fs * 0.58 : 0;
-      if (nameW > SIZE * 0.20) fs = 20;
-      node = el("text", {
-        x: lab.x,
-        y: lab.y + 8,
-        "text-anchor": "middle",
-        "font-size": fs,
-        "font-weight": 800,
-        fill: "#f7f2ea"
-      }, labels);
-      node.textContent = cat ? cat.name : "";
-    }
     layers.hl = el("g", { "class": "pu-hl" }, svg);
     layers.paths = el("g", { "class": "pu-paths" }, svg);
     layers.icons = el("g", { "class": "pu-icons" }, svg);
@@ -211,12 +212,40 @@
       tile = G.tiles[i];
       sp = board.spaces[tile.id];
       if (sp.kind === "hq") {
-        wedgeIcon(layers.icons, tile.cx, tile.cy, Math.min(32, tile.span * 0.30), Math.atan2(tile.cy - c, tile.cx - c));
+        wedgeIcon(layers.icons, tile.cx, tile.cy, hqIconR(tile), Math.atan2(c - tile.cy, c - tile.cx));
       } else if (sp.kind === "again") {
-        dieIcon(layers.icons, tile.cx, tile.cy, Math.min(26, tile.span * 0.48));
+        dieIcon(layers.icons, tile.cx, tile.cy, dieSize(tile));
       } else if (sp.kind === "hub") {
-        hubMark(layers.icons, c, G.hub * 0.62);
+        layers.hubMark = el("g", { "class": "pu-hub-mark" }, layers.icons);
+        hubMark(layers.hubMark, c, G.hub * 0.78);
       }
+    }
+    labels = el("g", { "class": "pu-labels" }, svg);
+    for (i = 0; i < 6; i++) {
+      cat = catInfo(board.spaces[board.hqs[i]].cat);
+      ang = -Math.PI / 2 + i * Math.PI / 3;
+      lab = PB.labelSpot(SIZE, c, G.rIn, cat ? cat.id : "", cat ? cat.name : "", ang);
+      fs = lab.fs;
+      nameW = cat ? cat.name.length * fs * 0.58 : 0;
+      el("rect", {
+        x: lab.x - (nameW + lab.swatch + 8) / 2,
+        y: lab.y - lab.swatch,
+        width: lab.swatch * 2,
+        height: lab.swatch * 2,
+        rx: 3,
+        fill: cat ? cat.color : "#f7f2ea",
+        stroke: INK,
+        "stroke-width": 1.8
+      }, labels);
+      node = el("text", {
+        x: lab.x - (nameW + lab.swatch + 8) / 2 + lab.swatch * 2 + 6 + nameW / 2,
+        y: lab.y + fs * 0.35,
+        "text-anchor": "middle",
+        "font-size": fs,
+        "font-weight": 800,
+        fill: "#f7f2ea"
+      }, labels);
+      node.textContent = cat ? cat.name : "";
     }
     layers.tokens = el("g", { "class": "pu-tokens" }, svg);
     layers.geom = G;
@@ -226,32 +255,34 @@
     hlKey = "";
   }
 
-  function tokenRad(board, id) {
+  function tokenRad(board, id, count, active) {
     var tile = layers.tiles && layers.tiles[id];
-    var span = tile ? tile.span : 36;
-    if (board.spaces[id] && board.spaces[id].kind === "hub") return 13;
-    return Math.max(9, Math.min(14, span * 0.28));
+    return PB.pawnRadius(tile, count || 1, !!active);
   }
 
   function tokenSpot(board, id, idx, count, pid, turn) {
     var p = pts[id] || pts[board.hub];
     var tile = layers.tiles && layers.tiles[id];
     var hub = board.spaces[id] && board.spaces[id].kind === "hub";
-    var rad, ang, ax, ay, step, mid, room, tok;
+    var rad, ang, ax, ay, step, mid, room, tok, act, hubR;
     if (count <= 1) return { x: p.x, y: p.y };
     if (hub) {
-      rad = Math.min(40, (layers.geom ? layers.geom.hub : 100) * 0.40);
+      hubR = layers.geom ? layers.geom.hub : 100;
+      tok = tokenRad(board, id, count, false);
+      act = tokenRad(board, id, count, true);
+      rad = Math.max(tok + 2, hubR - act - 7);
       ang = -Math.PI / 2 + (idx / count) * 2 * Math.PI;
       return { x: p.x + rad * Math.cos(ang), y: p.y + rad * Math.sin(ang) };
     }
     ang = Math.atan2((tile ? tile.cy : p.y) - SIZE / 2, (tile ? tile.cx : p.x) - SIZE / 2);
+    if (!tile || tile.stack !== "radial") ang += Math.PI / 2;
     ax = Math.cos(ang);
     ay = Math.sin(ang);
-    tok = tokenRad(board, id);
-    room = (tile ? tile.span : 40) * 0.5 - tok - 4;
-    if (room < tok) room = tok;
-    step = tok * 2.25;
-    if (count > 1 && step * (count - 1) / 2 > room) step = room * 2 / (count - 1);
+    tok = tokenRad(board, id, count, false);
+    act = tokenRad(board, id, count, true);
+    room = tile && tile.pack ? tile.pack / 2 - 2 : 40;
+    step = Math.max(tok, act) * 2 + 5;
+    if (step * (count - 1) / 2 > room) step = room * 2 / (count - 1);
     mid = (count - 1) / 2;
     return { x: p.x + ax * (idx - mid) * step, y: p.y + ay * (idx - mid) * step };
   }
@@ -314,16 +345,16 @@
     order.forEach(function (row) {
       var g = tokenEls[row.pid];
       var mine = row.pid === turn;
-      var tr = tokenRad(board, keep[row.pid]);
-      var rad = mine ? Math.min(tr * 1.06, tr + 0.8) : tr;
+      var group = (at[keep[row.pid]] || []).length;
+      var rad = tokenRad(board, keep[row.pid], group, mine);
       if (!g) {
         var wrap = el("g", { "class": "pu-token is-new" }, layer);
         var body = el("g", { "class": "pu-tk" }, wrap);
         g = {
           g: wrap,
           body: body,
-          ring: el("circle", { r: rad + 3.2, fill: "none", stroke: "#ffffff", "stroke-width": 3, "class": "pu-turn-ring" }, body),
-          dot: el("circle", { r: rad, stroke: "#f7f2ea", "stroke-width": 2.4 }, body)
+          ring: el("circle", { r: rad + 4.2, fill: "none", stroke: "#ffffff", "stroke-width": 3.4, "class": "pu-turn-ring" }, body),
+          dot: el("circle", { r: rad, stroke: INK, "stroke-width": 3.2 }, body)
         };
         g.ini = el("text", { x: 0, y: rad * 0.38, "text-anchor": "middle", "font-size": Math.round(rad * 1.15), "font-weight": 800, fill: "#120f19" }, body);
         tokenEls[row.pid] = g;
@@ -332,13 +363,22 @@
       }
       g.dot.setAttribute("r", rad);
       g.dot.setAttribute("fill", row.color);
-      g.ring.setAttribute("r", rad + 3.2);
-      g.ring.setAttribute("stroke-opacity", mine ? "1" : "0");
+      g.dot.setAttribute("stroke", INK);
+      g.dot.setAttribute("stroke-width", mine ? 3.6 : 3);
+      g.ring.setAttribute("r", rad + 4.4);
+      g.ring.setAttribute("stroke-width", mine ? 4.2 : 3.2);
+      g.ring.setAttribute("stroke-opacity", "1");
       setText(g.ini, String(row.name || "?").charAt(0).toUpperCase());
-      g.ini.setAttribute("font-size", Math.round(rad * 1.15));
-      setClass(g.g, "pu-token" + (/ is-new/.test(g.g.getAttribute("class") || "") ? " is-new" : "") + (mine ? " is-turn" : "") + (row.off ? " is-off" : "") + ((at[keep[row.pid]] || []).length > 1 ? " is-stack" : ""));
+      g.ini.setAttribute("font-size", Math.round(rad * 1.2));
+      g.ini.setAttribute("y", rad * 0.4);
+      setClass(g.g, "pu-token" + (/ is-new/.test(g.g.getAttribute("class") || "") ? " is-new" : "") + (mine ? " is-turn" : "") + (row.off ? " is-off" : "") + (group > 1 ? " is-stack" : ""));
       g.ring.setAttribute("stroke", "#ffffff");
     });
+    if (layers.hubMark) {
+      var hubBusy = false;
+      Object.keys(keep).forEach(function (pid) { if (keep[pid] === board.hub) hubBusy = true; });
+      layers.hubMark.setAttribute("display", hubBusy ? "none" : "inline");
+    }
     /* The turn token is drawn last so it sits on top. */
     if (tokenEls[turn] && layer.lastChild !== tokenEls[turn].g) layer.appendChild(tokenEls[turn].g);
     var mv = P.mv && typeof P.mv.p === "string" ? P.mv : null;
@@ -370,25 +410,25 @@
     var tile = layers.tiles && layers.tiles[id];
     var span = tile ? tile.span : 36;
     if (!tile) return 14;
-    if (tile.kind === "hq") return Math.min(32, span * 0.30) + 10;
-    if (tile.kind === "again") return Math.min(26, span * 0.48) * 0.72 + 8;
-    if (tile.kind === "hub") return (layers.geom ? layers.geom.hub * 0.62 : 62) + 8;
+    if (tile.kind === "hq") return hqIconR(tile) + 8;
+    if (tile.kind === "again") return dieSize(tile) * 0.72 + 8;
+    if (tile.kind === "hub") return (layers.geom ? layers.geom.hub * 0.78 : 78) + 8;
     return 12;
   }
 
   function drawArrow(layer, x1, y1, x2, y2, color) {
     var ang = Math.atan2(y2 - y1, x2 - x1);
-    var back = 16;
+    var back = 22;
     var tipX = x2;
     var tipY = y2;
     el("polygon", {
-      points: tipX + "," + tipY + " " + (tipX - back * Math.cos(ang) + 7 * Math.cos(ang + 1.57)) + "," +
-        (tipY - back * Math.sin(ang) + 7 * Math.sin(ang + 1.57)) + " " +
-        (tipX - back * Math.cos(ang) + 7 * Math.cos(ang - 1.57)) + "," +
-        (tipY - back * Math.sin(ang) + 7 * Math.sin(ang - 1.57)),
+      points: tipX + "," + tipY + " " + (tipX - back * Math.cos(ang) + 11 * Math.cos(ang + 1.57)) + "," +
+        (tipY - back * Math.sin(ang) + 11 * Math.sin(ang + 1.57)) + " " +
+        (tipX - back * Math.cos(ang) + 11 * Math.cos(ang - 1.57)) + "," +
+        (tipY - back * Math.sin(ang) + 11 * Math.sin(ang - 1.57)),
       fill: color,
       stroke: INK,
-      "stroke-width": 1.4
+      "stroke-width": 2.4
     }, layer);
   }
 
@@ -413,8 +453,8 @@
       }
     }
     if (!d) return;
-    el("path", { d: d, fill: "none", stroke: "#120f19", "stroke-width": 7, "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-opacity": 0.7 }, layer);
-    el("path", { d: d, fill: "none", stroke: color, "stroke-width": 3.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, layer);
+    el("path", { d: d, fill: "none", stroke: "#120f19", "stroke-width": 12.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, layer);
+    el("path", { d: d, fill: "none", stroke: color, "stroke-width": 6.1, "stroke-linecap": "round", "stroke-linejoin": "round" }, layer);
     prev = pts[ids[ids.length - 2]];
     p = pts[lastId];
     if (prev && p) {
@@ -471,14 +511,14 @@
         d: tile.d,
         fill: "none",
         stroke: glow,
-        "stroke-width": 8,
+        "stroke-width": 14,
         "stroke-linejoin": "round"
       }, layer);
       el("path", {
         d: tile.d,
         fill: "none",
         stroke: "#fff8ee",
-        "stroke-width": 3.2,
+        "stroke-width": 5,
         "stroke-linejoin": "round"
       }, layer);
     });
@@ -663,14 +703,22 @@
       goalShown = startKey;
       banner.className = "tv-pu-goal-banner";
       show(banner, true);
+      show(line, false);
       clearTimeout(goalTimer);
       placeBanner();
       goalTimer = setTimeout(function () {
         banner.className = "tv-pu-goal-banner is-out";
-        setTimeout(function () { show(banner, false); banner.className = "tv-pu-goal-banner"; }, 400);
+        setTimeout(function () {
+          show(banner, false);
+          banner.className = "tv-pu-goal-banner";
+          show(line, true);
+        }, 400);
       }, 3000);
     } else if ((step || 0) > 1) {
       show(banner, false);
+      show(line, true);
+    } else {
+      show(line, banner.hasAttribute("hidden"));
     }
   }
 

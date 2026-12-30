@@ -950,21 +950,31 @@ body.is-pu-tv .tv-head {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 7.6rem 1.4rem 1.2rem 1.4rem;
+  padding: 6.45rem 1.1rem 0.4rem 1.1rem;
+}
+.tv-pu-goal-slot {
+  position: relative;
+  min-height: 3.5rem;
+  margin: 0 0 0.35rem;
 }
 .tv-pu-goal {
-  margin: 0 0 0.35rem;
+  margin: 0;
   font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: 0.02em;
+  line-height: 3.5rem;
   color: #ffe066;
   white-space: nowrap;
 }
+.tv-pu-goal[hidden] { display: none; }
 .tv-pu-goal-banner {
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
   z-index: 2;
   width: auto;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0.55rem 1rem;
   border-radius: 0.8rem;
   background: #f5c518;
@@ -999,7 +1009,7 @@ body.is-pu-tv .tv-head {
   width: 40rem;
   height: 40rem;
   overflow: hidden;
-  background: #16121f;
+  background: transparent;
 }
 .tv-pu-cam {
   width: 100%;
@@ -1123,9 +1133,10 @@ body.is-pu-tv .tv-head {
 .tv-pu-pies.has-many .tv-pu-pie { width: 3.7rem; height: 3.7rem; margin-left: 0.4rem; }
 .tv-pu-key { display: none; }
 @media (max-height: 800px) {
-  .tv-pu:not([hidden]) { padding-top: 7.4rem; padding-bottom: 0.6rem; }
-  .tv-pu-goal { font-size: 1.2rem; }
-  .tv-pu-goal-banner { font-size: 1.2rem; padding: 0.35rem 0.7rem; margin-bottom: 0.3rem; }
+  .tv-pu:not([hidden]) { padding-top: 6.5rem; padding-bottom: 0.35rem; }
+  .tv-pu-goal-slot { min-height: 2.6rem; }
+  .tv-pu-goal { font-size: 1.2rem; line-height: 2.6rem; }
+  .tv-pu-goal-banner { font-size: 1.2rem; padding: 0.35rem 0.7rem; }
   .tv-pu-title { font-size: 1.7rem; }
   .tv-pu-turn { font-size: 1.45rem; }
   .tv-pu-turn-tk { width: 2.4rem; height: 2.4rem; line-height: 2.4rem; font-size: 1.35rem; }

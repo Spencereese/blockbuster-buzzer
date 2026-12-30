@@ -176,6 +176,22 @@ function checkBoard(len) {
 }
 checkBoard("classic");
 checkBoard("quick");
+console.log("token size");
+ok(typeof PB.pawnRadius === "function", "pawn size comes from the shared board helper");
+(function () {
+  var classic = PB.build("classic");
+  var g = PB.geom(classic, 1000);
+  var boardPx = 941;
+  var i, tile, rad, px, small = 999;
+  for (i = 0; i < g.tiles.length; i++) {
+    tile = g.tiles[i];
+    if (tile.kind === "hub") continue;
+    rad = PB.pawnRadius(tile, 1, false);
+    px = rad * 2 * boardPx / 1000;
+    if (px < small) small = px;
+  }
+  ok(small >= 48, "normal tokens are at least 48px at 1080p on classic", Math.round(small * 10) / 10);
+})();
 ok(!/2\.142\.\d+/.test(read("tools/pursuit-tv-test.js")), "this test does not pin a version string");
 
 console.log(fails ? fails + " failed" : "all ok");

@@ -160,12 +160,12 @@
 
   /* Shared tile geometry for the TV, tokens and tests.
      Ring tiles are annular sectors that share radial edges. Each HQ is
-     20 degrees, centered on its spoke; the rest of the 60-degree segment
+     16 degrees, centered on its spoke; the rest of the 60-degree segment
      is split equally among the other ring tiles. Spoke tiles are equal
      rectangles from the HQ chord to the hub flat. The hub is a hexagon
      whose flats meet the spoke ends. */
   var geomCache = {};
-  var HQ_HALF = 10 * Math.PI / 180;
+  var HQ_HALF = 8 * Math.PI / 180;
 
   function rnd(n) { return Math.round(n * 100) / 100; }
 
@@ -228,7 +228,7 @@
     var off = i % board.seg;
     var hq = -Math.PI / 2 + seg * Math.PI / 3;
     var nNorm = board.seg - 1;
-    var span = (40 * Math.PI / 180) / nNorm;
+    var span = ((Math.PI / 3) - 2 * HQ_HALF) / nNorm;
     if (off === 0) return { a0: hq - HQ_HALF, a1: hq + HQ_HALF, mid: hq, hq: true };
     return {
       a0: hq + HQ_HALF + (off - 1) * span,
@@ -236,6 +236,96 @@
       mid: hq + HQ_HALF + (off - 0.5) * span,
       hq: false
     };
+  }
+
+  /* Category name sits just inside the ring, beside its own HQ, in the
+     empty sector. The anchor is the group centre. The box stays clear of
+     the ring, the spokes and the hub. */
+  function labelSpot(size, c, rIn, cat, name, a) {
+    var text = String(name || "");
+    var fs = text.length > 14 ? 17 : (text.length > 9 ? 21 : 25);
+    var swatch = Math.max(12, size * 0.014);
+    var boxW = text.length * fs * 0.58 + swatch + 10;
+    var boxH = fs * 1.2;
+    var hub = size * 0.1;
+    var halfSpoke = size * 0.035;
+    var pass, rad, ang, x, y, ok, k, i, px, py, pr, pa, da, sa, shrink;
+    var corners;
+    x = c;
+    y = c;
+    ang = a;
+    rad = rIn - boxH;
+    for (shrink = 0; shrink < 4; shrink++) {
+      boxW = text.length * fs * 0.58 + swatch + 10;
+      boxH = fs * 1.2;
+      ok = false;
+      for (pass = 0; pass < 28; pass++) {
+        rad = rIn - boxH * 0.62 - 14 - pass * 3.4;
+        if (rad < hub + 42) break;
+        ang = a + HQ_HALF + 0.03 + (boxW * 0.52) / rad;
+        x = c + rad * Math.cos(ang);
+        y = c + rad * Math.sin(ang);
+        corners = [
+          [x - boxW / 2, y - boxH / 2], [x + boxW / 2, y - boxH / 2],
+          [x - boxW / 2, y + boxH / 2], [x + boxW / 2, y + boxH / 2],
+          [x, y - boxH / 2], [x, y + boxH / 2],
+          [x - boxW / 2, y], [x + boxW / 2, y]
+        ];
+        ok = true;
+        for (k = 0; k < corners.length && ok; k++) {
+          px = corners[k][0] - c;
+          py = corners[k][1] - c;
+          pr = Math.sqrt(px * px + py * py);
+          if (pr > rIn - 10 || pr < hub + 20) ok = false;
+          pa = Math.atan2(py, px);
+          for (i = 0; i < 6 && ok; i++) {
+            sa = -Math.PI / 2 + i * Math.PI / 3;
+            da = Math.atan2(Math.sin(pa - sa), Math.cos(pa - sa));
+            if (Math.abs(da) * pr < halfSpoke + 8) ok = false;
+          }
+        }
+        if (ok) break;
+      }
+      if (ok) break;
+      fs -= 1;
+    }
+    return {
+      cat: cat,
+      name: name,
+      x: x,
+      y: y,
+      ang: ang,
+      fs: fs,
+      swatch: swatch,
+      boxW: boxW,
+      boxH: boxH
+    };
+  }
+
+  /* Pawn radius in board units. A lone pawn nearly fills the tile.
+     Shared tiles shrink only as far as the tile needs.
+     The active pawn is about 1.3x and may sit slightly past the tile. */
+  function pawnRadius(tile, count, active) {
+    var rad, room;
+    count = count || 1;
+    if (!tile) return 16;
+    if (tile.kind === "hub") {
+      if (count <= 1) rad = 27;
+      else if (count <= 6) rad = 21.6;
+      else rad = 17.6;
+      if (active) rad = count <= 1 ? rad * 1.3 : Math.min(rad * 1.3, rad + 4.4);
+      return rad;
+    }
+    rad = tile.fit || ((tile.span || 36) * 0.46);
+    if (count > 1) {
+      room = tile.pack || (tile.span || 36);
+      if (count * rad * 2.2 > room) rad = room / (count * 2.2);
+    }
+    if (active) {
+      rad *= 1.3;
+      if (tile.kind === "hq") rad = Math.min(rad, (tile.fit || rad) + 7);
+    }
+    return rad;
   }
 
   function geom(board, size) {
@@ -286,7 +376,12 @@
         poly: poly,
         span: Math.min(rOut - rIn, rIn * (ang.a1 - ang.a0)),
         a0: ang.a0,
-        a1: ang.a1
+        a1: ang.a1,
+        fit: ang.hq
+          ? (rOut - rIn) / 2 - 5
+          : Math.min(midR * Math.sin((ang.a1 - ang.a0) / 2) - 1.5, (rOut - rIn) / 2 - 4),
+        pack: ang.hq ? midR * (ang.a1 - ang.a0) - 12 : (rOut - rIn - 10),
+        stack: ang.hq ? "tangent" : "radial"
       });
     }
     for (k = 0; k < 6; k++) {
@@ -313,15 +408,13 @@
           cy: c + uy * (r0 + r1) / 2,
           d: pathPoly(corners),
           poly: corners,
-          span: Math.min(spokeW, r1 - r0)
+          span: Math.min(spokeW, r1 - r0),
+          fit: Math.min(spokeW, r1 - r0) / 2 - 1.6,
+          pack: spokeW - 8,
+          stack: "tangent"
         });
       }
-      labels.push({
-        k: k,
-        cat: board.spaces[board.hqs[k]].cat,
-        x: c + size * 0.248 * Math.cos(a + 22 * Math.PI / 180),
-        y: c + size * 0.248 * Math.sin(a + 22 * Math.PI / 180)
-      });
+      labels.push(labelSpot(size, c, rIn, board.spaces[board.hqs[k]].cat, board.spaces[board.hqs[k]].cat, a));
     }
     vR = hub / Math.cos(Math.PI / 6);
     hex = [];
@@ -337,7 +430,10 @@
       cy: c,
       d: pathPoly(hex),
       poly: hex,
-      span: hub * 1.15
+      span: hub * 1.15,
+      fit: 27,
+      pack: hub * 1.7,
+      stack: "ring"
     });
     tile = {
       size: size,
@@ -541,6 +637,8 @@
     goalCopy: goalCopy,
     layout: layout,
     geom: geom,
+    pawnRadius: pawnRadius,
+    labelSpot: labelSpot,
     pieSvg: pieSvg,
     valid: valid,
     TEAMS: TEAMS,
