@@ -29,7 +29,8 @@
   ["tv-room", "tv-mute", "tv-full", "tv-change", "tv-msg", "tv-msg-text", "tv-lobby", "tv-code-big", "tv-count",
     "tv-chips", "tv-qr", "tv-start", "tv-start-note", "tv-gear", "ce-gear", "ce-opt-pack", "ce-opt-rounds", "ce-opt-tw",
     "ce-cfg", "tv-game", "ce-round", "ce-clock", "ce-type", "ce-stage", "ce-timer", "ce-timer-bar", "ce-board", "tv-over",
-    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next", "tv-home"
+    "ce-winner", "ce-final", "tv-again", "tv-again-note", "ce-confetti", "tv-next", "tv-home",
+    "ce-over-show"
   ].forEach(function (id) { els[id] = $(id); });
 
   var db = null;
@@ -768,7 +769,7 @@
 
   /* Showcase: real answer for each part, then every finalist's guess,
      closest without going over first. The sheet stays up for the
-     slightly longer reveal hold so a couch can read it. */
+     longer reveal hold, then stays on the over screen so a couch can read it. */
   function showOff(tot, real) {
     if (tot === real) return "Dead on";
     if (tot > real) return E.fmt(tot - real) + " over";
@@ -864,6 +865,36 @@
     }, since > 900 ? 0 : 360 - since);
   }
 
+  var overShowKey = "";
+  function showcaseOver() {
+    return !!(S && S.res && S.res.kind === "show" && S.q && S.q.parts && S.q.parts.length);
+  }
+  function paintOverShow() {
+    var mount = els["ce-over-show"];
+    var on = showcaseOver();
+    if (on) addClass(els["tv-over"], "has-show");
+    else delClass(els["tv-over"], "has-show");
+    if (!mount) return;
+    if (!on) {
+      overShowKey = "";
+      show(mount, false);
+      setHtml(mount, "");
+      return;
+    }
+    show(mount, true);
+    var key = (S.gid || "") + "|" + (S.id || 0) + "|" + (S.res.total || 0) + "|" + ((S.res.rows && S.res.rows.length) || 0);
+    if (key === overShowKey && $("ce-showbox") && mount.contains && mount.contains($("ce-showbox"))) return;
+    overShowKey = key;
+    /* Drop the play-stage copy so getElementById finds this sheet. */
+    if (els["ce-stage"]) els["ce-stage"].innerHTML = "";
+    stageKey = "";
+    revealShow(mount, S.res, 99999);
+    addClass(mount, "is-show");
+    addClass(mount, "is-snap");
+    addClass($("ce-showbox"), "is-players");
+    addClass($("ce-showbox"), "is-done");
+    addClass($("ce-say"), "is-in");
+  }
   function renderOver() {
     var win = E.winners(S);
     var names = [];
@@ -876,6 +907,7 @@
       html += "<li" + (win.indexOf(pid) !== -1 ? ' class="is-win"' : "") + "><span>" + (j + 1) + ". " + esc(nameOf(pid)) + "</span><em>" + E.fmt((S.sc || {})[pid] || 0) + "</em></li>";
     }
     setHtml(els["ce-final"], html);
+    paintOverShow();
     paintStart(players(), els["tv-again"], els["tv-again-note"]);
   }
 
@@ -1240,17 +1272,19 @@
       setInterval(simStep, 80);
       return;
     }
-    if (mode === "show") {
+    if (mode === "show" || mode === "over") {
       var showRes = E.scoreShow(
         [4, 14000, 206],
         [{ p: "a", vals: [4, 12000, 200] }, { p: "b", vals: [8, 20000, 300] }],
-        []
+        [{ p: "c", pick: "a" }]
       );
       showRes.kind = "show";
       showRes.a = 14210;
+      showRes.fin = ["a", "b"];
+      var over = mode === "over";
       var showState = {
-        v: 1, o: ["a", "b", "c"], n: 8, r: 8, rt: "show", ph: "reveal", id: 9, fin: ["a", "b"],
-        pk: "mix", tw: true, sp: 1, sc: { a: 1800, b: 900, c: 400 },
+        v: 1, gid: "preview", o: ["a", "b", "c"], n: 8, r: 8, rt: "show", ph: over ? "over" : "reveal", id: 9, fin: ["a", "b"],
+        pk: "mix", tw: true, sp: 1, sc: { a: 2550, b: 900, c: 550 },
         q: { t: "show", a: 14210, parts: [
           { q: "How many compartments does a cow's stomach have?", a: 4, u: "compartments" },
           { q: "About how many teeth does a garden snail have?", a: 14000, u: "teeth" },
@@ -1265,7 +1299,7 @@
           b: { name: "Jo", av: 3, joined: 2 },
           c: { name: "Alex", av: 5, joined: 3 }
         },
-        close: { g: { stage: "play", a: 4, s: JSON.stringify(showState) }, cfg: { pack: "mix", rounds: 8, tw: true } }
+        close: { g: { stage: over ? "over" : "play", a: 4, s: JSON.stringify(showState) }, cfg: { pack: "mix", rounds: 8, tw: true } }
       };
       render(true);
       return;

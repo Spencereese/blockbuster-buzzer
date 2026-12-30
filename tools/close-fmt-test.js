@@ -48,8 +48,13 @@ ok(E.T.intro === 3200, "round card is a short hold", E.T.intro);
 ok(E.REV.guess === 4200 && E.BOARD.guess === 2000, "reveal then a short scoreboard", { REV: E.REV, BOARD: E.BOARD });
 ok(E.REV.guess + E.BOARD.guess >= 5000 && E.REV.guess + E.BOARD.guess <= 8000, "guess reveal + scores is 5-8s");
 ok(E.REV.range + E.BOARD.range >= 5000 && E.REV.range + E.BOARD.range <= 8000, "range reveal + scores is 5-8s");
-ok(E.REV.show + E.BOARD.show >= 5000 && E.REV.show + E.BOARD.show <= 8000, "showcase reveal + scores stays snappy");
+ok(E.REV.show >= 11000 && E.REV.show <= 13000, "showcase reveal hold is about 12s", E.REV.show);
 ok(E.REV.show + E.BOARD.show > E.REV.guess + E.BOARD.guess, "showcase holds a little longer so both answers can be read");
+{
+  const spawnSync = require("child_process").spawnSync;
+  const showTest = spawnSync(process.execPath, [require("path").join(__dirname, "close-show-test.js")], { encoding: "utf8" });
+  ok(showTest.status === 0, "showcase sheet persists on over", (showTest.stdout || "") + (showTest.stderr || ""));
+}
 ok(E.REV.hilo + E.BOARD.hilo >= 5000 && E.REV.hilo + E.BOARD.hilo <= 8000, "last higher/lower reveal + scores is 5-8s");
 
 console.log("score still works");

@@ -560,7 +560,9 @@ function renderLobby() {
 function renderOver() {
   const win = E.winners(S);
   const order = E.ranked(S);
+  const show = S && S.res && S.res.kind === "show" && S.q && S.q.parts;
   return `<p class="ce-win">${esc(win.length > 1 ? win.map(nameOf).join(" & ") + " tie!" : nameOf(win[0]) + " wins!")}</p>
+    ${show ? '<p class="ce-wait">Showcase answers are on the TV</p>' + showGuessHtml() : ""}
     <ol class="ce-final">${order.map((p, i) => `<li class="${win.indexOf(p) !== -1 ? "is-win" : ""}${p === uid ? " is-me" : ""}"><span>${i + 1}. ${esc(nameOf(p))}</span><b>${E.fmt((S.sc || {})[p] || 0)}</b></li>`).join("")}</ol>
     ${isHost() ? `<button type="button" class="btn btn-gold ce-start" id="again">Play again</button><div class="ce-row"><button type="button" class="btn btn-ghost" id="lobby">Lobby</button><button type="button" class="btn btn-ghost" id="gear">${ico("gear")} Settings</button></div>` : '<p class="ce-wait"><small>The host can start another game</small></p>'}`;
 }
