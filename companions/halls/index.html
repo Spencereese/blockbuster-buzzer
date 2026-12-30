@@ -69,12 +69,13 @@
     <div class="wh-bar" id="me-bar" hidden></div>
     <p class="phase" id="meta"></p>
     <p class="wh-clock" id="clock" hidden></p>
+    <p class="wh-guide-cue" id="guide-cue" hidden role="status"></p>
     <div id="view" class="wh-view" aria-live="polite"></div>
     <div id="dex" class="wh-dex" hidden></div>
     <div class="wh-foot">
       <button type="button" class="text-btn" id="sound-toggle" aria-pressed="false">Sound on</button>
       <button type="button" class="text-btn" id="save-run" hidden>Save</button>
-      <button type="button" class="text-btn" id="dex-toggle">Log</button>
+      <button type="button" class="text-btn" id="dex-toggle" aria-expanded="false" aria-controls="dex">Field Guide</button>
       <button type="button" class="text-btn t-end" id="leave">Leave room</button>
     </div>
   </section>
@@ -87,6 +88,7 @@
 <script src="../../gn-achieve.js"></script>
 <script src="../../chrome.js"></script>
 <script src="bestiary.js"></script>
+<script src="guide.js"></script>
 <script src="art.js"></script>
 <script src="title.js"></script>
 <script src="engine.js"></script>

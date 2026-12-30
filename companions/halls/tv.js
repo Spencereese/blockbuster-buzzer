@@ -857,7 +857,7 @@
     var freed = S.cr && S.cr.why === "victory";
     var nk = freed && S.cr.nk ? hallInfo(S.cr.nk) : null;
     var title = freed ? "Freed!" + (nk && S.cr.b ? " " + typBadge(S.cr.b) + " " + ico("sword") + esc(nk.keeper) : "") : ids.length > 1 ? ico("bolt") + "Swarm! Everyone throw" : ico("bolt") + "Throw!";
-    return '<p class="tv-map-lede tv-swarm-title">' + title + "</p>" +
+    return '<p class="tv-map-lede tv-swarm-title' + (ids.length > 4 ? " is-crowd" : "") + '">' + title + "</p>" +
       '<div class="tv-swarm' + nCls + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
   function catchBanter(id, salt) {
@@ -907,7 +907,7 @@
         '<p class="tv-swc-n">' + esc(ci.name) + "</p>" +
         '<p class="tv-swc-j' + (o.q >= 90 ? " is-perfect" : o.q >= 60 ? " is-good" : "") + '">' + (o.miss ? "—" : grade(o.q || 0) + " " + esc(o.q || 0)) + "</p></div>";
     }).join("");
-    return '<p class="tv-map-lede tv-swarm-title">' + ids.filter(function (pid) { return res[pid].ok; }).length + " / " + ids.length + " caught!</p>" +
+    return '<p class="tv-map-lede tv-swarm-title' + (ids.length > 4 ? " is-crowd" : "") + '">' + ids.filter(function (pid) { return res[pid].ok; }).length + " / " + ids.length + " caught!</p>" +
       '<div class="tv-swarm n' + Math.min(6, ids.length) + (many ? " is-many" : "") + (ids.length > 4 ? " is-crowd" : "") + '">' + cards + "</div>";
   }
   function viewMap() {
@@ -946,7 +946,7 @@
         '<p class="tv-pod-p">' + dot(row.u) + esc(nameOf(row.u)) + '</p><p class="tv-pod-q">' + esc(row.q) + '</p><p class="tv-pod-pr">' +
         (row.pr === "gilded" ? "Gold lure" : row.pr === "berry" ? "Berry" : "+1 coin") + "</p></div>";
     }).join("");
-    return '<div class="tv-center tv-camp"><p class="tv-kicker">Camp Game results</p><h1 class="tv-title">' + esc(r.j || "") + '</h1><div class="tv-podium' + (rows.length > 4 ? " is-many" : "") + '">' + podium + "</div>" +
+    return '<div class="tv-center tv-camp tv-camp-res"><p class="tv-kicker">Camp Game results</p><h1 class="tv-title">' + esc(r.j || "") + '</h1><div class="tv-podium' + (rows.length > 4 ? " is-many" : "") + '">' + podium + "</div>" +
       ((S.node && S.node.lines) || []).slice(1, 3).map(function (l) { return '<p class="tv-small-line tv-line-in">' + esc(l) + "</p>"; }).join("") + "</div>";
   }
   function viewShop() {

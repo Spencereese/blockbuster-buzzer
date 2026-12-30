@@ -385,7 +385,7 @@
     if (opts && opts.shimmer) {
       P = { main: shimmerColor(c[0]), acc: shimmerColor(c[1]), light: shade(shimmerColor(c[2]), 0.3) };
     }
-    if (opts && opts.sil) P = { main: "#2c3424", acc: "#262d20", light: "#2c3424" };
+    if (opts && opts.sil) P = { main: "#2a3568", acc: "#1c2448", light: "#3a4a88" };
     return P;
   }
 

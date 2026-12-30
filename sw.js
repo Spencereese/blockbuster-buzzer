@@ -178,6 +178,7 @@ var ASSETS = [
   "./companions/halls/app.js",
   "./companions/halls/halls.css",
   "./companions/halls/bestiary.js",
+  "./companions/halls/guide.js",
   "./companions/halls/art.js",
   "./companions/halls/engine.js",
   "./companions/halls/tv.js",
