@@ -82,6 +82,21 @@
   }
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
   function text(id, v) { var el = $(id); if (el) el.textContent = v; }
+  function paintCode() {
+    var chip = $("rt-chip");
+    var qr = $("rt-qr");
+    text("rt-code", code || "");
+    if (chip) {
+      chip.textContent = code ? "Room " + code : "";
+      chip.hidden = !code;
+    }
+    if (!code) {
+      if (qr) { qr.hidden = true; qr.innerHTML = ""; }
+      return;
+    }
+    drawQr(joinUrl(code));
+    if (qr) qr.hidden = false;
+  }
 
   function drawQr(value) {
     var box = $("rt-qr");
@@ -159,8 +174,7 @@
     var stage = gNode().stage || "lobby";
     var list = players();
     var parked = document.body.className.indexOf("is-parked") !== -1;
-    text("rt-code", code);
-    drawQr(joinUrl(code));
+    paintCode();
     if (stage === "over" && S) {
       show("rt-lobby", false);
       show("rt-play", false);
@@ -281,10 +295,15 @@
   function watch(next) {
     if (roomRef) roomRef.off();
     code = next;
+    paintCode();
     roomRef = db.ref("rooms/" + code);
     roomRef.on("value", function (snap) {
       var d = snap.val();
-      if (!d || d.tvId !== uid) return;
+      if (!d) return;
+      if (d.tvId && d.tvId !== uid) {
+        paintCode();
+        return;
+      }
       room = d;
       if (window.GnHouse) window.GnHouse.adopt(d.house);
       if (d.game && d.game !== "close" && d.game !== "lobby") return;
@@ -325,6 +344,11 @@
       unlockVoice();
       tick({ adv: true });
     });
+    var bootCode = String(param("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+    if (bootCode.length === 4) {
+      code = bootCode;
+      paintCode();
+    }
     setInterval(function () {
       var S = state();
       if (S && S.ph === "ask") text("rt-clock", leftSec(S));
@@ -352,8 +376,11 @@
       started = true;
       uid = user.uid;
       var first = String(param("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
-      if (first.length === 4) watch(first);
-      else claim(0);
+      if (first.length === 4) {
+        code = first;
+        paintCode();
+        watch(first);
+      } else claim(0);
     });
     auth.signInAnonymously().catch(function () {});
   }

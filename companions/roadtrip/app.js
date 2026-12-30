@@ -47,6 +47,13 @@
   }
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
   function text(id, v) { var el = $(id); if (el) el.textContent = v; }
+  function paintRoom() {
+    var el = $("rt-room");
+    if (!el) return;
+    if (!code) { el.hidden = true; el.textContent = ""; return; }
+    el.hidden = false;
+    el.textContent = "Room " + code;
+  }
   function players() {
     var p = (room && room.players) || {}, out = [], k;
     for (k in p) if (Object.prototype.hasOwnProperty.call(p, k) && p[k] && p[k].name) out.push({ id: k, name: String(p[k].name) });
@@ -89,6 +96,7 @@
     var S = state();
     var stage = gNode().stage || "lobby";
     var list = players(), html = "", i, pts;
+    paintRoom();
     if (!room || !isRoad(room)) return;
     if (stage === "lobby" || !S || S.ph === "wait") {
       show("rt-play", true);
@@ -258,6 +266,7 @@
       try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
       return joinSeat(db, uid, name).then(function () {
         show("join-form", false);
+        paintRoom();
         try {
           history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : ""));
         } catch (err) {}
