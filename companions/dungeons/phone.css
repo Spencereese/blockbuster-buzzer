@@ -102,6 +102,13 @@
   padding-top: 8px;
   min-height: 220px;
 }
+.dg-stick-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: none;
+  margin-bottom: -21px;
+}
 .dg-stick {
   box-shadow: inset 0 0 0 3px rgba(255, 246, 234, 0.12), 0 8px 18px rgba(0, 0, 0, 0.35);
   position: relative;
@@ -111,6 +118,17 @@
   background: rgba(0, 0, 0, 0.35);
   border: 4px solid var(--me);
   touch-action: none;
+}
+.dg-stick-label {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fff6ea;
+  text-shadow: 0 1px 0 #140c1c;
+  pointer-events: none;
+  white-space: nowrap;
 }
 .dg-nub {
   position: absolute;
