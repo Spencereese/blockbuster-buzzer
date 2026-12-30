@@ -568,7 +568,7 @@ body.has-guide .wh-dex {
   bottom: calc(3.65rem + var(--safe-bottom, 0px));
   z-index: 18;
   margin: 0;
-  padding: 0.55rem 0.75rem 0.45rem;
+  padding: 0.7rem 0.95rem 0.55rem;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -624,7 +624,7 @@ body[data-companion="halls"] .game-bar {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 0.2rem;
+  padding: 0.35rem 0.4rem 0.25rem;
 }
 .fg:has(.fg-grid) { overflow: hidden; }
 .fg-top {

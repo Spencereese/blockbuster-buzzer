@@ -2070,6 +2070,7 @@ function ctxPlayers() {
 /* ---------- bestiary ---------- */
 const JOURNAL_KEY = "gn-halls-journal-v1";
 const PAST_KEY = "gn-halls-journal-past-v1";
+const NIGHT_HOLD_KEY = "gn-halls-night-hold";
 function readJournal() {
   let j = null;
   try { j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "null"); } catch (e) { j = null; }
@@ -2081,14 +2082,27 @@ function writeJournal(j) { try { localStorage.setItem(JOURNAL_KEY, JSON.stringif
 function readPastSaved() {
   try { return JSON.parse(localStorage.getItem(PAST_KEY) || "null"); } catch (e) { return null; }
 }
+function readNightHold() {
+  try { return JSON.parse(sessionStorage.getItem(NIGHT_HOLD_KEY) || "null"); } catch (e) { return null; }
+}
+function writeNightHold(roomCode) {
+  if (!roomCode) return;
+  try { sessionStorage.setItem(NIGHT_HOLD_KEY, JSON.stringify({ room: roomCode })); } catch (e) {}
+}
+function clearNightHold() {
+  try { sessionStorage.removeItem(NIGHT_HOLD_KEY); } catch (e) {}
+}
 function pastJournal() {
   const live = readJournal();
   const day = G.localDay ? G.localDay() : "";
   const saved = readPastSaved();
-  const past = G.pastBaseline ? G.pastBaseline(saved, live, day) : { day: day, c: Object.assign({}, live.c) };
-  if (!saved || saved.day !== past.day) {
+  const hold = readNightHold();
+  const holdSameRoom = !!(code && hold && hold.room === code);
+  const past = G.pastBaseline ? G.pastBaseline(saved, live, day, holdSameRoom) : { day: day, c: Object.assign({}, live.c) };
+  if (!saved || saved.day !== past.day || JSON.stringify(saved.c || {}) !== JSON.stringify(past.c || {})) {
     try { localStorage.setItem(PAST_KEY, JSON.stringify(past)); } catch (e) {}
   }
+  if (code) writeNightHold(code);
   return past;
 }
 function syncJournal() {
@@ -2801,6 +2815,7 @@ async function leaveRoom() {
   guideGridScroll = 0;
   roomHist = false;
   guideHist = 0;
+  clearNightHold();
   document.body.classList.remove("has-journal", "has-guide", "needs-act");
   if (els.dex) els.dex.hidden = true;
   hideGuideCue();

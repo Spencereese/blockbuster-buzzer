@@ -13,6 +13,7 @@ function ok(cond, msg) {
 }
 function localDay() {
   var d = new Date();
+  if (d.getHours() < 6) d.setDate(d.getDate() - 1);
   var m = d.getMonth() + 1;
   var day = d.getDate();
   return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;

@@ -130,6 +130,23 @@ assert(again.c[W.CREATURES[5].id] == null, "tonight's new catch is not past-nigh
 assert(G.personalCounts(W, again).caught === 1, "past-night count ignores tonight's finds");
 var nextDay = G.pastBaseline(saved, tonight, "2026-12-31");
 assert(nextDay.c[W.CREATURES[5].id] === 2, "the next night folds yesterday into past history");
+var beforeMidnight = new Date(2026, 11, 30, 23, 55, 0).getTime();
+var afterMidnight = new Date(2026, 11, 31, 0, 5, 0).getTime();
+var nextEvening = new Date(2026, 11, 31, 19, 0, 0).getTime();
+assert(G.localDay(beforeMidnight) === G.localDay(afterMidnight), "11:55 PM and 12:05 AM are the same game night");
+var lateSaved = G.pastBaseline(null, live, G.localDay(beforeMidnight));
+var lateTonight = { c: {} };
+lateTonight.c[sample.id] = 2;
+lateTonight.c[W.CREATURES[5].id] = 2;
+var acrossMidnight = G.pastBaseline(lateSaved, lateTonight, G.localDay(afterMidnight));
+assert(acrossMidnight.c[W.CREATURES[5].id] == null, "a catch after midnight stays out of past nights in the same night");
+var held = G.pastBaseline(lateSaved, lateTonight, "2026-12-31", true);
+assert(held.c[W.CREATURES[5].id] == null && held.day === lateSaved.day, "the same room keeps its baseline if the night cutoff passes mid-run");
+var rolled = G.pastBaseline(lateSaved, lateTonight, G.localDay(nextEvening), false);
+assert(G.localDay(nextEvening) !== G.localDay(beforeMidnight), "the next evening is a new game night");
+assert(rolled.c[W.CREATURES[5].id] === 2, "the next evening folds the previous night into past history");
+assert(G.localDay(new Date(2026, 11, 31, 5, 59, 0).getTime()) === G.localDay(beforeMidnight), "5:59 AM still belongs to the night before");
+assert(G.localDay(new Date(2026, 11, 31, 6, 0, 0).getTime()) === "2026-12-31", "6:00 AM starts the new game night");
 
 var appSrc = fs.readFileSync(path.join(ROOT, "companions/halls/app.js"), "utf8");
 var yieldFn = appSrc.slice(appSrc.indexOf("function syncGuideTurn"), appSrc.indexOf("function typeChip"));

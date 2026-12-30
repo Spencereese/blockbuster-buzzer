@@ -165,8 +165,12 @@
     return false;
   }
 
+  /* A game night lasts until 6:00 AM local time, so a run that crosses
+     midnight keeps the same past-night baseline. */
+  var NIGHT_CUTOFF_HOUR = 6;
   function localDay(now) {
     var d = now ? new Date(now) : new Date();
+    if (d.getHours() < NIGHT_CUTOFF_HOUR) d.setDate(d.getDate() - 1);
     var m = d.getMonth() + 1;
     var day = d.getDate();
     return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
@@ -181,14 +185,16 @@
     return out;
   }
 
-  /* Past nights are the journal as it stood at the start of this local day.
+  /* Past nights are the journal as it stood when this game night began.
      Tonight's finds keep writing into the live journal for later nights, but
-     they are not shown as past history. A saved baseline from today wins, so
-     refresh, rejoin, and a second run still see the same past nights. */
-  function pastBaseline(saved, live, day) {
+     they are not shown as past history. A saved baseline from this night wins,
+     so refresh, rejoin, and a second run still see the same past nights.
+     holdSameRoom keeps that baseline if the 6:00 AM cutoff passes while this
+     phone is still in the same room. */
+  function pastBaseline(saved, live, day, holdSameRoom) {
     day = day || localDay();
-    if (saved && saved.day === day && saved.c && typeof saved.c === "object") {
-      return { day: day, c: copyCounts(saved.c) };
+    if (saved && saved.c && typeof saved.c === "object" && (saved.day === day || holdSameRoom)) {
+      return { day: saved.day || day, c: copyCounts(saved.c) };
     }
     return { day: day, c: copyCounts(live && live.c) };
   }
