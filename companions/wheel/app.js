@@ -898,16 +898,15 @@ function turnHtml() {
     }
     if (S.tb) {
       return '<p class="wl-waitbig">' + esc(nameOf(S.tb)) + ' buzzed in</p><p class="bb-status wl-toss-count">15 seconds to answer</p>' +
-        (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p>' : '<p class="bb-status">Tiles are paused.</p>') + tip;
+        (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p>' : '') + tip;
     }
     const hold = E.tossHold(S);
-    return '<p class="wl-waitbig">Toss-Up</p><p class="wl-toss-phone">' + esc(E.TOSS_RULE) + "</p>" + tip +
+    return (hold ? '<p class="wl-waitbig">Toss-Up</p><p class="wl-toss-phone">' + esc(E.TOSS_RULE) + "</p>" : "") + tip +
       (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p>' :
-      '<div class="bb-actions"><button type="button" class="btn btn-gold wl-buzz" id="act-solve"' + (hold ? " disabled" : "") + '>' + (hold ? "Get ready" : "Buzz") + '</button></div>');
+      (hold ? "" : '<div class="bb-actions"><button type="button" class="btn btn-gold wl-buzz" id="act-solve">Buzz</button></div><p class="wl-toss-phone">Buzz in when you can solve</p>'));
   }
   if (S.ph === "tosswon") {
-    return '<p class="wl-waitbig">' + (S.tw ? esc(nameOf(S.tw)) + ' won the Toss-Up!' : 'Nobody got the Toss-Up') + '</p><p class="wl-toss-phone">The answer: <b>' + esc(answer) + '</b></p>' +
-      '<p class="bb-status">' + (S.tw ? '+' + E.money(E.TOSS_BONUS) + ' and first spin on a new puzzle.' : (S.e && S.e.all ? 'No one wins money. A new puzzle is next.' : 'All tiles are showing. No one wins money.')) + '</p>';
+    return '<p class="wl-waitbig">' + (S.tw ? esc(nameOf(S.tw)) + ' wins the Toss-Up!' : 'Nobody got it') + '</p>';
   }
   if (S.ph === "bonus") {
     if (!me) return `${ringMarkup("wl-ring")}<p class="wl-waitbig">${esc(who)}'s bonus</p><p class="bb-status">10 seconds. One solve.</p>`;

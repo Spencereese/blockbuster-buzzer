@@ -431,5 +431,70 @@ ok(paid % 50 === 0, "round 2 letter pay is a multiple of 50 (got " + paid + ")")
 ok(E.roundCash(650 * 1.25) === 800, "650 times 1.25 rounds to 800, not 813");
 ok(E.roundCash(350 * 1.25) % 50 === 0, "odd wedge products round to a show amount");
 
+
+/* ---------- TV wheel landing ---------- */
+(function () {
+  var fs = require("fs");
+  var vm = require("vm");
+  var tv = fs.readFileSync(path.join(__dirname, "..", "companions", "wheel", "tv.js"), "utf8");
+  var start = tv.indexOf("  function setDiscAngle(");
+  var end = tv.indexOf("  function renderOver() {");
+  var disc = { style: {}, attrs: {}, offsetWidth: 100,
+    setAttribute: function (k, v) { this.attrs[k] = v; },
+    getAttribute: function (k) { return this.attrs[k]; } };
+  var clock = 100000;
+  var ctx = {
+    E: E, S: null, room: null, spinArmed: "", spinDoneTimer: 0,
+    document: { body: { className: "" } },
+    $: function (id) { return id === "wl-rot" ? disc : null; },
+    serverNow: function () { return clock; },
+    setTimeout: function () { return 1; },
+    clearTimeout: function () {},
+    render: function () {}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(tv.slice(start, end), ctx);
+  var svg = E.wheelSvg({ layer: "disc", id: "test" });
+  var labels = [], m, re = /<path d="M0 0L([^ ]+) ([^A]+)A100 100 0 0 1 ([^ ]+) ([^Z]+)Z"/g;
+  while ((m = re.exec(svg))) labels.push({ x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4] });
+  var allMatch = labels.length === E.WEDGES.length;
+  var choices = [0, 3, 8, 11, 17, 21, 23, 1, 15];
+  var prevRot = 0;
+  choices.forEach(function (w, i) {
+    var st = E.newGame(["a", "b"], [0, 1], clock, 0, { toss: 0 });
+    st.rot = prevRot;
+    st = E.act(st, "a", "spin", { w: w, turns: i % 2 ? -2 : 3, ms: 3000 }, clock).state;
+    ctx.S = st;
+    ctx.armCssSpin();
+    var midMatch = /^rotate\((-?[\d.]+)deg\)$/.exec(disc.style.transform);
+    var target = midMatch ? Number(midMatch[1]) : NaN;
+    clock += 3100;
+    ctx.endCssSpin();
+    var finalMatch = /^rotate\((-?[\d.]+)deg\)$/.exec(disc.style.transform);
+    var angle = finalMatch ? Number(finalMatch[1]) : NaN;
+
+    /* Transform the point directly below the top pointer back into the
+       unrotated disc, then find which drawn SVG wedge contains it. */
+    var rad = -angle * Math.PI / 180;
+    var px = 0, py = -80;
+    var x = px * Math.cos(rad) - py * Math.sin(rad);
+    var y = px * Math.sin(rad) + py * Math.cos(rad);
+    var found = -1;
+    labels.forEach(function (wedge, j) {
+      var c0 = wedge.x0 * y - wedge.y0 * x;
+      var c1 = x * wedge.y1 - y * wedge.x1;
+      if (c0 >= -0.01 && c1 >= -0.01) found = j;
+    });
+    var landed = E.land(st, clock, function () { return 0.5; });
+    if (!isFinite(target) || found !== st.w || landed.w !== w || found !== landed.w ||
+        disc.style.webkitTransform !== disc.style.transform) {
+      allMatch = false;
+      console.log("landing mismatch", w, st.w, found, angle);
+    }
+    prevRot = st.rot;
+  });
+  ok(allMatch, "TV pointer lands on the engine's wedge for forward and reverse spins");
+})();
+
 console.log(fails ? fails + " failed" : "all ok");
 process.exit(fails ? 1 : 0);

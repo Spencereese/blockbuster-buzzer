@@ -1239,9 +1239,9 @@ body.wl-lobby-on .game-lights { opacity: 0.95; }
 body.wl-lobby-on .wl-host-row { margin-bottom: 6px; }
 
 .wl-toss-phone {
-  margin: 8px 0 12px; padding: 12px 14px; border-radius: 12px;
-  background: #f5c518; color: #1a1208;
-  font-size: 18px; font-weight: 800; line-height: 1.35; text-align: center;
+  margin: 10px 0 8px; padding: 0;
+  background: transparent; color: #fff8e8;
+  font-size: 18px; font-weight: 600; line-height: 1.35; text-align: center;
   word-wrap: break-word;
 }
 
