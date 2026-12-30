@@ -801,16 +801,17 @@ body[data-companion="wheel"] .game-lights span {
   height: 28px;
   margin: 1.5px;
   border-radius: 4px;
-  background: #0a2f2b;
+  background: #041614;
   color: #102018;
   font-weight: 900;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .wl-t.is-dead { background: transparent; box-shadow: none; }
 .wl-t.is-on {
-  background: linear-gradient(180deg, #123f39, #0a2a28);
-  color: #d8f6ff;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  /* Same white blanks as the TV, so words and gaps read at a glance. */
+  background: linear-gradient(180deg, #fffdf6, #f3efe4);
+  color: #17141f;
+  box-shadow: inset 0 -3px 0 #d4cfc0;
 }
 .wl-t.is-show {
   background: linear-gradient(180deg, #fffdf6, #f3efe4);
