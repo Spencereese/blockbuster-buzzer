@@ -17,7 +17,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {};
-  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-av", "play-cls", "dg-needs", "dg-end", "dg-end-title", "dg-end-sub", "btn-again", "btn-endless", "btn-leave", "btn-leave-end", "dg-wait", "dg-diff", "dg-cue", "dg-controls", "me-name", "me-code", "hearts", "portrait", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico", "atk-label", "ab-label", "st-room", "st-floor", "st-hero"];
+  var ids = ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-cls", "join-submit", "play", "play-av", "play-cls", "dg-needs", "dg-end", "dg-end-title", "dg-end-sub", "btn-again", "btn-endless", "btn-leave", "btn-leave-end", "dg-wait", "dg-diff", "dg-cue", "dg-controls", "me-name", "me-code", "hearts", "portrait", "stick-wrap", "stick", "nub", "btn-atk", "btn-ab", "atk-cd", "ab-ring", "atk-ico", "ab-ico", "atk-label", "ab-label", "st-room", "st-floor", "st-hero"];
   var i;
   for (i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
 
@@ -758,19 +758,19 @@
     sendInput(true);
   }
 
-  els.stick.addEventListener("pointerdown", function (ev) {
+  els["stick-wrap"].addEventListener("pointerdown", function (ev) {
     pointing = true;
-    try { els.stick.setPointerCapture(ev.pointerId); } catch (e) {}
+    try { els["stick-wrap"].setPointerCapture(ev.pointerId); } catch (e) {}
     stickFrom(ev);
     ev.preventDefault();
   });
-  els.stick.addEventListener("pointermove", function (ev) {
+  els["stick-wrap"].addEventListener("pointermove", function (ev) {
     if (!pointing) return;
     stickFrom(ev);
     ev.preventDefault();
   });
-  els.stick.addEventListener("pointerup", stickReset);
-  els.stick.addEventListener("pointercancel", stickReset);
+  els["stick-wrap"].addEventListener("pointerup", stickReset);
+  els["stick-wrap"].addEventListener("pointercancel", stickReset);
 
   function pressAtk() {
     atkCount += 1;

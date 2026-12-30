@@ -99,6 +99,13 @@
   padding-top: 8px;
   min-height: 220px;
 }
+.ro-stick-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: none;
+  margin-bottom: -21px;
+}
 .ro-stick {
   position: relative;
   width: 184px;
@@ -108,6 +115,16 @@
   border: 4px solid var(--me);
   box-shadow: inset 0 0 0 3px rgba(255, 244, 232, 0.12), 0 10px 22px rgba(0, 0, 0, 0.38);
   touch-action: none;
+}
+.ro-stick-label {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff4e8;
+  pointer-events: none;
+  white-space: nowrap;
 }
 .ro-nub {
   position: absolute;
