@@ -180,6 +180,15 @@ function clockOn() {
   return !!(E.timerOn(S) && (S.ph === "turn" || S.ph === "letter"));
 }
 function paintRing() {
+  if (S && S.ph === "toss" && S.tb) {
+    const count = document.querySelector(".wl-toss-count");
+    const left = Math.max(0, Math.ceil((S.tu - serverNow()) / 1000));
+    if (count) {
+      const value = left + (left === 1 ? " second left" : " seconds left");
+      count.setAttribute("data-count", value);
+      count.textContent = value;
+    }
+  }
   const el = $("wl-ring");
   const val = el && el.querySelector(".wl-ring-val");
   if (el && val) {
@@ -594,6 +603,17 @@ function pump() {
     else if (S.nx) armNext(S.nx);
     return;
   }
+  if (S.ph === "toss" || S.ph === "tosswon") {
+    const sent = w.in || {};
+    const turnA = typeof w.a === "number" ? w.a : 0;
+    const pending = S.ph === "toss" && Object.keys(sent).some(id =>
+      sent[id] && sent[id].k === "solve" && sent[id].a === turnA);
+    const here = presence().seated;
+    const departed = S.ph === "toss" && (S.o || []).some(id => here.indexOf(id) === -1 && !E.tossIsOut(S, id));
+    if (pending || departed || typeof w.drop === "string" || !S.tu || now >= S.tu || (S.ph === "toss" && S.tk !== 3)) tickWheel();
+    else armNext(S.tu);
+    return;
+  }
   const turn = E.current(S);
   const move = (w.in || {})[turn];
   const a = typeof w.a === "number" ? w.a : 0;
@@ -618,7 +638,8 @@ function canWriteMove(k) {
   if ((w.stage || "lobby") !== "play") return false;
   if (!room.players || !room.players[uid]) return false;
   if (!S) return false;
-  if (k === "solve" && S.ph === "toss") return (S.out || "").indexOf(uid + ",") === -1;
+  if (S.ph === "tosswon") return false;
+  if (k === "solve" && S.ph === "toss") return S.tb === uid && !E.tossIsOut(S, uid);
   if (k === "solve" && S.ph === "bonus") return myTurn();
   if (k === "solve") return myTurn() || S.ph === "toss";
   return myTurn();
@@ -683,12 +704,54 @@ async function doMove(k, v) {
   render();
 }
 
+let buzzPending = false;
+async function sendTossBuzz() {
+  if (buzzPending || !S || S.ph !== "toss") return;
+  const err = E.why(S, uid, "buzz");
+  if (err || !code || !room || !room.players || !room.players[uid]) { note = err || "Not now."; render(); return; }
+  if (window.WheelTone) { try { window.WheelTone.unlock(); } catch (e) {} }
+  buzzPending = true;
+  note = "";
+  solveDraft = "";
+  /* Open and focus during the tap so iPhone shows its keyboard. */
+  render();
+  const input = $("solve-text");
+  if (input) input.focus();
+  const gameKey = String(S.rs) + ":" + String((S.pz || [])[0]);
+  try {
+    var failed = false;
+    for (let tries = 0; tries < 5; tries++) {
+      if (!S || S.ph !== "toss" || String(S.rs) + ":" + String((S.pz || [])[0]) !== gameKey) break;
+      if (S.tb) break;
+      if (E.why(S, uid, "buzz")) break;
+      const w = wn();
+      const a = typeof w.a === "number" ? w.a : 0;
+      try {
+        /* Encoded with an existing allowed move; no database rules change. */
+        await set(ref(db, path() + "/wheel/in/" + uid), { a: a, k: "solve", v: "" });
+        failed = false;
+        await tickWheel();
+        break;
+      } catch (e) {
+        failed = true;
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+    }
+    if (failed) note = "That didn't go through. Try again.";
+  } finally {
+    buzzPending = false;
+    render();
+    const again = $("solve-text");
+    if (again && S && S.ph === "toss" && S.tb === uid && document.activeElement !== again) again.focus();
+  }
+}
+
 async function hostTool(kind) {
   if (!isHost() || !S) return;
   const now = serverNow();
   if (kind === "skip") return;
   if (kind === "newpz") {
-    const used = S.pz || [];
+    const used = (S.pz || []).concat(S.tx || []);
     const pick = E.pickPuzzles(1, used.concat(recentPuzzles()), Math.random, (S && S.pk) || currentOpt().pack)[0];
     rememberPuzzles([pick]);
     await commit(E.newPuzzle(S, pick, now));
@@ -742,7 +805,7 @@ function boardHtml() {
   const html = `<div class="wl-board" aria-label="${esc(pz.cat)}">` +
     E.boardRows(S, { tile: "wl-t", flip: true, before: before }) + `</div><p class="wl-cat">${esc(pz.cat)}</p>`;
   shownKey = key;
-  shownRev = (S.ph === "solved" || S.ph === "over") ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : (S.rev || "");
+  shownRev = (S.ph === "solved" || S.ph === "over" || S.ph === "tosswon") ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : (S.rev || "");
   return html;
 }
 function sizePhoneBoard() {
@@ -763,7 +826,7 @@ function solveBoxOpen() {
   return mode === "solve" && solveStillValid();
 }
 function bannerHtml() {
-  if (solveBoxOpen()) return "";
+  if (solveBoxOpen() || S.ph === "toss" || S.ph === "tosswon") return "";
   let info = E.describe(S.e, nameOf);
   if (S.ph === "spun" && serverNow() < S.at) info = { text: (myTurn() ? "You spin" : nameOf(E.current(S)) + " spins") + "\u2026", tone: "" };
   if (S.ph === "turn" && S.e && (S.e.k === "start" || S.e.k === "round" || S.e.k === "newpz")) info = { text: (S.e.k === "round" ? "Round " + S.r + ". " : S.e.k === "newpz" ? "New puzzle! " : "") + "Let's spin!", tone: "" };
@@ -780,7 +843,7 @@ function icoOf(pid) {
 function scoresHtml() {
   const turn = E.current(S);
   return '<ol class="wl-scores">' + S.o.map((pid) =>
-    `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
+    `<li class="${((S.ph === "toss" && S.tb && pid === S.tb) || (pid === turn && S.ph !== "solved" && S.ph !== "over" && S.ph !== "toss" && S.ph !== "tosswon")) ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
     `<i style="background:${avOf(pid)}"></i><span>${icoOf(pid)}${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
     `<b class="wl-score-rb"><span>Round</span>${E.money((S.rb || {})[pid] || 0)}</b><small class="wl-score-tot">Total ${E.money((S.tot || {})[pid] || 0)}${(S.fs && S.fs[pid]) ? " · Free spin" : ""}</small></li>`).join("") + "</ol>";
 }
@@ -824,16 +887,27 @@ function turnHtml() {
   const waiting = sending ? '<p class="fine t-left">Sending\u2026</p>' : "";
   const tip = note ? `<p class="wl-note" role="alert">${esc(note)}</p>` : "";
   if (S.ph === "toss") {
-    const locked = (S.out || "").indexOf(uid + ",") !== -1;
-    if (!locked && mode === "solve") {
-      return `<p class="wl-waitbig">Toss-up</p>${tip}
-        <label class="field wl-field" for="solve-text"><span>Your answer</span>
-        <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle"></label>
-        <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Buzz</button>
-        <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>`;
+    const locked = E.tossIsOut(S, uid);
+    if (!locked && (S.tb === uid || (buzzPending && !S.tb))) {
+      const confirmed = S.tb === uid;
+      return '<p class="wl-waitbig">' + (confirmed ? "You buzzed in!" : "Buzzing in\u2026") + '</p>' +
+        (confirmed ? '<p class="bb-status wl-toss-count">15 seconds to answer</p>' : "") + tip +
+        '<label class="field wl-field" for="solve-text"><span>Your answer</span>' +
+        '<input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle" enterkeyhint="send"></label>' +
+        '<div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go"' + (sending ? " disabled" : "") + '>Submit</button></div>';
     }
-    return `<p class="wl-waitbig">Toss-up</p><p class="bb-status">Letters are coming up. Buzz in when you know it.</p>${tip}
-      ${locked ? `<p class="wl-note">You're out of this toss-up.</p>` : `<div class="bb-actions"><button type="button" class="btn btn-gold" id="act-solve">Buzz in</button></div>`}`;
+    if (S.tb) {
+      return '<p class="wl-waitbig">' + esc(nameOf(S.tb)) + ' buzzed in</p><p class="bb-status wl-toss-count">15 seconds to answer</p>' +
+        (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p>' : '<p class="bb-status">Tiles are paused.</p>') + tip;
+    }
+    const hold = E.tossHold(S);
+    return '<p class="wl-waitbig">Toss-Up</p><p class="wl-toss-phone">' + esc(E.TOSS_RULE) + "</p>" + tip +
+      (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p>' :
+      '<div class="bb-actions"><button type="button" class="btn btn-gold wl-buzz" id="act-solve"' + (hold ? " disabled" : "") + '>' + (hold ? "Get ready" : "Buzz") + '</button></div>');
+  }
+  if (S.ph === "tosswon") {
+    return '<p class="wl-waitbig">' + (S.tw ? esc(nameOf(S.tw)) + ' won the Toss-Up!' : 'Nobody got the Toss-Up') + '</p><p class="wl-toss-phone">The answer: <b>' + esc(answer) + '</b></p>' +
+      '<p class="bb-status">' + (S.tw ? '+' + E.money(E.TOSS_BONUS) + ' and first spin on a new puzzle.' : (S.e && S.e.all ? 'No one wins money. A new puzzle is next.' : 'All tiles are showing. No one wins money.')) + '</p>';
   }
   if (S.ph === "bonus") {
     if (!me) return `${ringMarkup("wl-ring")}<p class="wl-waitbig">${esc(who)}'s bonus</p><p class="bb-status">10 seconds. One solve.</p>`;
@@ -911,7 +985,7 @@ function hudHtml() {
   const mine = (S.rb || {})[uid] || 0;
   const total = (S.tot || {})[uid] || 0;
   const who = nameOf(E.current(S));
-  const turn = myTurn() ? "Your turn" : who;
+  const turn = S.ph === "toss" || S.ph === "tosswon" ? "Toss-Up" : myTurn() ? "Your turn" : who;
   return `<div class="wl-hud">
       <p class="wl-round"><span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span></p>
       <p class="wl-turnpill">${esc(turn)}</p>
@@ -969,7 +1043,7 @@ function noteAnnounce() {
   const first = !annSeen;
   annSeen = key;
   if (first || S.ph !== "turn" || !myTurn()) return;
-  if (["start", "round", "newpz", "spin", "time"].indexOf(S.e.k) !== -1) return;
+  if (["start", "round", "newpz", "tnew", "spin", "time"].indexOf(S.e.k) !== -1) return;
   if (!E.describe(S.e, nameOf).text) return;
   const from = Math.max(Date.now(), landHold || 0);
   annUntil = from + 2600;
@@ -984,8 +1058,8 @@ function solveStillValid() {
   if (!S || !room || (wn().stage || "lobby") !== "play") return false;
   if (S.ph === "bonus") return myTurn();
   if (S.ph === "toss") {
-    if ((S.out || "").indexOf(uid + ",") !== -1) return false;
-    return mode === "solve";
+    if (E.tossIsOut(S, uid)) return false;
+    return S.tb === uid || (buzzPending && !S.tb);
   }
   return S.ph === "turn" && myTurn() && mode === "solve" && !S.spd;
 }
@@ -1016,7 +1090,7 @@ function patchSolveView() {
     round.innerHTML = `<span>Round ${S.r} of ${S.n}${S.dbl ? " · Double" : ""}</span><span>This round <b>${E.money(mine)}</b></span><span>Total <b>${E.money(total)}</b></span>`;
   }
   const pill = play.querySelector(".wl-turnpill");
-  if (pill) pill.textContent = myTurn() ? "Your turn" : nameOf(E.current(S));
+  if (pill) pill.textContent = S.ph === "toss" || S.ph === "tosswon" ? "Toss-Up" : myTurn() ? "Your turn" : nameOf(E.current(S));
   const cat = play.querySelector(".wl-cat");
   const board = play.querySelector(".wl-board");
   if (cat || board) {
@@ -1049,6 +1123,20 @@ function patchSolveView() {
   if (used) swapNode(used, usedHtml());
   const turn = play.querySelector(".wl-turn");
   if (!turn) return;
+  if (S.ph === "toss" && S.tb === uid) {
+    const heading = turn.querySelector(".wl-waitbig");
+    if (heading) {
+      heading.textContent = "You buzzed in!";
+      let count = turn.querySelector(".wl-toss-count");
+      if (!count) {
+        count = document.createElement("p");
+        count.className = "bb-status wl-toss-count";
+        heading.after(count);
+      }
+      const left = Math.max(0, Math.ceil((S.tu - serverNow()) / 1000));
+      count.textContent = left + (left === 1 ? " second left" : " seconds left");
+    }
+  }
   let noteEl = turn.querySelector(".wl-note");
   if (note) {
     if (!noteEl) {
@@ -1148,7 +1236,7 @@ function renderPlay() {
 function playFootHtml() {
   const turn = E.current(S);
   const chips = '<ul class="wl-foot-who" aria-label="Players">' + S.o.map((pid) =>
-    `<li class="${pid === turn && S.ph !== "solved" && S.ph !== "over" ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
+    `<li class="${((S.ph === "toss" && S.tb && pid === S.tb) || (pid === turn && S.ph !== "solved" && S.ph !== "over" && S.ph !== "toss" && S.ph !== "tosswon")) ? "is-turn" : ""}${pid === uid ? " is-me" : ""}">` +
     `<i style="background:${avOf(pid)}"></i><span>${esc(nameOf(pid))}${pid === uid ? " (you)" : ""}</span>` +
     `<b>${E.money((S.rb || {})[pid] || 0)}</b></li>`).join("") + "</ul>";
   return `<div class="wl-play-foot">${chips}<button type="button" class="wl-leave" id="wl-leave">Leave</button></div>`;
@@ -1186,7 +1274,7 @@ function optionsHtml() {
       ${switchRow("Speed round", "speed")}
       ${switchRow("Bonus puzzle", "bonus")}
     </div>
-    <p class="fine t-left">No repeats. Last place spins first on the double round.</p>`;
+    <p class="fine t-left">No repeats. Last place spins first on the double round. One Toss-Up opens the game on a separate puzzle to decide who spins first.</p>`;
 }
 function seatHtml(pid) {
   const tags = [];
@@ -1403,9 +1491,9 @@ function render() {
   else solvePh = "";
   /* Anyone may buzz during a toss-up, so keep the answer box open there. */
   if (S && S.ph !== "toss" && S.ph !== "bonus" && (S.ph !== "turn" || !myTurn())) { if (mode) mode = ""; }
-  if (S && S.ph === "toss" && (S.out || "").indexOf(uid + ",") !== -1) {
-    mode = "";
-    solveDraft = "";
+  if (S && S.ph === "toss") {
+    if ((S.tb === uid || (buzzPending && !S.tb)) && !E.tossIsOut(S, uid)) mode = "solve";
+    else { mode = ""; solveDraft = ""; }
   }
   const pzKey = S ? (S.r || "") + ":" + ((S.pz && S.pz[(S.r || 1) - 1] != null) ? S.pz[(S.r || 1) - 1] : "") + ":" + (S.ph === "bonus" ? "b" + S.bz : "") : "";
   if (pzKey !== solveFor) { solveFor = pzKey; solveDraft = ""; if (mode === "solve") mode = ""; }
@@ -1675,6 +1763,7 @@ function bindView() {
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
   on("act-solve", () => {
+    if (S && S.ph === "toss") { sendTossBuzz(); return; }
     mode = "solve";
     note = "";
     render();

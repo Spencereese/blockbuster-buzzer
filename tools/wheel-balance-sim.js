@@ -68,18 +68,27 @@ function play(n, rng, skills) {
       secs += 6;
       continue;
     }
+    if (s.ph === "tosswon") {
+      secs += 4;
+      s = E.finishTossWin(s, secs);
+      continue;
+    }
     if (s.ph === "toss") {
       var ans = E.puzzleOf(s).answer;
       var guesser = -1;
       var g;
+      var shown = (s.tl || []).length / Math.max(1, E.letters(ans).length);
       for (g = 0; g < n; g++) {
-        if (revealed(ans, s.rev) + 0.15 >= skills[g] && rng() < 0.35 + skills[g] * 0.4) { guesser = g; break; }
+        if (!E.why(s, ids[g], "buzz") && shown + 0.15 >= skills[g] && rng() < 0.35 + skills[g] * 0.4) { guesser = g; break; }
       }
       if (guesser >= 0 && E.letters(ans)) {
-        var buzz = E.act(s, ids[guesser], "solve", rng() < skills[guesser] ? ans : "NOPE", secs, rng);
-        if (buzz.ok) s = buzz.state;
-        else s = E.revealToss ? E.revealToss(s, secs, rng) : s;
-      } else if (E.revealToss) s = E.revealToss(s, secs, rng);
+        var buzz = E.act(s, ids[guesser], "buzz", "", secs, rng);
+        if (buzz.ok) {
+          s = buzz.state;
+          var answerT = E.act(s, ids[guesser], "solve", rng() < skills[guesser] ? ans : "NOPE", secs, rng);
+          if (answerT.ok) s = answerT.state;
+        }
+      } else s = E.revealToss(s, secs, rng);
       secs += 2;
       turns++;
       continue;

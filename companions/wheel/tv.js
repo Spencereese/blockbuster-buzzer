@@ -235,6 +235,10 @@
   }
   var RING = 97.389;
   function paintRing() {
+    if (S && S.ph === "toss" && S.tb) {
+      var leftSecs = Math.max(0, Math.ceil((S.tu - serverNow()) / 1000));
+      setText($("wl-toss-note"), leftSecs + (leftSecs === 1 ? " second left" : " seconds left"));
+    }
     var el = els["wl-ring"];
     var val = el ? el.querySelector(".wl-ring-val") : null;
     if (!el || !val) return;
@@ -528,11 +532,11 @@
   function renderBoard() {
     var pz = E.puzzleOf(S);
     var rev = S.rev || "";
-    var all = S.ph === "solved" || S.ph === "over";
+    var all = S.ph === "solved" || S.ph === "over" || S.ph === "tosswon";
     var key = (S.r || 1) + "|" + pz.answer;
     var before = key === shownFor ? shownRev : null;
     var html = E.boardRows(S, { tile: "wl-tile", flip: true, before: before });
-    var sig = key + "|" + rev + "|" + all;
+    var sig = key + "|" + rev + "|" + all + "|" + (S.tl || []).join(",");
     if (els["wl-board"].__sig !== sig) {
       els["wl-board"].innerHTML = html;
       els["wl-board"].__sig = sig;
@@ -565,7 +569,7 @@
       var pid = S.o[i];
       var row = room.players && room.players[pid];
       var off = !row || (window.GnHost ? window.GnHost.isGone(row, serverNow()) : row.on === false);
-      html += '<li class="wl-score' + (pid === turn && S.ph !== "solved" && S.ph !== "over" ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
+      html += '<li class="wl-score' + (((S.ph === "toss" && S.tb && pid === S.tb) || (pid === turn && S.ph !== "solved" && S.ph !== "over" && S.ph !== "toss" && S.ph !== "tosswon")) ? " is-turn" : "") + (off ? " is-off" : "") + '">' +
         '<div class="wl-score-card">' +
         '<p class="wl-score-name"><i style="background:' + avOf(pid) + '"></i>' + esc(nameOf(pid)) + "</p>" +
         '<p class="wl-score-k">Round</p>' +
@@ -579,6 +583,43 @@
   }
 
   var bannerId = -1;
+  function renderToss() {
+    var card = $("wl-toss");
+    var on = S.ph === "toss" || S.ph === "tosswon";
+    var e = S.e || {};
+    var note = "";
+    clsToss(on);
+    show(card, on);
+    if (!on) return;
+    if (S.ph === "tosswon" && !S.tw) {
+      setText($("wl-toss-title"), "Nobody got the Toss-Up");
+      setText($("wl-toss-rule"), "The answer: " + E.puzzleOf(S).answer);
+      note = e.all ? "No one wins money. A new puzzle is next." : "All tiles are showing. No one wins money.";
+    } else if (S.ph === "tosswon") {
+      setText($("wl-toss-title"), nameOf(S.tw) + " won the Toss\u2011Up!");
+      setText($("wl-toss-rule"), "The answer: " + E.puzzleOf(S).answer);
+      note = "+" + E.money(E.TOSS_BONUS) + " and first spin on a new puzzle.";
+    } else if (S.tb) {
+      setText($("wl-toss-title"), nameOf(S.tb) + " buzzed in");
+      setText($("wl-toss-rule"), "Tiles are paused while " + nameOf(S.tb) + " answers.");
+      note = tossCountdown();
+    } else {
+      setText($("wl-toss-title"), E.tossHold(S) ? "Toss-Up" : "Buzz in from your phone");
+      setText($("wl-toss-rule"), E.TOSS_RULE);
+      if (e.k === "tmiss" || e.k === "ttime" || e.k === "tleave") note = E.describe(e, nameOf).text;
+      else if (E.tossHold(S)) note = "First tile in a few seconds.";
+    }
+    card.className = "wl-toss" + (E.tossHold(S) && !S.tb ? " is-hold" : S.ph === "tosswon" || S.tb ? " is-win" : " is-run") + (S.ph === "tosswon" && S.tw && nameOf(S.tw).length > 8 ? " long-name" : "");
+    setText($("wl-toss-note"), note);
+    show($("wl-toss-note"), !!note);
+  }
+  function tossCountdown() {
+    return Math.max(0, Math.ceil(((S && S.tu) || 0) / 1000 - serverNow() / 1000)) + " seconds left";
+  }
+  function clsToss(on) {
+    els["tv-game"].className = on ? "tv-panel tv-game is-toss" : "tv-panel tv-game";
+  }
+
   function renderBanner() {
     var e = S.e || {};
     var now = serverNow();
@@ -605,6 +646,7 @@
   function landText() {
     var w, k;
     if (!S) return "";
+    if (S.ph === "toss" || S.ph === "tosswon") return "";
     if (S.ph === "spun") return "Spinning";
     if (S.w < 0) return "";
     w = E.WEDGES[S.w] || {};
@@ -639,6 +681,7 @@
       return;
     }
     endCssSpin();
+    renderToss();
     renderBoard();
     renderUsed();
     renderScores();
@@ -646,6 +689,7 @@
     setText(els["wl-round"], "Round " + S.r + " of " + S.n + (S.dbl ? " · Double" : ""));
     paintLand();
     var turnName = S.ph === "solved" ? nameOf((S.e || {}).p) + " solved it!" : nameOf(E.current(S));
+    if (S.ph === "toss" || S.ph === "tosswon") turnName = "Toss-Up";
     setText(els["wl-turn"], turnName);
     paintRing();
   }

@@ -201,14 +201,188 @@ ok(s.o.length === 8, "eight players all get a seat");
 s = E.dropPlayer(s, "h", 2000);
 ok(s.o.length === 7 && E.current(s) === "a", "a player can leave an eight-player game");
 
-s = E.newGame(["a", "b"], [0, 1, 2], 1000, 30, { toss: 1, bonus: 0, speed: 0 });
-ok(s.ph === "toss", "a game can open on a toss-up");
-s = E.revealToss(s, 1000);
-ok(s.rev.length === 1 && s.ph === "toss", "the toss-up shows one letter at a time");
-var wrongBuzz = E.act(s, "b", "solve", "NOPE", 1200);
-ok(wrongBuzz.ok && wrongBuzz.state.out.indexOf("b,") !== -1 && wrongBuzz.state.ph === "toss", "a wrong buzz locks that phone out");
-var right = E.act(wrongBuzz.state, "a", "solve", E.puzzleOf(s).answer, 1300);
-ok(right.ok && right.state.e.k === "tbuzz" && right.state.rb.a === E.TOSS_BONUS && E.current(right.state) === "a", "the right buzz pays a bonus and spins first");
+
+
+/* ---------- opening Toss-Up and buzzing ---------- */
+var tStart = 10000;
+function tcopy(st) { return JSON.parse(JSON.stringify(st)); }
+function twheel(st, inputs) {
+  var w = { stage: "play", a: 7, s: JSON.stringify(st) };
+  if (inputs) {
+    w.in = {};
+    Object.keys(inputs).forEach(function (id) { w.in[id] = { a: 7, k: "solve", v: inputs[id] }; });
+  }
+  return w;
+}
+function tstep(st, now, inputs, opts) {
+  var r = E.tick(twheel(st, inputs), now, Object.assign({ order: st.o }, opts || {}));
+  return r.changed ? JSON.parse(r.wheel.s) : st;
+}
+function tnew(ids, opt) {
+  return newGame(ids || ["a", "b", "c"], [0, 1, 2], tStart, 30, Object.assign({ toss: 1, bonus: 1, speed: 1, timer: 30 }, opt || {}));
+}
+function tone(st, extra) { return tstep(st, st.tu, extra); }
+function input(id, value) { var o = {}; o[id] = value; return o; }
+
+[1, 3].forEach(function (n) {
+  var off = tnew(["a", "b"], { toss: 0 });
+  off.n = n;
+  ok(off.r === 1 && off.ph === "turn" && off.rev === "" && !off.spd && off.td === tStart + 30000 && E.why(off, "a", "spin") === "",
+    "Toss-Up off starts a normal spinning round 1");
+});
+var tr = tnew();
+ok(tr.r === 1 && tr.ph === "toss" && tr.rev === "" && !tr.spd && tr.td === 0 && E.tossHold(tr), "Toss-Up on opens the game with one Toss-Up, not speed or bonus");
+ok([0, 1, 2].indexOf(tr.pz[0]) === -1 && tr.tq === 0 && tr.pz[1] === 1 && tr.pz[2] === 2, "the Toss-Up uses a separate unused puzzle");
+var defaults = newGame(["a", "b"], [0, 1, 2], tStart, 30, {});
+ok(defaults.ph === "toss" && defaults.opt.toss === 1, "the Toss-Up default remains on");
+ok(tr.tu === tStart + 5000 && !E.tick(twheel(tr), tStart + 4999).changed, "the Toss-Up holds for 5 seconds");
+ok(!E.act(tr, "a", "buzz", "", tStart + 1000).ok, "players wait for the opening explanation before buzzing");
+
+var punct = -1;
+PUZ.forEach(function (p, i) { if (punct < 0 && p[1].indexOf("'") !== -1) punct = i; });
+var single = tnew();
+single.pz[0] = punct;
+single.to = [];
+/* Rebuild this fixture through the saved-state migration. */
+single.tk = 2;
+single = tstep(single, tStart);
+var initialBoard = E.boardRows(single, { tile: "x" });
+ok(initialBoard.indexOf(">'<") === -1 || initialBoard.indexOf("is-show") !== -1, "punctuation is rendered as showing");
+ok(/is-show[^>]*>'<\/span>/.test(initialBoard) && (initialBoard.match(/is-show/g) || []).length === PUZ[punct][1].replace(/[A-Z ]/g, "").length,
+  "all punctuation shows before any letter");
+
+tr = tone(tr);
+ok(tr.ph === "toss" && tr.tc === 1 && tr.tl.length === 1 && tr.rev === "" && tr.tu === tStart + 6300, "the first single tile turns over after 5 seconds; the next is 1.3 seconds later");
+var twin = tstep(tcopy(tr), tr.tu - 1);
+ok(twin.tc === 1, "no tile turns over early");
+
+/* Two clients compute the same transaction from the same starting point. */
+var bench = twheel(tr, { a: "", b: "" });
+var client1 = E.tick(tcopy(bench), tr.tu - 100, { order: tr.o });
+var client2 = E.tick(tcopy(bench), tr.tu - 90, { order: tr.o });
+ok(client1.changed && client2.changed, "both clients can try to settle simultaneous buzzes");
+var settled = client1.wheel;
+var retry = E.tick(tcopy(settled), tr.tu - 90, { order: tr.o });
+var buzzed = JSON.parse(settled.s);
+var buzzed2 = JSON.parse(client2.wheel.s);
+ok((buzzed.tb === "a" || buzzed.tb === "b") && buzzed.tb === buzzed2.tb && !retry.changed && settled.in === null,
+  "simultaneous buzzes settle on one player and the losing transaction does nothing");
+var same1 = E.tick(twheel(tr), tr.tu, { order: tr.o });
+var same2 = E.tick(twheel(tcopy(tr)), tr.tu, { order: tr.o });
+ok(same1.wheel.s === same2.wheel.s, "two clients reveal the same tile position");
+
+var buzzer = buzzed.tb;
+var loser = buzzer === "a" ? "b" : "a";
+ok(buzzed.tu === tr.tu - 100 + 15000 && buzzed.out === "", "the first buzz gets 15 seconds and the losing simultaneous buzz is not locked out");
+ok(!E.tick(twheel(buzzed), tr.tu + 3000, { order: buzzed.o }).changed, "tiles pause while the player answers");
+ok(!E.act(buzzed, loser, "buzz", "", tr.tu + 10).ok && !E.act(buzzed, loser, "solve", E.puzzleOf(buzzed).answer, tr.tu + 10).ok,
+  "other players cannot buzz or answer while someone is answering");
+var reconnected = JSON.parse(JSON.stringify(buzzed));
+ok(!E.tick(twheel(reconnected), tr.tu + 4000, { order: reconnected.o, seated: reconnected.o, gone: [] }).changed && reconnected.tb === buzzer,
+  "reconnecting keeps the same player and deadline");
+
+var wrong = tstep(buzzed, tr.tu + 1000, input(buzzer, "NOPE"));
+ok(wrong.ph === "toss" && !wrong.tb && E.tossIsOut(wrong, buzzer) && wrong.tl.length === tr.tl.length, "a wrong answer locks that player out without changing tiles");
+var resumed = tone(wrong);
+ok(resumed.tl.length === wrong.tl.length + 1 && resumed.rev === "", "tiles resume after a wrong answer");
+ok(!E.act(resumed, buzzer, "buzz", "", resumed.tu - 1).ok, "a player who answered wrong cannot buzz again");
+
+var timed = tstep(resumed, resumed.tu - 100, input(loser, ""));
+ok(timed.tb === loser, "another player can buzz after a wrong answer");
+var timedOut = tstep(timed, timed.tu);
+ok(timedOut.ph === "toss" && !timedOut.tb && E.tossIsOut(timedOut, loser) && timedOut.e.k === "ttime", "a 15-second timeout locks that player out");
+var late = tstep(timed, timed.tu + 1, input(loser, E.puzzleOf(timed).answer));
+ok(late.ph === "toss" && E.tossIsOut(late, loser) && late.rb[loser] === 0, "an answer after the deadline does not win");
+timedOut = tone(timedOut);
+var cBuzz = tstep(timedOut, timedOut.tu - 100, input("c", ""));
+ok(cBuzz.tb === "c", "the last remaining player can still buzz");
+var cWin = tstep(cBuzz, cBuzz.tu - 1000, input("c", E.puzzleOf(cBuzz).answer));
+ok(cWin.ph === "tosswon" && cWin.tw === "c" && cWin.rb.c === 400, "a correct answer shows the winner and pays $400");
+ok(E.boardRows(cWin, { tile: "x" }).indexOf('class="x is-on"') === -1, "the winning board reveals every letter");
+ok(cWin.tu === cBuzz.tu - 1000 + 4000 && !E.tick(twheel(cWin), cWin.tu - 1).changed, "the answer stays up for 4 seconds");
+ok(!E.act(cWin, "c", "spin", { w: 0 }, cWin.tu - 1).ok, "nobody spins while the answer is showing");
+var round1 = tone(cWin);
+ok(round1.r === 1 && round1.ph === "turn" && round1.rev === "" && !round1.tl && !round1.tb && round1.pz[0] === 0 && round1.tx.indexOf(tr.pz[0]) !== -1 && !round1.spd,
+  "round 1 then starts on a fresh blank puzzle");
+ok(E.current(round1) === "c" && round1.rb.c === 400 && round1.td === cWin.tu + 30000, "the winner keeps $400 and spins first");
+
+var walk = tcopy(round1);
+var seenRounds = true;
+for (var rj = 2; rj <= 3; rj++) {
+  walk.ph = "solved";
+  walk = E.nextRound(walk, tStart + rj * 100000);
+  if (walk.r !== rj || walk.ph !== "turn" || walk.rev !== "") seenRounds = false;
+}
+ok(seenRounds, "later rounds never have another Toss-Up");
+walk.ph = "solved";
+walk.tot = { a: 1000, b: 0, c: 400 };
+var bonusT = E.nextRound(walk, tStart + 400000);
+ok(bonusT.ph === "bonus" && walk.pz.concat(walk.tx).indexOf(bonusT.bz) === -1, "the bonus avoids the Toss-Up and all round puzzles");
+
+/* Every tile turns over once, including repeated letters. */
+var allTiles = tnew(["a", "b"]);
+var totalLetters = E.letters(E.puzzleOf(allTiles).answer).length;
+var revealedCount = 0;
+var unique = true;
+while (allTiles.ph === "toss" && revealedCount < 100) {
+  allTiles = tone(allTiles);
+  revealedCount++;
+}
+ok(revealedCount === totalLetters && allTiles.tl.length === totalLetters && allTiles.tl.every(function (v, i) { return allTiles.tl.indexOf(v) === i; }),
+  "every letter position turns over one at a time");
+ok(allTiles.ph === "tosswon" && !allTiles.tw && allTiles.rb.a === 0 && allTiles.rb.b === 0 && /Nobody wins|No one|nobody/i.test(E.describe(allTiles.e, names).text),
+  "turning over the whole puzzle ends with no winner and no money");
+var noWin = tone(allTiles);
+ok(noWin.r === 1 && noWin.ph === "turn" && noWin.rev === "" && noWin.pz[0] === 0 && E.current(noWin) === "a", "no winner starts a fresh blank round 1 with the usual first player");
+
+/* Duplicate letters remain hidden individually. */
+var dup = tnew();
+for (var di = 1; di < 4; di++) dup = tone(dup);
+var dupShown = (E.boardRows(dup, { tile: "x" }).match(/x is-on is-show/g) || []).length;
+var dupPunct = E.puzzleOf(dup).answer.replace(/[A-Z ]/g, "").length;
+ok(dupShown === 3 + dupPunct, "three turns show exactly three tiles, even with repeated letters");
+
+var solo = tone(tnew(["a"]));
+solo = tstep(solo, solo.tu - 100, input("a", ""));
+ok(solo.tb === "a", "a single player can buzz");
+var soloWrong = tstep(solo, solo.tu - 1000, input("a", "NOPE"));
+ok(soloWrong.ph === "tosswon" && !soloWrong.tw && soloWrong.e.all === 1, "a single player's wrong answer ends the Toss-Up at once");
+var soloGood = tstep(solo, solo.tu - 1000, input("a", E.puzzleOf(solo).answer));
+ok(soloGood.ph === "tosswon" && tone(soloGood).rb.a === 400, "a single player can win the Toss-Up");
+
+var left = tone(tnew());
+left = tstep(left, left.tu - 100, input("b", ""));
+var leftAfter = tstep(left, left.tu - 14000, null, { seated: ["a", "c"], order: ["a", "c"] });
+ok(leftAfter.ph === "toss" && !leftAfter.tb && E.tossIsOut(leftAfter, "b"), "a buzzing player who leaves is locked out and the tiles resume");
+var returned = tstep(leftAfter, leftAfter.tu, input("", ""));
+ok(returned.tl.length === leftAfter.tl.length + 1, "tiles continue after a player leaves");
+var dropped = E.dropPlayer(left, "b", left.tu - 14000);
+ok(dropped.ph === "toss" && !dropped.tb && dropped.o.indexOf("b") === -1, "removing the buzzing player also resumes the Toss-Up");
+
+var everyone = tone(tnew(["a", "b"]));
+["a", "b"].forEach(function (id) {
+  everyone = tstep(everyone, everyone.tu - 100, input(id, ""));
+  everyone = tstep(everyone, everyone.tu - 50, input(id, "NOPE"));
+});
+ok(everyone.ph === "tosswon" && !everyone.tw && everyone.e.all === 1, "when everyone is locked out the Toss-Up ends with no winner");
+everyone = tone(everyone);
+ok(everyone.ph === "turn" && everyone.rev === "" && everyone.pz[0] === 0, "all locked out leads to a fresh blank round 1");
+
+/* An old live game, saved before positional tiles and separate buzzing. */
+var old = { v: 3, r: 1, n: 2, o: ["a", "b"], t: 0, pz: [0, 1], rev: "B", rb: { a: 0, b: 0 }, tot: { a: 0, b: 0 }, sv: {}, fs: {},
+  ph: "toss", tu: tStart, tc: 1, out: "b,", rs: tStart, spd: 0, tm: 1, ts: 30, td: 0, pk: "mix", bz: -1, e: { id: 2, k: "toss", at: tStart } };
+var oldNext = tstep(old, tStart + 100);
+var bCount = E.count(PUZ[0][1], "B");
+ok(oldNext.ph === "toss" && oldNext.tk === 3 && oldNext.tl.length === bCount && oldNext.rev === "" && E.tossIsOut(oldNext, "b"),
+  "an old saved Toss-Up keeps shown letters and locked-out players");
+var oldBuzz = tstep(oldNext, oldNext.tu - 100, input("a", ""));
+var oldWin = tstep(oldBuzz, oldBuzz.tu - 100, input("a", PUZ[0][1]));
+var oldDone = tone(oldWin);
+ok(oldDone.ph === "turn" && oldDone.rev === "" && [0, 1].indexOf(oldDone.pz[0]) === -1 && oldDone.rb.a === 400, "an old saved Toss-Up finishes on a fresh puzzle");
+var oldEmpty = tcopy(old);
+oldEmpty.rev = ""; oldEmpty.tc = 0; delete oldEmpty.tu;
+var oldEmptyNext = tstep(oldEmpty, tStart);
+ok(oldEmptyNext.ph === "toss" && oldEmptyNext.tu === tStart + 5000, "an old Toss-Up without a timer gets the opening hold");
 
 s = E.newGame(["a", "b"], [0, 1], 1000, 30, { bonus: 1, toss: 0, speed: 0 });
 s.tot.a = 1000;
