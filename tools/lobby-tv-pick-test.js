@@ -273,6 +273,9 @@ ok(/adoptRoomMode|followRoomMode|syncModePref/.test(triviaApp), "trivia modePref
 const rules = read("database.rules.json");
 ok(/"game"[\s\S]{0,400}trivia\|blockbuster/.test(rules), "database rules still list trivia as an allowed room game");
 ok(!/"game"[\s\S]{0,500}pursuit/.test(rules.split('"game"')[1] ? rules.split('"game"')[1].slice(0, 500) : ""), "database rules do not need a pursuit room game");
+ok(/"pick"[\s\S]{0,500}pursuit/.test(rules), "lobby pick rules allow Pursuit");
+ok(/"pick"[\s\S]{0,500}quiz/.test(rules) && /"pick"[\s\S]{0,500}likely/.test(rules) && /"pick"[\s\S]{0,500}fibhunt/.test(rules), "lobby pick rules allow the other trivia modes");
+ok(/"pick"[\s\S]{0,500}roadtrip/.test(rules) && /"pick"[\s\S]{0,500}priorities/.test(rules), "lobby pick rules allow Road Trip and Priorities");
 
 console.log(fails.length ? fails.length + " failed" : "all ok");
 process.exit(fails.length ? 1 : 0);
