@@ -788,6 +788,12 @@
     if (state.r > 1) return 1.25;
     return 1;
   }
+  /* Show-style cash: always a multiple of 50. */
+  function roundCash(n) {
+    n = Math.round(Number(n) || 0);
+    if (n <= 0) return 0;
+    return Math.round(n / 50) * 50;
+  }
   function wedgeNow(state, idx) {
     var w = WEDGES[idx] || { t: "lose", v: 0 };
     if (state && state.dbl && idx === FINAL_BUST && w.t === "cash") return { t: "bankrupt" };
@@ -800,7 +806,7 @@
     if (state && typeof state.pay === "number") return state.pay;
     if (state && state.spd) return SPEED_PAY;
     var w = wedgeNow(state, state ? state.w : -1);
-    return Math.round((w.v || 0) * cashMul(state));
+    return roundCash((w.v || 0) * cashMul(state));
   }
   function nextTossLetter(answer, rev) {
     var order = "RSTLNE";
@@ -912,7 +918,7 @@
     }
     if (wedge.t === "free") {
       if (s.fs[pid]) {
-        s.pay = Math.round(500 * cashMul(s));
+        s.pay = roundCash(500 * cashMul(s));
         s.ph = "letter";
         event(s, { k: "cash", p: pid, amt: s.pay }, now);
       } else {
@@ -925,7 +931,7 @@
     }
     if (wedge.t === "mystery") {
       if (rng() < 0.55) {
-        s.pay = Math.round(800 * cashMul(s));
+        s.pay = roundCash(800 * cashMul(s));
         s.ph = "letter";
         event(s, { k: "mystery", p: pid, good: 1, amt: s.pay }, now);
       } else {
@@ -1466,7 +1472,7 @@
     act: act, land: land, revealToss: revealToss, skipTurn: skipTurn, expireTurn: expireTurn, newPuzzle: newPuzzle, dropPlayer: dropPlayer, passAbsent: passAbsent, seatMissing: seatMissing, pass: pass,
     targetRot: targetRot, coastFromVel: coastFromVel, wedgeAt: wedgeAt, pegIndex: pegIndex, wheelSvg: wheelSvg, wedgeName: wedgeName, spinAngle: spinAngle,
     spinMs: spinMs, spinFeel: spinFeel, boardRows: boardRows, tick: tick, clamp: clamp,
-    money: money, describe: describe, missCallout: missCallout, MISS_HOLD: 2000
+    money: money, roundCash: roundCash, letterPay: letterPay, describe: describe, missCallout: missCallout, MISS_HOLD: 2000
   };
 })();
 

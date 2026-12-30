@@ -160,7 +160,7 @@ ok(typeof global.GnHost.isGone === "function" && typeof global.GnHost.successor 
 ok(global.GNHost && typeof global.GNHost.intro === "function" && typeof global.GNHost.sting === "function", "GNHost.intro and GNHost.sting exist");
 ok(typeof global.GNHost.isEnabled === "function" && typeof global.GNHost.setEnabled === "function", "GNHost voice toggle exists");
 ok(typeof global.GNHost.pose === "function", "GNHost.pose exists for the audition");
-ok(global.GNHost.isEnabled() === true, "voice defaults on");
+ok(global.GNHost.isEnabled() === false, "voice defaults off");
 global.GNHost.setEnabled(false);
 ok(store.gn_host_voice === "0" && global.GNHost.isEnabled() === false, "setEnabled(false) persists gn_host_voice=0");
 global.GNHost.setEnabled(true);

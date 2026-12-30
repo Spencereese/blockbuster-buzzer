@@ -235,6 +235,27 @@ var fast = JSON.parse(sped.wheel.s);
 ok(fast.spd === 1 && fast.e.k === "speed", "a long round becomes a speed round");
 var quick = E.act(fast, "a", "letter", "T", E.SPEED_MS + 10);
 ok(quick.ok && quick.state.e.k === "hit" && quick.state.e.amt === E.SPEED_PAY * quick.state.e.n, "speed consonants pay a flat amount");
+ok(E.why(fast, "a", "solve", E.puzzleOf(fast).answer) === "", "speed round always allows Solve");
+fast.rb.a = 500;
+ok(E.why(fast, "a", "vowel", "A") === "", "speed round allows a vowel buy");
+var speedSolve = E.act(fast, "a", "solve", E.puzzleOf(fast).answer, E.SPEED_MS + 20);
+ok(speedSolve.ok && (speedSolve.state.ph === "solved" || speedSolve.state.ph === "over" || speedSolve.state.e.k === "solve"), "speed round Solve ends the puzzle");
+var onlyVowels = E.puzzleOf(fast).answer;
+var cons = E.CONSONANTS;
+var vi;
+fast.rev = "";
+for (vi = 0; vi < cons.length; vi++) fast.rev += cons.charAt(vi);
+ok(!E.hidden(onlyVowels, fast.rev, E.CONSONANTS).length, "speed fixture can clear every consonant");
+ok(E.why(fast, "a", "solve", onlyVowels) === "", "Solve stays available when only vowels remain");
+ok(E.why(fast, "a", "vowel", "E") === "" || E.why(fast, "a", "vowel", "A") === "" || E.why(fast, "a", "vowel", "I") === "" || E.why(fast, "a", "vowel", "O") === "" || E.why(fast, "a", "vowel", "U") === "", "a vowel pick stays legal when only vowels remain");
+
+s = E.newGame(["a", "b"], [0], 1, 30, { speed: 0, toss: 0, bonus: 0 });
+s.r = 2;
+s.w = 2;
+var paid = E.letterPay(s);
+ok(paid % 50 === 0, "round 2 letter pay is a multiple of 50 (got " + paid + ")");
+ok(E.roundCash(650 * 1.25) === 800, "650 times 1.25 rounds to 800, not 813");
+ok(E.roundCash(350 * 1.25) % 50 === 0, "odd wedge products round to a show amount");
 
 console.log(fails ? fails + " failed" : "all ok");
 process.exit(fails ? 1 : 0);

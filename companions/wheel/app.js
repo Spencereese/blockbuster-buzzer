@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const els = {};
 ["connect", "error", "gate", "join-form", "join-code", "join-name", "join-av", "join-host", "join-submit",
   "play", "room-code", "code-label", "hint", "view", "row-leave", "host-open", "host-sheet", "host-done",
+  "copy-code", "gear-sheet", "gear-done", "gear-body", "lobby-hero",
   "h-newpz", "h-newpz-ask", "h-newpz-yes", "h-newpz-no",
   "h-drop", "h-drop-ask", "h-drop-ask-text", "h-drop-yes", "h-drop-no",
   "h-reset", "h-reset-ask", "h-reset-yes", "h-reset-no", "h-endnight"].forEach((id) => { els[id] = $(id); });
@@ -42,6 +43,7 @@ let solvePh = "";
 let lastHtml = "";
 let sending = false;
 let sendingA = -1;
+let sendingAt = 0;
 let note = "";
 let hostOpen = false;
 let gearOpen = false;
@@ -409,8 +411,9 @@ function watchRoom() {
       return;
     }
     parseState();
-    /* Previous move is already in state, so a new Spin tap can go through. */
+    /* Previous move is already in state, so a new tap can go through. */
     if (sending && typeof wn().a === "number" && wn().a !== sendingA) sending = false;
+    if (sending && Date.now() - sendingAt >= 2500) sending = false;
     pump();
     noteDone();
     noteAch();
@@ -621,7 +624,8 @@ async function doMove(k, v) {
   /* Don't drop a new spin/vowel after a hit just because the previous
      write is still finishing. Firebase already applied it (a moved). */
   const curA = typeof wn().a === "number" ? wn().a : 0;
-  if (sending && curA === sendingA) return;
+  if (sending && curA === sendingA && Date.now() - sendingAt < 2500) return;
+  if (sending && (curA !== sendingA || Date.now() - sendingAt >= 2500)) sending = false;
   let spinArg = k === "spin" && v && typeof v === "object" ? Object.assign({}, v) : (k === "spin" ? {} : v);
   if (k === "spin" && typeof (spinArg && spinArg.w) !== "number") {
     const forced = forcedWedge();
@@ -645,6 +649,7 @@ async function doMove(k, v) {
   if (k === "spin") { restRot = null; landHold = 0; }
   sending = true;
   sendingA = curA;
+  sendingAt = Date.now();
   render();
   const w = wn();
   const entry = { a: typeof w.a === "number" ? w.a : 0, k };
@@ -832,7 +837,19 @@ function turnHtml() {
   }
   if (S.spd && S.ph === "turn") {
     if (!me) return `<p class="wl-waitbig">${esc(who)}'s speed round</p><p class="bb-status">Every consonant pays ${E.money(E.SPEED_PAY)}.</p>`;
-    return `<p class="wl-waitbig">Speed round</p><p class="bb-status">Call a consonant. Each one pays ${E.money(E.SPEED_PAY)}.</p>${tip}${lettersHtml(E.CONSONANTS, "letter")}${waiting}`;
+    if (mode === "solve") {
+      return `<p class="wl-waitbig">Speed round</p><p class="bb-status">Solve the puzzle.</p>${tip}
+        <label class="field wl-field" for="solve-text"><span>${esc(E.puzzleOf(S).cat)}</span>
+        <input id="solve-text" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type the puzzle"></label>
+        <div class="bb-actions"><button type="button" class="btn btn-gold" id="solve-go">Solve</button>
+        <button type="button" class="btn btn-ghost" id="cancel">Back</button></div>${waiting}`;
+    }
+    const noVow = !E.hidden(answer, rev, E.VOWELS).length;
+    const noCons = !E.hidden(answer, rev, E.CONSONANTS).length;
+    const vowelBlock = noVow ? "" : `<p class="bb-status">Buy a vowel for ${E.money(E.VOWEL_COST)}.</p>${lettersHtml(E.VOWELS, "vowel")}`;
+    const consBlock = noCons ? `<p class="bb-status">No consonants left. Buy a vowel or solve.</p>` : `<p class="bb-status">Call a consonant. Each one pays ${E.money(E.SPEED_PAY)}.</p>${lettersHtml(E.CONSONANTS, "letter")}`;
+    return `<p class="wl-waitbig">Speed round</p>${tip}${consBlock}${vowelBlock}
+      <div class="bb-actions"><button type="button" class="btn btn-gold" id="act-solve">Solve</button></div>${waiting}`;
   }
   if (S.ph === "solved") {
     const last = S.r >= S.n;
@@ -880,7 +897,6 @@ function turnHtml() {
         <button type="button" class="btn wl-act" id="act-solve">Solve</button>
       </div>${waiting}`;
   }
-  if (announcing()) return "";
   return spinStageHtml(typeof restRot === "number" ? restRot : (S.rot || 0), false, false) + tip;
 }
 
@@ -1165,20 +1181,59 @@ function optionsHtml() {
     </div>
     <p class="fine t-left">No repeats. Last place spins first on the double round.</p>`;
 }
+function seatHtml(pid) {
+  const tags = [];
+  if (pid === room.hostId) tags.push("host");
+  if (pid === uid) tags.push("you");
+  const initial = (nameOf(pid).charAt(0) || "?").toUpperCase();
+  return `<li class="wl-seat${pid === uid ? " is-you" : ""}">
+      <span class="wl-medal" aria-hidden="true"><i style="background:${avOf(pid)}"></i><b>${esc(initial)}</b></span>
+      <span class="wl-seat-name">${esc(nameOf(pid))}</span>
+      ${tags.length ? `<small>${esc(tags.join(" · "))}</small>` : ""}
+    </li>`;
+}
+function gearSvg() {
+  return `<svg class="wl-gear-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M10.2 2.4h3.6l.4 2.2a7.6 7.6 0 0 1 1.8.8l2-1.1 2.5 2.5-1.1 2a7.6 7.6 0 0 1 .8 1.8l2.2.4v3.6l-2.2.4a7.6 7.6 0 0 1-.8 1.8l1.1 2-2.5 2.5-2-1.1a7.6 7.6 0 0 1-1.8.8l-.4 2.2h-3.6l-.4-2.2a7.6 7.6 0 0 1-1.8-.8l-2 1.1-2.5-2.5 1.1-2a7.6 7.6 0 0 1-.8-1.8L2.4 13.8v-3.6l2.2-.4a7.6 7.6 0 0 1 .8-1.8l-1.1-2 2.5-2.5 2 1.1a7.6 7.6 0 0 1 1.8-.8l.4-2.2zM12 9.2A2.8 2.8 0 1 0 12 14.8 2.8 2.8 0 0 0 12 9.2z"/></svg>`;
+}
+function paintGearSheet() {
+  if (!els["gear-body"]) return;
+  if (isHost() && (wn().stage || "lobby") === "lobby") els["gear-body"].innerHTML = optionsHtml();
+  else els["gear-body"].innerHTML = "";
+  show(els["gear-sheet"], gearOpen && isHost() && (wn().stage || "lobby") === "lobby");
+  document.body.classList.toggle("wl-sheet-open", hostOpen || (gearOpen && isHost()));
+  const gearBtn = $("gear");
+  if (gearBtn) gearBtn.setAttribute("aria-expanded", gearOpen ? "true" : "false");
+  if (gearOpen) bindGearOpts();
+}
+function openGear(on) {
+  gearOpen = !!on && isHost();
+  paintGearSheet();
+  if (gearOpen) bindGearOpts();
+}
+function bindGearOpts() {
+  const root = els["gear-body"] || document;
+  root.querySelectorAll("[data-opt]").forEach((btn) => btn.addEventListener("click", () => setOpt(btn.getAttribute("data-opt"), btn.getAttribute("data-val"))));
+}
 function renderLobby() {
   const order = joinOrder();
-  const list = order.map((pid) => `<li><i style="background:${avOf(pid)}"></i>${icoOf(pid)}${esc(nameOf(pid))}${pid === room.hostId ? " <small>host</small>" : ""}${pid === uid ? " <small>you</small>" : ""}</li>`).join("");
-  const legend = `<p class="fine t-left">Bankrupt wipes the round. Lose a Turn passes. Gift hands $300. Spoiler shows a letter. Free Spin saves one miss. Mystery is $800 or half.</p>`;
+  const list = order.map(seatHtml).join("");
+  const hostName = room && room.hostId ? nameOf(room.hostId) : "the host";
   const hostStart = isHost()
-    ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
-    : `<p class="bb-status">Waiting for the host</p>`;
-  const few = isHost() && order.length < 2 ? `<p class="fine t-left">Best with 2 or more.</p>` : "";
-  const settings = isHost() && gearOpen ? optionsHtml() : (!isHost() ? optionsHtml() : "");
-  return `<h2 class="section-label">Players</h2><ul class="wl-people">${list || "<li>Nobody yet</li>"}</ul>
+    ? `<div class="bb-actions wl-lobby-cta"><button type="button" class="btn btn-gold wl-play" id="start" ${order.length ? "" : "disabled"}>Start game</button></div>`
+    : `<div class="wl-wait-stage">
+        <p class="wl-wait-show">Waiting for ${esc(hostName)} to spin up the show...</p>
+        <ul class="wl-roster wl-wait-you">${seatHtml(uid)}</ul>
+      </div>`;
+  const few = isHost() && order.length < 2 ? `<p class="wl-few">Best with 2 or more.</p>` : "";
+  const settingsBtn = isHost()
+    ? `<button type="button" class="wl-settings-btn" id="gear" aria-haspopup="dialog" aria-controls="gear-sheet" aria-expanded="${gearOpen ? "true" : "false"}">${gearSvg()}<span>Settings</span></button>`
+    : `<p class="wl-settings">${esc(E.settingsLine(currentOpt()))}</p>`;
+  return `<div class="wl-lobby">
+    <h2 class="wl-lobby-kicker">Contestants</h2>
+    <ul class="wl-roster">${list || "<li class='wl-seat is-empty'>Nobody yet</li>"}</ul>
     ${few}${hostStart}
-    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-ghost" id="gear" aria-expanded="${gearOpen ? "true" : "false"}">Settings</button></div>` : ""}
-    ${settings}
-    ${legend}`;
+    ${settingsBtn}
+  </div>`;
 }
 
 function renderOver() {
@@ -1203,7 +1258,7 @@ function openHost(on) {
   if (!hostOpen) closeHostAsks();
   show(els["host-sheet"], hostOpen);
   if (els["host-open"]) els["host-open"].setAttribute("aria-expanded", String(hostOpen));
-  document.body.classList.toggle("wl-sheet-open", hostOpen);
+  document.body.classList.toggle("wl-sheet-open", hostOpen || gearOpen);
 }
 function askLeave() {
   if (window.GnLife && window.GnLife.back && window.GnLife.back()) return;
@@ -1229,8 +1284,8 @@ function paintHostTools() {
 let qh = null;
 function paintQuick(stage) {
   const slot = $("qh-slot");
-  const on = isHost() && stage === "lobby" && !room.tvId;
-  if (!slot || (!on && slot.hidden)) return;
+  const on = isHost() && !room.tvId;
+  if (!slot) return;
   if (!on) { slot.hidden = true; return; }
   const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId) });
   if (qh) go(qh);
@@ -1327,6 +1382,8 @@ function render() {
   let stage = w.stage || "lobby";
   if ((stage === "play" || stage === "over") && !S) stage = "lobby";
   els.play.classList.toggle("is-ingame", stage !== "lobby");
+  document.body.classList.toggle("wl-lobby-on", stage === "lobby");
+  if (stage !== "lobby" && gearOpen) openGear(false);
   paintQuick(stage);
   setHint(stage === "lobby" ? (room.tvId ? "The TV is showing this room." : "Everyone joins with this code, or scans the TV's QR code.") : "");
   /* Toss-up ending (solved, timed out, or letters done) must close the box
@@ -1361,7 +1418,7 @@ function render() {
   let html = lastHtml;
   if (!keepSolve) {
     html = "";
-    if (stage === "lobby") { html = renderLobby(); if (isHost()) publishOpt(); }
+    if (stage === "lobby") { html = renderLobby(); if (isHost()) publishOpt(); paintGearSheet(); }
     else if (stage === "over") html = renderOver();
     else html = renderPlay();
   }
@@ -1605,8 +1662,8 @@ function bindView() {
   on("again", () => startGame());
   on("lobby", () => resetGame());
   on("end-night", () => endNight());
-  on("gear", () => { gearOpen = !gearOpen; lastHtml = ""; render(); });
-  els.view.querySelectorAll("[data-opt]").forEach((btn) => btn.addEventListener("click", () => setOpt(btn.getAttribute("data-opt"), btn.getAttribute("data-val"))));
+  on("gear", () => { openGear(!gearOpen); });
+  if (gearOpen) bindGearOpts();
   on("act-next", () => hostTool("next"));
   on("act-spin", () => doMove("spin"));
   on("act-vowel", () => { mode = "vowel"; note = ""; render(); });
@@ -1632,8 +1689,6 @@ function bindView() {
   on("solve-go", () => doMove("solve", solveDraft));
   on("take-over", () => takeOver());
   on("wl-leave", () => askLeave());
-  els.view.querySelectorAll("[data-letter]").forEach((btn) => btn.addEventListener("click", () => doMove("letter", btn.getAttribute("data-letter"))));
-  els.view.querySelectorAll("[data-vowel]").forEach((btn) => btn.addEventListener("click", () => doMove("vowel", btn.getAttribute("data-vowel"))));
   const input = $("solve-text");
   if (input) {
     input.addEventListener("input", () => { solveDraft = input.value.replace(/[\u2018\u2019]/g, "'").toUpperCase().replace(/[^A-Z '&!?.,-]/g, ""); });
@@ -1661,6 +1716,9 @@ els["row-leave"].addEventListener("click", () => askLeave());
 els["host-open"].addEventListener("click", () => { openHost(!hostOpen); });
 els["host-done"].addEventListener("click", () => { openHost(false); });
 els["host-sheet"].addEventListener("click", (event) => { if (event.target === els["host-sheet"]) openHost(false); });
+if (els["gear-done"]) els["gear-done"].addEventListener("click", () => { openGear(false); });
+if (els["gear-sheet"]) els["gear-sheet"].addEventListener("click", (event) => { if (event.target === els["gear-sheet"]) openGear(false); });
+if (els["copy-code"]) els["copy-code"].addEventListener("click", () => { copyRoomCode(); });
 els["h-newpz"].addEventListener("click", () => { closeHostAsks(); els["h-newpz-ask"].hidden = false; });
 els["h-newpz-no"].addEventListener("click", () => { els["h-newpz-ask"].hidden = true; });
 els["h-newpz-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); hostTool("newpz"); });
@@ -1671,7 +1729,11 @@ els["h-reset"].addEventListener("click", () => { closeHostAsks(); els["h-reset-a
 els["h-reset-no"].addEventListener("click", () => { els["h-reset-ask"].hidden = true; });
 els["h-reset-yes"].addEventListener("click", () => { closeHostAsks(); openHost(false); resetGame(); });
 if (els["h-endnight"]) els["h-endnight"].addEventListener("click", () => { openHost(false); endNight(); });
-document.addEventListener("keydown", (event) => { if (event.key === "Escape" && hostOpen) openHost(false); });
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (gearOpen) openGear(false);
+  else if (hostOpen) openHost(false);
+});
 els["join-form"].addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!uid) {
@@ -1693,6 +1755,14 @@ els["join-form"].addEventListener("submit", async (event) => {
 
 /* The host's spin timer can be late when the phone sleeps; check again
    whenever the page comes back. */
+if (els.view) {
+  els.view.addEventListener("click", (event) => {
+    const letter = event.target.closest("[data-letter]");
+    if (letter && !letter.disabled) { doMove("letter", letter.getAttribute("data-letter")); return; }
+    const vowel = event.target.closest("[data-vowel]");
+    if (vowel && !vowel.disabled) { doMove("vowel", vowel.getAttribute("data-vowel")); }
+  });
+}
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pump(); });
 setInterval(() => { pump(); paintRing(); }, 1000);
 window.addEventListener("resize", () => sizePhoneBoard());
@@ -1752,8 +1822,58 @@ function localMissPreview() {
   return true;
 }
 
+async function copyRoomCode() {
+  const value = code || (els["room-code"] && els["room-code"].textContent) || "";
+  if (!value) return;
+  const btn = els["copy-code"];
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Wheel of Misfortune", text: "Join Wheel of Misfortune. Room code " + value });
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(value);
+    }
+    if (btn) btn.textContent = "Copied";
+  } catch (e) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(value);
+      if (btn) btn.textContent = "Copied";
+    } catch (e2) {}
+  }
+  setTimeout(() => { if (btn) btn.textContent = "Copy code"; }, 1400);
+}
+
+function localLobbyPreview() {
+  let host = "";
+  try { host = location.hostname; } catch (e) { return false; }
+  if (host !== "localhost" && host !== "127.0.0.1") return false;
+  const preview = param("preview");
+  if (preview !== "lobby" && preview !== "guest") return false;
+  uid = preview === "guest" ? "p2" : "p1";
+  code = "SHOW";
+  myName = preview === "guest" ? "Blair" : "Alex";
+  room = {
+    hostId: "p1",
+    game: "wheel",
+    tvId: "tv",
+    players: {
+      p1: { name: "Alex", av: 5, joined: 1 },
+      p2: { name: "Blair", av: 0, joined: 2 },
+      p3: { name: "Casey", av: 3, joined: 3 }
+    },
+    wheel: { stage: "lobby" }
+  };
+  show(els.connect, false);
+  show(els.gate, false);
+  show(els.play, true);
+  if (els["room-code"]) els["room-code"].textContent = "SHOW";
+  document.title = myName + " · SHOW";
+  render();
+  return true;
+}
+
 function boot() {
   if (localMissPreview()) return;
+  if (localLobbyPreview()) return;
   show(els.connect, true);
   let started = false;
   onUser((user) => {

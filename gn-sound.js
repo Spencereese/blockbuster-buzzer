@@ -12,6 +12,7 @@
   var musicBar = 0;
   var musicSection = 0;
   var musicShape = 0;
+  var musicTheme = "game";
   var bedGain = null;
   var hostSpeaking = false;
   /* Music stays audible under the host. 0.62 is a gentle duck, not a mute. */
@@ -221,6 +222,16 @@
     [[130.81, 164.81, 196], [196, 246.94, 293.66], [220, 261.63, 329.63], [174.61, 220, 261.63], [146.83, 185, 220], [164.81, 196, 246.94], [130.81, 164.81, 196], [196, 246.94, 293.66]],
     [[146.83, 185, 220], [196, 246.94, 293.66], [174.61, 220, 261.63], [164.81, 196, 246.94], [220, 261.63, 329.63], [130.81, 164.81, 196], [146.83, 185, 220], [196, 246.94, 293.66]]
   ];
+  /* Lobby: brighter and a little quicker, still quiet. */
+  var LOBBY_CHORDS = [
+    [[261.63, 329.63, 392], [220, 277.18, 329.63], [196, 246.94, 293.66], [174.61, 220, 261.63], [261.63, 329.63, 392], [246.94, 311.13, 369.99], [220, 277.18, 329.63], [196, 246.94, 293.66]],
+    [[196, 246.94, 329.63], [174.61, 220, 293.66], [164.81, 207.65, 261.63], [146.83, 196, 246.94], [196, 246.94, 329.63], [220, 277.18, 329.63], [196, 246.94, 293.66], [174.61, 220, 261.63]]
+  ];
+  /* Wheel: a separate low pulse, not the lobby tune. */
+  var WHEEL_CHORDS = [
+    [[146.83, 185, 220], [130.81, 164.81, 196], [174.61, 220, 261.63], [164.81, 196, 246.94], [146.83, 185, 220], [196, 246.94, 293.66], [174.61, 220, 261.63], [130.81, 164.81, 196]],
+    [[110, 146.83, 174.61], [130.81, 164.81, 196], [146.83, 174.61, 220], [123.47, 155.56, 185], [110, 146.83, 174.61], [164.81, 196, 246.94], [146.83, 185, 220], [130.81, 164.81, 196]]
+  ];
   var SHAPES = [[0, 2, 1, 2], [0, 1, 2, 1], [1, 2, 0, 2], [0, 2, 1, 0], [2, 0, 1, 2]];
   var STEPS = [[0, 0.5, 1, 1.5], [0, 0.75, 1.5], [0.25, 0.75, 1.25, 1.75], [0, 1, 1.5]];
   function lofiCap() { return LOFI_VOL * (hostSpeaking ? HOST_DUCK : 1); }
@@ -255,6 +266,22 @@
     musicShape = (musicShape + 1) % SHAPES.length;
     musicBar = 0;
   }
+  function themeChords() {
+    if (musicTheme === "lobby") return LOBBY_CHORDS;
+    if (musicTheme === "wheel") return WHEEL_CHORDS;
+    return CHORDS;
+  }
+  function setTheme(name) {
+    var next = name === "lobby" || name === "wheel" ? name : "game";
+    if (musicTheme === next) return;
+    musicTheme = next;
+    musicBar = 0;
+    musicSection = 0;
+    if (musicOn && !muted && unlocked) {
+      stopMusic(true);
+      startMusic();
+    }
+  }
   /* A quiet synthesized bed (original, not a copied theme). */
   function startMusic() {
     musicOn = true;
@@ -268,7 +295,7 @@
       if (!c || c.state === "suspended") { musicTimer = setTimeout(bar, 800); return; }
       bus = ensureBed(c);
       barAt = musicBar;
-      chord = CHORDS[musicSection % CHORDS.length][barAt % 8];
+      chord = themeChords()[musicSection % themeChords().length][barAt % 8];
       shape = SHAPES[(musicShape + Math.floor(barAt / 2)) % SHAPES.length];
       steps = STEPS[(musicShape + barAt) % STEPS.length];
       if (barAt % 2 === 0) tone(c, "sine", chord[0] / 2, 0, 1.55, 0.048, 0, bus);
@@ -278,8 +305,9 @@
       }
       for (j = 0; j < steps.length; j++) {
         freq = chord[shape[j % shape.length] % 3];
-        tone(c, "triangle", freq, steps[j], 0.46, 0.08, 0, bus);
-        if (j === 0 && freq < 340) tone(c, "sine", freq * 2, steps[j] + 0.03, 0.26, 0.028, 0, bus);
+        tone(c, "triangle", freq, steps[j], 0.46, musicTheme === "lobby" ? 0.055 : 0.07, 0, bus);
+        if (j === 0 && freq < 340) tone(c, "sine", freq * 2, steps[j] + 0.03, 0.26, 0.022, 0, bus);
+        if (musicTheme === "wheel" && j === 0) tone(c, "sine", chord[0] / 2, 0, 0.18, 0.03, 0, bus);
       }
       musicBar += 1;
       if (musicBar >= 8) {
@@ -287,7 +315,7 @@
         musicSection = (musicSection + 1) % CHORDS.length;
         musicShape = (musicShape + 1) % SHAPES.length;
       }
-      musicTimer = setTimeout(bar, 2000);
+      musicTimer = setTimeout(bar, musicTheme === "lobby" ? 1800 : 2000);
     }
     bar();
   }
@@ -319,7 +347,7 @@
 
   var api = {
     unlock: unlock, play: play, event: eventSound,
-    music: setMusic, lofi: function (src) { lofiSrc = src || ""; }, muted: isMuted, setMuted: setMuted, toggle: toggle,
+    music: setMusic, theme: setTheme, lofi: function (src) { lofiSrc = src || ""; }, muted: isMuted, setMuted: setMuted, toggle: toggle,
     hostDuck: hostDuck, nextBed: nextBed,
     ready: function () { return unlocked; }, paint: paintButtons
   };

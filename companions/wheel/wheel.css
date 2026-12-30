@@ -995,3 +995,244 @@ body.wl-spin-moment .wl-t { height: 22px; font-size: 13px; }
   .wl-spin-wheel.wl-spin-arc { --arc-d: min(158vw, 560px); }
   body.wl-spin-moment .wl-board { padding: 8px 4px 6px; }
 }
+
+/* Lobby / title screen: broadcast stage, not a form. In-game rules above stay. */
+.wl #play.is-ingame .wl-lobby-hero { display: none; }
+body.wl-lobby-on .game-lights { opacity: 0.95; }
+.wl-lobby-hero {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 12px;
+  padding: 10px 10px 12px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(126, 182, 255, 0.38), transparent 52%),
+    linear-gradient(180deg, #12325c 0%, #0a1c36 58%, #071428 100%);
+  border: 2px solid #e8b923;
+  box-shadow: 0 0 0 2px #0b2748, 0 14px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.wl-lobby-spot {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: -28px;
+  height: 90px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 236, 170, 0.38), transparent 70%);
+  pointer-events: none;
+}
+.wl-lobby-rim {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  width: 248px;
+  height: 248px;
+  margin-left: -124px;
+  opacity: 0.72;
+  pointer-events: none;
+}
+.wl-marquee {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(100%, 340px);
+  height: auto;
+  margin: 0 auto 8px;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+}
+.wl-code-pill {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  max-width: 100%;
+  border-radius: 16px;
+  background: #0c1c32;
+  border: 2px solid #e8b923;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.wl-lobby-hero .kicker,
+.wl-lobby-hero #code-label {
+  margin: 0;
+  width: 100%;
+  text-align: center;
+  color: #ffe9a8;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+.wl-lobby-hero .room-code {
+  margin: 0;
+  padding: 0;
+  font-size: 42px;
+  letter-spacing: 0.18em;
+  color: #fff4c8;
+  text-shadow: 0 0 16px rgba(232, 185, 35, 0.35);
+}
+.wl-copy {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2px solid #e8b923;
+  background: linear-gradient(180deg, #f6d56a, #d4a017);
+  color: #1a1208;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.wl-lobby-hero .room-hint {
+  position: relative;
+  z-index: 1;
+  margin: 8px 0 0;
+  text-align: center;
+  color: #d5deea;
+  font-size: 13px;
+  font-weight: 700;
+}
+.wl-lobby { padding-bottom: 8px; }
+.wl-lobby-kicker {
+  margin: 4px 0 8px;
+  color: #ffe9a8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.wl-roster {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wl-seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #143056, #0c1c32);
+  border: 2px solid rgba(232, 185, 35, 0.38);
+  color: #f4f0e6;
+}
+.wl-seat.is-you {
+  border-color: #e8b923;
+  box-shadow: 0 0 16px rgba(232, 185, 35, 0.28);
+}
+.wl-seat.is-empty { justify-content: center; color: #d5deea; font-weight: 800; }
+.wl-medal {
+  position: relative;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid #e8b923;
+  background: #071428;
+  box-shadow: 0 0 12px rgba(232, 185, 35, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wl-medal i {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #071428;
+}
+.wl-medal b {
+  color: #ffe9a8;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+}
+.wl-seat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f4f0e6;
+}
+.wl-seat small {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e8b923;
+  color: #1a1208;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wl-few {
+  margin: 0 0 8px;
+  text-align: center;
+  color: #d5deea;
+  font-weight: 700;
+}
+.wl-lobby-cta { margin: 4px 0 10px; }
+.wl-play {
+  min-height: 64px !important;
+  font-size: 24px !important;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #ffe27a, #d4a017) !important;
+  color: #1a1208 !important;
+  border: 0 !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 5px 0 #8a6a1a, 0 10px 18px rgba(0, 0, 0, 0.28);
+}
+.wl-play:disabled { opacity: 0.45; }
+.wl-settings-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 8px;
+  border-radius: 14px;
+  border: 2px solid rgba(232, 185, 35, 0.55);
+  background: linear-gradient(180deg, #1b3a62, #10243f);
+  color: #f4f0e6;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wl-gear-ico { width: 20px; height: 20px; color: #ffe9a8; }
+.wl-wait-stage {
+  margin: 4px 0 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #143056, #0c1c32);
+  border: 2px solid rgba(232, 185, 35, 0.4);
+}
+.wl-wait-show {
+  margin: 0 0 10px;
+  text-align: center;
+  color: #ffe9a8;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.wl-wait-you { margin: 0; }
+.wl-lobby .wl-settings {
+  margin: 0 0 8px;
+  text-align: center;
+  color: #ffe9a8;
+}
+#gear-sheet .wl-opts { margin-top: 12px; }
+#gear-sheet .fine { color: #d5deea; }
+body.wl-lobby-on .wl-host-row { margin-bottom: 6px; }

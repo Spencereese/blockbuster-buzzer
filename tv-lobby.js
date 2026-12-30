@@ -208,7 +208,10 @@
   /* The TV came back from a game: phones in that ended room follow here. */
   function callPhonesOver(next) {
     var prev = "";
+    var fromUrl = "";
     try { prev = sessionStorage.getItem("gn-tv-prev") || ""; sessionStorage.removeItem("gn-tv-prev"); } catch (e) {}
+    fromUrl = normalizeCode(param("room") || param("code"));
+    if (!/^[A-Z]{4}$/.test(prev) && fromUrl.length === 4) prev = fromUrl;
     if (/^[A-Z]{4}$/.test(prev) && prev !== next) adoptPrevRoom(prev, next);
   }
   function alive(d) { return d && d.tvId === uid && d.game === "lobby" && !expired(d) && !(d.life && d.life.closed); }

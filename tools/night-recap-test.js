@@ -317,11 +317,14 @@ async function playWheel(phones, tv) {
   const host = await hostPage(phones);
   await host.locator("[data-game='wheel']").click();
   await until("wheel phone", 25000, async () => host.url().indexOf("/wheel/") !== -1 ? true : 0);
+  await until("wheel settings", 25000, async () => host.locator("#gear").count());
+  await host.locator("#gear").click();
   await until("wheel opts", 25000, async () => host.locator("[data-opt='n'][data-val='2']").count());
   await host.locator("[data-opt='n'][data-val='2']").click();
   await host.locator("[data-opt='timer'][data-val='0']").click();
   await host.locator("[data-opt='bonus'][data-val='0']").click();
   await host.locator("[data-opt='toss'][data-val='0']").click();
+  await host.locator("#gear-done").click();
   await sleep(400);
   await until("wheel start", 15000, async () => {
     const b = host.locator("#start");

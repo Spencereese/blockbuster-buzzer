@@ -538,7 +538,13 @@ body.tv {
   border: 0.42rem solid #d4b15a;
   box-shadow: 0 0 0 0.22rem #0b3d38, 0 0 0 0.42rem #c9a24a, 0 0 2.2rem rgba(232, 185, 35, 0.22), inset 0 0 1.8rem rgba(0, 0, 0, 0.45);
 }
-.wl-tile.is-on { background: #0a2f2b; box-shadow: inset 0 -0.22rem 0 #071c1a; }
+.wl-tile { background: #041614; }
+.wl-tile.is-dead { background: transparent; box-shadow: none; }
+.wl-tile.is-on {
+  background: #fffdf6;
+  color: #17141f;
+  box-shadow: inset 0 -0.22rem 0 #d8d0bc;
+}
 .wl-tile.is-show {
   background: #fffdf6;
   color: #17141f;
@@ -595,3 +601,200 @@ body.tv {
 .wl-round { color: #e8b923; }
 .wl-final li { background: #10243f; }
 .wl-final li.is-win { background: #1a3d6e; border-color: #e8b923; }
+
+/* Lobby title screen. Old-TV limits stay: no grid, gap, clamp, min, inset. */
+.tv-head {
+  white-space: nowrap;
+}
+.tv-brand, .tv-room, .tv-tools { white-space: nowrap; }
+.tv-lobby:not([hidden]) {
+  position: relative;
+  -webkit-align-items: center;
+  align-items: center;
+  overflow: hidden;
+}
+.tv-lobby-stage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.tv-spot {
+  position: absolute;
+  top: -2rem;
+  width: 28rem;
+  height: 18rem;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 236, 170, 0.28), rgba(7, 20, 40, 0) 70%);
+}
+.tv-spot-l { left: -4rem; }
+.tv-spot-r { right: -4rem; }
+.tv-lobby-rim {
+  position: absolute;
+  left: -6rem;
+  bottom: -7rem;
+  width: 30rem;
+  height: 30rem;
+  opacity: 0.55;
+}
+.tv-lobby-copy {
+  position: relative;
+  z-index: 1;
+  padding-right: 2rem;
+}
+.tv-marquee {
+  display: block;
+  width: 42rem;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 0.8rem;
+}
+.tv-join-card {
+  display: inline-block;
+  min-width: 22rem;
+  margin: 0 0 0.8rem;
+  padding: 0.55rem 1.2rem 0.7rem;
+  border-radius: 1rem;
+  border: 0.18rem solid #e8b923;
+  background: #0c1c32;
+  box-shadow: 0 0 1.4rem rgba(232, 185, 35, 0.22);
+}
+.tv-lobby .tv-kicker { color: #ffe9a8; }
+.tv-lobby .tv-code {
+  margin: 0.1rem 0 0.15rem;
+  font-size: 6.4rem;
+  color: #fff4c8;
+  text-shadow: 0 0 1.6rem rgba(232, 185, 35, 0.4);
+}
+.tv-lobby .tv-steps { color: #d5deea; font-size: 1.45rem; }
+.tv-count { color: #ffe9a8; }
+.tv-chips { max-height: none; overflow: visible; }
+.tv-chip.tv-podium {
+  display: inline-block;
+  vertical-align: top;
+  width: 11.6rem;
+  margin: 0 0.7rem 0.7rem 0;
+  padding: 0.7rem 0.7rem 0.65rem;
+  border-radius: 0.9rem;
+  border: 0.16rem solid #e8b923;
+  background: #10243f;
+  text-align: center;
+  box-shadow: 0 0 1rem rgba(232, 185, 35, 0.18);
+}
+.tv-podium-av {
+  position: relative;
+  display: block;
+  width: 3.4rem;
+  height: 3.4rem;
+  margin: 0 auto 0.4rem;
+  border-radius: 50%;
+  border: 0.18rem solid #e8b923;
+  background: #071428;
+  box-shadow: 0 0 0.8rem rgba(232, 185, 35, 0.4);
+}
+.tv-podium-av i {
+  position: absolute;
+  right: -0.1rem;
+  bottom: -0.1rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin: 0;
+  border-radius: 50%;
+  border: 0.12rem solid #071428;
+}
+.tv-podium-av b {
+  display: block;
+  line-height: 3.05rem;
+  color: #ffe9a8;
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+.tv-podium-name {
+  display: block;
+  color: #f4f0e6;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-podium-role {
+  display: inline-block;
+  margin-top: 0.3rem;
+  padding: 0.08rem 0.55rem;
+  border-radius: 999px;
+  background: #e8b923;
+  color: #1a1208;
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tv-lobby .wl-legend { margin: 0.2rem 0 0; }
+.tv-lobby .wl-legend li {
+  color: #d5deea;
+  font-size: 1.25rem;
+}
+.tv-start {
+  min-height: 4.2rem;
+  padding: 0 2.6rem;
+  font-size: 1.8rem;
+  box-shadow: inset 0 0.12rem 0 rgba(255, 255, 255, 0.4), 0 0.28rem 0 #8a6a1a;
+}
+.tv-qr-box {
+  position: relative;
+  z-index: 1;
+  -webkit-align-self: center;
+  align-self: center;
+  padding: 0.8rem 0.9rem 0.9rem;
+  border-radius: 1.1rem;
+  border: 0.18rem solid #e8b923;
+  background: #0c1c32;
+  box-shadow: 0 0 1.8rem rgba(232, 185, 35, 0.28);
+}
+.tv-qr-kicker {
+  margin: 0 0 0.55rem;
+  color: #ffe9a8;
+  font-family: "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.tv-qr {
+  width: 22rem;
+  height: 22rem;
+}
+.tv-qr-cap {
+  margin: 0.7rem 0 0;
+  color: #d5deea;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+/* Keep the board, wheel, and score cards inside 1280x720 and 1920x1080. */
+.tv-game:not([hidden]) {
+  height: 100%;
+  overflow: hidden;
+}
+.wl-right {
+  -webkit-flex: 0 0 36vh;
+  flex: 0 0 36vh;
+  max-width: 36vh;
+}
+.wl-turn, .wl-turn-row { max-width: 36vh; }
+.wl-wheel-box {
+  width: 34vh;
+  height: 34vh;
+  overflow: visible;
+}
+.wl-scores { max-height: 22vh; overflow: hidden; }
+.tv-host, #tv-host { display: none !important; }
+@media (max-height: 760px) {
+  .wl-wheel-box { width: 30vh; height: 30vh; }
+  .wl-right { -webkit-flex-basis: 32vh; flex-basis: 32vh; max-width: 32vh; }
+  .wl-tile { height: 3.3rem; line-height: 3.3rem; font-size: 1.7rem; }
+}

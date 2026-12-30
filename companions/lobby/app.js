@@ -198,8 +198,10 @@ function lifeSync() {
     write: (patch) => update(ref(db, "rooms/" + code), patch), now
   });
 }
+let unwatch = null;
 function watch() {
-  onValue(ref(db, "rooms/" + code), (snap) => {
+  if (unwatch) { unwatch(); unwatch = null; }
+  unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
     const d = snap.val();
     if (!d || expired(d)) { showMiss("That room has ended."); return; }
     room = d;
@@ -207,7 +209,7 @@ function watch() {
     lifeSync();
     if (tvAway(d) && !(d.life && d.life.closed)) { setError("That room has ended."); els.room.hidden = true; return; }
     if (d.life && d.life.closed) return;
-    if (d.game !== "lobby") { follow(d.game); return; }
+    if (d.game && d.game !== "lobby") { follow(d.game); return; }
     if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, d.players, uid, d.house) === "kicked") {
       window.GnHouse.showKicked(myName);
       els.room.hidden = true;
@@ -338,4 +340,8 @@ async function boot() {
     setError("Couldn't connect. Check your internet.");
   }
 }
+window.addEventListener("pageshow", () => {
+  if (!code || leaving) return;
+  watch();
+});
 boot();

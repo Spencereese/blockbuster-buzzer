@@ -396,6 +396,7 @@
     if (stage === "play" && S) { renderGame(); screen("tv-game"); }
     else if (stage === "over" && S) { renderOver(); screen("tv-over"); }
     else { renderLobby(); screen("tv-lobby"); }
+    if (window.GnSound && window.GnSound.theme) window.GnSound.theme(stage === "lobby" ? "lobby" : "wheel");
     if (els["tv-endnight"]) show(els["tv-endnight"], stage !== "play");
     confetti(stage === "over" && !!S);
     tellShell(false);
@@ -453,19 +454,7 @@
 
   function legend() {
     var opt = E.optionsOf(wheelNode());
-    var rows = [
-      ["#1a0608", "#fff4ee", "Bankrupt", "Lose your round money."],
-      ["#e8edf4", "#141820", "Lose a Turn", "Pass the wheel."],
-      [E.SPECIAL.gift.fill, E.SPECIAL.gift.ink, "Gift", "Hand $300 to last place."],
-      [E.SPECIAL.spoil.fill, E.SPECIAL.spoil.ink, "Spoiler", "One free letter for everyone."],
-      [E.SPECIAL.free.fill, E.SPECIAL.free.ink, "Free Spin", "Save it for a miss or a Bankrupt."],
-      [E.SPECIAL.mystery.fill, E.SPECIAL.mystery.ink, "Mystery", "$800, or lose half your round money."]
-    ];
-    var html = "<li>" + esc(E.settingsLine(opt)) + ". Vowels cost " + E.money(E.VOWEL_COST) + ". The last round pays double.</li>";
-    for (var i = 0; i < rows.length; i++) {
-      html += '<li><b style="background:' + rows[i][0] + ";color:" + rows[i][1] + '">' + rows[i][2] + "</b>" + esc(rows[i][3]) + "</li>";
-    }
-    return html;
+    return "<li>" + esc(E.settingsLine(opt)) + ". Vowels cost " + E.money(E.VOWEL_COST) + ". The last round pays double.</li>";
   }
 
   function renderLobby() {
@@ -478,8 +467,11 @@
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");
     var chips = "";
     for (var i = 0; i < list.length; i++) {
-      chips += '<li class="tv-chip"><i style="background:' + E.AVATARS[list[i].av] + '"></i>' + esc(list[i].name) +
-        (room.hostId === list[i].pid ? " \u00b7 host" : "") + "</li>";
+      var initial = (list[i].name.charAt(0) || "?").toUpperCase();
+      chips += '<li class="tv-chip tv-podium"><span class="tv-podium-av" aria-hidden="true"><i style="background:' +
+        E.AVATARS[list[i].av] + '"></i><b>' + esc(initial) + "</b></span><span class=\"tv-podium-name\">" +
+        esc(list[i].name) + "</span>" +
+        (room.hostId === list[i].pid ? '<span class="tv-podium-role">Host</span>' : "") + "</li>";
     }
     setHtml(els["tv-chips"], chips);
     setHtml(els["wl-legend"], legend());
@@ -1124,7 +1116,7 @@
     var mode;
     if (host !== "localhost" && host !== "127.0.0.1") return "";
     mode = param("preview");
-    if (mode === "host" || mode === "mid") return mode;
+    if (mode === "host" || mode === "mid" || mode === "lobby") return mode === "lobby" ? "host" : mode;
     return "";
   }
   function montyRoom(stage, state) {
