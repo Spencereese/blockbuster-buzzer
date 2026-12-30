@@ -307,7 +307,11 @@
       }
       room = d;
       if (window.GnHouse) window.GnHouse.adopt(d.house);
-      if (d.game && d.game !== "close" && d.game !== "lobby") return;
+      if (d.game === "lobby") {
+        location.replace("../../tv-picker.html?room=" + code + (EMU ? "&emu=1" : ""));
+        return;
+      }
+      if (d.game && d.game !== "close") return;
       render();
     });
   }

@@ -101,7 +101,11 @@ async function joinRoom(value, name) {
   const data = snap.val() || {};
   if (isExpired(data.createdAt)) { setError("That room has expired. Ask for a new code."); return false; }
   if (data.game !== GAME) {
-    if (data.game === "lobby") { location.replace("../../index.html"); return true; }
+    if (data.game === "lobby") {
+      const hopLobby = window.HUB && window.HUB.hop && window.HUB.hop("lobby", location.href, value, name, EMULATOR);
+      location.replace(hopLobby || ("../lobby/index.html?room=" + value));
+      return true;
+    }
     const hop = window.HUB && window.HUB.hop && window.HUB.hop(data.game, location.href, value, name, EMULATOR);
     if (hop) { location.replace(hop); return true; }
   }
@@ -190,7 +194,11 @@ function render() {
   show(els.connect, false);
   if (!code || !room) return;
   if (room.game && room.game !== GAME) {
-    if (room.game === "lobby") { location.replace("../../index.html"); return; }
+    if (room.game === "lobby") {
+      const hopLobby = window.HUB && window.HUB.hop && window.HUB.hop("lobby", location.href, code, myName, EMULATOR);
+      location.replace(hopLobby || ("../lobby/index.html?room=" + code));
+      return;
+    }
     const hop = window.HUB && window.HUB.hop && window.HUB.hop(room.game, location.href, code, myName, EMULATOR);
     if (hop) { location.replace(hop); return; }
   }
