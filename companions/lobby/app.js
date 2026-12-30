@@ -13,7 +13,7 @@ import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from 
 import { autoHost, joinHost } from "../hostsync.js";
 import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
 
-const GAMES = ["trivia", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "halls", "dungeons", "ringout"];
+const GAMES = ["trivia", "roadtrip", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "halls", "dungeons", "ringout"];
 /* Ring Out art lives with the game, not in picker-art/. */
 const CARD_ART = { ringout: "../../companions/ringout/picker/card.jpg" };
 function lobbyCard(id) { return CARD_ART[id] || ("../../picker-art/" + id + "-card.jpg"); }
