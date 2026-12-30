@@ -778,10 +778,21 @@
     room = data || null;
     ctx = c || ctx;
     if (!ctx) return;
-    /* The room is a lobby again (TV Back, or the host phone sent everyone
-       to the game menu). Follow it to the lobby game list, same code. */
+    /* The room is a lobby again (TV Back, host Back to menu, or Playlist
+       advancing to the next intro). Follow it to the lobby/picker, same code. */
     if (!isTv() && room && room.game === "lobby" && ctx.game && ctx.game !== "lobby") {
       goLobby();
+      return;
+    }
+    if (isTv() && room && room.game === "lobby" && ctx.game && ctx.game !== "lobby") {
+      var tq = ["room=" + encodeURIComponent(ctx.code || "")];
+      try {
+        if (/[?&]emu=1/.test(location.search) || sload("gn-emu") === "1") tq.push("emu=1");
+        var vm = /[?&]via=([a-z]+)/i.exec(location.search || "");
+        if (vm) tq.push("via=" + encodeURIComponent(vm[1].toLowerCase()));
+      } catch (eTv) {}
+      var baseTv = location.pathname.replace(/[^\/]*$/, "").replace(/companions\/[^\/]+\/$/, "");
+      location.replace(baseTv + "tv-picker.html" + (tq.length ? "?" + tq.join("&") : ""));
       return;
     }
     if (inRoom()) armTrap();
@@ -790,6 +801,7 @@
     maybeHostPause();
     maybeShift();
     if (!isTv() && ctx.over && !life().closed) maybeNudge();
+    if (window.GnPlaylist && window.GnPlaylist.sync) window.GnPlaylist.sync(room, ctx);
     render();
   }
 
@@ -850,6 +862,28 @@
     s = document.createElement("script");
     s.id = "gn-back-js";
     s.src = src;
+    (document.head || document.documentElement).appendChild(s);
+  })();
+
+  /* Playlist mode overlay / host bar on TV and phone game pages. */
+  (function loadPlaylist() {
+    var s, nodes, i, src, clean;
+    if (window.GnPlaylist || document.getElementById("gn-playlist-js")) return;
+    src = "gn-playlist.js";
+    nodes = document.getElementsByTagName("script");
+    for (i = nodes.length - 1; i >= 0; i--) {
+      clean = String(nodes[i].src || "").split("?")[0];
+      if (/\/gn-life\.js$/.test(clean)) {
+        src = clean.replace(/gn-life\.js$/, "gn-playlist.js");
+        break;
+      }
+    }
+    s = document.createElement("script");
+    s.id = "gn-playlist-js";
+    s.src = src;
+    s.onload = function () {
+      if (window.GnPlaylist && window.GnPlaylist.sync && room && ctx) window.GnPlaylist.sync(room, ctx);
+    };
     (document.head || document.documentElement).appendChild(s);
   })();
 })();

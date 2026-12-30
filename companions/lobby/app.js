@@ -121,7 +121,7 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);
 const els = {};
-["connect", "error", "miss", "miss-title", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "games", "wait", "night", "end-night", "cup-link"].forEach((id) => { els[id] = $(id); });
+["connect", "error", "miss", "miss-title", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "games", "wait", "playlist-btn", "night", "end-night", "cup-link"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -244,6 +244,7 @@ function render() {
   els["cup-link"].href = "../../cup.html?room=" + code;
   els.games.hidden = false;
   els.wait.hidden = host;
+  if (els["playlist-btn"]) els["playlist-btn"].hidden = !host;
   els.wait.textContent = "Host picks";
   paintTvSlot(els["qh-slot"], host && !tv, { getCode: () => code, hasTv: () => !!(room && room.tvId) });
   if (window.GnHouse) {
@@ -286,6 +287,7 @@ async function pick(id) {
     return;
   }
   const patch = Object.assign({ game: game, lobby: null }, seedPick(id));
+  if (room && room.playlist) patch.playlist = null;
   try { await update(ref(db, "rooms/" + code), patch); } catch (e) { setError("Couldn't start that game."); }
 }
 function key(k) {
@@ -303,6 +305,12 @@ els.pad.addEventListener("click", (e) => {
   const b = e.target.closest("[data-k]");
   if (b) key(b.getAttribute("data-k"));
 });
+if (els["playlist-btn"]) {
+  els["playlist-btn"].addEventListener("click", () => {
+    if (!isHost() || !window.GnPlaylist) return;
+    window.GnPlaylist.openPhonePicker();
+  });
+}
 els["end-night"].addEventListener("click", () => {
   if (!isHost() || !code) return;
   set(ref(db, "rooms/" + code + "/lobby/stage"), "endnight").catch(() => setError("Couldn't reach the TV."));
@@ -320,11 +328,20 @@ els.who.addEventListener("click", (e) => {
 
 /* ---------- join ---------- */
 function lifeSync() {
-  if (!window.GnLife || !room) return;
-  window.GnLife.sync(room, {
+  if (!room) return;
+  const ctx = {
     side: "phone", code, uid, game: "lobby", stage: "lobby", inGame: false, over: false, isHost: isHost(), name: myName,
-    write: (patch) => update(ref(db, "rooms/" + code), patch), now
-  });
+    write: (patch) => update(ref(db, "rooms/" + code), patch),
+    patchRoom: (patch) => update(ref(db, "rooms/" + code), patch),
+    txPlaylist: (reducer, onDone) => {
+      runTransaction(ref(db, "rooms/" + code + "/playlist"), (cur) => reducer(cur)).then((res) => {
+        if (res && res.committed && onDone) onDone(res.snapshot ? res.snapshot.val() : null);
+      }, () => {});
+    },
+    now
+  };
+  if (window.GnLife) window.GnLife.sync(room, ctx);
+  if (window.GnPlaylist) window.GnPlaylist.sync(room, ctx);
 }
 let unwatch = null;
 let seated = false;

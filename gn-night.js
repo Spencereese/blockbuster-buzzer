@@ -318,6 +318,15 @@
   var pubTimer = 0;
   var pending = null;
   var syncErr = "";
+  /* Last snapshot written per room, without "at". The lobby calls publish on
+     every room update, and its own night write is a room update, so without
+     this an idle lobby rewrote night about every 350 ms. */
+  var lastPub = {};
+  function pubKey(payload) {
+    var o = {}, k;
+    for (k in payload) if (Object.prototype.hasOwnProperty.call(payload, k) && k !== "at") o[k] = payload[k];
+    return JSON.stringify(o);
+  }
   function publish(db, roomCode) {
     if (!db || !/^[A-Z]{4}$/.test(roomCode || "")) return;
     pending = { db: db, code: roomCode };
@@ -328,11 +337,15 @@
       pending = null;
       if (!p || !p.db || !p.db.ref) return;
       payload = publicSnapshot();
+      var key = pubKey(payload);
+      if (lastPub[p.code] === key) return;
+      lastPub[p.code] = key;
       try {
         p.db.ref("rooms/" + p.code + "/night").update(payload).then(function () { syncErr = ""; }, function (err) {
           syncErr = (err && (err.code || err.message)) || "denied";
+          if (lastPub[p.code] === key) delete lastPub[p.code];
         });
-      } catch (e) { syncErr = "denied"; }
+      } catch (e) { syncErr = "denied"; delete lastPub[p.code]; }
     }, 350);
   }
 

@@ -126,21 +126,23 @@
     save();
   }
 
-  /* 0 players, 1 time, 2 sound, 3 house rules, 4 end night, 5 new room.
-     Code is 6, and Cast/AirPlay hides it. Keep-awake is 7 when gn-wake.js mounts the chip. */
+  /* 0 playlist, 1 players, 2 time, 3 sound, 4 house rules, 5 end night, 6 new room.
+     Code is 7, and Cast/AirPlay hides it. Keep-awake is 8 when gn-wake.js mounts the chip. */
   function topMax() {
-    var max = window.GnTvLobby && window.GnTvLobby.noInput ? 5 : 6;
-    if (document.getElementById("pk-awake")) max = 7;
+    var max = window.GnTvLobby && window.GnTvLobby.noInput ? 6 : 7;
+    if (document.getElementById("pk-awake")) max = 8;
     return max;
   }
   function topEl(c) {
-    if (c === 7) return document.getElementById("pk-awake");
-    if (c === 6) return els.cd;
-    if (c === 5) return els.fresh;
-    if (c === 4) return els.end;
-    if (c === 3) return els.rules;
-    if (c === 2) return els.snd;
-    return c ? els.tm : els.pl;
+    if (c === 8) return document.getElementById("pk-awake");
+    if (c === 7) return els.cd;
+    if (c === 6) return els.fresh;
+    if (c === 5) return els.end;
+    if (c === 4) return els.rules;
+    if (c === 3) return els.snd;
+    if (c === 2) return els.tm;
+    if (c === 1) return els.pl;
+    return els.playlist;
   }
 
   /* ---------- filters ---------- */
@@ -370,10 +372,10 @@
     if (zone === 0) {
       if (dir === "left") {
         col = Math.max(0, col - 1);
-        if (col === 6 && window.GnTvLobby && window.GnTvLobby.noInput) col = 5;
+        if (col === 7 && window.GnTvLobby && window.GnTvLobby.noInput) col = 6;
       } else if (dir === "right") {
         col = Math.min(topMax(), col + 1);
-        if (col === 6 && window.GnTvLobby && window.GnTvLobby.noInput) col = Math.min(topMax(), 7);
+        if (col === 7 && window.GnTvLobby && window.GnTvLobby.noInput) col = Math.min(topMax(), 8);
       }
       else if (dir === "down") { zone = 1; col = 0; }
     } else if (zone === 1) {
@@ -436,13 +438,14 @@
   /* ---------- actions ---------- */
   function activate() {
     if (zone === 0) {
-      if (col === 7) { if (window.GNWake && window.GNWake.toggle) window.GNWake.toggle(); return; }
-      if (col === 6) { if (window.GnTvLobby) window.GnTvLobby.openEnter(); return; }
-      if (col === 5) { if (window.GnTvLobby && window.GnTvLobby.newRoom) window.GnTvLobby.newRoom(true); return; }
-      if (col === 4) { if (window.GNRecap) window.GNRecap.end(); return; }
-      if (col === 3) { if (window.GnHouse) window.GnHouse.openTv(); return; }
-      if (col === 2) { if (window.GnSound) window.GnSound.toggle(); paintSound(); return; }
-      if (col === 0) filter.players = cycle(PLAYERS, filter.players);
+      if (col === 8) { if (window.GNWake && window.GNWake.toggle) window.GNWake.toggle(); return; }
+      if (col === 7) { if (window.GnTvLobby) window.GnTvLobby.openEnter(); return; }
+      if (col === 6) { if (window.GnTvLobby && window.GnTvLobby.newRoom) window.GnTvLobby.newRoom(true); return; }
+      if (col === 5) { if (window.GNRecap) window.GNRecap.end(); return; }
+      if (col === 4) { if (window.GnHouse) window.GnHouse.openTv(); return; }
+      if (col === 3) { if (window.GnSound) window.GnSound.toggle(); paintSound(); return; }
+      if (col === 0) { if (window.GnPlaylist && window.GnPlaylist.openTv) window.GnPlaylist.openTv(); return; }
+      if (col === 1) filter.players = cycle(PLAYERS, filter.players);
       else filter.time = cycle(TIMES, filter.time);
       render();
     } else if (zone === 1) favorite();
@@ -510,6 +513,7 @@
   /* One key path for the remote and for the host phone's lobby remote
      (tv-lobby.js passes lobby/key here). */
   function key(name) {
+    if (window.GnPlaylist && window.GnPlaylist.tvKey(name)) return true;
     if (window.GNRecap && window.GNRecap.key(name)) return true;
     if (window.GnHouse && window.GnHouse.tvKey(name)) return true;
     if (window.GnTvLobby && window.GnTvLobby.entering()) { if (name === "back") window.GnTvLobby.closeEnter(); return true; }
@@ -557,13 +561,14 @@
   });
   /* Mouse or touch: pointing at something moves the focus model there. */
   function zoneOf(el) {
-    if (el === els.pl) return [0, 0];
-    if (el === els.tm) return [0, 1];
-    if (el === els.snd) return [0, 2];
-    if (el === els.rules) return [0, 3];
-    if (el === els.end) return [0, 4];
-    if (el === els.cd) return [0, 6];
-    if (el === els.fresh) return [0, 5];
+    if (el === els.playlist) return [0, 0];
+    if (el === els.pl) return [0, 1];
+    if (el === els.tm) return [0, 2];
+    if (el === els.snd) return [0, 3];
+    if (el === els.rules) return [0, 4];
+    if (el === els.end) return [0, 5];
+    if (el === els.cd) return [0, 7];
+    if (el === els.fresh) return [0, 6];
     if (el === els.fav) return [1, 0];
     var sec = el.parentNode && el.parentNode.parentNode;
     if (sec && sec.getAttribute && sec.getAttribute("data-row") !== null) return [2 + parseInt(sec.getAttribute("data-row"), 10), parseInt(el.getAttribute("data-col"), 10)];
@@ -950,7 +955,7 @@
 
   /* ---------- boot ---------- */
   function boot() {
-    var names = { rows: "pk-rows", rowsIn: "pk-rows-in", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", rules: "pk-rules", end: "pk-end", count: "pk-count", hero: "pk-hero",
+    var names = { rows: "pk-rows", rowsIn: "pk-rows-in", playlist: "pk-playlist", pl: "pk-pl", tm: "pk-tm", snd: "pk-snd", rules: "pk-rules", end: "pk-end", count: "pk-count", hero: "pk-hero",
       title: "pk-title", meta: "pk-meta", fav: "pk-fav", bgA: "pk-bg-a", bgB: "pk-bg-b",
       go: "pk-go", cd: "pk-cd", fresh: "pk-new", menu: "pk-menu", how: "pk-how", okI: "pk-ok-i" };
     for (var n in names) if (names.hasOwnProperty(n)) els[n] = $(names[n]);

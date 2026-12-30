@@ -8,6 +8,8 @@
    so the first open after a deploy gets the new shell. */
 var CACHE = "blockbuster-hub-v251";
 var ASSETS = [
+  "./gn-playlist.js",
+  "./gn-playlist.css",
   "./index.html",
   "./hub.css",
   "./hub.js",
