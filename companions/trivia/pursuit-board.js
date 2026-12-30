@@ -158,27 +158,212 @@
     return out;
   }
 
+  /* Shared tile geometry for the TV, tokens and tests.
+     Ring tiles are annular sectors that share radial edges. Each HQ is
+     20 degrees, centered on its spoke; the rest of the 60-degree segment
+     is split equally among the other ring tiles. Spoke tiles are equal
+     rectangles from the HQ chord to the hub flat. The hub is a hexagon
+     whose flats meet the spoke ends. */
+  var geomCache = {};
+  var HQ_HALF = 10 * Math.PI / 180;
+
+  function rnd(n) { return Math.round(n * 100) / 100; }
+
+  function xy(c, r, a) {
+    return { x: c + r * Math.cos(a), y: c + r * Math.sin(a) };
+  }
+
+  function pushPt(poly, p) {
+    var last = poly.length ? poly[poly.length - 1] : null;
+    if (last && Math.abs(last[0] - p.x) < 0.001 && Math.abs(last[1] - p.y) < 0.001) return;
+    poly.push([p.x, p.y]);
+  }
+
+  function pushArc(poly, c, r, a0, a1) {
+    var span = Math.abs(a1 - a0);
+    var n = Math.max(4, Math.ceil(span / (Math.PI / 90)));
+    var i, a;
+    for (i = 0; i <= n; i++) {
+      a = a0 + (a1 - a0) * i / n;
+      pushPt(poly, xy(c, r, a));
+    }
+  }
+
+  function pathAnnulus(c, rOut, rIn, a0, a1) {
+    var o0 = xy(c, rOut, a0);
+    var o1 = xy(c, rOut, a1);
+    var i1 = xy(c, rIn, a1);
+    var i0 = xy(c, rIn, a0);
+    return "M" + rnd(o0.x) + " " + rnd(o0.y) +
+      "A" + rnd(rOut) + " " + rnd(rOut) + " 0 0 1 " + rnd(o1.x) + " " + rnd(o1.y) +
+      "L" + rnd(i1.x) + " " + rnd(i1.y) +
+      "A" + rnd(rIn) + " " + rnd(rIn) + " 0 0 0 " + rnd(i0.x) + " " + rnd(i0.y) +
+      "Z";
+  }
+
+  function pathHq(c, rOut, rIn, a0, a1, chordR, c0, c1) {
+    var o0 = xy(c, rOut, a0);
+    var i1 = xy(c, rIn, a1);
+    var ch1 = xy(c, chordR, c1);
+    var ch0 = xy(c, chordR, c0);
+    var i0 = xy(c, rIn, a0);
+    return "M" + rnd(o0.x) + " " + rnd(o0.y) +
+      "A" + rnd(rOut) + " " + rnd(rOut) + " 0 0 1 " + rnd(xy(c, rOut, a1).x) + " " + rnd(xy(c, rOut, a1).y) +
+      "L" + rnd(i1.x) + " " + rnd(i1.y) +
+      "A" + rnd(rIn) + " " + rnd(rIn) + " 0 0 0 " + rnd(ch1.x) + " " + rnd(ch1.y) +
+      "L" + rnd(ch0.x) + " " + rnd(ch0.y) +
+      "A" + rnd(rIn) + " " + rnd(rIn) + " 0 0 0 " + rnd(i0.x) + " " + rnd(i0.y) +
+      "Z";
+  }
+
+  function pathPoly(pts) {
+    var d = "";
+    var i;
+    for (i = 0; i < pts.length; i++) d += (i ? "L" : "M") + rnd(pts[i][0]) + " " + rnd(pts[i][1]);
+    return d + "Z";
+  }
+
+  function ringAngles(board, i) {
+    var seg = Math.floor(i / board.seg);
+    var off = i % board.seg;
+    var hq = -Math.PI / 2 + seg * Math.PI / 3;
+    var nNorm = board.seg - 1;
+    var span = (40 * Math.PI / 180) / nNorm;
+    if (off === 0) return { a0: hq - HQ_HALF, a1: hq + HQ_HALF, mid: hq, hq: true };
+    return {
+      a0: hq + HQ_HALF + (off - 1) * span,
+      a1: hq + HQ_HALF + off * span,
+      mid: hq + HQ_HALF + (off - 0.5) * span,
+      hq: false
+    };
+  }
+
+  function geom(board, size) {
+    var key = board.len + ":" + size;
+    var c, rOut, rIn, hub, spokeW, halfW, chordR, spokeLen, rim;
+    var tiles, labels, i, k, j, ang, a, midR, poly, d, tile;
+    var ux, uy, nx, ny, r0, r1, corners, vR, hex, sp;
+    if (geomCache[key]) return geomCache[key];
+    size = size || 1000;
+    c = size / 2;
+    rOut = size * 0.480;
+    rIn = size * 0.375;
+    hub = size * 0.100;
+    spokeW = size * 0.070;
+    halfW = spokeW / 2;
+    chordR = Math.sqrt(rIn * rIn - halfW * halfW);
+    spokeLen = (chordR - hub) / board.spoke;
+    rim = rOut + size * 0.012;
+    tiles = [];
+    labels = [];
+    midR = (rOut + rIn) / 2;
+    for (i = 0; i < board.ring; i++) {
+      sp = board.spaces[i];
+      ang = ringAngles(board, i);
+      poly = [];
+      if (ang.hq) {
+        var chordHalf = Math.atan(halfW / chordR);
+        var c0 = ang.mid - chordHalf;
+        var c1 = ang.mid + chordHalf;
+        pushArc(poly, c, rOut, ang.a0, ang.a1);
+        pushArc(poly, c, rIn, ang.a1, c1);
+        pushPt(poly, xy(c, chordR, c1));
+        pushPt(poly, xy(c, chordR, c0));
+        pushArc(poly, c, rIn, c0, ang.a0);
+        d = pathHq(c, rOut, rIn, ang.a0, ang.a1, chordR, c0, c1);
+      } else {
+        pushArc(poly, c, rOut, ang.a0, ang.a1);
+        pushArc(poly, c, rIn, ang.a1, ang.a0);
+        d = pathAnnulus(c, rOut, rIn, ang.a0, ang.a1);
+      }
+      tiles.push({
+        id: i,
+        kind: sp.kind,
+        cat: sp.cat,
+        cx: c + midR * Math.cos(ang.mid),
+        cy: c + midR * Math.sin(ang.mid),
+        d: d,
+        poly: poly,
+        span: Math.min(rOut - rIn, rIn * (ang.a1 - ang.a0)),
+        a0: ang.a0,
+        a1: ang.a1
+      });
+    }
+    for (k = 0; k < 6; k++) {
+      a = -Math.PI / 2 + k * Math.PI / 3;
+      ux = Math.cos(a);
+      uy = Math.sin(a);
+      nx = -uy;
+      ny = ux;
+      for (j = 0; j < board.spoke; j++) {
+        r1 = chordR - j * spokeLen;
+        r0 = chordR - (j + 1) * spokeLen;
+        corners = [
+          [c + ux * r1 + nx * halfW, c + uy * r1 + ny * halfW],
+          [c + ux * r1 - nx * halfW, c + uy * r1 - ny * halfW],
+          [c + ux * r0 - nx * halfW, c + uy * r0 - ny * halfW],
+          [c + ux * r0 + nx * halfW, c + uy * r0 + ny * halfW]
+        ];
+        sp = board.spaces[board.ring + k * board.spoke + j];
+        tiles.push({
+          id: sp.id,
+          kind: sp.kind,
+          cat: sp.cat,
+          cx: c + ux * (r0 + r1) / 2,
+          cy: c + uy * (r0 + r1) / 2,
+          d: pathPoly(corners),
+          poly: corners,
+          span: Math.min(spokeW, r1 - r0)
+        });
+      }
+      labels.push({
+        k: k,
+        cat: board.spaces[board.hqs[k]].cat,
+        x: c + size * 0.248 * Math.cos(a + 22 * Math.PI / 180),
+        y: c + size * 0.248 * Math.sin(a + 22 * Math.PI / 180)
+      });
+    }
+    vR = hub / Math.cos(Math.PI / 6);
+    hex = [];
+    for (k = 0; k < 6; k++) {
+      a = -Math.PI / 2 + Math.PI / 6 + k * Math.PI / 3;
+      hex.push([c + vR * Math.cos(a), c + vR * Math.sin(a)]);
+    }
+    tiles.push({
+      id: board.hub,
+      kind: "hub",
+      cat: null,
+      cx: c,
+      cy: c,
+      d: pathPoly(hex),
+      poly: hex,
+      span: hub * 1.15
+    });
+    tile = {
+      size: size,
+      cx: c,
+      cy: c,
+      rOut: rOut,
+      rIn: rIn,
+      hub: hub,
+      spokeW: spokeW,
+      chordR: chordR,
+      rim: rim,
+      tiles: tiles,
+      labels: labels
+    };
+    geomCache[key] = tile;
+    return tile;
+  }
+
   /* Board drawing positions in a size x size box (TV SVG). */
   function layout(board, size) {
-    var c = size / 2;
-    var rr = size * 0.392;
-    var rh = size * 0.078;
+    var g = geom(board, size);
     var pts = [];
-    for (var i = 0; i < board.size; i++) {
-      var sp = board.spaces[i];
-      var ang;
-      var r;
-      if (i < board.ring) {
-        ang = -Math.PI / 2 + (i / board.ring) * 2 * Math.PI;
-        r = rr;
-      } else if (sp.kind === "hub") {
-        pts.push({ x: c, y: c });
-        continue;
-      } else {
-        ang = -Math.PI / 2 + (sp.k / 6) * 2 * Math.PI;
-        r = rr - (sp.j + 1) * (rr - rh) / (board.spoke + 1);
-      }
-      pts.push({ x: Math.round((c + r * Math.cos(ang)) * 10) / 10, y: Math.round((c + r * Math.sin(ang)) * 10) / 10 });
+    var i, t;
+    for (i = 0; i < g.tiles.length; i++) {
+      t = g.tiles[i];
+      pts.push({ x: Math.round(t.cx * 10) / 10, y: Math.round(t.cy * 10) / 10 });
     }
     return pts;
   }
@@ -355,6 +540,7 @@
     pieSlots: pieSlots,
     goalCopy: goalCopy,
     layout: layout,
+    geom: geom,
     pieSvg: pieSvg,
     valid: valid,
     TEAMS: TEAMS,
