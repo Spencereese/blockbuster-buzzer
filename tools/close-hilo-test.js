@@ -266,11 +266,167 @@ for (let seed = 1; seed <= 6; seed++) {
   ok(E.hiloLabel(S.q) === ((S.q.u === "%" || (S.q.u && S.q.u.charAt(0) === "\u00b0")) ? E.withUnit(S.q.dec, S.q.u, !!S.q.y) : E.fmt(S.q.dec, !!S.q.y)), "live label matches the answer format", E.hiloLabel(S.q));
 }
 
+
+console.log("higher/lower question selection");
+const excludedHilo = {
+  ev01: 1, ev03: 1, ev04: 1, ev05: 1, ev06: 1, ev07: 1, ev08: 1, ev10: 1, ev18: 1,
+  ev21: 1, ev22: 1, ev23: 1, ev24: 1, sp28: 1, sp42: 1, bo13: 1, hi22: 1, sr19: 1,
+  sr22: 1, mv03: 1, fd13: 1, fd19: 1, hi45: 1, wh05: 1
+};
+function yearFact(f) {
+  return E.isYear(f.q) || !f.u || /^(B\.?C\.?|BCE)$/.test(f.u);
+}
+function blockedHilo(f) {
+  return f.a < 20 || yearFact(f) || !!excludedHilo[f.id];
+}
+Object.keys(excludedHilo).forEach(function (id) {
+  ok(!!factBy(id), "excluded higher/lower fact still exists " + id);
+});
+facts.forEach(function (row) {
+  const f = row.q;
+  ok(E.hiloOk(f) === !blockedHilo(f), f.id + " higher/lower eligibility", f.q);
+  ok(f.id !== "sp18" && !/how old is Earth/i.test(f.q), "Earth's age question is removed", f.id);
+  if (!blockedHilo(f)) {
+    let lower = 0, higher = 0;
+    for (let n = 0; n < 60; n++) {
+      const dec = E.hiloAnchor(f, mulberry32(700 + n * 31));
+      if (dec < f.a) lower++; else higher++;
+      if (f.u === "%") ok(dec > 0 && dec <= 90, f.id + " percentage decoy stays away from 100", dec);
+    }
+    ok(lower > 0 && higher > 0, f.id + " higher/lower can go both ways", { lower: lower, higher: higher });
+  }
+});
+const replacement = E.factById("sp44");
+ok(replacement && seen.sp44 === "space" && E.hiloOk(replacement), "space pack has a replacement fact");
+
+function playFullGame(seed, pack, avoid) {
+  const rng = mulberry32(seed);
+  const cfg = { pack: pack, rounds: 15, tw: true };
+  const order = ["a", "b"];
+  let g = { stage: "lobby", start: 1000 };
+  let now = 1000;
+  const drawn = [];
+  const steps = {};
+  for (let n = 0; n < 1000 && (n === 0 || g.stage !== "over"); n++) {
+    const res = E.tick(g, now, { order: order, ins: {}, cfg: cfg, rng: rng, avoid: avoid || [] });
+    if (res.changed) g = res.g;
+    const S = JSON.parse(g.s);
+    if ((S.ph === "guess" || S.ph === "reveal") && S.q && !S.q.fam && !steps[S.id]) {
+      steps[S.id] = 1;
+      if (S.q.parts) S.q.parts.forEach(function (p) { drawn.push({ rt: S.rt, q: p, before: null }); });
+      else drawn.push({ rt: S.rt, q: S.q });
+    }
+    if (g.stage === "over" || S.ph === "over") return { S: S, drawn: drawn, done: true };
+    if (res.changed && n === 0) continue;
+    if (S.ph === "guess") {
+      if (now <= S.dl + 5000) now = Math.max(now + 1, S.dl + 1);
+      else now += 1000;
+      // Move far enough to cover the lock grace period.
+      if (!res.changed) now += 2000;
+    } else if (S.ph === "tell") {
+      now = Math.max(now + 1, S.dl + 1);
+      if (!res.changed) now += 2000;
+    } else {
+      now = Math.max(now + 1, S.nx || 0);
+    }
+  }
+  return { S: JSON.parse(g.s), drawn: drawn, done: false };
+}
+
+let fullGames = 0, hiloDrawn = 0, borrowed = 0;
+const otherDraws = { guess: {}, range: {}, show: {} };
+const allPackIds = PK.order.slice();
+["mix", "family"].forEach(function (p) { ok(allPackIds.indexOf(p) !== -1, "pack list includes " + p); });
+allPackIds.forEach(function (pack) {
+  const own = {};
+  E.factPool(pack === "family" ? "" : pack).forEach(function (f) { own[f.id] = 1; });
+  let avoid = [];
+  for (let seed = 1; seed <= 100; seed++) {
+    const game = playFullGame(seed * 101 + allPackIds.indexOf(pack), pack, seed % 2 === 0 ? avoid : []);
+    fullGames++;
+    const tag = pack + " seed " + seed;
+    ok(game.done, tag + " full game finished", { ph: game.S.ph, r: game.S.r, rt: game.S.rt });
+    ok(game.S.pk === pack && game.S.n === 15, tag + " played the requested pack and length");
+    const ids = game.S.used || [];
+    const unique = {};
+    ids.forEach(function (id) {
+      ok(!unique[id], tag + " no repeated question " + id);
+      unique[id] = 1;
+      ok(id !== "sp18", tag + " removed question not drawn");
+    });
+    let count = 0;
+    game.drawn.forEach(function (d) {
+      const f = E.factById(d.q.k);
+      ok(!!f, tag + " known question", d.q.k);
+      if (!f) return;
+      if (d.rt !== "hilo") {
+        if (otherDraws[d.rt]) otherDraws[d.rt][f.id] = 1;
+        return;
+      }
+      count++;
+      hiloDrawn++;
+      ok(!blockedHilo(f), tag + " unsuitable higher/lower question " + f.id, f.q);
+      ok(!E.isYear(d.q.text) && !d.q.y, tag + " higher/lower is not a year", d.q.text);
+      ok(typeof d.q.dec === "number" && d.q.dec !== f.a, tag + " higher/lower decoy differs", d.q);
+      if (!own[f.id]) {
+        borrowed++;
+        const at = ids.indexOf(f.id);
+        const before = ids.slice(0, at);
+        Object.keys(own).forEach(function (id) {
+          const candidate = E.factById(id);
+          if (!blockedHilo(candidate)) ok(before.indexOf(id) !== -1, tag + " borrowed before using " + id);
+        });
+      }
+    });
+    ok(count === 12, tag + " has 12 higher/lower questions", count);
+    const shown = {};
+    game.drawn.forEach(function (d) {
+      ok(!shown[d.q.k], tag + " displayed question repeated " + d.q.k);
+      shown[d.q.k] = 1;
+    });
+    avoid = ids.slice(-60);
+  }
+});
+ok(borrowed > 0, "thin packs borrow suitable questions");
+["guess", "range", "show"].forEach(function (rt) {
+  ok(!!otherDraws[rt].hi11 || rt === "show", "hi11 still drawn in " + rt);
+  ok(Object.keys(excludedHilo).some(function (id) { return !!otherDraws[rt][id]; }), rt + " still draws facts excluded from higher/lower");
+});
+
+console.log("higher/lower exhaustive fallback");
+allPackIds.forEach(function (pack) {
+  const S = { pk: pack, used: [], avoid: facts.map(function (row) { return row.q.id; }) };
+  const rng = mulberry32(4242);
+  const suitable = facts.filter(function (row) { return !blockedHilo(row.q); }).length;
+  const drawn = {};
+  for (let i = 0; i < suitable + 10; i++) {
+    const f = E.pickFact(S, rng, E.hiloOk);
+    ok(f && !blockedHilo(f), pack + " fallback only returns suitable facts", f && f.id);
+    if (!f) break;
+    if (i < suitable) {
+      ok(!drawn[f.id], pack + " fallback does not repeat before exhaustion", f.id);
+      drawn[f.id] = 1;
+    }
+  }
+});
+
+// House rules still apply to borrowed questions.
+const oldHouse = global.GnHouse;
+global.GnHouse = { allow: function (game, text, item) { return !item || item.id !== "an02"; } };
+const restricted = { pk: "weird", used: PK.packs.weird.qs.map(function (f) { return f.id; }), avoid: [] };
+for (let i = 0; i < 200; i++) {
+  const f = E.pickFact(restricted, mulberry32(i + 1), E.hiloOk);
+  ok(f && !blockedHilo(f) && f.id !== "an02", "borrowed question follows house rules", f && f.id);
+}
+if (oldHouse === undefined) delete global.GnHouse; else global.GnHouse = oldHouse;
+
+console.log("full games:", fullGames, "higher/lower questions:", hiloDrawn, "borrowed:", borrowed);
+
 console.log("higher/lower split");
 let hiCalls = 0;
 let loCalls = 0;
 facts.forEach(function (row) {
-  if (E.isYear(row.q.q) || row.q.a < 3) return;
+  if (!E.hiloOk(row.q)) return;
   for (let n = 0; n < 20; n++) {
     const dec = E.hiloAnchor(row.q, mulberry32(row.q.id.charCodeAt(0) * 1000 + n * 17 + row.q.a));
     if (row.q.a > dec) hiCalls += 1;

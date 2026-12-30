@@ -264,6 +264,9 @@
     var band = hiloBand(a);
     var openLo = b.lo + pad;
     var openHi = b.hi == null ? null : b.hi - pad;
+    /* A percentage decoy of 91-95 reads as "almost all". Leave more room
+       below 100 when both sides of the answer still have a fair decoy. */
+    if (b.kind === "pct" && openHi != null && openHi > 90 && 90 - a >= band.min) openHi = 90;
     if (!(openLo > 0)) openLo = intMode ? 1 : 0.1;
     var lowRoom = a - openLo;
     var highRoom = openHi == null ? band.max : (openHi - a);
@@ -381,7 +384,60 @@
     }
     return null;
   }
+  /* Higher/Lower only: facts most adults know, facts they can work out at
+     once, and facts too close to a natural limit for a fair two-way call.
+     Every one of these is still used by the other round types. */
+  var HILO_EXCLUDE = [
+    "ev01", "ev03", "ev04", "ev05", "ev06", "ev07", "ev08", "ev10", "ev18",
+    "ev21", "ev22", "ev23", "ev24", "sp28", "sp42", "bo13", "hi22", "sr19",
+    "sr22", "mv03", "fd13", "fd19", "hi45", "wh05"
+  ];
+  function hiloOk(fact) {
+    if (!fact) return false;
+    var text = qText(fact);
+    if (isYear(text) || isBCE(fact)) return false;
+    if (typeof fact.a !== "number" || !isFinite(fact.a) || fact.a < 20) return false;
+    return HILO_EXCLUDE.indexOf(fact.id || fact.k) === -1;
+  }
+
+  function pickHiloFact(S, rng) {
+    var used = S.used || [];
+    var avoid = S.avoid || [];
+    var own = factPool(S.pk === "family" ? "" : S.pk);
+    var all = factPool("");
+    function choose(list) {
+      var fresh = [], ok = [];
+      for (var i = 0; i < list.length; i++) {
+        var f = list[i];
+        if (!hiloOk(f) || !familyOk(f.q, f)) continue;
+        if (used.indexOf(f.id) !== -1) continue;
+        ok.push(f);
+        if (avoid.indexOf(f.id) === -1) fresh.push(f);
+      }
+      var from = fresh.length ? fresh : ok;
+      return from.length ? from[Math.floor(rng() * from.length)] : null;
+    }
+    /* Finish the chosen pack, then borrow from the other packs. */
+    var q = choose(own) || choose(all);
+    if (!q) {
+      /* Only if every suitable fact in every pack has been played: repeat a
+         suitable one, avoiding the question just shown when possible. */
+      var again = [], other = [];
+      for (var i = 0; i < all.length; i++) {
+        if (!hiloOk(all[i]) || !familyOk(all[i].q, all[i])) continue;
+        again.push(all[i]);
+        if (all[i].id !== used[used.length - 1]) other.push(all[i]);
+      }
+      var last = other.length ? other : again;
+      if (!last.length) return null;
+      q = last[Math.floor(rng() * last.length)];
+    }
+    S.used = used.concat([q.id]);
+    return q;
+  }
+
   function pickFact(S, rng, filter) {
+    if (filter === hiloOk) return pickHiloFact(S, rng);
     var pool = factPool(S.pk === "family" ? "" : S.pk);
     var used = S.used || [];
     var avoid = S.avoid || [];
@@ -394,6 +450,27 @@
       if (avoid.indexOf(pool[i].id) === -1) fresh.push(pool[i]);
     }
     var from = fresh.length ? fresh : ok;
+    /* The Showcase can run out of matching questions in a long game.
+       Use another pack before relaxing its filter, and never repeat a
+       question while any allowed unused one remains. */
+    if (!from.length && S.rt === "show") {
+      var allFacts = factPool("");
+      var nonYear = function (f) { return !isYear(f.q); };
+      var tiers = [
+        [allFacts, filter], [pool, nonYear], [allFacts, nonYear], [allFacts, null]
+      ];
+      for (var t = 0; t < tiers.length && !from.length; t++) {
+        var tierFresh = [], tierOk = [];
+        for (i = 0; i < tiers[t][0].length; i++) {
+          var cand = tiers[t][0][i];
+          if (used.indexOf(cand.id) !== -1 || !familyOk(cand.q, cand)) continue;
+          if (tiers[t][1] && !tiers[t][1](cand)) continue;
+          tierOk.push(cand);
+          if (avoid.indexOf(cand.id) === -1) tierFresh.push(cand);
+        }
+        from = tierFresh.length ? tierFresh : tierOk;
+      }
+    }
     if (!from.length) {
       for (i = 0; i < pool.length; i++) if (familyOk(pool[i].q, pool[i])) from.push(pool[i]);
     }
@@ -759,7 +836,7 @@
       S.q.a = parts[0].a + parts[1].a + parts[2].a;
       return;
     }
-    q = pickFact(S, rng, S.rt === "hilo" ? function (f) { return f.a >= 3 && !isYear(f.q); } : null);
+    q = pickFact(S, rng, S.rt === "hilo" ? hiloOk : null);
     S.q = { t: S.rt, k: q.id, text: q.q, a: q.a, u: q.u || "" };
     copyBounds(q, S.q);
     if (isYear(q.q)) S.q.y = 1;
@@ -1118,7 +1195,7 @@
   root.CloseEngine = {
     AVATARS: AVATARS, T: T, REV: REV, BOARD: BOARD, PTS: PTS, NAMES: NAMES, HILO_LINKS: HILO_LINKS, MAXV: MAXV,
     fmt: fmt, parseDec: parseDec, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
-    bounds: bounds, hiloBand: hiloBand, hiloAnchor: hiloAnchor, hiloLabel: hiloLabel, limitNum: limitNum, nextDigits: nextDigits,
+    bounds: bounds, hiloOk: hiloOk, pickFact: pickFact, hiloBand: hiloBand, hiloAnchor: hiloAnchor, hiloLabel: hiloLabel, limitNum: limitNum, nextDigits: nextDigits,
     scoreGuess: scoreGuess, scoreRange: scoreRange, scoreHilo: scoreHilo, scoreShow: scoreShow,
     trueTip: trueTip, fakeTip: fakeTip, newGame: newGame, tick: tick, eligible: eligible, role: role,
     inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool,
