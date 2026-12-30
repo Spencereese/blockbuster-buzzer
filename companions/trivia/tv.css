@@ -945,27 +945,28 @@ body.is-pu-tv .tv-head {
   flex-direction: column;
   -webkit-align-items: stretch;
   align-items: stretch;
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  padding-top: 0;
+  padding: 7.8rem 1.2rem 1.2rem 1.2rem;
 }
 .tv-pu-goal {
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.25rem;
   font-size: 1.15rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: #ffe066;
+  white-space: nowrap;
 }
 .tv-pu-goal-banner {
   position: absolute;
-  left: 45vh;
-  top: 48%;
+  left: 0;
+  top: 0;
   z-index: 12;
-  width: 34rem;
-  margin: 0 0 0 -17rem;
+  width: 28rem;
+  margin: 0;
   padding: 1.1rem 1.4rem;
   border-radius: 1rem;
   background: #f5c518;
@@ -994,8 +995,8 @@ body.is-pu-tv .tv-head {
   position: relative;
   -webkit-flex: 0 0 auto;
   flex: 0 0 auto;
-  width: 90vh;
-  height: 90vh;
+  width: 40rem;
+  height: 40rem;
   overflow: hidden;
   border-radius: 50%;
   background: #120e1c;
@@ -1010,18 +1011,18 @@ body.is-pu-tv .tv-head {
 }
 .tv-pu-svg { display: block; width: 100%; height: 100%; }
 .tv-pu-side {
-  -webkit-flex: 0 0 24rem;
-  flex: 0 0 24rem;
-  width: 24rem;
+  -webkit-flex: 0 0 22rem;
+  flex: 0 0 22rem;
+  width: 22rem;
   min-width: 0;
   margin-left: 1.2rem;
-  padding-top: 4.4rem;
+  padding-top: 0.7rem;
   overflow: hidden;
 }
 .tv-pu-kicker { color: #ffd27a; font-size: 1.05rem; letter-spacing: 0.1em; }
 .tv-pu-title {
-  margin: 0.5rem 0 0;
-  font-size: 2.7rem;
+  margin: 0.15rem 0 0;
+  font-size: 1.85rem;
   font-weight: 800;
   line-height: 1.1;
   color: #ffffff;
@@ -1031,25 +1032,25 @@ body.is-pu-tv .tv-head {
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  margin-top: 1rem;
-  min-height: 2rem;
+  margin-top: 0.25rem;
+  min-height: 1.6rem;
 }
 .tv-pu-die {
   -webkit-flex: 0 0 auto;
   flex: 0 0 auto;
-  width: 5.2rem;
-  height: 5.2rem;
-  margin-right: 1.4rem;
-  border-radius: 1.1rem;
+  width: 3.3rem;
+  height: 3.3rem;
+  margin-right: 0.7rem;
+  border-radius: 0.7rem;
   background: #ffffff;
   color: #17141f;
-  font-size: 3.6rem;
+  font-size: 2.2rem;
   font-weight: 800;
-  line-height: 5.2rem;
+  line-height: 3.3rem;
   text-align: center;
   box-shadow: 0 0 1.6rem rgba(255, 196, 150, 0.45);
 }
-.tv-pu-sub { margin: 0; font-size: 1.6rem; line-height: 1.3; color: #d9cfe8; }
+.tv-pu-sub { margin: 0; font-size: 1.3rem; line-height: 1.25; color: #d9cfe8; }
 .tv-pu-card {
   margin-top: 1.1rem;
   border-radius: 1.15rem;
@@ -1072,25 +1073,25 @@ body.is-pu-tv .tv-head {
 .tv-pu-q.is-mid { font-size: 2.05rem; }
 .tv-pu-q.is-long { font-size: 1.7rem; }
 .tv-pu-a { margin: 0; padding: 0.2rem 1.4rem 1.15rem; font-size: 2.15rem; font-weight: 800; color: #ffe066; position: relative; z-index: 3; }
-.tv-pu-wk { margin-top: 1.6rem; color: #ff8a5b; font-size: 1.05rem; }
-.tv-pu-pies { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.tv-pu-wk { margin-top: 0.55rem; color: #ff8a5b; font-size: 1.05rem; }
+.tv-pu-pies { list-style: none; margin: 0.15rem 0 0; padding: 0; }
 .tv-pu-player {
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  padding: 0.3rem 0.8rem;
-  margin-bottom: 0.25rem;
-  border-radius: 0.8rem;
-  font-size: 1.5rem;
+  padding: 0.02rem 0.45rem;
+  margin-bottom: 0.06rem;
+  border-radius: 0.55rem;
+  font-size: 1.15rem;
   font-weight: 700;
 }
 .tv-pu-player.is-turn { background: rgba(255, 138, 91, 0.16); box-shadow: inset 0 0 0 2px rgba(255, 138, 91, 0.6); }
 .tv-pu-player.is-off { opacity: 0.45; }
-.tv-pu-av { width: 2.1rem; height: 2.1rem; line-height: 2.1rem; font-size: 1.05rem; margin-right: 0.8rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.tv-pu-av { width: 1.85rem; height: 1.85rem; line-height: 1.85rem; font-size: 0.95rem; margin-right: 0.55rem; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 .tv-pu-name { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tv-pu-pie-wrap { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 0.8rem; }
-.tv-pu-pie { width: 6.4rem; height: 6.4rem; display: block; }
+.tv-pu-pie-wrap { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 0.5rem; }
+.tv-pu-pie { width: 3.7rem; height: 3.7rem; display: block; }
 .tv-pu-pies.has-many .tv-pu-player { display: inline-block; width: 49%; vertical-align: top; font-size: 1.2rem; padding: 0.2rem 0.5rem; }
 .tv-pu-pies.has-many .tv-pu-av { display: inline-block; vertical-align: middle; width: 1.6rem; height: 1.6rem; line-height: 1.6rem; font-size: 0.85rem; margin-right: 0.4rem; }
 .tv-pu-pies.has-many .tv-pu-name { display: inline-block; vertical-align: middle; max-width: 6.5rem; }
@@ -1213,8 +1214,8 @@ body.is-pu-tv .tv-head {
 
 /* Pursuit: whose turn, and the answer clock. Transform/opacity only. */
 .tv-pu-turn {
-  position: relative; display: inline-block; margin: 0.7rem 0 0; padding: 0.4rem 1.2rem 0.4rem 0.45rem; border-radius: 999px;
-  color: #120f19; font-size: 1.9rem; font-weight: 800; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  position: relative; display: inline-block; margin: 0.35rem 0 0; padding: 0.28rem 1rem 0.28rem 0.35rem; border-radius: 999px;
+  color: #120f19; font-size: 1.55rem; font-weight: 800; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 .tv-pu-turn[hidden] { display: none; }
 .tv-pu-turn::after {
@@ -1232,7 +1233,7 @@ body.is-pu-tv .tv-head {
 @keyframes tv-pu-glow { from { opacity: 0.25; } to { opacity: 1; } }
 @-webkit-keyframes tv-pu-turn-in { from { opacity: 0; -webkit-transform: translateX(-3rem) scale(0.9); } to { opacity: 1; -webkit-transform: none; } }
 @keyframes tv-pu-turn-in { from { opacity: 0; transform: translateX(-3rem) scale(0.9); } to { opacity: 1; transform: none; } }
-.tv-pu-title { font-size: 2.3rem; margin-top: 0.7rem; }
+.tv-pu-title { font-size: 1.85rem; margin-top: 0.15rem; }
 .pu-halo { opacity: 0; }
 .pu-token.is-turn .pu-halo { -webkit-animation: pu-halo 1s ease-in-out infinite alternate; animation: pu-halo 1s ease-in-out infinite alternate; }
 @-webkit-keyframes pu-halo { from { opacity: 0.15; -webkit-transform: scale(0.8); } to { opacity: 0.65; -webkit-transform: scale(1.15); } }

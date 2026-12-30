@@ -193,7 +193,7 @@
       var x1 = (50 + 44 * Math.cos(a1)).toFixed(2), y1 = (50 + 44 * Math.sin(a1)).toFixed(2);
       var cat = cats[i] || { id: "", color: "#555" };
       var on = !!(have && have[cat.id] === true);
-      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#1a1524") + '" stroke="' + cat.color + '" stroke-width="' + (on ? "2.4" : "3.6") + '"/>');
+      parts.push('<path d="M50 50L' + x0 + " " + y0 + "A44 44 0 0 1 " + x1 + " " + y1 + 'Z" fill="' + (on ? cat.color : "#1a1524") + '" stroke="' + (on ? cat.color : "#8d869c") + '" stroke-width="' + (on ? "2.2" : "1.3") + '"/>');
     }
     return '<svg class="' + (cls || "pu-pie") + '" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#0c0a12" stroke="#f7f2ea" stroke-width="3.5"/><circle cx="50" cy="50" r="45.5" fill="#16121f"/>' + parts.join("") + '<circle cx="50" cy="50" r="11" fill="#f7f2ea" stroke="#0c0a12" stroke-width="2"/></svg>';
   }

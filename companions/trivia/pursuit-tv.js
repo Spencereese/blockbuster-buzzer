@@ -73,6 +73,42 @@
     return Math.min(40, spacing * 0.46);
   }
 
+  function boardOuterR() {
+    var r = layers.r || spaceR({ ring: 42 });
+    return SIZE * 0.392 + r + 26;
+  }
+
+  function fitBoard() {
+    var main = document.querySelector(".tv-pu-main");
+    var board = $("tv-pu-board");
+    var side = document.querySelector(".tv-pu-side");
+    var h, w, sideW, px;
+    if (!main || !board) return;
+    h = main.clientHeight || 1;
+    w = main.clientWidth || 1;
+    sideW = side ? side.offsetWidth : 0;
+    px = Math.floor(Math.min(h, w - sideW - 24));
+    if (px < 120) px = 120;
+    if (board.style.width !== px + "px") {
+      board.style.width = px + "px";
+      board.style.height = px + "px";
+    }
+  }
+
+  function placeBanner() {
+    var banner = $("tv-pu-goal-banner");
+    var board = $("tv-pu-board");
+    var root = $("tv-pursuit");
+    var b, r, left, top;
+    if (!banner || !board || !root || banner.hasAttribute("hidden")) return;
+    b = board.getBoundingClientRect();
+    r = root.getBoundingClientRect();
+    left = Math.round(b.left - r.left + b.width / 2 - banner.offsetWidth / 2);
+    top = Math.round(b.top - r.top + b.height / 2 - banner.offsetHeight / 2);
+    banner.style.left = left + "px";
+    banner.style.top = top + "px";
+  }
+
   function wedgeIcon(parent, x, y, r, fill) {
     var g1 = -Math.PI / 2 - Math.PI / 5;
     var g2 = -Math.PI / 2 + Math.PI / 5;
@@ -205,7 +241,7 @@
       if (p) {
         placeToken(pid, p.x, p.y, true);
         followId = path[i];
-        setCam(true, p.x, p.y);
+        setCam(true, [{ x: p.x, y: p.y }]);
         sfx("tick");
       }
       i += 1;
@@ -401,35 +437,112 @@
     }).join("");
   }
 
-  function setCam(zoomOn, x, y) {
+  function camFrame(side, outerPx, z, cx, cy, points) {
+    var tx = side / 2 - (cx / SIZE * side) * z;
+    var ty = side / 2 - (cy / SIZE * side) * z;
+    var bcx, bcy, maxD, dx, dy, dist, i, p, sx, sy, pd, lim, push;
+    var rad = ((layers.r || 36) + 22) / SIZE * side * z;
+    var worst = 0, wx = 0, wy = 0, covered;
+    lim = side / 2 - rad - 2;
+    if (lim < 8) lim = 8;
+    bcx = (side / 2) * z + tx;
+    bcy = (side / 2) * z + ty;
+    maxD = outerPx * z - (side / 2);
+    if (maxD < 0) maxD = 0;
+    dx = bcx - side / 2;
+    dy = bcy - side / 2;
+    dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > maxD && dist > 0) {
+      tx += dx * (maxD / dist - 1);
+      ty += dy * (maxD / dist - 1);
+    }
+    for (i = 0; i < points.length; i++) {
+      p = points[i];
+      sx = (p.x / SIZE * side) * z + tx - side / 2;
+      sy = (p.y / SIZE * side) * z + ty - side / 2;
+      pd = Math.sqrt(sx * sx + sy * sy);
+      if (pd - lim > worst) {
+        worst = pd - lim;
+        wx = sx;
+        wy = sy;
+        push = pd;
+      }
+    }
+    if (worst > 0 && push > 0) {
+      tx -= wx / push * worst;
+      ty -= wy / push * worst;
+    }
+    worst = 0;
+    for (i = 0; i < points.length; i++) {
+      p = points[i];
+      sx = (p.x / SIZE * side) * z + tx - side / 2;
+      sy = (p.y / SIZE * side) * z + ty - side / 2;
+      pd = Math.sqrt(sx * sx + sy * sy);
+      if (pd - lim > worst) worst = pd - lim;
+    }
+    bcx = (side / 2) * z + tx;
+    bcy = (side / 2) * z + ty;
+    dx = bcx - side / 2;
+    dy = bcy - side / 2;
+    dist = Math.sqrt(dx * dx + dy * dy);
+    covered = dist <= maxD + 1;
+    return { tx: tx, ty: ty, covered: covered, fitted: worst <= 2 };
+  }
+
+  function setCam(zoomOn, points) {
     var board = $("tv-pu-board");
     var cam = $("tv-pu-cam");
-    var w, h, side, ox, oy, px, py, z, tx, ty, tf;
+    var w, h, side, outerPx, zFill, z, i, p, minX, minY, maxX, maxY;
+    var cx, cy, frame, tf, sx, sy, step;
     if (!board || !cam) return;
     w = board.clientWidth || 1;
     h = board.clientHeight || 1;
+    side = w < h ? w : h;
+    outerPx = boardOuterR() / SIZE * side;
+    zFill = ((side / 2) - 4) / outerPx;
     if (!zoomOn) {
-      setTf(cam, "translate(0px,0px) scale(1)");
+      frame = camFrame(side, outerPx, zFill, SIZE / 2, SIZE / 2, [{ x: SIZE / 2, y: SIZE / 2 }]);
+      setTf(cam, "translate(" + Math.round(frame.tx) + "px," + Math.round(frame.ty) + "px) scale(" + zFill.toFixed(3) + ")");
       camKey = "full";
       return;
     }
-    side = w < h ? w : h;
-    ox = (w - side) / 2;
-    oy = (h - side) / 2;
-    px = ox + (x / SIZE) * side;
-    py = oy + (y / SIZE) * side;
+    if (!points || !points.length) points = [{ x: SIZE / 2, y: SIZE / 2 }];
+    minX = SIZE; minY = SIZE; maxX = 0; maxY = 0;
+    for (i = 0; i < points.length; i++) {
+      p = points[i];
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    cx = (minX + maxX) / 2;
+    cy = (minY + maxY) / 2;
     z = ZOOM;
-    tx = w / 2 - px * z;
-    ty = h / 2 - py * z;
-    tf = "translate(" + Math.round(tx) + "px," + Math.round(ty) + "px) scale(" + z + ")";
+    sx = (maxX - minX) / 2 + 90;
+    sy = (maxY - minY) / 2 + 90;
+    if (sx > 1) z = Math.min(z, ((side / 2) - 28) / (sx / SIZE * side));
+    if (sy > 1) z = Math.min(z, ((side / 2) - 28) / (sy / SIZE * side));
+    if (z < zFill + 0.2) z = zFill + 0.2;
+    frame = camFrame(side, outerPx, z, cx, cy, points);
+    for (step = 0; step < 16 && (!frame.covered || !frame.fitted) && z > zFill + 0.18; step++) {
+      z = Math.max(zFill + 0.18, z - 0.04);
+      frame = camFrame(side, outerPx, z, cx, cy, points);
+    }
+    tf = "translate(" + Math.round(frame.tx) + "px," + Math.round(frame.ty) + "px) scale(" + z.toFixed(3) + ")";
     setTf(cam, tf);
-    camKey = "z:" + Math.round(x) + ":" + Math.round(y);
+    camKey = "z:" + Math.round(cx) + ":" + Math.round(cy);
   }
 
-  function aimCam(board, stage, turn, pos, between) {
+  function aimCam(board, stage, turn, pos, between, lands) {
     var id = typeof pos[turn] === "number" && PB.valid(board, pos[turn]) ? pos[turn] : board.hub;
     var p = pts[id] || pts[board.hub];
-    var key = (between ? "full:" : "z:") + turn + ":" + stage + ":" + id;
+    var points = [{ x: p.x, y: p.y }];
+    var i, lp, key;
+    if (lands) for (i = 0; i < lands.length; i++) {
+      lp = pts[lands[i]];
+      if (lp) points.push({ x: lp.x, y: lp.y });
+    }
+    key = (between ? "full:" : "z:") + turn + ":" + stage + ":" + id + ":" + (lands ? lands.join(",") : "");
     if (camHold === key) return;
     camHold = key;
     clearTimeout(camTimer);
@@ -437,7 +550,7 @@
       setCam(false);
       return;
     }
-    setCam(true, p.x, p.y);
+    setCam(true, points);
   }
 
   /* A wedge just won: a coloured wedge flies from its HQ on the board to
@@ -517,7 +630,7 @@
     var banner = $("tv-pu-goal-banner");
     var copy = PB.goalCopy(!!anyFullId);
     var startKey;
-    setText(line, copy);
+    setText(line, anyFullId ? copy : "Goal: 6 wedges, then the center.");
     setText(banner, copy);
     startKey = "g:" + (step || 0) + ":" + copy;
     if (stage !== "over" && goalShown !== startKey && (step || 0) <= 1) {
@@ -525,6 +638,7 @@
       banner.className = "tv-pu-goal-banner";
       show(banner, true);
       clearTimeout(goalTimer);
+      placeBanner();
       goalTimer = setTimeout(function () {
         banner.className = "tv-pu-goal-banner is-out";
         setTimeout(function () { show(banner, false); banner.className = "tv-pu-goal-banner"; }, 400);
@@ -566,6 +680,9 @@
     paintTokens(board, units, P, turn, units);
     var turnColor = "#ffffff";
     for (var uc = 0; uc < units.length; uc++) if (units[uc].pid === turn) turnColor = units[uc].color;
+    var boardPx = $("tv-pu-board") ? $("tv-pu-board").clientWidth : 0;
+    fitBoard();
+    if ($("tv-pu-board") && $("tv-pu-board").clientWidth !== boardPx) camHold = "";
     paintHighlights(board, P, stage, turnColor, trivia.cat, turn, have, P.pos || {});
     var hub = $("pu-hub");
     if (hub) hub.setAttribute("class", (full && (stage === "proll" || stage === "pmove")) || P.fin ? "pu-hub is-hot" : "pu-hub");
@@ -574,7 +691,7 @@
     var last = P.last || null;
     var between = !!(last && last.ok === false && stage === "proll");
     if ((trivia.step || 0) <= 1 && stage === "proll") between = true;
-    aimCam(board, stage, turn, P.pos || {}, between);
+    aimCam(board, stage, turn, P.pos || {}, between, stage === "pmove" ? PB.moveMarks(board, P.opts).lands : null);
 
     var kicker = "Pursuit \u00b7 " + (board.len === "quick" ? "Quick board" : "Classic board") + (teamN ? " \u00b7 " + teamN + " teams" : "") + (P.cset === "six" ? " \u00b7 Classic Six" : "");
     var title = "";
@@ -670,9 +787,9 @@
         if (!between && !firstTurn) {
           setCam(false);
           camHold = "";
-          camTimer = setTimeout(function () { aimCam(board, stage, turn, P.pos || {}, false); }, 700);
+          camTimer = setTimeout(function () { aimCam(board, stage, turn, P.pos || {}, false, stage === "pmove" ? PB.moveMarks(board, P.opts).lands : null); }, 700);
         } else if (!between) {
-          aimCam(board, stage, turn, P.pos || {}, false);
+          aimCam(board, stage, turn, P.pos || {}, false, stage === "pmove" ? PB.moveMarks(board, P.opts).lands : null);
         }
       }
     }
@@ -740,8 +857,15 @@
     var pies = $("tv-pu-pies");
     var html = piesHtml(ctx, units, trivia, turn);
     if (pies.__html !== html) { pies.innerHTML = html; pies.__html = html; }
-    setClass(pies, "tv-pu-pies" + (units.length > 5 ? " has-many" : ""));
+    setClass(pies, "tv-pu-pies");
+    placeBanner();
   }
+
+  window.addEventListener("resize", function () {
+    fitBoard();
+    camHold = "";
+    if (lastCtx) render(lastCtx);
+  });
 
   /* The answer clock on the question card. */
   var lastCtx = null;
