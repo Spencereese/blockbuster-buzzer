@@ -25,6 +25,7 @@
   var layer = null;
   var keepBtn = null;
   var writeFn = null;
+  var modCtx = null;
   var styled = false;
   var bootTries = 0;
   var booting = false;
@@ -76,6 +77,7 @@
        of those nodes, so this write stays to fields the host may set. */
     var patch = { game: "lobby", lobby: { stage: "lobby" } };
     if (room && room.life && room.life.pause) patch["life/pause"] = null;
+    if (room && room.playlist && room.playlist.active) patch.playlist = null;
     return patch;
   }
   function rootHref(file) {
@@ -161,6 +163,9 @@
       keepBtn.addEventListener("click", keep);
       layer.querySelector("#gnb-end").addEventListener("click", endGame);
     }
+    var plActive = !!(room && room.playlist && room.playlist.active);
+    var titleEl = layer.querySelector("#gnb-title");
+    if (titleEl) titleEl.textContent = plActive ? "End this game and stop the playlist?" : "End this game for everyone?";
     layer.hidden = false;
     layer.querySelector("#gnb-err").textContent = "";
     try { keepBtn.focus(); } catch (e) {}
@@ -244,6 +249,7 @@
           code = roomCode();
           if (!code) { paint(); return; }
           watching = code;
+          modCtx = { db: mod.db, rdb: rdb };
           writeFn = function (patch) { return rdb.update(rdb.ref(mod.db, "rooms/" + code), patch); };
           rdb.onValue(rdb.ref(mod.db, "rooms/" + code), function (snap) { onRoom(snap.val()); });
           paint();
@@ -288,6 +294,15 @@
       if (opts.code) code = opts.code;
       if (opts.write) writeFn = opts.write;
       paint();
+    },
+    txPlaylist: function (roomId, reducer, onDone) {
+      if (!modCtx || !modCtx.rdb || !modCtx.rdb.runTransaction || !roomId) return false;
+      modCtx.rdb.runTransaction(modCtx.rdb.ref(modCtx.db, "rooms/" + roomId + "/playlist"), function (cur) {
+        return reducer(cur);
+      }).then(function (res) {
+        if (res && res.committed && onDone) onDone(res.snapshot ? res.snapshot.val() : null);
+      }, function () {});
+      return true;
     },
     asked: function () { return asked; },
     writing: function () { return writing; }

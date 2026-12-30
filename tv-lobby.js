@@ -326,6 +326,9 @@
         window.GNRecap.requestEnd();
       }
       if (window.GNNight && window.GNNight.publish) window.GNNight.publish(db, code);
+      if (window.GnPlaylist && window.GnPlaylist.sync) {
+        window.GnPlaylist.sync(d, { side: "tv", code: code, uid: uid, game: "lobby", over: false, isHost: false, now: now });
+      }
     }, function () {});
   }
   function api() { return window.GnPicker || null; }
@@ -369,6 +372,7 @@
     if (!patch) return false;
     patch.game = roomGame(id);
     patch.lobby = null;
+    if (room && room.playlist) patch.playlist = null;
     roomRef.update(patch).then(function () { routeGame(id, patch, code); }, function () { leaving = false; });
     return true;
   }

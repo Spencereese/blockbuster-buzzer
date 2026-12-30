@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="tv-picker.css">
   <link rel="stylesheet" href="gn-house.css">
   <link rel="stylesheet" href="gn-recap.css">
+  <link rel="stylesheet" href="gn-playlist.css">
 </noscript>
 </head>
 <!-- The TV game menu and its room (tv-lobby.js: one code + QR, the phones join it,
@@ -53,6 +54,7 @@
   <p class="pk-cup" id="pk-cup" hidden></p>
   <div class="pk-filters">
     <span class="pk-count" id="pk-count" aria-live="polite"></span>
+    <button type="button" class="pk-f pk-pill pk-pl-btn" id="pk-playlist" data-key="playlist">Playlist</button>
     <button type="button" class="pk-f pk-pill" id="pk-pl" data-key="pl"></button>
     <button type="button" class="pk-f pk-pill" id="pk-tm" data-key="tm"></button>
     <button type="button" class="pk-f pk-pill" id="pk-snd" data-key="snd"></button>
@@ -141,10 +143,14 @@
     var cssD = document.createElement("link");
     cssD.rel = "stylesheet";
     cssD.href = "gn-recap.css";
+    var cssE = document.createElement("link");
+    cssE.rel = "stylesheet";
+    cssE.href = "gn-playlist.css";
     document.head.appendChild(cssA);
     document.head.appendChild(cssB);
     document.head.appendChild(cssC);
     document.head.appendChild(cssD);
+    document.head.appendChild(cssE);
     loadSeq([
       "https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js",
       "https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js",
@@ -161,6 +167,7 @@
       "gn-voice.js",
       "gn-night.js",
       "gn-recap.js",
+      "gn-playlist.js",
       "pwa.js",
       "tv-lobby.js",
       "tv-picker.js"

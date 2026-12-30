@@ -16,6 +16,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
 <link rel="stylesheet" href="../../hub.css">
 <link rel="stylesheet" href="lobby.css">
+<link rel="stylesheet" href="../../gn-playlist.css">
 <script src="../../pwa.js"></script>
 </head>
 <!-- Phone side of a lobby room (game "lobby"): one code + QR, the players,
@@ -71,6 +72,11 @@
     </div>
 
     <p class="lb-wait" id="wait" hidden>Host picks</p>
+    <button type="button" class="lb-playlist-card" id="playlist-btn" hidden>
+      <span class="lb-playlist-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 6h11M4 12h11M4 18h7"/><path fill="currentColor" d="M16 14.5l5 3-5 3z"/></svg></span>
+      <span class="lb-playlist-tx"><b>Playlist Mode</b><span>Pick a length and let Game Night run the lineup.</span></span>
+      <span class="lb-playlist-go">Open</span>
+    </button>
     <div class="lb-games" id="games" hidden></div>
   </section>
 </main>
@@ -81,6 +87,7 @@
 <script src="../../gn-players.js"></script>
 <script src="../../gn-life.js"></script>
 <script src="../../gn-house.js"></script>
+<script src="../../gn-playlist.js"></script>
 <script src="../trivia/qrcode.min.js"></script>
 <script type="module" src="app.js"></script>
 </body>

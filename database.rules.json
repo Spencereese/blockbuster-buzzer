@@ -2494,6 +2494,22 @@
         "tvAsk": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{4}$/) && newData.val() !== $code && newData.parent().parent().child(newData.val()).child('tvId').val() === auth.uid"
         },
+        "playlist": {
+          ".validate": "(!newData.exists() && (data.parent().child('hostId').val() === auth.uid || data.parent().child('tvId').val() === auth.uid)) || (newData.hasChildren(['active','length','targetMin','phase','index','seq','startedAt','phaseAt','gameId','nextId','played','items']) && (newData.parent().child('hostId').val() === auth.uid || data.parent().child('tvId').val() === auth.uid))",
+          "active": { ".validate": "newData.isBoolean()" },
+          "length": { ".validate": "newData.isString() && newData.val().matches(/^(1h|2h|evening)$/)" },
+          "targetMin": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 30 && newData.val() <= 360" },
+          "phase": { ".validate": "newData.isString() && newData.val().matches(/^(intro|playing|between|done)$/)" },
+          "index": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 40" },
+          "seq": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 10000" },
+          "startedAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "phaseAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "gameId": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9]+$/)" },
+          "nextId": { ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9]*$/)" },
+          "played": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 50" },
+          "items": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 400 && newData.val().matches(/^[a-z0-9,]+$/)" },
+          "$other": { ".validate": false }
+        },
         "lobby": {
           ".validate": "newData.hasChildren() || !newData.exists()",
           "key": {
