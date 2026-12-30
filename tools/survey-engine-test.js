@@ -239,5 +239,11 @@ PK.order.forEach(function (id) {
 });
 ok(totalQ >= 100, "survey packs hold 100+ prompts (got " + totalQ + ")");
 
+var appSrc = fs.readFileSync(path.join(ROOT, "companions/survey/app.js"), "utf8");
+var htmlSrc = fs.readFileSync(path.join(ROOT, "companions/survey/index.html"), "utf8");
+ok(htmlSrc.indexOf('id="play"') !== -1, "phone shell keeps the play section");
+ok(appSrc.indexOf('id="pick-play"') !== -1 && appSrc.indexOf('on("play"') === -1, "Play/Pass buttons do not reuse the page section id");
+ok(appSrc.indexOf("els.view.querySelector") !== -1, "phone controls bind inside the game view");
+
 console.log(fails ? fails + " failed" : "all ok");
 process.exit(fails ? 1 : 0);
