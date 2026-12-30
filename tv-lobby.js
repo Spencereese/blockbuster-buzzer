@@ -38,6 +38,7 @@
     roadtrip: "companions/roadtrip/tv.html",
     vault: "companions/vault/tv.html",
     blitz: "companions/blitz/tv.html",
+    wagers: "companions/wagers/tv.html",
     mole: "companions/mole/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
@@ -61,6 +62,7 @@
     if (id === "mole") return { mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } } };
     if (id === "vault") return { vault: { stage: "lobby" } };
     if (id === "blitz") return { blitz: { stage: "lobby" } };
+    if (id === "wagers") return { wagers: { stage: "lobby" } };
     /* Road Trip keeps game "close" (an allowed room value) and a kind
        flag inside close/g/s. Phones that open Close Enough hop over. */
     if (id === "roadtrip") return {

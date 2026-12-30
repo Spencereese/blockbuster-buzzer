@@ -3,7 +3,8 @@
    Run from the repo root:  node tools/check-packs.js
    Covers trivia / quiz / pursuit / fib hunt / most likely to, plus
    punchline, priorities, dial in, wheel, road trip, close enough,
-   charades, who's the joke, blockbuster, and codenames word data.
+   charades, who's the joke, blockbuster, codenames word data, and
+   Bet the Board.
 
    Fails (exit 1) on: duplicate or near-duplicate entries (normalized
    case and punctuation), empty or malformed fields, trivia answer
@@ -430,6 +431,27 @@ const returnsCats = [];
 }));
 if (returnsCats.length) checkTextList("blockbuster.returnsCategories", returnsCats, { min: 24, maxLen: 80, minLen: 10 });
 
+/* ---------- Bet the Board ---------- */
+const wagers = loadWindow(["companions/wagers/pack.js"]);
+const wagersPack = (wagers.WagersPack && wagers.WagersPack.PACK) || [];
+if (wagersPack.length < 130) fail("wagers: has " + wagersPack.length + " questions (needs 130)");
+const seenWagers = [];
+wagersPack.forEach(function (row, i) {
+  const where = "wagers#" + (i + 1);
+  if (!row || typeof row.q !== "string") { fail(where + ": malformed"); return; }
+  if (!row.q.trim() || row.q.length > 180) fail(where + ": bad question length");
+  if (typeof row.a !== "number" || !isFinite(row.a) || row.a < 0) fail(where + ": answer must be a finite number >= 0");
+  if (typeof row.unit !== "string") fail(where + ": unit must be a string");
+  if (typeof row.note !== "string" || !row.note.trim()) fail(where + ": missing fun-fact note");
+  if (hasEmoji(row.q) || hasEmoji(row.note) || hasEmoji(row.unit)) fail(where + ": emoji is not allowed");
+  for (let s = 0; s < seenWagers.length; s++) {
+    if (nearDup(row.q, seenWagers[s].q)) { fail(where + ": duplicate of " + seenWagers[s].where); break; }
+  }
+  seenWagers.push({ q: row.q, where: where });
+  const give = givesAway(row.q || "", String(row.a));
+  if (give) fail(where + ": the answer is in the question (\"" + give + "\")");
+});
+
 /* ---------- Codenames word data ---------- */
 const cnPath = path.join(ROOT, "companions/codenames/words.js");
 if (!fs.existsSync(cnPath)) fail("codenames: companions/codenames/words.js is missing");
@@ -457,7 +479,7 @@ Object.keys(counts).forEach(function (set) {
     " | easy " + tiers[set][1] + ", medium " + tiers[set][2] + ", hard " + tiers[set][3]);
 });
 console.log("  punchline " + punchItems.length + " (family " + punchFamily + ", adults " + punchAdult + "), priorities packs checked, dial-in packs checked");
-console.log("  wheel " + puzzles.length + ", roadtrip " + roadPack.length + ", charades/wtj/close/blockbuster/codenames checked");
+console.log("  wheel " + puzzles.length + ", roadtrip " + roadPack.length + ", wagers " + wagersPack.length + ", charades/wtj/close/blockbuster/codenames checked");
 warnings.forEach(function (w) { console.log("warn  " + w); });
 errors.forEach(function (e) { console.log("ERROR " + e); });
 console.log(errors.length ? errors.length + " problem(s)" : "Packs OK");

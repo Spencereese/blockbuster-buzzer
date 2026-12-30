@@ -180,6 +180,13 @@
         '<path d="M50 28v44M28 50h44" stroke="#e8b84a" stroke-width="6" stroke-linecap="round"/>' +
         '<circle cx="50" cy="50" r="9" fill="#38d39f"/>')
     },
+    wagers: {
+      emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#071428"/>' +
+        '<rect x="6" y="10" width="36" height="28" rx="6" fill="#0a4d2c" stroke="#f5c518" stroke-width="2.4"/>' +
+        '<circle cx="18" cy="24" r="6" fill="#f5c518"/><circle cx="30" cy="24" r="6" fill="#fff6dc"/>'),
+      motif: svg("0 0 100 100", '<rect x="10" y="18" width="80" height="64" rx="12" fill="#0a4d2c" stroke="#f5c518" stroke-width="6"/>' +
+        '<circle cx="36" cy="50" r="14" fill="#f5c518"/><circle cx="64" cy="50" r="14" fill="#fff6dc"/>')
+    },
     dialin: {
       emblem: svg("0 0 48 48", '<rect width="48" height="48" rx="12" fill="#12161f"/>' + dialArt(24, 34, 18)),
       motif: svg("0 0 100 100", dialArt(50, 78, 46))
