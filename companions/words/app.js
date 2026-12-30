@@ -583,9 +583,8 @@ function renderLobby() {
     </ul>
     ${(wins.gold || wins.blue) ? `<p class="fine t-left">Wins: Gold ${wins.gold || 0} · Blue ${wins.blue || 0}</p>` : ""}
     <p class="fine t-left">${tlen ? tlen + "s turns" : "No timer"} · Clue-givers see the secret key. Everyone else taps words to suggest, and one captain per team confirms each guess.</p>
-    ${isHost() ? `<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>
-      <button type="button" class="btn btn-ghost" id="gear">Settings</button></div>
-      ${startOk ? "" : `<p class="fine t-left">Need at least two players on each team.</p>`}` : `<p class="bb-status">Waiting for the host to start.</p>`}`;
+    ${isHost() ? `<div class="wd-start-dock">${startOk ? "" : `<p class="fine wd-need">Need at least two players on each team.</p>`}<div class="bb-actions"><button type="button" class="btn btn-gold" id="start" ${startOk ? "" : "disabled"}>Start game</button>
+      <button type="button" class="btn btn-ghost" id="gear">Settings</button></div></div>` : `<p class="bb-status">Waiting for the host to start.</p>`}`;
 }
 
 function gridHtml(mode) {
@@ -728,7 +727,7 @@ function paintQuick(stage) {
   const on = isHost() && stage === "lobby" && !room.tvId;
   if (!slot || (!on && slot.hidden)) return;
   if (!on) { slot.hidden = true; return; }
-  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true });
+  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true, collapse: true });
   if (qh) go(qh);
   else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
 }

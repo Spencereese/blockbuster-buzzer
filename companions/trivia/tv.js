@@ -827,10 +827,15 @@
       var by = "";
       if (reveal) {
         cls += i === trivia.ri ? " is-right" : " is-wrong";
+        var faces = [];
         for (var j = 0; j < players.length; j++) {
           var r = results[players[j].pid];
-          if (r && r.p === i) who += avatarHtml(players[j], "tv-av-pick");
+          if (r && r.p === i) faces.push(players[j]);
         }
+        /* A crowd of pickers: a few round faces, then +N for the rest. */
+        var faceCap = faces.length > 3 ? 2 : faces.length;
+        for (var fj = 0; fj < faceCap; fj++) who += avatarHtml(faces[fj], "tv-av-pick");
+        if (faces.length > faceCap) who += '<span class="tv-choice-more">+' + (faces.length - faceCap) + "</span>";
         if (i === trivia.ri) {
           by = "The truth";
         } else {
@@ -928,6 +933,7 @@
       paintHtml(lockList, lockedHtml(players, flags, stage + trivia.attempt));
     }
     show(lockList, true);
+    lockList.className = lockList.className.replace(/\s*has-crowd/g, "") + (players.length > 4 ? " has-crowd" : "");
     /* Lots on screen (many fakes, a long tally): fold the big line into the kicker. */
     var compact = hasOpts || (stage === "vreveal" && countTally(trivia) > 3);
     setText(els["tv-buzz-kicker"], compact ? kicker + "  \u00b7  " + name : kicker);

@@ -1321,3 +1321,185 @@ body.is-pu-tv .tv-head {
 .tv-pu.is-reveal .tv-pu-pie { width: 4.6rem; height: 4.6rem; }
 .tv-pu-choice { font-size: 1.55rem; }
 .tv-pu-side { position: relative; }
+
+/* Drawn speaker, same as the other TV pages. */
+.tv-mute .tv-snd-ico { display: block; width: 1.7rem; height: 1.7rem; }
+.tv-mute .tv-snd-x { display: none; }
+.tv-mute[aria-pressed="true"] .tv-snd-waves { display: none; }
+.tv-mute[aria-pressed="true"] .tv-snd-x { display: inline; }
+
+/* First-timer TV fit: lobby, writing, voting and reveal stay inside the
+   safe area at 1920x1080 and 1280x720, with up to 8 long names. */
+.tv-lobby:not([hidden]) { -webkit-align-items: flex-start; align-items: flex-start; padding-top: 1.2rem; }
+.tv-lobby .tv-code { font-size: 7.6rem; margin-bottom: 0.2rem; }
+.tv-lobby .tv-steps { margin-bottom: 0.8rem; }
+.tv-lobby .tv-chips, body.is-couch .tv-lobby .tv-chips { max-height: none; }
+body.is-couch .tv-lobby .tv-chip { font-size: 1.9rem; padding: 0.35rem 1rem 0.35rem 0.45rem; margin: 0 0.5rem 0.5rem 0; }
+body.is-couch .tv-lobby .tv-av-chip { width: 2.6rem; height: 2.6rem; min-width: 2.6rem; max-width: 2.6rem; -webkit-flex-basis: 2.6rem; flex-basis: 2.6rem; }
+.tv-lobby .tv-qr { width: 24rem; height: 24rem; }
+.tv-lobby .tv-start { height: 4.6rem; }
+.tv-lobby .tv-start-row { margin-top: 0.8rem; }
+.tv-lobby .tv-games { margin-top: 0.4rem; }
+
+/* Monty and the mode tip sit in the top band; keep room for them without
+   pushing the player chips off the bottom. */
+body.gn-host-live #tv-game .tv-main,
+body.gn-tip-live #tv-game .tv-main { padding-top: 7.2rem; }
+body.gn-host-live #tv-game.is-reveal .tv-main,
+body.gn-tip-live #tv-game.is-reveal .tv-main { padding-top: 7.2rem; }
+
+/* Side scores: 8 couch rows plus the join line fit above the bottom edge. */
+body.is-couch #tv-game .tv-score { padding: 0.28rem 0.8rem; margin-bottom: 0.32rem; }
+body.is-couch #tv-game .tv-score .tv-av {
+  width: 2.3rem; height: 2.3rem; min-width: 2.3rem; max-width: 2.3rem;
+  -webkit-flex-basis: 2.3rem; flex-basis: 2.3rem;
+}
+body.is-couch #tv-game .tv-who { font-size: 1.7rem; }
+#tv-game .tv-join-small { margin-top: 0.4rem; }
+
+/* Player chips under the prompt: smaller couch avatars, two columns when names are long. */
+body.is-couch #tv-game .tv-locked .tv-av-lock,
+body.is-couch #tv-game .tv-locked .tv-av {
+  width: 2.2rem; height: 2.2rem; min-width: 2.2rem; max-width: 2.2rem;
+  -webkit-flex-basis: 2.2rem; flex-basis: 2.2rem; line-height: 2.2rem;
+}
+#tv-game .tv-locked .tv-lock {
+  font-size: 1.35rem;
+  padding: 0.22rem 0.8rem 0.22rem 0.28rem;
+  margin: 0 0.45rem 0.35rem 0;
+}
+#tv-game .tv-locked .tv-lock-pts { font-size: 1.25rem; }
+
+/* Fib Hunt answers with 5+ choices: couch-readable type, using the space
+   under the choices. 1.7rem is 34px at 1920x1080. */
+.tv-choices.is-many .tv-choice {
+  min-height: 4.8rem;
+  margin-bottom: 0.7rem;
+  padding: 0.55rem 0.9rem 0.55rem 4rem;
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+.tv-choices.is-many .tv-choice-letter {
+  top: 0.55rem;
+  left: 0.7rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  line-height: 2.5rem;
+  font-size: 1.45rem;
+}
+.tv-choices.is-many .tv-choice-text { max-height: 2.4em; }
+.tv-choices.is-many .tv-choice-by { font-size: 1.05rem; }
+
+/* Picker faces stay round. Couch avatars set min-width 3.6rem, which
+   stretched these small faces into ovals and pushed them off the tile. */
+body.is-couch .tv-choice-who .tv-av,
+body.is-couch .tv-choice-who .tv-av-pick,
+.tv-choices.is-many .tv-choice-who .tv-av,
+.tv-choice-who .tv-av-pick {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  max-width: 2rem;
+  line-height: 2rem;
+  -webkit-flex-basis: 2rem;
+  flex-basis: 2rem;
+  border-radius: 50%;
+}
+.tv-choice-more {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 0.15rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #f4fff6;
+}
+.tv-choice.is-wrong .tv-choice-more,
+.tv-choice.has-fooled .tv-choice-more { color: #ffd7c2; }
+
+/* Long fakes (up to 40 characters) need a third line at couch size. */
+.tv-choices.is-many .tv-choice-text { max-height: 3.6em; }
+/* "THE TRUTH" and author names get the line unless picker faces share it. */
+.tv-choices.is-many .tv-choice-by-text { max-width: 100%; }
+.tv-choices.is-many .tv-choice-by .tv-choice-who { vertical-align: middle; }
+
+/* Reveal results: three compact chips a row so 8 players stay on screen
+   under the larger answer tiles. */
+#tv-game .tv-locked.has-crowd .tv-lock.is-right,
+#tv-game .tv-locked.has-crowd .tv-lock.is-miss {
+  width: 31.5%;
+  box-sizing: border-box;
+  margin-right: 1.5%;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#tv-game .tv-locked.has-crowd .tv-lock.is-right .tv-lock-name,
+#tv-game .tv-locked.has-crowd .tv-lock.is-miss .tv-lock-name {
+  display: inline-block;
+  max-width: 8.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+/* Two round picker faces plus +N fit beside "THE TRUTH" on a third-width tile. */
+body.is-couch .tv-choices.is-many .tv-choice-who .tv-av,
+.tv-choices.is-many .tv-choice-who .tv-av-pick {
+  width: 1.7rem;
+  height: 1.7rem;
+  min-width: 1.7rem;
+  max-width: 1.7rem;
+  line-height: 1.7rem;
+  -webkit-flex-basis: 1.7rem;
+  flex-basis: 1.7rem;
+}
+.tv-choices.is-many .tv-choice { margin-bottom: 0.45rem; }
+#tv-game .tv-locked.has-crowd .tv-lock.is-right,
+#tv-game .tv-locked.has-crowd .tv-lock.is-miss { margin-bottom: 0.22rem; padding-top: 0.12rem; padding-bottom: 0.12rem; }
+#tv-game .tv-buzz { padding-top: 0.4rem; }
+
+/* Reveal results: four chips a row, two rows for 8 players. */
+#tv-game .tv-locked.has-crowd .tv-lock.is-right,
+#tv-game .tv-locked.has-crowd .tv-lock.is-miss {
+  width: 23.6%;
+  margin-right: 1.2%;
+  font-size: 1.15rem;
+}
+#tv-game .tv-locked.has-crowd .tv-lock.is-right .tv-lock-name,
+#tv-game .tv-locked.has-crowd .tv-lock.is-miss .tv-lock-name { max-width: 5.6rem; }
+body.is-couch #tv-game .tv-locked.has-crowd .tv-lock.is-right .tv-av,
+body.is-couch #tv-game .tv-locked.has-crowd .tv-lock.is-miss .tv-av {
+  width: 1.8rem; height: 1.8rem; min-width: 1.8rem; max-width: 1.8rem;
+  -webkit-flex-basis: 1.8rem; flex-basis: 1.8rem; line-height: 1.8rem;
+}
+
+/* Keep the +N beside the picker faces inside the truth tile. */
+body.is-couch .tv-choices.is-many .tv-choice-who .tv-av,
+.tv-choices.is-many .tv-choice-who .tv-av-pick {
+  width: 1.45rem;
+  height: 1.45rem;
+  min-width: 1.45rem;
+  max-width: 1.45rem;
+  line-height: 1.45rem;
+  margin-right: 0.12rem;
+}
+.tv-choices.is-many .tv-choice.is-right { padding-right: 0.45rem; }
+.tv-choices.is-many .tv-choice-more { font-size: 1rem; }
+
+/* Pursuit player faces stay round. Couch avatars set min-width and
+   max-width 3.6rem, which stretched the smaller Pursuit faces into ovals. */
+body.is-couch .tv-pu-av {
+  width: 2.6rem;
+  height: 2.6rem;
+  min-width: 2.6rem;
+  max-width: 2.6rem;
+  -webkit-flex-basis: 2.6rem;
+  flex-basis: 2.6rem;
+}
+body.is-couch .tv-pu-pies.has-many .tv-pu-av {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  max-width: 2.5rem;
+  -webkit-flex-basis: 2.5rem;
+  flex-basis: 2.5rem;
+}

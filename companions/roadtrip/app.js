@@ -14,6 +14,7 @@
   var E = window.RoadEngine;
   var db = null, uid = "", offset = 0, code = "", room = null, unwatch = null;
   var driverUid = "", driverDb = null, tickBusy = false, sawLink = false;
+  var driverWanted = null; /* null: follow the driver answer; true/false: the player's own choice */
   var NAME_KEY = "gn-road-name";
 
   function $(id) { return document.getElementById(id); }
@@ -135,12 +136,23 @@
     text("rt-status", "Question " + S.n);
     text("rt-q", S.qt || "");
     choices("rt-you", uid);
+    /* Opens by itself once the driver has an answer, but Hide still closes it. */
+    var driverOpen = driverWanted === null ? !!(driverUid && mine(driverUid) !== -1) : driverWanted;
+    var tg = $("rt-driver-toggle");
     if (driverTaken() && !driverUid) {
       $("rt-drive").innerHTML = "";
       show("rt-covered", true);
+      if (tg) tg.hidden = true;
     } else {
       show("rt-covered", false);
-      choices("rt-drive", driverUid || "driver");
+      if (tg) {
+        tg.hidden = false;
+        tg.setAttribute("aria-expanded", driverOpen ? "true" : "false");
+        tg.textContent = driverOpen ? "Hide driver answers" : "Answer for the driver";
+      }
+      if (driverOpen) choices("rt-drive", driverUid || "driver");
+      else $("rt-drive").innerHTML = "";
+      show("rt-drive", !!driverOpen);
     }
   }
   function tick() {
@@ -326,6 +338,12 @@
       if (!n) { text("rt-err", "Add your name."); return; }
       if (n === "Driver") { text("rt-err", "Pick another name."); return; }
       join(c, n);
+    });
+    var dtg = $("rt-driver-toggle");
+    if (dtg) dtg.addEventListener("click", function () {
+      var open = driverWanted === null ? !!(driverUid && mine(driverUid) !== -1) : driverWanted;
+      driverWanted = !open;
+      render();
     });
     document.addEventListener("click", function (ev) {
       var b = ev.target;

@@ -44,6 +44,12 @@
 .lb-fallback b { position: absolute; left: 8%; right: 8%; bottom: 10%; color: #fff; font: 800 15px/1.05 var(--display); text-shadow: 0 2px 8px #000; }
 .lb-game:active { transform: scale(.97); }
 .lb-game:disabled { opacity: .92; cursor: default; }
+.lb-games.is-guest .lb-game { opacity: .42; filter: grayscale(.7); cursor: default; box-shadow: none; }
+.lb-games.is-guest .lb-game:active { transform: none; }
+.lb-cup { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; text-decoration: none; }
+.lb-cup small { font-size: 12px; font-weight: 700; opacity: .9; }
+.lb-pad-cap { margin: 4px 0 8px; text-align: center; font-weight: 800; font-size: 15px; color: var(--ink, #f7f2ea); }
+.lb-pad-cap[hidden] { display: none; }
 .lb-wait { margin: 8px 0 4px; text-align: center; font-weight: 800; font-size: 16px; color: var(--ink, #f7f2ea); }
 .lb-miss { min-height: 62vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; padding: 24px 8px; }
 .lb-miss[hidden] { display: none; }

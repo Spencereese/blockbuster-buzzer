@@ -121,7 +121,7 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);
 const els = {};
-["connect", "error", "miss", "miss-title", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "games", "wait", "playlist-btn", "night", "end-night", "cup-link"].forEach((id) => { els[id] = $(id); });
+["connect", "error", "miss", "miss-title", "name-form", "name-in", "room", "qr", "code", "who", "qh-slot", "ontv", "pad", "pad-cap", "games", "wait", "playlist-btn", "night", "end-night", "cup-link"].forEach((id) => { els[id] = $(id); });
 
 let uid = "";
 let code = "";
@@ -239,6 +239,8 @@ function render() {
   }).join("");
   els.ontv.hidden = !tv;
   els.pad.hidden = !(host && tv);
+  if (els["pad-cap"]) els["pad-cap"].hidden = els.pad.hidden;
+  els.games.classList.toggle("is-guest", !host);
   els.night.hidden = !code;
   els["end-night"].hidden = !(host && tv);
   els["cup-link"].href = "../../cup.html?room=" + code;
@@ -485,7 +487,7 @@ async function boot() {
     await withRetry("auth", () => ensureUser());
   } catch (e) {
     els.connect.hidden = true;
-    setError("Couldn't connect. Check your internet.");
+    setError(/too.?many/i.test(String(e && (e.code || e.message) || "")) ? "Too many sign-ins from this network. Wait a few minutes and try again." : "Couldn't connect. Check your internet.");
     return;
   }
   uid = await settledUid();

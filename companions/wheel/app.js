@@ -902,8 +902,8 @@ function turnHtml() {
     }
     const hold = E.tossHold(S);
     return (hold ? '<p class="wl-waitbig">Toss-Up</p><p class="wl-toss-phone">' + esc(E.TOSS_RULE) + "</p>" : "") + tip +
-      (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p>' :
-      (hold ? "" : '<div class="bb-actions"><button type="button" class="btn btn-gold wl-buzz" id="act-solve">Buzz</button></div><p class="wl-toss-phone">Buzz in when you can solve</p>'));
+      (locked ? '<p class="wl-note">You\'re out of this Toss-Up.</p><p class="bb-status wl-toss-wait">Waiting for the other players.</p>' :
+      (hold ? '<div class="bb-actions"><button type="button" class="btn btn-gold wl-buzz" id="act-ready" disabled>Get ready...</button></div>' : '<div class="bb-actions"><button type="button" class="btn btn-gold wl-buzz" id="act-solve">Buzz</button></div><p class="wl-toss-phone">Buzz in when you can solve</p>'));
   }
   if (S.ph === "tosswon") {
     return '<p class="wl-waitbig">' + (S.tw ? esc(nameOf(S.tw)) + ' wins the Toss-Up!' : 'Nobody got it') + '</p>';
@@ -1381,7 +1381,7 @@ function paintQuick(stage) {
   const on = isHost() && !room.tvId;
   if (!slot) return;
   if (!on) { slot.hidden = true; return; }
-  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId) });
+  const go = (mod) => mod.paintTvSlot(slot, true, { getCode: () => code, join: true, hasTv: () => !!(room && room.tvId), collapse: stage !== "lobby" });
   if (qh) go(qh);
   else import("../quickhost.js").then((mod) => { qh = mod; go(mod); }).catch(() => {});
 }

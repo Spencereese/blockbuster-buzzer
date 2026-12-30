@@ -4323,9 +4323,24 @@ function paintForward(t, stage) {
     wedgeOver: !!wedgeWinner()
   }));
   const own = ["h-wager", "h-type", "h-fib"].some((id) => els[id] && !els[id].hidden && !els[id].closest("[hidden]"));
-  const back = !els.judge.hidden || own;
+  /* Early reveal stays available (someone may have left) but is not the
+     main button until someone has locked in or voted. */
+  const early = kind === "reveal" && !anyoneIn(t, stage);
+  btn.classList.toggle("is-early", early);
+  const back = !els.judge.hidden || own || early;
   btn.classList.toggle("btn-gold", !back);
   btn.classList.toggle("btn-ghost", back);
+}
+
+function anyoneIn(t, stage) {
+  const rows = playerRows(false);
+  if (!rows.length) return true;
+  let flags = stage === "question" ? t.locked : stage === "fvote" ? t.fvoted : stage === "vote" ? t.voted : stage === "fwrite" ? t.fdone : null;
+  /* No votes recorded yet means nobody is in, not everybody. */
+  if (!flags) flags = {};
+  if (stage === "question") return rows.some((row) => (t.locked || {})[row.pid] || (t.wlocked || {})[row.pid]);
+  if (stage === "fvote") return rows.some((row) => (t.fvoted || {})[row.pid] || (t.kn || {})[row.pid]);
+  return rows.some((row) => flags[row.pid]);
 }
 
 function openHost(on) {
@@ -5648,10 +5663,17 @@ function renderHostParty(t, stage) {
   setText(els["q-meta"], title + (stage === "round" || t.bluff ? "" : " · " + (n + 1) + " of " + total));
   setText(els["h-question"], stage === "round" ? title : (t.q || ""));
   const answerEl = els["h-answer"];
-  if (t.mode === "fib" && (stage === "fwrite" || stage === "fvote")) {
+  if (t.mode === "fib" && stage === "fvote") {
+    setText(answerEl, "Spot the truth");
+    answerEl.classList.remove("is-hidden-note");
+    answerEl.classList.add("is-spot");
+    answerEl.hidden = false;
+  } else if (t.mode === "fib" && stage === "fwrite") {
     setText(answerEl, "");
+    answerEl.classList.remove("is-spot");
     answerEl.hidden = true;
   } else if (stage === "freveal" && t.answer) {
+    answerEl.classList.remove("is-spot");
     setText(answerEl, "The truth: " + t.answer);
     answerEl.classList.remove("is-hidden-note");
     answerEl.hidden = false;

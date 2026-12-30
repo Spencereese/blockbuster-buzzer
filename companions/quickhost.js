@@ -165,6 +165,14 @@ export function paintTvSlot(slot, on, opts) {
   if (!slot) return;
   slot.hidden = !on;
   if (on) mountTvRow(slot, opts);
+  /* A row mounted in the lobby folds its steps away once play starts. */
+  if (on && opts && opts.collapse && slot.dataset.qhOpen !== "0") {
+    const how = slot.querySelector(".qh-tv-how");
+    const btn = slot.querySelector('[data-qh="tv"]');
+    if (how) how.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  if (opts) slot.dataset.qhOpen = opts.collapse ? "0" : "1";
 }
 
 
@@ -237,6 +245,7 @@ export function mountTvRow(el, opts) {
       pairing = false;
     }
   };
+  const slot0Collapsed = () => el.dataset.qhOpen === "0" || !!opts.collapse;
   let castOk = false;
   let cs = null;
   const showHow = () => {
@@ -244,10 +253,22 @@ export function mountTvRow(el, opts) {
     how.hidden = false;
     tvBtn.setAttribute("aria-expanded", "true");
   };
-  showHow();
+  const hideHow = () => {
+    how.hidden = true;
+    tvBtn.setAttribute("aria-expanded", "false");
+  };
+  /* collapse: start with the steps tucked behind Show on TV, and let that
+     button open and close them (when this browser can't cast). */
+  if (opts.collapse) hideHow(); else showHow();
   tvBtn.addEventListener("click", async () => {
     say("");
-    if (!castOk || !cs) { showHow(); return; }
+    if (!castOk || !cs) {
+      if (tvBtn.getAttribute("aria-expanded") === "false") showHow();
+      else if (how.hidden) showHow();
+      else if (slot0Collapsed()) hideHow();
+      else showHow();
+      return;
+    }
     tvBtn.disabled = true;
     try {
       const tv = await cs.castForCode();

@@ -134,6 +134,8 @@
     var t = errText(err).toLowerCase();
     if (!t) return true;
     if (/permission|denied|invalid|expired|not.?found|taken/.test(t)) return false;
+    /* Firebase's sign-up limit: retrying only adds more attempts. */
+    if (/too.?many/.test(t)) return false;
     return /network|offline|unavailable|timeout|timed out|disconnect|auth\/network|auth\/too-many|internal|busy|try again|failed to fetch|client is offline/.test(t) || t === "error";
   }
 

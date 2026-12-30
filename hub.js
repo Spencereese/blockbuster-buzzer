@@ -279,7 +279,7 @@
             setTimeout(function () { attempt(n + 1); }, P.retryWait(n));
             return;
           }
-          sayJoin("Couldn't join. Check your internet and try again.", joinCode);
+          sayJoin(/too.?many/i.test(String(err && (err.code || err.message) || "")) ? "Too many sign-ins from this network. Wait a few minutes and try again." : "Couldn't join. Check your internet and try again.", joinCode);
           joinBusy = false;
           if (btn && document.body.contains(btn)) btn.disabled = false;
         });

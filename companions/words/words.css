@@ -60,6 +60,18 @@
 .wd-win.is-gold { color: #f5c518; }
 .wd-win.is-blue { color: #8cc0ff; }
 .wd .bb-actions .btn { flex: 1; }
+.wd .wd-need { margin: 0 0 8px; text-align: center; font-weight: 800; color: var(--ink, #f7f0d4); }
+/* Keep Start and its disabled reason together on screen, even when the
+   lobby column runs past the bottom of a short phone. */
+.wd #play:not(.is-ingame) .wd-start-dock {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 8px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg, #050814);
+}
+.wd #play:not(.is-ingame) .wd-start-dock .bb-actions { margin-top: 0; }
 
 /* Fill the phone. The grid used to sit in the top third and leave the rest blank. */
 .wd #play {

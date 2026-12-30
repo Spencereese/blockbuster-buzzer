@@ -72,8 +72,16 @@ function playAsGuest() {
   stepSetup();
 }
 
+/* Back only makes sense when this phone already played: a returning visit
+   or Profile's "Sign in or switch" (?welcome=1). */
+function hadSession() {
+  if (forced) return true;
+  try { return !!(loginChoice() || localStorage.getItem("gn-profile-set")); } catch (e) { return false; }
+}
+
 function stepLogin(message) {
   const el = open();
+  const priorSession = hadSession();
   const appleNote = APPLE_SIGNIN_ENABLED && homeScreenApp()
     ? "<p class=\"fine wl-note\">If Apple's page gets stuck, close it and reopen Game Night.</p>"
     : "";
@@ -82,12 +90,12 @@ function stepLogin(message) {
       '<img class="wl-logo" src="icon-192.png" alt="" width="96" height="96">' +
       '<h1 id="welcome-title" class="wl-title">Game Night</h1>' +
       '<div class="wl-actions">' +
+        '<button type="button" class="btn btn-gold" id="wl-guest">Play as guest</button>' +
         (APPLE_SIGNIN_ENABLED ? '<button type="button" class="btn btn-apple" data-sign="apple">' + APPLE + "Continue with Apple</button>" : "") +
         appleNote +
         '<button type="button" class="btn btn-google" data-sign="google">' + GOOGLE + "Continue with Google</button>" +
         (EMAIL_SIGNIN_ENABLED ? '<button type="button" class="btn btn-ghost" id="wl-email">Continue with email</button>' : "") +
-        '<button type="button" class="btn btn-ghost" id="wl-guest">Play as guest</button>' +
-        '<a class="btn btn-ghost" id="wl-home" href="index.html">Back to Game Night</a>' +
+        (priorSession ? '<a class="btn btn-ghost" id="wl-home" href="index.html">Back to Game Night</a>' : "") +
         '<button type="button" class="text-btn" id="wl-alt">Having trouble? Use Google or email</button>' +
       "</div>" +
       '<div id="wl-email-box" hidden></div>' +
@@ -117,7 +125,7 @@ function stepLogin(message) {
     lock(false);
   });
   const home = el.querySelector("#wl-home");
-  home.addEventListener("click", function (event) {
+  if (home) home.addEventListener("click", function (event) {
     event.preventDefault();
     playAsGuest();
   });
