@@ -39,7 +39,8 @@
     vault: "companions/vault/tv.html",
     blitz: "companions/blitz/tv.html",
     wagers: "companions/wagers/tv.html",
-    mole: "companions/mole/tv.html"
+    mole: "companions/mole/tv.html",
+    survey: "companions/survey/tv.html"
   };
   /* Same starting shapes the game TV pages make for their own rooms. */
   function seed(id) {
@@ -60,6 +61,7 @@
     if (id === "dungeons") return { dungeons: { stage: "lobby" } };
     if (id === "ringout") return { ringout: { stage: "lobby", bots: 0 } };
     if (id === "mole") return { mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } } };
+    if (id === "survey") return { survey: { g: { stage: "lobby" }, cfg: { pack: "mix", rounds: 3, mul: true, fm: true } } };
     if (id === "vault") return { vault: { stage: "lobby" } };
     if (id === "blitz") return { blitz: { stage: "lobby" } };
     if (id === "wagers") return { wagers: { stage: "lobby" } };

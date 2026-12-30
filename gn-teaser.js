@@ -108,7 +108,7 @@
     return '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 26"/>';
   }
 
-  var STAGE_BASE = { blitz: "#0d111a", trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", vault: "#0d0f14", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", priorities: "#0c1a1c", mole: "#0d111a", wtj: "#070e2a", ridgefire: "#070d22", dialin: "#12161f", wagers: "#071428" };
+  var STAGE_BASE = { survey: "#071433", blitz: "#0d111a", trivia: "#14062e", roadtrip: "#0c1220", wheel: "#1a0626", close: "#062b35", blockbuster: "#040922", take5tv: "#f08a00", vault: "#0d0f14", words: "#0f1e4a", halls: "#0a1c11", dungeons: "#140c1c", ringout: "#12080c", charades: "#3a0d2e", doodle: "#1d0f33", punchline: "#16080e", priorities: "#0c1a1c", mole: "#0d111a", wtj: "#070e2a", ridgefire: "#070d22", dialin: "#12161f", wagers: "#071428" };
 
   /* ---------- the scenes (1600 x 900, subject on the right like the TV art) ---------- */
   /* ---------- Ridgefire: coastal radar ridge at night (drawn) ---------- */
@@ -238,6 +238,21 @@
       out += lay("gt-tick", 800, 405, 170, 90, '<path d="M0 8L160 45L0 82Z" fill="#000" opacity=".35" transform="translate(5 9)"/><path d="M0 8L160 45L0 82Z" fill="#fff" stroke="#f5c518" stroke-width="5" stroke-linejoin="round"/>', "transform-origin:95% 50%;");
       var coin = function (x, y, ms) { return lay("gt-rise", x, y, 130, 130, '<circle cx="65" cy="65" r="56" fill="#b8860b"/><circle cx="65" cy="62" r="54" fill="' + f("cg") + '"/>' + txt("titan", "$", 80, "#8a5a00", { x: 65, y: 92, a: "m" }), d0(ms), lin("cg", [[0, "#fff09a"], [1, "#e8a800"]])); };
       out += coin(560, 600, 0) + coin(700, 640, 1100) + coin(460, 480, 2000);
+      return out;
+    },
+
+    survey: function () {
+      var out = lay("", 0, 0, 1600, 900,
+        '<rect width="1600" height="900" fill="' + f("bg") + '"/>' + rays(800, 420, 24, "rgba(255,255,255,0.04)") + '<circle cx="800" cy="380" r="420" fill="' + f("gl") + '"/>' + vig(),
+        "", rad("bg", [[0, "#1a3f8a"], [0.5, "#0c2a62"], [1, "#071433"]], 'cx="50%" cy="38%" r="80%"') + rad("gl", [[0, "#f0c14a", 0.35], [1, "#f0c14a", 0]]) + VIG());
+      out += lay("", 280, 160, 1040, 560, '<rect x="20" y="20" width="1000" height="520" rx="28" fill="#0c1c40" stroke="#f0c14a" stroke-width="10"/>');
+      function slot(x, y, n, open) {
+        return '<g transform="translate(' + x + " " + y + ')"><rect width="460" height="70" rx="10" fill="' + (open ? "#10244f" : "#c9a24a") + '" stroke="#f3d98a" stroke-width="4"/>' + txt("russo", String(n), 28, open ? "#f0c14a" : "#1a1408", { x: 28, y: 46 }) + (open ? txt("archivo", "ANSWER", 22, "#f7f1d8", { x: 80, y: 46 }) : "") + "</g>";
+      }
+      out += lay("gt-bob", 340, 220, 920, 420, slot(0, 0, 1, true) + slot(460, 0, 2, false) + slot(0, 90, 3, true) + slot(460, 90, 4, false) + slot(0, 180, 5, false) + slot(460, 180, 6, false));
+      out += lay("gt-press", 700, 40, 200, 90, '<rect x="10" y="10" width="180" height="70" rx="16" fill="#1a1408" stroke="#f0c14a" stroke-width="5"/>' + txt("titan", "100", 42, "#ffe08a", { x: 100, y: 62, a: "m" }));
+      out += lay("gt-float", 80, 620, 220, 180, '<rect x="20" y="20" width="180" height="140" rx="18" fill="#3a2a08" stroke="#f0c14a" stroke-width="6"/>' + txt("russo", "GOLD", 28, "#ffe08a", { x: 110, y: 100, a: "m" }));
+      out += lay("gt-float gt-f2", 1300, 620, 220, 180, '<rect x="20" y="20" width="180" height="140" rx="18" fill="#0c2a62" stroke="#7eb0ff" stroke-width="6"/>' + txt("russo", "BLUE", 28, "#d6e6ff", { x: 110, y: 100, a: "m" }));
       return out;
     },
 
@@ -678,6 +693,7 @@
     roadtrip: { card: [520, 180, 1000], stage: [480, 80, 1080] },
     wheel: { card: [820, 250, 1000], stage: [760, 160, 1000] },
     close: { card: [640, 220, 960], stage: [620, 120, 980] },
+    survey: { card: [520, 120, 1040], stage: [500, 40, 1080] },
     blockbuster: { card: [620, 170, 980], stage: [560, 60, 1040] },
     take5tv: { card: [600, 170, 1000], stage: [600, 110, 1000] },
     words: { card: [640, 30, 960], stage: [620, 0, 980] },
@@ -698,7 +714,7 @@
   };
 
   /* ---------- how-to-play stickers (96 x 96, drawn like the scenes) ---------- */
-  var BACK = { blitz: ["#2a2412", "#0d111a"], trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], vault: ["#2c2414", "#0d0f14"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], priorities: ["#1a6a62", "#0c1a1c"], mole: ["#1a2438", "#0d111a"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"], dialin: ["#5b4bdb", "#12161f"], wagers: ["#0a4d2c", "#071428"] };
+  var BACK = { survey: ["#1a3f8a", "#071433"], blitz: ["#2a2412", "#0d111a"], trivia: ["#8d3cf0", "#3d1288"], roadtrip: ["#24365c", "#0c1220"], wheel: ["#7a2a9a", "#1a0626"], close: ["#12787f", "#062b35"], blockbuster: ["#1a3f86", "#040922"], take5tv: ["#ffd84a", "#f08a00"], vault: ["#2c2414", "#0d0f14"], words: ["#2f56c0", "#0f1e4a"], halls: ["#2a6a3a", "#0a1c11"], dungeons: ["#6a2f94", "#140c1c"], ringout: ["#8a2430", "#12080c"], charades: ["#8a2266", "#3a0d2e"], doodle: ["#7c4dcc", "#1d0f33"], punchline: ["#6a1830", "#16080e"], priorities: ["#1a6a62", "#0c1a1c"], mole: ["#1a2438", "#0d111a"], wtj: ["#2a4aa8", "#0b1430"], ridgefire: ["#1b2f63", "#070d22"], dialin: ["#5b4bdb", "#12161f"], wagers: ["#0a4d2c", "#071428"] };
   function sticker(id, n, body, defs) {
     var b = BACK[id.replace(/p\d$/, "")];
     return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><defs><linearGradient id="gts-' + id + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[0] + '"/><stop offset="1" stop-color="' + b[1] + '"/></linearGradient>' + (defs || "") + '</defs><rect width="96" height="96" rx="22" fill="url(#gts-' + id + n + ')"/><rect x="2" y="2" width="92" height="92" rx="20" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>' + body + "</svg>";
@@ -738,6 +754,11 @@
       }],
       ["Letter", function (id) { return sticker(id, 2, tilePic(48, 50, 50, 58, -5, "#f4ead2", "", "") + txt("archivo", "A", 44, "#2a0a3a", { x: 48, y: 66, a: "m", rot: -5 })); }],
       ["Solve", function (id) { return sticker(id, 3, tilePic(23, 58, 26, 32, -6, "#f4ead2", "W", "#2a0a3a", 20) + tilePic(48, 56, 26, 32, 0, "#f4ead2", "I", "#2a0a3a", 20) + tilePic(73, 58, 26, 32, 6, "#f4ead2", "N", "#2a0a3a", 20) + '<path d="' + starPath(48, 24, 14, 6) + '" fill="url(#sg' + id + ')" stroke="#fff3c4" stroke-width="1.6" stroke-linejoin="round"/>', goldG("sg", id)); }]
+    ],
+    survey: [
+      ["Buzz in", buzzerPic],
+      ["Answer", function (id) { return sticker(id, 2, '<rect x="12" y="28" width="72" height="40" rx="8" fill="#10244f" stroke="#f0c14a" stroke-width="3"/>' + txt("archivo", "TOP", 18, "#ffe08a", { x: 48, y: 54, a: "m" })); }],
+      ["Steal", function (id) { return sticker(id, 3, '<path d="M28 28 L68 68 M68 28 L28 68" fill="none" stroke="#ff8a7a" stroke-width="10" stroke-linecap="round"/>'); }]
     ],
     close: [
       ["Guess", function (id) { return sticker(id, 1, '<rect x="11" y="31" width="74" height="38" rx="12" fill="#000" opacity=".28" transform="translate(2 4)"/><rect x="11" y="31" width="74" height="38" rx="12" fill="#fff"/>' + txt("russo", "1,200", 26, "#0b3c49", { x: 48, y: 59, a: "m" })); }],
@@ -863,6 +884,7 @@
     roadtrip: { href: "companions/roadtrip/index.html", accent: "#ffe56a", ink: "#1a1408", base: "#0c1220" },
     wheel: { href: "companions/wheel/index.html", accent: "#f5c518", ink: "#2a1646", base: "#1a0626" },
     close: { href: "companions/close/index.html", accent: "#ff9f1c", ink: "#2a1608", base: "#062b35" },
+    survey: { href: "companions/survey/index.html", accent: "#f0c14a", ink: "#1a1408", base: "#071433" },
     blockbuster: { href: "companions/blockbuster/index.html", accent: "#f5c518", ink: "#0a1224", base: "#040922" },
     take5tv: { href: "companions/take5tv/index.html", accent: "#ffd84a", ink: "#7a0a1c", base: "#5a0c18" },
     words: { href: "companions/words/index.html", accent: "#ffd54a", ink: "#1a2c70", base: "#0f1e4a" },

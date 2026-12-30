@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Survey Showdown · Game Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071433">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- TV view for Survey Showdown. ES5 script, Firebase 8, remote navigation. -->
+<body class="tv">
+<div class="sv-bulbs" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="tv-safe">
+  <header class="tv-head">
+    <p class="tv-brand">Game Night <span>Survey Showdown</span></p>
+    <p class="tv-room" id="tv-room"></p>
+    <div class="tv-tools">
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-mute" data-gn-mute aria-pressed="false">Sound on</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-full">Full screen</button>
+      <button type="button" class="tv-btn tv-small tv-focus" id="tv-change" hidden>Back</button>
+    </div>
+  </header>
+
+  <section class="tv-panel" id="tv-msg" hidden>
+    <p class="tv-lede" id="tv-msg-text">Connecting…</p>
+    <button type="button" class="tv-btn tv-gold tv-focus tv-home" id="tv-home" hidden>Home</button>
+  </section>
+
+  <section class="tv-panel tv-lobby" id="tv-lobby" hidden>
+    <div class="tv-lobby-copy">
+      <h1 class="sv-logo">Survey <em>Showdown</em></h1>
+      <p class="sv-sub">Two teams. One board. Buzz in and steal the bank.</p>
+      <p class="tv-kicker">Room code</p>
+      <p class="tv-code" id="tv-code-big"></p>
+      <p class="tv-kicker tv-count" id="tv-count">Waiting for players</p>
+      <div class="sv-teams" id="tv-teams"></div>
+      <p class="sv-cfg" id="sv-cfg"></p>
+      <div class="sv-gear" id="sv-gear" hidden>
+        <button type="button" class="tv-btn tv-focus sv-opt" id="sv-opt-pack"></button>
+        <button type="button" class="tv-btn tv-focus sv-opt" id="sv-opt-rounds"></button>
+        <button type="button" class="tv-btn tv-focus sv-opt" id="sv-opt-mul"></button>
+        <button type="button" class="tv-btn tv-focus sv-opt" id="sv-opt-fm"></button>
+      </div>
+      <div class="tv-start-row">
+        <button type="button" class="tv-btn tv-gold tv-focus tv-start" id="tv-start" disabled>Play</button>
+        <button type="button" class="tv-btn tv-focus sv-gear-btn" id="tv-gear" aria-expanded="false" aria-label="Game settings">Settings</button>
+        <p class="tv-start-note" id="tv-start-note"></p>
+      </div>
+    </div>
+    <div class="tv-qr-box">
+      <div id="tv-qr" class="tv-qr" role="img" aria-label="QR code to join"></div>
+      <p class="tv-qr-cap">Scan to join</p>
+    </div>
+  </section>
+
+  <section class="tv-panel sv-game" id="tv-game" hidden>
+    <div class="sv-top">
+      <div class="sv-pod sv-gold" id="sv-gold"><p>Gold</p><b id="sv-gold-sc">0</b></div>
+      <div class="sv-bank" id="sv-bank"><span>Round bank</span><b id="sv-bank-n">0</b></div>
+      <div class="sv-pod sv-blue" id="sv-blue"><p>Blue</p><b id="sv-blue-sc">0</b></div>
+    </div>
+    <p class="sv-prompt" id="sv-prompt"></p>
+    <p class="sv-phase" id="sv-phase"></p>
+    <div class="sv-board" id="sv-board"></div>
+    <div class="sv-strikes" id="sv-strikes" aria-hidden="true"></div>
+    <div class="sv-fm" id="sv-fm" hidden></div>
+    <p class="sv-clock" id="sv-clock"></p>
+  </section>
+
+  <section class="tv-panel tv-over" id="tv-over" hidden>
+    <p class="tv-kicker">Final scores</p>
+    <h1 class="sv-winner" id="sv-winner"></h1>
+    <p class="sv-final" id="sv-final"></p>
+    <div class="tv-start-row">
+      <button type="button" class="tv-btn tv-gold tv-focus" id="tv-again">Play again</button>
+      <p class="tv-start-note" id="tv-again-note"></p>
+    </div>
+  </section>
+</div>
+<div class="sv-x" id="sv-x" hidden aria-hidden="true">
+  <svg viewBox="0 0 200 200" focusable="false"><path d="M40 40 L160 160 M160 40 L40 160" fill="none" stroke="#ff3b3b" stroke-width="28" stroke-linecap="round"/></svg>
+</div>
+<noscript><p style="padding:5vh 5vw">Game Night needs JavaScript.</p></noscript>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="../../gn-bridge.js"></script>
+<script src="../../gn-wake.js"></script>
+<script src="../../gn-sound.js"></script>
+<script src="../../gn-life.js"></script>
+<script src="../../gn-house.js"></script>
+<script src="../trivia/qrcode.min.js"></script>
+<script src="packs.js"></script>
+<script src="engine.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
