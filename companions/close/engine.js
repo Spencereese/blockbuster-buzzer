@@ -218,14 +218,19 @@
     }
     return { lo: lo, hi: hi, int: dp === 0, dp: dp, kind: kind };
   }
-  /* Far enough from the answer that Higher/Lower is a real guess. */
-  function anchorSep(a, b) {
+  /* Higher/Lower decoys sit close to the answer so the call is a real
+     guess: 1-3 off for small integers, otherwise about 8-30% relative. */
+  function hiloBand(a) {
     var x = Math.abs(a);
-    if (b.kind === "pct") return 10;
-    if (b.kind === "year" || b.kind === "bce") return Math.min(40, Math.max(15, Math.round(x * 0.02)));
-    if (b.kind === "age") return Math.max(8, Math.round(x * 0.12));
-    if (x < 30) return Math.max(2, Math.round(x * 0.2));
-    return Math.max(4, Math.round(x * 0.15));
+    var minOff, maxOff;
+    if (x < 20) {
+      minOff = 1;
+      maxOff = 3;
+    } else {
+      minOff = Math.max(1, Math.round(x * 0.08));
+      maxOff = Math.max(minOff, Math.round(x * 0.30));
+    }
+    return { min: minOff, max: maxOff };
   }
   function snapNum(n, intMode, dp) {
     if (!isFinite(n)) return 0;
@@ -240,7 +245,8 @@
     return dest;
   }
   /* The number Higher/Lower offers. Inside the question's range, off the
-     answer, and off the bounds so neither button is impossible. */
+     answer, off zero, and close enough that Higher vs Lower is a coin flip
+     unless you know the fact. rng keeps a seeded call deterministic. */
   function hiloAnchor(fact, rng) {
     rng = rng || Math.random;
     var b = bounds(fact);
@@ -255,52 +261,47 @@
       if (b.kind === "pct" || b.kind === "year" || b.kind === "bce" || span >= 80) pad = 5;
       else if (span >= 24) pad = 2;
     }
-    var sep = anchorSep(a, b);
-    var usePad = pad;
-    var openLo, openHi, lowOk, highOk, guard = 0;
-    function measure() {
-      openLo = b.lo + usePad;
-      openHi = b.hi == null ? null : b.hi - usePad;
-      lowOk = openLo <= a - sep;
-      highOk = openHi == null || a + sep <= openHi;
-    }
-    measure();
-    while (!lowOk && !highOk && guard < 80) {
-      guard += 1;
-      if (sep > 1) sep = intMode ? Math.max(1, sep - 1) : sep * 0.5;
-      else if (usePad > 1) usePad -= 1;
-      else break;
-      measure();
+    var band = hiloBand(a);
+    var openLo = b.lo + pad;
+    var openHi = b.hi == null ? null : b.hi - pad;
+    if (!(openLo > 0)) openLo = intMode ? 1 : 0.1;
+    var lowRoom = a - openLo;
+    var highRoom = openHi == null ? band.max : (openHi - a);
+    var lowOk = lowRoom >= 1;
+    var highOk = highRoom >= 1;
+    var minOff = band.min;
+    var maxOff = band.max;
+    if (lowRoom < minOff && highRoom < minOff) minOff = 1;
+    lowOk = lowRoom >= minOff;
+    highOk = highRoom >= minOff;
+    if (!lowOk && !highOk) {
+      minOff = 1;
+      lowOk = lowRoom >= 1;
+      highOk = highRoom >= 1;
     }
     if (!lowOk && !highOk) {
       if (b.hi == null || a + 1 < b.hi) return snapNum(a + 1, intMode, b.dp);
-      return snapNum(a - 1, intMode, b.dp);
+      return snapNum(Math.max(1, a - 1), intMode, b.dp);
     }
     var side = (lowOk && highOk) ? (rng() < 0.5 ? "lo" : "hi") : (highOk ? "hi" : "lo");
     var roll = rng();
-    var endLo = side === "lo" ? openLo : a + sep;
-    var endHi = side === "lo" ? a - sep : (openHi == null ? Math.max(a + sep, a * (1.35 + roll)) : openHi);
-    if (!(endHi > endLo)) endHi = endLo;
-    var classic = side === "hi" ? a * (1.3 + roll * 0.9) : a * (0.4 + roll * 0.35);
-    var pick = (classic >= endLo && classic <= endHi) ? classic : (endLo + (endHi - endLo) * (0.3 + roll * 0.4));
-    var dec = snapNum(pick, intMode, b.dp);
-    if (intMode && dec >= 10) {
-      var rounded = nice(Math.max(dec, 1));
-      if (rounded >= endLo && rounded <= endHi && rounded !== a) dec = rounded;
-    }
-    if (dec < endLo || dec > endHi || dec === a) dec = snapNum((endLo + endHi) / 2, intMode, b.dp);
-    if (intMode) {
-      if (dec < endLo) dec = Math.ceil(endLo);
-      if (dec > endHi) dec = Math.floor(endHi);
-    }
-    if (dec === a || !(dec > b.lo) || (b.hi != null && !(dec < b.hi))) {
-      dec = (highOk && (b.hi == null || a + Math.max(sep, 1) < b.hi)) ? a + Math.max(sep, 1) : a - Math.max(sep, 1);
+    var room = side === "lo" ? lowRoom : highRoom;
+    var hiOff = Math.min(maxOff, room);
+    var loOff = Math.min(minOff, hiOff);
+    if (loOff < 1) loOff = 1;
+    if (hiOff < loOff) hiOff = loOff;
+    var off = loOff + roll * (hiOff - loOff);
+    if (intMode) off = Math.max(1, Math.round(off));
+    var dec = snapNum(side === "lo" ? a - off : a + off, intMode, b.dp);
+    if (dec < openLo) dec = snapNum(openLo, intMode, b.dp);
+    if (openHi != null && dec > openHi) dec = snapNum(openHi, intMode, b.dp);
+    if (!(dec > 0)) dec = intMode ? 1 : 0.1;
+    if (intMode) dec = Math.round(dec);
+    if (dec === a) {
+      if (highOk && (b.hi == null || a + 1 < b.hi)) dec = a + 1;
+      else dec = Math.max(1, a - 1);
       dec = snapNum(dec, intMode, b.dp);
     }
-    if (!(dec > b.lo)) dec = b.lo + (intMode ? 1 : 0.1);
-    if (b.hi != null && !(dec < b.hi)) dec = b.hi - (intMode ? 1 : 0.1);
-    if (intMode) dec = Math.round(dec);
-    if (dec === a) dec = (b.hi == null || a + 1 < b.hi) ? a + 1 : a - 1;
     var plain = b.kind === "year" || b.kind === "bce";
     var face = 0;
     while (fmt(dec, plain) === fmt(a, plain) && face < 12) {
@@ -308,11 +309,12 @@
       var bump = Math.max(1, Math.round(Math.abs(a) * 0.05) || 1);
       dec = side === "hi" ? dec + bump : dec - bump;
       if (intMode) dec = Math.round(dec);
-      if (!(dec > b.lo) || (b.hi != null && !(dec < b.hi))) break;
+      if (!(dec > 0) || !(dec > b.lo) || (b.hi != null && !(dec < b.hi))) break;
     }
-    if (!(dec > b.lo)) dec = b.lo + 1;
+    if (!(dec > 0) || !(dec > b.lo)) dec = Math.max(1, b.lo + 1);
     if (b.hi != null && !(dec < b.hi)) dec = b.hi - 1;
-    if (dec === a) dec = (b.hi == null || a + 1 < b.hi) ? a + 1 : a - 1;
+    if (intMode) dec = Math.round(dec);
+    if (dec === a || !(dec > 0)) dec = (b.hi == null || a + 1 < b.hi) ? a + 1 : Math.max(1, a - 1);
     return dec;
   }
   /* Same digits the answer uses: years plain, percents with %, big counts
@@ -1116,7 +1118,7 @@
   root.CloseEngine = {
     AVATARS: AVATARS, T: T, REV: REV, BOARD: BOARD, PTS: PTS, NAMES: NAMES, HILO_LINKS: HILO_LINKS, MAXV: MAXV,
     fmt: fmt, parseDec: parseDec, isYear: isYear, nice: nice, withUnit: withUnit, num: num, clamp: clamp, plan: plan, cleanCfg: cleanCfg,
-    bounds: bounds, hiloAnchor: hiloAnchor, hiloLabel: hiloLabel, limitNum: limitNum, nextDigits: nextDigits,
+    bounds: bounds, hiloBand: hiloBand, hiloAnchor: hiloAnchor, hiloLabel: hiloLabel, limitNum: limitNum, nextDigits: nextDigits,
     scoreGuess: scoreGuess, scoreRange: scoreRange, scoreHilo: scoreHilo, scoreShow: scoreShow,
     trueTip: trueTip, fakeTip: fakeTip, newGame: newGame, tick: tick, eligible: eligible, role: role,
     inputOf: inputOf, locked: locked, winners: winners, ranked: ranked, factById: factById, factPool: factPool,

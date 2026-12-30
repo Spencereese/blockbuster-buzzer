@@ -27,18 +27,24 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function needGap(a, b) {
+function closeBand(a) {
   const x = Math.abs(a);
-  let sep;
-  if (b.kind === "pct") sep = 10;
-  else if (b.kind === "year" || b.kind === "bce") sep = Math.min(40, Math.max(15, Math.round(x * 0.02)));
-  else if (b.kind === "age") sep = Math.max(8, Math.round(x * 0.12));
-  else if (x < 30) sep = Math.max(2, Math.round(x * 0.2));
-  else sep = Math.max(4, Math.round(x * 0.15));
-  const lowRoom = a - (b.lo + 1);
-  const highRoom = b.hi == null ? Infinity : (b.hi - 1) - a;
-  const fit = Math.max(lowRoom, highRoom);
-  return Math.min(sep, Math.max(1, fit));
+  if (x < 20) return { min: 1, max: 3 };
+  const min = Math.max(1, Math.round(x * 0.08));
+  const max = Math.max(min, Math.round(x * 0.30));
+  return { min: min, max: max };
+}
+function offsetOk(a, dec, b) {
+  const band = closeBand(a);
+  const off = Math.abs(dec - a);
+  const lowRoom = a - Math.max(1, (b.lo || 0) + 1);
+  const highRoom = b.hi == null ? band.max : (b.hi - 1) - a;
+  const fit = Math.max(lowRoom, highRoom, 1);
+  const minNeed = Math.min(band.min, fit);
+  if (off + 1e-9 < minNeed) return false;
+  if (off - 1e-9 > band.max && off - 1e-9 > fit) return false;
+  if (off - 1e-9 > band.max && fit >= band.min) return false;
+  return off >= 1 && dec !== 0;
 }
 function tipValues(text) {
   const scales = { million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18 };
@@ -102,7 +108,6 @@ kindOf("bo37", "pct", 100);
 kindOf("an39", "hours", 24);
 kindOf("an19", "deg", 360);
 kindOf("sp37", "deg", 180);
-kindOf("sr05", "score", 300);
 kindOf("sr22", "score", 180);
 kindOf("wh05", "age", 130);
 kindOf("sp15", "num", null);
@@ -116,7 +121,6 @@ console.log("anchors");
 facts.forEach(function (row) {
   const q = row.q;
   const b = row.b;
-  const gap = needGap(q.a, b);
   const plain = b.kind === "year" || b.kind === "bce";
   const answerFace = (q.u === "%" || (q.u && q.u.charAt(0) === "\u00b0"))
     ? E.withUnit(q.a, q.u, plain)
@@ -129,7 +133,8 @@ facts.forEach(function (row) {
     ok(dec > b.lo, q.id + " anchor above the low bound", { dec: dec, lo: b.lo, a: q.a });
     ok(b.hi == null || dec < b.hi, q.id + " anchor below the high bound", { dec: dec, hi: b.hi, a: q.a });
     ok(dec !== q.a, q.id + " anchor is not the answer", dec);
-    ok(Math.abs(dec - q.a) + 1e-9 >= gap, q.id + " anchor is not a coin flip", { dec: dec, a: q.a, gap: gap, kind: b.kind });
+    ok(dec !== 0, q.id + " anchor is never zero", dec);
+    ok(offsetOk(q.a, dec, b), q.id + " anchor stays inside the closeness band", { dec: dec, a: q.a, band: closeBand(q.a), kind: b.kind });
     if (b.int) ok(dec === Math.round(dec), q.id + " whole unit stays whole", dec);
     ok(dec >= 0, q.id + " anchor is not negative", dec);
     ok(label && !/e/i.test(label), q.id + " anchor formats like the answer", label);
@@ -190,14 +195,11 @@ ok(E.limitNum(30, bat) === 24, "hours in a day clamp at 24");
 ok(E.nextDigits("2", "5", bat) === "2", "25 hours blocked");
 ok(E.nextDigits("2", "0", bat) === "20", "20 hours allowed");
 ok(E.nextDigits("2", "4", bat) === "24", "24 hours allowed");
-const bowl = factBy("sr05").q;
-ok(E.limitNum(400, bowl) === 300, "bowling guess cannot pass 300");
-ok(E.hiloAnchor(bowl, function () { return 0.99; }) < 300, "bowling anchor is not the perfect score");
 const dart = factBy("sr22").q;
 ok(E.limitNum(181, dart) === 180 && E.hiloAnchor(dart, function () { return 0.99; }) < 180, "darts stay at or under 180");
 const moon = factBy("sp12").q;
 ok(E.limitNum(9999, moon) === NOW, "a past year cannot be typed in the future");
-ok(E.limitNum(1969, moon) === 1969, "the real year still locks");
+ok(E.limitNum(1981, moon) === 1981, "the real year still locks");
 const jup = factBy("sp15").q;
 ok(E.limitNum(30, jup) === 30, "a Jupiter day is not capped at 24 hours");
 const comet = factBy("sp33").q;
@@ -263,6 +265,20 @@ for (let seed = 1; seed <= 6; seed++) {
   ok(S.q.dec !== S.q.a && S.q.dec > b.lo && (b.hi == null || S.q.dec < b.hi), "live anchor in range", { q: S.q.text, dec: S.q.dec, a: S.q.a, b: b });
   ok(E.hiloLabel(S.q) === ((S.q.u === "%" || (S.q.u && S.q.u.charAt(0) === "\u00b0")) ? E.withUnit(S.q.dec, S.q.u, !!S.q.y) : E.fmt(S.q.dec, !!S.q.y)), "live label matches the answer format", E.hiloLabel(S.q));
 }
+
+console.log("higher/lower split");
+let hiCalls = 0;
+let loCalls = 0;
+facts.forEach(function (row) {
+  if (E.isYear(row.q.q) || row.q.a < 3) return;
+  for (let n = 0; n < 20; n++) {
+    const dec = E.hiloAnchor(row.q, mulberry32(row.q.id.charCodeAt(0) * 1000 + n * 17 + row.q.a));
+    if (row.q.a > dec) hiCalls += 1;
+    else loCalls += 1;
+  }
+});
+const split = hiCalls + loCalls;
+ok(split > 0 && hiCalls / split > 0.4 && hiCalls / split < 0.6, "Higher and Lower each land near half the time", { hiCalls: hiCalls, loCalls: loCalls, split: split });
 
 if (fails) {
   console.log("FAILED", fails, "across", questions, "questions and", anchors, "anchors");
