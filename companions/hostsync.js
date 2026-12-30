@@ -5,7 +5,7 @@
    never overwrite a newer host. */
 import { db } from "../auth.js";
 import {
-  ref, get, update, remove, runTransaction, onDisconnect, serverTimestamp
+  ref, get, set, update, remove, runTransaction, onDisconnect, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const G = () => window.GnHost;
@@ -87,18 +87,86 @@ export async function autoHost(code, uid, data, now) {
 }
 
 /* Presence: on is true while connected; the server stamps offAt on a drop.
-   Safe to call again on every reconnect. */
+   last-seen (`seen`) is refreshed while the phone is here, so a killed
+   PWA that never fired onDisconnect still goes stale. Safe to call again
+   on every reconnect. */
+let beatTimer = 0;
+let beatCode = "";
+let beatUid = "";
+function pulseSeen() {
+  if (!beatCode || !beatUid) return;
+  update(ref(db, "rooms/" + beatCode + "/players/" + beatUid), { seen: serverTimestamp() }).catch(() => {});
+}
+function startBeat(code, uid) {
+  beatCode = code;
+  beatUid = uid;
+  if (!beatTimer) beatTimer = setInterval(pulseSeen, 20000);
+  pulseSeen();
+}
+function stopBeat() {
+  if (beatTimer) clearInterval(beatTimer);
+  beatTimer = 0;
+  beatCode = "";
+  beatUid = "";
+}
 export function markOnline(code, uid) {
   const base = "rooms/" + code + "/players/" + uid;
+  startBeat(code, uid);
   return Promise.all([
     onDisconnect(ref(db, base + "/on")).set(false),
     onDisconnect(ref(db, base + "/offAt")).set(serverTimestamp())
-  ]).then(() => update(ref(db, base), { on: true, offAt: null })).catch(() => {});
+  ]).then(() => update(ref(db, base), { on: true, offAt: null, seen: serverTimestamp() })).catch(() => {});
+}
+export function markAway(code, uid) {
+  const base = "rooms/" + code + "/players/" + uid;
+  return update(ref(db, base), { on: false, offAt: serverTimestamp() }).catch(() => {});
 }
 export function markLeaving(code, uid) {
   const base = "rooms/" + code + "/players/" + uid;
+  stopBeat();
   return Promise.all([
     onDisconnect(ref(db, base + "/on")).cancel(),
     onDisconnect(ref(db, base + "/offAt")).cancel()
   ]).catch(() => {});
+}
+
+/* Join or take over a seat. Unique names refuse a clearly online match.
+   An offline or stale match is copied onto this uid, host moves if that
+   seat held it, and the old row is removed. */
+export async function claimSeat(code, uid, name, opts) {
+  opts = opts || {};
+  const P = window.GnPlayers;
+  const now = typeof opts.now === "number" ? opts.now : Date.now();
+  const unique = opts.unique !== false;
+  const snap = await get(ref(db, "rooms/" + code));
+  const data = snap.val() || {};
+  const players = data.players || {};
+  const plan = P ? P.plan(players, name, uid, now) : { kind: players[uid] ? "self" : "fresh", oldId: "", seat: null };
+  if (unique && plan.kind === "taken") return { ok: false, taken: true, data: data };
+  const prev = players[uid] || null;
+  const extra = opts.row || {};
+  let seat = Object.assign({ name: name, on: true }, extra);
+  if (plan.kind === "self" && prev) {
+    seat = Object.assign({}, prev, extra, { name: name, on: true });
+    if (typeof prev.joined === "number") seat.joined = prev.joined;
+    if (typeof prev.score === "number" && typeof extra.score !== "number") seat.score = prev.score;
+  } else if (plan.kind === "takeover" && plan.seat) {
+    seat = Object.assign({}, extra, plan.seat, { name: name, on: true, was: plan.oldId });
+  } else if (typeof seat.joined !== "number" && !(prev && typeof prev.joined === "number")) {
+    seat.joined = extra.joined || serverTimestamp();
+  } else if (prev && typeof prev.joined === "number") {
+    seat.joined = prev.joined;
+  }
+  if (plan.kind !== "takeover") delete seat.was;
+  await set(ref(db, "rooms/" + code + "/players/" + uid), seat);
+  if (plan.kind === "takeover" && plan.oldId) {
+    if (data.hostId === plan.oldId) {
+      try { await casHost(code, plan.oldId, uid); } catch (e) {}
+    }
+    if (!opts.deferRemove) {
+      try { await remove(ref(db, "rooms/" + code + "/players/" + plan.oldId)); } catch (e2) {}
+    }
+  }
+  await markOnline(code, uid);
+  return { ok: true, taken: false, takeover: plan.kind === "takeover", oldId: plan.oldId || "", data: data, hostId: data.hostId === plan.oldId ? uid : data.hostId };
 }

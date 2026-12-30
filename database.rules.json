@@ -7,7 +7,7 @@
         "players": {
           "$uid": {
             "score": {
-              ".validate": "newData.isNumber() && (newData.parent().parent().parent().child('game').val() !== 'trivia' || newData.parent().parent().parent().child('hostId').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0))"
+              ".validate": "newData.isNumber() && (newData.parent().parent().parent().child('game').val() !== 'trivia' || newData.parent().parent().parent().child('hostId').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0) || (!data.exists() && newData.parent().child('was').isString() && newData.val() === newData.parent().parent().child(newData.parent().child('was').val()).child('score').val()))"
             },
             "team": {
               ".validate": "(!newData.exists()) || (newData.isString() && newData.val().matches(/^(gold|blue|red|green)$/) && ($uid === auth.uid || newData.parent().parent().parent().child('hostId').val() === auth.uid))"
@@ -16,6 +16,9 @@
               ".validate": "newData.isBoolean() && $uid === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('createdAt').exists()"
             },
             "offAt": {
+              ".validate": "newData.isNumber() && $uid === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('createdAt').exists()"
+            },
+            "seen": {
               ".validate": "newData.isNumber() && $uid === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('createdAt').exists()"
             },
             "was": {

@@ -121,7 +121,11 @@
     var url = ctx.joinUrl(ctx.code);
     ctx.setText(ctx.els["tv-link"], url.replace(/^https?:\/\//, ""));
     ctx.drawQr(url);
-    var rows = ctx.playerRows(room.players).filter(function (row) { return !row.off; }).sort(function (a, b) { return a.joined - b.joined; });
+    var rows = ctx.playerRows(room.players).filter(function (row) {
+      var seat = room.players && room.players[row.pid];
+      if (window.GnPlayers && seat && !window.GnPlayers.listed(seat, ctx.serverNow ? ctx.serverNow() : Date.now())) return false;
+      return !row.off;
+    }).sort(function (a, b) { return a.joined - b.joined; });
     ctx.setText(ctx.els["tv-count"], rows.length ? rows.length + (rows.length === 1 ? " player in" : " players in") : "Waiting for players");
     var chips = ctx.els["tv-chips"];
     if (chips) {

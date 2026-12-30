@@ -46,6 +46,7 @@
   function players() {
     var p = (room && room.players) || {}, out = [], k;
     for (k in p) if (Object.prototype.hasOwnProperty.call(p, k) && p[k] && p[k].name && p[k].name !== "Driver") {
+      if (window.GnPlayers && !window.GnPlayers.listed(p[k], now())) continue;
       out.push({ id: k, name: String(p[k].name), joined: p[k].joined || 0 });
     }
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.id < b.id ? -1 : 1); });

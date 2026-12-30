@@ -4,7 +4,7 @@
    left, Jump and Fire on the right. Input goes to the TV over WebRTC
    (link.js) with an RTDB fallback shown by a lag icon (no text). */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
-import { joinHost, markOnline } from "../hostsync.js";
+import { joinHost, markOnline, claimSeat } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, onDisconnect
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -109,11 +109,14 @@ async function joinRoom(value, name) {
   myName = name;
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
-  if (nameBlock) { setError("That name is taken."); return false; }
-  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
-  const mine = await get(mineRef);
+  const mine = await get(ref(db, "rooms/" + value + "/players/" + uid));
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), ...iconField() });
+  const claimed = await claimSeat(value, uid, name, {
+    now: typeof serverNow === "function" ? serverNow() : Date.now(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), ...iconField() }
+  });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
   try { await joinHost(value, uid, data); } catch (e) {}
   try { markOnline(value, uid); } catch (e) {}
   try { localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name })); } catch (e) {}

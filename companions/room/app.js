@@ -45,7 +45,7 @@ import {
   limitToLast,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
-import { handOff, autoHost as autoHostSync, takeHost, markOnline } from "../hostsync.js";
+import { handOff, autoHost as autoHostSync, takeHost, markOnline, claimSeat } from "../hostsync.js";
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const UNDO_CAP = 20;
@@ -205,10 +205,12 @@ function randomCode() {
 }
 
 function normalizeCode(value) {
-  return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  if (window.GnPlayers && window.GnPlayers.normalizeCode) return window.GnPlayers.normalizeCode(value, window.GnPlayers.JOIN_ALPHABET);
+  return String(value || "").toUpperCase().replace(/0/g, "O").replace(/1/g, "I").replace(/[^A-Z]/g, "").slice(0, 4);
 }
 
 function nameTaken(players, name) {
+  if (window.GnPlayers) return window.GnPlayers.plan(players, name, uid, serverNow()).kind === "taken";
   const want = cleanName(name).toLowerCase();
   if (!want) return false;
   return Object.keys(players || {}).some((pid) => {
@@ -774,12 +776,20 @@ async function joinRoom(code, name) {
     return false;
   }
   const score = previous && typeof previous.score === "number" ? previous.score : 0;
-  await set(playerRef, {
-    name: name,
-    score: score,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    ...iconField()
+  const claimed = await claimSeat(code, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: {
+      name: name,
+      score: score,
+      joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+      ...iconField()
+    }
   });
+  if (!claimed.ok && claimed.taken) {
+    setError("That name is taken.");
+    return false;
+  }
   myName = name;
   role = "player";
   markOnline(code, uid);
@@ -1703,7 +1713,7 @@ export function startBuzzerRoom(options) {
   prefillCode();
   if ((autoHost || pendingCode) && gateEl) gateEl.hidden = true;
   watchOffset();
-  ensureUser().then(async (user) => {
+  ensureUser().catch(() => ensureUser()).then(async (user) => {
     uid = user.uid;
     await offsetReady;
     /* On a fresh phone two anonymous sign-ins can race; act as whichever

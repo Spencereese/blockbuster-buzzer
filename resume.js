@@ -34,7 +34,22 @@ import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/fir
     if (data.life && data.life.closed) return true;
     if (expired(data.createdAt)) return true;
     /* Left the room (Leave removes your seat) or the game is over: nothing to resume. */
-    if (myUid && data.players && !data.players[myUid]) return true;
+    if (myUid && data.players && !data.players[myUid]) {
+      /* App kill can mint a new anonymous uid. Keep the resume card when
+         this phone's saved name still matches a seat. */
+      var savedName = "";
+      try { savedName = String((JSON.parse(localStorage.getItem("gn-player-lobby") || "null") || {}).name || localStorage.getItem("gn-display-name") || ""); } catch (e) { savedName = ""; }
+      savedName = savedName.replace(/^\s+|\s+$/g, "").toLowerCase();
+      var match = false, pid, row;
+      if (savedName) {
+        for (pid in data.players) {
+          if (!data.players.hasOwnProperty(pid)) continue;
+          row = data.players[pid];
+          if (row && row.name && String(row.name).replace(/^\s+|\s+$/g, "").toLowerCase() === savedName) { match = true; break; }
+        }
+      }
+      if (!match) return true;
+    }
     if (data.trivia && data.trivia.stage === "over") return true;
     /* A TV lobby whose TV left the page (no tvSeen for 45 s). */
     if (tvAway(data)) return true;

@@ -197,7 +197,10 @@
   }
 
   function renderLobby() {
-    var list = players();
+    var list = players().filter(function (p) {
+      var row = room && room.players && room.players[p.pid || p.id];
+      return !window.GnPlayers || !row || window.GnPlayers.listed(row, typeof serverNow === "function" ? serverNow() : Date.now());
+    });
     var tm = teamsNow();
     setText(els["tv-code-big"], code);
     drawQr(joinUrl(code));

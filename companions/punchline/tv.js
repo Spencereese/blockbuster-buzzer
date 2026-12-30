@@ -456,7 +456,10 @@
 
   function renderLobby() {
     var ids = liveOrder();
-    var list = players().filter(function (p) { return ids.indexOf(p.pid) !== -1; });
+    var list = players().filter(function (p) {
+      var row = room && room.players && room.players[p.pid];
+      return ids.indexOf(p.pid) !== -1 && (!window.GnPlayers || !row || window.GnPlayers.listed(row, typeof serverNow === "function" ? serverNow() : Date.now()));
+    });
     setText(els["tv-code-big"], code);
     drawQr(joinUrl(code));
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");

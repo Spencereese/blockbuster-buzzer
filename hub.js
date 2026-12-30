@@ -235,15 +235,19 @@
     };
     fillName();
     window.addEventListener("gn-auth", fillName);
+    function normJoin(v) {
+      if (window.GnPlayers && window.GnPlayers.normalizeCode) return window.GnPlayers.normalizeCode(v, window.GnPlayers.JOIN_ALPHABET);
+      return String(v || "").toUpperCase().replace(/0/g, "O").replace(/1/g, "I").replace(/[^A-Z]/g, "").slice(0, 4);
+    }
     joinCode.addEventListener("input", function () {
-      var next = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      var next = normJoin(joinCode.value);
       if (joinCode.value !== next) joinCode.value = next;
       if (joinError) joinError.textContent = "";
     });
     joinForm.addEventListener("submit", function (event) {
       event.preventDefault();
       if (joinBusy) return;
-      var code = joinCode.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      var code = normJoin(joinCode.value);
       var name = joinName.value.replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
       joinCode.value = code;
       if (joinError) joinError.textContent = "";
@@ -259,18 +263,28 @@
       joinBusy = true;
       var btn = joinForm.querySelector("button");
       if (btn) btn.disabled = true;
-      lookupRoom(code).then(function (open) {
-        if (!open) {
-          sayJoin("No room with that code", joinCode);
-          return;
-        }
-        location.href = joinHref(code, name);
-      }).catch(function () {
-        location.href = joinHref(code, name);
-      }).then(function () {
-        joinBusy = false;
-        if (btn && document.body.contains(btn)) btn.disabled = false;
-      });
+      function attempt(n) {
+        lookupRoom(code).then(function (open) {
+          if (!open) {
+            sayJoin("No room with that code", joinCode);
+            joinBusy = false;
+            if (btn && document.body.contains(btn)) btn.disabled = false;
+            return;
+          }
+          location.href = joinHref(code, name);
+        }).catch(function (err) {
+          var P = window.GnPlayers;
+          if (P && P.shouldRetry && P.shouldRetry(n, 4, err || { message: "network" })) {
+            sayJoin(P.retryMessage(n, "join"), joinCode);
+            setTimeout(function () { attempt(n + 1); }, P.retryWait(n));
+            return;
+          }
+          sayJoin("Couldn't join. Check your internet and try again.", joinCode);
+          joinBusy = false;
+          if (btn && document.body.contains(btn)) btn.disabled = false;
+        });
+      }
+      attempt(0);
     });
     showReturnedCode();
   }
@@ -308,7 +322,9 @@
     try {
       var q = new URLSearchParams(location.search);
       if (q.get("badcode") !== "1") return;
-      var code = String(q.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      var code = (window.GnPlayers && window.GnPlayers.normalizeCode)
+        ? window.GnPlayers.normalizeCode(q.get("code") || "", window.GnPlayers.JOIN_ALPHABET)
+        : String(q.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
       if (code) joinCode.value = code;
       sayJoin("No room with that code", joinCode);
       q.delete("badcode");
