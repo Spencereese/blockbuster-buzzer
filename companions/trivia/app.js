@@ -1238,8 +1238,10 @@ function watchRoom() {
       location.replace(next.href);
       return;
     }
-    showRole();
+    /* Adopt the room's mode before the host lobby sync, or a saved Quiz
+       preference overwrites the mode the TV just seeded. */
     adoptRoomMode();
+    showRole();
     render();
     if (role === "host") hostAuto();
     lifeSync();
@@ -1697,6 +1699,7 @@ async function joinRoom(value, name, wantHost, was) {
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name: name }));
   showCodeInUrl(value);
   await claimTab(true);
+  adoptRoomMode();
   showRole();
   document.title = name + " · " + playTitle();
   setError(note);
