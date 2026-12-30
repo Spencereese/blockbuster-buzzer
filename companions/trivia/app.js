@@ -2815,6 +2815,8 @@ function puMineNow(t, stage) {
   return "";
 }
 function paintPu(el, t, stage) {
+  /* A Fib breakdown left from an earlier round must not linger under Pursuit. */
+  ["p-fbreak", "h-fbreak"].forEach((id) => { const box = document.getElementById(id); if (box) box.hidden = true; });
   const mineLine = PB ? puMineNow(t, stage) : "";
   el.classList.toggle("is-mine", !!mineLine);
   if (!!mineLine && !puWasMine && navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -4776,6 +4778,7 @@ function render() {
   const tNow = trivia();
   syncTypedAnswerFields(tNow, tNow.stage || "lobby");
   puAutoAgain(tNow);
+  if (tNow.stage !== "freveal") ["p-fbreak", "h-fbreak"].forEach((id) => { const box = document.getElementById(id); if (box) box.hidden = true; });
   noteAch();
   /* Classic Six renames and recolours the six categories for this game. */
   if (window.TRIVIA_USE_SET) window.TRIVIA_USE_SET((trivia().mode === "pursuit" && puState().cset === "six") || trivia().six === true ? "six" : "");
