@@ -245,7 +245,7 @@
     var text = String(name || "");
     var fs = text.length > 14 ? 17 : (text.length > 9 ? 21 : 25);
     var swatch = Math.max(12, size * 0.014);
-    var boxW = text.length * fs * 0.58 + swatch + 10;
+    var boxW = text.length * fs * 0.6 + swatch * 2 + 6;
     var boxH = fs * 1.2;
     var hub = size * 0.1;
     var halfSpoke = size * 0.035;
@@ -256,7 +256,7 @@
     ang = a;
     rad = rIn - boxH;
     for (shrink = 0; shrink < 4; shrink++) {
-      boxW = text.length * fs * 0.58 + swatch + 10;
+      boxW = text.length * fs * 0.6 + swatch * 2 + 6;
       boxH = fs * 1.2;
       ok = false;
       for (pass = 0; pass < 28; pass++) {
@@ -317,6 +317,9 @@
       return rad;
     }
     rad = tile.fit || ((tile.span || 36) * 0.46);
+    /* HQ tiles have room to spare: keep a waiting pawn the usual size, so
+       it never looks bigger than the player whose turn it is. */
+    if (tile.kind === "hq") rad = Math.min(rad, 27);
     if (count > 1) {
       room = tile.pack || (tile.span || 36);
       if (count * rad * 2.2 > room) rad = room / (count * 2.2);

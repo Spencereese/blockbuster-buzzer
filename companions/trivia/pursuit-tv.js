@@ -226,9 +226,9 @@
       ang = -Math.PI / 2 + i * Math.PI / 3;
       lab = PB.labelSpot(SIZE, c, G.rIn, cat ? cat.id : "", cat ? cat.name : "", ang);
       fs = lab.fs;
-      nameW = cat ? cat.name.length * fs * 0.58 : 0;
+      nameW = cat ? cat.name.length * fs * 0.6 : 0;
       el("rect", {
-        x: lab.x - (nameW + lab.swatch + 8) / 2,
+        x: lab.x - lab.boxW / 2,
         y: lab.y - lab.swatch,
         width: lab.swatch * 2,
         height: lab.swatch * 2,
@@ -238,9 +238,9 @@
         "stroke-width": 1.8
       }, labels);
       node = el("text", {
-        x: lab.x - (nameW + lab.swatch + 8) / 2 + lab.swatch * 2 + 6 + nameW / 2,
+        x: lab.x - lab.boxW / 2 + lab.swatch * 2 + 6,
         y: lab.y + fs * 0.35,
-        "text-anchor": "middle",
+        "text-anchor": "start",
         "font-size": fs,
         "font-weight": 800,
         fill: "#f7f2ea"
