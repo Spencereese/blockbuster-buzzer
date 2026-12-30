@@ -34,6 +34,7 @@
   var KEY_ROOM = "gn-tv-lobby";
   var START = {
     trivia: "tv.html", blockbuster: "tv.html", take5tv: "tv.html", words: "tv.html",
+    quiz: "tv.html", pursuit: "tv.html", likely: "tv.html", fibhunt: "tv.html",
     wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", dialin: "companions/dialin/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", priorities: "companions/priorities/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html", ringout: "companions/ringout/tv.html",
     roadtrip: "companions/roadtrip/tv.html",
     vault: "companions/vault/tv.html",
@@ -42,9 +43,21 @@
     mole: "companions/mole/tv.html",
     survey: "companions/survey/tv.html"
   };
+  function triviaSeed(mode, pack) {
+    return { phase: "locked", round: 1, trivia: { mode: mode, stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: pack } };
+  }
+  function roomGame(id) {
+    if (id === "roadtrip") return "close";
+    if (id === "quiz" || id === "pursuit" || id === "likely" || id === "fibhunt") return "trivia";
+    return id;
+  }
   /* Same starting shapes the game TV pages make for their own rooms. */
   function seed(id) {
-    if (id === "trivia") return { phase: "locked", round: 1, trivia: { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" } };
+    if (id === "trivia") return triviaSeed("buzz", "Movie Night");
+    if (id === "quiz") return triviaSeed("answer", "Quiz");
+    if (id === "pursuit") return triviaSeed("pursuit", "Pursuit");
+    if (id === "likely") return triviaSeed("vote", "Most Likely To");
+    if (id === "fibhunt") return triviaSeed("fib", "Fib Hunt");
     if (id === "blockbuster") return { phase: "locked", round: 1, blockbuster: { stage: "lobby" } };
     if (id === "take5tv") return { phase: "locked", round: 1, take5tv: { stage: "lobby" } };
     if (id === "words") return { phase: "locked", round: 1, words: { stage: "lobby" } };
@@ -337,6 +350,7 @@
     if (game === "close" && roadRoom(data)) { go("companions/roadtrip/tv.html", roomCode); return; }
     if (game === "roadtrip") { go(START.roadtrip, roomCode); return; }
     if (START[game]) go(START[game], roomCode);
+    else if (game === "trivia") go("tv.html", roomCode);
   }
   function go(page, roomCode) {
     if (leaving) return;
@@ -353,7 +367,7 @@
     if (!roomRef || !room || !START[id] || leaving) return false;
     var patch = seed(id);
     if (!patch) return false;
-    patch.game = id === "roadtrip" ? "close" : id;
+    patch.game = roomGame(id);
     patch.lobby = null;
     roomRef.update(patch).then(function () { routeGame(id, patch, code); }, function () { leaving = false; });
     return true;

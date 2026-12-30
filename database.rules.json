@@ -2511,7 +2511,7 @@
           "pick": {
             ".validate": "newData.hasChildren(['id','n']) && (newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid)",
             "id": {
-              ".validate": "newData.isString() && newData.val().matches(/^(trivia|blockbuster|take5tv|vault|words|wheel|close|survey|charades|dialin|halls|dungeons|doodle|punchline|mole|ridgefire|wtj|ringout|blitz|wagers)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(trivia|roadtrip|quiz|pursuit|likely|fibhunt|blockbuster|take5tv|vault|words|wheel|close|survey|charades|dialin|priorities|halls|dungeons|doodle|punchline|mole|ridgefire|wtj|ringout|blitz|wagers)$/)"
             },
             "n": {
               ".validate": "newData.isNumber()"

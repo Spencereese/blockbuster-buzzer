@@ -109,7 +109,6 @@ ok(/onDisconnect/.test(hostsync), "presence still uses onDisconnect");
 var rules = read("database.rules.json");
 ok(/"seen"/.test(rules), "rules allow a last-seen field");
 
-var registry = read("registry.js");
 var sw = read("sw.js");
 ok(/"\.\/gn-players\.js"/.test(sw), "sw.js precaches gn-players.js");
 

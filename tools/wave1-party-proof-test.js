@@ -312,6 +312,7 @@ async function browserChecks() {
     process.exit(1);
   }
   console.log("all ok");
+  process.exit(0);
 })().catch(function (err) {
   console.error(err);
   process.exit(1);

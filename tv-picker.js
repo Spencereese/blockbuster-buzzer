@@ -16,6 +16,7 @@
      room there); others open their own TV page, which creates its room. */
   var START = {
     trivia: "hub", blockbuster: "hub", take5tv: "hub", words: "hub",
+    quiz: "hub", pursuit: "hub", likely: "hub", fibhunt: "hub",
     wheel: "companions/wheel/tv.html", close: "companions/close/tv.html", charades: "companions/charades/tv.html", dialin: "companions/dialin/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html", priorities: "companions/priorities/tv.html", wtj: "companions/wtj/tv.html", ridgefire: "companions/ridgefire/tv.html", halls: "halls.html", dungeons: "companions/dungeons/tv.html", ringout: "companions/ringout/tv.html",
     roadtrip: "companions/roadtrip/tv.html",
     vault: "companions/vault/tv.html",
@@ -24,6 +25,14 @@
     mole: "companions/mole/tv.html",
     survey: "companions/survey/tv.html"
   };
+  var SHELVES = [
+    { id: "trivia", title: "Trivia" },
+    { id: "party", title: "Party" },
+    { id: "drawing", title: "Drawing" },
+    { id: "action", title: "Action" },
+    { id: "word", title: "Word" },
+    { id: "strategy", title: "Strategy" }
+  ];
   var FALLBACK = { players: [2, 8], mins: 20 };
   var PLAYERS = [0, 2, 3, 4, 5, 6, 7, 8];
   var TIMES = [0, 15, 30, 45];
@@ -154,6 +163,42 @@
   var VISIBLE = 4;        /* cards that fit after the left margin */
   var DRAG_PX = 10;       /* past this, a press is a drag and must not click */
 
+  function gameShelf(id) {
+    var i;
+    for (i = 0; i < HUB.companions.length; i++) if (HUB.companions[i].id === id) return HUB.companions[i].shelf || "";
+    return "";
+  }
+  function orderShelf(ids) {
+    var yes = [], no = [], i, g;
+    for (i = 0; i < ids.length; i++) {
+      g = byId[ids[i]];
+      (g && fits(g) ? yes : no).push(ids[i]);
+    }
+    return yes.concat(no);
+  }
+  function shelfRows() {
+    var shelves = [
+      { id: "trivia", title: "Trivia" },
+      { id: "party", title: "Party" },
+      { id: "drawing", title: "Drawing" },
+      { id: "action", title: "Action" },
+      { id: "word", title: "Word" },
+      { id: "strategy", title: "Strategy" }
+    ];
+    var hub = (typeof HUB !== "undefined" && HUB) || (window && window.HUB) || { companions: [] };
+    var list = typeof games !== "undefined" ? games : [];
+    var out = [], s, i, j, ids, shelf;
+    for (s = 0; s < shelves.length; s++) {
+      ids = [];
+      for (i = 0; i < list.length; i++) {
+        shelf = "";
+        for (j = 0; j < hub.companions.length; j++) if (hub.companions[j].id === list[i].id) shelf = hub.companions[j].shelf || "";
+        if (shelf === shelves[s].id) ids.push(list[i].id);
+      }
+      if (ids.length) out.push({ key: shelves[s].id, title: shelves[s].title, ids: ids, shelf: shelves[s].id });
+    }
+    return out;
+  }
   function allOrder() {
     var yes = [], no = [];
     for (var i = 0; i < games.length; i++) (fits(games[i]) ? yes : no).push(games[i].id);
@@ -161,16 +206,20 @@
   }
   function buildRows() {
     rows = [];
-    var rec = clean(state.recent), fav = clean(state.fav);
+    var rec = clean(state.recent), fav = clean(state.fav), shelves, i;
     if (rec.length) rows.push({ key: "rec", title: "Recent", ids: rec });
     if (fav.length) rows.push({ key: "fav", title: "Favorites", ids: fav });
-    rows.push({ key: "all", title: "All games", ids: allOrder() });
+    shelves = shelfRows();
+    for (i = 0; i < shelves.length; i++) {
+      rows.push({ key: shelves[i].key, title: shelves[i].title, ids: orderShelf(shelves[i].ids) });
+    }
+    if (!shelves.length) rows.push({ key: "all", title: "All games", ids: allOrder() });
   }
-  /* Recent and Favorites shift around. All games stays in catalog order, so
-     a remote always starts there (first card) and ArrowRight is predictable. */
+  /* Recent and Favorites shift around. Shelf rows stay in catalog order, so
+     a remote always starts on the first shelf and ArrowRight is predictable. */
   function allZone() {
     var i;
-    for (i = 0; i < rows.length; i++) if (rows[i].key === "all") return i + 2;
+    for (i = 0; i < rows.length; i++) if (rows[i].key !== "rec" && rows[i].key !== "fav") return i + 2;
     return 2;
   }
   function rowOffset(n, c) { return Math.max(0, Math.min(c - 1, n - VISIBLE)); }
@@ -277,7 +326,7 @@
     for (i = 0; i < games.length; i++) if (fits(games[i])) n++;
     els.count.textContent = filtered() ? n + " of " + games.length + " fit \u00B7 Back clears" : "";
     if (zone - 2 >= rows.length) zone = rows.length + 1;
-    /* Filters reorder All games: stay on the same game, not the same slot. */
+    /* Filters reorder a shelf: stay on the same game, not the same slot. */
     if (zone >= 2 && current) { var at = indexOf(rows[zone - 2].ids, current); if (at !== -1) col = at; }
     place();
     showHero(current, true);
@@ -481,11 +530,17 @@
     refocus: function () { if (mode === "menu") menuPlace(); else place(); }
   };
   function focusGame(id) {
-    var r = indexOf(rowKeys(), "all");
-    if (r === -1) return;
-    zone = r + 2;
-    col = Math.max(0, indexOf(rows[r].ids, id));
-    place();
+    var r, at;
+    for (r = 0; r < rows.length; r++) {
+      if (rows[r].key === "rec" || rows[r].key === "fav") continue;
+      at = indexOf(rows[r].ids, id);
+      if (at !== -1) {
+        zone = r + 2;
+        col = at;
+        place();
+        return;
+      }
+    }
   }
   document.addEventListener("keydown", function (ev) {
     var k = ev.key || "", kc = ev.keyCode, used = true;

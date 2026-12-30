@@ -323,7 +323,7 @@ async function main() {
     async function horizontal(kind, width) {
       const before = await evaluate(STATE);
       ok(before.col === "0" && before.menuHidden && !before.menuOpen, width + " " + kind + " starts on the first card", before);
-      const dist = 520;
+      const dist = 300;
       const run = await slide(kind, dist, "x");
       const samples = run.samples;
       let smooth = samples.length === 8 && samples[0] < -20;
@@ -416,7 +416,7 @@ async function main() {
 
     state = await open("tv-picker.html?demo=1");
     {
-      ok(state.rows >= 3 && state.row === "2", "demo shows Recent, Favorites, and All games", state);
+      ok(state.rows >= 3 && state.row === "2", "demo shows Recent, Favorites, and shelf rows", state);
       const dist = 220;
       const run = await slide("touch", dist, "y");
       let smooth = run.samples.length === 8 && run.samples[0] > state.ty + 10;

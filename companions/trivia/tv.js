@@ -1031,6 +1031,9 @@
       var titles = { trivia: "Trivia Night", blockbuster: "Blockbuster", take5tv: "Take 5", words: "Secret Words" };
       var brand = titles[room.game] || "";
       if (room.game === "trivia" && standaloneFib(trivia)) brand = "Fib Hunt";
+      else if (room.game === "trivia" && trivia.mode === "pursuit") brand = "Pursuit";
+      else if (room.game === "trivia" && trivia.mode === "vote") brand = "Most Likely To";
+      else if (room.game === "trivia" && trivia.mode === "answer") brand = "Quiz";
       setText(els["tv-brand-game"], brand);
       try { document.title = (brand || "Game Night") + " · Game Night"; } catch (eTitle) {}
     }
@@ -1512,6 +1515,9 @@
     }
     message("Opening a room…");
     var kind = pendingGame || "trivia";
+    var playMode = { quiz: "answer", pursuit: "pursuit", likely: "vote", fibhunt: "fib" };
+    var playPack = { quiz: "Quiz", pursuit: "Pursuit", likely: "Most Likely To", fibhunt: "Fib Hunt" };
+    var roomKind = playMode[kind] ? "trivia" : kind;
     var next = randomCode();
     db.ref("rooms/" + next).transaction(function (current) {
       if (current !== null) return undefined;
@@ -1520,12 +1526,12 @@
         tvId: uid,
         phase: "locked",
         round: 1,
-        game: kind
+        game: roomKind
       };
-      if (kind === "blockbuster") seed.blockbuster = { stage: "lobby" };
-      else if (kind === "take5tv") seed.take5tv = { stage: "lobby" };
-      else if (kind === "words") seed.words = { stage: "lobby" };
-      else seed.trivia = { mode: "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: "Movie Night" };
+      if (roomKind === "blockbuster") seed.blockbuster = { stage: "lobby" };
+      else if (roomKind === "take5tv") seed.take5tv = { stage: "lobby" };
+      else if (roomKind === "words") seed.words = { stage: "lobby" };
+      else seed.trivia = { mode: playMode[kind] || "buzz", stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: playPack[kind] || "Movie Night" };
       return seed;
     }, function (error, committed) {
       if (error || !committed) {
@@ -2201,7 +2207,7 @@
     var wantMenu = param("menu") === "1";
     /* ?pick=<game>: opened by tv-picker.html. Open a fresh room for that game. */
     var pick = param("pick");
-    if (pick !== "trivia" && pick !== "blockbuster" && pick !== "take5tv" && pick !== "words") pick = "";
+    if (pick !== "trivia" && pick !== "blockbuster" && pick !== "take5tv" && pick !== "words" && pick !== "quiz" && pick !== "pursuit" && pick !== "likely" && pick !== "fibhunt") pick = "";
     message(first.length === 4 ? "Connecting…" : (NOINPUT && !wantMenu ? "Opening a room…" : (pick ? "Opening a room…" : "Opening the game menu…")));
     var started = false;
     auth.onAuthStateChanged(function (user) {
