@@ -916,6 +916,12 @@ body.is-halls-over-hold .tv-meta,
 body.is-halls-over-results .tv-meta { opacity: 1 !important; }
 body.is-halls-over-hold .tv-safe,
 body.is-halls-over-results .tv-safe { z-index: 61; }
+body.is-halls-over-hold .tv-view,
+body.is-halls-over-results .tv-view {
+  -webkit-animation: none;
+  animation: none;
+  opacity: 1;
+}
 .tv-view.is-over .tv-star-p { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
 @-webkit-keyframes hjSlam { 0% { opacity: 0; -webkit-transform: scale(2.2); } 16% { opacity: 1; -webkit-transform: scale(1); } 80% { opacity: 1; -webkit-transform: scale(1); } 100% { opacity: 0; -webkit-transform: scale(.96); } }
 @keyframes hjSlam { 0% { opacity: 0; transform: scale(2.2); } 16% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.96); } }
