@@ -1547,6 +1547,10 @@ async function leaveRoom(home) {
 let reclaimAsk = null;
 function offlineSeat(data, name) {
   const players = (data && data.players) || {};
+  if (window.GnPlayers) {
+    const plan = window.GnPlayers.plan(players, name, uid, serverNow());
+    return plan.kind === "takeover" ? plan.oldId : "";
+  }
   const want = cleanName(name).toLowerCase();
   if (!want || players[uid]) return "";
   return Object.keys(players).find((pid) => {
@@ -1586,6 +1590,7 @@ async function answerReclaim(mine) {
 /* Two phones never share a name while both are in the room. An offline
    seat is left for the "Are you X?" reclaim. */
 function nameTaken(players, name) {
+  if (window.GnPlayers) return window.GnPlayers.plan(players, name, uid, serverNow()).kind === "taken";
   const want = cleanName(name).toLowerCase();
   if (!want) return false;
   return Object.keys(players || {}).some((pid) => {
@@ -1644,10 +1649,7 @@ async function joinRoom(value, name, wantHost, was) {
   const previous = mine.exists() ? mine.val() : null;
   const old = was === undefined && !previous ? offlineSeat(data, name) : "";
   if (old) {
-    showGate("");
-    reclaimAsk = { value: value, name: name, wantHost: wantHost, old: old, data: data };
-    paintReclaim();
-    return true;
+    return joinRoom(value, name, wantHost, old);
   }
   if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) {
     setError("That name is taken.");
@@ -1667,6 +1669,9 @@ async function joinRoom(value, name, wantHost, was) {
   /* The host seat is only taken if nobody holds it (compare-and-set), and
      this phone shows whatever the database says, not what it hoped for. */
   let note = "";
+  if (was && data.hostId === was) {
+    try { await takeHost(value, uid, data); } catch (eHost) {}
+  }
   const hostId = await joinHost(value, uid, data);
   if (wantHost && hostId !== uid && data.hostId !== uid) {
     note = "Someone is already hosting. You're in as a player.";

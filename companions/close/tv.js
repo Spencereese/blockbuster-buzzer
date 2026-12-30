@@ -265,7 +265,10 @@
     return "<b>" + esc(PK.names[c.pack]) + "</b> \u00b7 " + c.rounds + " rounds \u00b7 Twists " + (c.tw ? "on" : "off");
   }
   function renderLobby() {
-    var list = players();
+    var list = players().filter(function (p) {
+      var row = room && room.players && room.players[p.pid];
+      return !window.GnPlayers || !row || window.GnPlayers.listed(row, serverNow());
+    });
     setText(els["tv-code-big"], code);
     drawQr(joinUrl(code));
     setText(els["tv-count"], list.length ? list.length + (list.length === 1 ? " player" : " players") + " in" : "Waiting for players");

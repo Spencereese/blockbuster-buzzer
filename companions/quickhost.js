@@ -17,7 +17,10 @@ const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 export const TV_GAMES = ["trivia", "halls", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "wtj", "ridgefire"];
 
 export function normalizeCode(value) {
-  return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  if (typeof window !== "undefined" && window.GnPlayers && window.GnPlayers.normalizeCode) {
+    return window.GnPlayers.normalizeCode(value, window.GnPlayers.JOIN_ALPHABET);
+  }
+  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/0/g, "O").replace(/1/g, "I").replace(/[^A-Z]/g, "").slice(0, 4);
 }
 
 export function hostName() {
@@ -38,10 +41,21 @@ function randomCode() {
 export async function createHostRoom(uid, game, init) {
   for (let tries = 0; tries < 8; tries += 1) {
     const next = randomCode();
-    const result = await runTransaction(ref(db, "rooms/" + next), (current) => {
-      if (current !== null && !(current && typeof current.createdAt === "number" && current.createdAt < Date.now() - TWELVE_HOURS - 60000)) return undefined;
-      return Object.assign({ createdAt: serverTimestamp(), hostId: uid, game: game }, init || {});
-    }, { applyLocally: false }).catch(() => null);
+    let result = null;
+    try {
+      result = await runTransaction(ref(db, "rooms/" + next), (current) => {
+        if (current !== null && !(current && typeof current.createdAt === "number" && current.createdAt < Date.now() - TWELVE_HOURS - 60000)) return undefined;
+        return Object.assign({ createdAt: serverTimestamp(), hostId: uid, game: game }, init || {});
+      }, { applyLocally: false });
+    } catch (e) {
+      const P = typeof window !== "undefined" ? window.GnPlayers : null;
+      if (P && P.shouldRetry && P.shouldRetry(tries, 8, e)) {
+        await new Promise((resolve) => setTimeout(resolve, P.retryWait(tries)));
+        tries -= 1;
+        continue;
+      }
+      result = null;
+    }
     if (result && result.committed) return next;
   }
   throw new Error("Couldn't open a room. Check your connection.");

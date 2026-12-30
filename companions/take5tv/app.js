@@ -6,7 +6,7 @@
    The host mirrors who has locked in (never the card) into the room, then
    reveals every card at once. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
-import { joinHost, handOff, autoHost, markOnline, markLeaving } from "../hostsync.js";
+import { joinHost, handOff, autoHost, markOnline, markLeaving, claimSeat } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -221,18 +221,21 @@ async function joinRoom(value, name, wantHost) {
   if (data.game !== GAME) { goGame(data.game, value, name); return true; }
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
-  if (nameBlock) { setError("That name is taken."); return false; }
-  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
-  const mine = await get(mineRef);
+  const mine = await get(ref(db, "rooms/" + value + "/players/" + uid));
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, {
-    name,
-    score: previous && typeof previous.score === "number" ? previous.score : 0,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: typeof (previous && previous.av) === "number" ? previous.av : freeAv(data.players, avPref),
-    on: true,
-    ...iconField()
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: {
+      name,
+      score: previous && typeof previous.score === "number" ? previous.score : 0,
+      joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+      av: typeof (previous && previous.av) === "number" ? previous.av : freeAv(data.players, avPref),
+      on: true,
+      ...iconField()
+    }
   });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
   /* First phone in hosts. Re-read so a host who is already seated stays host. */
   let note = "";
   const fresh = (await get(ref(db, "rooms/" + value))).val() || data;

@@ -2,7 +2,7 @@
    Rules live in engine.js. Rankings go to priorities/r/{gid}/{uid}.
    VIP order stays hidden on other phones until the reveal. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, handOff, markOnline, markLeaving } from "../hostsync.js";
+import { joinHost, handOff, markOnline, markLeaving, claimSeat } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -160,11 +160,14 @@ async function joinRoom(value, name) {
   if ((data.life && typeof data.life.closed === "number") && !seated) { setError("That game has ended. Ask for a new code."); return false; }
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
-  if (nameBlock) { setError("That name is taken."); return false; }
-  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const previous = seated ? data.players[uid] : null;
   const av = previous && typeof previous.av === "number" ? previous.av : freeAv(data.players, avPref);
-  await set(mineRef, { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av, ...iconField() });
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), av, ...iconField() }
+  });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
   markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });

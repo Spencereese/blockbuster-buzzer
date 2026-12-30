@@ -61,7 +61,8 @@ const RELEASE_SCRIPTS = [
   "tools/check-syntax.js",
   "tools/ridgefire-reach-test.js",
   "tools/ridgefire-awards-test.js",
-  "tools/wave1-party-proof-test.js"
+  "tools/wave1-party-proof-test.js",
+  "tools/lobby-players-test.js"
 ];
 const SMOKE_PAGES = [
   "index.html",

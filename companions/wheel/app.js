@@ -5,7 +5,7 @@
    a move to wheel/in/{uid} with the current a, then tick. The puzzle bank
    ships with the page. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost, handOff } from "../hostsync.js";
+import { joinHost, takeHost, handOff, claimSeat, markOnline } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -59,6 +59,7 @@ function esc(value) {
 function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
 function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
 function nameTaken(players, name) {
+  if (window.GnPlayers) return window.GnPlayers.plan(players, name, uid, serverNow()).kind === "taken";
   const want = cleanName(name).toLowerCase();
   if (!want) return false;
   return Object.keys(players || {}).some((pid) => {
@@ -307,13 +308,19 @@ async function joinRoom(value, name, wantHost) {
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
   if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
-  await set(mineRef, {
-    name,
-    score: previous && typeof previous.score === "number" ? previous.score : 0,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: freeAv(data.players, avPref),
-    ...iconField()
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: {
+      name,
+      score: previous && typeof previous.score === "number" ? previous.score : 0,
+      joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+      av: freeAv(data.players, avPref),
+      ...iconField()
+    }
   });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
+  markOnline(value, uid);
   /* First phone in hosts; a join never replaces a host who is still here
      (compare-and-set), and this phone shows what the database says. */
   let msg = "";

@@ -191,6 +191,7 @@
     var id;
     for (id in p) {
       if (p.hasOwnProperty(id) && p[id] && p[id].name) {
+        if (root.GnPlayers && root.GnPlayers.listed && !root.GnPlayers.listed(p[id], Date.now())) continue;
         out.push({ id: id, name: String(p[id].name), joined: p[id].joined || 0, host: !!(room && room.hostId === id) });
       }
     }

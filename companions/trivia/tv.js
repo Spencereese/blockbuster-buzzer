@@ -1006,6 +1006,12 @@
     var trivia = room.trivia || {};
     var stage = trivia.stage || "lobby";
     var players = playerRows(room.players);
+    if (stage === "lobby" && window.GnPlayers) {
+      players = players.filter(function (row) {
+        var seat = room.players && room.players[row.pid];
+        return !seat || window.GnPlayers.listed(seat, serverNow());
+      });
+    }
     noteTriviaNight(trivia, stage, players);
     var puInfo = trivia.mode === "pursuit" ? trivia.pursuit || {} : {};
     /* Classic Six renames and recolours the categories for a Pursuit game. */

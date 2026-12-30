@@ -498,7 +498,10 @@
     screen("tv-lobby");
     setText(els["tv-code-big"], code);
     drawQr(joinUrl(code));
-    var list = players(), byIcon = {}, i, cards = "", cast = E.CAST || [];
+    var list = players().filter(function (p) {
+      var row = room && room.players && room.players[p.pid || p.id];
+      return !window.GnPlayers || !row || window.GnPlayers.listed(row, typeof serverNow === "function" ? serverNow() : Date.now());
+    }), byIcon = {}, i, cards = "", cast = E.CAST || [];
     for (i = 0; i < list.length; i++) {
       if (castById(list[i].icon) && !byIcon[list[i].icon]) byIcon[list[i].icon] = list[i];
     }

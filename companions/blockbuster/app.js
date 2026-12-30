@@ -2,7 +2,7 @@
    Winner draws 4, keeps 2, gives 2. Loser draws 2, keeps 1, gives 1.
    The host phone holds the deck. Titles live in secret/{code}/bb/hands. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, handOff, autoHost, takeHost, markOnline, markLeaving } from "../hostsync.js";
+import { joinHost, handOff, autoHost, takeHost, markOnline, markLeaving, claimSeat } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -181,18 +181,22 @@ async function joinRoom(value, name, wantHost) {
   }
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
-  if (nameBlock) { setError("That name is taken."); return false; }
   const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
   const mine = await get(mineRef);
   const previous = mine.exists() ? mine.val() : null;
-  await set(mineRef, {
-    name,
-    score: previous && typeof previous.score === "number" ? previous.score : 0,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av: typeof (previous && previous.av) === "number" ? previous.av : freeAv(data.players, avPref),
-    on: true,
-    ...iconField()
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: {
+      name,
+      score: previous && typeof previous.score === "number" ? previous.score : 0,
+      joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+      av: typeof (previous && previous.av) === "number" ? previous.av : freeAv(data.players, avPref),
+      on: true,
+      ...iconField()
+    }
   });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
   if (previous && (previous.team === "gold" || previous.team === "blue")) {
     await update(mineRef, { team: previous.team });
   }

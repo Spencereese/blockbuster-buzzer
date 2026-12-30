@@ -199,12 +199,40 @@
   }
   function joinSeat(appDb, id, name) {
     var ref = appDb.ref("rooms/" + code + "/players/" + id);
-    return ref.once("value").then(function (snap) {
-      var prev = snap.val() || {};
-      return ref.set({
-        name: name,
-        score: typeof prev.score === "number" ? prev.score : 0,
-        joined: typeof prev.joined === "number" ? prev.joined : firebase.database.ServerValue.TIMESTAMP
+    return appDb.ref("rooms/" + code).once("value").then(function (roomSnap) {
+      var data = roomSnap.val() || {};
+      var players = data.players || {};
+      var plan = window.GnPlayers ? window.GnPlayers.plan(players, name, id, now()) : { kind: "fresh" };
+      return ref.once("value").then(function (snap) {
+        var prev = snap.val() || {};
+        var seat = {
+          name: name,
+          score: typeof prev.score === "number" ? prev.score : 0,
+          joined: typeof prev.joined === "number" ? prev.joined : firebase.database.ServerValue.TIMESTAMP,
+          on: true,
+          seen: firebase.database.ServerValue.TIMESTAMP
+        };
+        if (plan.kind === "takeover" && plan.seat) {
+          if (typeof plan.seat.score === "number") seat.score = plan.seat.score;
+          if (typeof plan.seat.joined === "number") seat.joined = plan.seat.joined;
+          if (typeof plan.seat.av === "number") seat.av = plan.seat.av;
+          if (plan.seat.team) seat.team = plan.seat.team;
+        }
+        return ref.set(seat).then(function () {
+          try {
+            ref.child("on").onDisconnect().set(false);
+            ref.child("offAt").onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+          } catch (eOn) {}
+          if (plan.kind === "takeover" && plan.oldId) {
+            var done = function () { return appDb.ref("rooms/" + code + "/players/" + plan.oldId).remove(); };
+            if (data.hostId === plan.oldId) {
+              return appDb.ref("rooms/" + code + "/hostId").transaction(function (cur) {
+                return cur === plan.oldId ? id : cur;
+              }).then(done, done);
+            }
+            return done();
+          }
+        });
       });
     });
   }
@@ -259,9 +287,15 @@
         return;
       }
       if (window.GnHouse) {
-        var block = window.GnHouse.blockJoin(name, data.players, uid, data.house);
+        var block = window.GnHouse.blockJoin(name, {}, uid, data.house);
         if (block === "kicked") { window.GnHouse.showKicked(name); text("rt-err", "That name was removed. Ask the host to invite you back."); return; }
-        if (block) { text("rt-err", "That name is taken."); return; }
+      }
+      if (window.GnPlayers) {
+        var plan = window.GnPlayers.plan(data.players || {}, name, uid, now());
+        if (plan.kind === "taken" && !(window.GnHouse && window.GnHouse.rules().unique === false)) {
+          text("rt-err", "That name is taken.");
+          return;
+        }
       }
       try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
       return joinSeat(db, uid, name).then(function () {

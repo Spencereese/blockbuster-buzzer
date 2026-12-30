@@ -1,6 +1,6 @@
 /* Survey Showdown phone. The answer box stays mounted while typing. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
-import { joinHost } from "../hostsync.js";
+import { joinHost, claimSeat } from "../hostsync.js";
 import {
   ref, get, set, update, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -37,6 +37,7 @@ function esc(value) {
 function normalizeCode(value) { return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
 function cleanName(value) { return String(value || "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
 function nameTaken(players, name) {
+  if (window.GnPlayers) return window.GnPlayers.plan(players, name, uid, serverNow()).kind === "taken";
   const want = cleanName(name).toLowerCase();
   if (!want) return false;
   return Object.keys(players || {}).some((pid) => {
@@ -127,7 +128,12 @@ async function joinRoom(value, name) {
   if (!(window.GnHouse && window.GnHouse.rules().unique === false) && nameTaken(data.players, name)) { setError("That name is taken."); return false; }
   const payload = { name, score: previous && typeof previous.score === "number" ? previous.score : 0, joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(), ...iconField() };
   if (previous && (previous.team === "gold" || previous.team === "blue")) payload.team = previous.team;
-  await set(mineRef, payload);
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: payload
+  });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));

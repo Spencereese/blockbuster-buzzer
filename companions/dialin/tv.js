@@ -148,7 +148,10 @@
     setText(els["tv-room"], code);
     drawQr(joinUrl(code));
     var ids = order(), p = players(), chips = "", i;
-    for (i = 0; i < ids.length; i++) chips += '<li class="tv-chip"><i style="background:' + colorOf(ids[i]) + '"></i>' + esc(p[ids[i]].name) + "</li>";
+    for (i = 0; i < ids.length; i++) {
+      if (window.GnPlayers && p[ids[i]] && !window.GnPlayers.listed(p[ids[i]], typeof serverNow === "function" ? serverNow() : Date.now())) continue;
+      chips += '<li class="tv-chip"><i style="background:' + colorOf(ids[i]) + '"></i>' + esc(p[ids[i]].name) + "</li>";
+    }
     els["tv-chips"].innerHTML = chips;
     var c = cfg();
     setText(els["di-cfg"], (NAMES[c.pack] || "Mix") + "  ·  " + c.rounds + " rounds  ·  " + (c.mode === "teams" ? "Teams" : "Everyone guesses"));

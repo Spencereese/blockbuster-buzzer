@@ -9,9 +9,29 @@
    room.game to the game's page. With a TV on, the host also gets a remote
    (lobby/key) for the TV picker, since a Cast/AirPlay screen has no remote. */
 import { db, auth, ensureUser, displayName, cleanName, iconField, EMULATOR } from "../../auth.js";
-import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
-import { autoHost, joinHost } from "../hostsync.js";
-import { quickHostRoom, paintTvSlot, normalizeCode, INIT, settledUid } from "../quickhost.js";
+import { ref, get, set, update, remove, onValue, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { autoHost, joinHost, claimSeat, markOnline, markAway, markLeaving } from "../hostsync.js";
+import { quickHostRoom, paintTvSlot, normalizeCode as hostNormalize, INIT, settledUid } from "../quickhost.js";
+
+function normalizeCode(value) {
+  if (window.GnPlayers && window.GnPlayers.normalizeCode) return window.GnPlayers.normalizeCode(value, window.GnPlayers.JOIN_ALPHABET);
+  return hostNormalize(value);
+}
+function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+async function withRetry(kind, fn) {
+  const P = window.GnPlayers;
+  let last = null;
+  for (let attempt = 0; attempt <= 4; attempt += 1) {
+    try { return await fn(); }
+    catch (e) {
+      last = e;
+      if (!P || !P.shouldRetry(attempt, 4, e)) break;
+      setError(P.retryMessage(attempt, kind));
+      await sleep(P.retryWait(attempt));
+    }
+  }
+  throw last || new Error("Couldn't connect. Check your internet.");
+}
 
 const GAMES = ["trivia", "roadtrip", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "halls", "dungeons", "ringout"];
 /* Ring Out art lives with the game, not in picker-art/. */
@@ -117,6 +137,7 @@ function follow(game) {
 
 /* ---------- render ---------- */
 function players() {
+  if (window.GnPlayers) return window.GnPlayers.visible((room && room.players) || {}, now());
   const p = (room && room.players) || {};
   return Object.keys(p).filter((k) => p[k] && p[k].name && p[k].name !== "Driver").map((k) => ({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 }))
     .sort((a, b) => (a.joined - b.joined) || (a.id < b.id ? -1 : 1));
@@ -129,11 +150,13 @@ function render() {
   els.room.hidden = false;
   els.code.textContent = code;
   drawQr(joinUrl(code));
-  els.who.innerHTML = players().map((p, i) =>
-    '<li class="' + (p.id === room.hostId ? "is-host " : "") + (p.id === uid ? "is-me" : "") + '"><i style="background:' + COLORS[i % COLORS.length] + '"></i><b>' +
-    esc(p.name) + "</b></li>").join("");
   const host = isHost();
   const tv = !!room.tvId;
+  els.who.innerHTML = players().map((p, i) => {
+    const canDrop = window.GnPlayers && window.GnPlayers.canRemove(uid, room.hostId, p.id, tv);
+    return '<li class="' + (p.id === room.hostId ? "is-host " : "") + (p.id === uid ? "is-me" : "") + '"><i style="background:' + COLORS[i % COLORS.length] + '"></i><b>' +
+      esc(p.name) + "</b>" + (canDrop ? '<button type="button" class="lb-remove" data-remove="' + esc(p.id) + '" aria-label="Remove ' + esc(p.name) + '">Remove</button>' : "") + "</li>";
+  }).join("");
   els.ontv.hidden = !tv;
   els.pad.hidden = !(host && tv);
   els.night.hidden = !code;
@@ -189,6 +212,16 @@ els["end-night"].addEventListener("click", () => {
   if (!isHost() || !code) return;
   set(ref(db, "rooms/" + code + "/lobby/stage"), "endnight").catch(() => setError("Couldn't reach the TV."));
 });
+els.who.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-remove]");
+  if (!b || !isHost() || !room || !room.tvId) return;
+  const pid = b.getAttribute("data-remove") || "";
+  const row = room.players && room.players[pid];
+  const name = row && row.name ? String(row.name) : "this player";
+  if (!pid || pid === uid) return;
+  if (!window.confirm("Remove " + name + " from the room?")) return;
+  remove(ref(db, "rooms/" + code + "/players/" + pid)).catch(() => setError("Couldn't remove that player."));
+});
 
 /* ---------- join ---------- */
 function lifeSync() {
@@ -199,6 +232,7 @@ function lifeSync() {
   });
 }
 let unwatch = null;
+let seated = false;
 function watch() {
   if (unwatch) { unwatch(); unwatch = null; }
   unwatch = onValue(ref(db, "rooms/" + code), (snap) => {
@@ -218,16 +252,24 @@ function watch() {
     }
     if (window.GnHouse && window.GnHouse.kickedShown()) window.GnHouse.hideKicked();
     if (!d.players || !d.players[uid] || !d.players[uid].name) {
+      if (seated) {
+        seated = false;
+        markLeaving(code, uid);
+        showMiss("You were removed.");
+        return;
+      }
       if (!els["name-form"].hidden) return;
       joinMe().catch(() => {});
       return;
     }
+    seated = true;
     claimHost();
     if (wantHost && room && room.hostId !== uid) takeReservedHost();
     render();
   });
 }
 function nameTaken(players, name) {
+  if (window.GnPlayers) return window.GnPlayers.plan(players, name, uid, now()).kind === "taken";
   const want = cleanName(name).toLowerCase();
   if (!want) return false;
   return Object.keys(players || {}).some((pid) => {
@@ -261,9 +303,22 @@ async function joinMe() {
       myName = await askName();
       setError("");
     }
-    const mine = ref(db, "rooms/" + code + "/players/" + uid);
-    const prev = (await get(mine)).val();
-    await set(mine, Object.assign({ name: myName, joined: prev && typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField()));
+    const prev = ((await withRetry("join", () => get(ref(db, "rooms/" + code + "/players/" + uid)))).val()) || {};
+    const claimed = await withRetry("join", () => claimSeat(code, uid, myName, {
+      now: now(),
+      unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+      row: Object.assign({ joined: typeof prev.joined === "number" ? prev.joined : serverTimestamp() }, iconField())
+    }));
+    if (!claimed.ok && claimed.taken) {
+      setError("That name is taken.");
+      els.connect.hidden = true;
+      els.room.hidden = true;
+      myName = await askName();
+      setError("");
+      joining = false;
+      return joinMe();
+    }
+    seated = true;
     els["name-form"].hidden = true;
   } finally {
     joining = false;
@@ -282,11 +337,14 @@ async function takeReservedHost() {
   try { await joinHost(code, uid, room); } catch (e) {}
 }
 async function enter(c) {
-  const snap = await get(ref(db, "rooms/" + c));
+  const snap = await withRetry("join", () => get(ref(db, "rooms/" + c)));
   const d = snap.val();
   if (!d || expired(d) || (d.life && d.life.closed) || tvAway(d)) { showMiss("No room with that code."); return; }
   code = c;
   if (d.game !== "lobby") { follow(d.game); return; }
+  /* Same uid after a kill keeps the seat. A new uid with the same name
+     takes over a stale seat in joinMe. */
+  if (d.players && d.players[uid] && d.players[uid].name) myName = cleanName(d.players[uid].name) || myName;
   try { localStorage.setItem("gn-player-lobby", JSON.stringify({ code, name: myName })); } catch (e) {}
   room = d;
   await joinMe();
@@ -311,37 +369,59 @@ function askName() {
 }
 
 async function boot() {
-  await ensureUser().catch(() => {});
+  try {
+    await withRetry("auth", () => ensureUser());
+  } catch (e) {
+    els.connect.hidden = true;
+    setError("Couldn't connect. Check your internet.");
+    return;
+  }
   uid = await settledUid();
+  if (!uid) {
+    try { await withRetry("auth", () => ensureUser()); uid = await settledUid(); } catch (e2) {}
+  }
   if (!uid) { els.connect.hidden = true; setError("Couldn't connect. Check your internet."); return; }
   const p = new URLSearchParams(location.search);
-  const c = normalizeCode(p.get("room") || p.get("code"));
+  let c = normalizeCode(p.get("room") || p.get("code"));
   myName = cleanName(p.get("name") || displayName() || "");
-  if (!myName) {
-    try {
-      const saved = JSON.parse(localStorage.getItem("gn-player-lobby") || "null");
-      if (saved && saved.name) myName = cleanName(saved.name);
-    } catch (e) {}
-  }
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("gn-player-lobby") || "null"); } catch (e) { saved = null; }
+  if (!myName && saved && saved.name) myName = cleanName(saved.name);
   if (!myName) {
     try { myName = cleanName(localStorage.getItem("gn-road-name") || localStorage.getItem("gn-display-name") || ""); } catch (e2) {}
   }
+  /* QR and typed ?room= land straight in that room. */
+  if (!myName && c.length === 4) myName = await askName();
   if (!myName) myName = await askName();
   wantHost = p.get("host") === "1";
   try {
     if (c.length === 4) await enter(c);
     else {
-      const next = await quickHostRoom("lobby");
+      const next = await withRetry("create", () => quickHostRoom("lobby"));
       try { history.replaceState(null, "", location.pathname + "?room=" + next + (EMULATOR ? "&emu=1" : "")); } catch (e) {}
       await enter(next);
     }
   } catch (e) {
     els.connect.hidden = true;
-    setError("Couldn't connect. Check your internet.");
+    setError((e && e.message && /no room|taken|removed/i.test(e.message)) ? e.message : "Couldn't join. Check the code and try again.");
   }
 }
 window.addEventListener("pageshow", () => {
   if (!code || leaving) return;
   watch();
+  if (seated) markOnline(code, uid);
 });
+document.addEventListener("visibilitychange", () => {
+  if (!code || !uid || leaving || !seated) return;
+  if (document.visibilityState === "hidden") markAway(code, uid);
+  else markOnline(code, uid);
+});
+window.addEventListener("pagehide", () => {
+  if (!code || !uid || leaving || !seated) return;
+  markAway(code, uid);
+});
+setInterval(() => {
+  if (!room || !code || leaving || els.room.hidden) return;
+  render();
+}, 15000);
 boot();

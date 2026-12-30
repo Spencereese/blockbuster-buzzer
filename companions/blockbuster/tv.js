@@ -117,7 +117,11 @@
   }
 
   function lobbyRows(ctx) {
-    var rows = ctx.playerRows(ctx.room.players).filter(function (row) { return !row.off; });
+    var rows = ctx.playerRows(ctx.room.players).filter(function (row) {
+      var seat = ctx.room.players && ctx.room.players[row.pid];
+      if (window.GnPlayers && seat && !window.GnPlayers.listed(seat, ctx.serverNow ? ctx.serverNow() : Date.now())) return false;
+      return !row.off;
+    });
     rows.sort(function (a, b) { return a.joined - b.joined; });
     return rows;
   }

@@ -4,7 +4,7 @@
    Guessing: anyone on the team taps words to suggest; one captain per team
    confirms each guess, so there is no vote to settle and no double taps. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField, validIcon } from "../../auth.js";
-import { joinHost, takeHost, handOff, markOnline, markLeaving } from "../hostsync.js";
+import { joinHost, takeHost, handOff, markOnline, markLeaving, claimSeat } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -160,9 +160,7 @@ async function joinRoom(value, name, wantHost) {
   if (data.game && data.game !== "words") { goTo(data.game); return true; }
   const nameBlock = window.GnHouse && window.GnHouse.blockJoin(name, data.players, uid, data.house);
   if (nameBlock === "kicked") { window.GnHouse.showKicked(name); setError("That name was removed. Ask the host to invite you back."); return false; }
-  if (nameBlock) { setError("That name is taken."); return false; }
-  const mineRef = ref(db, "rooms/" + value + "/players/" + uid);
-  const mine = await get(mineRef);
+  const mine = await get(ref(db, "rooms/" + value + "/players/" + uid));
   const previous = mine.exists() ? mine.val() : null;
   const row = {
     name,
@@ -172,7 +170,12 @@ async function joinRoom(value, name, wantHost) {
     ...iconField()
   };
   if (previous && (previous.team === "gold" || previous.team === "blue")) row.team = previous.team;
-  await set(mineRef, row);
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: row
+  });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
   markOnline(value, uid);
   /* First phone in hosts; a join never replaces a host who is still here
      (compare-and-set), and this phone shows what the database says. */

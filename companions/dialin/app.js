@@ -2,7 +2,7 @@
    Rules live in engine.js. The target stays in dialin/g/hid until reveal.
    The TV writes dialin/g/tvSeen when that step is on the screen. */
 import { db, auth, ensureUser, onUser, displayName, EMULATOR, iconField } from "../../auth.js";
-import { joinHost, handOff, markLeaving } from "../hostsync.js";
+import { joinHost, handOff, markLeaving, claimSeat, markOnline } from "../hostsync.js";
 import {
   ref, get, set, update, remove, onValue, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
@@ -178,11 +178,17 @@ async function joinRoom(value, name) {
   const previous = mine.exists() ? mine.val() : null;
   const seated = (await get(ref(db, "rooms/" + value + "/players"))).val() || data.players || {};
   const av = previous && typeof previous.av === "number" ? previous.av : freeAv(seated, avPref);
-  await set(mineRef, {
-    name, score: previous && typeof previous.score === "number" ? previous.score : 0,
-    joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
-    av, ...iconField()
+  const claimed = await claimSeat(value, uid, name, {
+    now: serverNow(),
+    unique: !(window.GnHouse && window.GnHouse.rules().unique === false),
+    row: {
+      name, score: previous && typeof previous.score === "number" ? previous.score : 0,
+      joined: previous && typeof previous.joined === "number" ? previous.joined : serverTimestamp(),
+      av, ...iconField()
+    }
   });
+  if (!claimed.ok && claimed.taken) { setError("That name is taken."); return false; }
+  markOnline(value, uid);
   const hostId = await joinHost(value, uid, data);
   room = Object.assign({}, data, { hostId });
   localStorage.setItem(PLAYER_KEY, JSON.stringify({ code: value, name }));

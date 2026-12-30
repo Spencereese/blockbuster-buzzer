@@ -88,7 +88,10 @@
     var m = new RegExp("[?&]" + name + "=([^&#]*)").exec(location.search);
     return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
   }
-  function normalizeCode(v) { return String(v || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); }
+  function normalizeCode(v) {
+    if (window.GnPlayers && window.GnPlayers.normalizeCode) return window.GnPlayers.normalizeCode(v, window.GnPlayers.JOIN_ALPHABET);
+    return String(v || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  }
   function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function emu() {
     var h = location.hostname;
@@ -129,13 +132,18 @@
   var COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
   function people() {
     var out = [], p = (room && room.players) || {}, k;
+    if (window.GnPlayers && window.GnPlayers.visible) return window.GnPlayers.visible(p, now());
     for (k in p) if (p.hasOwnProperty(k) && p[k] && p[k].name && p[k].name !== "Driver") out.push({ id: k, name: String(p[k].name), icon: p[k].icon || "", joined: p[k].joined || 0 });
     out.sort(function (a, b) { return (a.joined - b.joined) || (a.id < b.id ? -1 : 1); });
     return out;
   }
   function paint() {
     if (!els.card) return;
-    if (!code) { els.card.className = "pk-room is-wait"; return; }
+    if (!code) {
+      els.card.className = "pk-room";
+      if (els.code) els.code.textContent = "Opening";
+      return;
+    }
     els.card.className = "pk-room";
     els.card.setAttribute("data-live", room ? "1" : "0");
     els.code.textContent = code;
@@ -143,7 +151,7 @@
     var list = people(), html = "", i, max = Math.min(list.length, 8);
     for (i = 0; i < max; i++) {
       var me = list[i], host = room && room.hostId === me.id;
-      html += '<li class="pk-who' + (host ? " is-host" : "") + '"><i style="background:' + COLORS[i % COLORS.length] + '"></i><b>' + esc(me.name) + "</b></li>";
+      html += '<li><button type="button" class="pk-who' + (host ? " is-host" : "") + '" data-pid="' + esc(me.id) + '"><i style="background:' + COLORS[i % COLORS.length] + '"></i><b>' + esc(me.name) + "</b></button></li>";
     }
     if (list.length > max) html += '<li class="pk-who pk-more"><b>+' + (list.length - max) + "</b></li>";
     els.who.innerHTML = html;
@@ -152,9 +160,17 @@
   /* ---------- room ---------- */
   function randomCode() { var o = ""; for (var i = 0; i < 4; i++) o += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length)); return o; }
   var preferCode = "";
+  var creating = false;
   function create(tries) {
     tries = tries || 0;
-    if (tries > 8) { setTimeout(function () { create(0); }, 8000); return; }
+    if (creating && tries === 0) return;
+    creating = true;
+    if (!code && els.code) els.code.textContent = "Opening";
+    if (tries > 8) {
+      creating = false;
+      setTimeout(function () { create(0); }, 4000);
+      return;
+    }
     var next = (tries === 0 && preferCode) ? preferCode : randomCode();
     if (tries === 0) preferCode = "";
     db.ref("rooms/" + next).transaction(function (cur) {
@@ -163,7 +179,12 @@
       if (window.GnHouse) born.house = window.GnHouse.forRoom();
       return born;
     }, function (err, ok) {
-      if (err || !ok) { create(tries + 1); return; }
+      if (err || !ok) {
+        var wait = window.GnPlayers && window.GnPlayers.retryWait ? window.GnPlayers.retryWait(tries) : 400;
+        setTimeout(function () { creating = false; create(tries + 1); }, wait);
+        return;
+      }
+      creating = false;
       store(KEY_ROOM, next);
       if (window.GnLife) { window.GnLife.tvTrack(next); window.GnLife.tvSweep(db, uid, next); }
       callPhonesOver(next);
@@ -184,6 +205,10 @@
           if (!old.players.hasOwnProperty(k)) continue;
           row = old.players[k];
           if (!row || !row.name || row.name === "Driver") continue;
+          /* Departed players stay off the new room. Offline more than about
+             2 minutes, or stale last-seen, is skipped. */
+          if (window.GnPlayers && window.GnPlayers.listed && !window.GnPlayers.listed(row, now())) continue;
+          if (row.on === false && typeof row.offAt === "number" && now() - row.offAt > 120000) continue;
           /* Presence fields can only be written by that phone. Copy the seat, not on/offAt. */
           players[k] = { name: row.name };
           if (typeof row.score === "number") players[k].score = row.score;
@@ -206,13 +231,39 @@
     });
   }
   /* The TV came back from a game: phones in that ended room follow here. */
+  var skipAdopt = false;
   function callPhonesOver(next) {
     var prev = "";
     var fromUrl = "";
+    if (skipAdopt) { skipAdopt = false; return; }
     try { prev = sessionStorage.getItem("gn-tv-prev") || ""; sessionStorage.removeItem("gn-tv-prev"); } catch (e) {}
     fromUrl = normalizeCode(param("room") || param("code"));
     if (!/^[A-Z]{4}$/.test(prev) && fromUrl.length === 4) prev = fromUrl;
     if (/^[A-Z]{4}$/.test(prev) && prev !== next) adoptPrevRoom(prev, next);
+  }
+  function stripRoomUrl() {
+    try { history.replaceState(null, "", location.pathname + (query() ? "?" + query() : "")); } catch (e) {}
+  }
+  function newRoom(ask) {
+    if (ask && !window.confirm("Start a new room? The current code will close.")) return;
+    var prev = code || normalizeCode(load(KEY_ROOM) || param("room") || param("code"));
+    skipAdopt = true;
+    preferCode = "";
+    store(KEY_ROOM, null);
+    stripRoomUrl();
+    if (roomRef) { roomRef.off(); roomRef = null; }
+    room = null;
+    code = "";
+    paint();
+    if (db && prev && prev.length === 4) {
+      db.ref("rooms/" + prev + "/life").update({
+        closed: firebase.database.ServerValue.TIMESTAMP,
+        why: "new",
+        pause: null
+      }).catch(function () {});
+    }
+    creating = false;
+    create(0);
   }
   function alive(d) { return d && d.tvId === uid && d.game === "lobby" && !expired(d) && !(d.life && d.life.closed); }
   function openOwn() {
@@ -235,7 +286,8 @@
       var d = snap.val();
       if (!d || expired(d) || (d.life && d.life.closed) || d.tvId !== uid) {
         if (code !== next) return;
-        roomRef.off(); roomRef = null; room = null; code = ""; paint();
+        roomRef.off(); roomRef = null; room = null;
+        /* Keep the last code on screen until a new room is ready. */
         create(0);
         return;
       }
@@ -389,6 +441,19 @@
     preferCode = code;
     paint();
     if (els.card && code) els.card.setAttribute("data-live", "0");
+    if (els.who) {
+      els.who.addEventListener("click", function (ev) {
+        var b = ev.target;
+        while (b && b !== els.who && !(b.getAttribute && b.getAttribute("data-pid"))) b = b.parentNode;
+        if (!b || b === els.who) return;
+        var pid = b.getAttribute("data-pid") || "";
+        var row = room && room.players && room.players[pid];
+        var name = row && row.name ? String(row.name) : "this player";
+        if (!pid || !window.confirm("Remove " + name + " from the room?")) return;
+        if (window.GnHouse && window.GnHouse.kickPid) window.GnHouse.kickPid(pid);
+        else if (db && code) db.ref("rooms/" + code + "/players/" + pid).remove();
+      });
+    }
     if (window.GnHouse) {
       window.GnHouse.attachTv({
         room: function () { return room; },
@@ -418,6 +483,7 @@
       if (!user || started) return;
       started = true;
       uid = user.uid;
+      if (param("new") === "1") { newRoom(false); return; }
       var first = normalizeCode(param("room") || param("code"));
       if (first.length === 4) {
         db.ref("rooms/" + first).once("value", function (s) {
@@ -430,7 +496,19 @@
         }, openOwn);
       } else openOwn();
     });
-    auth.signInAnonymously().catch(function () {});
+    function signIn(attempt) {
+      auth.signInAnonymously().catch(function (err) {
+        if (started) return;
+        var P = window.GnPlayers;
+        if (P && P.shouldRetry && P.shouldRetry(attempt, 5, err || { message: "network" })) {
+          setTimeout(function () { signIn(attempt + 1); }, P.retryWait(attempt));
+          return;
+        }
+        if (els.code) els.code.textContent = "Offline";
+      });
+    }
+    signIn(0);
+    setInterval(function () { if (room) paint(); }, 15000);
   }
 
   window.GnTvLobby = {
@@ -443,6 +521,7 @@
     noInput: NOINPUT,
     db: function () { return db; },
     setStage: function (v) { if (roomRef) roomRef.child("lobby/stage").set(v).catch(function () {}); },
+    newRoom: newRoom,
     closeNight: function () {
       var prev = code;
       if (!db || !prev) return;
