@@ -150,12 +150,47 @@
   function needsAct(info) {
     info = info || {};
     if (!info.hasPlayer) return false;
+    if (info.present === false) return false;
     if (info.hasInput) return false;
     var stage = info.stage || "";
+    /* Catch stays open until the toss is sent. Aim, rhythm, net, and shy
+       games all take more than one tap before that write. */
     if (stage === "catch") return !!info.hasWild && !info.sentToss;
-    if (stage === "camp") return !info.sentCamp;
-    if (stage === "map" || stage === "shop" || stage === "event" || stage === "intro" || stage === "battle") return true;
+    if (stage === "camp") return info.canInput !== false && !info.sentCamp;
+    /* Relic and other node results take no vote. Map, shop, event, huddle,
+       and battle accept one input from every seated present player, including
+       a knocked-out trainer's spirit move and a shop Skip. A later vote change
+       is optional once that first input is in. */
+    if (stage === "map" || stage === "shop" || stage === "event" || stage === "intro" || stage === "battle") return info.canInput !== false;
     return false;
+  }
+
+  function localDay(now) {
+    var d = now ? new Date(now) : new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  function copyCounts(src) {
+    var out = {};
+    var c = src && typeof src === "object" ? src : {};
+    Object.keys(c).forEach(function (id) {
+      if (typeof c[id] === "number") out[id] = c[id];
+    });
+    return out;
+  }
+
+  /* Past nights are the journal as it stood at the start of this local day.
+     Tonight's finds keep writing into the live journal for later nights, but
+     they are not shown as past history. A saved baseline from today wins, so
+     refresh, rejoin, and a second run still see the same past nights. */
+  function pastBaseline(saved, live, day) {
+    day = day || localDay();
+    if (saved && saved.day === day && saved.c && typeof saved.c === "object") {
+      return { day: day, c: copyCounts(saved.c) };
+    }
+    return { day: day, c: copyCounts(live && live.c) };
   }
 
   function revealName(groupLv) {
@@ -179,6 +214,8 @@
     personalCounts: personalCounts,
     filterList: filterList,
     needsAct: needsAct,
-    revealName: revealName
+    revealName: revealName,
+    localDay: localDay,
+    pastBaseline: pastBaseline
   };
 })(this);

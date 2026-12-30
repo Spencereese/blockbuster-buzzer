@@ -1478,8 +1478,9 @@ body.tv {
   padding: 0.3rem;
 }
 .tv-join-card .tv-qr-cap, .tv-join-card .tv-count { margin: 0 0 0.35rem; font-size: 1.05rem; color: #c4bba6; }
-.tv-join-card .tv-chips { max-height: 11.8rem; overflow: hidden; }
+.tv-join-card .tv-chips { max-height: 11.8rem; overflow: hidden; margin: 0 0 0.45rem; }
 .tv-join-card .tv-chip { font-size: 0.98rem; padding: 0.18rem 0.55rem; margin: 0 0.25rem 0.25rem 0; }
+.tv-join-card .tv-feat-card { margin-top: 0.4rem; }
 .tv-join-card .tv-dexline { margin-top: 0.4rem; }
 .tv-join-card .tv-album { margin-top: 0.4rem; }
 .tv-join-card .tv-feat-card { padding: 0.3rem 0.4rem; font-size: 0.95rem; }
@@ -1540,7 +1541,9 @@ body.tv {
   .tv-join-card .tv-dex-chips,
   .tv-join-card .tv-wchip,
   .tv-join-card .tv-small-line { display: none; }
-  .tv-join-card .tv-feat-card { padding: 0.2rem 0.3rem; font-size: 0.85rem; }
+  .tv-join-card .tv-chips { margin-bottom: 0.4rem; }
+  .tv-join-card .tv-chip { font-size: 0.9rem; padding: 0.12rem 0.42rem; margin: 0 0.18rem 0.16rem 0; }
+  .tv-join-card .tv-feat-card { padding: 0.2rem 0.3rem; font-size: 0.85rem; margin-top: 0.35rem; }
   .tv-join-card .tv-album-open { font-size: 0.95rem; padding: 0.2rem 0.7rem; }
 }
 

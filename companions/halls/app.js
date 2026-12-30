@@ -114,6 +114,7 @@ let guidePaintKey = "";
 let guideYielded = false;
 let guideHist = 0;
 let roomHist = false;
+let guideRevealKey = "";
 let soundOn = readSound();
 let manage = "";
 let ptSent = "";
@@ -1931,8 +1932,9 @@ function resetPhaseChrome(stage) {
   const nick = $("nick-in");
   if (nick) { focusNoScroll(nick); return; }
   const heading = els.view && (els.view.querySelector("h2, .winner-name, .event-card h2, .h-line, .section-label") || els.meta);
-  const primary = els.view && els.view.querySelector("button.btn-hero:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), #drum, #toss, button.opt, button.trail-stop");
-  focusNoScroll(heading || primary || els.meta);
+  const primary = els.view && els.view.querySelector("#aim-lock, #toss, #drum, button.btn-hero:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), button.opt, button.trail-stop, .huddle-go");
+  /* Land keyboard focus on the action. Focusing the throw instructions drew a box on touch. */
+  focusNoScroll(primary || heading || els.meta);
 }
 function parkSignInNudge(stage) {
   const over = stage === "victory" || stage === "defeat";
@@ -2067,6 +2069,7 @@ function ctxPlayers() {
 
 /* ---------- bestiary ---------- */
 const JOURNAL_KEY = "gn-halls-journal-v1";
+const PAST_KEY = "gn-halls-journal-past-v1";
 function readJournal() {
   let j = null;
   try { j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "null"); } catch (e) { j = null; }
@@ -2075,7 +2078,21 @@ function readJournal() {
   return j;
 }
 function writeJournal(j) { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(j)); } catch (e) {} }
+function readPastSaved() {
+  try { return JSON.parse(localStorage.getItem(PAST_KEY) || "null"); } catch (e) { return null; }
+}
+function pastJournal() {
+  const live = readJournal();
+  const day = G.localDay ? G.localDay() : "";
+  const saved = readPastSaved();
+  const past = G.pastBaseline ? G.pastBaseline(saved, live, day) : { day: day, c: Object.assign({}, live.c) };
+  if (!saved || saved.day !== past.day) {
+    try { localStorage.setItem(PAST_KEY, JSON.stringify(past)); } catch (e) {}
+  }
+  return past;
+}
 function syncJournal() {
+  pastJournal();
   const j = readJournal();
   const dex = (S && S.dex) || {};
   let ch = false;
@@ -2091,16 +2108,27 @@ function syncJournal() {
   if (ch) writeJournal(j);
   return j;
 }
+function phonePresent() {
+  if (!room || !uid || !room.players || !room.players[uid]) return false;
+  return room.players[uid].on !== false;
+}
 function phoneNeedsAct(stage) {
   const st = stage || currentStage();
   const mine = myInput();
+  const p = me();
+  let canInput = !!p;
+  if (st === "catch") canInput = !!myWild();
+  if (st === "camp") canInput = !!p;
+  if (st === "battle" || st === "shop" || st === "map" || st === "event" || st === "intro") canInput = !!p;
   return G.needsAct ? G.needsAct({
     stage: st,
-    hasPlayer: !!me(),
+    hasPlayer: !!p,
+    present: phonePresent(),
+    canInput: canInput,
     hasInput: !!mine,
     hasWild: !!myWild(),
     sentToss: !!(S && sent["toss:" + S.a] != null),
-    sentCamp: !!(S && sent["camp:" + S.a] != null)
+    sentCamp: !!(S && (sent["camp:" + S.a] != null || (mine && typeof mine.q === "number")))
   }) : false;
 }
 function rememberGuidePlace() {
@@ -2141,14 +2169,38 @@ function restoreGuidePlace() {
     if (again) again.scrollTop = gy;
   });
 }
+function guideHistKind() {
+  try { return history.state && history.state.wh; } catch (e) { return ""; }
+}
 function pushGuideHist(kind) {
   try {
+    if (guideHistKind() === kind) return;
     history.pushState({ wh: kind }, "");
     guideHist++;
   } catch (e) {}
 }
+function collapseGuideHist() {
+  try {
+    const kind = guideHistKind();
+    if (kind === "guide" || kind === "detail") history.replaceState({ wh: "room" }, "");
+  } catch (e) {}
+  guideHist = 0;
+  roomHist = true;
+}
+function revealGuideAct() {
+  const primary = els.view && els.view.querySelector("#aim-lock, #toss, #drum, button.btn-hero:not([disabled]), button.act[data-do='act:strike']:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), button.opt, button.trail-stop, .huddle-go");
+  if (!primary || !primary.getBoundingClientRect) return primary;
+  const box = primary.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= window.innerHeight) return primary;
+  if (box.bottom > window.innerHeight - 8) {
+    try { window.scrollBy(0, Math.ceil(box.bottom - (window.innerHeight - 8))); } catch (e) {}
+  }
+  return primary;
+}
 function armRoomHist() {
-  if (roomHist || !code) return;
+  if (!code) return;
+  if (guideHistKind() === "room") { roomHist = true; return; }
+  if (roomHist && guideHistKind() !== "guide" && guideHistKind() !== "detail") return;
   try {
     history.pushState({ wh: "room" }, "");
     roomHist = true;
@@ -2161,7 +2213,7 @@ function setGuideOpen(on, fromHist) {
   }
   if (!on) rememberGuidePlace();
   dexOpen = !!on;
-  if (!dexOpen) {
+  if (!dexOpen && !guideYielded) {
     guideDetail = "";
     guideHof = false;
   }
@@ -2174,13 +2226,15 @@ function setGuideOpen(on, fromHist) {
     hideGuideCue();
     guideYielded = false;
     guidePaintKey = "";
-    if (!fromHist) pushGuideHist("guide");
+    if (!fromHist) {
+      pushGuideHist("guide");
+    }
     paintDex();
     restoreGuidePlace();
     const closeBtn = $("fg-close");
     if (closeBtn) focusNoScroll(closeBtn);
   } else if (!fromHist) {
-    guideHist = 0;
+    collapseGuideHist();
   }
 }
 function showGuideCue(text) {
@@ -2196,29 +2250,34 @@ function hideGuideCue() {
 function syncGuideTurn(stage) {
   const need = phoneNeedsAct(stage);
   document.body.classList.toggle("needs-act", need);
-  if (need && dexOpen) {
-    rememberGuidePlace();
-    guideYielded = true;
-    dexOpen = false;
-    guideDetail = "";
-    els.dex.hidden = true;
-    document.body.classList.remove("has-journal");
-    document.body.classList.remove("has-guide");
-    els["dex-toggle"].setAttribute("aria-expanded", "false");
-    setText(els["dex-toggle"], "Field Guide");
-    showGuideCue("Your turn");
-    try { window.scrollTo(0, 0); } catch (e4) {}
-    try { fitMini(); } catch (e5) {}
-    const primary = els.view && els.view.querySelector("#aim-lock, #toss, #drum, button.btn-hero:not([disabled]), button.act[data-do='act:strike']:not([disabled]), button.btn-gold:not([disabled]), button.act:not([disabled]), button.opt, button.trail-stop, .huddle-go, #mini");
-    if (primary && primary.getBoundingClientRect) {
-      const box = primary.getBoundingClientRect();
-      if (box.bottom > window.innerHeight - 8) {
-        try { window.scrollBy(0, box.bottom - (window.innerHeight - 8)); } catch (e6) {}
-      }
+  if (need) {
+    const yielding = dexOpen;
+    if (yielding) {
+      rememberGuidePlace();
+      guideYielded = true;
+      dexOpen = false;
+      els.dex.hidden = true;
+      document.body.classList.remove("has-journal");
+      document.body.classList.remove("has-guide");
+      els["dex-toggle"].setAttribute("aria-expanded", "false");
+      setText(els["dex-toggle"], "Field Guide");
+      collapseGuideHist();
     }
-    focusNoScroll(primary || els.turn || els.view);
-  } else if (!need && !dexOpen) {
-    if (!guideYielded) hideGuideCue();
+    showGuideCue("Your turn");
+    const revealKey = (stage || currentStage()) + ":" + (S ? S.a : "");
+    if (yielding || guideRevealKey !== revealKey) {
+      if (yielding) {
+        try { window.scrollTo(0, 0); } catch (e4) {}
+        try { fitMini(); } catch (e5) {}
+      }
+      const primary = revealGuideAct();
+      if (primary) guideRevealKey = revealKey;
+      if (yielding && primary) focusNoScroll(primary);
+    }
+  } else {
+    hideGuideCue();
+    guideRevealKey = "";
+    if (guideYielded && !dexOpen) guideYielded = false;
   }
   els["dex-toggle"].removeAttribute("aria-disabled");
 }
@@ -2283,7 +2342,7 @@ function guideDetailHtml(c, journal) {
   const word = G.groupWord ? G.groupWord(lv, c) : "";
   const pers = G.personalLevel ? G.personalLevel(journal, c.id) : 0;
   const mu = G.matchups ? G.matchups(W, c.typ) : { strong: [], weak: [] };
-  let html = `<div class="fg-detail" id="fg-detail">` +
+  let html = `<div class="fg-detail" id="fg-detail" data-fg-id="${esc(c.id)}">` +
     `<button type="button" class="btn btn-ghost fg-back" id="fg-back">Back to list</button>` +
     `<div class="fg-detail-art">${W.art ? W.art(c.id, { still: true, sil: !known, shimmer: lv === 3 }) : ""}</div>` +
     `<h2 class="fg-detail-name">${known ? esc(c.name) : "Unknown"}</h2>` +
@@ -2315,7 +2374,8 @@ function guideDetailHtml(c, journal) {
   return html;
 }
 function paintDex() {
-  const j = syncJournal();
+  syncJournal();
+  const j = pastJournal();
   const n = G.counts ? G.counts(W, S) : { total: (W.CREATURES || []).length, caught: 0, seen: 0, rare: 0, evolved: 0 };
   const pn = G.personalCounts ? G.personalCounts(W, j) : { caught: 0, seen: 0 };
   const hof = hofState();
@@ -2347,7 +2407,7 @@ function paintDex() {
   let body = "";
   if (guideHof) {
     body = `<div class="hof-block" id="fg-hof"><p class="section-label">Hall of Fame</p>` +
-      `<p>This phone, past nights</p>` +
+      `<p>This phone</p>` +
       `<p>Discovered ${seenHof} / ${n.total}</p>` +
       `<p>Cleanest Wild Crown: ${hof.bestKo == null ? "—" : hof.bestKo + " KOs"}</p>` +
       `<p>Fastest win: ${hof.bestTurns == null ? "—" : hof.bestTurns + " turns"}</p>` +
@@ -2380,7 +2440,6 @@ function openGuideDetail(id) {
   guideHof = false;
   guideDetail = id;
   guidePaintKey = "";
-  pushGuideHist("detail");
   paintDex();
   const back = $("fg-back");
   if (back) focusNoScroll(back);
@@ -2391,7 +2450,6 @@ function closeGuideDetail(fromHist) {
   guidePaintKey = "";
   paintDex();
   restoreGuidePlace();
-  if (!fromHist) guideHist = Math.max(0, guideHist - 1);
 }
 
 /* ---------- host loop ---------- */
@@ -3007,7 +3065,7 @@ els.leave.addEventListener("click", () => {
       onView({ target: hostBtn });
       return;
     }
-    const cell = ev.target.closest && ev.target.closest("[data-fg]");
+    const cell = ev.target.closest && ev.target.closest(".fg-cell[data-fg]");
     if (cell) { openGuideDetail(cell.getAttribute("data-fg")); return; }
     const typBtn = ev.target.closest && ev.target.closest("[data-fg-typ]");
     if (typBtn) {
@@ -3046,8 +3104,16 @@ els.leave.addEventListener("click", () => {
   });
   window.addEventListener("popstate", () => {
     if (!code) return;
-    if (guideDetail) { closeGuideDetail(true); return; }
-    if (dexOpen) { setGuideOpen(false, true); return; }
+    if (dexOpen && guideDetail) {
+      closeGuideDetail(true);
+      pushGuideHist("guide");
+      return;
+    }
+    if (dexOpen) {
+      guideHist = 0;
+      setGuideOpen(false, true);
+      return;
+    }
     armRoomHist();
   });
   window.addEventListener("keydown", (ev) => {
