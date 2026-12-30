@@ -33,10 +33,90 @@ async function withRetry(kind, fn) {
   throw last || new Error("Couldn't connect. Check your internet.");
 }
 
-const GAMES = ["trivia", "roadtrip", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "halls", "dungeons", "ringout"];
-/* Ring Out art lives with the game, not in picker-art/. */
-const CARD_ART = { ringout: "../../companions/ringout/picker/card.jpg" };
+/* Room values the database rules allow. Trivia modes stay game "trivia". */
+const FOLLOW = ["trivia", "roadtrip", "wheel", "close", "survey", "charades", "dialin", "doodle", "punchline", "priorities", "mole", "wtj", "ridgefire", "blockbuster", "take5tv", "vault", "blitz", "wagers", "words", "halls", "dungeons", "ringout"];
+const SHELVES = [
+  { id: "trivia", label: "Trivia" },
+  { id: "party", label: "Party" },
+  { id: "drawing", label: "Drawing" },
+  { id: "action", label: "Action" },
+  { id: "word", label: "Word" },
+  { id: "strategy", label: "Strategy" }
+];
+const TRIVIA_MODE = { quiz: "answer", pursuit: "pursuit", likely: "vote", fibhunt: "fib" };
+const TRIVIA_PACK = { quiz: "Quiz", pursuit: "Pursuit", likely: "Most Likely To", fibhunt: "Fib Hunt" };
+/* Ring Out and Crypt Quest art lives with the game, not in picker-art/. */
+const CARD_ART = {
+  ringout: "../../companions/ringout/picker/card.jpg",
+  dungeons: "../../companions/dungeons/picker/card.jpg"
+};
 function lobbyCard(id) { return CARD_ART[id] || ("../../picker-art/" + id + "-card.jpg"); }
+function companionOf(id) {
+  const list = (window.HUB && window.HUB.companions) || [];
+  for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+function hasTvPage(id) {
+  if (id === "trivia" || id === "blockbuster" || id === "take5tv" || id === "words" || id === "halls") return true;
+  if (TRIVIA_MODE[id]) return true;
+  return FOLLOW.indexOf(id) !== -1;
+}
+function tvCapable(game) {
+  if (!game || game.category !== "game" || game.menu === false || game.ready === false) return false;
+  return !!(game.needsTv || hasTvPage(game.id) || game.engine === "trivia" || game.play);
+}
+function lobbyTvGames() {
+  const order = (window.HUB && window.HUB.GAMES) || [];
+  const ids = [];
+  order.forEach((id) => {
+    if (tvCapable(companionOf(id)) && ids.indexOf(id) === -1) ids.push(id);
+  });
+  ((window.HUB && window.HUB.companions) || []).forEach((game) => {
+    if (tvCapable(game) && ids.indexOf(game.id) === -1) ids.push(game.id);
+  });
+  return ids;
+}
+function lobbyTvGroups() {
+  const ids = lobbyTvGames();
+  const groups = [];
+  SHELVES.forEach((shelf) => {
+    const row = ids.filter((id) => {
+      const game = companionOf(id);
+      return game && game.shelf === shelf.id;
+    });
+    if (row.length) groups.push({ shelf: shelf.id, label: shelf.label, ids: row });
+  });
+  return groups;
+}
+function roomGame(id) {
+  if (id === "roadtrip") return "close";
+  if (TRIVIA_MODE[id]) return "trivia";
+  return id;
+}
+function triviaSeed(mode, pack) {
+  return { phase: "locked", round: 1, trivia: { mode: mode, stage: "lobby", n: 0, attempt: 0, open: false, pts: 1, pack: pack } };
+}
+function seedPick(id) {
+  if (id === "trivia") return triviaSeed("answer", "Movie Night");
+  if (TRIVIA_MODE[id]) return triviaSeed(TRIVIA_MODE[id], TRIVIA_PACK[id]);
+  if (id === "roadtrip") {
+    return {
+      close: {
+        g: { stage: "lobby", s: '{"kind":"road","v":1,"ph":"wait","rounds":8,"id":0,"sc":{}}', a: 0 },
+        cfg: { pack: "mix", rounds: 8, tw: true }
+      }
+    };
+  }
+  if (id === "mole") return { mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } } };
+  if (id === "dungeons") return { dungeons: { stage: "lobby" } };
+  if (id === "ringout") return { ringout: { stage: "lobby", bots: 0 } };
+  return INIT[id] || INIT[roomGame(id)] || {};
+}
+function menuHref(id) {
+  const game = companionOf(id);
+  const href = (game && game.href) || ("companions/" + id + "/index.html");
+  return new URL("../../" + href, location.href).href;
+}
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const COLORS = ["#ff8a5b", "#7ad0ff", "#c9a6ff", "#ffd166", "#7be0a8", "#ff8fb1", "#9bb4ff", "#f4a261"];
 const $ = (id) => document.getElementById(id);
@@ -130,7 +210,7 @@ function gameUrl(game) {
   return u.href;
 }
 function follow(game) {
-  if (leaving || GAMES.indexOf(game) === -1) return;
+  if (leaving || FOLLOW.indexOf(game) === -1) return;
   leaving = true;
   location.replace(gameUrl(game));
 }
@@ -162,8 +242,9 @@ function render() {
   els.night.hidden = !code;
   els["end-night"].hidden = !(host && tv);
   els["cup-link"].href = "../../cup.html?room=" + code;
-  els.games.hidden = !host;
+  els.games.hidden = false;
   els.wait.hidden = host;
+  els.wait.textContent = "Host picks";
   paintTvSlot(els["qh-slot"], host && !tv, { getCode: () => code, hasTv: () => !!(room && room.tvId) });
   if (window.GnHouse) {
     window.GnHouse.adopt(room.house);
@@ -175,9 +256,13 @@ function render() {
     });
   }
   const key = host + "|" + tv;
-  if (host && gamesFor !== key) {
+  if (gamesFor !== key) {
     gamesFor = key;
-    els.games.innerHTML = GAMES.map((id) => '<button type="button" class="lb-game" data-game="' + id + '" aria-label="' + esc(title(id)) + '"><img alt="" data-src="' + lobbyCard(id) + '"><span class="lb-fallback"' + toneStyle(id) + "><i></i><b>" + esc(title(id)) + "</b></span></button>").join("");
+    els.games.innerHTML = lobbyTvGroups().map((group) =>
+      '<h2 class="lb-shelf">' + esc(group.label) + '</h2><div class="lb-shelf-grid">' +
+      group.ids.map((id) => '<button type="button" class="lb-game" data-game="' + id + '"' + (host ? "" : " disabled") + ' aria-label="' + esc(title(id)) + '"><img alt="" data-src="' + lobbyCard(id) + '"><span class="lb-fallback"' + toneStyle(id) + "><i></i><b>" + esc(title(id)) + "</b></span></button>").join("") +
+      "</div>"
+    ).join("");
     armImages(els.games);
   }
 }
@@ -191,8 +276,16 @@ async function pick(id) {
     await set(ref(db, "rooms/" + code + "/lobby/pick"), { id, n: tick() }).catch(() => setError("Couldn't reach the TV."));
     return;
   }
-  /* No TV: this phone switches the room itself, same code. */
-  const patch = Object.assign({ game: id, lobby: null }, INIT[id] || {});
+  /* No TV: this phone switches the room itself, same code.
+     Trivia modes stay game "trivia". A game the room cannot host opens
+     the same page the home menu uses. */
+  const game = roomGame(id);
+  if (FOLLOW.indexOf(game) === -1) {
+    leaving = true;
+    location.replace(menuHref(id));
+    return;
+  }
+  const patch = Object.assign({ game: game, lobby: null }, seedPick(id));
   try { await update(ref(db, "rooms/" + code), patch); } catch (e) { setError("Couldn't start that game."); }
 }
 function key(k) {
@@ -202,7 +295,9 @@ function key(k) {
 }
 els.games.addEventListener("click", (e) => {
   const b = e.target.closest("[data-game]");
-  if (b) { b.disabled = true; pick(b.getAttribute("data-game")).finally(() => { b.disabled = false; }); }
+  if (!b || !isHost()) return;
+  b.disabled = true;
+  pick(b.getAttribute("data-game")).finally(() => { b.disabled = false; });
 });
 els.pad.addEventListener("click", (e) => {
   const b = e.target.closest("[data-k]");

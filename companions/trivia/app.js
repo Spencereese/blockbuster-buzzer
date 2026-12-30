@@ -247,6 +247,14 @@ function roomPlayMode() {
   if (mode === "fib" || mode === "vote" || mode === "pursuit" || mode === "answer") return mode;
   return PLAY_LOCK || "";
 }
+/* TV-room picks seed trivia.mode. The host setup follows that mode so
+   Start cannot overwrite Pursuit with a saved Quiz preference. */
+function adoptRoomMode() {
+  if (PLAY_LOCK) return;
+  const mode = room && room.trivia && room.trivia.mode;
+  if (mode === "buzz" || mode === "answer") { modePref = "answer"; classicPref = false; return; }
+  if (mode === "vote" || mode === "fib" || mode === "pursuit") { modePref = mode; classicPref = false; }
+}
 function playTitle() {
   if (PLAY_LOCK) return PLAY_TITLES[PLAY_LOCK] || "Trivia Night";
   const t = room && room.trivia;
@@ -1231,6 +1239,7 @@ function watchRoom() {
       return;
     }
     showRole();
+    adoptRoomMode();
     render();
     if (role === "host") hostAuto();
     lifeSync();
