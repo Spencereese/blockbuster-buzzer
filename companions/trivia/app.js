@@ -5294,6 +5294,9 @@ async function fibCheck() {
         patch["secret/" + code + "/f/" + n + "/" + pid] = null;
         patch["rooms/" + code + "/trivia/fdone/" + pid] = null;
         patch["rooms/" + code + "/trivia/redo/" + pid] = n;
+        /* Bounced: the player's next fake must be checked again, or it
+           sits unchecked with redo set and the player looks stuck. */
+        delete fibChecked[code + ":" + n + ":" + pid + ":" + t.attempt];
       } else if (typeof (t.redo || {})[pid] === "number") {
         patch["rooms/" + code + "/trivia/redo/" + pid] = null;
       }
