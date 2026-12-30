@@ -93,6 +93,105 @@ ok(phoneCss.indexOf("grid-template-columns: 1fr 1fr") !== -1, "phone answers sta
 ok(app.indexOf('name: "Roll again"') !== -1, "phone move labels stay plain text");
 ok(/\.t-pu-opt\s*\{[^}]*min-height:\s*88px/.test(phoneCss), "phone move choices use big tap targets");
 ok(css.indexOf(".tv-pu-cam") !== -1, "TV CSS styles the camera layer");
+ok(!/\.tv-pu-board\s*\{[^}]*border-radius:\s*50%/.test(css), "board viewport is not a circular mask");
+ok(typeof PB.geom === "function", "shared tile geometry is exported");
+ok(tv.indexOf("PB.geom") !== -1, "TV draws tiles from the shared geometry");
+
+function distToSeg(px, py, ax, ay, bx, by) {
+  var dx = bx - ax, dy = by - ay;
+  var l2 = dx * dx + dy * dy;
+  var t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  if (t < 0) t = 0;
+  if (t > 1) t = 1;
+  var x = ax + t * dx, y = ay + t * dy;
+  return Math.sqrt((px - x) * (px - x) + (py - y) * (py - y));
+}
+function onBoundary(poly, x, y, eps) {
+  var i, a, b;
+  for (i = 0; i < poly.length; i++) {
+    a = poly[i];
+    b = poly[(i + 1) % poly.length];
+    if (distToSeg(x, y, a[0], a[1], b[0], b[1]) <= eps) return true;
+  }
+  return false;
+}
+function inPoly(poly, x, y) {
+  var inside = false;
+  var i, j, xi, yi, xj, yj;
+  for (i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    xi = poly[i][0]; yi = poly[i][1]; xj = poly[j][0]; yj = poly[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function strictlyIn(poly, x, y, eps) {
+  return inPoly(poly, x, y) && !onBoundary(poly, x, y, eps);
+}
+function tileSamples(tile) {
+  var pts = [{ x: tile.cx, y: tile.cy }];
+  var i, a, b, mx, my, cx, cy;
+  cx = tile.cx;
+  cy = tile.cy;
+  for (i = 0; i < tile.poly.length; i++) {
+    a = tile.poly[i];
+    b = tile.poly[(i + 1) % tile.poly.length];
+    mx = (a[0] + b[0]) / 2;
+    my = (a[1] + b[1]) / 2;
+    pts.push({ x: cx + (mx - cx) * 0.55, y: cy + (my - cy) * 0.55 });
+    pts.push({ x: cx + (a[0] - cx) * 0.45, y: cy + (a[1] - cy) * 0.45 });
+  }
+  return pts;
+}
+function checkBoard(len) {
+  var board = PB.build(len);
+  var g = PB.geom(board, 1000);
+  var layout = PB.layout(board, 1000);
+  var i, j, t, s, samples, hit, p;
+  console.log(len + " geometry");
+  ok(g.tiles.length === board.size, len + " geometry has one tile per space", g.tiles.length);
+  ok(layout.length === board.size, len + " layout returns one center per space");
+  for (i = 0; i < g.tiles.length; i++) {
+    t = g.tiles[i];
+    ok(Math.abs(layout[i].x - Math.round(t.cx * 10) / 10) < 0.011 && Math.abs(layout[i].y - Math.round(t.cy * 10) / 10) < 0.011, len + " layout center " + i + " matches the tile");
+    ok(inPoly(t.poly, t.cx, t.cy) || onBoundary(t.poly, t.cx, t.cy, 0.4), len + " center " + i + " sits inside its tile");
+    hit = false;
+    for (j = 0; j < t.poly.length; j++) {
+      p = t.poly[j];
+      if (p[0] < 1 || p[1] < 1 || p[0] > 999 || p[1] > 999) hit = true;
+    }
+    ok(!hit, len + " tile " + i + " sits inside the board");
+  }
+  hit = false;
+  for (i = 0; i < g.tiles.length; i++) {
+    samples = tileSamples(g.tiles[i]);
+    for (s = 0; s < samples.length; s++) {
+      if (s > 0 && !strictlyIn(g.tiles[i].poly, samples[s].x, samples[s].y, 0.2)) continue;
+      for (j = 0; j < g.tiles.length; j++) {
+        if (i === j) continue;
+        if (strictlyIn(g.tiles[j].poly, samples[s].x, samples[s].y, 0.55)) hit = true;
+      }
+    }
+  }
+  ok(!hit, len + " tiles do not overlap except on shared edges");
+}
+checkBoard("classic");
+checkBoard("quick");
+console.log("token size");
+ok(typeof PB.pawnRadius === "function", "pawn size comes from the shared board helper");
+(function () {
+  var classic = PB.build("classic");
+  var g = PB.geom(classic, 1000);
+  var boardPx = 941;
+  var i, tile, rad, px, small = 999;
+  for (i = 0; i < g.tiles.length; i++) {
+    tile = g.tiles[i];
+    if (tile.kind === "hub") continue;
+    rad = PB.pawnRadius(tile, 1, false);
+    px = rad * 2 * boardPx / 1000;
+    if (px < small) small = px;
+  }
+  ok(small >= 48, "normal tokens are at least 48px at 1080p on classic", Math.round(small * 10) / 10);
+})();
 ok(!/2\.142\.\d+/.test(read("tools/pursuit-tv-test.js")), "this test does not pin a version string");
 
 console.log(fails ? fails + " failed" : "all ok");
