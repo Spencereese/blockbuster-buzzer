@@ -1495,6 +1495,9 @@ body.welcome-open { overflow: hidden; }
 }
 .wl-actions { display: flex; flex-direction: column; gap: 10px; }
 .wl-actions .btn { min-height: 52px; }
+.wl-note { margin: -2px 0 2px; color: var(--ink-dim); }
+.signin-escape { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 0; }
+.signin-escape .btn { min-height: 48px; }
 .btn-google {
   background: #fff;
   color: #1f1f1f;

@@ -6,7 +6,7 @@
    Activate deletes every other cache. skipWaiting + clients.claim let the
    new worker take the open page, which reloads once. HTML is network-first
    so the first open after a deploy gets the new shell. */
-var CACHE = "blockbuster-hub-v235";
+var CACHE = "blockbuster-hub-v236";
 var ASSETS = [
   "./index.html",
   "./hub.css",
@@ -30,6 +30,7 @@ var ASSETS = [
   "./settings.js",
   "./chrome.js",
   "./auth.js",
+  "./auth-direct.js",
   "./gn-email.js",
   "./gn-icons.js",
   "./welcome.js",
@@ -529,8 +530,11 @@ function navigateStale(client) {
   try {
     var url = new URL(client.url);
     if (url.searchParams.get("__bb") === "1") return Promise.resolve();
+    var hash = url.hash || "";
     url.searchParams.set("__bb", "1");
-    return client.navigate(url.href).catch(function () {});
+    var href = url.href;
+    if (hash && href.indexOf("#") === -1) href += hash;
+    return client.navigate(href).catch(function () {});
   } catch (e) {
     return Promise.resolve();
   }
@@ -646,14 +650,26 @@ function imageFetch(request) {
   });
 }
 
+function isProfilePage(url) {
+  return /\/profile\.html$/.test(url.pathname);
+}
+
 function networkFirst(request) {
+  var url = new URL(request.url);
+  var profile = isProfilePage(url);
   return caches.open(CACHE).then(function (cache) {
     return fetch(request).then(function (response) {
-      if (response && response.status === 200 && !request.headers.get("range")) cache.put(request, response.clone());
+      /* Keep the Apple/Google return on a fresh profile.html. Do not store
+         that navigation response; a later return must not pick up a stale copy. */
+      if (!profile && response && response.status === 200 && !request.headers.get("range")) {
+        cache.put(request, response.clone());
+      }
       return response;
     }).catch(function () {
       return cache.match(request, { ignoreSearch: true }).then(function (hit) {
-        return hit || cache.match("./index.html");
+        if (hit) return hit;
+        if (profile) return cache.match("./profile.html");
+        return cache.match("./index.html");
       });
     });
   });

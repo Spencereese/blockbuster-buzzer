@@ -247,6 +247,12 @@
     if (signApple) signApple.hidden = !appleOn;
     signEmail.hidden = !emailOn;
     reopen.hidden = !guest || showCard;
+    var appleStuck = document.getElementById("apple-stuck");
+    if (appleStuck) {
+      var standalone = navigator.standalone === true ||
+        (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches));
+      appleStuck.hidden = !appleOn || !standalone;
+    }
     if (!view) return;
     var played = (view.nights && view.nights.length) || view.hosted || view.buzzFirst || view.dice || view.picked;
     empty.hidden = !!played;
@@ -340,16 +346,21 @@
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
     if (!signinError) return;
     var text = window.HubAuth && window.HubAuth.signInMessage ? window.HubAuth.signInMessage(error) : "Couldn't sign in. Try again.";
-    if (!text) return;
+    if (!text) text = "Apple sign-in didn't finish. Try again, or play as a guest.";
     if (!profileView.hidden && !methods.hidden) {
       methodsError.textContent = text;
       return;
     }
+    show("stats");
     signinError.textContent = text;
-    if (signinCard.hidden) {
-      try { sessionStorage.removeItem("gn-signin-hide"); } catch (e) {}
-      renderStats();
-    }
+    try { sessionStorage.removeItem("gn-signin-hide"); } catch (e) {}
+    renderStats();
+  }
+
+  function playAsGuest() {
+    try { localStorage.setItem("gn-login", "guest"); } catch (e) {}
+    if (window.HubAuth && window.HubAuth.clearPendingSignIn) window.HubAuth.clearPendingSignIn();
+    location.href = "index.html";
   }
 
   window.addEventListener("gn-auth-error", function (event) { showError(event.detail); });
@@ -403,6 +414,15 @@
     });
   });
   document.getElementById("sign-google").addEventListener("click", function () { signIn("google"); });
+  var altBtn = document.getElementById("signin-alt");
+  if (altBtn) altBtn.addEventListener("click", function () {
+    var google = document.getElementById("sign-google");
+    if (google) google.focus();
+  });
+  var guestBtn = document.getElementById("profile-guest");
+  if (guestBtn) guestBtn.addEventListener("click", playAsGuest);
+  var guestMain = document.getElementById("profile-guest-main");
+  if (guestMain) guestMain.addEventListener("click", playAsGuest);
   document.getElementById("sign-email").addEventListener("click", function () {
     emailBox.hidden = false;
     import("./gn-email.js").then(function (mod) {
@@ -453,6 +473,16 @@
     if (mod.takeLastError) {
       var early = mod.takeLastError();
       if (early) showError(early);
+    }
+    if (mod.takeRecoverMessage) {
+      var recovered = mod.takeRecoverMessage();
+      if (recovered) showError({ code: "auth/apple-unfinished", message: recovered });
+    }
+    var hash = location.hash || "";
+    if (/[#&]error=/.test(hash) || /[?&]error=/.test(location.search || "")) {
+      show("stats");
+      try { sessionStorage.removeItem("gn-signin-hide"); } catch (e) {}
+      renderStats();
     }
     mod.onUser(function (snap) {
       live = snap;

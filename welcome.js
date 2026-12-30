@@ -5,7 +5,8 @@
    it again with ?welcome=1. Guests keep everything on this phone. */
 import {
   auth, firstName, accountName, cleanName, loginChoice, setLoginChoice, profileSet, setProfileSet,
-  syncProfile, setDisplayName, setMyIcon, myIcon, APPLE_SIGNIN_ENABLED, linkProvider, signInMessage, EMAIL_SIGNIN_ENABLED
+  syncProfile, setDisplayName, setMyIcon, myIcon, APPLE_SIGNIN_ENABLED, linkProvider, signInMessage, EMAIL_SIGNIN_ENABLED,
+  takeRecoverMessage, pendingSignIn, clearPendingSignIn
 } from "./auth.js";
 import { mountEmailForm } from "./gn-email.js";
 import { mountPicker, randomIcon } from "./gn-icons.js";
@@ -56,28 +57,75 @@ function errorText(error) {
   return signInMessage(error);
 }
 
-function stepLogin() {
+function homeScreenApp() {
+  return navigator.standalone === true ||
+    (window.matchMedia && (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches
+    ));
+}
+
+function playAsGuest() {
+  clearPendingSignIn();
+  try { localStorage.removeItem(GO_HOME_KEY); } catch (e) {}
+  setLoginChoice("guest");
+  stepSetup();
+}
+
+function stepLogin(message) {
   const el = open();
+  const appleNote = APPLE_SIGNIN_ENABLED && homeScreenApp()
+    ? "<p class=\"fine wl-note\">If Apple's page gets stuck, close it and reopen Game Night.</p>"
+    : "";
   el.innerHTML =
     '<div class="wl-body">' +
       '<img class="wl-logo" src="icon-192.png" alt="" width="96" height="96">' +
       '<h1 id="welcome-title" class="wl-title">Game Night</h1>' +
       '<div class="wl-actions">' +
         (APPLE_SIGNIN_ENABLED ? '<button type="button" class="btn btn-apple" data-sign="apple">' + APPLE + "Continue with Apple</button>" : "") +
+        appleNote +
         '<button type="button" class="btn btn-google" data-sign="google">' + GOOGLE + "Continue with Google</button>" +
         (EMAIL_SIGNIN_ENABLED ? '<button type="button" class="btn btn-ghost" id="wl-email">Continue with email</button>' : "") +
         '<button type="button" class="btn btn-ghost" id="wl-guest">Play as guest</button>' +
+        '<a class="btn btn-ghost" id="wl-home" href="index.html">Back to Game Night</a>' +
+        '<button type="button" class="text-btn" id="wl-alt">Having trouble? Use Google or email</button>' +
       "</div>" +
       '<div id="wl-email-box" hidden></div>' +
       '<p class="error" id="wl-error" role="alert"></p>' +
     "</div>";
   const buttons = el.querySelectorAll("button");
   const err = el.querySelector("#wl-error");
-  function lock(on) { for (let i = 0; i < buttons.length; i += 1) buttons[i].disabled = on; }
+  function lock(on) {
+    for (let i = 0; i < buttons.length; i += 1) {
+      if (buttons[i].id === "wl-guest" || buttons[i].id === "wl-alt") continue;
+      buttons[i].disabled = on;
+    }
+  }
+  if (message) err.textContent = message;
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
     try { localStorage.removeItem(GO_HOME_KEY); } catch (e) {}
     lock(false);
+  });
+  window.addEventListener("gn-auth-recover", function (event) {
+    err.textContent = event.detail || "Apple sign-in didn't finish. Try again, or play as a guest.";
+    lock(false);
+  });
+  window.addEventListener("gn-auth-error", function (event) {
+    const text = errorText(event.detail);
+    if (text) err.textContent = text;
+    lock(false);
+  });
+  const home = el.querySelector("#wl-home");
+  home.addEventListener("click", function (event) {
+    event.preventDefault();
+    playAsGuest();
+  });
+  el.querySelector("#wl-alt").addEventListener("click", function () {
+    const google = el.querySelector('[data-sign="google"]');
+    if (google) google.focus();
+    const emailBtn = el.querySelector("#wl-email");
+    if (emailBtn) emailBtn.focus();
   });
   const emailBtn = el.querySelector("#wl-email");
   if (emailBtn) emailBtn.addEventListener("click", function () {
@@ -100,8 +148,7 @@ function stepLogin() {
     form.focus();
   });
   el.querySelector("#wl-guest").addEventListener("click", function () {
-    setLoginChoice("guest");
-    stepSetup();
+    playAsGuest();
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-sign]"), function (btn) {
     btn.addEventListener("click", async function () {
@@ -204,7 +251,14 @@ async function start() {
     stepSetup();
     return;
   }
-  stepLogin();
+  let recover = "";
+  try { recover = takeRecoverMessage(); } catch (e) { recover = ""; }
+  const pending = pendingSignIn();
+  if (pending && window.GnAuthDirect && window.GnAuthDirect.pendingStale(pending, Date.now())) {
+    clearPendingSignIn();
+    recover = recover || "Apple sign-in didn't finish. Try again, or play as a guest.";
+  }
+  stepLogin(recover);
 }
 
 start().catch(function () { ready(); });
