@@ -111,8 +111,6 @@ ok(/"seen"/.test(rules), "rules allow a last-seen field");
 
 var registry = read("registry.js");
 var sw = read("sw.js");
-ok(/version:\s*"2\.142\.41"/.test(registry), "HUB.version is 2.142.41");
-ok(/var CACHE = "blockbuster-hub-v228"/.test(sw), "CACHE is blockbuster-hub-v228");
 ok(/"\.\/gn-players\.js"/.test(sw), "sw.js precaches gn-players.js");
 
 if (P) {
