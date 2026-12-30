@@ -225,37 +225,124 @@ async function testTossClose(session) {
   await lib.closePages(session.phones.concat([session.tv]));
   session.tv = await lib.newTv(session.browser, session.bag);
   const code = await setupGame(session, { toss: true });
-  const phone = await lib.until("toss buzz", 25000, async () => solverPhone(session.phones));
-  await phone.locator("#act-solve").click();
-  await lib.until("toss solve input", 8000, async () => lib.visible(phone, "#solve-text"));
-  await phone.locator("#solve-text").click();
-  await phone.keyboard.type("STALE DRAFT");
-  await lib.until("toss-up ends", 20000, async () => {
-    const state = await parseState(session.tv, code);
-    return state && state.ph !== "toss" ? state.ph : "";
+  const first = await lib.until("opening toss-up", 25000, async () => parseState(session.tv, code));
+  if (first.r !== 1 || first.ph !== "toss" || first.rev !== "" || first.pz[0] === first.tq) fail("Game did not open with a separate Toss-Up: " + JSON.stringify(first));
+  const uids = first.o.slice();
+  await session.tv.evaluate(async (args) => {
+    const players = (await firebase.database().ref("rooms/" + args.code + "/players").once("value")).val();
+    args.ids.forEach((id, i) => {
+      if (!players[id] || players[id].name !== args.names[i]) throw new Error("Unexpected player order");
+    });
+  }, { code: code, ids: uids, names: lib.NAMES.slice(0, 2) });
+
+  await lib.until("first toss tile", 15000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.ph === "toss" && s.tl && s.tl.length;
   });
-  await lib.sleep(400);
-  const after = await phone.evaluate(() => {
+  await lib.until("toss buzz", 8000, async () => {
+    for (const p of session.phones) if (!(await lib.visible(p, "#act-solve:not([disabled])"))) return false;
+    return true;
+  });
+  const a = session.phones[0], b = session.phones[1];
+  await a.locator("#act-solve").click();
+  await lib.until("first buzz", 8000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.tb === uids[0];
+  });
+  await lib.until("toss solve input", 8000, async () => lib.visible(a, "#solve-text"));
+  if (!(await a.evaluate(() => document.activeElement && document.activeElement.id === "solve-text"))) fail("Buzz did not focus the answer box");
+  await lib.until("other phone sees buzz", 8000, async () => /buzzed in/.test(await b.locator("body").innerText()));
+  if (await lib.visible(b, "#act-solve")) fail("Another player can still buzz after someone buzzed in");
+  const paused = await parseState(session.tv, code);
+  await a.locator("#solve-text").fill("STALE DRAFT");
+  await lib.sleep(1600);
+  const stillPaused = await parseState(session.tv, code);
+  if (JSON.stringify(paused.tl) !== JSON.stringify(stillPaused.tl)) fail("Tiles kept turning while a player was answering");
+
+  await a.reload({ waitUntil: "domcontentloaded" });
+  await lib.until("answer box after reload", 15000, async () => lib.visible(a, "#solve-text"));
+  await a.locator("#solve-text").fill("STALE DRAFT");
+  await a.locator("#solve-go").click();
+  await lib.until("wrong answer locks player out", 8000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.ph === "toss" && !s.tb && (s.out || "").indexOf(uids[0] + ",") !== -1;
+  });
+  await lib.until("wrong answer closes box", 8000, async () => !(await lib.visible(a, "#solve-text")));
+  const after = await a.evaluate(() => {
     const input = document.getElementById("solve-text");
-    return {
-      open: !!(input && input.offsetParent !== null),
-      value: input ? input.value : "",
-      buzz: !!document.getElementById("solve-go")
-    };
+    return { open: !!(input && input.offsetParent !== null), value: input ? input.value : "", buzz: !!document.getElementById("solve-go") };
   });
-  if (after.open || after.buzz) fail("Toss-up Solve box stayed open after the toss-up ended");
+  if (after.open || after.buzz) fail("Toss-up Solve box stayed open after a wrong answer");
   if (after.value) fail("Toss-up left a stale draft: " + after.value);
-  const again = await solverPhone(session.phones);
-  if (again) {
-    await again.locator("#act-solve").click();
-    if (await lib.visible(again, "#solve-text")) {
-      const draft = await again.locator("#solve-text").inputValue();
-      if (draft) fail("Solve draft was not cleared after Toss-up: " + draft);
-      console.log("ok   Toss-up closed Solve and cleared the draft");
-      return;
-    }
+  if (await lib.visible(a, "#act-solve")) fail("Locked-out player can buzz again");
+
+  /* The remaining player buzzes after the tiles resume. */
+  await lib.until("second player buzz", 8000, async () => lib.visible(b, "#act-solve:not([disabled])"));
+  await b.locator("#act-solve").click();
+  await lib.until("second buzz", 8000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.tb === uids[1];
+  });
+  await lib.until("second answer box", 8000, async () => lib.visible(b, "#solve-text"));
+  const answer = await session.tv.evaluate(async (room) => {
+    const snap = await firebase.database().ref("rooms/" + room + "/wheel").once("value");
+    return WheelEngine.puzzleOf(JSON.parse(snap.val().s)).answer;
+  }, code);
+  await b.locator("#solve-text").fill(answer);
+  await b.locator("#solve-go").click();
+  const won = await lib.until("toss winner", 8000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && (s.ph === "tosswon" || s.ph === "turn") ? s : null;
+  });
+  if (won.ph === "tosswon" && won.tw !== uids[1]) fail("Wrong Toss-Up winner");
+  const round = await lib.until("fresh round 1", 12000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.ph === "turn" ? s : null;
+  });
+  if (round.r !== 1 || round.rev !== "" || round.pz[0] !== first.tq || round.o[round.t] !== uids[1] || round.rb[uids[1]] !== 400) {
+    fail("Round 1 did not start fresh with the Toss-Up winner: " + JSON.stringify(round));
   }
-  console.log("ok   Toss-up closed Solve and cleared the draft");
+  if (await lib.visible(b, "#solve-text")) fail("Toss-up Solve box stayed open after the toss-up ended");
+  console.log("ok   Opening Toss-Up paused, locked out a wrong answer, and started a fresh round 1");
+
+  await session.tv.evaluate((room) => new Promise((resolve, reject) => {
+    const ref = firebase.database().ref("rooms/" + room + "/wheel");
+    ref.once("value", (snap) => {
+      const w = snap.val() || {};
+      const state = JSON.parse(w.s);
+      state.ph = "solved";
+      state.nx = Date.now();
+      state.td = 0;
+      ref.update({ s: JSON.stringify(state), a: (typeof w.a === "number" ? w.a : 0) + 1 }).then(resolve, reject);
+    }, reject);
+  }), code);
+  const second = await lib.until("round 2", 15000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.r === 2 ? s : null;
+  });
+  if (second.ph !== "turn" || second.rev !== "") fail("Round 2 did not start as a normal empty puzzle");
+
+  await session.tv.evaluate(async (args) => {
+    const ref = firebase.database().ref("rooms/" + args.room + "/wheel");
+    const w = (await ref.once("value")).val();
+    const state = args.first;
+    state.tl = [state.to.shift()];
+    state.tc = 1;
+    state.tu = Date.now() + 60000;
+    await ref.update({ s: JSON.stringify(state), a: w.a + 1, in: null });
+  }, { room: code, first: first });
+  await lib.until("both phones ready for simultaneous buzz", 8000, async () => {
+    for (const p of session.phones) if (!(await lib.visible(p, "#act-solve:not([disabled])"))) return false;
+    return true;
+  });
+  await Promise.all(session.phones.map((p) => p.locator("#act-solve").click()));
+  const results = [];
+  const raced = await lib.until("simultaneous buzz settled", 8000, async () => {
+    const s = await parseState(session.tv, code);
+    return s && s.tb ? s : null;
+  });
+  if (uids.indexOf(raced.tb) === -1 || raced.out) fail("Simultaneous buzzes did not pick one player: " + JSON.stringify(results));
+  console.log("ok   Later rounds have no Toss-Up; simultaneous buzzes pick one player");
 }
 
 async function main() {
