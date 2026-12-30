@@ -152,6 +152,10 @@ var appSrc = fs.readFileSync(path.join(ROOT, "companions/halls/app.js"), "utf8")
 var yieldFn = appSrc.slice(appSrc.indexOf("function syncGuideTurn"), appSrc.indexOf("function typeChip"));
 assert(yieldFn.indexOf("guideDetail = \"\"") === -1, "a turn close keeps the open creature detail");
 assert(yieldFn.indexOf("hideGuideCue()") !== -1 && yieldFn.indexOf("if (!guideYielded) hideGuideCue()") === -1, "Your turn hides as soon as this phone has acted");
+assert(appSrc.indexOf("function paintGuideTurnCue") !== -1 && appSrc.slice(appSrc.indexOf("function paintGuideTurnCue"), appSrc.indexOf("function syncGuideTurn")).indexOf("hideGuideCue()") !== -1, "the extra cue helper hides itself when the stage line is already showing");
+assert(yieldFn.indexOf("paintGuideTurnCue(yielding || guideYielded)") !== -1, "the extra Your turn cue is only for a guide that closed itself");
+assert(appSrc.indexOf("function stageTurnVisible") !== -1 && appSrc.indexOf("guideClosedItself && phoneNeedsAct() && !stageTurnVisible()") !== -1, "the extra cue stays hidden while the stage line already says Your turn");
+assert(yieldFn.indexOf("showGuideCue(\"Your turn\")") === -1, "a needed turn does not always raise the extra Your turn bar");
 assert(appSrc.indexOf("pastJournal()") !== -1 && appSrc.indexOf("This phone, past nights") !== -1, "the guide reads a past-night baseline");
 assert(appSrc.indexOf("pushGuideHist(\"detail\")") === -1, "creature detail does not add a second history entry");
 assert(appSrc.indexOf("history.replaceState({ wh: \"room\" }") !== -1, "closing the guide replaces its history entry");

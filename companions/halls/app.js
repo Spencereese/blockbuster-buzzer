@@ -2249,7 +2249,7 @@ function armRoomHist() {
 }
 function setGuideOpen(on, fromHist) {
   if (on && phoneNeedsAct()) {
-    showGuideCue("Your turn");
+    paintGuideTurnCue(true);
     return;
   }
   if (!on) rememberGuidePlace();
@@ -2288,6 +2288,15 @@ function hideGuideCue() {
   els["guide-cue"].hidden = true;
   setText(els["guide-cue"], "");
 }
+function stageTurnVisible() {
+  return !!(els.turn && !els.turn.hidden && /Your turn/.test(els.turn.textContent || ""));
+}
+function paintGuideTurnCue(guideClosedItself) {
+  /* The stage line already says Your turn. The extra bar is only for the
+     moment the guide closed itself and that stage line is not on screen. */
+  if (guideClosedItself && phoneNeedsAct() && !stageTurnVisible()) showGuideCue("Your turn");
+  else hideGuideCue();
+}
 function syncGuideTurn(stage) {
   const need = phoneNeedsAct(stage);
   document.body.classList.toggle("needs-act", need);
@@ -2304,7 +2313,7 @@ function syncGuideTurn(stage) {
       setText(els["dex-toggle"], "Field Guide");
       collapseGuideHist();
     }
-    showGuideCue("Your turn");
+    paintGuideTurnCue(yielding || guideYielded);
     const revealKey = (stage || currentStage()) + ":" + (S ? S.a : "");
     if (yielding || guideRevealKey !== revealKey) {
       if (yielding) {

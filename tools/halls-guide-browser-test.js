@@ -150,10 +150,23 @@ async function main() {
       return host.evaluate(function () {
         var dex = document.getElementById("dex");
         var cue = document.getElementById("guide-cue");
-        return dex && dex.hidden && cue && !cue.hidden ? (cue.textContent || "") : "";
+        var turn = document.getElementById("turn");
+        if (!dex || !dex.hidden) return "";
+        var stageLine = turn && !turn.hidden ? (turn.textContent || "") : "";
+        var extra = cue && !cue.hidden ? (cue.textContent || "") : "";
+        if (/Your turn/.test(stageLine) && /Your turn/.test(extra)) return "both";
+        if (/Your turn/.test(stageLine) || /Your turn/.test(extra)) return stageLine || extra;
+        return "";
       });
     }).catch(function () { return ""; });
-    ok(/Your turn/.test(yielded), "Your turn shows when the guide yields");
+    ok(/Your turn/.test(yielded) && yielded !== "both", "Your turn shows once when the guide yields");
+    ok(await host.evaluate(function () {
+      var cue = document.getElementById("guide-cue");
+      var turn = document.getElementById("turn");
+      var stageLine = turn && !turn.hidden && /Your turn/.test(turn.textContent || "");
+      var extra = cue && !cue.hidden;
+      return stageLine && !extra;
+    }), "the stage line is the cue, and the extra Your turn bar stays hidden");
     await actCatch(host);
     await lib.until("acted", 12000, async function () {
       return host.evaluate(function () {
@@ -162,7 +175,12 @@ async function main() {
         return cue && cue.hidden && !document.body.classList.contains("needs-act") && document.body.getAttribute("data-stage") === "catch" && view && /Thrown!/.test(view.textContent || "");
       });
     });
-    ok(await host.locator("#guide-cue").evaluate(function (el) { return el.hidden; }), "Your turn hides after this phone acts");
+    ok(await host.evaluate(function () {
+      var cue = document.getElementById("guide-cue");
+      var turn = document.getElementById("turn");
+      var stageTurn = turn && !turn.hidden && /Your turn/.test(turn.textContent || "");
+      return cue && cue.hidden && !stageTurn;
+    }), "Your turn hides after this phone acts");
     var thrown = await host.evaluate(function () {
       var view = document.getElementById("view");
       return document.body.getAttribute("data-stage") === "catch" && view && /Thrown!/.test(view.textContent || "");
@@ -173,11 +191,15 @@ async function main() {
     async function lateCatchState() {
       return late.evaluate(function () {
         var cue = document.getElementById("guide-cue");
+        var turn = document.getElementById("turn");
         var view = document.getElementById("view");
         var text = view ? (view.textContent || "") : "";
+        var stageLine = turn && !turn.hidden ? (turn.textContent || "") : "";
+        var extra = cue && !cue.hidden ? (cue.textContent || "") : "";
         return {
           stage: document.body.getAttribute("data-stage") || "",
-          cue: cue && !cue.hidden ? (cue.textContent || "") : "",
+          cue: extra || stageLine,
+          both: /Your turn/.test(stageLine) && /Your turn/.test(extra),
           waiting: /next round|Cheer the team/i.test(text),
           throwing: !!(document.getElementById("toss") || document.getElementById("aim-lock") || document.getElementById("drum") || document.getElementById("mini")),
           thrown: /Thrown!/.test(text)
@@ -200,8 +222,8 @@ async function main() {
       ok(await late.locator("#dex:not([hidden]) .fg").count(), "a late joiner with no throw can open the guide");
       await closeGuide(late);
     } else if (lateState.throwing || lateState.thrown || /Your turn/.test(lateState.cue)) {
-      if (lateState.throwing) ok(/Your turn/.test(lateState.cue), "a late joiner who must throw still sees Your turn");
-      else ok(!lateState.cue, "a late joiner who already threw is not still told Your turn");
+      if (lateState.throwing) ok(/Your turn/.test(lateState.cue) && !lateState.both, "a late joiner who must throw still sees one Your turn cue");
+      else ok(!/Your turn/.test(lateState.cue || ""), "a late joiner who already threw is not still told Your turn");
       await actCatch(late);
     } else {
       ok(false, "late joiner catch state was visible");

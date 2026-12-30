@@ -1809,13 +1809,14 @@ html.is-lite .tv-burst.is-ready { -webkit-animation: none; animation: none; }
 .tv-view.is-over { -webkit-justify-content: flex-start; justify-content: flex-start; overflow-x: hidden; overflow-y: auto; padding-top: 0.4rem; }
 .tv-view.is-over .tv-over-v4 .tv-title { font-size: 3.2rem; line-height: 1.15; margin-top: 0; padding-top: 0.15em; overflow: visible; }
 .tv-view.is-over .tv-score { margin-top: 0; }
-.tv-view.is-over .tv-stars { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
-.tv-view.is-over .tv-star { width: 11rem; }
+.tv-view.is-over .tv-stars { -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.tv-view.is-over .tv-star { width: 11rem; margin-bottom: 0.35rem; }
 .tv-view.is-over .tv-star .tv-svg { width: 4.4rem; height: 4.4rem; }
 .tv-view.is-over .tv-star-p { margin: 0.1rem 0 0; }
+.tv-view.is-over .tv-star-c { margin: 0.15rem 0 0; }
 .tv-view.is-over .tv-say.is-mini { margin-top: 0.3rem; }
 .tv-view.is-over .tv-recap-goals { margin: 0.2rem 0; }
-.tv-view.is-over .tv-start { margin-top: 0.3rem; }
+.tv-view.is-over .tv-start { margin-top: 0.85rem; }
 /* Options open: the recap trims to headline + chips so the panel sits on screen. */
 .tv-over-wrap.is-opts .tv-awards, .tv-over-wrap.is-opts .tv-stars, .tv-over-wrap.is-opts .tv-fame,
 .tv-over-wrap.is-opts .tv-recap-goals, .tv-over-wrap.is-opts .tv-album-new, .tv-over-wrap.is-opts .tv-say { display: none; }
