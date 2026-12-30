@@ -168,8 +168,34 @@ function buzz(pattern) {
 }
 /* First-time coach tips, one per kind per phone. */
 function tipsSeen() { return readJson(TIPS_KEY, {}) || {}; }
+let pendingTimedTips = {};
+let tipStage = "";
+function tipTimed() {
+  return !!(S && typeof S.endsAt === "number" && S.endsAt > 0);
+}
+function markTipsDone(kinds) {
+  const seen = tipsSeen();
+  let changed = false;
+  Object.keys(kinds || {}).forEach((kind) => {
+    if (seen[kind] !== "done") { seen[kind] = "done"; changed = true; }
+  });
+  if (changed) {
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify(seen)); } catch (e) {}
+  }
+}
+function settleTimedTips(stage) {
+  if (tipStage && tipStage !== stage) {
+    markTipsDone(pendingTimedTips);
+    pendingTimedTips = {};
+  }
+  tipStage = stage || "";
+}
 function hint(kind, text) {
   if ((tipsSeen()[kind] || "") === "done") return "";
+  if (tipTimed()) {
+    pendingTimedTips[kind] = 1;
+    return `<p class="wh-hint is-passive" data-hint="${esc(kind)}"><span>${esc(text)}</span></p>`;
+  }
   return `<p class="wh-hint" data-hint="${esc(kind)}"><span>${esc(text)}</span><button type="button" class="wh-hint-ok" data-do="hint:${kind}" aria-label="Dismiss hint">OK</button></p>`;
 }
 function coach(kind, text) { return hint(kind, text); }
@@ -1707,6 +1733,7 @@ function render() {
   if (!room || !code) return;
   parseState();
   const stage = currentStage();
+  settleTimedTips(stage);
   const isHost = role === "host";
   document.body.setAttribute("data-stage", stage);
   setText(els["room-code"], code);
@@ -1726,8 +1753,8 @@ function render() {
     stopMini();
     let html = "";
     if (stage === "lobby") html = lobbyView();
-    else if (stage === "open") html = (S.cfg && S.cfg.m === "first" ? `<div class="event-card first-card"><p class="kicker">${esc((W.FIRST || {}).name || "First Trail")}</p></div>` : "") + `<div class="event-card"><h2>${ico("bolt")}Swarm!</h2><p>Get ready to throw</p></div>` +
-      ((S.runs || 1) === 1 ? `<ol class="how-steps howto-row"><li><span class="tv-lan-mini big"></span><b>Throw</b></li><li>${W.nodeIcon ? `<span class="chip-node big">${W.nodeIcon("patch")}</span>` : ""}<b>Vote</b></li><li><span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span><b>Team up</b></li></ol>` : "") +
+    else if (stage === "open") html = (S.cfg && S.cfg.m === "first" ? `<div class="event-card first-card is-open-info"><p class="kicker">${esc((W.FIRST || {}).name || "First Trail")}</p></div>` : "") + `<div class="event-card is-open-info"><h2 class="open-swarm">${ico("bolt")}Swarm!</h2><p>Get ready to throw</p></div>` +
+      ((S.runs || 1) === 1 ? `<ol class="how-steps howto-row" aria-label="How a run works"><li><span class="how-n">1</span><span class="tv-lan-mini big"></span><b>Throw</b></li><li><span class="how-n">2</span>${W.nodeIcon ? `<span class="chip-node big">${W.nodeIcon("patch")}</span>` : ""}<b>Vote</b></li><li><span class="how-n">3</span><span class="huddle-ico">${ico("sword")}${ico("shield")}${ico("star")}</span><b>Team up</b></li></ol>` : "") +
       goalsHtml(S.goals) + modCard() + fold("team", "Your team", manageHtml({ noGift: true, noPartnerNote: true }));
     else if (stage === "catch") html = catchView();
     else if (stage === "result") html = resultView();
@@ -2222,7 +2249,7 @@ function armRoomHist() {
 }
 function setGuideOpen(on, fromHist) {
   if (on && phoneNeedsAct()) {
-    showGuideCue("Your turn");
+    paintGuideTurnCue(true);
     return;
   }
   if (!on) rememberGuidePlace();
@@ -2261,6 +2288,15 @@ function hideGuideCue() {
   els["guide-cue"].hidden = true;
   setText(els["guide-cue"], "");
 }
+function stageTurnVisible() {
+  return !!(els.turn && !els.turn.hidden && /Your turn/.test(els.turn.textContent || ""));
+}
+function paintGuideTurnCue(guideClosedItself) {
+  /* The stage line already says Your turn. The extra bar is only for the
+     moment the guide closed itself and that stage line is not on screen. */
+  if (guideClosedItself && phoneNeedsAct() && !stageTurnVisible()) showGuideCue("Your turn");
+  else hideGuideCue();
+}
 function syncGuideTurn(stage) {
   const need = phoneNeedsAct(stage);
   document.body.classList.toggle("needs-act", need);
@@ -2277,7 +2313,7 @@ function syncGuideTurn(stage) {
       setText(els["dex-toggle"], "Field Guide");
       collapseGuideHist();
     }
-    showGuideCue("Your turn");
+    paintGuideTurnCue(yielding || guideYielded);
     const revealKey = (stage || currentStage()) + ":" + (S ? S.a : "");
     if (yielding || guideRevealKey !== revealKey) {
       if (yielding) {

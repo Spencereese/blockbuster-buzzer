@@ -52,6 +52,9 @@
   var contAsked = 0;
   var optsOpen = false;
   var overOptsOpen = false;
+  var overHoldKey = "";
+  var overHoldUntil = 0;
+  var overHoldTimer = 0;
   var modesOpen = false;
   var viewHtml = "";
   var viewKey = "";
@@ -340,8 +343,8 @@
     else if (st === "clash" && S.clash && hasLine(S.clash.lines, "bloom")) flash("bl" + S.a, "Level up!", "bloom");
     else if (st === "clash" && S.clash && !S.clash.tb && (S.clash.p2 || hasLine(S.clash.lines, "phase"))) flash("ph" + S.a, "PHASE 2!", "boss");
     else if (st === "hallwin") flash("hw" + S.a, "Hall cleared!");
-    else if (st === "victory") flash("v" + S.a, "Victory!");
-    else if (st === "defeat") flash("d" + S.a, "The run ends", "boss");
+    else if (st === "victory") flashKey = flashKey || ("v" + S.a);
+    else if (st === "defeat") flashKey = flashKey || ("d" + S.a);
     else flashKey = flashKey || "start";
   }
   function hasLine(lines, t) {
@@ -1339,7 +1342,32 @@
     (p.team || []).forEach(function (c) { if (!best || c.lv > best.lv || (c.lv === best.lv && c.mx > best.mx)) best = c; });
     return best;
   }
+  function overBannerText() {
+    if (S.stage === "defeat") return "THE RUN ENDS";
+    if (S.crown) return "THE CROWN IS YOURS!";
+    if (S.recap && S.recap.first) return "YOU'RE READY!";
+    return "VICTORY!";
+  }
+  function overHoldActive() {
+    if (!S || (S.stage !== "victory" && S.stage !== "defeat")) return false;
+    if (window.HJ && HJ.reduced) return false;
+    var key = S.stage + ":" + (S.a || 0);
+    if (overHoldKey !== key) {
+      overHoldKey = key;
+      overHoldUntil = Date.now() + 2200;
+      if (overHoldTimer) clearTimeout(overHoldTimer);
+      overHoldTimer = setTimeout(function () { overHoldTimer = 0; viewHtml = ""; render(); }, 2240);
+    }
+    return Date.now() < overHoldUntil;
+  }
+  function viewOverHold() {
+    var defeat = S.stage === "defeat";
+    return '<div class="tv-center tv-over-hold' + (defeat ? " is-defeat" : "") + '"><p class="tv-kicker">' +
+      (defeat ? "Run over" : (S.recap && S.recap.first ? "First Trail" : "The Wild Crown")) +
+      '</p><h1 class="tv-title">' + esc(overBannerText()) + "</h1></div>";
+  }
   function viewOver() {
+    if (overHoldActive()) return viewOverHold();
     var won = S.stage === "victory";
     var rc = S.recap || { awards: [] };
     var mins = Math.max(1, Math.round((rc.ms || 0) / 60000));
@@ -1732,12 +1760,12 @@
     var fin = !!(S.boss && S.boss.fin && (stage === "battle" || stage === "clash"));
     J.ember(fin); J.letterbox(fin);
     J.idle(stage !== "victory" && stage !== "defeat");
-    if (stage !== jStage) { if (jStage && WIPE_STAGES[stage]) J.wipe(); jStage = stage; }
+    if (stage !== jStage) { if (jStage && WIPE_STAGES[stage] && stage !== "victory" && stage !== "defeat") J.wipe(); jStage = stage; }
     var key = code + ":" + (S.t0 || 0) + ":" + S.a, at = cueAt();
     if (stage === "clash") J.at("c" + key, at, serverNow, clashFx);
     else if (stage === "result") J.at("r" + key, Math.max(at, revealPending() ? S.rt + revealMs() + 140 : 0), serverNow, catchFx);
     else if (stage === "hallwin") J.at("h" + key, at, serverNow, function () { setTimeout(function () { J.kick("big"); J.slam("BOSS DOWN!", "clear"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
-    else if (stage === "victory") J.at("v" + key, at, serverNow, function () { var crown = S.crown; setTimeout(function () { J.kick("big"); J.slam(crown ? "THE CROWN IS YOURS!" : "VICTORY!", "win"); J.rain(150, 2.5); }, J.reduced ? 0 : 380); });
+    else if (stage === "victory") J.at("v" + key, at, serverNow, function () { J.rain(150, 2.5); });
     else if (stage === "battle" && fin) {
       var fk = code + ":" + (S.t0 || 0) + ":" + S.boss.n;
       if (!finSeen[fk]) { finSeen[fk] = 1; J.at("f" + key, at, serverNow, function () { J.kick("big"); J.burst("ember", window.innerWidth / 2, window.innerHeight * 0.9, 40, { up: true, spread: 2.4, speed: 700, g: 120, life: 1.6 }); tone([196, 247, 294, 392], 160, "sawtooth", 0.05); }); }
@@ -1844,6 +1872,8 @@
     var view = els["tv-view"];
     var overNow = stage === "victory" || stage === "defeat";
     if (!overNow) overOptsOpen = false;
+    document.body.className = String(document.body.className || "").replace(/\s*is-halls-over-hold/g, "").replace(/\s*is-halls-over-results/g, "");
+    if (overNow) document.body.className += overHoldActive() ? " is-halls-over-hold" : " is-halls-over-results";
     var vcls = "tv-view" + (overNow ? " is-over" : "");
     if (view.className !== vcls) view.className = vcls;
     if (key !== viewKey) {

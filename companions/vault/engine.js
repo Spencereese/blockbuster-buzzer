@@ -88,6 +88,27 @@
     };
   }
 
+  /* Unscaled choice window. First decision of vault 1 is longer so a new
+     crew can read STAY and BAIL. Every later window keeps the old length. */
+  var FIRST_CHOICE_SEC = 20;
+
+  function laterChoiceSeconds(state, cfg) {
+    cfg = normCfg(cfg || (state && state.cfg));
+    var base = cfg.t;
+    if (state && state.seenTraps && state.seenTraps.length >= 2) base = Math.max(8, base - 2);
+    return base;
+  }
+
+  function isFirstVaultChoice(state) {
+    return !!(state && state.vault === 1 && state.step === 1);
+  }
+
+  function choiceSeconds(state, cfg) {
+    var later = laterChoiceSeconds(state, cfg);
+    if (!isFirstVaultChoice(state)) return later;
+    return Math.max(FIRST_CHOICE_SEC, later + 8);
+  }
+
   /* Create a new vault game from a room players map { uid: { name, av } }. */
   function createGame(playersMap, rng, cfg) {
     cfg = normCfg(cfg);
@@ -778,6 +799,10 @@
     trapById: trapById,
     relicById: relicById,
     normCfg: normCfg,
+    laterChoiceSeconds: laterChoiceSeconds,
+    isFirstVaultChoice: isFirstVaultChoice,
+    choiceSeconds: choiceSeconds,
+    FIRST_CHOICE_SEC: FIRST_CHOICE_SEC,
     createGame: createGame,
     startVault: startVault,
     activeIds: activeIds,
