@@ -99,3 +99,45 @@
     });
   });
 })();
+
+/* Sends feedback that was saved while offline, on the next app open. */
+(function () {
+  var QUEUE_KEY = "bb-feedback-queue";
+  var DB_URL = "https://game-night-hub-sr-default-rtdb.firebaseio.com/feedback.json";
+  if (/\/feedback\.html$/.test(location.pathname) || !window.fetch) return;
+  function readQueue() {
+    try {
+      var list = JSON.parse(window.localStorage.getItem(QUEUE_KEY) || "[]");
+      return list && typeof list.length === "number" ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function flush() {
+    var list = readQueue();
+    if (!list.length) return;
+    var record = list[0];
+    fetch(DB_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(record)
+    }).then(function (response) {
+      var rejected = response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
+      if (!response.ok && !rejected) return;
+      var now = readQueue();
+      for (var i = 0; i < now.length; i++) {
+        if (JSON.stringify(now[i]) === JSON.stringify(record)) {
+          now.splice(i, 1);
+          break;
+        }
+      }
+      try {
+        if (now.length) window.localStorage.setItem(QUEUE_KEY, JSON.stringify(now));
+        else window.localStorage.removeItem(QUEUE_KEY);
+      } catch (e) {}
+      if (now.length) flush();
+    }).catch(function () {});
+  }
+  window.addEventListener("load", function () { setTimeout(flush, 2500); });
+  window.addEventListener("online", flush);
+})();
