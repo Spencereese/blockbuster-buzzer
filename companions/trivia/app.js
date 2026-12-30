@@ -1205,7 +1205,12 @@ function watchRoom() {
       dropRoom("That room is gone.");
       return;
     }
-    room = snap.val() || {};
+    const nextRoom = snap.val() || {};
+    /* Reactions alone don't change this screen: skip the full re-render. */
+    const sigNow = roomSigNoReact(nextRoom);
+    if (room && sigNow === lastRoomSig) { room = nextRoom; return; }
+    lastRoomSig = sigNow;
+    room = nextRoom;
     if (window.GnHouse) window.GnHouse.adopt(room.house);
     if (myName && window.GnHouse && window.GnHouse.blockJoin(myName, room.players, uid, room.house) === "kicked") {
       window.GnHouse.showKicked(myName);
@@ -3054,6 +3059,16 @@ async function togglePause() {
 }
 
 /* ---------- reactions ---------- */
+let lastRoomSig = "";
+function roomSigNoReact(d) {
+  const keep = d.reactions;
+  const had = Object.prototype.hasOwnProperty.call(d, "reactions");
+  if (had) delete d.reactions;
+  let out;
+  try { out = JSON.stringify(d); } catch (e) { out = String(Date.now()) + Math.random(); }
+  if (had) d.reactions = keep;
+  return out;
+}
 
 async function sendReaction(id) {
   if (!REACTIONS.some((r) => r.id === id) || !code || !(room && room.players && room.players[uid])) return;

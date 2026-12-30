@@ -551,6 +551,14 @@
   }
 
   /* ---------- reactions ---------- */
+  var lastRoomSig = "";
+  function roomSigNoReact(d) {
+    var had = d.hasOwnProperty("reactions"), keep = d.reactions, out;
+    if (had) delete d.reactions;
+    try { out = JSON.stringify(d); } catch (e) { out = String(Date.now()) + Math.random(); }
+    if (had) d.reactions = keep;
+    return out;
+  }
 
   function reactionInfo(id) {
     for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].id === id) return REACTIONS[i];
@@ -1708,6 +1716,11 @@
         return;
       }
       var data = snap.val() || {};
+      /* A reaction alone changes nothing on screen here (it floats on its
+         own listener), so skip the full repaint that froze the TV. */
+      var sigNow = roomSigNoReact(data);
+      if (sigNow === lastRoomSig && room) { room = data; return; }
+      lastRoomSig = sigNow;
       if (typeof data.createdAt === "number" && data.createdAt < serverNow() - TWELVE_HOURS) {
         deadRoom("Room " + code + " has expired.");
         return;
