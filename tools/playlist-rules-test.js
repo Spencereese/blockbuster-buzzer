@@ -119,7 +119,7 @@ function code() { var s = ""; for (var i = 0; i < 4; i++) s += codes[Math.floor(
   var PLG = require('../gn-playlist.js');
   PLG = PLG && PLG.CATALOG ? PLG : (global.GnPlaylist || PLG);
   var ids = PLG.CATALOG.map(function (g) { return g.id; });
-  ok(ids.length === 20, 'catalog has 20 included games (' + ids.length + ')');
+  ok(ids.length === 21, 'catalog has 21 included games (' + ids.length + ')');
   for (var li = 0; li < ids.length; li++) {
     var gid = ids[li];
     var cL = code();

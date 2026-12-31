@@ -91,6 +91,19 @@ for (var ci = 0; ci < counts.length; ci++) {
   }
 }
 
+/* Vault Heist is picked for 2 to 10 players */
+[2, 3, 8, 10, 11, 12, 13, 16, 20].forEach(function (n) {
+  var picked = 0, swapped = 0;
+  var rng = makeRng(500 + n);
+  for (var t = 0; t < 40; t++) {
+    var l = PL.buildLineup(n, lengths[t % lengths.length], { rng: rng });
+    if (l.items.indexOf("vault") !== -1) picked++;
+    if (PL.pickSwapGame(["close", "blitz"], 1, n, rng) === "vault") swapped++;
+  }
+  if (n <= 10) ok(picked > 0 && swapped > 0, "Vault Heist can be picked and swapped in for " + n + " players");
+  else ok(picked === 0 && swapped === 0, "Vault Heist is not picked or swapped in for " + n + " players");
+});
+
 /* 2. Finish detection for every included game */
 for (var gi = 0; gi < PL.CATALOG.length; gi++) {
   var g = PL.CATALOG[gi];
@@ -108,6 +121,7 @@ for (var gi = 0; gi < PL.CATALOG.length; gi++) {
   else if (rg === "words") overRoom.words = { stage: "over" };
   else if (rg === "blitz") overRoom.blitz = { stage: "over" };
   else if (rg === "wagers") overRoom.wagers = { stage: "over" };
+  else if (rg === "vault") overRoom.vault = { stage: "over" };
   else if (rg === "ringout") overRoom.ringout = { stage: "over" };
   else overRoom[rg] = { g: { stage: "over" } };
 

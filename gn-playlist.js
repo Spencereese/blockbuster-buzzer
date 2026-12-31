@@ -43,7 +43,8 @@
     { id: "wtj", title: "Who's the Jew?", min: 4, max: 10, estMin: 12, type: "bluff", opener: false, finisher: true, line: "Blend in with the room, or spot who doesn't fit." },
     { id: "words", title: "Secret Words", min: 4, max: 8, estMin: 15, type: "word", opener: false, finisher: true, line: "Give one-word clues to find your team's words first." },
     { id: "pursuit", title: "Pursuit", min: 2, max: 8, estMin: 20, type: "trivia", opener: false, finisher: true, line: "Roll, move, and win wedges, then race to the center." },
-    { id: "blockbuster", title: "Blockbuster", min: 4, max: 8, estMin: 18, type: "active", opener: false, finisher: true, line: "Buzz movie titles, then clue the cards you win." }
+    { id: "blockbuster", title: "Blockbuster", min: 4, max: 8, estMin: 18, type: "active", opener: false, finisher: true, line: "Buzz movie titles, then clue the cards you win." },
+    { id: "vault", title: "Vault Heist", min: 2, max: 10, estMin: 12, type: "strategy", opener: true, finisher: true, line: "Stay or bail across the vaults. Bank gold before a second trap." }
   ];
 
   var BY_ID = {};
@@ -89,6 +90,17 @@
     return out;
   }
 
+  /* No game supports every room size above 12; keep the old fallback,
+     but never add Vault Heist outside its 2 to 10 player range. */
+  function fallbackPool(playerCount) {
+    var out = [], i;
+    for (i = 0; i < CATALOG.length; i++) {
+      if (CATALOG[i].id === "vault" && !fitsCount("vault", playerCount)) continue;
+      out.push(CATALOG[i]);
+    }
+    return out;
+  }
+
   function shuffled(arr, rng) {
     var out = arr.slice(), i, j, tmp;
     rng = rng || Math.random;
@@ -128,7 +140,7 @@
     var len = lengthInfo(lengthKey);
     var target = len.targetMin;
     var pool = eligibleFor(playerCount);
-    if (!pool.length) pool = CATALOG.slice();
+    if (!pool.length) pool = fallbackPool(playerCount);
 
     var openers = [], finishers = [], i;
     for (i = 0; i < pool.length; i++) {
@@ -240,7 +252,7 @@
   /* Pick a replacement game for slot at swapIndex */
   function pickSwapGame(items, swapIndex, playerCount, rng) {
     var pool = eligibleFor(playerCount);
-    if (!pool.length) pool = CATALOG.slice();
+    if (!pool.length) pool = fallbackPool(playerCount);
     var currentId = items[swapIndex] || "";
     var prevType = swapIndex > 0 && BY_ID[items[swapIndex - 1]] ? BY_ID[items[swapIndex - 1]].type : "";
     var nextType = swapIndex + 1 < items.length && BY_ID[items[swapIndex + 1]] ? BY_ID[items[swapIndex + 1]].type : "";
@@ -266,7 +278,7 @@
   /* Pick one extra game to append when evening still has time left */
   function pickExtraGame(items, playerCount, rng) {
     var pool = eligibleFor(playerCount);
-    if (!pool.length) pool = CATALOG.slice();
+    if (!pool.length) pool = fallbackPool(playerCount);
     var inList = {}, i;
     for (i = 0; i < items.length; i++) inList[items[i]] = true;
     var lastId = items.length ? items[items.length - 1] : "";
@@ -316,6 +328,7 @@
     if (id === "mole") return { mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } } };
     if (id === "blitz") return { blitz: { stage: "lobby" } };
     if (id === "wagers") return { wagers: { stage: "lobby" } };
+    if (id === "vault") return { vault: { stage: "lobby" } };
     return null;
   }
 
@@ -358,6 +371,7 @@
     if (rg === "mole") return !!(room.mole && room.mole.g && room.mole.g.stage === "over");
     if (rg === "blitz") return !!(room.blitz && room.blitz.stage === "over");
     if (rg === "wagers") return !!(room.wagers && room.wagers.stage === "over");
+    if (rg === "vault") return !!(room.vault && room.vault.stage === "over");
     if (rg === "ringout") return !!(room.ringout && room.ringout.stage === "over");
     return false;
   }
@@ -925,7 +939,7 @@
     dialin: "companions/dialin/tv.html", doodle: "companions/doodle/tv.html", punchline: "companions/punchline/tv.html",
     priorities: "companions/priorities/tv.html", wtj: "companions/wtj/tv.html", ringout: "companions/ringout/tv.html",
     mole: "companions/mole/tv.html", survey: "companions/survey/tv.html", blitz: "companions/blitz/tv.html",
-    wagers: "companions/wagers/tv.html"
+    wagers: "companions/wagers/tv.html", vault: "companions/vault/tv.html"
   };
   var followOn = false;
   var followGoing = false;
@@ -1191,11 +1205,18 @@
           '</span>' +
           '<span class="gnp-tv-b-sec" id="gnp-upnext-sec">' + left + 's</span>';
       }
+      if (state.game === "vault") {
+        banner.className = "gnp-tv-banner gnp-tv-banner-vault";
+        if (!/\bgnp-vault-between\b/.test(document.body.className)) document.body.className += " gnp-vault-between";
+      }
       banner.hidden = false;
       if (tvLayer) tvLayer.hidden = true;
       return;
     }
     banner.hidden = true;
+    if (document.body.className.indexOf("gnp-vault-between") !== -1) {
+      document.body.className = document.body.className.replace(/ ?\bgnp-vault-between\b/g, "");
+    }
 
     /* TV overlays live on tv-picker (lobby). The finish screen also shows
        over the last game's TV page, because the room stays on that game

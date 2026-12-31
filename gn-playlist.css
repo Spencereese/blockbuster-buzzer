@@ -686,3 +686,17 @@ body.has-gnp-bar { padding-top: 104px !important; }
 
 .gnp-tv-done .gnp-tv-acts { margin-top: 2.4vw; }
 .gnp-tv-done .gnp-tv-line { margin-bottom: 0.4vw; }
+
+/* Vault Heist results: keep the Up next banner in its own row above the winner and awards. */
+.gnp-tv-banner.gnp-tv-banner-vault {
+  top: 76px;
+  font-size: 22px;
+  padding: 6px 18px;
+}
+.gnp-tv-banner-vault .gnp-tv-b-sec { font-size: 20px; }
+body.gnp-vault-between #tv-over { padding-top: 58px; }
+@media (min-width: 1600px) {
+  .gnp-tv-banner.gnp-tv-banner-vault { top: 76px; font-size: 30px; padding: 8px 24px; }
+  .gnp-tv-banner-vault .gnp-tv-b-sec { font-size: 28px; }
+  body.gnp-vault-between #tv-over { padding-top: 76px; }
+}
