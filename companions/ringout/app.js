@@ -223,6 +223,16 @@
     db.ref("rooms/" + code + "/ringout/in/" + uid).set({ x: x, y: y, d: dashCount, r: rematchCount });
   }
 
+  function colorKey(roomCode) { return "gn-ringout-av-" + (roomCode || code); }
+  function saveAv() {
+    try { sessionStorage.setItem(colorKey(), String(av)); } catch (e) {}
+  }
+  function loadAv(roomCode) {
+    var n;
+    try { n = parseInt(sessionStorage.getItem(colorKey(roomCode)), 10); } catch (e) { n = NaN; }
+    return !isNaN(n) && n >= 0 ? n : null;
+  }
+
   function markOnline() {
     var base;
     if (!db || !code || !uid) return;
@@ -230,6 +240,39 @@
     base.child("on").onDisconnect().set(false);
     base.child("offAt").onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
     base.update({ on: true, offAt: null, beat: firebase.database.ServerValue.TIMESTAMP });
+  }
+
+  /* A playlist handoff can drop the previous page after this phone has
+     already joined. If this phone is still here, put the same seat back. */
+  function restoreSeat() {
+    var mine, saved, patch;
+    if (!db || !code || !uid || !myName) return;
+    if (!room || (room.game && room.game !== GAME)) return;
+    mine = room.players && room.players[uid];
+    if (mine && mine.name && mine.on !== false) {
+      if (typeof mine.av === "number") av = mine.av;
+      saveAv();
+      return;
+    }
+    if (mine && typeof mine.av === "number") av = mine.av;
+    else {
+      saved = loadAv();
+      if (saved != null) av = saved;
+    }
+    saveAv();
+    patch = {
+      name: myName,
+      av: av,
+      on: true,
+      offAt: null,
+      beat: firebase.database.ServerValue.TIMESTAMP,
+      joined: mine && typeof mine.joined === "number" ? mine.joined : firebase.database.ServerValue.TIMESTAMP,
+      score: mine && typeof mine.score === "number" ? mine.score : 0
+    };
+    db.ref("rooms/" + code + "/players/" + uid).update(patch).then(function () {
+      markOnline();
+      applyMe();
+    }).catch(function () {});
   }
 
   function lifeSync() {
@@ -268,6 +311,7 @@
         return;
       }
       if (room.house && window.GnHouse && window.GnHouse.adopt) window.GnHouse.adopt(room.house);
+      restoreSeat();
       renderPlay();
       lifeSync();
     });
@@ -477,6 +521,7 @@
       noteTaken(data.players || {});
       if (auto) {
         if (mine && typeof mine.av === "number" && !taken[mine.av]) av = mine.av;
+        else if (loadAv(value) != null && !taken[loadAv(value)]) av = loadAv(value);
         else av = seatIndex(data.players || {}) % A.COLORS.length;
         if (taken[av]) av = firstFree();
         paintColors();
@@ -499,6 +544,7 @@
           return;
         }
         code = value;
+        saveAv();
         settleHubLooks(value);
         try { localStorage.setItem("gn-display-name", name); } catch (e) {}
         try { history.replaceState(null, "", location.pathname + "?room=" + value + (EMU ? "&emu=1" : "")); } catch (e2) {}
@@ -653,6 +699,12 @@
         db.ref("rooms/" + pref + "/players/" + uid).once("value", function (snapMe) {
           var mine = snapMe.val() || {};
           var useName = named || cleanName(mine.name);
+          var savedAv = null;
+          if (typeof mine.av === "number") av = mine.av;
+          else {
+            try { savedAv = parseInt(sessionStorage.getItem("gn-ringout-av-" + pref), 10); } catch (eAv) { savedAv = NaN; }
+            if (!isNaN(savedAv) && savedAv >= 0) av = savedAv;
+          }
           if (useName) joinRoom(pref, useName, true);
         }, function () { if (named) joinRoom(pref, named, true); });
       }

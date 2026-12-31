@@ -38,6 +38,9 @@
   var sRaw = "";
   var uid = "";
   var creating = false;
+  var sawGame = false;
+  var lobbyWait = 0;
+  var LOBBY_WAIT_MS = 4000;
   var qrFor = "";
   var startAsked = 0;
   var foreignTv = false;
@@ -774,6 +777,28 @@
     if (VIA) q.push("via=" + VIA);
     location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
   }
+  function clearLobbyWait() {
+    if (lobbyWait) {
+      clearTimeout(lobbyWait);
+      lobbyWait = 0;
+    }
+  }
+  /* Lobby wins once this TV has seen the game. If the page opened first,
+     wait briefly for the launch write, then leave if the room stays lobby.
+     Do not write the game back: a returned lobby must stay a lobby. */
+  function onLobby() {
+    if (sawGame) {
+      clearLobbyWait();
+      goHubMenu();
+      return;
+    }
+    if (!lobbyWait) {
+      lobbyWait = setTimeout(function () {
+        lobbyWait = 0;
+        goHubMenu();
+      }, LOBBY_WAIT_MS);
+    }
+  }
   function stageNow() { return gNode().stage || "lobby"; }
   function lifeCtx() {
     var st = stageNow();
@@ -810,6 +835,8 @@
   function watch(next) {
     if (roomRef) roomRef.off();
     code = next; room = null; S = null; sRaw = "";
+    sawGame = false;
+    clearLobbyWait();
     try { history.replaceState(null, "", location.pathname + "?room=" + code + emuQuery() + viaQuery() + fastQuery()); } catch (e) {}
     message("Finding room " + code + "…");
     roomRef = db.ref("rooms/" + code);
@@ -818,15 +845,8 @@
       var data = snap.val() || {};
       if (expired(data)) { deadRoom("Room " + code + " has expired."); return; }
       if (data.game === "lobby") {
-        if (data.tvId === uid) {
-          roomRef.update({
-            game: GAME,
-            lobby: null,
-            mole: { g: { stage: "lobby" }, cfg: { rounds: 3, clues: "typed", timer: 120, two: 1, bots: 0 } }
-          }).catch(function () {});
-          return;
-        }
-        goHubMenu();
+        if (data.tvId && data.tvId !== uid && !sawGame) { goHubMenu(); return; }
+        onLobby();
         return;
       }
       if (data.game !== GAME) {
@@ -834,6 +854,8 @@
         deadRoom("Room " + code + " is a different game.");
         return;
       }
+      sawGame = true;
+      clearLobbyWait();
       clearTimeout(deadTimer);
       if (followGo(data)) return;
       if (data.tvId && data.tvId !== uid) { showForeignTv(); return; }
