@@ -304,6 +304,10 @@
         create(0);
         return;
       }
+      if (window.GnPlaylist && window.GnPlaylist.recoverTransition &&
+          window.GnPlaylist.recoverTransition(d, code, uid,
+            function (patch) { return db.ref("rooms/" + next).update(patch); },
+            function () { if (code === next && roomRef) watch(next); })) return;
       if (followGo(d)) return;
       if (d.game !== "lobby") { routeGame(d.game, d, code); return; }
       room = d;

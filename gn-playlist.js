@@ -666,20 +666,134 @@
      playlist write over an existing one only when seq === old seq + 1, so if
      two clients send the same step, the second is refused and nothing moves.
      Resolves true when written, false when refused or failed (safe to retry). */
+  /* Firebase reports a local change before the server has received it.
+     Games leave their page as soon as they see that change. Hold the
+     navigation until the server acknowledges the write, whichever shared
+     or game-specific listener asked to leave. */
+  var transitionWrites = 0;
+  var deferredNavigation = null;
+  var navigationHoldInstalled = false;
+  var HANDOFF_KEY = "gnp-pending-transition";
+  var handoffSerial = 0;
+
+  function hasNavigationHold() {
+    return !!(root.navigation && typeof root.navigation.addEventListener === "function" && typeof root.URL === "function");
+  }
+
+  function holdTransitionNavigation(ev) {
+    if (!transitionWrites || !ev.cancelable || ev.hashChange) return;
+    var dest = ev.destination;
+    if (!dest || dest.sameDocument || !dest.url || ev.navigationType === "traverse") return;
+    try {
+      if (new root.URL(dest.url).origin !== root.location.origin) return;
+    } catch (e) { return; }
+    ev.preventDefault();
+    deferredNavigation = { url: dest.url, type: ev.navigationType };
+  }
+
+  function readHandoff() {
+    try {
+      var raw = root.sessionStorage && root.sessionStorage.getItem(HANDOFF_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function clearHandoff(id) {
+    try {
+      var cur = readHandoff();
+      if (cur && (!id || cur.id === id)) root.sessionStorage.removeItem(HANDOFF_KEY);
+    } catch (e) {}
+  }
+
+  function beginTransition(patch) {
+    if (typeof document === "undefined" || !root.location || !patch ||
+        !Object.prototype.hasOwnProperty.call(patch, "game") || !state.room ||
+        patch.game === state.room.game) return null;
+    if (hasNavigationHold()) {
+      if (!navigationHoldInstalled) {
+        root.navigation.addEventListener("navigate", holdTransitionNavigation);
+        navigationHoldInstalled = true;
+      }
+      transitionWrites++;
+      return function (okW) {
+        transitionWrites--;
+        if (transitionWrites || !deferredNavigation) return;
+        var next = deferredNavigation;
+        deferredNavigation = null;
+        if (!okW) {
+          /* The game may already have marked itself as leaving. Reload so
+             it reads the server's actual room and restores its controls. */
+          root.location.reload();
+        } else if (next.type === "push") {
+          root.location.assign(next.url);
+        } else {
+          root.location.replace(next.url);
+        }
+      };
+    }
+    /* Older browsers without cancelable Navigation API events: leave the
+       unacknowledged transition for the lobby to finish before it follows
+       the room back to the previous game. */
+    var pl = state.room.playlist;
+    if (!pl) return null;
+    var id = Date.now() + "-" + (++handoffSerial);
+    try {
+      root.sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({
+        id: id, at: Date.now(), code: state.code, uid: state.uid,
+        fromGame: state.room.game, seq: pl.seq, startedAt: pl.startedAt,
+        items: pl.items, patch: patch
+      }));
+    } catch (e) { return null; }
+    return function () { clearHandoff(id); };
+  }
+
+  var recoveringTransition = false;
+  function recoverTransition(room, code, uid, write, resume) {
+    if (recoveringTransition) return true;
+    var pending = readHandoff();
+    if (!pending) return false;
+    clearHandoff(pending.id);
+    var pl = room && room.playlist;
+    if (!room || !pl || pending.code !== code || pending.uid !== uid ||
+        Date.now() - pending.at > 15000 || (room.life && room.life.closed)) return false;
+    if (room.hostId !== uid && room.tvId !== uid) return false;
+    if (room.game !== pending.fromGame || pl.seq !== pending.seq ||
+        pl.startedAt !== pending.startedAt || pl.items !== pending.items) return false;
+    recoveringTransition = true;
+    var p;
+    try { p = Promise.resolve(write(pending.patch)); }
+    catch (e) { p = Promise.reject(e); }
+    p.then(function () {
+      recoveringTransition = false;
+      resume();
+    }, function () {
+      recoveringTransition = false;
+      resume();
+    });
+    return true;
+  }
+
   function commitRoom(patch) {
     if (!state.code || !patch) return Promise.resolve(false);
     var p;
+    var finishTransition = beginTransition(patch);
     try {
       if (state.patchRoom) p = Promise.resolve(state.patchRoom(patch));
       else {
         var db = compatDb();
-        if (!db) return Promise.resolve(false);
-        p = db.ref("rooms/" + state.code).update(patch);
+        if (!db) p = Promise.reject(new Error("no database"));
+        else p = db.ref("rooms/" + state.code).update(patch);
       }
     } catch (e) {
-      return Promise.resolve(false);
+      p = Promise.reject(e);
     }
-    return p.then(function () { return true; }, function () { return false; });
+    return Promise.resolve(p).then(function () {
+      if (finishTransition) finishTransition(true);
+      return true;
+    }, function () {
+      if (finishTransition) finishTransition(false);
+      return false;
+    });
   }
 
   function writeRoom(patch) {
@@ -1736,6 +1850,7 @@
     tvKey: tvKey,
     openPhonePicker: openPhonePicker,
     startPlaylist: startPlaylist,
+    recoverTransition: recoverTransition,
     skipGame: skipGame,
     swapNext: swapNext,
     stopPlaylist: stopPlaylist

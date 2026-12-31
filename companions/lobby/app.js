@@ -354,6 +354,10 @@ function watch() {
     if (!d || expired(d)) { showMiss("That room has ended."); return; }
     room = d;
     if (window.GnHouse) window.GnHouse.onRoom(d);
+    if (window.GnPlaylist && window.GnPlaylist.recoverTransition &&
+        window.GnPlaylist.recoverTransition(d, code, uid,
+          (patch) => update(ref(db, "rooms/" + code), patch),
+          () => { if (!leaving) watch(); })) return;
     lifeSync();
     if (tvAway(d) && !(d.life && d.life.closed)) { setError("That room has ended."); els.room.hidden = true; return; }
     if (d.life && d.life.closed) return;
@@ -455,6 +459,10 @@ async function enter(c) {
   const d = snap.val();
   if (!d || expired(d) || (d.life && d.life.closed) || tvAway(d)) { showMiss("No room with that code."); return; }
   code = c;
+  if (window.GnPlaylist && window.GnPlaylist.recoverTransition &&
+      window.GnPlaylist.recoverTransition(d, code, uid,
+        (patch) => update(ref(db, "rooms/" + c), patch),
+        () => { if (!leaving) enter(c); })) return;
   if (d.game !== "lobby") { follow(d.game); return; }
   /* Same uid after a kill keeps the seat. A new uid with the same name
      takes over a stale seat in joinMe. */

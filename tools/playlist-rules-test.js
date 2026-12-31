@@ -144,6 +144,44 @@ function code() { var s = ""; for (var i = 0; i < 4; i++) s += codes[Math.floor(
   ok(badSt === 401, 'charades launch without cfg.cats is refused (' + badSt + ')');
   await del('rooms/' + cC, tv);
 
+  /* Vault settings: only the host phone and the TV may save them. */
+  var norm = require('../companions/vault/engine.js').normCfg;
+  var normalized = norm({ v: 3, t: 15, relics: 0, extra: 1 });
+  var exact = normalized && Object.keys(normalized).sort().join(',') === 'relics,t,v' &&
+    normalized.v === 3 && normalized.t === 15 && normalized.relics === 0;
+  var defaults = norm({});
+  ok(!!exact && defaults.v === 5 && defaults.t === 12 && defaults.relics === 1, 'Vault normCfg writes only numeric v, t and relics');
+  var cV = code();
+  var baseV = 'rooms/' + cV;
+  await put(baseV, { hostId: host.uid, createdAt: Date.now(), game: 'vault', vault: { stage: 'lobby' }, players: {} }, host);
+  await put(baseV + '/tvId', tv.uid, tv);
+  await put(baseV + '/players/' + host.uid, hostSeat, host);
+  await put(baseV + '/players/' + p2.uid, p2Seat, p2);
+  var cfgPath = baseV + '/vault/cfg';
+  var good = { v: 3, t: 10, relics: 0 };
+  ok((await put(cfgPath, good, host)) === 200, 'host can save Vault settings');
+  ok((await put(cfgPath, { v: 5, t: 12, relics: 1 }, tv)) === 200, 'TV can save Vault settings');
+  ok((await put(cfgPath, { v: 3, t: 15, relics: 0 }, tv)) === 200, 'TV can save 15-second Vault settings');
+  var savedV = JSON.stringify(await get(cfgPath));
+  ok((await put(cfgPath, good, p2)) === 401, 'guest cannot save Vault settings');
+  ok((await put(cfgPath, good, stranger)) === 401, 'stranger cannot save Vault settings');
+  ok((await put(cfgPath, good)) === 401, 'unauthenticated user cannot save Vault settings');
+  ok((await patch(baseV, { 'vault/cfg': good }, p2)) === 401, 'guest cannot save Vault settings via room update');
+  ok((await put(cfgPath + '/relics', 1, p2)) === 401, 'guest cannot change one Vault setting');
+  var badCfgs = [
+    { v: 4, t: 12, relics: 1 }, { v: '3', t: 12, relics: 1 },
+    { v: 3, t: 11, relics: 1 }, { v: 3, t: '12', relics: 1 },
+    { v: 3, t: 12, relics: 2 }, { v: 3, t: 12, relics: false },
+    { t: 12, relics: 1 }, { v: 3, relics: 1 }, { v: 3, t: 12 },
+    'bad', { v: 3, t: 12, relics: 1, extra: 1 }
+  ];
+  for (var bi = 0; bi < badCfgs.length; bi++) {
+    ok((await put(cfgPath, badCfgs[bi], bi % 2 ? tv : host)) === 401, 'invalid Vault settings refused: ' + JSON.stringify(badCfgs[bi]));
+  }
+  ok((await put(cfgPath + '/extra', 1, host)) === 401, 'extra Vault settings key refused');
+  ok(JSON.stringify(await get(cfgPath)) === savedV, 'Vault settings unchanged after refused writes');
+  await del(baseV, tv);
+
   console.log(fails ? "RULES FAILURES: " + fails : "RULES ALL PASSED");
   process.exit(fails ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

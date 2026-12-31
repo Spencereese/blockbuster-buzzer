@@ -340,5 +340,77 @@ var adv3 = PL.reduceAdvance(st2, st2.seq, 4000, 6, function () { return 0.3; });
 ok(adv3.gameId === "words", "next game kept when it still fits 6 players");
 
 
-console.log(fails ? ("FAILED: " + fails + " check(s)") : "ALL PLAYLIST TESTS PASSED");
-process.exit(fails ? 1 : 0);
+/* 13. Leaving a game waits until the playlist write is acknowledged. */
+(async function () {
+  for (var action of ["stop", "skip"]) {
+    var d = makeFakeDom(), w = d.win, listener = null, resolveWrite, rejectWrite;
+    var moved = [], reloads = 0;
+    w.URL = URL;
+    w.location = {
+      origin: "http://game.test", pathname: "/companions/vault/index.html", search: "?room=ABCD",
+      replace: function (u) { moved.push(u); },
+      assign: function (u) { moved.push(u); },
+      reload: function () { reloads++; }
+    };
+    w.navigation = { addEventListener: function (type, fn) { if (type === "navigate") listener = fn; } };
+    vm.runInNewContext(read("gn-playlist.js"), w, { filename: "gn-playlist.js" });
+    var pl = PL.createState({ items: ["vault", "close"], length: "1h", targetMin: 60 }, 1000);
+    pl = PL.reduceLaunch(pl, pl.seq, 2000);
+    var room = { hostId: "p1", tvId: "tv1", game: "vault", players: { p1: { name: "Alex" }, p2: { name: "Sam" } }, playlist: pl };
+    function navigate(same) {
+      var ev = { cancelable: true, navigationType: "replace", destination: { url: "http://game.test/companions/lobby/index.html?room=ABCD", sameDocument: !!same }, prevented: false,
+        preventDefault: function () { this.prevented = true; } };
+      if (listener) listener(ev);
+      return ev.prevented;
+    }
+    var ctx = { side: "phone", code: "ABCD", uid: "p1", game: "vault", isHost: true,
+      patchRoom: function () { return new Promise(function (resolve, reject) { resolveWrite = resolve; rejectWrite = reject; }); } };
+    w.GnPlaylist.sync(room, ctx);
+    if (action === "stop") w.GnPlaylist.stopPlaylist(); else w.GnPlaylist.skipGame();
+    ok(!!resolveWrite && navigate(false), action + " holds navigation before the write is acknowledged");
+    ok(!navigate(true), action + " does not block same-document navigation");
+    resolveWrite();
+    await new Promise(function (r) { setImmediate(r); });
+    ok(moved.length === 1 && /companions\/lobby/.test(moved[0]), action + " navigates once after the write is acknowledged");
+    ok(!navigate(false), action + " no longer holds navigation after acknowledgment");
+
+    if (action === "stop") w.GnPlaylist.stopPlaylist(); else w.GnPlaylist.skipGame();
+    navigate(false);
+    rejectWrite(new Error("permission_denied"));
+    await new Promise(function (r) { setImmediate(r); });
+    ok(reloads === 1 && moved.length === 1, action + " reloads the actual room when a held transition is refused");
+  }
+
+  /* Older browsers: the lobby completes only a transition that never landed. */
+  var memory = {};
+  function storage() {
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(memory, k) ? memory[k] : null; },
+      setItem: function (k, v) { memory[k] = String(v); },
+      removeItem: function (k) { delete memory[k]; }
+    };
+  }
+  var old = makeFakeDom().win;
+  old.sessionStorage = storage();
+  old.location = { pathname: "/companions/vault/index.html", search: "?room=ABCD" };
+  vm.runInNewContext(read("gn-playlist.js"), old, { filename: "gn-playlist.js" });
+  var p0 = PL.reduceLaunch(PL.createState({ items: ["vault", "close"], length: "1h", targetMin: 60 }, 1000), 1, 2000);
+  var original = { hostId: "p1", tvId: "tv1", game: "vault", players: { p1: { name: "Alex" }, p2: { name: "Sam" } }, playlist: p0 };
+  old.GnPlaylist.sync(original, { side: "phone", code: "ABCD", uid: "p1", game: "vault", isHost: true, patchRoom: function () { return new Promise(function () {}); } });
+  old.GnPlaylist.stopPlaylist();
+  var lobby = makeFakeDom().win;
+  lobby.sessionStorage = storage();
+  vm.runInNewContext(read("gn-playlist.js"), lobby, { filename: "gn-playlist.js" });
+  var recovered = [];
+  var held = lobby.GnPlaylist.recoverTransition(original, "ABCD", "p1", function (patch) { recovered.push(patch); return Promise.resolve(); }, function () {});
+  await new Promise(function (r) { setImmediate(r); });
+  ok(held && recovered.length === 1 && recovered[0].game === "lobby" && recovered[0].playlist === null, "older browser: lobby completes an unacknowledged Stop");
+  old.GnPlaylist.stopPlaylist();
+  var changed = JSON.parse(JSON.stringify(original));
+  changed.playlist.seq++;
+  held = lobby.GnPlaylist.recoverTransition(changed, "ABCD", "p1", function (patch) { recovered.push(patch); return Promise.resolve(); }, function () {});
+  ok(!held && recovered.length === 1, "older browser: lobby leaves a playlist that already changed");
+})().catch(function (e) { console.error(e); ok(false, "navigation regression test threw"); }).then(function () {
+  console.log(fails ? ("FAILED: " + fails + " check(s)") : "ALL PLAYLIST TESTS PASSED");
+  process.exit(fails ? 1 : 0);
+});

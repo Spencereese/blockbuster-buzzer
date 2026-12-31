@@ -1603,6 +1603,21 @@
             "n": { ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 10000000" },
             "$other": { ".validate": false }
           },
+          "cfg": {
+            ".validate": "(newData.parent().parent().child('tvId').val() === auth.uid || newData.parent().parent().child('hostId').val() === auth.uid) && newData.hasChildren(['v', 't', 'relics'])",
+            "v": {
+              ".validate": "newData.isNumber() && (newData.val() === 3 || newData.val() === 5)"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && (newData.val() === 10 || newData.val() === 12 || newData.val() === 15)"
+            },
+            "relics": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
           "$other": { ".validate": false }
         },
         "wagers": {
