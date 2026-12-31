@@ -1780,9 +1780,12 @@ function render() {
     els.view.innerHTML = html;
     document.body.classList.toggle("is-halls-lobby", stage === "lobby");
     document.body.classList.toggle("is-halls-over", stage === "victory" || stage === "defeat");
+    const campTurn = stage === "camp" && me() && sent["camp:" + (S && S.a)] == null && !(myInput() && typeof myInput().q === "number");
+    document.body.classList.toggle("is-camp-play", !!campTurn);
     if (stage !== "camp") {
       document.body.classList.remove("is-camp-drums");
       document.body.classList.remove("is-camp-aim");
+      document.body.classList.remove("is-camp-play");
     }
     if (stage === "lobby") maybeApplyLastMode();
     if (stage === "catch" && myWild() && !sent["toss:" + S.a] && !myInput()) {
@@ -2315,14 +2318,16 @@ function syncGuideTurn(stage) {
     }
     paintGuideTurnCue(yielding || guideYielded);
     const revealKey = (stage || currentStage()) + ":" + (S ? S.a : "");
-    if (yielding || guideRevealKey !== revealKey) {
-      if (yielding) {
-        try { window.scrollTo(0, 0); } catch (e4) {}
-        try { fitMini(); } catch (e5) {}
-      }
+    /* A new phase already starts at the top. Only pull the action back on
+       screen when the Field Guide closed itself for this turn. */
+    if (yielding) {
+      try { window.scrollTo(0, 0); } catch (e4) {}
+      try { fitMini(); } catch (e5) {}
       const primary = revealGuideAct();
       if (primary) guideRevealKey = revealKey;
-      if (yielding && primary) focusNoScroll(primary);
+      if (primary) focusNoScroll(primary);
+    } else if (guideRevealKey !== revealKey) {
+      guideRevealKey = revealKey;
     }
   } else {
     hideGuideCue();

@@ -74,8 +74,9 @@ async function main() {
       phones.push(phone);
     }
 
-    await tv.click("#tv-modes");
-    await tv.click("#tv-mode-standard");
+    await tv.click("#tv-opts");
+    await tv.click("#tv-settings-modes [data-mode='standard']");
+    await tv.click("#tv-opts-back").catch(function () {});
     await tv.waitForTimeout(400);
     await tv.click("#tv-start");
     await tv.waitForTimeout(1200);

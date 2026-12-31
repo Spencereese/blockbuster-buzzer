@@ -1030,6 +1030,13 @@
         leaveRoom("");
         return;
       }
+      /* Playlist Mode (and TV Back) put the same room in the lobby, or open
+         the next game. Leave this page without closing the room so phones
+         can follow and the next slot can start. */
+      if (room.game && room.game !== "vault") {
+        followRoomGame();
+        return;
+      }
       if (window.GnLife) window.GnLife.sync(room, lifeCtx());
 
       var v = room.vault || { stage: "lobby" };
@@ -1097,6 +1104,14 @@
     if (EMU) q.push("emu=1");
     if (VIA) q.push("via=" + VIA);
     location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
+  }
+  function followRoomGame() {
+    if (leaving) return;
+    leaving = true;
+    var from = code;
+    if (roomRef) roomRef.off();
+    roomRef = null;
+    goHubMenu(from);
   }
   function leaveRoom(why) {
     if (leaving) return;
