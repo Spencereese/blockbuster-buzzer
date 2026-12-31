@@ -51,6 +51,9 @@
   var BOARD_KEY = "gn-dg-board";
   var board = { classicMs: 0, nightmareMs: 0, endlessFloor: 0, chillMs: 0 };
   var recorded = "";
+  var sawGame = false;
+  var lobbyWait = 0;
+  var LOBBY_WAIT_MS = 4000;
 
   function setText(el, text) { if (el) el.textContent = text; }
   function show(el, on) {
@@ -590,12 +593,43 @@
     }, false);
   }
 
+  function goHubMenu() {
+    var q = [];
+    if (code) q.push("room=" + code);
+    if (EMU) q.push("emu=1");
+    if (VIA) q.push("via=" + VIA);
+    location.replace("../../tv-picker.html" + (q.length ? "?" + q.join("&") : ""));
+  }
+  function clearLobbyWait() {
+    if (lobbyWait) {
+      clearTimeout(lobbyWait);
+      lobbyWait = 0;
+    }
+  }
+  /* Lobby wins once this TV has seen the game. If the page opened first,
+     wait briefly for the launch write, then leave if the room stays lobby. */
+  function onLobby() {
+    if (sawGame) {
+      clearLobbyWait();
+      goHubMenu();
+      return;
+    }
+    if (!lobbyWait) {
+      lobbyWait = setTimeout(function () {
+        lobbyWait = 0;
+        goHubMenu();
+      }, LOBBY_WAIT_MS);
+    }
+  }
+
   function watch(next) {
     if (roomRef) roomRef.off();
     code = next;
     room = null;
     sim = null;
     inputs = {};
+    sawGame = false;
+    clearLobbyWait();
     try { history.replaceState(null, "", location.pathname + "?room=" + code + emuQuery() + viaQuery() + (DEBUG ? "&debug=1" : "")); } catch (e) {}
     message("Finding room " + code + "…");
     roomRef = db.ref("rooms/" + code);
@@ -609,9 +643,17 @@
         message("Room " + code + " has expired.");
         return;
       }
+      if (data.game === "lobby") {
+        onLobby();
+        return;
+      }
       if (data.game && data.game !== GAME) {
         message("Room " + code + " is a different game.");
         return;
+      }
+      if (data.game === GAME) {
+        sawGame = true;
+        clearLobbyWait();
       }
       room = data;
       if (data.life && data.life.closed) {
