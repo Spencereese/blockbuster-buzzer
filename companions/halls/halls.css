@@ -1344,7 +1344,8 @@ body.is-camp-aim .aim { height: 11.2rem; }
   body.is-camp-play .wh-turn { margin-bottom: 0.25rem; }
   body.is-camp-play .wh-turn { padding: 0.4rem 0.6rem; font-size: 0.98rem; }
   body.is-camp-play .wh-hint { display: none; }
-  body.is-camp-play .camp-card { padding: 0.35rem 0.55rem; margin-bottom: 0.3rem; }
+  body.is-camp-play .camp-card { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.3rem 0.55rem; margin-bottom: 0.3rem; }
+  body.is-camp-play .camp-card h2, body.is-camp-play .camp-card h3 { margin: 0; }
   body.is-camp-play .camp-card p { display: none; }
   body.is-camp-play .camp-card .wh-node-ico { width: 2rem; height: 2rem; }
   body.is-camp-play .section-label { margin: 0.15rem 0; font-size: 0.78rem; }
@@ -1355,8 +1356,8 @@ body.is-camp-aim .aim { height: 11.2rem; }
   body.is-camp-play .meter-track { height: 1.7rem; margin-bottom: 0.4rem; }
   body.is-camp-play .drum { width: 7.4rem; height: 7.4rem; font-size: 1.15rem; }
   body.is-camp-play .drum-wrap { margin: 0.2rem 0; }
-  body.is-camp-play .aim { height: 6.8rem; }
-  body.is-camp-play .aim-lock { min-height: 3.2rem; }
+  body.is-camp-play .aim { height: 6.2rem; }
+  body.is-camp-play .aim-lock { min-height: 3rem; margin-top: 0.4rem; }
   body.is-camp-play .mini .h-line { margin: 0.1rem 0 0.25rem; }
   body.is-camp-play .wh-foot { display: none; }
   body.is-camp-play .halls { padding-bottom: 0.4rem; }
