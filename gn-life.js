@@ -268,9 +268,36 @@
     var link = document.querySelector('.game-bar-start a[href$="index.html"]');
     return link ? link.href : "../../index.html";
   }
+  var refreshLeft = false;
+  function forgetRefresh() {
+    refreshLeft = true;
+    sstore("gn-join-refresh", null);
+  }
+  function rememberRefresh() {
+    var mine, game;
+    if (refreshLeft || !ctx || isTv() || !ctx.uid) return;
+    game = document.body && document.body.getAttribute("data-companion");
+    if (!game || game === "lobby") return;
+    mine = room && room.players && room.players[ctx.uid];
+    if (!room || life().closed || !mine || !mine.name || (room.house && room.house.kick && kickedNow(mine.name))) {
+      sstore("gn-join-refresh", null);
+      return;
+    }
+    sstore("gn-join-refresh", JSON.stringify({ code: ctx.code, game: game, name: mine.name }));
+  }
+  function kickedNow(name) {
+    var kick = room.house.kick, k;
+    for (k in kick) {
+      if (Object.prototype.hasOwnProperty.call(kick, k) && kick[k] &&
+          String(kick[k] === true ? k : kick[k]).toLowerCase() === String(name).toLowerCase()) return true;
+    }
+    return false;
+  }
   function leaveMe() {
+    var before = sload("gn-join-refresh");
+    forgetRefresh();
     var r = ctx && ctx.onLeave ? ctx.onLeave() : undefined;
-    if (r === false) return;
+    if (r === false) { refreshLeft = false; sstore("gn-join-refresh", before); return; }
     if (r && typeof r.then === "function") {
       var done = false, go = function () { if (done) return; done = true; leaveNow(); };
       r.then(go, go);
@@ -685,6 +712,7 @@
   }
   /* Leave for the hub after the page has cleaned up its seat. */
   function leaveNow() {
+    forgetRefresh();
     allowLeave = true;
     location.href = homeUrl();
   }
@@ -805,8 +833,13 @@
     render();
   }
 
+  function syncAndRemember(data, c) {
+    sync(data, c);
+    rememberRefresh();
+  }
+
   window.GnLife = {
-    sync: sync,
+    sync: syncAndRemember,
     frozen: function () {
       var L = life();
       if (L.pause) return true;
@@ -841,7 +874,7 @@
     tip: tip,
     hideTip: hideTip,
     seenTip: function (id) { return !!load("gn-tip-" + id); },
-    reset: function () { room = null; ctx = null; following = ""; sheetOpen = false; nudged = false; hide(); },
+    reset: function () { sstore("gn-join-refresh", null); room = null; ctx = null; following = ""; sheetOpen = false; nudged = false; hide(); },
     _shiftPatch: function (lp) { return genericShift(lp); }
   };
 

@@ -4297,6 +4297,7 @@ function renderHost() {
 /* One forward button. The label is the action: Reveal while the question
    is open, Next once the answer is up. The node stays put across ticks. */
 function paintForward(t, stage) {
+  syncEarlyReveal();
   const box = els["t-forward"];
   const btn = els.advance;
   if (!box || !btn) return;
@@ -4341,6 +4342,98 @@ function anyoneIn(t, stage) {
   if (stage === "question") return rows.some((row) => (t.locked || {})[row.pid] || (t.wlocked || {})[row.pid]);
   if (stage === "fvote") return rows.some((row) => (t.fvoted || {})[row.pid] || (t.kn || {})[row.pid]);
   return rows.some((row) => flags[row.pid]);
+}
+
+/* Zero answers or votes: the host confirms before revealing. The prompt
+   belongs to one question and closes as soon as that state changes. */
+let earlyReveal = null;
+let earlyRevealBox = null;
+let earlyRevealGuard = 0;
+function earlyRevealKey(t) {
+  return JSON.stringify([code, t.mode, t.stage, t.n, t.attempt, t.step, t.qAt]);
+}
+function closeEarlyReveal(restoreFocus) {
+  if (!earlyReveal) return;
+  earlyReveal = null;
+  if (earlyRevealBox) earlyRevealBox.hidden = true;
+  if (restoreFocus && els.advance && !els.advance.hidden) {
+    try { els.advance.focus({ preventScroll: true }); } catch (e) {}
+  }
+}
+function guardEarlyReveal() {
+  earlyRevealGuard = Date.now() + 600;
+}
+function syncEarlyReveal() {
+  if (!earlyReveal) return;
+  const t = trivia();
+  if (!iAmHost() || earlyRevealKey(t) !== earlyReveal.key || !isRevealStep(t.mode, t.stage) || anyoneIn(t, t.stage)) {
+    closeEarlyReveal(false);
+  }
+}
+function revealCurrent() {
+  if (isParty(trivia().mode)) partyReveal();
+  else if (trivia().ask === "phone") revealPhone();
+  else reveal(null);
+}
+function askEarlyReveal() {
+  const t = trivia();
+  if (!iAmHost() || !isRevealStep(t.mode, t.stage) || anyoneIn(t, t.stage)) return false;
+  if (earlyReveal) return true;
+  if (!earlyRevealBox) {
+    earlyRevealBox = document.createElement("div");
+    earlyRevealBox.id = "early-reveal";
+    earlyRevealBox.className = "t-early";
+    earlyRevealBox.innerHTML =
+      '<div class="t-early-card" role="alertdialog" aria-modal="true" aria-labelledby="early-reveal-text">' +
+      '<p id="early-reveal-text"></p>' +
+      '<div class="t-early-actions">' +
+      '<button type="button" id="early-reveal-yes">Reveal</button>' +
+      '<button type="button" id="early-reveal-no">Keep waiting</button>' +
+      "</div></div>";
+    document.body.appendChild(earlyRevealBox);
+    earlyRevealBox.querySelector("#early-reveal-no").addEventListener("click", () => {
+      guardEarlyReveal();
+      closeEarlyReveal(true);
+    });
+    earlyRevealBox.addEventListener("click", (event) => {
+      if (event.target === earlyRevealBox) { guardEarlyReveal(); closeEarlyReveal(true); }
+    });
+    earlyRevealBox.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeEarlyReveal(true);
+      } else if (event.key === "Tab") {
+        const yes = earlyRevealBox.querySelector("#early-reveal-yes");
+        const no = earlyRevealBox.querySelector("#early-reveal-no");
+        event.preventDefault();
+        (document.activeElement === yes ? no : yes).focus();
+      }
+    });
+    earlyRevealBox.querySelector("#early-reveal-yes").addEventListener("click", (event) => {
+      const asked = earlyReveal;
+      if (!asked) return;
+      const now = trivia();
+      closeEarlyReveal(false);
+      guardEarlyReveal();
+      if (!iAmHost() || asked.key !== earlyRevealKey(now) || !isRevealStep(now.mode, now.stage)) return;
+      revealCurrent();
+    });
+    /* A second tap must not land on the Next button underneath. */
+    document.addEventListener("click", (event) => {
+      if (Date.now() < earlyRevealGuard && !(event.target.closest && event.target.closest("#early-reveal"))) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  earlyReveal = { key: earlyRevealKey(t) };
+  const text = t.stage === "fvote" || t.stage === "vote" ? "Nobody has voted yet. Reveal anyway?" :
+    t.stage === "fwrite" ? "Nobody has written a fake yet. Show the answers anyway?" :
+    "Nobody has answered yet. Reveal anyway?";
+  earlyRevealBox.querySelector("#early-reveal-text").textContent = text;
+  earlyRevealBox.hidden = false;
+  try { earlyRevealBox.querySelector("#early-reveal-no").focus({ preventScroll: true }); } catch (e) {}
+  return true;
 }
 
 function openHost(on) {
@@ -4800,6 +4893,7 @@ function noteAch() {
 }
 
 function render() {
+  syncEarlyReveal();
   applyBrand();
   showRole();
   const tNow = trivia();
@@ -6326,14 +6420,13 @@ function bind() {
     const act = armedAct || els.advance.getAttribute("data-act") || "";
     armedAct = "";
     if (act === "reveal") {
-      if (isParty(trivia().mode)) partyReveal();
-      else if (trivia().ask === "phone") revealPhone();
-      else reveal(null);
+      if (askEarlyReveal()) return;
+      revealCurrent();
       return;
     }
     advance(true);
   });
-  els.reveal.addEventListener("click", () => { if (isParty(trivia().mode)) partyReveal(); else if (trivia().ask === "phone") revealPhone(); else reveal(null); });
+  els.reveal.addEventListener("click", () => { if (askEarlyReveal()) return; if (isParty(trivia().mode)) partyReveal(); else if (trivia().ask === "phone") revealPhone(); else reveal(null); });
   ["p", "h"].forEach((prefix) => {
     els[prefix + "-choices"].addEventListener("click", (event) => {
       const btn = event.target.closest("[data-choice]");

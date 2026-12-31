@@ -444,7 +444,12 @@ bindDir(els["pad-right"], 1, 0);
 /* iOS Safari zooms on a fast double-tap or pinch. Swallow those on the pad. */
 function swallowTouch(el) {
   if (!el) return;
-  const stop = (ev) => { ev.preventDefault(); };
+  const stop = (ev) => {
+    /* The portrait screen sits inside the pad. Let its Back link turn a
+       touch tap into the normal click. */
+    if (ev.target && ev.target.closest && ev.target.closest("#rotate-back")) return;
+    ev.preventDefault();
+  };
   el.addEventListener("touchstart", stop, { passive: false });
   el.addEventListener("touchmove", stop, { passive: false });
 }
